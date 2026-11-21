@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
 
@@ -19,13 +20,24 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
 
+/// <summary>A user-defined function: its parameters, body, and the environment it was created in.</summary>
+public sealed record ClosureValue(
+    string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
+{
+    public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
+}
+
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c> and <c>if</c> are handled here, and any other list is a call to a builtin function.
+/// forms <c>quote</c>, <c>define</c>, <c>if</c> and <c>lambda</c> are handled here, and any other list is a call to a builtin function.
 /// </summary>
 public sealed class Evaluator
 {
     private readonly Environment _global = new();
+    private int _depth;
+
+    /// <summary>How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.</summary>
+    public int MaxCallDepth { get; init; } = 10_000;
 
     public Evaluator()
     {
@@ -87,14 +99,20 @@ public sealed class Evaluator
         if (head is Symbol { Name: "if", Package: null })
             return EvalIf(list, env);
 
-        var function = Eval(head, env) as BuiltinFunction
-                       ?? throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
+        if (head is Symbol { Name: "lambda", Package: null })
+            return EvalLambda(list, env);
+
+        var callee = Eval(head, env);
+        if (callee is not (BuiltinFunction or ClosureValue))
+            throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
         var args = new SExprBase[list.Values.Length - 1];
         for (var i = 0; i < args.Length; i++) args[i] = Eval(list.Values[i + 1], env);
+        if (callee is ClosureValue closure) return Apply(closure, args, list.Position);
+
         try
         {
-            return function.Body(args, list.Position);
+            return ((BuiltinFunction)callee).Body(args, list.Position);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
@@ -107,6 +125,59 @@ public sealed class Evaluator
         catch (OverflowException)
         {
             throw new EvalException("Numeric overflow", list.Position);
+        }
+    }
+
+    // (lambda (param...) body...) creates a closure over the current environment.
+    private static SExprBase EvalLambda(List list, Environment env)
+    {
+        if (list.Values.Length < 3 || list.Values[1] is not List parameters)
+            throw new EvalException("lambda expects (lambda (parameter...) body...)", list.Position);
+        return MakeClosure(null, parameters.Values.AsSpan(), list.Values.AsSpan()[2..], env, list.Position);
+    }
+
+    private static ClosureValue MakeClosure(
+        string? name, ReadOnlySpan<SExprBase> parameters, ReadOnlySpan<SExprBase> body, Environment env, SourcePosition at)
+    {
+        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
+
+        var names = ImmutableArray.CreateBuilder<string>(parameters.Length);
+        foreach (var parameter in parameters)
+        {
+            if (parameter is not Symbol { Package: null } symbol)
+                throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
+            if (names.Contains(symbol.Name))
+                throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
+            names.Add(symbol.Name);
+        }
+
+        return new ClosureValue(name, names.MoveToImmutable(), ImmutableArray.Create(body), env);
+    }
+
+    private SExprBase Apply(ClosureValue closure, SExprBase[] args, SourcePosition at)
+    {
+        if (args.Length != closure.Parameters.Length)
+        {
+            var name = closure.Name is null ? "function" : $"function {closure.Name}";
+            throw new EvalException(
+                $"The {name} takes {closure.Parameters.Length} argument(s) but was given {args.Length}", at);
+        }
+
+        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+
+        var scope = new Environment(closure.Environment);
+        for (var i = 0; i < args.Length; i++) scope.Define(closure.Parameters[i], args[i]);
+
+        _depth++;
+        try
+        {
+            var result = (SExprBase)NilValue.Instance;
+            foreach (var expression in closure.Body) result = Eval(expression, scope);
+            return result;
+        }
+        finally
+        {
+            _depth--;
         }
     }
 
@@ -123,15 +194,28 @@ public sealed class Evaluator
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
 
-    // (define name expr) binds name in the current scope and returns the symbol, so the REPL echoes the name.
+    // (define name expr) and (define (name param...) body...) bind name in the current scope and return the symbol,
+    // so the REPL echoes the name. The second form is shorthand for (define name (lambda (param...) body...)).
     private SExprBase EvalDefine(List list, Environment env)
     {
+        if (list.Values.Length >= 2 && list.Values[1] is List { Values.Length: > 0 } signature)
+        {
+            if (signature.Values[0] is not Symbol { Package: null } functionName)
+                throw new EvalException($"define: expected a function name, got {signature.Values[0].ToSyntax()}", signature.Values[0].Position);
+            env.Define(functionName.Name,
+                MakeClosure(functionName.Name, signature.Values.AsSpan()[1..], list.Values.AsSpan()[2..], env, list.Position));
+            return functionName;
+        }
+
         if (list.Values.Length != 3)
-            throw new EvalException("define expects (define name expression)", list.Position);
+            throw new EvalException("define expects (define name expression) or (define (name parameter...) body...)", list.Position);
         if (list.Values[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list.Values[1].ToSyntax()}", list.Values[1].Position);
 
-        env.Define(name.Name, Eval(list.Values[2], env));
+        var value = Eval(list.Values[2], env);
+        // A function bound to a name is shown by that name.
+        if (value is ClosureValue { Name: null } anonymous) value = anonymous with { Name = name.Name };
+        env.Define(name.Name, value);
         return name;
     }
 
