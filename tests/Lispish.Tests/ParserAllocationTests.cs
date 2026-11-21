@@ -36,6 +36,13 @@ public class ParserAllocationTests
     [InlineData(@"#\a")]        // ASCII characters are cached
     [InlineData(@"#\space")]
     [InlineData(@"#\(")]
+    [InlineData("nil")]         // constants are shared
+    [InlineData("true")]
+    [InlineData("false")]
+    [InlineData(":keyword")]    // keywords are interned
+    [InlineData("pkg:name")]    // so are package-qualified symbols
+    [InlineData("pkg::name")]
+    [InlineData("  #| block #| nested |# comment |# foo ")]
     [InlineData("()")]          // the empty list is shared
     [InlineData("  ; c\n (  ) ")]
     public void SharedValues_AllocateNothing(string text) =>
@@ -110,6 +117,21 @@ public class ParserAllocationTests
     {
         // Escapes must not need a StringBuilder or intermediate buffers.
         var perParse = MeasureParse("\"hello\\nworld\"") / Iterations;
+        Assert.InRange(perParse, 1, 96);
+    }
+
+    [Fact]
+    public void QuoteForm_AllocatesOnlyNodeAndArray()
+    {
+        // The quote head is a shared symbol, so a quoted symbol costs List (24 bytes) + 2-element array (40 bytes).
+        var perParse = MeasureParse("'foo") / Iterations;
+        Assert.InRange(perParse, 1, 96);
+    }
+
+    [Fact]
+    public void StringWithUnicodeEscapes_AllocatesStringAndNodeOnly()
+    {
+        var perParse = MeasureParse("\"caf\\u00e9 \\u{1F600}\"") / Iterations;
         Assert.InRange(perParse, 1, 96);
     }
 

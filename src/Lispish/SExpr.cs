@@ -46,17 +46,24 @@ public record StringValue(string Value) : AtomBase
     public override string ToSyntax()
     {
         var sb = new StringBuilder("\"");
-        foreach (var c in Value)
+        for (var i = 0; i < Value.Length; i++)
         {
-            sb.Append(c switch
+            var c = Value[i];
+            switch (c)
             {
-                '\\' => "\\\\",
-                '"' => "\\\"",
-                '\n' => "\\n",
-                '\r' => "\\r",
-                '\t' => "\\t",
-                _ => c.ToString()
-            });
+                case '\\': sb.Append("\\\\"); break;
+                case '"': sb.Append("\\\""); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                case var high when char.IsHighSurrogate(high) && i + 1 < Value.Length && char.IsLowSurrogate(Value[i + 1]):
+                    sb.Append(high).Append(Value[++i]); // a valid pair is written as-is
+                    break;
+                case var other when char.IsControl(other) || char.IsSurrogate(other):
+                    sb.Append("\\u").Append(((int)other).ToString("x4", CultureInfo.InvariantCulture));
+                    break;
+                default: sb.Append(c); break;
+            }
         }
         return sb.Append('"').ToString();
     }
@@ -104,9 +111,40 @@ public record CharacterValue(Rune Value) : AtomBase
     };
 }
 
-public record Symbol(string Name) : AtomBase
+/// <summary>
+/// A symbol. Names are case-sensitive. Package-qualified symbols use Common Lisp syntax: <c>pkg:name</c> for an
+/// external symbol and <c>pkg::name</c> when <see cref="IsInternal"/> is set.
+/// </summary>
+public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
-    public override string ToSyntax() => Name;
+    public override string ToSyntax() => Package is null ? Name : Package + (IsInternal ? "::" : ":") + Name;
+}
+
+/// <summary>A self-evaluating name written with a leading colon, such as <c>:a</c>. <see cref="Name"/> excludes the colon.</summary>
+public record KeywordValue(string Name) : AtomBase
+{
+    public override string ToSyntax() => ":" + Name;
+}
+
+/// <summary>The <c>nil</c> value. It is distinct from the empty list <c>()</c>, as in Clojure.</summary>
+public sealed record NilValue : AtomBase
+{
+    public static readonly NilValue Instance = new();
+
+    private NilValue()
+    {
+    }
+
+    public override string ToSyntax() => "nil";
+}
+
+/// <summary><c>true</c> or <c>false</c>.</summary>
+public sealed record BooleanValue(bool Value) : AtomBase
+{
+    public static readonly BooleanValue True = new(true);
+    public static readonly BooleanValue False = new(false);
+
+    public override string ToSyntax() => Value ? "true" : "false";
 }
 
 public record List(ImmutableArray<SExprBase> Values) : SExprBase
@@ -126,7 +164,28 @@ public record List(ImmutableArray<SExprBase> Values) : SExprBase
         return hash.ToHashCode();
     }
 
-    public override string ToSyntax() => "(" + string.Join(" ", Values.Select(x => x.ToSyntax())) + ")";
+    public override string ToSyntax()
+    {
+        // (quote x) is written 'x, and so on, which reads back as the same list.
+        if (Values.Length == 2 && Values[0] is Symbol { Package: null } head && QuotePrefix(head.Name) is { } prefix)
+        {
+            var inner = Values[1].ToSyntax();
+            // ",@x" would read back as unquote-splicing, so (unquote @x) keeps its long form.
+            if (!(prefix == "," && inner.StartsWith('@')))
+                return prefix + inner;
+        }
+
+        return "(" + string.Join(" ", Values.Select(x => x.ToSyntax())) + ")";
+    }
+
+    private static string? QuotePrefix(string name) => name switch
+    {
+        "quote" => "'",
+        "quasiquote" => "`",
+        "unquote" => ",",
+        "unquote-splicing" => ",@",
+        _ => null
+    };
 }
 
 public abstract record AtomBase : SExprBase;

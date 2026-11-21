@@ -424,6 +424,323 @@ public class ParserTests
         Assert.Contains("line 2, column 3", ex.Message);
     }
 
+    // ---- nil, booleans, keywords
+
+    [Fact]
+    public void Parses_Nil() => Assert.Same(NilValue.Instance, Parser.Parse("nil"));
+
+    [Fact]
+    public void Parses_Booleans()
+    {
+        Assert.Same(BooleanValue.True, Parser.Parse("true"));
+        Assert.Same(BooleanValue.False, Parser.Parse("false"));
+        Assert.Equal(new BooleanValue(true), Parser.Parse("true"));
+    }
+
+    [Fact]
+    public void Parses_Constants_InLists() =>
+        Assert.Equal(
+            new List(NilValue.Instance, BooleanValue.True, BooleanValue.False, new List()),
+            Parser.Parse("(nil true false ())"));
+
+    [Fact]
+    public void Nil_IsNotTheEmptyList() =>
+        Assert.NotEqual(Parser.Parse("nil"), Parser.Parse("()"));
+
+    [Theory]
+    [InlineData("Nil")]
+    [InlineData("NIL")]
+    [InlineData("True")]
+    [InlineData("TRUE")]
+    [InlineData("False")]
+    [InlineData("FALSE")]
+    [InlineData("t")]
+    [InlineData("nil?")]
+    [InlineData("true-ish")]
+    [InlineData("nilly")]
+    public void ConstantLookalikes_AreCaseSensitiveSymbols(string text) =>
+        Assert.Equal(new Symbol(text), Parser.Parse(text));
+
+    [Fact]
+    public void Symbols_AreCaseSensitive()
+    {
+        Assert.Equal(new Symbol("foo"), Parser.Parse("foo"));
+        Assert.NotEqual(Parser.Parse("foo"), Parser.Parse("Foo"));
+        Assert.NotEqual(Parser.Parse("foo"), Parser.Parse("FOO"));
+        Assert.NotSame(Parser.Parse("foo"), Parser.Parse("Foo"));
+    }
+
+    [Theory]
+    [InlineData(":a", "a")]
+    [InlineData(":foo-bar", "foo-bar")]
+    [InlineData(":A", "A")]
+    [InlineData(":1", "1")]
+    [InlineData(":+", "+")]
+    [InlineData(":a/b", "a/b")]
+    [InlineData(":nil", "nil")]
+    [InlineData(":true", "true")]
+    [InlineData(":a?", "a?")]
+    [InlineData(":é", "é")]
+    public void Parses_Keywords(string text, string name) =>
+        Assert.Equal(new KeywordValue(name), Parser.Parse(text));
+
+    [Fact]
+    public void Keywords_AreCaseSensitiveAndDistinctFromSymbols()
+    {
+        Assert.NotEqual(Parser.Parse(":a"), Parser.Parse(":A"));
+        Assert.NotEqual(Parser.Parse(":a"), Parser.Parse("a"));
+    }
+
+    [Fact]
+    public void Keywords_EndAtDelimiters() =>
+        Assert.Equal(
+            new List(new KeywordValue("a"), new KeywordValue("b"), new List(new KeywordValue("c"))),
+            Parser.Parse("(:a :b(:c))"));
+
+    [Theory]
+    [InlineData(":")]
+    [InlineData("::a")]
+    [InlineData(":a:b")]
+    [InlineData(":a:")]
+    [InlineData("(:)")]
+    public void Parse_BadKeywords_Throw(string text) =>
+        Assert.Throws<ParseException>(() => Parser.Parse(text));
+
+    // ---- package-qualified symbols
+
+    [Theory]
+    [InlineData("pkg:name", "name", "pkg", false)]
+    [InlineData("pkg::name", "name", "pkg", true)]
+    [InlineData("my-pkg:my-name", "my-name", "my-pkg", false)]
+    [InlineData("std::vector", "vector", "std", true)]
+    [InlineData("PKG:Name", "Name", "PKG", false)]
+    [InlineData("a:+", "+", "a", false)]
+    [InlineData("1:2", "2", "1", false)]
+    public void Parses_PackageQualifiedSymbols(string text, string name, string package, bool isInternal) =>
+        Assert.Equal(new Symbol(name, package, isInternal), Parser.Parse(text));
+
+    [Fact]
+    public void PackageQualifiedSymbols_AreCaseSensitive()
+    {
+        Assert.NotEqual(Parser.Parse("pkg:x"), Parser.Parse("PKG:x"));
+        Assert.NotEqual(Parser.Parse("pkg:x"), Parser.Parse("pkg:X"));
+        Assert.NotEqual(Parser.Parse("pkg:x"), Parser.Parse("pkg::x"));
+        Assert.NotEqual(Parser.Parse("pkg:x"), Parser.Parse("x"));
+    }
+
+    [Fact]
+    public void PackageQualifiedSymbols_AreInterned() =>
+        Assert.Same(Parser.Parse("pkg:name"), Parser.Parse("pkg:name"));
+
+    [Theory]
+    [InlineData("a:")]
+    [InlineData("a::")]
+    [InlineData("a:b:c")]
+    [InlineData("a:::b")]
+    [InlineData("a::b:c")]
+    public void Parse_BadQualifiedSymbols_Throw(string text) =>
+        Assert.Throws<ParseException>(() => Parser.Parse(text));
+
+    // ---- quoting
+
+    private static List Form(string head, SExprBase inner) => new(new Symbol(head), inner);
+
+    [Fact]
+    public void Parses_Quote() =>
+        Assert.Equal(Form("quote", new Symbol("x")), Parser.Parse("'x"));
+
+    [Fact]
+    public void Parses_Quasiquote() =>
+        Assert.Equal(Form("quasiquote", new Symbol("x")), Parser.Parse("`x"));
+
+    [Fact]
+    public void Parses_Unquote() =>
+        Assert.Equal(Form("unquote", new Symbol("x")), Parser.Parse(",x"));
+
+    [Fact]
+    public void Parses_UnquoteSplicing() =>
+        Assert.Equal(Form("unquote-splicing", new Symbol("x")), Parser.Parse(",@x"));
+
+    [Fact]
+    public void Parses_QuotedList() =>
+        Assert.Equal(Form("quote", new List(new IntValue(1), new IntValue(2))), Parser.Parse("'(1 2)"));
+
+    [Fact]
+    public void Parses_QuotedEmptyListAndConstants()
+    {
+        Assert.Equal(Form("quote", new List()), Parser.Parse("'()"));
+        Assert.Equal(Form("quote", NilValue.Instance), Parser.Parse("'nil"));
+        Assert.Equal(Form("quote", new StringValue("s")), Parser.Parse("'\"s\""));
+        Assert.Equal(Form("quote", new KeywordValue("k")), Parser.Parse("':k"));
+        Assert.Equal(Form("quote", new CharacterValue(new Rune('a'))), Parser.Parse(@"'#\a"));
+    }
+
+    [Fact]
+    public void Parses_NestedQuotes() =>
+        Assert.Equal(Form("quote", Form("quote", new Symbol("x"))), Parser.Parse("''x"));
+
+    [Fact]
+    public void Parses_QuasiquoteTemplate() =>
+        Assert.Equal(
+            Form("quasiquote",
+                new List(new Symbol("a"), Form("unquote", new Symbol("b")), Form("unquote-splicing", new Symbol("c")))),
+            Parser.Parse("`(a ,b ,@c)"));
+
+    [Fact]
+    public void Quote_AllowsWhitespaceAndCommentsBeforeTheForm() =>
+        Assert.Equal(Form("quote", new Symbol("x")), Parser.Parse("' ; comment\n  #| block |# x"));
+
+    [Fact]
+    public void Quote_InsideLists() =>
+        Assert.Equal(
+            new List(new Symbol("a"), Form("quote", new Symbol("b")), new Symbol("c")),
+            Parser.Parse("(a 'b c)"));
+
+    [Fact]
+    public void QuoteCharacters_EndSymbols()
+    {
+        Assert.Equal(
+            new SExprBase[] { new Symbol("a"), Form("quote", new Symbol("b")) },
+            Parser.ParseAll("a'b"));
+        Assert.Equal(
+            new SExprBase[] { new Symbol("a"), Form("unquote", new Symbol("b")) },
+            Parser.ParseAll("a,b"));
+        Assert.Equal(new List(new Symbol("a"), Form("quote", new Symbol("b"))), Parser.Parse("(a'b)"));
+    }
+
+    [Fact]
+    public void CommaFollowedBySpaceThenAt_IsUnquoteOfAnAtSymbol() =>
+        Assert.Equal(Form("unquote", new Symbol("@x")), Parser.Parse(", @x"));
+
+    [Fact]
+    public void QuoteCharacterLiterals_AreNotQuotes() =>
+        Assert.Equal(
+            new List(new CharacterValue(new Rune('\'')), new CharacterValue(new Rune('`')), new CharacterValue(new Rune(','))),
+            Parser.Parse(@"(#\' #\` #\,)"));
+
+    [Fact]
+    public void QuoteInsideStrings_IsLiteral() =>
+        Assert.Equal(new StringValue("it's `a`, ok"), Parser.Parse("\"it's `a`, ok\""));
+
+    [Theory]
+    [InlineData("'")]
+    [InlineData("`")]
+    [InlineData(",")]
+    [InlineData(",@")]
+    [InlineData("(')")]
+    [InlineData("(a ,)")]
+    [InlineData("' ; only a comment")]
+    [InlineData("'#| nothing |#")]
+    public void Parse_QuoteWithoutAForm_Throws(string text) =>
+        Assert.Throws<ParseException>(() => Parser.Parse(text));
+
+    // ---- block comments
+
+    [Theory]
+    [InlineData("#| c |# 1")]
+    [InlineData("1 #| c |#")]
+    [InlineData("#||# 1")]
+    [InlineData("#|| |# 1")]
+    [InlineData("#| a #| b |# c |# 1")]
+    [InlineData("#| a #| b #| c |# |# |# 1")]
+    [InlineData("#| ; line comment inside |# 1")]
+    [InlineData("#| \"unterminated string inside |# 1")]
+    [InlineData("#| ( |# 1")]
+    [InlineData("#|\n multi\n line\n|# 1")]
+    [InlineData("#| a |# #| b |# 1")]
+    [InlineData("; line\n#| block |#\n1")]
+    public void SkipsBlockComments(string text) =>
+        Assert.Equal(new IntValue(1), Parser.Parse(text));
+
+    [Fact]
+    public void BlockComments_BetweenListElements() =>
+        Assert.Equal(
+            new List(new Symbol("a"), new Symbol("b"), new Symbol("c")),
+            Parser.Parse("(a #| x |# b#| not a comment |#c)".Replace("b#| not a comment |#c", "b #| y |# c")));
+
+    [Fact]
+    public void BlockCommentMarker_InsideAToken_IsPartOfTheSymbol() =>
+        Assert.Equal(new Symbol("a#|x|#"), Parser.Parse("a#|x|#"));
+
+    [Fact]
+    public void BlockCommentMarker_InsideAString_IsLiteral() =>
+        Assert.Equal(new StringValue("#| not a comment |#"), Parser.Parse("\"#| not a comment |#\""));
+
+    [Fact]
+    public void BlockComments_KeepLineAndColumnAccurate()
+    {
+        var ex = Assert.Throws<ParseException>(() => Parser.Parse("#| x\n|# (a"));
+        Assert.Equal(2, ex.Line);
+        Assert.Equal(4, ex.Column);
+    }
+
+    [Theory]
+    [InlineData("#|")]
+    [InlineData("#| never closed")]
+    [InlineData("#| a #| b |# still open")]
+    [InlineData("1 #| open")]
+    [InlineData("#|#")]
+    public void Parse_UnterminatedBlockComment_Throws(string text) =>
+        Assert.Throws<ParseException>(() => Parser.ParseAll(text));
+
+    [Fact]
+    public void UnterminatedBlockComment_ReportsWhereItStarted()
+    {
+        var ex = Assert.Throws<ParseException>(() => Parser.Parse("(a\n  #| oops"));
+        Assert.Equal(2, ex.Line);
+        Assert.Equal(3, ex.Column);
+    }
+
+    // ---- unicode string escapes
+
+    [Theory]
+    [InlineData("\"\\u0041\"", "A")]
+    [InlineData("\"\\u00e9\"", "é")]
+    [InlineData("\"\\u00E9\"", "é")]
+    [InlineData("\"a\\u0041b\"", "aAb")]
+    [InlineData("\"\\u0041\\u0042\"", "AB")]
+    [InlineData("\"\\u0000\"", "\0")]
+    [InlineData("\"\\uffff\"", "\uffff")]
+    [InlineData("\"\\ud83d\\ude00\"", "😀")]       // a surrogate pair written as two escapes
+    [InlineData("\"\\u{41}\"", "A")]
+    [InlineData("\"\\u{000041}\"", "A")]
+    [InlineData("\"\\u{1F600}\"", "😀")]
+    [InlineData("\"\\u{10FFFF}\"", "\U0010FFFF")]
+    [InlineData("\"x\\u{1F600}y\\u0041\"", "x😀yA")]
+    [InlineData("\"\\u0041\\n\\u{42}\\t\"", "A\nB\t")]
+    [InlineData("\"😀 raw\"", "😀 raw")]
+    public void Parses_UnicodeEscapes(string text, string expected) =>
+        Assert.Equal(new StringValue(expected), Parser.Parse(text));
+
+    [Fact]
+    public void Parses_LoneSurrogateEscapes_AsInJson()
+    {
+        // Built in code: xUnit's theory data cannot carry lone surrogates.
+        Assert.Equal(new StringValue(new string('\ud800', 1)), Parser.Parse("\"\\ud800\""));
+        Assert.Equal(new StringValue("\udc00x"), Parser.Parse("\"\\udc00x\""));
+    }
+
+    [Theory]
+    [InlineData("\"\\u\"")]
+    [InlineData("\"\\u0\"")]
+    [InlineData("\"\\u004\"")]
+    [InlineData("\"\\u004\" ")]
+    [InlineData("\"\\uZZZZ\"")]
+    [InlineData("\"\\u00G0\"")]
+    [InlineData("\"\\u+123\"")]
+    [InlineData("\"\\u-123\"")]
+    [InlineData("\"\\u 123\"")]
+    [InlineData("\"\\u{}\"")]
+    [InlineData("\"\\u{\"")]
+    [InlineData("\"\\u{41\"")]
+    [InlineData("\"\\u{110000}\"")]
+    [InlineData("\"\\u{D800}\"")]
+    [InlineData("\"\\u{1234567}\"")]
+    [InlineData("\"\\u{G}\"")]
+    [InlineData("\"\\u{-1}\"")]
+    public void Parse_BadUnicodeEscapes_Throw(string text) =>
+        Assert.Throws<ParseException>(() => Parser.Parse(text));
+
     // ---- round trips
 
     [Theory]
@@ -457,6 +774,27 @@ public class ParserTests
     [InlineData(@"#\😀")]
     [InlineData(@"#\xa0")]
     [InlineData("foo")]
+    [InlineData("Foo")]
+    [InlineData("nil")]
+    [InlineData("true")]
+    [InlineData("false")]
+    [InlineData(":a")]
+    [InlineData(":Foo-bar")]
+    [InlineData("pkg:name")]
+    [InlineData("pkg::name")]
+    [InlineData("'x")]
+    [InlineData("`(a ,b ,@c)")]
+    [InlineData("''x")]
+    [InlineData("'()")]
+    [InlineData("(quote)")]
+    [InlineData("(quote a b)")]
+    [InlineData("(unquote @x)")]
+    [InlineData("(unquote-splicing @x)")]
+    [InlineData("(a 'b `c ,d ,@e)")]
+    [InlineData("\"\\u0007 bell\"")]
+    [InlineData("\"\\ud800 lone\"")]
+    [InlineData("\"😀 emoji\"")]
+    [InlineData("\"a\\u0000b\"")]
     [InlineData("\"a\\\"b\\n\"")]
     [InlineData("()")]
     [InlineData(@"(define (sq x) (* x x) ""s"" 1.5 2f 3d 4b #\z 1/3 5N 6M #\😀)")]
@@ -477,6 +815,15 @@ public class ParserTests
     [InlineData("1e3", "1000.0")]
     [InlineData("3.", "3.0")]
     [InlineData("1.5M", "1.5M")]
+    [InlineData("(quote x)", "'x")]
+    [InlineData("(quasiquote (a (unquote b) (unquote-splicing c)))", "`(a ,b ,@c)")]
+    [InlineData("(unquote @x)", "(unquote @x)")]
+    [InlineData("'(quote x)", "''x")]
+    [InlineData("#| c |# 'x ; d", "'x")]
+    [InlineData("\"\\u0041\"", "\"A\"")]
+    [InlineData("\"\\u{1F600}\"", "\"😀\"")]
+    [InlineData("\"\\u0007\"", "\"\\u0007\"")]
+    [InlineData("\"\\ud83d\\ude00\"", "\"😀\"")]
     public void ToSyntax_IsCanonical(string text, string expected) =>
         Assert.Equal(expected, Parser.Parse(text).ToSyntax());
 }

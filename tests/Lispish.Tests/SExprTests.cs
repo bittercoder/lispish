@@ -122,6 +122,88 @@ public class SExprTests
     }
 
     [Fact]
+    public void Constants_ToSyntax()
+    {
+        Assert.Equal("nil", NilValue.Instance.ToSyntax());
+        Assert.Equal("true", BooleanValue.True.ToSyntax());
+        Assert.Equal("false", new BooleanValue(false).ToSyntax());
+    }
+
+    [Fact]
+    public void Constants_HaveValueEquality()
+    {
+        Assert.Equal(BooleanValue.True, new BooleanValue(true));
+        Assert.NotEqual(BooleanValue.True, BooleanValue.False);
+        Assert.NotEqual<SExprBase>(NilValue.Instance, new List());
+        Assert.NotEqual<SExprBase>(NilValue.Instance, BooleanValue.False);
+    }
+
+    [Theory]
+    [InlineData("a", ":a")]
+    [InlineData("foo-bar", ":foo-bar")]
+    public void Keyword_ToSyntax(string name, string expected) =>
+        Assert.Equal(expected, new KeywordValue(name).ToSyntax());
+
+    [Fact]
+    public void Keyword_IsNotASymbol() =>
+        Assert.NotEqual<SExprBase>(new KeywordValue("a"), new Symbol("a"));
+
+    [Fact]
+    public void QualifiedSymbol_ToSyntax()
+    {
+        Assert.Equal("pkg:name", new Symbol("name", "pkg").ToSyntax());
+        Assert.Equal("pkg::name", new Symbol("name", "pkg", IsInternal: true).ToSyntax());
+    }
+
+    [Fact]
+    public void Symbols_AreCaseSensitive() =>
+        Assert.NotEqual(new Symbol("foo"), new Symbol("Foo"));
+
+    [Theory]
+    [InlineData("quote", "'x")]
+    [InlineData("quasiquote", "`x")]
+    [InlineData("unquote", ",x")]
+    [InlineData("unquote-splicing", ",@x")]
+    public void QuoteForms_PrintWithPrefixSyntax(string head, string expected) =>
+        Assert.Equal(expected, new List(new Symbol(head), new Symbol("x")).ToSyntax());
+
+    [Fact]
+    public void QuoteForms_Nest() =>
+        Assert.Equal("'(a ,b)",
+            new List(new Symbol("quote"), new List(new Symbol("a"), new List(new Symbol("unquote"), new Symbol("b")))).ToSyntax());
+
+    [Fact]
+    public void QuoteForms_WithWrongShape_PrintAsPlainLists()
+    {
+        Assert.Equal("(quote)", new List(new Symbol("quote")).ToSyntax());
+        Assert.Equal("(quote a b)", new List(new Symbol("quote"), new Symbol("a"), new Symbol("b")).ToSyntax());
+        Assert.Equal("(pkg:quote x)", new List(new Symbol("quote", "pkg"), new Symbol("x")).ToSyntax());
+    }
+
+    [Fact]
+    public void Unquote_OfAnAtSymbol_KeepsLongFormSoItDoesNotReadAsSplicing() =>
+        Assert.Equal("(unquote @x)", new List(new Symbol("unquote"), new Symbol("@x")).ToSyntax());
+
+    [Theory]
+    [InlineData("\u0007", "\"\\u0007\"")]
+    [InlineData("\0", "\"\\u0000\"")]
+    [InlineData("\u001b", "\"\\u001b\"")]
+    [InlineData("\u007f", "\"\\u007f\"")]
+    [InlineData("😀", "\"😀\"")]
+    [InlineData("é", "\"é\"")]
+    public void StringValue_ToSyntax_EscapesControlCharactersAndLoneSurrogates(string value, string expected) =>
+        Assert.Equal(expected, new StringValue(value).ToSyntax());
+
+    [Fact]
+    public void StringValue_ToSyntax_EscapesLoneSurrogates_ButKeepsValidPairs()
+    {
+        // Built in code: xUnit's theory data cannot carry lone surrogates.
+        Assert.Equal("\"\\ud800\"", new StringValue("\ud800").ToSyntax());
+        Assert.Equal("\"\\udc00x\"", new StringValue("\udc00x").ToSyntax());
+        Assert.Equal("\"\\udc00\ud83d\ude00\\ud83d\"", new StringValue("\udc00\ud83d\ude00\ud83d").ToSyntax());
+    }
+
+    [Fact]
     public void Symbol_ToSyntax_IsBareName() =>
         Assert.Equal("foo", new Symbol("foo").ToSyntax());
 

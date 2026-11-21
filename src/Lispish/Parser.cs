@@ -24,7 +24,13 @@ public class ParseException(string message, int line, int column)
 /// <item>doubles <c>1.5</c>, <c>3.</c>, <c>1e3</c>, <c>1.5e-3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c></item>
 /// <item>decimals <c>1.5M</c>, <c>42M</c>; floats <c>1.5f</c>; bytes <c>255b</c></item>
 /// <item>characters <c>#\a</c>, <c>#\😀</c>, <c>#\space</c>, <c>#\x41</c>; strings <c>"a\n"</c></item>
-/// <item>symbols <c>foo</c>, <c>+</c>; lists <c>(a b)</c>; <c>;</c> line comments</item>
+/// <item><c>nil</c>, <c>true</c>, <c>false</c>; keywords <c>:a</c></item>
+/// <item>symbols <c>foo</c>, <c>+</c> (case-sensitive), package-qualified <c>pkg:name</c> and <c>pkg::name</c></item>
+/// <item>lists <c>(a b)</c></item>
+/// <item>quoting <c>'x</c>, <c>`x</c>, <c>,x</c>, <c>,@x</c>, which read as <c>(quote x)</c>, <c>(quasiquote x)</c>,
+/// <c>(unquote x)</c> and <c>(unquote-splicing x)</c></item>
+/// <item><c>;</c> line comments and nestable <c>#| ... |#</c> block comments</item>
+/// <item>string escapes <c>\\ \" \n \r \t</c>, <c>\uXXXX</c> (a UTF-16 unit) and <c>\u{X...}</c> (a code point)</item>
 /// </list>
 /// </summary>
 /// <remarks>
@@ -133,11 +139,72 @@ public static class Parser
     private static readonly ConcurrentDictionary<string, Symbol>.AlternateLookup<ReadOnlySpan<char>> SymbolLookup =
         Symbols.GetAlternateLookup<ReadOnlySpan<char>>();
 
-    private static Symbol InternSymbol(ReadOnlySpan<char> name)
+    private static Symbol InternSymbol(ReadOnlySpan<char> token)
     {
-        if (SymbolLookup.TryGetValue(name, out var existing)) return existing;
-        var text = name.ToString();
-        return Symbols.GetOrAdd(text, static t => new Symbol(t));
+        if (SymbolLookup.TryGetValue(token, out var existing)) return existing;
+        return Symbols.GetOrAdd(token.ToString(), static t => MakeSymbol(t));
+    }
+
+    // Splits "pkg:name" / "pkg::name". Returns false for malformed qualified names (empty parts, extra colons).
+    private static bool TrySplitQualified(ReadOnlySpan<char> token, out int packageLength, out int nameStart)
+    {
+        packageLength = nameStart = 0;
+        var colon = token.IndexOf(':');
+        if (colon <= 0) return false;
+
+        packageLength = colon;
+        nameStart = colon + (colon + 1 < token.Length && token[colon + 1] == ':' ? 2 : 1);
+        var name = token[nameStart..];
+        return !name.IsEmpty && !name.Contains(':');
+    }
+
+    private static Symbol MakeSymbol(string text)
+    {
+        if (!text.Contains(':')) return new Symbol(text);
+        TrySplitQualified(text, out var packageLength, out var nameStart);
+        return new Symbol(text[nameStart..], text[..packageLength], nameStart - packageLength == 2);
+    }
+
+    // Keywords are interned by name (without the colon), like symbols.
+    private static readonly ConcurrentDictionary<string, KeywordValue> Keywords = new();
+    private static readonly ConcurrentDictionary<string, KeywordValue>.AlternateLookup<ReadOnlySpan<char>> KeywordLookup =
+        Keywords.GetAlternateLookup<ReadOnlySpan<char>>();
+
+    private static KeywordValue InternKeyword(ReadOnlySpan<char> name)
+    {
+        if (KeywordLookup.TryGetValue(name, out var existing)) return existing;
+        return Keywords.GetOrAdd(name.ToString(), static n => new KeywordValue(n));
+    }
+
+    private static readonly Symbol QuoteSymbol = InternSymbol("quote");
+    private static readonly Symbol QuasiquoteSymbol = InternSymbol("quasiquote");
+    private static readonly Symbol UnquoteSymbol = InternSymbol("unquote");
+    private static readonly Symbol UnquoteSplicingSymbol = InternSymbol("unquote-splicing");
+
+    // Reads one hex-escape: \uXXXX (exactly four digits, any UTF-16 unit) or \u{X...} (1-6 digits, a code point).
+    // `index` is the position of the backslash. Returns false if the escape is malformed.
+    private static bool TryReadUnicodeEscape(ReadOnlySpan<char> text, int index, out int codePoint, out int consumed)
+    {
+        codePoint = consumed = 0;
+        var start = index + 2; // after "\u"
+        if (start < text.Length && text[start] == '{')
+        {
+            var close = text[start..].IndexOf('}');
+            if (close < 0) return false;
+            var digits = text[(start + 1)..(start + close)];
+            if (digits.Length is < 1 or > 6
+                || !int.TryParse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out codePoint)
+                || !Rune.IsValid(codePoint))
+                return false;
+            consumed = close + 3; // \u{ ... }
+            return true;
+        }
+
+        if (start + 4 > text.Length
+            || !int.TryParse(text.Slice(start, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out codePoint))
+            return false;
+        consumed = 6;
+        return true;
     }
 
     private ref struct Reader(string text, List<SExprBase> stack)
@@ -173,8 +240,54 @@ public static class Parser
                     var end = _text[_pos..].IndexOf('\n');
                     SkipTo(end < 0 ? _text.Length : _pos + end);
                 }
+                else if (c == '#' && _pos + 1 < _text.Length && _text[_pos + 1] == '|') SkipBlockComment();
                 else break;
             }
+        }
+
+        // #| ... |# comments nest, as in Common Lisp.
+        private void SkipBlockComment()
+        {
+            var (line, column) = (_line, _column);
+            var depth = 1;
+            var i = _pos + 2;
+            while (depth > 0)
+            {
+                if (i + 1 >= _text.Length) throw new ParseException("Unterminated block comment", line, column);
+                if (_text[i] == '|' && _text[i + 1] == '#') { depth--; i += 2; }
+                else if (_text[i] == '#' && _text[i + 1] == '|') { depth++; i += 2; }
+                else i++;
+            }
+            SkipTo(i);
+        }
+
+        // 'x  `x  ,x  ,@x  become (quote x), (quasiquote x), (unquote x), (unquote-splicing x).
+        private SExprBase ReadQuoted()
+        {
+            var (line, column) = (_line, _column);
+            Symbol head;
+            switch (_text[_pos])
+            {
+                case '\'':
+                    head = QuoteSymbol;
+                    SkipTo(_pos + 1);
+                    break;
+                case '`':
+                    head = QuasiquoteSymbol;
+                    SkipTo(_pos + 1);
+                    break;
+                default:
+                    var splicing = _pos + 1 < _text.Length && _text[_pos + 1] == '@';
+                    head = splicing ? UnquoteSplicingSymbol : UnquoteSymbol;
+                    SkipTo(_pos + (splicing ? 2 : 1));
+                    break;
+            }
+
+            SkipTrivia();
+            if (AtEnd || _text[_pos] == ')')
+                throw new ParseException($"Expected an expression after '{head.Name}' prefix", line, column);
+            var inner = ReadExpr();
+            return new List(ImmutableArray.Create<SExprBase>(head, inner));
         }
 
         public SExprBase ReadExpr()
@@ -184,6 +297,7 @@ public static class Parser
                 case '(': return ReadList();
                 case ')': throw Error("Unexpected ')'");
                 case '"': return ReadString();
+                case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
                 default: return ReadAtom();
             }
@@ -230,6 +344,17 @@ public static class Parser
                     hasEscape = true;
                     if (i + 1 >= _text.Length) throw new ParseException("Unterminated string", line, column);
                     var escaped = _text[i + 1];
+                    if (escaped == 'u')
+                    {
+                        if (!TryReadUnicodeEscape(_text, i, out var codePoint, out var consumed))
+                        {
+                            SkipTo(i + 2);
+                            throw Error("Invalid \\u escape; expected \\uXXXX or \\u{X...} with a valid code point");
+                        }
+                        i += consumed;
+                        length += codePoint > 0xFFFF ? 2 : 1;
+                        continue;
+                    }
                     if (escaped is not ('\\' or '"' or 'n' or 'r' or 't'))
                     {
                         SkipTo(i + 2);
@@ -251,6 +376,14 @@ public static class Parser
                     for (var s = 0; s < src.Length; s++)
                     {
                         var c = src[s];
+                        if (c == '\\' && src[s + 1] == 'u')
+                        {
+                            TryReadUnicodeEscape(src, s, out var codePoint, out var consumed);
+                            s += consumed - 1;
+                            if (codePoint > 0xFFFF) d += new Rune(codePoint).EncodeToUtf16(dest[d..]);
+                            else dest[d++] = (char)codePoint;
+                            continue;
+                        }
                         if (c == '\\')
                         {
                             c = src[++s] switch { 'n' => '\n', 'r' => '\r', 't' => '\t', var other => other };
@@ -352,8 +485,31 @@ public static class Parser
                         ? Bytes[b]
                         : throw new ParseException($"Byte '{token}' is out of range (0-255)", line, column);
                 default:
-                    return InternSymbol(token);
+                    return ReadNameOrConstant(token, line, column);
             }
+        }
+
+        // Anything that is not a number: nil/true/false, keywords, and (package-qualified) symbols. Case-sensitive.
+        private static AtomBase ReadNameOrConstant(ReadOnlySpan<char> token, int line, int column)
+        {
+            if (token is "nil") return NilValue.Instance;
+            if (token is "true") return BooleanValue.True;
+            if (token is "false") return BooleanValue.False;
+
+            if (token[0] == ':')
+            {
+                var name = token[1..];
+                if (name.IsEmpty) throw new ParseException("A keyword needs a name after ':'", line, column);
+                if (name.Contains(':'))
+                    throw new ParseException($"Invalid keyword '{token}'; a keyword cannot contain another ':'", line, column);
+                return InternKeyword(name);
+            }
+
+            if (token.Contains(':') && !TrySplitQualified(token, out _, out _))
+                throw new ParseException(
+                    $"Invalid package-qualified symbol '{token}'; expected pkg:name or pkg::name", line, column);
+
+            return InternSymbol(token);
         }
 
         private static AtomBase ReadSymbolicValue(ReadOnlySpan<char> token, int line, int column) => token switch
@@ -410,7 +566,7 @@ public static class Parser
             _ => -1
         };
 
-        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';';
+        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
