@@ -20,55 +20,58 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 }
 
 /// <summary>
-/// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the global environment,
-/// <c>(quote x)</c> returns <c>x</c>, and any other list is a call to a builtin function.
+/// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
+/// forms <c>quote</c> and <c>define</c> are handled here, and any other list is a call to a builtin function.
 /// </summary>
 public sealed class Evaluator
 {
-    private readonly Dictionary<string, SExprBase> _globals = new();
+    private readonly Environment _global = new();
 
     public Evaluator()
     {
-        Define("+", args => Fold(args, "+", 0, Add));
-        Define("*", args => Fold(args, "*", 1, Multiply));
-        Define("-", args => FoldWithInverse(args, "-", Subtract, Negate));
-        Define("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)));
+        DefineBuiltin("+", args => Fold(args, "+", 0, Add));
+        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply));
+        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate));
+        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)));
 
         // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
-        Define("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
-        Define("float", args => Convert(args, "float", x => new FloatValue((float)ToDouble(x))));
-        Define("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))));
-        Define("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))));
-        Define("byte", args => Convert(args, "byte", x =>
+        DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
+        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue((float)ToDouble(x))));
+        DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))));
+        DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))));
+        DefineBuiltin("byte", args => Convert(args, "byte", x =>
         {
             var n = Truncate(x);
             return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
         }));
     }
 
-    private void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-        _globals[name] = new BuiltinFunction(name, (args, _) => body(args));
+    private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)));
 
-    public SExprBase Eval(SExprBase expr)
+    /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
+    public SExprBase Eval(SExprBase expr) => Eval(expr, _global);
+
+    private SExprBase Eval(SExprBase expr, Environment env)
     {
         switch (expr)
         {
             case Symbol { Package: not null } s:
                 throw new EvalException($"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
             case Symbol s:
-                return _globals.TryGetValue(s.Name, out var value)
+                return env.TryLookup(s.Name, out var value)
                     ? value
                     : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
             case List { Values.Length: 0 } empty:
                 return empty;
             case List list:
-                return EvalCall(list);
+                return EvalCall(list, env);
             default:
                 return expr; // numbers, strings, characters, keywords, nil and booleans evaluate to themselves
         }
     }
 
-    private SExprBase EvalCall(List list)
+    private SExprBase EvalCall(List list, Environment env)
     {
         var head = list.Values[0];
         if (head is Symbol { Name: "quote", Package: null })
@@ -78,11 +81,14 @@ public sealed class Evaluator
                 : throw new EvalException("quote takes exactly one argument", list.Position);
         }
 
-        var function = Eval(head) as BuiltinFunction
+        if (head is Symbol { Name: "define", Package: null })
+            return EvalDefine(list, env);
+
+        var function = Eval(head, env) as BuiltinFunction
                        ?? throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
         var args = new SExprBase[list.Values.Length - 1];
-        for (var i = 0; i < args.Length; i++) args[i] = Eval(list.Values[i + 1]);
+        for (var i = 0; i < args.Length; i++) args[i] = Eval(list.Values[i + 1], env);
         try
         {
             return function.Body(args, list.Position);
@@ -99,6 +105,18 @@ public sealed class Evaluator
         {
             throw new EvalException("Numeric overflow", list.Position);
         }
+    }
+
+    // (define name expr) binds name in the current scope and returns the symbol, so the REPL echoes the name.
+    private SExprBase EvalDefine(List list, Environment env)
+    {
+        if (list.Values.Length != 3)
+            throw new EvalException("define expects (define name expression)", list.Position);
+        if (list.Values[1] is not Symbol { Package: null } name)
+            throw new EvalException($"define: expected a symbol to define, got {list.Values[1].ToSyntax()}", list.Values[1].Position);
+
+        env.Define(name.Name, Eval(list.Values[2], env));
+        return name;
     }
 
     // ---- arithmetic

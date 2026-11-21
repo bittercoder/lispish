@@ -123,6 +123,58 @@ public class EvaluatorTests
     }
 }
 
+public class DefineTests
+{
+    private static List<string> Run(params string[] sources)
+    {
+        var evaluator = new Evaluator();
+        return sources.Select(s => evaluator.Eval(Parser.Parse(s)).ToSyntax()).ToList();
+    }
+
+    [Fact]
+    public void Define_BindsAValueAndReturnsTheName() => Assert.Equal(["x", "42"], Run("(define x 42)", "x"));
+
+    [Fact]
+    public void Define_EvaluatesItsExpression() => Assert.Equal(["x", "7"], Run("(define x (+ 3 4))", "x"));
+
+    [Fact]
+    public void Define_CanUseEarlierDefinitions() =>
+        Assert.Equal(["a", "b", "11"], Run("(define a 5)", "(define b (* a 2))", "(+ a b 1 -5)"));
+
+    [Fact]
+    public void Define_CanRebind() => Assert.Equal(["x", "x", "2"], Run("(define x 1)", "(define x 2)", "x"));
+
+    [Fact]
+    public void Define_DoesNotEvaluateTheName() => Assert.Equal(["x", "x"], Run("(define x 1)", "(define x 2)").Take(2));
+
+    [Fact]
+    public void Define_CanShadowBuiltins() => Assert.Equal(["+", "5"], Run("(define + 5)", "+"));
+
+    [Fact]
+    public void Define_ValueCanBeAFunction() => Assert.Equal(["add", "6"], Run("(define add +)", "(add 1 2 3)"));
+
+    [Theory]
+    [InlineData("(define)", "expects")]
+    [InlineData("(define x)", "expects")]
+    [InlineData("(define x 1 2)", "expects")]
+    [InlineData("(define 1 2)", "expected a symbol")]
+    [InlineData("(define pkg:x 2)", "expected a symbol")]
+    [InlineData("(define x undefined-name)", "Unbound symbol")]
+    public void Define_Errors(string source, string message)
+    {
+        var e = Assert.Throws<EvalException>(() => new Evaluator().Eval(Parser.Parse(source)));
+        Assert.Contains(message, e.Message);
+    }
+
+    [Fact]
+    public void FailedDefine_LeavesTheNameUnbound()
+    {
+        var evaluator = new Evaluator();
+        Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(define y (/ 1 0))")));
+        Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("y")));
+    }
+}
+
 public class ReplTests
 {
     private static string Run(string input)
@@ -167,6 +219,10 @@ public class ReplTests
         Assert.Contains("Parse error:", output);
         Assert.Contains("lispish> 2\n", output);
     }
+
+    [Fact]
+    public void Definitions_PersistAcrossLines() =>
+        Assert.Contains("lispish> 10\n", Run("(define x 4)\n(+ x 6)\n"));
 
     [Fact]
     public void Exit_StopsTheLoop() => Assert.DoesNotContain("99", Run("(exit)\n(+ 99 0)\n"));
