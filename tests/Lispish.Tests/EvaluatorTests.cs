@@ -1,0 +1,176 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class EvaluatorTests
+{
+    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+
+    [Theory]
+    [InlineData("42", "42")]
+    [InlineData("\"hi\"", "\"hi\"")]
+    [InlineData("nil", "nil")]
+    [InlineData(":k", ":k")]
+    [InlineData("()", "()")]
+    [InlineData("'x", "x")]
+    [InlineData("'(1 2)", "(1 2)")]
+    [InlineData("(+)", "0")]
+    [InlineData("(*)", "1")]
+    [InlineData("(+ 1 2)", "3")]
+    [InlineData("(+ 1 2 3 4)", "10")]
+    [InlineData("(- 10 3)", "7")]
+    [InlineData("(- 10 3 2)", "5")]
+    [InlineData("(- 5)", "-5")]
+    [InlineData("(* 6 7)", "42")]
+    [InlineData("(+ (* 2 3) (- 10 4))", "12")]
+    [InlineData("(/ 6 3)", "2")]
+    [InlineData("(/ 1 2)", "1/2")]
+    [InlineData("(/ 2)", "1/2")]
+    [InlineData("(+ 1/2 1/3)", "5/6")]
+    [InlineData("(+ 1/2 1/2)", "1")]
+    [InlineData("(+ 1 2.5)", "3.5")]
+    [InlineData("(* 1/2 4.0)", "2.0")]
+    [InlineData("(+ 1 1/2 0.5)", "2.0")]
+    // contagion: the broader representation wins, in any order
+    [InlineData("(+ 1.0 2.1 10b)", "13.1")]
+    [InlineData("(+ 1.0 2.1 10.0)", "13.1")]
+    [InlineData("(+ 10b 1.0 2.1)", "13.1")]
+    [InlineData("(+ 1b 2b)", "3")]
+    [InlineData("(+ 200b 100b)", "300")]
+    [InlineData("(+ 1b 2)", "3")]
+    [InlineData("(+ 1 2N)", "3")]
+    [InlineData("(+ 1.5M 1)", "2.5M")]
+    [InlineData("(+ 1.5M 1/2)", "2")]
+    [InlineData("(+ 1/3 1.5M)", "11/6")]
+    [InlineData("(+ 1.5M 1.5)", "3.0")]
+    [InlineData("(+ 1.5M 1.5f)", "3f")]
+    [InlineData("(+ 1.5f 1)", "2.5f")]
+    [InlineData("(+ 1.5f 1.5)", "3.0")]
+    [InlineData("(* 2.5M 2)", "5.0M")]
+    [InlineData("(/ 1M 4)", "0.25M")]
+    [InlineData("(- 5b)", "-5")]
+    // explicit conversions
+    [InlineData("(double 1/4)", "0.25")]
+    [InlineData("(double 3)", "3.0")]
+    [InlineData("(decimal 1/4)", "0.25M")]
+    [InlineData("(decimal 1/3)", "0.3333333333333333333333333333M")]
+    [InlineData("(decimal 2)", "2M")]
+    [InlineData("(decimal 0.1)", "0.1M")]
+    [InlineData("(float 1/4)", "0.25f")]
+    [InlineData("(int 7/2)", "3")]
+    [InlineData("(int -7/2)", "-3")]
+    [InlineData("(int 3.9)", "3")]
+    [InlineData("(int -3.9)", "-3")]
+    [InlineData("(int 2.75M)", "2")]
+    [InlineData("(byte 200)", "200b")]
+    [InlineData("(+ 0.1M 0.2M)", "0.3M")]
+    // a decimal that a float/double could not hold faithfully stays a decimal when the float/double converts cleanly
+    [InlineData("(+ 1.1234567890M 1.0f)", "2.1234567890M")]
+    [InlineData("(+ 1.0f 1.1234567890M)", "2.1234567890M")]
+    [InlineData("(- 1.1234567890M 0.5f)", "0.6234567890M")]
+    [InlineData("(- 1.1234567890M 0.5)", "0.623456789")]    // 10 digits fit a double, so the double rule applies
+    [InlineData("(+ 1.1234567890123456789M 0.5)", "1.6234567890123456789M")]
+    [InlineData("(+ 0.1 0.2M)", "0.30000000000000004")]   // 0.2M survives as a double, so the double rule applies
+    [InlineData("(+ 0.1M 0.5f)", "0.6f")]                  // 0.1M survives as a float
+    [InlineData("(+ 1.1234567890M 1e300)", "1E+300")]       // 1e300 cannot become a decimal, so the double wins
+    [InlineData("(+ 1.1234567890M ##Inf)", "##Inf")]
+    [InlineData("(decimal 0.30000000000000004)", "0.30000000000000004M")]
+    public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void Addition_PromotesToBigIntegers() =>
+        Assert.Equal("9223372036854775808N", Eval("(+ 9223372036854775807 1)"));
+
+    [Fact]
+    public void Multiplication_PromotesToBigIntegers() =>
+        Assert.Equal("85070591730234615847396907784232501249N", Eval("(* 9223372036854775807 9223372036854775807)"));
+
+    [Fact]
+    public void Results_DemoteBackToLong() =>
+        Assert.Equal("9223372036854775807", Eval("(- 9223372036854775808N 1)"));
+
+    [Theory]
+    [InlineData("undefined-name", "Unbound symbol")]
+    [InlineData("(1 2)", "Not a function")]
+    [InlineData("(/ 1 0)", "Division by zero")]
+    [InlineData("(+ 1 \"a\")", "not a number")]
+    [InlineData("(byte 256)", "out of range")]
+    [InlineData("(byte -1)", "out of range")]
+    [InlineData("(double)", "exactly one argument")]
+    [InlineData("(int ##NaN)", "Cannot convert")]
+    [InlineData("(decimal ##Inf)", "overflow")]
+    [InlineData("(-)", "at least one argument")]
+    [InlineData("(quote 1 2)", "exactly one argument")]
+    [InlineData("pkg:x", "not supported")]
+    public void Errors(string source, string message)
+    {
+        var e = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Contains(message, e.Message);
+    }
+
+    [Fact]
+    public void BuiltinErrors_GetTheCallPosition()
+    {
+        var e = Assert.Throws<EvalException>(() => Eval("\n (double)"));
+        Assert.Equal(new SourcePosition(2, 2), e.Position);
+    }
+
+    [Fact]
+    public void Errors_CarryPositions()
+    {
+        var e = Assert.Throws<EvalException>(() => Eval("(+ 1\n   foo)"));
+        Assert.Equal(new SourcePosition(2, 4), e.Position);
+    }
+}
+
+public class ReplTests
+{
+    private static string Run(string input)
+    {
+        var output = new StringWriter();
+        Repl.Run(new StringReader(input), output);
+        return output.ToString().ReplaceLineEndings("\n");
+    }
+
+    [Fact]
+    public void PrintsEvaluatedResults()
+    {
+        var output = Run("(+ 1 2)\n(- 10 4)\n");
+        Assert.Contains("lispish> 3\n", output);
+        Assert.Contains("lispish> 6\n", output);
+    }
+
+    [Fact]
+    public void MultipleExpressionsOnOneLine_PrintEach() =>
+        Assert.Contains("lispish> 3\n2\n", Run("(+ 1 2) (+ 1 1)\n"));
+
+    [Fact]
+    public void MultiLineInput_ContinuesUntilComplete()
+    {
+        var output = Run("(+ 1\n 2)\n");
+        Assert.Contains("......> 3\n", output);
+    }
+
+    [Fact]
+    public void Errors_AreReportedAndTheLoopContinues()
+    {
+        var output = Run("(/ 1 0)\nfoo\n(+ 1 1)\n");
+        Assert.Contains("Error: Division by zero", output);
+        Assert.Contains("Error: Unbound symbol: foo", output);
+        Assert.Contains("lispish> 2\n", output);
+    }
+
+    [Fact]
+    public void ParseErrors_AreReportedAndTheLoopContinues()
+    {
+        var output = Run(")\n(+ 1 1)\n");
+        Assert.Contains("Parse error:", output);
+        Assert.Contains("lispish> 2\n", output);
+    }
+
+    [Fact]
+    public void Exit_StopsTheLoop() => Assert.DoesNotContain("99", Run("(exit)\n(+ 99 0)\n"));
+
+    [Fact]
+    public void BlankLines_AreIgnored() => Assert.Contains("lispish> lispish> 3\n", Run("\n(+ 1 2)\n"));
+}

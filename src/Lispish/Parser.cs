@@ -35,8 +35,8 @@ public class ParseException(string message, int line, int column)
 /// </summary>
 /// <remarks>
 /// Allocation-conscious: the parser works over spans and allocates only the AST itself, namely one node per
-/// value, one array per non-empty list and one string per string literal or newly seen symbol name.
-/// Symbols are interned, small integers are cached and the empty list is shared.
+/// occurrence (each records its source position), one array per non-empty list and one string per string literal.
+/// Symbol and keyword names (and package names) are interned, so repeated names share one string.
 /// </remarks>
 public static class Parser
 {
@@ -98,51 +98,17 @@ public static class Parser
         t_stack = stack;
     }
 
-    private static readonly List EmptyList = new(ImmutableArray<SExprBase>.Empty);
+    // Names are interned for the life of the process, so repeated symbols and keywords share one string. Lookup by
+    // span avoids allocating a string for names that have been seen before.
+    private static readonly ConcurrentDictionary<string, string> Names = new();
+    private static readonly ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> NameLookup =
+        Names.GetAlternateLookup<ReadOnlySpan<char>>();
 
-    private const int SmallIntMin = -16, SmallIntMax = 255;
-    private static readonly IntValue[] SmallInts = CreateSmallInts();
-
-    private static IntValue[] CreateSmallInts()
+    private static string InternName(ReadOnlySpan<char> text)
     {
-        var cache = new IntValue[SmallIntMax - SmallIntMin + 1];
-        for (var i = 0; i < cache.Length; i++) cache[i] = new IntValue(i + SmallIntMin);
-        return cache;
-    }
-
-    private static IntValue MakeInt(long value) =>
-        value is >= SmallIntMin and <= SmallIntMax ? SmallInts[value - SmallIntMin] : new IntValue(value);
-
-    private static readonly ByteValue[] Bytes = CreateBytes();
-
-    private static ByteValue[] CreateBytes()
-    {
-        var cache = new ByteValue[256];
-        for (var i = 0; i < cache.Length; i++) cache[i] = new ByteValue((byte)i);
-        return cache;
-    }
-
-    private static readonly CharacterValue[] AsciiChars = CreateAsciiChars();
-
-    private static CharacterValue[] CreateAsciiChars()
-    {
-        var cache = new CharacterValue[128];
-        for (var i = 0; i < cache.Length; i++) cache[i] = new CharacterValue(new Rune(i));
-        return cache;
-    }
-
-    private static CharacterValue MakeChar(Rune r) => r.Value < AsciiChars.Length ? AsciiChars[r.Value] : new CharacterValue(r);
-
-    // Symbols are interned for the life of the process, like in most Lisps. Lookup by span avoids allocating
-    // a string for names that have been seen before.
-    private static readonly ConcurrentDictionary<string, Symbol> Symbols = new();
-    private static readonly ConcurrentDictionary<string, Symbol>.AlternateLookup<ReadOnlySpan<char>> SymbolLookup =
-        Symbols.GetAlternateLookup<ReadOnlySpan<char>>();
-
-    private static Symbol InternSymbol(ReadOnlySpan<char> token)
-    {
-        if (SymbolLookup.TryGetValue(token, out var existing)) return existing;
-        return Symbols.GetOrAdd(token.ToString(), static t => MakeSymbol(t));
+        if (NameLookup.TryGetValue(text, out var existing)) return existing;
+        var name = text.ToString();
+        return Names.GetOrAdd(name, name);
     }
 
     // Splits "pkg:name" / "pkg::name". Returns false for malformed qualified names (empty parts, extra colons).
@@ -158,28 +124,15 @@ public static class Parser
         return !name.IsEmpty && !name.Contains(':');
     }
 
-    private static Symbol MakeSymbol(string text)
+    private static Symbol MakeSymbol(ReadOnlySpan<char> token, SourcePosition position)
     {
-        if (!text.Contains(':')) return new Symbol(text);
-        TrySplitQualified(text, out var packageLength, out var nameStart);
-        return new Symbol(text[nameStart..], text[..packageLength], nameStart - packageLength == 2);
+        if (!token.Contains(':')) return new Symbol(InternName(token)) { Position = position };
+        TrySplitQualified(token, out var packageLength, out var nameStart);
+        return new Symbol(InternName(token[nameStart..]), InternName(token[..packageLength]), nameStart - packageLength == 2)
+        {
+            Position = position
+        };
     }
-
-    // Keywords are interned by name (without the colon), like symbols.
-    private static readonly ConcurrentDictionary<string, KeywordValue> Keywords = new();
-    private static readonly ConcurrentDictionary<string, KeywordValue>.AlternateLookup<ReadOnlySpan<char>> KeywordLookup =
-        Keywords.GetAlternateLookup<ReadOnlySpan<char>>();
-
-    private static KeywordValue InternKeyword(ReadOnlySpan<char> name)
-    {
-        if (KeywordLookup.TryGetValue(name, out var existing)) return existing;
-        return Keywords.GetOrAdd(name.ToString(), static n => new KeywordValue(n));
-    }
-
-    private static readonly Symbol QuoteSymbol = InternSymbol("quote");
-    private static readonly Symbol QuasiquoteSymbol = InternSymbol("quasiquote");
-    private static readonly Symbol UnquoteSymbol = InternSymbol("unquote");
-    private static readonly Symbol UnquoteSplicingSymbol = InternSymbol("unquote-splicing");
 
     // Reads one hex-escape: \uXXXX (exactly four digits, any UTF-16 unit) or \u{X...} (1-6 digits, a code point).
     // `index` is the position of the backslash. Returns false if the escape is malformed.
@@ -216,6 +169,8 @@ public static class Parser
         private int _column = 1;
 
         public readonly bool AtEnd => _pos >= _text.Length;
+
+        private static SourcePosition Pos(int line, int column) => new(line, column);
 
         public readonly ParseException Error(string message) => new(message, _line, _column);
 
@@ -265,29 +220,34 @@ public static class Parser
         private SExprBase ReadQuoted()
         {
             var (line, column) = (_line, _column);
-            Symbol head;
+            string head;
             switch (_text[_pos])
             {
                 case '\'':
-                    head = QuoteSymbol;
+                    head = "quote";
                     SkipTo(_pos + 1);
                     break;
                 case '`':
-                    head = QuasiquoteSymbol;
+                    head = "quasiquote";
                     SkipTo(_pos + 1);
                     break;
                 default:
                     var splicing = _pos + 1 < _text.Length && _text[_pos + 1] == '@';
-                    head = splicing ? UnquoteSplicingSymbol : UnquoteSymbol;
+                    head = splicing ? "unquote-splicing" : "unquote";
                     SkipTo(_pos + (splicing ? 2 : 1));
                     break;
             }
 
             SkipTrivia();
             if (AtEnd || _text[_pos] == ')')
-                throw new ParseException($"Expected an expression after '{head.Name}' prefix", line, column);
+                throw new ParseException($"Expected an expression after '{head}' prefix", line, column);
             var inner = ReadExpr();
-            return new List(ImmutableArray.Create<SExprBase>(head, inner));
+            var position = Pos(line, column);
+            // The synthesized head takes the prefix's position.
+            return new List(ImmutableArray.Create<SExprBase>(new Symbol(InternName(head)) { Position = position }, inner))
+            {
+                Position = position
+            };
         }
 
         public SExprBase ReadExpr()
@@ -316,10 +276,11 @@ public static class Parser
                 {
                     SkipTo(_pos + 1);
                     var count = _stack.Count - start;
-                    if (count == 0) return EmptyList;
+                    if (count == 0)
+                        return new List(ImmutableArray<SExprBase>.Empty) { Position = Pos(line, column) };
                     var items = ImmutableArray.Create(CollectionsMarshal.AsSpan(_stack).Slice(start, count));
                     _stack.RemoveRange(start, count);
-                    return new List(items);
+                    return new List(items) { Position = Pos(line, column) };
                 }
                 _stack.Add(ReadExpr());
             }
@@ -392,7 +353,7 @@ public static class Parser
                     }
                 });
             SkipTo(i + 1);
-            return new StringValue(value);
+            return new StringValue(value) { Position = Pos(line, column) };
         }
 
         // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)
@@ -425,28 +386,31 @@ public static class Parser
             else throw new ParseException($"Unknown character name '#\\{name}'", line, column);
 
             SkipTo(end);
-            return MakeChar(value);
+            return new CharacterValue(value) { Position = Pos(line, column) };
         }
 
         private SExprBase ReadAtom()
         {
             var (line, column) = (_line, _column);
+            var position = Pos(line, column);
             var end = _pos;
             while (end < _text.Length && !IsDelimiter(_text[end])) end++;
             var token = _text[_pos..end];
             SkipTo(end);
 
-            if (token.Length > 1 && token[0] == '#' && token[1] == '#') return ReadSymbolicValue(token, line, column);
+            if (token.Length > 1 && token[0] == '#' && token[1] == '#') return ReadSymbolicValue(token, position, line, column);
 
             switch (Classify(token))
             {
                 case TokenKind.Integer:
                     return long.TryParse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var l)
-                        ? MakeInt(l)
-                        : new BigIntValue(BigInteger.Parse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+                        ? new IntValue(l) { Position = position }
+                        : new BigIntValue(BigInteger.Parse(token, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture))
+                            { Position = position };
                 case TokenKind.BigInt:
                     return new BigIntValue(
-                        BigInteger.Parse(token[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+                        BigInteger.Parse(token[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture))
+                        { Position = position };
                 case TokenKind.Ratio:
                 {
                     var slash = token.IndexOf('/');
@@ -454,47 +418,47 @@ public static class Parser
                     var denominator = BigInteger.Parse(token[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture);
                     return denominator.IsZero
                         ? throw new ParseException($"Division by zero in ratio '{token}'", line, column)
-                        : Numbers.Ratio(numerator, denominator);
+                        : Numbers.Ratio(numerator, denominator) with { Position = position };
                 }
                 case TokenKind.Hex:
-                    return RadixInteger(token, 16, (token[0] is '+' or '-' ? 1 : 0) + 2, line, column);
+                    return RadixInteger(token, 16, (token[0] is '+' or '-' ? 1 : 0) + 2, position, line, column);
                 case TokenKind.Radix:
                 {
                     var r = token.IndexOfAny('r', 'R');
                     var radix = int.Parse(token[(token[0] is '+' or '-' ? 1 : 0)..r], CultureInfo.InvariantCulture);
                     return radix is >= 2 and <= 36
-                        ? RadixInteger(token, radix, r + 1, line, column)
+                        ? RadixInteger(token, radix, r + 1, position, line, column)
                         : throw new ParseException($"Radix {radix} is out of range (2-36) in '{token}'", line, column);
                 }
                 case TokenKind.Decimal:
                     return decimal.TryParse(token[..^1], FloatingStyles, CultureInfo.InvariantCulture, out var d)
-                        ? new DecimalValue(d)
+                        ? new DecimalValue(d) { Position = position }
                         : throw new ParseException($"Decimal '{token}' is out of range", line, column);
                 case TokenKind.Float:
                     return float.TryParse(token[..^1], FloatingStyles, CultureInfo.InvariantCulture, out var f)
                            && float.IsFinite(f)
-                        ? new FloatValue(f)
+                        ? new FloatValue(f) { Position = position }
                         : throw new ParseException($"Float '{token}' is out of range", line, column);
                 case TokenKind.Double:
                     return double.TryParse(token, FloatingStyles, CultureInfo.InvariantCulture, out var dbl)
                            && double.IsFinite(dbl)
-                        ? new DoubleValue(dbl)
+                        ? new DoubleValue(dbl) { Position = position }
                         : throw new ParseException($"Double '{token}' is out of range", line, column);
                 case TokenKind.Byte:
                     return byte.TryParse(token[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var b)
-                        ? Bytes[b]
+                        ? new ByteValue(b) { Position = position }
                         : throw new ParseException($"Byte '{token}' is out of range (0-255)", line, column);
                 default:
-                    return ReadNameOrConstant(token, line, column);
+                    return ReadNameOrConstant(token, position, line, column);
             }
         }
 
         // Anything that is not a number: nil/true/false, keywords, and (package-qualified) symbols. Case-sensitive.
-        private static AtomBase ReadNameOrConstant(ReadOnlySpan<char> token, int line, int column)
+        private static AtomBase ReadNameOrConstant(ReadOnlySpan<char> token, SourcePosition position, int line, int column)
         {
-            if (token is "nil") return NilValue.Instance;
-            if (token is "true") return BooleanValue.True;
-            if (token is "false") return BooleanValue.False;
+            if (token is "nil") return NilValue.Instance with { Position = position };
+            if (token is "true") return BooleanValue.True with { Position = position };
+            if (token is "false") return BooleanValue.False with { Position = position };
 
             if (token[0] == ':')
             {
@@ -502,27 +466,27 @@ public static class Parser
                 if (name.IsEmpty) throw new ParseException("A keyword needs a name after ':'", line, column);
                 if (name.Contains(':'))
                     throw new ParseException($"Invalid keyword '{token}'; a keyword cannot contain another ':'", line, column);
-                return InternKeyword(name);
+                return new KeywordValue(InternName(name)) { Position = position };
             }
 
             if (token.Contains(':') && !TrySplitQualified(token, out _, out _))
                 throw new ParseException(
                     $"Invalid package-qualified symbol '{token}'; expected pkg:name or pkg::name", line, column);
 
-            return InternSymbol(token);
+            return MakeSymbol(token, position);
         }
 
-        private static AtomBase ReadSymbolicValue(ReadOnlySpan<char> token, int line, int column) => token switch
+        private static AtomBase ReadSymbolicValue(ReadOnlySpan<char> token, SourcePosition position, int line, int column) => token switch
         {
-            "##NaN" => new DoubleValue(double.NaN),
-            "##Inf" => new DoubleValue(double.PositiveInfinity),
-            "##-Inf" => new DoubleValue(double.NegativeInfinity),
+            "##NaN" => new DoubleValue(double.NaN) { Position = position },
+            "##Inf" => new DoubleValue(double.PositiveInfinity) { Position = position },
+            "##-Inf" => new DoubleValue(double.NegativeInfinity) { Position = position },
             _ => throw new ParseException($"Unknown symbolic value '{token}'", line, column)
         };
 
         // Parses the digits after <paramref name="digitsStart"/> in the given radix, honoring a leading sign.
         // Values that do not fit in a long become big integers.
-        private static AtomBase RadixInteger(ReadOnlySpan<char> token, int radix, int digitsStart, int line, int column)
+        private static AtomBase RadixInteger(ReadOnlySpan<char> token, int radix, int digitsStart, SourcePosition position, int line, int column)
         {
             var negative = token[0] == '-';
             var digits = token[digitsStart..];
@@ -552,10 +516,10 @@ public static class Parser
             }
 
             if (!overflowed && accumulator <= long.MaxValue)
-                return MakeInt(negative ? -(long)accumulator : (long)accumulator);
+                return new IntValue(negative ? -(long)accumulator : (long)accumulator) { Position = position };
 
             if (!overflowed) big = accumulator;
-            return Numbers.Integer(negative ? -big : big);
+            return Numbers.Integer(negative ? -big : big) with { Position = position };
         }
 
         private static int DigitValue(char c) => c switch

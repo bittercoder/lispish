@@ -1,0 +1,301 @@
+using System.Globalization;
+using System.Numerics;
+
+namespace Lispish;
+
+/// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
+public class EvalException(string message, SourcePosition position)
+    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message)
+{
+    public SourcePosition Position { get; } = position;
+
+    /// <summary>The message without the position suffix.</summary>
+    public string Detail { get; } = message;
+}
+
+/// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
+public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> Body) : AtomBase
+{
+    public override string ToSyntax() => $"#<builtin {Name}>";
+}
+
+/// <summary>
+/// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the global environment,
+/// <c>(quote x)</c> returns <c>x</c>, and any other list is a call to a builtin function.
+/// </summary>
+public sealed class Evaluator
+{
+    private readonly Dictionary<string, SExprBase> _globals = new();
+
+    public Evaluator()
+    {
+        Define("+", args => Fold(args, "+", 0, Add));
+        Define("*", args => Fold(args, "*", 1, Multiply));
+        Define("-", args => FoldWithInverse(args, "-", Subtract, Negate));
+        Define("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)));
+
+        // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
+        Define("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
+        Define("float", args => Convert(args, "float", x => new FloatValue((float)ToDouble(x))));
+        Define("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))));
+        Define("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))));
+        Define("byte", args => Convert(args, "byte", x =>
+        {
+            var n = Truncate(x);
+            return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
+        }));
+    }
+
+    private void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+        _globals[name] = new BuiltinFunction(name, (args, _) => body(args));
+
+    public SExprBase Eval(SExprBase expr)
+    {
+        switch (expr)
+        {
+            case Symbol { Package: not null } s:
+                throw new EvalException($"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
+            case Symbol s:
+                return _globals.TryGetValue(s.Name, out var value)
+                    ? value
+                    : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
+            case List { Values.Length: 0 } empty:
+                return empty;
+            case List list:
+                return EvalCall(list);
+            default:
+                return expr; // numbers, strings, characters, keywords, nil and booleans evaluate to themselves
+        }
+    }
+
+    private SExprBase EvalCall(List list)
+    {
+        var head = list.Values[0];
+        if (head is Symbol { Name: "quote", Package: null })
+        {
+            return list.Values.Length == 2
+                ? list.Values[1]
+                : throw new EvalException("quote takes exactly one argument", list.Position);
+        }
+
+        var function = Eval(head) as BuiltinFunction
+                       ?? throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
+
+        var args = new SExprBase[list.Values.Length - 1];
+        for (var i = 0; i < args.Length; i++) args[i] = Eval(list.Values[i + 1]);
+        try
+        {
+            return function.Body(args, list.Position);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw new EvalException(e.Detail, list.Position); // builtins don't know where they were called from
+        }
+        catch (DivideByZeroException)
+        {
+            throw new EvalException("Division by zero", list.Position);
+        }
+        catch (OverflowException)
+        {
+            throw new EvalException("Numeric overflow", list.Position);
+        }
+    }
+
+    // ---- arithmetic
+    // Contagion follows the broader representation. From narrowest to broadest:
+    //   byte < int < bigint < decimal < ratio < float < double
+    // so (+ 1.0 2.1 10b) is the same as (+ 1.0 2.1 10.0). Decimals sit below ratios because every decimal is exactly
+    // a ratio, but not the other way round. Integers (including bytes) promote to big integers on overflow, and
+    // dividing integers gives an exact ratio. Bytes widen to int when combined with each other, so (+ 200b 100b) is 300.
+    //
+    // One refinement keeps decimals from being degraded by float/double: when a decimal meets a float or double and the
+    // decimal would NOT survive being converted to that type, but the float/double converts to a decimal without
+    // changing its value, the result stays a decimal. So (+ 1.1234567890M 1.0f) is 2.1234567890M, not a float.
+    // A float or double "converts faithfully" when its shortest round-trip text (what ToSyntax prints) is a decimal
+    // that reads back as the identical float/double.
+
+    private enum Rank { Byte, Int, BigInt, Decimal, Ratio, Float, Double }
+
+    private enum Op { Add, Subtract, Multiply, Divide }
+
+    private static Rank RankOf(SExprBase x, string name) => x switch
+    {
+        ByteValue => Rank.Byte,
+        IntValue => Rank.Int,
+        BigIntValue => Rank.BigInt,
+        DecimalValue => Rank.Decimal,
+        RatioValue => Rank.Ratio,
+        FloatValue => Rank.Float,
+        DoubleValue => Rank.Double,
+        _ => throw new EvalException($"{name}: not a number: {x.ToSyntax()}", x.Position)
+    };
+
+    private static SExprBase Fold(IReadOnlyList<SExprBase> args, string name, long identity,
+        Func<SExprBase, SExprBase, SExprBase> op)
+    {
+        if (args.Count == 0) return new IntValue(identity);
+        var acc = args[0];
+        RankOf(acc, name);
+        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
+        return acc;
+    }
+
+    private static SExprBase FoldWithInverse(IReadOnlyList<SExprBase> args, string name,
+        Func<SExprBase, SExprBase, SExprBase> op, Func<SExprBase, SExprBase> unary)
+    {
+        if (args.Count == 0) throw new EvalException($"{name} needs at least one argument", default);
+        if (args.Count == 1) return unary(args[0]);
+        var acc = args[0];
+        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
+        return acc;
+    }
+
+    private static SExprBase Convert(IReadOnlyList<SExprBase> args, string name, Func<SExprBase, SExprBase> convert)
+    {
+        if (args.Count != 1) throw new EvalException($"{name} takes exactly one argument", default);
+        RankOf(args[0], name);
+        return convert(args[0]);
+    }
+
+    private static SExprBase Add(SExprBase a, SExprBase b) => Arithmetic(a, b, "+", Op.Add);
+    private static SExprBase Subtract(SExprBase a, SExprBase b) => Arithmetic(a, b, "-", Op.Subtract);
+    private static SExprBase Multiply(SExprBase a, SExprBase b) => Arithmetic(a, b, "*", Op.Multiply);
+    private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
+    private static SExprBase Negate(SExprBase a) => Subtract(new IntValue(0), a);
+
+    private static SExprBase Arithmetic(SExprBase a, SExprBase b, string name, Op op)
+    {
+        var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
+        if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
+        switch (rank)
+        {
+            case Rank.Double:
+            {
+                var (x, y) = (ToDouble(a), ToDouble(b));
+                return new DoubleValue(op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y });
+            }
+            case Rank.Float:
+            {
+                var (x, y) = ((float)ToDouble(a), (float)ToDouble(b));
+                return new FloatValue(op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y });
+            }
+            case Rank.Decimal:
+            {
+                var (x, y) = (ToDecimal(a), ToDecimal(b));
+                return new DecimalValue(op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y });
+            }
+            default: // byte, int, bigint and ratio are all exact
+            {
+                var (an, ad) = ToExact(a);
+                var (bn, bd) = ToExact(b);
+                var (n, d) = op switch
+                {
+                    Op.Add => (an * bd + bn * ad, ad * bd),
+                    Op.Subtract => (an * bd - bn * ad, ad * bd),
+                    Op.Multiply => (an * bn, ad * bd),
+                    _ => (an * bd, ad * bn)
+                };
+                return Numbers.Ratio(n, d); // throws DivideByZeroException for x/0
+            }
+        }
+    }
+
+    private static bool TryDecimalKeepsFidelity(SExprBase a, SExprBase b, Op op, out SExprBase result)
+    {
+        result = null!;
+        var aIsDecimal = a is DecimalValue;
+        if (!aIsDecimal && b is not DecimalValue) return false;
+        var (decimalOperand, other) = aIsDecimal ? (a, b) : (b, a);
+        if (other is not (FloatValue or DoubleValue)) return false;
+
+        var value = ((DecimalValue)decimalOperand).Value;
+        // The floating type can hold the decimal faithfully: the normal rule (float/double wins) loses nothing.
+        if (other is FloatValue ? SurvivesAsFloat(value) : SurvivesAsDouble(value)) return false;
+        if (!TryFloatingToDecimal(other, out var converted)) return false;
+
+        var (x, y) = aIsDecimal ? (value, converted) : (converted, value);
+        result = new DecimalValue(op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y });
+        return true;
+    }
+
+    private static bool SurvivesAsFloat(decimal value) =>
+        (float)value is var f && float.IsFinite(f) && TryFloatingToDecimal(new FloatValue(f), out var back) && back == value;
+
+    private static bool SurvivesAsDouble(decimal value) =>
+        (double)value is var d && double.IsFinite(d) && TryFloatingToDecimal(new DoubleValue(d), out var back) && back == value;
+
+    // Uses the shortest text that round-trips (so 0.1 becomes 0.1M, not 0.1000000000000000055...). Fails for NaN,
+    // infinities, values outside decimal's range, and values too small for it (which would round to zero).
+    private static bool TryFloatingToDecimal(SExprBase x, out decimal result)
+    {
+        result = 0;
+        var (text, roundTrips) = x switch
+        {
+            FloatValue f => (f.Value.ToString("R", CultureInfo.InvariantCulture),
+                (Func<decimal, bool>)(d => (float)d == f.Value)),
+            DoubleValue v => (v.Value.ToString("R", CultureInfo.InvariantCulture),
+                (Func<decimal, bool>)(d => (double)d == v.Value)),
+            _ => throw new InvalidOperationException()
+        };
+        return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && roundTrips(result);
+    }
+
+    private static (BigInteger N, BigInteger D) ToExact(SExprBase x) => x switch
+    {
+        ByteValue b => (b.Value, BigInteger.One),
+        IntValue i => (i.Value, BigInteger.One),
+        BigIntValue b => (b.Value, BigInteger.One),
+        RatioValue r => (r.Numerator, r.Denominator),
+        DecimalValue d => DecimalToExact(d.Value),
+        _ => throw new InvalidOperationException()
+    };
+
+    // A decimal is mantissa / 10^scale, so it converts to a ratio exactly.
+    private static (BigInteger N, BigInteger D) DecimalToExact(decimal value)
+    {
+        Span<int> bits = stackalloc int[4];
+        decimal.GetBits(value, bits);
+        var mantissa = new BigInteger((uint)bits[0]) | ((BigInteger)(uint)bits[1] << 32) | ((BigInteger)(uint)bits[2] << 64);
+        return (value < 0 ? -mantissa : mantissa, BigInteger.Pow(10, (bits[3] >> 16) & 0xFF));
+    }
+
+    private static double ToDouble(SExprBase x) => x switch
+    {
+        DoubleValue d => d.Value,
+        FloatValue f => f.Value,
+        DecimalValue d => (double)d.Value,
+        ByteValue b => b.Value,
+        IntValue i => i.Value,
+        BigIntValue b => (double)b.Value,
+        RatioValue r => (double)r.Numerator / (double)r.Denominator,
+        _ => throw new InvalidOperationException()
+    };
+
+    // Overflow (a value too large for 28 digits, NaN, infinity) surfaces as an OverflowException.
+    private static decimal ToDecimal(SExprBase x) => x switch
+    {
+        DecimalValue d => d.Value,
+        ByteValue b => b.Value,
+        IntValue i => i.Value,
+        BigIntValue b => (decimal)b.Value,
+        RatioValue r => (decimal)r.Numerator / (decimal)r.Denominator,
+        DoubleValue or FloatValue => TryFloatingToDecimal(x, out var d) ? d : throw new OverflowException(),
+        _ => throw new InvalidOperationException()
+    };
+
+    // Rounds toward zero.
+    private static BigInteger Truncate(SExprBase x)
+    {
+        switch (x)
+        {
+            case DoubleValue or FloatValue:
+                var d = ToDouble(x);
+                return double.IsFinite(d) ? new BigInteger(Math.Truncate(d)) : throw new EvalException($"Cannot convert {x.ToSyntax()} to an integer", default);
+            case DecimalValue m:
+                return new BigInteger(decimal.Truncate(m.Value));
+            default:
+                var (n, den) = ToExact(x);
+                return BigInteger.Divide(n, den);
+        }
+    }
+}

@@ -1,1 +1,3 @@
-﻿Console.WriteLine("Hello, World!");
+using Lispish;
+
+Repl.Run(Console.In, Console.Out);

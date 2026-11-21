@@ -427,13 +427,13 @@ public class ParserTests
     // ---- nil, booleans, keywords
 
     [Fact]
-    public void Parses_Nil() => Assert.Same(NilValue.Instance, Parser.Parse("nil"));
+    public void Parses_Nil() => Assert.Equal(NilValue.Instance, Parser.Parse("nil"));
 
     [Fact]
     public void Parses_Booleans()
     {
-        Assert.Same(BooleanValue.True, Parser.Parse("true"));
-        Assert.Same(BooleanValue.False, Parser.Parse("false"));
+        Assert.Equal(BooleanValue.True, Parser.Parse("true"));
+        Assert.Equal(BooleanValue.False, Parser.Parse("false"));
         Assert.Equal(new BooleanValue(true), Parser.Parse("true"));
     }
 
@@ -529,8 +529,8 @@ public class ParserTests
     }
 
     [Fact]
-    public void PackageQualifiedSymbols_AreInterned() =>
-        Assert.Same(Parser.Parse("pkg:name"), Parser.Parse("pkg:name"));
+    public void PackageQualifiedSymbols_AreEqual() =>
+        Assert.Equal(Parser.Parse("pkg:name"), Parser.Parse("pkg:name"));
 
     [Theory]
     [InlineData("a:")]

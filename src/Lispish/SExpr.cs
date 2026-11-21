@@ -221,7 +221,32 @@ public static class Numbers
     }
 }
 
+/// <summary>
+/// Where a node starts in the source text: a 1-based line and a 1-based column counted in UTF-16 code units
+/// (so a character outside the Basic Multilingual Plane occupies two columns). The default value, with line 0,
+/// means the position is unknown, as for nodes that were built by hand rather than parsed.
+/// </summary>
+public readonly record struct SourcePosition(int Line, int Column)
+{
+    public bool IsKnown => Line > 0;
+
+    public override string ToString() => IsKnown ? $"{Line}:{Column}" : "unknown";
+}
+
 public abstract record SExprBase
 {
+    /// <summary>
+    /// Where this node starts in the source. Lists start at their <c>(</c>, quote forms at their prefix character
+    /// (and the synthesized <c>quote</c> symbol shares that position), and everything else at its first character.
+    /// It is not part of equality: two nodes with the same content are equal wherever they came from.
+    /// </summary>
+    public SourcePosition Position { get; init; }
+
     public abstract string ToSyntax();
+
+    // Equality deliberately ignores Position. Derived records' generated equality calls this and then compares
+    // their own members.
+    public virtual bool Equals(SExprBase? other) => other is not null && EqualityContract == other.EqualityContract;
+
+    public override int GetHashCode() => EqualityContract.GetHashCode();
 }
