@@ -21,7 +21,7 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c> and <c>define</c> are handled here, and any other list is a call to a builtin function.
+/// forms <c>quote</c>, <c>define</c> and <c>if</c> are handled here, and any other list is a call to a builtin function.
 /// </summary>
 public sealed class Evaluator
 {
@@ -84,6 +84,9 @@ public sealed class Evaluator
         if (head is Symbol { Name: "define", Package: null })
             return EvalDefine(list, env);
 
+        if (head is Symbol { Name: "if", Package: null })
+            return EvalIf(list, env);
+
         var function = Eval(head, env) as BuiltinFunction
                        ?? throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
@@ -106,6 +109,19 @@ public sealed class Evaluator
             throw new EvalException("Numeric overflow", list.Position);
         }
     }
+
+    // (if test then [else]) evaluates only the branch it takes. A missing else gives nil.
+    private SExprBase EvalIf(List list, Environment env)
+    {
+        if (list.Values.Length is not (3 or 4))
+            throw new EvalException("if expects (if test then) or (if test then else)", list.Position);
+
+        if (IsTruthy(Eval(list.Values[1], env))) return Eval(list.Values[2], env);
+        return list.Values.Length == 4 ? Eval(list.Values[3], env) : NilValue.Instance;
+    }
+
+    /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
+    public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
 
     // (define name expr) binds name in the current scope and returns the symbol, so the REPL echoes the name.
     private SExprBase EvalDefine(List list, Environment env)

@@ -175,6 +175,71 @@ public class DefineTests
     }
 }
 
+public class IfTests
+{
+    private static string Eval(string source, Evaluator? evaluator = null) =>
+        (evaluator ?? new Evaluator()).Eval(Parser.Parse(source)).ToSyntax();
+
+    [Theory]
+    [InlineData("(if true 1 2)", "1")]
+    [InlineData("(if false 1 2)", "2")]
+    [InlineData("(if nil 1 2)", "2")]
+    [InlineData("(if 0 1 2)", "1")]            // zero is true
+    [InlineData("(if \"\" 1 2)", "1")]          // so is the empty string
+    [InlineData("(if () 1 2)", "1")]           // and the empty list, which is distinct from nil
+    [InlineData("(if :k 1 2)", "1")]
+    [InlineData("(if 0.0 1 2)", "1")]
+    [InlineData("(if true 1)", "1")]
+    [InlineData("(if false 1)", "nil")]
+    [InlineData("(if nil 1)", "nil")]
+    [InlineData("(if (+ 1 2) (* 2 3) (/ 1 0))", "6")]
+    [InlineData("(if (if false true nil) 1 2)", "2")]
+    [InlineData("(if true (if false 1 2) 3)", "2")]
+    public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void OnlyTheChosenBranchIsEvaluated()
+    {
+        // Evaluating the other branch would raise a division by zero or an unbound-symbol error.
+        Assert.Equal("1", Eval("(if true 1 (/ 1 0))"));
+        Assert.Equal("2", Eval("(if false (/ 1 0) 2)"));
+        Assert.Equal("nil", Eval("(if false undefined)"));
+    }
+
+    [Fact]
+    public void TheTestIsEvaluatedExactlyOnce()
+    {
+        var evaluator = new Evaluator();
+        Eval("(define n 0)", evaluator);
+        Assert.Equal("1", Eval("(if (define n 1) n 2)", evaluator)); // define returns a symbol, which is true
+    }
+
+    [Fact]
+    public void Quoted_Nil_And_False_AreFalsy() => Assert.Equal("2", Eval("(if 'nil 1 2)"));
+
+    [Theory]
+    [InlineData("(if)")]
+    [InlineData("(if true)")]
+    [InlineData("(if true 1 2 3)")]
+    public void WrongShape_Errors(string source)
+    {
+        var e = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Contains("if expects", e.Message);
+    }
+
+    [Fact]
+    public void ErrorInTest_Propagates() => Assert.Throws<EvalException>(() => Eval("(if (/ 1 0) 1 2)"));
+
+    [Fact]
+    public void IsTruthy_OnlyNilAndFalseAreFalse()
+    {
+        Assert.False(Evaluator.IsTruthy(NilValue.Instance));
+        Assert.False(Evaluator.IsTruthy(BooleanValue.False));
+        Assert.True(Evaluator.IsTruthy(BooleanValue.True));
+        Assert.True(Evaluator.IsTruthy(new IntValue(0)));
+    }
+}
+
 public class ReplTests
 {
     private static string Run(string input)
