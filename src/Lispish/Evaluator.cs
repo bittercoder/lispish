@@ -58,6 +58,7 @@ public sealed partial class Evaluator
         }));
 
         DefineComparisons();
+        DefineListFunctions();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
