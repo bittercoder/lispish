@@ -3,6 +3,7 @@ namespace Lispish;
 // =, /=, <, >, <= and >= behave like C#'s ==, !=, <, >, <= and >=. Numbers are converted as C# would convert them,
 // and pairs that C# would reject at compile time (such as decimal with double) are errors. = and /= accept any two
 // values of the same kind, and anything may be compared with nil; only numbers and characters can be ordered.
+// equals behaves like object.Equals: true only for the same type and value, and never an error.
 // The one deliberate difference: an integer is compared with a float or double by exact value. C# would first round
 // the integer, making 9007199254740993 equal to 9007199254740992.0.
 public sealed partial class Evaluator
@@ -16,6 +17,10 @@ public sealed partial class Evaluator
         DefineChain("<=", Order, c => c <= 0);
         DefineChain(">=", Order, c => c >= 0);
         DefineBuiltin("/=", AllDifferent);
+        // Node equality already means "same type and value" (ignoring source position).
+        DefineBuiltin("equals", args => args.Count == 2
+            ? Boolean(args[0].Equals(args[1]))
+            : throw new EvalException("equals takes exactly two arguments", default));
     }
 
     private delegate int? Comparison(SExprBase a, SExprBase b, string name);

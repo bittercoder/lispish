@@ -149,6 +149,48 @@ public class ComparisonTests
     [InlineData("(= (double 0.5M) 0.5)")]
     public void CastingAllowsTheComparison(string source) => Assert.Equal("true", Eval(source));
 
+    [Theory]
+    // like object.Equals: the same type and the same value, and never an error
+    [InlineData("(equals 1 1)", "true")]
+    [InlineData("(equals 1 1.0)", "false")]
+    [InlineData("(equals 1 1b)", "false")]
+    [InlineData("(equals 1.0M 1.00M)", "true")]
+    [InlineData("(equals 0.1M 0.1)", "false")]
+    [InlineData("(equals 1/2 2/4)", "true")]
+    [InlineData("(equals ##NaN ##NaN)", "true")]
+    [InlineData("(equals \"a\" \"a\")", "true")]
+    [InlineData("(equals \"a\" 1)", "false")]
+    [InlineData("(equals nil nil)", "true")]
+    [InlineData("(equals nil false)", "false")]
+    [InlineData("(equals '(1 (2 :a)) '(1 (2 :a)))", "true")]
+    [InlineData("(equals '(1) '(1b))", "false")]
+    [InlineData("(equals + +)", "true")]
+    [InlineData("(equals (lambda () 1) (lambda () 1))", "false")]
+    public void EqualsRequiresTheSameTypeAndValue(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(equals)")]
+    [InlineData("(equals 1)")]
+    [InlineData("(equals 1 1 1)")]
+    public void EqualsTakesTwoArguments(string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal("equals takes exactly two arguments", error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+
+    [Theory]
+    [InlineData("(equals f g)")]
+    [InlineData("(= f g)")]
+    public void AFunctionEqualsItself(string comparison)
+    {
+        var evaluator = new Evaluator();
+        evaluator.Eval(Parser.Parse("(define f (lambda () 1))"));
+        evaluator.Eval(Parser.Parse("(define g f)"));
+        Assert.Equal("true", evaluator.Eval(Parser.Parse(comparison)).ToSyntax());
+    }
+
     [Fact]
     public void TerminatingRecursion_Factorial()
     {
