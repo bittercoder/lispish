@@ -31,7 +31,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>if</c> and <c>lambda</c> are handled here, and any other list is a call to a builtin function.
 /// </summary>
-public sealed class Evaluator
+public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
     private int _depth;
@@ -56,6 +56,8 @@ public sealed class Evaluator
             var n = Truncate(x);
             return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
         }));
+
+        DefineComparisons();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
