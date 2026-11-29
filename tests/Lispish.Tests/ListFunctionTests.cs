@@ -43,6 +43,18 @@ public class ListFunctionTests
     [InlineData("(= (cons 1 '(2)) '(1 2))", "true")]
     [InlineData("(= (rest '(1)) '())", "true")]
     [InlineData("(= nil '())", "false")]
+    [InlineData("(list)", "()")]
+    [InlineData("(list 1 2 3)", "(1 2 3)")]
+    [InlineData("(list (+ 1 1) \"a\" nil (list))", "(2 \"a\" nil ())")] // arguments are evaluated
+    [InlineData("(empty? '())", "true")]
+    [InlineData("(empty? (list))", "true")]
+    [InlineData("(empty? nil)", "true")]
+    [InlineData("(empty? '(1))", "false")]
+    [InlineData("(empty? '(nil))", "false")]
+    [InlineData("(empty? (rest '(1)))", "true")]
+    [InlineData("(define (sum xs) (if (empty? xs) 0 (+ (car xs) (sum (cdr xs))))) (sum (list 1 2 3))", "6")]
+    [InlineData("(define (range a b) (if (> a b) '() (cons a (range (+ a 1) b)))) (range 1 5)", "(1 2 3 4 5)")]
+    [InlineData("(define (map f xs) (if (empty? xs) '() (cons (f (first xs)) (map f (rest xs))))) (map (lambda (n) (* n n)) '(1 2 3))", "(1 4 9)")]
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
@@ -54,6 +66,9 @@ public class ListFunctionTests
     [InlineData("(first)", "first takes exactly one argument")]
     [InlineData("(rest :a)", "rest: expected a list, got :a")]
     [InlineData("(rest '() '())", "rest takes exactly one argument")]
+    [InlineData("(empty? 0)", "empty?: expected a list, got 0")]
+    [InlineData("(empty? \"\")", "empty?: expected a list, got \"\"")]
+    [InlineData("(empty?)", "empty? takes exactly one argument")]
     public void Rejects(string source, string message)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));

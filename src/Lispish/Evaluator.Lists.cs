@@ -9,6 +9,8 @@ public sealed partial class Evaluator
             ? List.Cons(args[0], AsList(args[1], "cons"))
             : throw new EvalException("cons takes exactly two arguments", default));
 
+        DefineBuiltin("list", args => new List(args.ToArray()));
+        DefineListAccessor("empty?", list => Boolean(list.IsEmpty));
         DefineListAccessor("first", list => list.IsEmpty ? NilValue.Instance : list.First);
         DefineListAccessor("rest", list => list.IsEmpty ? List.Empty : list.Rest);
 
