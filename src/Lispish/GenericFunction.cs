@@ -5,9 +5,13 @@ namespace Lispish;
 
 /// <summary>
 /// One implementation of a generic function. It applies when each argument is of the type given for its position;
-/// a null type accepts anything. The body is a <see cref="ClosureValue"/> or a <see cref="BuiltinFunction"/>.
+/// a null type accepts anything. The body is a user's <see cref="ClosureValue"/>, or a <see cref="BuiltinFunction"/>
+/// for a built-in method. The position is where the method was defined.
 /// </summary>
-internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase Body);
+internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase Body, SourcePosition Position)
+{
+    public bool IsBuiltIn => Body is BuiltinFunction;
+}
 
 /// <summary>
 /// A function made of methods, chosen by the types of all the arguments. Unlike most values it changes, as methods
@@ -24,27 +28,50 @@ public sealed record GenericFunction : AtomBase
     /// <summary>The number of arguments every method takes.</summary>
     public int Arity { get; }
 
+    /// <summary>A message to use instead of the usual one when given the wrong number of arguments.</summary>
+    internal string? ArityError { get; init; }
+
+    /// <summary>A message to use instead of the usual one when no method applies.</summary>
+    internal Func<SExprBase[], string>? NoMethodError { get; init; }
+
     /// <summary>Adds a method, replacing any that has the same specialisers.</summary>
     internal void Add(Method method)
     {
-        var existing = _methods.FindIndex(m => m.Specialisers.SequenceEqual(method.Specialisers));
+        var existing = IndexOf(method.Specialisers);
         if (existing < 0) _methods.Add(method);
         else _methods[existing] = method;
     }
 
-    /// <summary>The body of the most specific method that applies to the arguments.</summary>
-    internal SExprBase Dispatch(SExprBase[] args, SourcePosition at)
+    /// <summary>Whether there is a built-in method with these specialisers, which therefore can't be replaced.</summary>
+    internal bool HasBuiltInMethod(IReadOnlyList<LispType?> specialisers) =>
+        IndexOf(specialisers) is >= 0 and var index && _methods[index].IsBuiltIn;
+
+    /// <summary>Whether any method accepts a value of this type as its first argument.</summary>
+    internal bool HasMethodFor(LispType type)
+    {
+        foreach (var method in _methods)
+            if (method.Specialisers[0] is null || method.Specialisers[0] == type) return true;
+        return false;
+    }
+
+    private int IndexOf(IReadOnlyList<LispType?> specialisers) =>
+        _methods.FindIndex(m => m.Specialisers.SequenceEqual(specialisers));
+
+    /// <summary>The most specific method that applies to the arguments.</summary>
+    internal Method Dispatch(SExprBase[] args, SourcePosition at)
     {
         if (args.Length != Arity)
-            throw new EvalException($"{Name} takes {Arity} argument(s) but was given {args.Length}", at);
+            throw new EvalException(
+                ArityError ?? $"{Name} takes {Arity} argument(s) but was given {args.Length}", at);
 
         Method? best = null;
         foreach (var method in _methods)
             if (Applies(method, args) && (best is null || IsMoreSpecific(method, best)))
                 best = method;
 
-        return best?.Body ?? throw new EvalException(
-            $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
+        return best ?? throw new EvalException(
+            NoMethodError?.Invoke(args)
+            ?? $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
     }
 
     private static bool Applies(Method method, SExprBase[] args)

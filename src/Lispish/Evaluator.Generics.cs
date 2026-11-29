@@ -62,9 +62,19 @@ public sealed partial class Evaluator
             types.Add(type);
         }
 
+        var specialisers = types.MoveToImmutable();
+        RequireReplaceable(generic, specialisers, "defmethod", form.Position);
         var body = new ClosureValue(generic.Name, names.MoveToImmutable(), [..form.Rest.Rest.Rest], env);
-        generic.Add(new Method(types.MoveToImmutable(), body));
+        generic.Add(new Method(specialisers, body, form.Position));
         return name;
+    }
+
+    private static void RequireReplaceable(
+        GenericFunction generic, ImmutableArray<LispType?> specialisers, string form, SourcePosition at)
+    {
+        if (generic.HasBuiltInMethod(specialisers))
+            throw new EvalException(
+                $"{form}: the built-in method of {generic.Name} for {specialisers[0]!.Name} cannot be replaced", at);
     }
 
     // A built-in type, or a record type visible from this scope.

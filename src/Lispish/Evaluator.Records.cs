@@ -6,7 +6,7 @@ public sealed partial class Evaluator
 {
     // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
     // (name-field) in the current scope.
-    private static Symbol EvalDefrecord(List form, Environment env)
+    private Symbol EvalDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
             throw new EvalException("defrecord expects (defrecord name (field...))", form.Position);
@@ -27,7 +27,7 @@ public sealed partial class Evaluator
             fields.Add(symbol.Name);
         }
 
-        var type = new RecordType(name.Name, fields.MoveToImmutable());
+        var type = new RecordType(name.Name, fields.MoveToImmutable(), this);
         env.DefineType(type);
         DefineRecordFunctions(type, env);
         return name;

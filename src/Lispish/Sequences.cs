@@ -2,7 +2,10 @@ using System.Text;
 
 namespace Lispish;
 
-/// <summary>Anything that can be read from the front: a <see cref="List"/>, or a sequence produced on demand.</summary>
+/// <summary>
+/// Anything that can be read from the front: a <see cref="List"/>, a sequence produced on demand, or a record whose
+/// type has the methods (see <see cref="RecordValue.IsSequence"/>).
+/// </summary>
 public interface ISequence
 {
     /// <summary>Splits off the first item. False if the sequence is empty. May run code to find out.</summary>
@@ -103,31 +106,46 @@ internal static class Sequences
     /// </summary>
     public static bool AreEqual(SExprBase a, SExprBase b)
     {
-        if (a is not ISequence x || b is not ISequence y) return a.Equals(b);
+        if (!IsSequence(a) || !IsSequence(b)) return a.Equals(b);
+        var (x, y) = ((ISequence)a, (ISequence)b);
 
         // Only sequences produced on demand can nest without end.
         var nests = a is not List || b is not List;
-        if (nests && t_comparing >= MaxComparedNesting)
+        while (!ReferenceEquals(x, y))
+        {
+            var more = x.TryUncons(out var first, out x);
+            if (more != y.TryUncons(out var other, out y)) return false;
+            if (!more) break;
+            if (!(nests ? AreNestedEqual(first, other) : AreEqual(first, other))) return false;
+        }
+
+        return true;
+    }
+
+    // Counts only the comparison of items. Reading a sequence may run methods that compare, and if that recurses
+    // without end it is the call depth that should be reported.
+    private static bool AreNestedEqual(SExprBase a, SExprBase b)
+    {
+        if (t_comparing >= MaxComparedNesting)
             throw new EvalException("Sequences are nested too deeply to compare", default);
 
-        if (nests) t_comparing++;
+        t_comparing++;
         try
         {
-            while (!ReferenceEquals(x, y))
-            {
-                var more = x.TryUncons(out var first, out x);
-                if (more != y.TryUncons(out var other, out y)) return false;
-                if (!more) break;
-                if (!AreEqual(first, other)) return false;
-            }
-
-            return true;
+            return AreEqual(a, b);
         }
         finally
         {
-            if (nests) t_comparing--;
+            t_comparing--;
         }
     }
+
+    /// <summary>
+    /// Whether a value is a sequence. Prefer this to testing for <see cref="ISequence"/>, which every record
+    /// implements whether or not it is one.
+    /// </summary>
+    public static bool IsSequence(SExprBase value) =>
+        value is ISequence && value is not RecordValue { IsSequence: false };
 
     public static string ToSyntax(ISequence sequence)
     {

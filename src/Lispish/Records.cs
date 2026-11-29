@@ -7,19 +7,46 @@ namespace Lispish;
 /// <summary>
 /// A type made by <c>defrecord</c>. Types are compared by reference, so redefining a record makes a new type.
 /// </summary>
-public sealed class RecordType(string name, ImmutableArray<string> fields) : LispType(name)
+public sealed class RecordType : LispType
 {
-    public ImmutableArray<string> Fields { get; } = fields;
+    internal RecordType(string name, ImmutableArray<string> fields, ISequenceProtocol protocol) : base(name) =>
+        (Fields, Protocol) = (fields, protocol);
+
+    public ImmutableArray<string> Fields { get; }
+
+    /// <summary>The evaluator that made the type, which knows the methods that can make it a sequence.</summary>
+    internal ISequenceProtocol Protocol { get; }
 }
 
-/// <summary>An immutable instance of a <see cref="RecordType"/>.</summary>
-public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase
+/// <summary>Finds out about record types that are sequences, which takes calls to Lispish methods.</summary>
+internal interface ISequenceProtocol
 {
-    /// <summary>True for records of the same type with equal fields.</summary>
+    bool IsSequence(RecordType type);
+    bool TryUncons(RecordValue record, out SExprBase first, out ISequence rest);
+}
+
+/// <summary>
+/// An immutable instance of a <see cref="RecordType"/>. It always implements <see cref="ISequence"/>, but only counts
+/// as a sequence while <see cref="IsSequence"/> is true, which it becomes when its type is given the methods.
+/// </summary>
+public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase, ISequence
+{
+    public bool IsSequence => Type.Protocol.IsSequence(Type);
+
+    /// <summary>Reads from the front by calling the type's <c>empty?</c>, <c>first</c> and <c>rest</c> methods.</summary>
+    public bool TryUncons(out SExprBase first, out ISequence rest) =>
+        Type.Protocol.TryUncons(this, out first, out rest);
+
+    /// <summary>
+    /// Sequences are equal when their items are. Other records are equal when they have the same type and equal fields.
+    /// </summary>
     public bool Equals(RecordValue? other)
     {
         if (ReferenceEquals(this, other)) return true;
-        if (other is null || other.Type != Type) return false;
+        if (other is null) return false;
+        if (IsSequence || other.IsSequence)
+            return IsSequence && other.IsSequence && Sequences.AreEqual(this, other);
+        if (other.Type != Type) return false;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("Records are nested too deeply to compare", default);
 
@@ -28,11 +55,13 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
         return true;
     }
 
-    // Equal records have the same type. Their fields are left out, as hashing them could force a sequence.
-    public override int GetHashCode() => Type.GetHashCode();
+    // Equal records may differ in type and fields (sequences), and a type can become a sequence at any time. One hash
+    // code for all of them stays right either way, runs no Lispish code, and matches sequences nested in lists.
+    public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax()
     {
+        if (IsSequence) return Sequences.ToSyntax(this);
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("A record is nested too deeply to print", Position);
 

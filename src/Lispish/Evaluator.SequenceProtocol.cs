@@ -1,0 +1,75 @@
+namespace Lispish;
+
+// empty?, first and rest are generic functions. Lists, lazy sequences and nil have built-in methods, and a record type
+// with methods for all three is a sequence too. Only records can join them in this way.
+public sealed partial class Evaluator : ISequenceProtocol
+{
+    private static readonly LispType[] BuiltInSequenceTypes = [BuiltinType.List, BuiltinType.LazySeq, BuiltinType.Nil];
+
+    private GenericFunction _empty = null!;
+    private GenericFunction _first = null!;
+    private GenericFunction _rest = null!;
+
+    private void DefineSequenceProtocol()
+    {
+        _empty = DefineSequenceAccessor("empty?", sequence => Boolean(!sequence.TryUncons(out _, out _)));
+        _first = DefineSequenceAccessor("first", sequence =>
+            sequence.TryUncons(out var first, out _) ? first : NilValue.Instance);
+        _rest = DefineSequenceAccessor("rest", sequence =>
+            sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
+    }
+
+    private GenericFunction DefineSequenceAccessor(string name, Func<ISequence, SExprBase> body)
+    {
+        var generic = new GenericFunction(name, 1)
+        {
+            ArityError = $"{name} takes exactly one argument",
+            NoMethodError = args => $"{name}: expected a list, got {args[0].ToSyntax()}"
+        };
+        var builtin = new BuiltinFunction(name, (args, _) => body(AsSequence(args[0], name)));
+        foreach (var type in BuiltInSequenceTypes) generic.Add(new Method([type], builtin, default));
+        _global.Define(name, generic);
+        return generic;
+    }
+
+    bool ISequenceProtocol.IsSequence(RecordType type) =>
+        _empty.HasMethodFor(type) && _first.HasMethodFor(type) && _rest.HasMethodFor(type);
+
+    bool ISequenceProtocol.TryUncons(RecordValue record, out SExprBase first, out ISequence rest)
+    {
+        if (IsTruthy(CallMethod(_empty, record)))
+        {
+            (first, rest) = (null!, List.Empty);
+            return false;
+        }
+
+        first = CallMethod(_first, record);
+        rest = AsSequence(CallMethod(_rest, record), "rest"); // InvokeMethod has checked that it is a sequence or nil
+        return true;
+    }
+
+    // A method called while walking a sequence counts towards the call depth, as it may walk sequences itself.
+    private SExprBase CallMethod(GenericFunction generic, RecordValue record)
+    {
+        SExprBase[] args = [record];
+        var method = generic.Dispatch(args, record.Position);
+        EnterCall(method.Position);
+        try
+        {
+            return InvokeMethod(generic, method, args, method.Position);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
+    private bool IsUserRestMethod(GenericFunction generic, Method method) => generic == _rest && !method.IsBuiltIn;
+
+    // Whatever a user's rest method returns must be something that can be walked.
+    private static SExprBase CheckRest(SExprBase value, SourcePosition method) =>
+        value is NilValue || Sequences.IsSequence(value)
+            ? value
+            : throw new EvalException(
+                $"rest: a method must return a sequence or nil, got {value.ToSyntax()}", method);
+}

@@ -1,6 +1,7 @@
 namespace Lispish;
 
-// Functions on lists and lazy sequences. Wherever one is expected, nil is accepted and treated as the empty list.
+// Functions on sequences: lists, lazy sequences and record sequences. Wherever one is expected, nil is accepted and
+// treated as the empty list.
 public sealed partial class Evaluator
 {
     private void DefineListFunctions()
@@ -10,11 +11,7 @@ public sealed partial class Evaluator
             : throw new EvalException("cons takes exactly two arguments", default));
 
         DefineBuiltin("list", args => new List(args.ToArray()));
-        DefineSequenceAccessor("empty?", sequence => Boolean(!sequence.TryUncons(out _, out _)));
-        DefineSequenceAccessor("first", sequence =>
-            sequence.TryUncons(out var first, out _) ? first : NilValue.Instance);
-        DefineSequenceAccessor("rest", sequence =>
-            sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
+        DefineSequenceProtocol();
 
         DefineSequenceFunction("take", WholeNumber, Take);
         DefineSequenceFunction("drop", WholeNumber, Drop);
@@ -41,18 +38,18 @@ public sealed partial class Evaluator
             var scope = new Environment(env);
             SExprBase result = NilValue.Instance;
             foreach (var expression in body) result = Eval(expression, scope);
-            return result as ISequence ?? (result is NilValue
-                ? List.Empty
+            if (result is NilValue) return List.Empty;
+            return Sequences.IsSequence(result)
+                ? (ISequence)result
                 : throw new EvalException(
-                    $"lazy-seq: expected a list or sequence, got {result.ToSyntax()}", form.Position));
+                    $"lazy-seq: expected a list or sequence, got {result.ToSyntax()}", form.Position);
         }, form.Position);
     }
 
     // A lazy sequence whose producer counts towards the call depth, as producing one may require producing others.
     private LazySeq Defer(Func<ISequence> produce, SourcePosition at) => new(() =>
     {
-        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
-        _depth++;
+        EnterCall(at);
         try
         {
             return produce();
@@ -62,11 +59,6 @@ public sealed partial class Evaluator
             _depth--;
         }
     }, at);
-
-    private void DefineSequenceAccessor(string name, Func<ISequence, SExprBase> body) =>
-        DefineBuiltin(name, args => args.Count == 1
-            ? body(AsSequence(args[0], name))
-            : throw new EvalException($"{name} takes exactly one argument", default));
 
     // A function of (something, sequence) that gives a lazy sequence. It needs its call position, for errors raised
     // when the result is later read.
@@ -117,7 +109,7 @@ public sealed partial class Evaluator
     // Calls a Lispish function from C#.
     private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at)
     {
-        if (function is GenericFunction generic) function = generic.Dispatch(args, at);
+        if (function is GenericFunction generic) return InvokeMethod(generic, generic.Dispatch(args, at), args, at);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
 
         var closure = (ClosureValue)function;
@@ -125,6 +117,12 @@ public sealed partial class Evaluator
         SExprBase result = NilValue.Instance;
         foreach (var expression in closure.Body) result = Eval(expression, scope);
         return result;
+    }
+
+    private SExprBase InvokeMethod(GenericFunction generic, Method method, SExprBase[] args, SourcePosition at)
+    {
+        var result = Invoke(method.Body, args, at);
+        return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 
     private static SExprBase Function(SExprBase value, string name) => IsFunction(value)
@@ -148,7 +146,7 @@ public sealed partial class Evaluator
 
     private static ISequence AsSequence(SExprBase value, string name) => value switch
     {
-        ISequence sequence => sequence,
+        ISequence sequence when Sequences.IsSequence(value) => sequence,
         NilValue => List.Empty,
         _ => throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default)
     };

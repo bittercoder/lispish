@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -77,6 +78,12 @@ public sealed partial class Evaluator
     private SExprBase Eval(SExprBase expr, Environment env)
     {
         var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
+
+        // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
+        // calls follow, so it can be checked on the way out without nesting.
+        SourcePosition? restMethod = null;
+        SExprBase Result(SExprBase result) => restMethod is { } method ? CheckRest(result, method) : result;
+
         try
         {
             while (true)
@@ -88,11 +95,11 @@ public sealed partial class Evaluator
                             $"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
                     case Symbol s:
                         return env.TryLookup(s.Name, out var value)
-                            ? value
+                            ? Result(value)
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
-                        return expr;
+                        return Result(expr);
                 }
 
                 var list = (List)expr;
@@ -101,13 +108,13 @@ public sealed partial class Evaluator
                 {
                     switch (special.Name)
                     {
-                        case "quote": return EvalQuote(list);
-                        case "define": return EvalDefine(list, env);
-                        case "defrecord": return EvalDefrecord(list, env);
-                        case "defgeneric": return EvalDefgeneric(list, env);
-                        case "defmethod": return EvalDefmethod(list, env);
-                        case "lambda": return EvalLambda(list, env);
-                        case "lazy-seq": return EvalLazySeq(list, env);
+                        case "quote": return Result(EvalQuote(list));
+                        case "define": return Result(EvalDefine(list, env));
+                        case "defrecord": return Result(EvalDefrecord(list, env));
+                        case "defgeneric": return Result(EvalDefgeneric(list, env));
+                        case "defmethod": return Result(EvalDefmethod(list, env));
+                        case "lambda": return Result(EvalLambda(list, env));
+                        case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
@@ -122,8 +129,14 @@ public sealed partial class Evaluator
                 var count = 0;
                 foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
                 // A generic function is replaced by the method it chooses, which is then called like any function.
-                if (callee is GenericFunction generic) callee = generic.Dispatch(args, list.Position);
-                if (callee is BuiltinFunction builtin) return CallBuiltin(builtin, args, list.Position);
+                if (callee is GenericFunction generic)
+                {
+                    var method = generic.Dispatch(args, list.Position);
+                    if (IsUserRestMethod(generic, method)) restMethod = method.Position;
+                    callee = method.Body;
+                }
+
+                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position));
 
                 var closure = (ClosureValue)callee;
                 env = Bind(closure, args, list.Position);
@@ -131,9 +144,7 @@ public sealed partial class Evaluator
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
                 if (!inFunction)
                 {
-                    if (_depth >= MaxCallDepth)
-                        throw new EvalException($"Call depth exceeded {MaxCallDepth}", list.Position);
-                    _depth++;
+                    EnterCall(list.Position);
                     inFunction = true;
                 }
 
@@ -145,6 +156,14 @@ public sealed partial class Evaluator
         {
             if (inFunction) _depth--;
         }
+    }
+
+    // The stack check covers a host thread too small for the depth limit to be reached.
+    private void EnterCall(SourcePosition at)
+    {
+        if (_depth >= MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        _depth++;
     }
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;

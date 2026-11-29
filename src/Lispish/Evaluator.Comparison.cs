@@ -58,8 +58,8 @@ public sealed partial class Evaluator
     private static int? CompareForEquality(SExprBase a, SExprBase b, string name)
     {
         if (IsNumber(a) && IsNumber(b)) return CompareNumbers(a, b, name);
-        // Lists and lazy sequences are one kind of value.
-        if (a is ISequence && b is ISequence) return Sequences.AreEqual(a, b) ? 0 : 1;
+        // Lists, lazy sequences and record sequences are one kind of value.
+        if (Sequences.IsSequence(a) && Sequences.IsSequence(b)) return Sequences.AreEqual(a, b) ? 0 : 1;
         // As with null in C#, nil may be compared with anything.
         if (a is not NilValue && b is not NilValue && KindOf(a) != KindOf(b)) throw CannotCompare(a, b, name);
         return a.Equals(b) ? 0 : 1;
