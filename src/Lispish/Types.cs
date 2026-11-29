@@ -59,6 +59,6 @@ public sealed class BuiltinType : LispType
         // cons in front of a lazy sequence gives another sequence that is produced on demand
         Lispish.LazySeq or ConsSequence => LazySeq,
         BuiltinFunction or ClosureValue or GenericFunction => Function,
-        _ => null
+        _ => null // protocols
     };
 }

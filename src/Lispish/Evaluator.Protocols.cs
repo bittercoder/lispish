@@ -1,0 +1,121 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    private void DefineProtocols()
+    {
+        _sequenceProtocol = new ProtocolValue("seq", [_empty, _first, _rest]);
+        _global.Define("seq", _sequenceProtocol);
+
+        DefineBuiltin("satisfies?", args =>
+        {
+            if (args.Count != 2) throw new EvalException("satisfies? takes exactly two arguments", default);
+            return args[0] is ProtocolValue protocol
+                ? Boolean(Satisfies(protocol, args[1]))
+                : throw new EvalException($"satisfies?: expected a protocol, got {args[0].ToSyntax()}", default);
+        });
+    }
+
+    private bool Satisfies(ProtocolValue protocol, SExprBase value)
+    {
+        // Having the methods is not enough to be a sequence, so this asks what cons and the rest would accept.
+        if (protocol == _sequenceProtocol) return value is NilValue || Sequences.IsSequence(value);
+
+        var type = BuiltinType.Of(value);
+        return protocol.Functions.All(function => function.HasMethodFor(type));
+    }
+
+    // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
+    private static Symbol EvalDefprotocol(List form, Environment env)
+    {
+        if (form.Count < 2)
+            throw new EvalException(
+                "defprotocol expects (defprotocol name (function (parameter...))...)", form.Position);
+        if (form[1] is not Symbol { Package: null } name)
+            throw new EvalException(
+                $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
+
+        // Every signature is checked before anything is defined.
+        var functions = ImmutableArray.CreateBuilder<GenericFunction>(form.Count - 2);
+        foreach (var signature in form.Rest.Rest)
+        {
+            if (signature is not List { Count: 2 } pair
+                || pair[0] is not Symbol { Package: null } function || pair[1] is not List parameters)
+                throw new EvalException(
+                    $"defprotocol: expected (function (parameter...)), got {signature.ToSyntax()}",
+                    signature.Position);
+            if (parameters.IsEmpty)
+                throw new EvalException(
+                    $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
+            RequireParameterNames(parameters, "defprotocol");
+            if (function.Name == name.Name)
+                throw new EvalException(
+                    $"defprotocol: a function cannot have the same name as the protocol: {name.Name}",
+                    function.Position);
+            if (functions.Any(f => f.Name == function.Name))
+                throw new EvalException($"defprotocol: duplicate function: {function.Name}", function.Position);
+            if (env.TryLookup(function.Name, out var existing) && existing is GenericFunction)
+                throw new EvalException(
+                    $"defprotocol: {function.Name} is already a generic function", function.Position);
+            functions.Add(new GenericFunction(function.Name, parameters.Count));
+        }
+
+        var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable());
+        foreach (var function in protocol.Functions) env.Define(function.Name, function);
+        env.Define(name.Name, protocol);
+        return name;
+    }
+
+    // (extend type protocol (function (parameter...) body...)...) adds a method to every function of the protocol,
+    // specialised on the first parameter. Nothing is added unless all of them are right.
+    private SExprBase EvalExtend(List form, Environment env)
+    {
+        if (form.Count < 3)
+            throw new EvalException(
+                "extend expects (extend type protocol (function (parameter...) body...)...)", form.Position);
+
+        var type = LookupType(form[1], env, "extend");
+        if (Eval(form[2], env) is not ProtocolValue protocol)
+            throw new EvalException(
+                $"extend: expected a protocol, got {form[2].ToSyntax()}", form[2].Position);
+
+        var methods = new Dictionary<GenericFunction, Method>();
+        foreach (var clause in form.Rest.Rest.Rest)
+        {
+            if (clause is not List { Count: >= 3 } method
+                || method[0] is not Symbol { Package: null } name || method[1] is not List parameters)
+                throw new EvalException(
+                    $"extend: expected (function (parameter...) body...), got {clause.ToSyntax()}", clause.Position);
+
+            var function = protocol.Functions.FirstOrDefault(f => f.Name == name.Name)
+                ?? throw new EvalException(
+                    $"extend: {name.Name} is not a function of protocol {protocol.Name}", name.Position);
+            if (methods.ContainsKey(function))
+                throw new EvalException($"extend: duplicate function: {name.Name}", name.Position);
+            RequireArity(function, parameters, "extend");
+            var names = RequireParameterNames(parameters, "extend");
+
+            var specialisers = new LispType?[names.Length];
+            specialisers[0] = type;
+            var body = new ClosureValue(function.Name, names, [..method.Rest.Rest], env);
+            methods.Add(function, new Method([..specialisers], body, method.Position));
+        }
+
+        var missing = protocol.Functions.Where(f => !methods.ContainsKey(f)).Select(f => f.Name).ToList();
+        if (missing.Count > 0)
+            throw new EvalException(
+                $"extend: {type.Name} is missing {string.Join(", ", missing)} from protocol {protocol.Name}",
+                form.Position);
+
+        foreach (var function in protocol.Functions)
+            RequireReplaceable(function, methods[function].Specialisers, "extend", methods[function].Position);
+        if (protocol == _sequenceProtocol && type is not RecordType)
+            throw new EvalException(
+                $"extend: only records can be made sequences, not {type.Name}", form[1].Position);
+
+        foreach (var (function, method) in methods) function.Add(method);
+        return form[1];
+    }
+}

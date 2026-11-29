@@ -31,13 +31,15 @@ public sealed record ClosureValue(
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
-/// <c>defmethod</c>, <c>if</c>, <c>lambda</c> and <c>lazy-seq</c> are handled here, and any other list is a function
+/// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
+/// <c>lazy-seq</c> are handled here, and any other list is a function
 /// call. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
     private int _depth;
+    private ProtocolValue _sequenceProtocol = null!;
 
     /// <summary>
     /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
@@ -65,6 +67,7 @@ public sealed partial class Evaluator
 
         DefineComparisons();
         DefineListFunctions();
+        DefineProtocols();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
@@ -113,6 +116,8 @@ public sealed partial class Evaluator
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
                         case "defmethod": return Result(EvalDefmethod(list, env));
+                        case "defprotocol": return Result(EvalDefprotocol(list, env));
+                        case "extend": return Result(EvalExtend(list, env));
                         case "lambda": return Result(EvalLambda(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":

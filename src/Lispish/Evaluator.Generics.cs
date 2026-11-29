@@ -13,16 +13,7 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
 
-        var names = new HashSet<string>();
-        foreach (var parameter in parameters)
-        {
-            if (parameter is not Symbol { Package: null } symbol)
-                throw new EvalException(
-                    $"defgeneric: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
-            if (!names.Add(symbol.Name))
-                throw new EvalException($"defgeneric: duplicate parameter: {symbol.Name}", symbol.Position);
-        }
-
+        RequireParameterNames(parameters, "defgeneric");
         env.Define(name.Name, new GenericFunction(name.Name, parameters.Count));
         return name;
     }
@@ -38,10 +29,7 @@ public sealed partial class Evaluator
         if (!env.TryLookup(name.Name, out var value) || value is not GenericFunction generic)
             throw new EvalException(
                 $"defmethod: {name.Name} is not a generic function; declare it with defgeneric", name.Position);
-        if (parameters.Count != generic.Arity)
-            throw new EvalException(
-                $"defmethod: {generic.Name} takes {generic.Arity} parameter(s) but the method has {parameters.Count}",
-                parameters.Position);
+        RequireArity(generic, parameters, "defmethod");
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         var types = ImmutableArray.CreateBuilder<LispType?>(parameters.Count);
@@ -67,6 +55,31 @@ public sealed partial class Evaluator
         var body = new ClosureValue(generic.Name, names.MoveToImmutable(), [..form.Rest.Rest.Rest], env);
         generic.Add(new Method(specialisers, body, form.Position));
         return name;
+    }
+
+    // The names in a parameter list that takes no specialisers.
+    private static ImmutableArray<string> RequireParameterNames(List parameters, string form)
+    {
+        var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
+        foreach (var parameter in parameters)
+        {
+            if (parameter is not Symbol { Package: null } symbol)
+                throw new EvalException(
+                    $"{form}: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
+            if (names.Contains(symbol.Name))
+                throw new EvalException($"{form}: duplicate parameter: {symbol.Name}", symbol.Position);
+            names.Add(symbol.Name);
+        }
+
+        return names.MoveToImmutable();
+    }
+
+    private static void RequireArity(GenericFunction generic, List parameters, string form)
+    {
+        if (parameters.Count != generic.Arity)
+            throw new EvalException(
+                $"{form}: {generic.Name} takes {generic.Arity} parameter(s) but the method has {parameters.Count}",
+                parameters.Position);
     }
 
     private static void RequireReplaceable(

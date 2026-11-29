@@ -47,7 +47,7 @@ public sealed record GenericFunction : AtomBase
         IndexOf(specialisers) is >= 0 and var index && _methods[index].IsBuiltIn;
 
     /// <summary>Whether any method accepts a value of this type as its first argument.</summary>
-    internal bool HasMethodFor(LispType type)
+    internal bool HasMethodFor(LispType? type)
     {
         foreach (var method in _methods)
             if (method.Specialisers[0] is null || method.Specialisers[0] == type) return true;
