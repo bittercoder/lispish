@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using System.Collections;
 using System.Numerics;
 using System.Globalization;
 using System.Text;
@@ -147,35 +147,132 @@ public sealed record BooleanValue(bool Value) : AtomBase
     public override string ToSyntax() => Value ? "true" : "false";
 }
 
-public record List(ImmutableArray<SExprBase> Values) : SExprBase
+/// <summary>
+/// An immutable linked list. A list is either empty, or a <see cref="First"/> item followed by the
+/// <see cref="Rest"/>, which is another list. Adding to the front therefore shares the existing list.
+/// </summary>
+public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>
 {
-    public List(params SExprBase[] values) : this(values.ToImmutableArray())
+    /// <summary>The empty list that ends every other list. It has no source position.</summary>
+    public static readonly List Empty = new();
+
+    private readonly SExprBase? _first;
+    private readonly List? _rest;
+
+    /// <summary>A list of the given items, in order.</summary>
+    public List(params SExprBase[] items)
     {
+        if (items.Length == 0) return;
+        var rest = Empty;
+        for (var i = items.Length - 1; i > 0; i--) rest = Cons(items[i], rest);
+        _first = items[0];
+        _rest = rest;
+        Count = items.Length;
     }
 
-    // Records compare arrays by reference, so equality is defined element-wise here.
-    public virtual bool Equals(List? other) =>
-        other is not null && Values.AsSpan().SequenceEqual(other.Values.AsSpan());
+    private List(SourcePosition position, SExprBase first, List rest)
+    {
+        Position = position;
+        _first = first;
+        _rest = rest;
+        Count = rest.Count + 1;
+    }
+
+    /// <summary>A new list with <paramref name="first"/> in front of <paramref name="rest"/>.</summary>
+    public static List Cons(SExprBase first, List rest, SourcePosition position = default) => new(position, first, rest);
+
+    /// <summary>The number of items. Each cell records it, so this does not walk the list.</summary>
+    public int Count { get; }
+
+    public bool IsEmpty => _rest is null;
+
+    /// <exception cref="InvalidOperationException">The list is empty.</exception>
+    public SExprBase First => _first ?? throw new InvalidOperationException("An empty list has no first item");
+
+    /// <exception cref="InvalidOperationException">The list is empty.</exception>
+    public List Rest => _rest ?? throw new InvalidOperationException("An empty list has no rest");
+
+    /// <summary>The item at <paramref name="index"/>. This walks the list, so enumerate instead of indexing in a loop.</summary>
+    public SExprBase this[int index]
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            var list = this;
+            for (; index > 0; index--) list = list.Rest;
+            return list.First;
+        }
+    }
+
+    public Enumerator GetEnumerator() => new(this);
+    IEnumerator<SExprBase> IEnumerable<SExprBase>.GetEnumerator() => GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    /// <summary>Walks a list without allocating, when used directly by <c>foreach</c>.</summary>
+    public struct Enumerator(List list) : IEnumerator<SExprBase>
+    {
+        private List _next = list;
+
+        public SExprBase Current { get; private set; } = null!;
+        readonly object IEnumerator.Current => Current;
+
+        public bool MoveNext()
+        {
+            if (_next.IsEmpty) return false;
+            Current = _next.First;
+            _next = _next.Rest;
+            return true;
+        }
+
+        public void Reset() => throw new NotSupportedException();
+        public readonly void Dispose()
+        {
+        }
+    }
+
+    // Equality, hashing and printing loop along the list, so its length is not limited by the stack.
+    public bool Equals(List? other)
+    {
+        if (other is null || other.Count != Count) return false;
+        var (a, b) = (this, other);
+        while (!a.IsEmpty && !ReferenceEquals(a, b))
+        {
+            if (!a.First.Equals(b.First)) return false;
+            (a, b) = (a.Rest, b.Rest);
+        }
+
+        return true;
+    }
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var v in Values) hash.Add(v);
+        foreach (var item in this) hash.Add(item);
         return hash.ToHashCode();
     }
+
+    public override string ToString() => ToSyntax();
 
     public override string ToSyntax()
     {
         // (quote x) is written 'x, and so on, which reads back as the same list.
-        if (Values.Length == 2 && Values[0] is Symbol { Package: null } head && QuotePrefix(head.Name) is { } prefix)
+        if (Count == 2 && First is Symbol { Package: null } head && QuotePrefix(head.Name) is { } prefix)
         {
-            var inner = Values[1].ToSyntax();
+            var inner = this[1].ToSyntax();
             // ",@x" would read back as unquote-splicing, so (unquote @x) keeps its long form.
             if (!(prefix == "," && inner.StartsWith('@')))
                 return prefix + inner;
         }
 
-        return "(" + string.Join(" ", Values.Select(x => x.ToSyntax())) + ")";
+        var text = new StringBuilder("(");
+        foreach (var item in this)
+        {
+            if (text.Length > 1) text.Append(' ');
+            text.Append(item.ToSyntax());
+        }
+
+        return text.Append(')').ToString();
     }
 
     private static string? QuotePrefix(string name) => name switch

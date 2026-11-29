@@ -65,29 +65,29 @@ public class ParserAllocationTests
     {
         var a = (Symbol)Parser.Parse("zzz-name");
         var list = (List)Parser.Parse("(zzz-name zzz-name)");
-        Assert.Same(a.Name, ((Symbol)list.Values[0]).Name);
-        Assert.Same(a.Name, ((Symbol)list.Values[1]).Name);
+        Assert.Same(a.Name, ((Symbol)list[0]).Name);
+        Assert.Same(a.Name, ((Symbol)list[1]).Name);
     }
 
     [Fact]
     public void QualifiedSymbol_PartsAreInterned()
     {
         var list = (List)Parser.Parse("(pkg:a pkg::b)");
-        Assert.Same(((Symbol)list.Values[0]).Package, ((Symbol)list.Values[1]).Package);
+        Assert.Same(((Symbol)list[0]).Package, ((Symbol)list[1]).Package);
     }
 
     [Fact]
     public void Keyword_NamesAreInterned()
     {
         var list = (List)Parser.Parse("(:key :key)");
-        Assert.Same(((KeywordValue)list.Values[0]).Name, ((KeywordValue)list.Values[1]).Name);
+        Assert.Same(((KeywordValue)list[0]).Name, ((KeywordValue)list[1]).Name);
     }
 
     [Fact]
     public void QuoteHead_NameIsInterned()
     {
         var list = (List)Parser.Parse("('a (quote b))");
-        Assert.Same(((Symbol)((List)list.Values[0]).Values[0]).Name, ((Symbol)((List)list.Values[1]).Values[0]).Name);
+        Assert.Same(((Symbol)((List)list[0])[0]).Name, ((Symbol)((List)list[1])[0]).Name);
     }
 
     [Fact]
@@ -114,15 +114,15 @@ public class ParserAllocationTests
 
     [Fact]
     public void QuoteForm_AllocatesOnlyNodesAndArray() =>
-        Assert.InRange(PerParse("'foo"), 1, 192); // List + array + quote Symbol + foo Symbol
+        Assert.InRange(PerParse("'foo"), 1, 192); // 2 list cells + quote Symbol + foo Symbol
 
     [Fact]
-    public void FlatList_AllocatesOnlyNodesAndArray() =>
-        Assert.InRange(PerParse("(a b 1)"), 1, 256); // List + array + 3 nodes
+    public void FlatList_AllocatesOnlyNodesAndCells() =>
+        Assert.InRange(PerParse("(a b 1)"), 1, 320); // 3 nodes + a ~48 byte list cell for each
 
     [Fact]
     public void NestedLists_DoNotAllocateTemporaryCollections() =>
-        Assert.InRange(PerParse("(a (b (c (d))))"), 1, 512); // 4 lists + 4 symbols, exact-size arrays
+        Assert.InRange(PerParse("(a (b (c (d))))"), 1, 600); // 4 symbols + 7 list cells, nothing else
 
     [Fact]
     public void RealisticProgram_StaysWithinBudget()
@@ -134,7 +134,7 @@ public class ParserAllocationTests
             (display (string-append greeting "!") 42 1.5 -7 foo bar baz)
             """;
 
-        // ~2,500 bytes today (42 nodes, 12 lists, one string literal); it was ~4,600 before the span-based rewrite.
+        // Nodes, one list cell per item and one string literal; it was ~4,600 before the span-based rewrite.
         var perParse = Measure(program, static t => Parser.ParseAll(t)) / Iterations;
         Assert.InRange(perParse, 1, 3500);
     }

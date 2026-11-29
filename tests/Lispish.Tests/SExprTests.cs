@@ -230,9 +230,9 @@ public class SExprTests
             new List(new Symbol("a"), new List(new Symbol("b"), new List(new Symbol("c"))), new IntValue(2)).ToSyntax());
 
     [Fact]
-    public void List_CanBeConstructedFromImmutableArray()
+    public void List_CanBeConstructedFromAnArray()
     {
-        var list = new List(ImmutableArray.Create<SExprBase>(new IntValue(1)));
+        var list = new List([new IntValue(1)]);
         Assert.Equal("(1)", list.ToSyntax());
     }
 

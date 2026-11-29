@@ -10,7 +10,7 @@ public class PositionTests
     {
         yield return node;
         if (node is not List list) yield break;
-        foreach (var child in list.Values)
+        foreach (var child in list)
             foreach (var descendant in Walk(child))
                 yield return descendant;
     }
@@ -79,8 +79,8 @@ public class PositionTests
     {
         var quote = (List)Parser.Parse("'x");
         Assert.Equal(P(1, 1), quote.Position);
-        Assert.Equal(P(1, 1), quote.Values[0].Position); // the synthesized (quote ...) head
-        Assert.Equal(P(1, 2), quote.Values[1].Position);
+        Assert.Equal(P(1, 1), quote[0].Position); // the synthesized (quote ...) head
+        Assert.Equal(P(1, 2), quote[1].Position);
 
         var template = Parser.Parse("(a  `(b ,c ,@d))");
         Assert.Equal(
@@ -106,15 +106,15 @@ public class PositionTests
     {
         // The emoji is a surrogate pair, so it occupies two columns.
         var list = (List)Parser.Parse("(\"😀\" x)");
-        Assert.Equal(P(1, 7), list.Values[1].Position);
+        Assert.Equal(P(1, 7), list[1].Position);
     }
 
     [Fact]
     public void MultiLineString_AdvancesTheLine()
     {
         var list = (List)Parser.Parse("(\"a\nb\" x)");
-        Assert.Equal(P(1, 2), list.Values[0].Position);
-        Assert.Equal(P(2, 4), list.Values[1].Position);
+        Assert.Equal(P(1, 2), list[0].Position);
+        Assert.Equal(P(2, 4), list[1].Position);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class PositionTests
     public void RepeatedValues_AreSeparateNodesWithTheirOwnPositions()
     {
         var list = (List)Parser.Parse("(a a nil nil 1 1)");
-        var values = list.Values;
+        var values = list;
 
         Assert.Equal(new[] { P(1, 2), P(1, 4), P(1, 6), P(1, 10), P(1, 14), P(1, 16) }, values.Select(v => v.Position));
         Assert.NotSame(values[0], values[1]);

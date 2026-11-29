@@ -76,7 +76,7 @@ public sealed partial class Evaluator
                 return env.TryLookup(s.Name, out var value)
                     ? value
                     : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
-            case List { Values.Length: 0 } empty:
+            case List { IsEmpty: true } empty:
                 return empty;
             case List list:
                 return EvalCall(list, env);
@@ -87,11 +87,11 @@ public sealed partial class Evaluator
 
     private SExprBase EvalCall(List list, Environment env)
     {
-        var head = list.Values[0];
+        var head = list.First;
         if (head is Symbol { Name: "quote", Package: null })
         {
-            return list.Values.Length == 2
-                ? list.Values[1]
+            return list.Count == 2
+                ? list[1]
                 : throw new EvalException("quote takes exactly one argument", list.Position);
         }
 
@@ -108,8 +108,9 @@ public sealed partial class Evaluator
         if (callee is not (BuiltinFunction or ClosureValue))
             throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
-        var args = new SExprBase[list.Values.Length - 1];
-        for (var i = 0; i < args.Length; i++) args[i] = Eval(list.Values[i + 1], env);
+        var args = new SExprBase[list.Count - 1];
+        var count = 0;
+        foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
         if (callee is ClosureValue closure) return Apply(closure, args, list.Position);
 
         try
@@ -133,17 +134,17 @@ public sealed partial class Evaluator
     // (lambda (param...) body...) creates a closure over the current environment.
     private static SExprBase EvalLambda(List list, Environment env)
     {
-        if (list.Values.Length < 3 || list.Values[1] is not List parameters)
+        if (list.Count < 3 || list[1] is not List parameters)
             throw new EvalException("lambda expects (lambda (parameter...) body...)", list.Position);
-        return MakeClosure(null, parameters.Values.AsSpan(), list.Values.AsSpan()[2..], env, list.Position);
+        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
     }
 
     private static ClosureValue MakeClosure(
-        string? name, ReadOnlySpan<SExprBase> parameters, ReadOnlySpan<SExprBase> body, Environment env, SourcePosition at)
+        string? name, List parameters, List body, Environment env, SourcePosition at)
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
 
-        var names = ImmutableArray.CreateBuilder<string>(parameters.Length);
+        var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         foreach (var parameter in parameters)
         {
             if (parameter is not Symbol { Package: null } symbol)
@@ -153,7 +154,7 @@ public sealed partial class Evaluator
             names.Add(symbol.Name);
         }
 
-        return new ClosureValue(name, names.MoveToImmutable(), ImmutableArray.Create(body), env);
+        return new ClosureValue(name, names.MoveToImmutable(), [..body], env);
     }
 
     private SExprBase Apply(ClosureValue closure, SExprBase[] args, SourcePosition at)
@@ -186,11 +187,11 @@ public sealed partial class Evaluator
     // (if test then [else]) evaluates only the branch it takes. A missing else gives nil.
     private SExprBase EvalIf(List list, Environment env)
     {
-        if (list.Values.Length is not (3 or 4))
+        if (list.Count is not (3 or 4))
             throw new EvalException("if expects (if test then) or (if test then else)", list.Position);
 
-        if (IsTruthy(Eval(list.Values[1], env))) return Eval(list.Values[2], env);
-        return list.Values.Length == 4 ? Eval(list.Values[3], env) : NilValue.Instance;
+        if (IsTruthy(Eval(list[1], env))) return Eval(list[2], env);
+        return list.Count == 4 ? Eval(list[3], env) : NilValue.Instance;
     }
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
@@ -200,21 +201,21 @@ public sealed partial class Evaluator
     // so the REPL echoes the name. The second form is shorthand for (define name (lambda (param...) body...)).
     private SExprBase EvalDefine(List list, Environment env)
     {
-        if (list.Values.Length >= 2 && list.Values[1] is List { Values.Length: > 0 } signature)
+        if (list.Count >= 2 && list[1] is List { IsEmpty: false } signature)
         {
-            if (signature.Values[0] is not Symbol { Package: null } functionName)
-                throw new EvalException($"define: expected a function name, got {signature.Values[0].ToSyntax()}", signature.Values[0].Position);
+            if (signature.First is not Symbol { Package: null } functionName)
+                throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
             env.Define(functionName.Name,
-                MakeClosure(functionName.Name, signature.Values.AsSpan()[1..], list.Values.AsSpan()[2..], env, list.Position));
+                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position));
             return functionName;
         }
 
-        if (list.Values.Length != 3)
+        if (list.Count != 3)
             throw new EvalException("define expects (define name expression) or (define (name parameter...) body...)", list.Position);
-        if (list.Values[1] is not Symbol { Package: null } name)
-            throw new EvalException($"define: expected a symbol to define, got {list.Values[1].ToSyntax()}", list.Values[1].Position);
+        if (list[1] is not Symbol { Package: null } name)
+            throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 
-        var value = Eval(list.Values[2], env);
+        var value = Eval(list[2], env);
         // A function bound to a name is shown by that name.
         if (value is ClosureValue { Name: null } anonymous) value = anonymous with { Name = name.Name };
         env.Define(name.Name, value);

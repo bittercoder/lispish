@@ -1,9 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Lispish;
@@ -35,7 +33,7 @@ public class ParseException(string message, int line, int column)
 /// </summary>
 /// <remarks>
 /// Allocation-conscious: the parser works over spans and allocates only the AST itself, namely one node per
-/// occurrence (each records its source position), one array per non-empty list and one string per string literal.
+/// occurrence (each records its source position), one cell per list item and one string per string literal.
 /// Symbol and keyword names (and package names) are interned, so repeated names share one string.
 /// </remarks>
 public static class Parser
@@ -244,10 +242,8 @@ public static class Parser
             var inner = ReadExpr();
             var position = Pos(line, column);
             // The synthesized head takes the prefix's position.
-            return new List(ImmutableArray.Create<SExprBase>(new Symbol(InternName(head)) { Position = position }, inner))
-            {
-                Position = position
-            };
+            var symbol = new Symbol(InternName(head)) { Position = position };
+            return List.Cons(symbol, List.Cons(inner, List.Empty), position);
         }
 
         public SExprBase ReadExpr()
@@ -277,10 +273,13 @@ public static class Parser
                     SkipTo(_pos + 1);
                     var count = _stack.Count - start;
                     if (count == 0)
-                        return new List(ImmutableArray<SExprBase>.Empty) { Position = Pos(line, column) };
-                    var items = ImmutableArray.Create(CollectionsMarshal.AsSpan(_stack).Slice(start, count));
+                        return new List { Position = Pos(line, column) };
+                    // Link the items from the back; the first cell is the list, so it takes the list's position.
+                    var rest = List.Empty;
+                    for (var i = _stack.Count - 1; i > start; i--) rest = List.Cons(_stack[i], rest);
+                    var list = List.Cons(_stack[start], rest, Pos(line, column));
                     _stack.RemoveRange(start, count);
-                    return new List(items) { Position = Pos(line, column) };
+                    return list;
                 }
                 _stack.Add(ReadExpr());
             }
