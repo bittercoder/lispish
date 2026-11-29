@@ -65,3 +65,68 @@ public class SequenceFunctionTests
     [InlineData("(take 1 2)", "take: expected a list, got 2")]
     public void Rejects(string source, string message) => Fails(message, source);
 }
+
+public class MapAndFilterTests
+{
+    private const string Definitions = """
+        (define (numbers-from n) (lazy-seq (cons n (numbers-from (+ n 1)))))
+        (define (square n) (* n n))
+        (define (large? n) (> n 100000))
+        """;
+
+    private static string Eval(string source, int maxDepth = 100)
+    {
+        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(Definitions + source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("(map square '(1 2 3))", "(1 4 9)")]
+    [InlineData("(map square nil)", "()")]
+    [InlineData("(map first '((1 2) (3)))", "(1 3)")] // a builtin
+    [InlineData("(map (lambda (n) (define m (+ n 1)) m) '(1 2))", "(2 3)")]
+    [InlineData("(take 4 (map square (numbers-from 0)))", "(0 1 4 9)")]
+    [InlineData("(filter (lambda (n) (> n 1)) '(1 2 3))", "(2 3)")]
+    [InlineData("(filter large? '(1 2))", "()")]
+    [InlineData("(filter first '((1) (false) (nil) () (0)))", "((1) (0))")] // anything but nil and false passes
+    [InlineData("(take 3 (filter (lambda (n) (= 0 (- n (* 2 (int (/ n 2)))))) (numbers-from 1)))", "(2 4 6)")]
+    [InlineData("(define factor 10) (map (lambda (n) (* n factor)) '(1 2))", "(10 20)")]
+    public void MapAndFilter(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void FilterSkipsManyItemsWithoutNesting() =>
+        Assert.Equal("(100001 100002)", Eval("(take 2 (filter large? (numbers-from 0)))", maxDepth: 10));
+
+    [Theory]
+    [InlineData("(define s (map no-op (lazy-seq (no-such-function)))) 'ok")]
+    [InlineData("(define s (filter no-op (lazy-seq (no-such-function)))) 'ok")]
+    public void NothingIsReadUntilNeeded(string source) =>
+        Assert.Equal("ok", Eval("(define (no-op x) x)" + source));
+
+    [Fact]
+    public void TheFunctionRunsOncePerItem_AndOnlyForItemsRead()
+    {
+        // (check n) fails for 3, so reading the first two items must not call it for the third.
+        const string check = "(define (check n) (if (= n 3) (no-such-function) n)) (define s (map check '(1 2 3)))";
+
+        Assert.Equal("(1 2)", Eval(check + "(take 2 s)"));
+        Assert.Throws<EvalException>(() => Eval(check + "(take 3 s)"));
+    }
+
+    [Theory]
+    [InlineData("(map 1 '())", "map: expected a function, got 1")]
+    [InlineData("(filter nil '())", "filter: expected a function, got nil")]
+    [InlineData("(map first 2)", "map: expected a list, got 2")]
+    [InlineData("(filter first)", "filter takes exactly two arguments")]
+    [InlineData("(first (map first '(1)))", "first: expected a list, got 1")]
+    [InlineData("(first (map (lambda (a b) a) '(1)))", "The function takes 2 argument(s) but was given 1")]
+    [InlineData("(first (map (lambda (n) (/ n 0)) '(1)))", "Division by zero")]
+    public void Rejects(string source, string message)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal(message, error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+}

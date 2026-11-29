@@ -18,6 +18,8 @@ public sealed partial class Evaluator
 
         DefineSequenceFunction("take", WholeNumber, Take);
         DefineSequenceFunction("drop", WholeNumber, Drop);
+        DefineSequenceFunction("map", Function, Map);
+        DefineSequenceFunction("filter", Function, Filter);
 
         // The traditional names are the very same functions.
         Alias("car", "first");
@@ -94,6 +96,39 @@ public sealed partial class Evaluator
 
         return source;
     }, at);
+
+    private LazySeq Map(SExprBase function, ISequence source, SourcePosition at) => Defer(
+        () => source.TryUncons(out var first, out var rest)
+            ? new ConsSequence(Invoke(function, [first], at), Map(function, rest, at))
+            : List.Empty,
+        at);
+
+    private LazySeq Filter(SExprBase predicate, ISequence source, SourcePosition at) => Defer(() =>
+    {
+        while (source.TryUncons(out var first, out var rest))
+        {
+            if (IsTruthy(Invoke(predicate, [first], at))) return new ConsSequence(first, Filter(predicate, rest, at));
+            source = rest;
+        }
+
+        return List.Empty;
+    }, at);
+
+    // Calls a Lispish function from C#.
+    private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at)
+    {
+        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
+
+        var closure = (ClosureValue)function;
+        var scope = Bind(closure, args, at);
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in closure.Body) result = Eval(expression, scope);
+        return result;
+    }
+
+    private static SExprBase Function(SExprBase value, string name) => value is BuiltinFunction or ClosureValue
+        ? value
+        : throw new EvalException($"{name}: expected a function, got {value.ToSyntax()}", default);
 
     // Counts beyond long's range are as good as endless.
     private static long WholeNumber(SExprBase value, string name) => value switch
