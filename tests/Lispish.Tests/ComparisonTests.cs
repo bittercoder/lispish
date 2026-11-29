@@ -56,6 +56,27 @@ public class ComparisonTests
     [InlineData("(> ##NaN 1)", "false")]
     [InlineData("(<= ##NaN ##NaN)", "false")]
     [InlineData("(>= 1/2 ##NaN)", "false")]
+    [InlineData(@"(= #\a #\a)", "true")]
+    [InlineData(@"(< #\a #\b #\c)", "true")]
+    [InlineData(@"(> #\a #\b)", "false")]
+    [InlineData(@"(<= #\a #\a)", "true")]
+    [InlineData(@"(< #\z #\😀)", "true")]
+    [InlineData(@"(< #\a)", "true")]
+    [InlineData("(= \"a\" \"a\")", "true")]
+    [InlineData("(= \"a\" \"A\")", "false")]
+    [InlineData("(/= \"a\" \"b\")", "true")]
+    [InlineData("(= true true)", "true")]
+    [InlineData("(= true false)", "false")]
+    [InlineData("(= :a :a)", "true")]
+    [InlineData("(= 'a 'a)", "true")]
+    [InlineData("(= 'a 'b)", "false")]
+    [InlineData("(= '(1 \"x\") '(1 \"x\"))", "true")]
+    [InlineData("(= '(1) '(1.0))", "false")]
+    [InlineData("(= nil nil)", "true")]
+    [InlineData("(= nil 1)", "false")]
+    [InlineData("(= \"a\" nil)", "false")]
+    [InlineData("(/= 1 nil)", "true")]
+    [InlineData("(= nil ())", "false")]
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
@@ -89,6 +110,15 @@ public class ComparisonTests
     [InlineData("<", "(< 2 1 \"x\")")] // reported even though the answer is already false
     [InlineData("=", "(= 1 2 \"x\")")]
     [InlineData("/=", "(/= 1 1 \"x\")")]
+    // different kinds of value, and kinds with no order
+    [InlineData("=", "(= \"a\" 1)")]
+    [InlineData("=", "(= true 1)")]
+    [InlineData("=", "(= :a \"a\")")]
+    [InlineData("=", @"(= #\a 97)")]
+    [InlineData("=", "(= '(1) 1)")]
+    [InlineData("<", "(< \"a\" \"b\")")]
+    [InlineData("<", "(< true false)")]
+    [InlineData("<", @"(< #\a 98)")]
     // arity
     [InlineData("=", "(=)")]
     [InlineData("<", "(<)")]
@@ -105,6 +135,13 @@ public class ComparisonTests
     {
         var error = Assert.Throws<EvalException>(() => Eval("(= 0.1M 0.1)"));
         Assert.Equal("=: cannot compare 0.1M with 0.1; convert one first, e.g. with (double x) or (decimal x)", error.Detail);
+    }
+
+    [Fact]
+    public void DifferentKindsError_DoesNotSuggestACast()
+    {
+        var error = Assert.Throws<EvalException>(() => Eval("(= \"a\" 1)"));
+        Assert.Equal("=: cannot compare \"a\" with 1", error.Detail);
     }
 
     [Theory]

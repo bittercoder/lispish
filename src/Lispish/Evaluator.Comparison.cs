@@ -1,21 +1,24 @@
 namespace Lispish;
 
 // =, /=, <, >, <= and >= behave like C#'s ==, !=, <, >, <= and >=. Numbers are converted as C# would convert them,
-// and pairs that C# would reject at compile time (such as decimal with double) are errors.
+// and pairs that C# would reject at compile time (such as decimal with double) are errors. = and /= accept any two
+// values of the same kind, and anything may be compared with nil; only numbers and characters can be ordered.
 // The one deliberate difference: an integer is compared with a float or double by exact value. C# would first round
 // the integer, making 9007199254740993 equal to 9007199254740992.0.
 public sealed partial class Evaluator
 {
     private void DefineComparisons()
     {
-        // The comparison result is null when the values are unordered (NaN), so every test below but /= is false.
-        DefineChain("=", c => c == 0);
-        DefineChain("<", c => c < 0);
-        DefineChain(">", c => c > 0);
-        DefineChain("<=", c => c <= 0);
-        DefineChain(">=", c => c >= 0);
+        // A comparison result is null when the values are unordered (NaN), so every test below but /= is false.
+        DefineChain("=", CompareForEquality, c => c == 0);
+        DefineChain("<", Order, c => c < 0);
+        DefineChain(">", Order, c => c > 0);
+        DefineChain("<=", Order, c => c <= 0);
+        DefineChain(">=", Order, c => c >= 0);
         DefineBuiltin("/=", AllDifferent);
     }
+
+    private delegate int? Comparison(SExprBase a, SExprBase b, string name);
 
     private static BooleanValue Boolean(bool value) => value ? BooleanValue.True : BooleanValue.False;
 
@@ -25,12 +28,13 @@ public sealed partial class Evaluator
     }
 
     // True when every adjacent pair passes. All pairs are compared, so a type error is reported wherever it is.
-    private void DefineChain(string name, Func<int?, bool> test) => DefineBuiltin(name, args =>
+    private void DefineChain(string name, Comparison compare, Func<int?, bool> test) => DefineBuiltin(name, args =>
     {
         RequireArguments(args, name);
-        RankOf(args[0], name); // a single argument is never compared, but must still be a number
+        // A single argument has nothing to be compared with, but ordering still requires it to have an order.
+        if (args.Count == 1) compare(args[0], args[0], name);
         var result = true;
-        for (var i = 1; i < args.Count; i++) result &= test(CompareNumbers(args[i - 1], args[i], name));
+        for (var i = 1; i < args.Count; i++) result &= test(compare(args[i - 1], args[i], name));
         return Boolean(result);
     });
 
@@ -38,13 +42,31 @@ public sealed partial class Evaluator
     private static SExprBase AllDifferent(IReadOnlyList<SExprBase> args)
     {
         RequireArguments(args, "/=");
-        RankOf(args[0], "/=");
         var result = true;
         for (var i = 0; i < args.Count; i++)
             for (var j = i + 1; j < args.Count; j++)
-                result &= CompareNumbers(args[i], args[j], "/=") != 0;
+                result &= CompareForEquality(args[i], args[j], "/=") != 0;
         return Boolean(result);
     }
+
+    // Zero means equal. Values other than numbers only report equal (0) or different (1).
+    private static int? CompareForEquality(SExprBase a, SExprBase b, string name)
+    {
+        if (IsNumber(a) && IsNumber(b)) return CompareNumbers(a, b, name);
+        // As with null in C#, nil may be compared with anything.
+        if (a is not NilValue && b is not NilValue && a.GetType() != b.GetType()) throw CannotCompare(a, b, name);
+        return a.Equals(b) ? 0 : 1;
+    }
+
+    private static int? Order(SExprBase a, SExprBase b, string name) => (a, b) switch
+    {
+        (CharacterValue x, CharacterValue y) => x.Value.CompareTo(y.Value),
+        _ when IsNumber(a) && IsNumber(b) => CompareNumbers(a, b, name),
+        _ => throw CannotCompare(a, b, name)
+    };
+
+    private static bool IsNumber(SExprBase x) =>
+        x is ByteValue or IntValue or BigIntValue or DecimalValue or RatioValue or FloatValue or DoubleValue;
 
     // Negative, zero or positive as usual; null when either value is NaN.
     private static int? CompareNumbers(SExprBase a, SExprBase b, string name)
@@ -88,7 +110,10 @@ public sealed partial class Evaluator
         return floating > floor ? -1 : 0;
     }
 
-    private static EvalException CannotCompare(SExprBase a, SExprBase b, string name) => new(
-        $"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}; convert one first, e.g. with (double x) or (decimal x)",
-        default);
+    private static EvalException CannotCompare(SExprBase a, SExprBase b, string name)
+    {
+        // Only a pair of numbers can be fixed with a cast.
+        var hint = IsNumber(a) && IsNumber(b) ? "; convert one first, e.g. with (double x) or (decimal x)" : "";
+        return new EvalException($"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{hint}", default);
+    }
 }
