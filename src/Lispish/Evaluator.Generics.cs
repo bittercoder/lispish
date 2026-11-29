@@ -1,0 +1,83 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    // (defgeneric name (parameter...)) binds a generic function with no methods in the current scope.
+    private static Symbol EvalDefgeneric(List form, Environment env)
+    {
+        if (form.Count != 3 || form[2] is not List parameters)
+            throw new EvalException("defgeneric expects (defgeneric name (parameter...))", form.Position);
+        if (form[1] is not Symbol { Package: null } name)
+            throw new EvalException(
+                $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
+
+        var names = new HashSet<string>();
+        foreach (var parameter in parameters)
+        {
+            if (parameter is not Symbol { Package: null } symbol)
+                throw new EvalException(
+                    $"defgeneric: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
+            if (!names.Add(symbol.Name))
+                throw new EvalException($"defgeneric: duplicate parameter: {symbol.Name}", symbol.Position);
+        }
+
+        env.Define(name.Name, new GenericFunction(name.Name, parameters.Count));
+        return name;
+    }
+
+    // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
+    private static Symbol EvalDefmethod(List form, Environment env)
+    {
+        if (form.Count < 4 || form[2] is not List parameters)
+            throw new EvalException("defmethod expects (defmethod name (parameter...) body...)", form.Position);
+        if (form[1] is not Symbol { Package: null } name)
+            throw new EvalException(
+                $"defmethod: expected the name of a generic function, got {form[1].ToSyntax()}", form[1].Position);
+        if (!env.TryLookup(name.Name, out var value) || value is not GenericFunction generic)
+            throw new EvalException(
+                $"defmethod: {name.Name} is not a generic function; declare it with defgeneric", name.Position);
+        if (parameters.Count != generic.Arity)
+            throw new EvalException(
+                $"defmethod: {generic.Name} takes {generic.Arity} parameter(s) but the method has {parameters.Count}",
+                parameters.Position);
+
+        var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
+        var types = ImmutableArray.CreateBuilder<LispType?>(parameters.Count);
+        foreach (var parameter in parameters)
+        {
+            var (symbol, type) = parameter switch
+            {
+                Symbol { Package: null } plain => (plain, null),
+                List { Count: 2 } pair when pair[0] is Symbol { Package: null } first && pair[1] is Symbol or NilValue =>
+                    (first, LookupType(pair[1], env, "defmethod")),
+                _ => throw new EvalException(
+                    $"defmethod: expected a parameter name or (name type), got {parameter.ToSyntax()}",
+                    parameter.Position)
+            };
+            if (names.Contains(symbol.Name))
+                throw new EvalException($"defmethod: duplicate parameter: {symbol.Name}", symbol.Position);
+            names.Add(symbol.Name);
+            types.Add(type);
+        }
+
+        var body = new ClosureValue(generic.Name, names.MoveToImmutable(), [..form.Rest.Rest.Rest], env);
+        generic.Add(new Method(types.MoveToImmutable(), body));
+        return name;
+    }
+
+    // A built-in type, or a record type visible from this scope.
+    private static LispType LookupType(SExprBase expression, Environment env, string form)
+    {
+        // "nil" reads as the value nil, not as a symbol.
+        if (expression is NilValue) return BuiltinType.Nil;
+        if (expression is Symbol { Package: null } symbol)
+        {
+            if (BuiltinType.TryFind(symbol.Name, out var builtin)) return builtin;
+            if (env.TryLookupType(symbol.Name, out var record)) return record;
+        }
+
+        throw new EvalException($"{form}: unknown type: {expression.ToSyntax()}", expression.Position);
+    }
+}

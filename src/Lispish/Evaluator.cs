@@ -29,8 +29,8 @@ public sealed record ClosureValue(
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c> are handled here, and any other list is a function
+/// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
+/// <c>defmethod</c>, <c>if</c>, <c>lambda</c> and <c>lazy-seq</c> are handled here, and any other list is a function
 /// call. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -104,6 +104,8 @@ public sealed partial class Evaluator
                         case "quote": return EvalQuote(list);
                         case "define": return EvalDefine(list, env);
                         case "defrecord": return EvalDefrecord(list, env);
+                        case "defgeneric": return EvalDefgeneric(list, env);
+                        case "defmethod": return EvalDefmethod(list, env);
                         case "lambda": return EvalLambda(list, env);
                         case "lazy-seq": return EvalLazySeq(list, env);
                         case "if":
@@ -113,12 +115,14 @@ public sealed partial class Evaluator
                 }
 
                 var callee = Eval(head, env);
-                if (callee is not (BuiltinFunction or ClosureValue))
+                if (!IsFunction(callee))
                     throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
                 foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                // A generic function is replaced by the method it chooses, which is then called like any function.
+                if (callee is GenericFunction generic) callee = generic.Dispatch(args, list.Position);
                 if (callee is BuiltinFunction builtin) return CallBuiltin(builtin, args, list.Position);
 
                 var closure = (ClosureValue)callee;
@@ -142,6 +146,8 @@ public sealed partial class Evaluator
             if (inFunction) _depth--;
         }
     }
+
+    private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     private static SExprBase CallBuiltin(BuiltinFunction builtin, SExprBase[] args, SourcePosition at)
     {

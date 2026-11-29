@@ -13,6 +13,8 @@ public sealed partial class Evaluator
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form[1].Position);
+        if (BuiltinType.TryFind(name.Name, out _))
+            throw new EvalException($"defrecord: {name.Name} is the name of a built-in type", name.Position);
 
         var fields = ImmutableArray.CreateBuilder<string>(fieldList.Count);
         foreach (var field in fieldList)
@@ -26,6 +28,7 @@ public sealed partial class Evaluator
         }
 
         var type = new RecordType(name.Name, fields.MoveToImmutable());
+        env.DefineType(type);
         DefineRecordFunctions(type, env);
         return name;
     }

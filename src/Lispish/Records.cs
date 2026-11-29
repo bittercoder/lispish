@@ -7,9 +7,8 @@ namespace Lispish;
 /// <summary>
 /// A type made by <c>defrecord</c>. Types are compared by reference, so redefining a record makes a new type.
 /// </summary>
-public sealed class RecordType(string name, ImmutableArray<string> fields)
+public sealed class RecordType(string name, ImmutableArray<string> fields) : LispType(name)
 {
-    public string Name { get; } = name;
     public ImmutableArray<string> Fields { get; } = fields;
 }
 

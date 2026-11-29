@@ -65,8 +65,14 @@ public sealed partial class Evaluator
         return a.Equals(b) ? 0 : 1;
     }
 
-    // All records share one C# class, so each record type is a kind of its own.
-    private static object KindOf(SExprBase value) => value is RecordValue record ? record.Type : value.GetType();
+    // All records share one C# class, so each record type is a kind of its own. A generic function is the same kind
+    // as a builtin, so that comparing one with the other gives false rather than an error.
+    private static object KindOf(SExprBase value) => value switch
+    {
+        RecordValue record => record.Type,
+        GenericFunction => typeof(BuiltinFunction),
+        _ => value.GetType()
+    };
 
     private static int? Order(SExprBase a, SExprBase b, string name) => (a, b) switch
     {

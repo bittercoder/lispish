@@ -117,6 +117,7 @@ public sealed partial class Evaluator
     // Calls a Lispish function from C#.
     private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at)
     {
+        if (function is GenericFunction generic) function = generic.Dispatch(args, at);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
 
         var closure = (ClosureValue)function;
@@ -126,7 +127,7 @@ public sealed partial class Evaluator
         return result;
     }
 
-    private static SExprBase Function(SExprBase value, string name) => value is BuiltinFunction or ClosureValue
+    private static SExprBase Function(SExprBase value, string name) => IsFunction(value)
         ? value
         : throw new EvalException($"{name}: expected a function, got {value.ToSyntax()}", default);
 
