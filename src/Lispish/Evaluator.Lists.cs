@@ -16,6 +16,9 @@ public sealed partial class Evaluator
         DefineSequenceAccessor("rest", sequence =>
             sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
 
+        DefineSequenceFunction("take", WholeNumber, Take);
+        DefineSequenceFunction("drop", WholeNumber, Drop);
+
         // The traditional names are the very same functions.
         Alias("car", "first");
         Alias("cdr", "rest");
@@ -62,6 +65,44 @@ public sealed partial class Evaluator
         DefineBuiltin(name, args => args.Count == 1
             ? body(AsSequence(args[0], name))
             : throw new EvalException($"{name} takes exactly one argument", default));
+
+    // A function of (something, sequence) that gives a lazy sequence. It needs its call position, for errors raised
+    // when the result is later read.
+    private void DefineSequenceFunction<T>(
+        string name, Func<SExprBase, string, T> read, Func<T, ISequence, SourcePosition, LazySeq> body) =>
+        _global.Define(name, new BuiltinFunction(name, (args, at) =>
+        {
+            if (args.Count != 2) throw new EvalException($"{name} takes exactly two arguments", default);
+            var leading = read(args[0], name); // checked first, so errors are reported in argument order
+            return body(leading, AsSequence(args[1], name), at);
+        }));
+
+    private LazySeq Take(long count, ISequence source, SourcePosition at) => Defer(
+        () => count > 0 && source.TryUncons(out var first, out var rest)
+            ? new ConsSequence(first, Take(count - 1, rest, at))
+            : List.Empty,
+        at);
+
+    // The producer advances the variables it captured, so items passed over can be collected.
+    private LazySeq Drop(long count, ISequence source, SourcePosition at) => Defer(() =>
+    {
+        while (count > 0 && source.TryUncons(out _, out var rest))
+        {
+            source = rest;
+            count--;
+        }
+
+        return source;
+    }, at);
+
+    // Counts beyond long's range are as good as endless.
+    private static long WholeNumber(SExprBase value, string name) => value switch
+    {
+        ByteValue b => b.Value,
+        IntValue i => i.Value,
+        BigIntValue b => b.Value.Sign < 0 ? 0 : long.MaxValue,
+        _ => throw new EvalException($"{name}: expected a whole number, got {value.ToSyntax()}", default)
+    };
 
     private void Alias(string alias, string name)
     {
