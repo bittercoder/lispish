@@ -350,13 +350,13 @@ public class LambdaTests
 
     [Fact]
     public void RunawayRecursion_IsReportedNotCrashed() =>
-        Fails("Call depth exceeded 200", "(define (loop n) (loop n))", "(loop 1)");
+        Fails("Call depth exceeded 200", "(define (loop n) (+ 1 (loop n)))", "(loop 1)"); // not a tail call
 
     [Fact]
     public void DepthIsRestoredAfterAnError()
     {
         var evaluator = new Evaluator { MaxCallDepth = 5 };
-        evaluator.Eval(Parser.Parse("(define (f n) (if n (f n) 0))"));
+        evaluator.Eval(Parser.Parse("(define (f n) (if n (+ 1 (f n)) 0))"));
         for (var i = 0; i < 3; i++)
             Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(f 1)")));
         Assert.Equal("0", evaluator.Eval(Parser.Parse("(f false)")).ToSyntax()); // would fail if depth leaked

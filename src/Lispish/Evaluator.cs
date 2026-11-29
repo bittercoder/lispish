@@ -29,14 +29,18 @@ public sealed record ClosureValue(
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c>, <c>if</c> and <c>lambda</c> are handled here, and any other list is a call to a builtin function.
+/// forms <c>quote</c>, <c>define</c>, <c>if</c> and <c>lambda</c> are handled here, and any other list is a function
+/// call. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
     private int _depth;
 
-    /// <summary>How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.</summary>
+    /// <summary>
+    /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
+    /// Tail calls don't nest, so they are not limited by this.
+    /// </summary>
     public int MaxCallDepth { get; init; } = 10_000;
 
     public Evaluator()
@@ -67,70 +71,98 @@ public sealed partial class Evaluator
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
     public SExprBase Eval(SExprBase expr) => Eval(expr, _global);
 
+    // An expression in tail position (an if branch, or the last expression of a function body) is evaluated by going
+    // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.
     private SExprBase Eval(SExprBase expr, Environment env)
     {
-        switch (expr)
+        var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
+        try
         {
-            case Symbol { Package: not null } s:
-                throw new EvalException($"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
-            case Symbol s:
-                return env.TryLookup(s.Name, out var value)
-                    ? value
-                    : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
-            case List { IsEmpty: true } empty:
-                return empty;
-            case List list:
-                return EvalCall(list, env);
-            default:
-                return expr; // numbers, strings, characters, keywords, nil and booleans evaluate to themselves
+            while (true)
+            {
+                switch (expr)
+                {
+                    case Symbol { Package: not null } s:
+                        throw new EvalException(
+                            $"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
+                    case Symbol s:
+                        return env.TryLookup(s.Name, out var value)
+                            ? value
+                            : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
+                    case not List or List { IsEmpty: true }:
+                        // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
+                        return expr;
+                }
+
+                var list = (List)expr;
+                var head = list.First;
+                if (head is Symbol { Package: null } special)
+                {
+                    switch (special.Name)
+                    {
+                        case "quote": return EvalQuote(list);
+                        case "define": return EvalDefine(list, env);
+                        case "lambda": return EvalLambda(list, env);
+                        case "if":
+                            expr = SelectBranch(list, env);
+                            continue;
+                    }
+                }
+
+                var callee = Eval(head, env);
+                if (callee is not (BuiltinFunction or ClosureValue))
+                    throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
+
+                var args = new SExprBase[list.Count - 1];
+                var count = 0;
+                foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                if (callee is BuiltinFunction builtin) return CallBuiltin(builtin, args, list.Position);
+
+                var closure = (ClosureValue)callee;
+                env = Bind(closure, args, list.Position);
+
+                // A tail call replaces the function being evaluated, so only the first call adds to the depth.
+                if (!inFunction)
+                {
+                    if (_depth >= MaxCallDepth)
+                        throw new EvalException($"Call depth exceeded {MaxCallDepth}", list.Position);
+                    _depth++;
+                    inFunction = true;
+                }
+
+                for (var i = 0; i < closure.Body.Length - 1; i++) Eval(closure.Body[i], env);
+                expr = closure.Body[^1];
+            }
+        }
+        finally
+        {
+            if (inFunction) _depth--;
         }
     }
 
-    private SExprBase EvalCall(List list, Environment env)
+    private static SExprBase CallBuiltin(BuiltinFunction builtin, SExprBase[] args, SourcePosition at)
     {
-        var head = list.First;
-        if (head is Symbol { Name: "quote", Package: null })
-        {
-            return list.Count == 2
-                ? list[1]
-                : throw new EvalException("quote takes exactly one argument", list.Position);
-        }
-
-        if (head is Symbol { Name: "define", Package: null })
-            return EvalDefine(list, env);
-
-        if (head is Symbol { Name: "if", Package: null })
-            return EvalIf(list, env);
-
-        if (head is Symbol { Name: "lambda", Package: null })
-            return EvalLambda(list, env);
-
-        var callee = Eval(head, env);
-        if (callee is not (BuiltinFunction or ClosureValue))
-            throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
-
-        var args = new SExprBase[list.Count - 1];
-        var count = 0;
-        foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
-        if (callee is ClosureValue closure) return Apply(closure, args, list.Position);
-
         try
         {
-            return ((BuiltinFunction)callee).Body(args, list.Position);
+            return builtin.Body(args, at);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position); // builtins don't know where they were called from
+            throw new EvalException(e.Detail, at); // builtins don't know where they were called from
         }
         catch (DivideByZeroException)
         {
-            throw new EvalException("Division by zero", list.Position);
+            throw new EvalException("Division by zero", at);
         }
         catch (OverflowException)
         {
-            throw new EvalException("Numeric overflow", list.Position);
+            throw new EvalException("Numeric overflow", at);
         }
     }
+
+    private static SExprBase EvalQuote(List list) => list.Count == 2
+        ? list[1]
+        : throw new EvalException("quote takes exactly one argument", list.Position);
 
     // (lambda (param...) body...) creates a closure over the current environment.
     private static SExprBase EvalLambda(List list, Environment env)
@@ -158,7 +190,8 @@ public sealed partial class Evaluator
         return new ClosureValue(name, names.MoveToImmutable(), [..body], env);
     }
 
-    private SExprBase Apply(ClosureValue closure, SExprBase[] args, SourcePosition at)
+    // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
+    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at)
     {
         if (args.Length != closure.Parameters.Length)
         {
@@ -167,32 +200,19 @@ public sealed partial class Evaluator
                 $"The {name} takes {closure.Parameters.Length} argument(s) but was given {args.Length}", at);
         }
 
-        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
-
         var scope = new Environment(closure.Environment);
         for (var i = 0; i < args.Length; i++) scope.Define(closure.Parameters[i], args[i]);
-
-        _depth++;
-        try
-        {
-            var result = (SExprBase)NilValue.Instance;
-            foreach (var expression in closure.Body) result = Eval(expression, scope);
-            return result;
-        }
-        finally
-        {
-            _depth--;
-        }
+        return scope;
     }
 
-    // (if test then [else]) evaluates only the branch it takes. A missing else gives nil.
-    private SExprBase EvalIf(List list, Environment env)
+    // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.
+    private SExprBase SelectBranch(List list, Environment env)
     {
         if (list.Count is not (3 or 4))
             throw new EvalException("if expects (if test then) or (if test then else)", list.Position);
 
-        if (IsTruthy(Eval(list[1], env))) return Eval(list[2], env);
-        return list.Count == 4 ? Eval(list[3], env) : NilValue.Instance;
+        if (IsTruthy(Eval(list[1], env))) return list[2];
+        return list.Count == 4 ? list[3] : NilValue.Instance;
     }
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
