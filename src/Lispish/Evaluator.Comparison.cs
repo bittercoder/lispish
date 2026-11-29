@@ -17,9 +17,9 @@ public sealed partial class Evaluator
         DefineChain("<=", Order, c => c <= 0);
         DefineChain(">=", Order, c => c >= 0);
         DefineBuiltin("/=", AllDifferent);
-        // Node equality already means "same type and value" (ignoring source position).
+        // Node equality already means "same type and value" (ignoring source position); all sequences are one type.
         DefineBuiltin("equals", args => args.Count == 2
-            ? Boolean(args[0].Equals(args[1]))
+            ? Boolean(Sequences.AreEqual(args[0], args[1]))
             : throw new EvalException("equals takes exactly two arguments", default));
     }
 
@@ -58,6 +58,8 @@ public sealed partial class Evaluator
     private static int? CompareForEquality(SExprBase a, SExprBase b, string name)
     {
         if (IsNumber(a) && IsNumber(b)) return CompareNumbers(a, b, name);
+        // Lists and lazy sequences are one kind of value.
+        if (a is ISequence && b is ISequence) return Sequences.AreEqual(a, b) ? 0 : 1;
         // As with null in C#, nil may be compared with anything.
         if (a is not NilValue && b is not NilValue && a.GetType() != b.GetType()) throw CannotCompare(a, b, name);
         return a.Equals(b) ? 0 : 1;

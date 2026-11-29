@@ -244,7 +244,7 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
         var (a, b) = (this, other);
         while (!a.IsEmpty && !ReferenceEquals(a, b))
         {
-            if (!a.First.Equals(b.First)) return false;
+            if (!Sequences.AreEqual(a.First, b.First)) return false;
             (a, b) = (a.Rest, b.Rest);
         }
 
@@ -254,7 +254,7 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var item in this) hash.Add(item);
+        foreach (var item in this) hash.Add(item is ISequence ? Sequences.HashCodeOfAny : item.GetHashCode());
         return hash.ToHashCode();
     }
 

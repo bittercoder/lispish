@@ -18,6 +18,9 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
         return true;
     }
 
+    public bool Equals(ConsSequence? other) => other is not null && Sequences.AreEqual(this, other);
+    public override int GetHashCode() => Sequences.HashCodeOfAny;
+
     public override string ToSyntax() => Sequences.ToSyntax(this);
     public override string ToString() => ToSyntax();
 }
@@ -74,9 +77,9 @@ public sealed record LazySeq : SExprBase, ISequence
         }
     }
 
-    // Identity: comparing contents would force them.
-    public bool Equals(LazySeq? other) => ReferenceEquals(this, other);
-    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    // Comparing forces as many items as it takes to find a difference, which is forever for equal endless sequences.
+    public bool Equals(LazySeq? other) => other is not null && Sequences.AreEqual(this, other);
+    public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
     public override string ToString() => ToSyntax();
@@ -89,6 +92,42 @@ internal static class Sequences
     private const int MaxPrintedNesting = 10;
 
     [ThreadStatic] private static int t_nesting;
+    [ThreadStatic] private static int t_comparing;
+    private const int MaxComparedNesting = 1000;
+
+    // Hashing a sequence's items would force it, so all sequences nested in a list share one hash code.
+    public const int HashCodeOfAny = 1;
+
+    /// <summary>
+    /// Value equality in which sequences are equal when their items are, whatever kind of sequence each one is.
+    /// </summary>
+    public static bool AreEqual(SExprBase a, SExprBase b)
+    {
+        if (a is not ISequence x || b is not ISequence y) return a.Equals(b);
+
+        // Only sequences produced on demand can nest without end.
+        var nests = a is not List || b is not List;
+        if (nests && t_comparing >= MaxComparedNesting)
+            throw new EvalException("Sequences are nested too deeply to compare", default);
+
+        if (nests) t_comparing++;
+        try
+        {
+            while (!ReferenceEquals(x, y))
+            {
+                var more = x.TryUncons(out var first, out x);
+                if (more != y.TryUncons(out var other, out y)) return false;
+                if (!more) break;
+                if (!AreEqual(first, other)) return false;
+            }
+
+            return true;
+        }
+        finally
+        {
+            if (nests) t_comparing--;
+        }
+    }
 
     public static string ToSyntax(ISequence sequence)
     {
