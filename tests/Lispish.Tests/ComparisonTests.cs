@@ -59,6 +59,24 @@ public class ComparisonTests
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
+    // C# would round the integer to a double first; these compare the exact values instead
+    [InlineData("(= 9007199254740992 9007199254740992.0)", "true")]
+    [InlineData("(= 9007199254740993 9007199254740992.0)", "false")]
+    [InlineData("(/= 9007199254740993 9007199254740992.0)", "true")]
+    [InlineData("(> 9007199254740993 9007199254740992.0)", "true")]
+    [InlineData("(< 9007199254740992.0 9007199254740993)", "true")]
+    [InlineData("(= 16777217 16777216f)", "false")]
+    [InlineData("(< 9223372036854775807 9223372036854775807.0)", "true")]
+    [InlineData("(= -9223372036854775808 -9223372036854775808.0)", "true")]
+    [InlineData("(> -9223372036854775808 -1e19)", "true")]
+    [InlineData("(< 2 2.5 3)", "true")]
+    [InlineData("(< -3 -2.5 -2)", "true")]
+    [InlineData("(< 255b ##Inf)", "true")]
+    [InlineData("(= 1b ##NaN)", "false")]
+    public void IntegersCompareWithFloatingPointExactly(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Theory]
     // pairs C# would not compile
     [InlineData("=", "(= 0.1M 0.1)")]
     [InlineData("<", "(< 1.5f 2M)")]

@@ -2,6 +2,8 @@ namespace Lispish;
 
 // =, /=, <, >, <= and >= behave like C#'s ==, !=, <, >, <= and >=. Numbers are converted as C# would convert them,
 // and pairs that C# would reject at compile time (such as decimal with double) are errors.
+// The one deliberate difference: an integer is compared with a float or double by exact value. C# would first round
+// the integer, making 9007199254740993 equal to 9007199254740992.0.
 public sealed partial class Evaluator
 {
     private void DefineComparisons()
@@ -54,6 +56,8 @@ public sealed partial class Evaluator
         {
             // C# has no conversion between big integers or decimals and floating point.
             if (low is Rank.BigInt or Rank.Decimal) throw CannotCompare(a, b, name);
+            if (low is Rank.Byte or Rank.Int)
+                return x <= y ? CompareExactly(ToLong(a), ToDouble(b)) : -CompareExactly(ToLong(b), ToDouble(a));
             var (m, n) = (ToDouble(a), ToDouble(b));
             return double.IsNaN(m) || double.IsNaN(n) ? null : m.CompareTo(n);
         }
@@ -66,6 +70,22 @@ public sealed partial class Evaluator
         var (an, ad) = ToExact(a);
         var (bn, bd) = ToExact(b);
         return (an * bd).CompareTo(bn * ad);
+    }
+
+    private static long ToLong(SExprBase x) => x is ByteValue b ? b.Value : ((IntValue)x).Value;
+
+    // Compares without rounding the integer to a double. Returns null for NaN.
+    private static int? CompareExactly(long integer, double floating)
+    {
+        const double twoToThe63 = 9223372036854775808.0;
+        if (double.IsNaN(floating)) return null;
+        if (floating >= twoToThe63) return -1;
+        if (floating < -twoToThe63) return 1;
+
+        var floor = Math.Floor(floating); // now certainly within long's range
+        var order = integer.CompareTo((long)floor);
+        if (order != 0) return Math.Sign(order);
+        return floating > floor ? -1 : 0;
     }
 
     private static EvalException CannotCompare(SExprBase a, SExprBase b, string name) => new(
