@@ -84,15 +84,37 @@ public sealed record LazySeq : SExprBase, ISequence
 
 internal static class Sequences
 {
+    // A sequence that isn't a List may be endless, along its length or in what it contains, so printing is limited.
+    private const int MaxPrintedItems = 100;
+    private const int MaxPrintedNesting = 10;
+
+    [ThreadStatic] private static int t_nesting;
+
     public static string ToSyntax(ISequence sequence)
     {
-        var text = new StringBuilder("(");
-        while (sequence.TryUncons(out var item, out sequence))
-        {
-            if (text.Length > 1) text.Append(' ');
-            text.Append(item.ToSyntax());
-        }
+        if (t_nesting >= MaxPrintedNesting) return "...";
 
-        return text.Append(')').ToString();
+        t_nesting++;
+        try
+        {
+            var text = new StringBuilder("(");
+            for (var count = 0; sequence.TryUncons(out var item, out sequence); count++)
+            {
+                if (count > 0) text.Append(' ');
+                if (count == MaxPrintedItems)
+                {
+                    text.Append("...");
+                    break;
+                }
+
+                text.Append(item.ToSyntax());
+            }
+
+            return text.Append(')').ToString();
+        }
+        finally
+        {
+            t_nesting--;
+        }
     }
 }
