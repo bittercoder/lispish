@@ -61,9 +61,12 @@ public sealed partial class Evaluator
         // Lists and lazy sequences are one kind of value.
         if (a is ISequence && b is ISequence) return Sequences.AreEqual(a, b) ? 0 : 1;
         // As with null in C#, nil may be compared with anything.
-        if (a is not NilValue && b is not NilValue && a.GetType() != b.GetType()) throw CannotCompare(a, b, name);
+        if (a is not NilValue && b is not NilValue && KindOf(a) != KindOf(b)) throw CannotCompare(a, b, name);
         return a.Equals(b) ? 0 : 1;
     }
+
+    // All records share one C# class, so each record type is a kind of its own.
+    private static object KindOf(SExprBase value) => value is RecordValue record ? record.Type : value.GetType();
 
     private static int? Order(SExprBase a, SExprBase b, string name) => (a, b) switch
     {
