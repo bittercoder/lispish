@@ -425,10 +425,44 @@ public sealed partial class Evaluator
         ByteValue b => b.Value,
         IntValue i => i.Value,
         BigIntValue b => (decimal)b.Value,
-        RatioValue r => (decimal)r.Numerator / (decimal)r.Denominator,
+        RatioValue r => RatioToDecimal(r.Numerator, r.Denominator),
         DoubleValue or FloatValue => TryFloatingToDecimal(x, out var d) ? d : throw new OverflowException(),
         _ => throw new InvalidOperationException()
     };
+
+    // The nearest decimal to numerator/denominator (ties to even), for a nonzero numerator and positive denominator.
+    // As when converting from floating point, a value that is too large, or so small it would become zero, overflows.
+    private static decimal RatioToDecimal(BigInteger numerator, BigInteger denominator)
+    {
+        const int maxScale = 28;
+        var maxMantissa = (BigInteger.One << 96) - 1;
+
+        // Use the most decimal places for which the digits still fit.
+        for (var scale = maxScale; scale >= 0; scale--)
+        {
+            var mantissa = BigInteger.DivRem(
+                BigInteger.Abs(numerator) * BigInteger.Pow(10, scale), denominator, out var remainder);
+            var twice = remainder * 2;
+            if (twice > denominator || (twice == denominator && !mantissa.IsEven)) mantissa++;
+            if (mantissa > maxMantissa) continue;
+            if (mantissa.IsZero) break;
+
+            while (scale > 0 && mantissa % 10 == 0) // 1/4 is 0.25, not 0.2500000...
+            {
+                mantissa /= 10;
+                scale--;
+            }
+
+            return new decimal(
+                (int)(uint)(mantissa & uint.MaxValue),
+                (int)(uint)((mantissa >> 32) & uint.MaxValue),
+                (int)(uint)(mantissa >> 64),
+                numerator.Sign < 0,
+                (byte)scale);
+        }
+
+        throw new OverflowException();
+    }
 
     // Rounds toward zero.
     private static BigInteger Truncate(SExprBase x)
