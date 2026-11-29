@@ -387,9 +387,36 @@ public sealed partial class Evaluator
         ByteValue b => b.Value,
         IntValue i => i.Value,
         BigIntValue b => (double)b.Value,
-        RatioValue r => (double)r.Numerator / (double)r.Denominator,
+        RatioValue r => RatioToDouble(r.Numerator, r.Denominator),
         _ => throw new InvalidOperationException()
     };
+
+    // The nearest double to numerator/denominator (ties to even), for a positive denominator. The parts can't be
+    // converted separately: both may be beyond double's range when their quotient is not.
+    private static double RatioToDouble(BigInteger numerator, BigInteger denominator)
+    {
+        const int significandBits = 53;
+        const int smallestExponent = -1074; // of the lowest bit of a subnormal double
+
+        var n = BigInteger.Abs(numerator);
+        var d = denominator;
+
+        // Scale by a power of two so the integer quotient has a few more bits than a double keeps.
+        var shift = significandBits + 2 - (int)(n.GetBitLength() - d.GetBitLength());
+        if (shift >= 0) n <<= shift;
+        else d <<= -shift;
+        var quotient = BigInteger.DivRem(n, d, out var remainder);
+
+        // Drop the extra bits (more of them for a subnormal), rounding on what is dropped and the remainder.
+        var drop = Math.Max((int)quotient.GetBitLength() - significandBits, shift + smallestExponent);
+        var kept = quotient >> drop;
+        var dropped = quotient - (kept << drop);
+        var half = BigInteger.One << (drop - 1);
+        if (dropped > half || (dropped == half && (!remainder.IsZero || !kept.IsEven))) kept++;
+
+        var magnitude = Math.ScaleB((double)kept, drop - shift); // infinity if too large
+        return numerator.Sign < 0 ? -magnitude : magnitude;
+    }
 
     // Overflow (a value too large for 28 digits, NaN, infinity) surfaces as an OverflowException.
     private static decimal ToDecimal(SExprBase x) => x switch
