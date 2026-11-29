@@ -29,7 +29,7 @@ public sealed record ClosureValue(
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c>, <c>if</c> and <c>lambda</c> are handled here, and any other list is a function
+/// forms <c>quote</c>, <c>define</c>, <c>if</c>, <c>lambda</c> and <c>lazy-seq</c> are handled here, and any other list is a function
 /// call. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -103,6 +103,7 @@ public sealed partial class Evaluator
                         case "quote": return EvalQuote(list);
                         case "define": return EvalDefine(list, env);
                         case "lambda": return EvalLambda(list, env);
+                        case "lazy-seq": return EvalLazySeq(list, env);
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;

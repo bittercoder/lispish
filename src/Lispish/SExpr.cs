@@ -151,7 +151,7 @@ public sealed record BooleanValue(bool Value) : AtomBase
 /// An immutable linked list. A list is either empty, or a <see cref="First"/> item followed by the
 /// <see cref="Rest"/>, which is another list. Adding to the front therefore shares the existing list.
 /// </summary>
-public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>
+public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
 {
     /// <summary>The empty list that ends every other list. It has no source position.</summary>
     public static readonly List Empty = new();
@@ -203,6 +203,12 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>
             for (; index > 0; index--) list = list.Rest;
             return list.First;
         }
+    }
+
+    bool ISequence.TryUncons(out SExprBase first, out ISequence rest)
+    {
+        (first, rest) = IsEmpty ? (null!, Empty) : (First, Rest);
+        return !IsEmpty;
     }
 
     public Enumerator GetEnumerator() => new(this);
