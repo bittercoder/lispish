@@ -48,7 +48,7 @@ public sealed partial class Evaluator
 
         // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
         DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
-        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue((float)ToDouble(x))));
+        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue(ToFloat(x))));
         DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))));
         DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))));
         DefineBuiltin("byte", args => Convert(args, "byte", x =>
@@ -296,7 +296,7 @@ public sealed partial class Evaluator
             }
             case Rank.Float:
             {
-                var (x, y) = ((float)ToDouble(a), (float)ToDouble(b));
+                var (x, y) = (ToFloat(a), ToFloat(b));
                 return new FloatValue(op switch { Op.Add => x + y, Op.Subtract => x - y, Op.Multiply => x * y, _ => x / y });
             }
             case Rank.Decimal:
@@ -339,10 +339,10 @@ public sealed partial class Evaluator
     }
 
     private static bool SurvivesAsFloat(decimal value) =>
-        (float)value is var f && float.IsFinite(f) && TryFloatingToDecimal(new FloatValue(f), out var back) && back == value;
+        DecimalToFloat(value) is var f && float.IsFinite(f) && TryFloatingToDecimal(new FloatValue(f), out var back) && back == value;
 
     private static bool SurvivesAsDouble(decimal value) =>
-        (double)value is var d && double.IsFinite(d) && TryFloatingToDecimal(new DoubleValue(d), out var back) && back == value;
+        DecimalToDouble(value) is var d && double.IsFinite(d) && TryFloatingToDecimal(new DoubleValue(d), out var back) && back == value;
 
     // Uses the shortest text that round-trips (so 0.1 becomes 0.1M, not 0.1000000000000000055...). Fails for NaN,
     // infinities, values outside decimal's range, and values too small for it (which would round to zero).
@@ -352,9 +352,9 @@ public sealed partial class Evaluator
         var (text, roundTrips) = x switch
         {
             FloatValue f => (f.Value.ToString("R", CultureInfo.InvariantCulture),
-                (Func<decimal, bool>)(d => (float)d == f.Value)),
+                (Func<decimal, bool>)(d => DecimalToFloat(d) == f.Value)),
             DoubleValue v => (v.Value.ToString("R", CultureInfo.InvariantCulture),
-                (Func<decimal, bool>)(d => (double)d == v.Value)),
+                (Func<decimal, bool>)(d => DecimalToDouble(d) == v.Value)),
             _ => throw new InvalidOperationException()
         };
         return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && roundTrips(result);
@@ -377,91 +377,6 @@ public sealed partial class Evaluator
         decimal.GetBits(value, bits);
         var mantissa = new BigInteger((uint)bits[0]) | ((BigInteger)(uint)bits[1] << 32) | ((BigInteger)(uint)bits[2] << 64);
         return (value < 0 ? -mantissa : mantissa, BigInteger.Pow(10, (bits[3] >> 16) & 0xFF));
-    }
-
-    private static double ToDouble(SExprBase x) => x switch
-    {
-        DoubleValue d => d.Value,
-        FloatValue f => f.Value,
-        DecimalValue d => (double)d.Value,
-        ByteValue b => b.Value,
-        IntValue i => i.Value,
-        BigIntValue b => (double)b.Value,
-        RatioValue r => RatioToDouble(r.Numerator, r.Denominator),
-        _ => throw new InvalidOperationException()
-    };
-
-    // The nearest double to numerator/denominator (ties to even), for a positive denominator. The parts can't be
-    // converted separately: both may be beyond double's range when their quotient is not.
-    private static double RatioToDouble(BigInteger numerator, BigInteger denominator)
-    {
-        const int significandBits = 53;
-        const int smallestExponent = -1074; // of the lowest bit of a subnormal double
-
-        var n = BigInteger.Abs(numerator);
-        var d = denominator;
-
-        // Scale by a power of two so the integer quotient has a few more bits than a double keeps.
-        var shift = significandBits + 2 - (int)(n.GetBitLength() - d.GetBitLength());
-        if (shift >= 0) n <<= shift;
-        else d <<= -shift;
-        var quotient = BigInteger.DivRem(n, d, out var remainder);
-
-        // Drop the extra bits (more of them for a subnormal), rounding on what is dropped and the remainder.
-        var drop = Math.Max((int)quotient.GetBitLength() - significandBits, shift + smallestExponent);
-        var kept = quotient >> drop;
-        var dropped = quotient - (kept << drop);
-        var half = BigInteger.One << (drop - 1);
-        if (dropped > half || (dropped == half && (!remainder.IsZero || !kept.IsEven))) kept++;
-
-        var magnitude = Math.ScaleB((double)kept, drop - shift); // infinity if too large
-        return numerator.Sign < 0 ? -magnitude : magnitude;
-    }
-
-    // Overflow (a value too large for 28 digits, NaN, infinity) surfaces as an OverflowException.
-    private static decimal ToDecimal(SExprBase x) => x switch
-    {
-        DecimalValue d => d.Value,
-        ByteValue b => b.Value,
-        IntValue i => i.Value,
-        BigIntValue b => (decimal)b.Value,
-        RatioValue r => RatioToDecimal(r.Numerator, r.Denominator),
-        DoubleValue or FloatValue => TryFloatingToDecimal(x, out var d) ? d : throw new OverflowException(),
-        _ => throw new InvalidOperationException()
-    };
-
-    // The nearest decimal to numerator/denominator (ties to even), for a nonzero numerator and positive denominator.
-    // As when converting from floating point, a value that is too large, or so small it would become zero, overflows.
-    private static decimal RatioToDecimal(BigInteger numerator, BigInteger denominator)
-    {
-        const int maxScale = 28;
-        var maxMantissa = (BigInteger.One << 96) - 1;
-
-        // Use the most decimal places for which the digits still fit.
-        for (var scale = maxScale; scale >= 0; scale--)
-        {
-            var mantissa = BigInteger.DivRem(
-                BigInteger.Abs(numerator) * BigInteger.Pow(10, scale), denominator, out var remainder);
-            var twice = remainder * 2;
-            if (twice > denominator || (twice == denominator && !mantissa.IsEven)) mantissa++;
-            if (mantissa > maxMantissa) continue;
-            if (mantissa.IsZero) break;
-
-            while (scale > 0 && mantissa % 10 == 0) // 1/4 is 0.25, not 0.2500000...
-            {
-                mantissa /= 10;
-                scale--;
-            }
-
-            return new decimal(
-                (int)(uint)(mantissa & uint.MaxValue),
-                (int)(uint)((mantissa >> 32) & uint.MaxValue),
-                (int)(uint)(mantissa >> 64),
-                numerator.Sign < 0,
-                (byte)scale);
-        }
-
-        throw new OverflowException();
     }
 
     // Rounds toward zero.
