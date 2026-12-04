@@ -296,9 +296,18 @@ public abstract record AtomBase : SExprBase;
 /// <summary>Helpers for building canonical numeric values.</summary>
 public static class Numbers
 {
+    private const int MinCached = -128, MaxCached = 1023;
+
+    private static readonly IntValue[] SmallInts = Enumerable.Range(MinCached, MaxCached - MinCached + 1)
+        .Select(n => new IntValue(n)).ToArray();
+
+    /// <summary>An <see cref="IntValue"/>, shared for small values since they are immutable and very common.</summary>
+    public static IntValue Int(long value) =>
+        value is >= MinCached and <= MaxCached ? SmallInts[value - MinCached] : new IntValue(value);
+
     /// <summary>An <see cref="IntValue"/> when the value fits in a <c>long</c>, otherwise a <see cref="BigIntValue"/>.</summary>
     public static AtomBase Integer(BigInteger value) =>
-        value >= long.MinValue && value <= long.MaxValue ? new IntValue((long)value) : new BigIntValue(value);
+        value >= long.MinValue && value <= long.MaxValue ? Int((long)value) : new BigIntValue(value);
 
     /// <summary>
     /// A reduced fraction: <c>4/2</c> becomes the integer 2 and <c>2/-4</c> becomes <c>-1/2</c>.

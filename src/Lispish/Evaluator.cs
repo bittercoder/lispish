@@ -367,7 +367,7 @@ public sealed partial class Evaluator
                 break;
         }
 
-        result = new IntValue(value);
+        result = Numbers.Int(value);
         return true;
     }
 

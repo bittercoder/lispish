@@ -54,3 +54,24 @@ public class IntegerArithmeticTests
         Assert.Equal("Division by zero", error.Detail);
     }
 }
+
+public class SmallIntegerTests
+{
+    [Theory]
+    [InlineData(-128)]
+    [InlineData(0)]
+    [InlineData(1023)]
+    public void SmallIntegersAreSharedRatherThanAllocatedEachTime(long n) =>
+        Assert.Same(Numbers.Int(n), Numbers.Int(n));
+
+    [Theory]
+    [InlineData(-129)]
+    [InlineData(1024)]
+    [InlineData(long.MaxValue)]
+    [InlineData(long.MinValue)]
+    public void OtherIntegersHaveTheRightValue(long n) => Assert.Equal(n, Numbers.Int(n).Value);
+
+    [Fact]
+    public void ArithmeticOnSmallIntegersGivesTheSharedValue() =>
+        Assert.Same(Numbers.Int(5), new Evaluator().Eval(Parser.Parse("(+ 2 3)")));
+}
