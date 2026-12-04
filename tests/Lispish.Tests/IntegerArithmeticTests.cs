@@ -75,3 +75,25 @@ public class SmallIntegerTests
     public void ArithmeticOnSmallIntegersGivesTheSharedValue() =>
         Assert.Same(Numbers.Int(5), new Evaluator().Eval(Parser.Parse("(+ 2 3)")));
 }
+
+public class IntegerComparisonTests
+{
+    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+
+    [Theory]
+    [InlineData("(< 1 2)", "true")]
+    [InlineData("(< 2 1)", "false")]
+    [InlineData("(< 1 1)", "false")]
+    [InlineData("(<= 1 1)", "true")]
+    [InlineData("(> -1 -2)", "true")]
+    [InlineData("(>= -2 -1)", "false")]
+    [InlineData("(= 5 5)", "true")]
+    [InlineData("(= 5 6)", "false")]
+    [InlineData("(< -9223372036854775808 9223372036854775807)", "true")]
+    [InlineData("(> -9223372036854775808 9223372036854775807)", "false")]
+    [InlineData("(= -9223372036854775808 -9223372036854775808)", "true")]
+    [InlineData("(< 9223372036854775807 9223372036854775808N)", "true")]
+    [InlineData("(< 1 2 3 3)", "false")]
+    [InlineData("(< 1 2 3 4)", "true")]
+    public void IntegersCompareByValue(string source, string expected) => Assert.Equal(expected, Eval(source));
+}
