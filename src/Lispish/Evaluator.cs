@@ -338,8 +338,42 @@ public sealed partial class Evaluator
     private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
     private static SExprBase Negate(SExprBase a) => Subtract(new IntValue(0), a);
 
+    // Two ints are by far the commonest operands, so they skip the general path, which goes through BigInteger. Anything
+    // that doesn't fit in a long, or isn't exact (an inexact division), is left to the general path.
+    private static bool TryIntArithmetic(SExprBase a, SExprBase b, Op op, out SExprBase result)
+    {
+        result = null!;
+        if (a is not IntValue { Value: var x } || b is not IntValue { Value: var y }) return false;
+
+        long value;
+        switch (op)
+        {
+            case Op.Add:
+                value = unchecked(x + y);
+                if (((x ^ value) & (y ^ value)) < 0) return false;
+                break;
+            case Op.Subtract:
+                value = unchecked(x - y);
+                if (((x ^ y) & (x ^ value)) < 0) return false;
+                break;
+            case Op.Multiply:
+                var high = Math.BigMul(x, y, out value);
+                if (high != value >> 63) return false;
+                break;
+            default:
+                // Only a whole-number quotient stays an int. Zero divisors and long.MinValue / -1 take the general path.
+                if (y == 0 || y == -1 || x % y != 0) return false;
+                value = x / y;
+                break;
+        }
+
+        result = new IntValue(value);
+        return true;
+    }
+
     private static SExprBase Arithmetic(SExprBase a, SExprBase b, string name, Op op)
     {
+        if (TryIntArithmetic(a, b, op, out var fast)) return fast;
         var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
         if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
         switch (rank)
