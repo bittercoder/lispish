@@ -41,7 +41,7 @@ public sealed partial class Evaluator
         var result = true;
         for (var i = 1; i < args.Count; i++) result &= test(compare(args[i - 1], args[i], name));
         return Boolean(result);
-    });
+    }, (a, b) => Boolean(test(compare(a, b, name))));
 
     // (/= a b c) is true when no two arguments are equal, not just neighbouring ones.
     private static SExprBase AllDifferent(IReadOnlyList<SExprBase> args)

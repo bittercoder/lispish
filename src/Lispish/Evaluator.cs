@@ -18,6 +18,12 @@ public class EvalException(string message, SourcePosition position)
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
 public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> Body) : AtomBase
 {
+    /// <summary>
+    /// What the function does when given exactly two arguments, if that is worth a route of its own: it saves
+    /// allocating an argument array. It must give the same result as <see cref="Body"/> would.
+    /// </summary>
+    public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
+
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
 
@@ -49,10 +55,10 @@ public sealed partial class Evaluator
 
     public Evaluator()
     {
-        DefineBuiltin("+", args => Fold(args, "+", 0, Add));
-        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply));
-        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate));
-        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)));
+        DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add);
+        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply);
+        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract);
+        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)), Divide);
 
         // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
         DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
@@ -70,8 +76,9 @@ public sealed partial class Evaluator
         DefineProtocols();
     }
 
-    private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)));
+    private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
+        Func<SExprBase, SExprBase, SExprBase>? binary = null) =>
+        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)) { Binary = binary });
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
     public SExprBase Eval(SExprBase expr) => Eval(expr, _global);
@@ -130,6 +137,14 @@ public sealed partial class Evaluator
                 if (!IsFunction(callee))
                     throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
+                // Two arguments to a built-in that has a route for them need no argument array.
+                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary })
+                {
+                    var left = Eval(list[1], env);
+                    var right = Eval(list[2], env);
+                    return Result(CallBinary(binary, left, right, list.Position));
+                }
+
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
                 foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
@@ -182,6 +197,27 @@ public sealed partial class Evaluator
         catch (EvalException e) when (!e.Position.IsKnown)
         {
             throw new EvalException(e.Detail, at); // builtins don't know where they were called from
+        }
+        catch (DivideByZeroException)
+        {
+            throw new EvalException("Division by zero", at);
+        }
+        catch (OverflowException)
+        {
+            throw new EvalException("Numeric overflow", at);
+        }
+    }
+
+    private static SExprBase CallBinary(
+        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, SourcePosition at)
+    {
+        try
+        {
+            return binary(left, right);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw new EvalException(e.Detail, at);
         }
         catch (DivideByZeroException)
         {
