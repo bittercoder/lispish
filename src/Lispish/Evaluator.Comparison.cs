@@ -87,6 +87,8 @@ public sealed partial class Evaluator
     // Negative, zero or positive as usual; null when either value is NaN.
     private static int? CompareNumbers(SExprBase a, SExprBase b, string name)
     {
+        if (a is IntValue { Value: var i } && b is IntValue { Value: var j }) return i.CompareTo(j);
+
         var (x, y) = (RankOf(a, name), RankOf(b, name));
         var (low, high) = x <= y ? (x, y) : (y, x);
 
