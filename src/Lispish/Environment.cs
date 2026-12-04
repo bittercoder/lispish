@@ -1,5 +1,12 @@
 namespace Lispish;
 
+/// <summary>A binding in a scope that holds many, so that code which found it once can read it again directly.</summary>
+internal sealed class Cell(Environment owner, SExprBase value)
+{
+    public readonly Environment Owner = owner;
+    public SExprBase Value = value;
+}
+
 /// <summary>A scope of name bindings, chained to the scope that encloses it.</summary>
 public sealed class Environment(Environment? parent = null)
 {
@@ -11,7 +18,7 @@ public sealed class Environment(Environment? parent = null)
     private string[]? _names;
     private SExprBase[]? _values;
     private int _count;
-    private Dictionary<string, SExprBase>? _bindings;
+    private Dictionary<string, Cell>? _bindings;
 
     // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
     private Dictionary<string, RecordType>? _types;
@@ -35,7 +42,7 @@ public sealed class Environment(Environment? parent = null)
     {
         if (_bindings is not null)
         {
-            _bindings[name] = value;
+            DefineInDictionary(name, value);
             return;
         }
 
@@ -48,10 +55,10 @@ public sealed class Environment(Environment? parent = null)
 
         if (_count == MaxLinear)
         {
-            _bindings = new Dictionary<string, SExprBase>(MaxLinear * 2);
-            for (var i = 0; i < _count; i++) _bindings[_names![i]] = _values![i];
+            _bindings = new Dictionary<string, Cell>(MaxLinear * 2);
+            for (var i = 0; i < _count; i++) DefineInDictionary(_names![i], _values![i]);
             (_names, _values, _count) = (null, null, 0);
-            _bindings[name] = value;
+            DefineInDictionary(name, value);
             return;
         }
 
@@ -70,6 +77,62 @@ public sealed class Environment(Environment? parent = null)
         _values![_count++] = value;
     }
 
+    private void DefineInDictionary(string name, SExprBase value)
+    {
+        if (_bindings!.TryGetValue(name, out var cell)) cell.Value = value;
+        else _bindings[name] = new Cell(this, value);
+    }
+
+    /// <summary>
+    /// Finds a symbol's name in this scope or the nearest enclosing one that has it. The outermost scope is where
+    /// most names are found, so the symbol remembers the binding it found there. Scopes inside are always searched
+    /// first, so a name defined in one later still takes precedence.
+    /// </summary>
+    internal bool TryLookup(Symbol symbol, out SExprBase value)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope._bindings is not null)
+            {
+                if (scope.Parent is null)
+                {
+                    if (symbol.GlobalCell is { } known && known.Owner == scope)
+                    {
+                        value = known.Value;
+                        return true;
+                    }
+
+                    if (scope._bindings.TryGetValue(symbol.Name, out var cell))
+                    {
+                        symbol.GlobalCell = cell;
+                        value = cell.Value;
+                        return true;
+                    }
+
+                    continue;
+                }
+
+                if (scope._bindings.TryGetValue(symbol.Name, out var found))
+                {
+                    value = found.Value;
+                    return true;
+                }
+
+                continue;
+            }
+
+            var index = scope.IndexOf(symbol.Name);
+            if (index >= 0)
+            {
+                value = scope._values![index];
+                return true;
+            }
+        }
+
+        value = null!;
+        return false;
+    }
+
     /// <summary>Finds a name in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookup(string name, out SExprBase value)
     {
@@ -77,7 +140,12 @@ public sealed class Environment(Environment? parent = null)
         {
             if (scope._bindings is not null)
             {
-                if (scope._bindings.TryGetValue(name, out value!)) return true;
+                if (scope._bindings.TryGetValue(name, out var cell))
+                {
+                    value = cell.Value;
+                    return true;
+                }
+
                 continue;
             }
 

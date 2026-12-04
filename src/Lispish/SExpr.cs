@@ -117,6 +117,22 @@ public record CharacterValue(Rune Value) : AtomBase
 /// </summary>
 public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
+    // The global binding that evaluating this symbol found, so that the next time is quicker. It is not part of the
+    // symbol's value: it is left out of equality and is not copied, as a copy may have a different name.
+    internal Cell? GlobalCell;
+
+    protected Symbol(Symbol original) : base(original)
+    {
+        Name = original.Name;
+        Package = original.Package;
+        IsInternal = original.IsInternal;
+    }
+
+    public virtual bool Equals(Symbol? other) =>
+        other is not null && Name == other.Name && Package == other.Package && IsInternal == other.IsInternal;
+
+    public override int GetHashCode() => HashCode.Combine(Name, Package, IsInternal);
+
     public override string ToSyntax() => Package is null ? Name : Package + (IsInternal ? "::" : ":") + Name;
 }
 

@@ -104,7 +104,7 @@ public sealed partial class Evaluator
                         throw new EvalException(
                             $"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
                     case Symbol s:
-                        return env.TryLookup(s.Name, out var value)
+                        return env.TryLookup(s, out var value)
                             ? Result(value)
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
                     case not List or List { IsEmpty: true }:
