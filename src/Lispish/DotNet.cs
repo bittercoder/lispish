@@ -124,7 +124,18 @@ internal static partial class DotNet
         var at = symbol.Position;
         var type = StaticType(symbol);
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-        var members = type.GetMember(symbol.Name, flags);
+        string name;
+        Type[]? typeArguments;
+        try
+        {
+            (name, typeArguments) = SplitMethodName(symbol.Name);
+        }
+        catch (EvalException e)
+        {
+            throw new EvalException(e.Detail, at);
+        }
+
+        var members = type.GetMember(name, flags);
         try
         {
             foreach (var member in members)
@@ -141,16 +152,16 @@ internal static partial class DotNet
         }
 
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
-            return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members));
+            return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
 
         throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", at);
     }
 
-    private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members)
+    private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members, Type[]? typeArguments)
     {
         var name = symbol.ToSyntax();
         MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
-        return new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name));
+        return new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
     }
 
     // The type whose static member a qualified symbol names.

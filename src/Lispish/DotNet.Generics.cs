@@ -1,0 +1,94 @@
+using System.Reflection;
+
+namespace Lispish;
+
+// Gives generic methods their type arguments: those written after the name, or else ones the arguments imply.
+internal static partial class DotNet
+{
+    // "Empty<System.Int32>" is the method Empty with the type argument given.
+    private static (string Name, Type[]? TypeArguments) SplitMethodName(string written)
+    {
+        if (!TypeNames.TrySplitGeneric(written, out var definition, out var arguments)) return (written, null);
+
+        var types = arguments
+            .Select(a => TryFindType(a, out var type) ? type : throw new EvalException($"Unknown .NET type: {a}", default))
+            .ToArray();
+        return (definition[..definition.IndexOf('<')], types);
+    }
+
+    // The method with its type arguments, or null if it can't take them or they can't all be worked out.
+    private static MethodBase? Close(MethodBase method, Type[]? given, IReadOnlyList<SExprBase> args)
+    {
+        if (method is not MethodInfo { IsGenericMethodDefinition: true } definition)
+            return given is null ? method : null;
+
+        var arguments = given ?? Infer(definition, args);
+        if (arguments is null || arguments.Length != definition.GetGenericArguments().Length) return null;
+        try
+        {
+            return definition.MakeGenericMethod(arguments);
+        }
+        catch (ArgumentException) // the arguments don't meet its constraints
+        {
+            return null;
+        }
+    }
+
+    private static Type[]? Infer(MethodInfo method, IReadOnlyList<SExprBase> args)
+    {
+        var parameters = method.GetParameters();
+        var inputs = parameters.Where(p => !IsOutOnly(p)).ToArray();
+        var expands = inputs is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
+
+        var pairs = new System.Collections.Generic.List<(Type Wanted, Type Given)>();
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (Natural(args[i]) is not { } natural) continue; // nil says nothing about a type
+            Type wanted;
+            if (expands && i >= inputs.Length - 1 && !(args.Count == inputs.Length && natural is Array))
+                wanted = inputs[^1].ParameterType.GetElementType()!;
+            else if (i < inputs.Length) wanted = ValueType(inputs[i]);
+            else return null;
+            pairs.Add((wanted, natural.GetType()));
+        }
+
+        var found = new Type?[method.GetGenericArguments().Length];
+        // Types inside others, such as the T of IEnumerable<T>, can only be what they are, so they are settled first.
+        // An argument that is just T may yet be converted.
+        foreach (var (wanted, given) in pairs.OrderBy(p => p.Wanted.IsGenericMethodParameter))
+            Unify(wanted, given, found);
+
+        return found.Any(t => t is null) ? null : (Type[])found!;
+    }
+
+    private static void Unify(Type wanted, Type given, Type?[] found)
+    {
+        if (wanted.IsGenericMethodParameter)
+        {
+            ref var bound = ref found[wanted.GenericParameterPosition];
+            if (bound is null || given != bound && given.IsAssignableFrom(bound)) bound = given;
+            return;
+        }
+
+        if (!wanted.ContainsGenericParameters) return;
+
+        if (wanted.IsArray)
+        {
+            if (given.IsArray) Unify(wanted.GetElementType()!, given.GetElementType()!, found);
+            return;
+        }
+
+        var definition = wanted.GetGenericTypeDefinition();
+        var match = Ancestors(given).FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
+        if (match is null) return;
+
+        foreach (var (inner, actual) in wanted.GetGenericArguments().Zip(match.GetGenericArguments()))
+            Unify(inner, actual, found);
+    }
+
+    private static IEnumerable<Type> Ancestors(Type type)
+    {
+        for (var t = type; t is not null; t = t.BaseType) yield return t;
+        foreach (var implemented in type.GetInterfaces()) yield return implemented;
+    }
+}

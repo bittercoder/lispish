@@ -201,6 +201,7 @@ internal static partial class DotNet
 
         if (closer) return true;
         if (!a.Targets.SequenceEqual(b.Targets)) return false;
+        if (a.Method.IsGenericMethod != b.Method.IsGenericMethod) return !a.Method.IsGenericMethod;
         if (a.Expanded != b.Expanded) return !a.Expanded;
         if (a.Omitted != b.Omitted) return a.Omitted < b.Omitted;
         if (a.Outputs.Length != b.Outputs.Length) return a.Outputs.Length < b.Outputs.Length;
@@ -210,9 +211,14 @@ internal static partial class DotNet
     }
 
     private static Candidate Choose(
-        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, string name)
+        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, string name, Type[]? typeArguments)
     {
-        var candidates = methods.Select(m => Match(m, args)).OfType<Candidate>().ToList();
+        var candidates = methods
+            .Select(m => Close(m, typeArguments, args))
+            .OfType<MethodBase>()
+            .Select(m => Match(m, args))
+            .OfType<Candidate>()
+            .ToList();
         var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
         if (best.Count == 1) return best[0];
 
@@ -229,9 +235,10 @@ internal static partial class DotNet
     /// Calls whichever of the methods best fits the arguments. Errors carry no position, as the caller supplies it.
     /// </summary>
     private static SExprBase Invoke(
-        IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name)
+        IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name,
+        Type[]? typeArguments = null)
     {
-        var chosen = Choose(methods, args, name);
+        var chosen = Choose(methods, args, name, typeArguments);
         var result = Guard(name, () => chosen.Method is ConstructorInfo constructor
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
             : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
@@ -259,7 +266,7 @@ internal static partial class DotNet
     {
         var receiver = Receiver(dotted, args);
         var type = receiver.GetType();
-        var name = dotted[1..];
+        var (name, typeArguments) = SplitMethodName(dotted[1..]);
         var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
         var rest = args.Skip(1).ToArray();
 
@@ -280,7 +287,7 @@ internal static partial class DotNet
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
             .ToArray<MethodBase>();
         return methods.Length > 0
-            ? Invoke(methods, receiver, rest, dotted)
+            ? Invoke(methods, receiver, rest, dotted, typeArguments)
             : throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
     }
 
