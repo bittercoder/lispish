@@ -8,7 +8,7 @@ public sealed partial class Evaluator
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
             throw new EvalException("new expects (new Type argument...)", list.Position);
 
-        var type = DotNet.FindType(name.Name, name.Position);
+        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
         var args = list.Rest.Rest.Select(a => Eval(a, env)).ToArray();
         try
         {
@@ -33,7 +33,7 @@ public sealed partial class Evaluator
                 case Symbol { Package: not null } member:
                 {
                     var value = Eval(list[2], env);
-                    DotNet.WriteStatic(member, value);
+                    DotNet.WriteStatic(ExpandAliases(member, env), value);
                     return value;
                 }
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place
@@ -53,4 +53,49 @@ public sealed partial class Evaluator
             throw new EvalException(e.Detail, list.Position);
         }
     }
+
+    // (import Type :as Name) lets Name be written for the .NET type.
+    private static Symbol EvalImport(List list, Environment env)
+    {
+        if (list.Count != 4 || list[1] is not Symbol { Package: null } type
+            || list[2] is not KeywordValue { Name: "as" }
+            || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
+            throw new EvalException("import expects (import Type :as Name)", list.Position);
+
+        var name = ExpandAliases(type.Name, env);
+        DotNet.FindType(name, type.Position);
+        env.DefineAlias(alias.Name, name);
+        return alias;
+    }
+
+    // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
+    internal static string ExpandAliases(string written, Environment env)
+    {
+        var open = written.IndexOf('<');
+        if (open < 0) return env.TryLookupAlias(written, out var type) ? type : written;
+
+        var definition = written[..open];
+        if (env.TryLookupAlias(definition, out var aliased))
+            definition = aliased.IndexOf('<') is >= 0 and var bracket ? aliased[..bracket] : aliased;
+
+        return TypeNames.TrySplitGeneric(written, out _, out var arguments)
+            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env)))}>"
+            : definition + written[open..];
+    }
+
+    // A Type:Member symbol, or a .Member<Type> name, with the aliases in it expanded.
+    private static Symbol ExpandAliases(Symbol member, Environment env)
+    {
+        var type = ExpandAliases(member.Package!, env);
+        var name = ExpandTypeArguments(member.Name, env);
+        return type == member.Package && name == member.Name
+            ? member
+            : new Symbol(name, type, member.IsInternal) { Position = member.Position };
+    }
+
+    // The aliases among a member's type arguments. The member's own name is never an alias.
+    private static string ExpandTypeArguments(string member, Environment env) =>
+        TypeNames.TrySplitGeneric(member, out _, out var arguments)
+            ? $"{member[..member.IndexOf('<')]}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env)))}>"
+            : member;
 }

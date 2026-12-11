@@ -6,11 +6,11 @@ public sealed partial class Evaluator
     public static IReadOnlyList<string> SpecialForms { get; } =
     [
         "quote", "define", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
-        "namespaces", "types", "names", "lazy-seq", "new", "set!", "if", "let", "cond", "and", "or", "do"
+        "namespaces", "types", "names", "lazy-seq", "new", "set!", "import", "if", "let", "cond", "and", "or", "do"
     ];
 
     private static readonly string[] Kinds =
-        ["special-form", "function", "generic", "protocol", "record-type", "built-in-type", "value"];
+        ["special-form", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
 
     private RecordType _nameType = null!;
 
@@ -34,6 +34,9 @@ public sealed partial class Evaluator
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
     }
 
+    /// <summary>A type name with the top level's aliases expanded.</summary>
+    internal string ExpandGlobalAliases(string type) => ExpandAliases(type, _global);
+
     /// <summary>The names that can be used at the top level.</summary>
     internal IEnumerable<string> GlobalNames() => NamesIn(_global).Select(n => n.Name);
 
@@ -42,6 +45,7 @@ public sealed partial class Evaluator
         .. SpecialForms.Select(n => (n, "special-form")),
         .. BuiltinType.Names.Select(n => (n, "built-in-type")),
         .. env.TypeNames().Select(n => (n, "record-type")),
+        .. env.AliasNames().Select(n => (n, "type-alias")),
         .. env.Bindings().Select(b => (b.Name, NameKindOf(b.Value)))
     ];
 
