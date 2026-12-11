@@ -11,6 +11,9 @@ public class EvalException(string message, SourcePosition position, Exception? c
 {
     public SourcePosition Position { get; } = position;
 
+    /// <summary>Whether the message already says which macro made the code that failed.</summary>
+    internal bool InExpansion { get; init; }
+
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 
@@ -43,12 +46,15 @@ public sealed record ClosureValue(
     /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
     public bool IsVariadic { get; init; }
 
+    /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
+    internal bool IsLambda { get; init; }
+
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
+/// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
@@ -90,6 +96,8 @@ public sealed partial class Evaluator
         DefineReflection();
         DefineNamespaces();
         DefineNames();
+        DefineGensym();
+        foreach (var definition in Prelude.Definitions) Eval(definition);
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -117,6 +125,11 @@ public sealed partial class Evaluator
     {
         var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
 
+        var expansions = 0; // since a function was last called
+
+        // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
+        (string Name, SourcePosition At)? expanded = null;
+
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
@@ -129,12 +142,12 @@ public sealed partial class Evaluator
                 switch (expr)
                 {
                     case Symbol { Package: not null } s:
-                        return Result(DotNet.ReadStatic(ExpandAliases(s, env)));
+                        return Result(DotNet.ReadStatic(ExpandAliases(s, s.Home ?? env)));
                     case Symbol s:
-                        if (env.TryLookup(s, out var value)) return Result(value);
+                        if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
-                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, env)))
-                            : Result(Specialise(s, env));
+                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, s.Home ?? env)))
+                            : Result(Specialise(s, s.Home ?? env));
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
                         return Result(expr);
@@ -147,12 +160,23 @@ public sealed partial class Evaluator
                     switch (special.Name)
                     {
                         case "quote": return Result(EvalQuote(list));
+                        case "quasiquote": return Result(EvalQuasiquote(list, env));
+                        case "unquote":
+                            throw new EvalException("unquote (,) can only be used inside a quasiquote (`)", list.Position);
+                        case "unquote-splicing":
+                            throw new EvalException(
+                                "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
                         case "defmethod": return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
+                        case "defmacro": return Result(EvalDefmacro(list, env));
+                        case "macroexpand-1":
+                        case "macroexpand":
+                        case "macroexpand-all":
+                            return Result(EvalMacroexpand(list, env, special.Name));
                         case "lambda": return Result(EvalLambda(list, env));
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
@@ -193,6 +217,17 @@ public sealed partial class Evaluator
                 }
 
                 var callee = Eval(head, env);
+                if (callee is MacroValue macro)
+                {
+                    // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
+                    // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
+                    if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                        throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
+                    expr = Expand(macro, list);
+                    expanded ??= (macro.Name, list.Position);
+                    continue;
+                }
+
                 if (!IsFunction(callee))
                     throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
@@ -233,6 +268,7 @@ public sealed partial class Evaluator
                 if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position));
 
                 var closure = (ClosureValue)callee;
+                expansions = 0;
                 env = Bind(closure, args, list.Position);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
@@ -242,9 +278,16 @@ public sealed partial class Evaluator
                     inFunction = true;
                 }
 
+                // Only now, as a call that fails to be made is part of the expansion it is written in.
+                expanded = null;
+
                 for (var i = 0; i < closure.Body.Length - 1; i++) Eval(closure.Body[i], env);
                 expr = closure.Body[^1];
             }
+        }
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
+        {
+            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position) { InExpansion = true };
         }
         finally
         {
@@ -312,7 +355,7 @@ public sealed partial class Evaluator
     {
         if (list.Count < 3 || list[1] is not List parameters)
             throw new EvalException("lambda expects (lambda (parameter...) body...)", list.Position);
-        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position) with { IsLambda = true };
     }
 
     private static ClosureValue MakeClosure(
@@ -337,6 +380,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
         }
 
@@ -360,7 +404,7 @@ public sealed partial class Evaluator
                 $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
         }
 
-        var scope = new Environment(closure.Environment);
+        var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
         for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
         if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
         return scope;
@@ -418,6 +462,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
             if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
 
+            RequireBindable(name);
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
@@ -452,6 +497,7 @@ public sealed partial class Evaluator
         {
             if (signature.First is not Symbol { Package: null } functionName)
                 throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
+            RequireBindable(functionName);
             env.Define(functionName.Name,
                 MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position));
             return functionName;
@@ -462,6 +508,7 @@ public sealed partial class Evaluator
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 
+        RequireBindable(name);
         env.Define(name.Name, Named(Eval(list[2], env), name.Name));
         return name;
     }

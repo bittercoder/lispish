@@ -13,6 +13,7 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
 
+        RequireBindable(name);
         RequireParameterNames(parameters, "defgeneric");
         env.Define(name.Name, new GenericFunction(name.Name, parameters.Count));
         return name;
@@ -26,7 +27,7 @@ public sealed partial class Evaluator
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defmethod: expected the name of a generic function, got {form[1].ToSyntax()}", form[1].Position);
-        if (!env.TryLookup(name.Name, out var value) || value is not GenericFunction generic)
+        if (!(name.Home ?? env).TryLookup(name.Name, out var value) || value is not GenericFunction generic)
             throw new EvalException(
                 $"defmethod: {name.Name} is not a generic function; declare it with defgeneric", name.Position);
         RejectRestMarker(parameters, "defmethod");
@@ -47,6 +48,7 @@ public sealed partial class Evaluator
             };
             if (names.Contains(symbol.Name))
                 throw new EvalException($"defmethod: duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
             types.Add(type);
         }
@@ -70,6 +72,7 @@ public sealed partial class Evaluator
                     $"{form}: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw new EvalException($"{form}: duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
         }
 
@@ -108,7 +111,7 @@ public sealed partial class Evaluator
         if (expression is Symbol { Package: null } symbol)
         {
             if (BuiltinType.TryFind(symbol.Name, out var builtin)) return builtin;
-            if (env.TryLookupType(symbol.Name, out var record)) return record;
+            if ((symbol.Home ?? env).TryLookupType(symbol.Name, out var record)) return record;
         }
 
         throw new EvalException($"{form}: unknown type: {expression.ToSyntax()}", expression.Position);

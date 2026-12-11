@@ -21,6 +21,9 @@ public sealed partial class Evaluator
             : throw new EvalException("cons takes exactly two arguments", default));
 
         DefineBuiltin("list", args => new List(args.ToArray()));
+        DefineBuiltin("list?", args => args.Count == 1
+            ? Boolean(args[0] is List)
+            : throw new EvalException("list? takes exactly one argument", default));
         DefineSequenceProtocol();
 
         DefineSequenceFunction("take", WholeNumber, Take);

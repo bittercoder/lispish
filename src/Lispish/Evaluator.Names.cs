@@ -5,13 +5,14 @@ public sealed partial class Evaluator
     /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
     public static IReadOnlyList<string> SpecialForms { get; } =
     [
-        "quote", "define", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
-        "namespaces", "types", "names", "lazy-seq", "new", "set!", "add!", "remove!", "cast", "as", "try", "throw", "using",
-        "import", "if", "let", "cond", "and", "or", "do"
+        "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "macroexpand-1", "macroexpand",
+        "macroexpand-all", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
+        "namespaces", "types", "names", "lazy-seq", "new", "set!", "add!", "remove!", "cast", "as", "try", "throw",
+        "using", "import", "if", "let", "cond", "and", "or", "do"
     ];
 
     private static readonly string[] Kinds =
-        ["special-form", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
+        ["special-form", "macro", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
 
     private RecordType _nameType = null!;
 
@@ -53,6 +54,7 @@ public sealed partial class Evaluator
     private static string NameKindOf(SExprBase value) => value switch
     {
         GenericFunction => "generic",
+        MacroValue => "macro",
         ProtocolValue => "protocol",
         BuiltinFunction or ClosureValue => "function",
         _ => "value"
