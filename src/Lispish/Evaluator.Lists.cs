@@ -141,7 +141,15 @@ public sealed partial class Evaluator
         var closure = (ClosureValue)function;
         var scope = Bind(closure, args, at);
         SExprBase result = NilValue.Instance;
-        foreach (var expression in closure.Body) result = Eval(expression, scope);
+        try
+        {
+            foreach (var expression in closure.Body) result = Eval(expression, scope);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
+        {
+            throw new EvalException(e.Detail, at);
+        }
+
         return result;
     }
 

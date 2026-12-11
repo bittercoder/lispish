@@ -112,6 +112,9 @@ public sealed partial class Evaluator
         // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
         (string Name, SourcePosition At)? expanded = null;
 
+        // The last call made that has a place in the program, for an error in code that has none, as in core.lsp.
+        SourcePosition calledAt = default;
+
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
@@ -189,6 +192,8 @@ public sealed partial class Evaluator
                     }
                 }
 
+                if (list.Position.IsKnown) calledAt = list.Position;
+
                 var callee = Eval(head, env);
                 if (callee is MacroValue macro)
                 {
@@ -259,6 +264,10 @@ public sealed partial class Evaluator
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
             throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position) { InExpansion = true };
+        }
+        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
+        {
+            throw new EvalException(e.Detail, calledAt);
         }
         finally
         {

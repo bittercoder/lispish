@@ -35,6 +35,32 @@ public class CoreTests
     [InlineData("(let (limit 2 loop 3 list 4) (dotimes (i limit) (+ i loop list)))", "nil")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 
+    [Theory]
+    [InlineData("(not nil)", "true")]
+    [InlineData("(not 0)", "false")]
+    [InlineData("(identity 5)", "5")]
+    [InlineData("((constantly 7) 1 2 3)", "7")]
+    [InlineData("((complement list?) 1)", "true")]
+    [InlineData("((complement <) 1 2)", "false")]
+    [InlineData("((comp) 4)", "4")]
+    [InlineData("((comp (lambda (n) (* n 10)) +) 1 2)", "30")]
+    [InlineData("((comp first rest rest) '(1 2 3))", "3")]
+    [InlineData("((partial - 10) 1 2)", "7")]
+    [InlineData("((partial list))", "()")]
+    public void FunctionHelpers(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    // core.lsp is not the program's source, so a position in it would only mislead
+    [Theory]
+    [InlineData("\n  ((partial 5) 1)", "(line 2, column 3)")]
+    [InlineData("\n  ((comp 5 identity) 1)", "(line 2, column 3)")]
+    [InlineData("(define (f)\n  ((partial 5) 1))\n(f)", "(line 2, column 3)")]
+    [InlineData("\n  (map (partial 5) '(1))", "(line 2, column 3)")]
+    // an error in the program's own function keeps its position
+    [InlineData("((partial map (lambda (x)\n (undefined))) '(1))", "(line 2, column 3)")]
+    [InlineData("((comp (lambda (x)\n (undefined))) 1)", "(line 2, column 3)")]
+    public void ErrorsAreReportedInTheProgram(string source, string position) =>
+        Assert.EndsWith(position, Assert.Throws<EvalException>(() => Eval(source)).Message);
+
     [Fact]
     public void DotimesLoopsWithoutNesting() => Assert.Equal("nil", Eval("(dotimes (i 100000) i)", maxDepth: 2));
 

@@ -43,3 +43,27 @@
                    ,@body
                    (loop# (+ ,i 1)))))
      (loop# 0)))
+
+; ---- functions
+
+(define (not x) (if x false true))
+
+(define (identity x) x)
+
+; A function that gives x whatever it is called with.
+(define (constantly x) (lambda (& ignored) x))
+
+; The opposite of a predicate.
+(define (complement f) (lambda (& args) (not (apply f args))))
+
+; ((comp f g) x) is (f (g x)).
+(define (comp & fs)
+  (cond (empty? fs) identity
+        (empty? (rest fs)) (first fs)
+        :else (let (f (first fs)
+                    g (apply comp (rest fs)))
+                (lambda (& args) (f (apply g args))))))
+
+; f with its first arguments already given.
+(define (partial f & given)
+  (lambda (& args) (apply f `(,@given ,@args))))
