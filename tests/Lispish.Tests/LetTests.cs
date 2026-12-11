@@ -46,3 +46,29 @@ public class LetTests
     [Fact]
     public void IsListedAmongTheSpecialForms() => Assert.Contains("let", Evaluator.SpecialForms);
 }
+
+public class ReplControlFormTests
+{
+    private static string Run(params string[] lines)
+    {
+        var output = new StringWriter();
+        Repl.Run(new StringReader(string.Join('\n', lines)), output);
+        return output.ToString();
+    }
+
+    [Fact]
+    public void FormsCanBeTypedOverSeveralLines()
+    {
+        var output = Run("(define (f & xs)", "  (let (a (first xs))", "    (cond (and a (or false a)) a", "          :else 'none)))",
+            "(f 7 8)", "(f)");
+        Assert.Contains("> 7", output);
+        Assert.Contains("> none", output);
+    }
+
+    [Theory]
+    [InlineData("(an", "and")]
+    [InlineData("(con", "cond")]
+    [InlineData("(le", "let")]
+    public void TheNewFormsAreCompleted(string typed, string name) =>
+        Assert.Contains(name, new Completer(new Evaluator()).Complete(typed, typed.Length).Items);
+}
