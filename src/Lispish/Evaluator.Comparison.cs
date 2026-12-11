@@ -78,6 +78,7 @@ public sealed partial class Evaluator
     {
         (CharacterValue x, CharacterValue y) => x.Value.CompareTo(y.Value),
         _ when IsNumber(a) && IsNumber(b) => CompareNumbers(a, b, name),
+        _ when (a is DotNetObject || b is DotNetObject) && DotNet.TryCompare(a, b, out var order) => order,
         _ => throw CannotCompare(a, b, name)
     };
 

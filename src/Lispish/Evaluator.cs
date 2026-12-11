@@ -471,7 +471,7 @@ public sealed partial class Evaluator
     {
         if (args.Count == 0) return new IntValue(identity);
         var acc = args[0];
-        RankOf(acc, name);
+        if (acc is not DotNetObject) RankOf(acc, name);
         for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
         return acc;
     }
@@ -497,7 +497,9 @@ public sealed partial class Evaluator
     private static SExprBase Subtract(SExprBase a, SExprBase b) => Arithmetic(a, b, "-", Op.Subtract);
     private static SExprBase Multiply(SExprBase a, SExprBase b) => Arithmetic(a, b, "*", Op.Multiply);
     private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
-    private static SExprBase Negate(SExprBase a) => Subtract(new IntValue(0), a);
+    private static SExprBase Negate(SExprBase a) => a is not DotNetObject ? Subtract(new IntValue(0), a)
+        : DotNet.TryOperator("op_UnaryNegation", out var negated, a) ? negated
+        : throw new EvalException($"-: cannot use {a.ToSyntax()}", default);
 
     // Two ints are by far the commonest operands, so they skip the general path, which goes through BigInteger. Anything
     // that doesn't fit in a long, or isn't exact (an inexact division), is left to the general path.
@@ -535,6 +537,19 @@ public sealed partial class Evaluator
     private static SExprBase Arithmetic(SExprBase a, SExprBase b, string name, Op op)
     {
         if (TryIntArithmetic(a, b, op, out var fast)) return fast;
+        if (a is DotNetObject || b is DotNetObject)
+        {
+            var method = op switch
+            {
+                Op.Add => "op_Addition",
+                Op.Subtract => "op_Subtraction",
+                Op.Multiply => "op_Multiply",
+                _ => "op_Division"
+            };
+            return DotNet.TryOperator(method, out var result, a, b) ? result
+                : throw new EvalException($"{name}: cannot use {a.ToSyntax()} with {b.ToSyntax()}", default);
+        }
+
         var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
         if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
         switch (rank)
