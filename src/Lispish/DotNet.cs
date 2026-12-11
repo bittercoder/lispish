@@ -18,7 +18,7 @@ public sealed record DotNetObject(object Value) : AtomBase
 }
 
 /// <summary>Finds .NET types and members, and turns the values they give into Lispish values.</summary>
-internal static class DotNet
+internal static partial class DotNet
 {
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
@@ -88,42 +88,57 @@ internal static class DotNet
     public static Type FindType(string name, SourcePosition at) =>
         TryFindType(name, out var type) ? type : throw new EvalException($"Unknown .NET type: {name}", at);
 
-    /// <summary>Reads the static property or field that <c>Type:Member</c> names. It is read afresh every time.</summary>
+    private static readonly ConcurrentDictionary<(Type, string), BuiltinFunction> StaticMethods = new();
+
+    /// <summary>
+    /// The value of the static property or field that <c>Type:Member</c> names, read afresh every time, or the
+    /// function that calls the static methods of that name.
+    /// </summary>
     public static SExprBase ReadStatic(Symbol symbol)
     {
         var at = symbol.Position;
-        if (symbol.IsInternal)
-            throw new EvalException($"Non-public .NET members are not accessible: {symbol.ToSyntax()}", at);
-
-        var type = FindType(symbol.Package!, at);
-        if (type.ContainsGenericParameters)
-            throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at);
-
+        var type = StaticType(symbol);
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         var members = type.GetMember(symbol.Name, flags);
         try
         {
             foreach (var member in members)
             {
-                if (member is FieldInfo field) return ToLispish(field.GetValue(null));
+                if (member is FieldInfo field)
+                    return Guard(symbol.ToSyntax(), () => ToLispish(field.GetValue(null)));
                 if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
-                    return ToLispish(property.GetValue(null));
+                    return Guard(symbol.ToSyntax(), () => ToLispish(property.GetValue(null)));
             }
         }
-        catch (TargetInvocationException e) when (e.InnerException is { } inner)
+        catch (EvalException e)
         {
-            throw new EvalException($"{symbol.ToSyntax()} failed: {inner.Message}", at);
-        }
-        catch (NotSupportedException e) // such as a property that returns a ref struct
-        {
-            throw new EvalException($"{symbol.ToSyntax()} failed: {e.Message}", at);
+            throw new EvalException(e.Detail, at);
         }
 
-        throw new EvalException(
-            members.Any(m => m is MethodInfo)
-                ? $"Calling .NET methods is not supported yet: {symbol.ToSyntax()}"
-                : $"{symbol.Package} has no public static property or field named {symbol.Name}",
-            at);
+        if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
+            return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members));
+
+        throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", at);
+    }
+
+    private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members)
+    {
+        var name = symbol.ToSyntax();
+        MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
+        return new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name));
+    }
+
+    // The type whose static member a qualified symbol names.
+    private static Type StaticType(Symbol symbol)
+    {
+        var at = symbol.Position;
+        if (symbol.IsInternal)
+            throw new EvalException($"Non-public .NET members are not accessible: {symbol.ToSyntax()}", at);
+
+        var type = FindType(symbol.Package!, at);
+        return type.ContainsGenericParameters
+            ? throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at)
+            : type;
     }
 
     /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
@@ -136,6 +151,7 @@ internal static class DotNet
     private static SExprBase ToLispish(object? value) => value switch
     {
         null => NilValue.Instance,
+        SExprBase lisp => lisp, // one that was passed in as an object
         // An enum is not one of the number cases, so it stays a .NET object.
         Enum => new DotNetObject(value),
         bool b => b ? BooleanValue.True : BooleanValue.False,

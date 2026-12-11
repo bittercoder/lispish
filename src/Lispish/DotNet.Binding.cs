@@ -1,0 +1,236 @@
+using System.Numerics;
+using System.Reflection;
+using System.Text;
+
+namespace Lispish;
+
+// Chooses which overload a call means, and turns Lispish arguments into what its parameters want.
+internal static partial class DotNet
+{
+    // One argument made ready for a parameter. A lower cost is a closer match.
+    private readonly record struct Converted(object? Value, int Cost);
+
+    // A method that can take the arguments, with what to pass it.
+    private sealed record Candidate(MethodBase Method, object?[] Arguments, Converted[] Given, Type[] Targets,
+        bool Expanded, int Omitted);
+
+    // The integral types, closest first. Narrowing is allowed when the value fits.
+    private static readonly (Type Type, BigInteger Min, BigInteger Max)[] Integrals =
+    [
+        (typeof(int), int.MinValue, int.MaxValue),
+        (typeof(uint), uint.MinValue, uint.MaxValue),
+        (typeof(short), short.MinValue, short.MaxValue),
+        (typeof(ushort), ushort.MinValue, ushort.MaxValue),
+        (typeof(sbyte), sbyte.MinValue, sbyte.MaxValue),
+        (typeof(byte), byte.MinValue, byte.MaxValue),
+        (typeof(long), long.MinValue, long.MaxValue),
+        (typeof(ulong), ulong.MinValue, ulong.MaxValue)
+    ];
+
+    // The .NET value a Lispish value is most like. One with no equivalent stays as it is.
+    private static object? Natural(SExprBase value) => value switch
+    {
+        NilValue => null,
+        BooleanValue b => b.Value,
+        ByteValue b => b.Value,
+        IntValue i => i.Value,
+        BigIntValue b => b.Value,
+        DecimalValue d => d.Value,
+        FloatValue f => f.Value,
+        DoubleValue d => d.Value,
+        StringValue s => s.Value,
+        CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
+        DotNetObject o => o.Value,
+        _ => value
+    };
+
+    private static bool TryConvert(SExprBase value, Type target, out Converted converted)
+    {
+        const int ObjectCost = 30;
+        converted = default;
+        var natural = Natural(value);
+        var underlying = Nullable.GetUnderlyingType(target);
+
+        if (natural is null)
+        {
+            if (target.IsValueType && underlying is null) return false;
+            converted = new(null, target == typeof(object) ? ObjectCost : 1);
+            return true;
+        }
+
+        if (underlying is not null)
+        {
+            if (!TryConvert(value, underlying, out converted)) return false;
+            converted = converted with { Cost = converted.Cost + 1 };
+            return true;
+        }
+
+        if (target == natural.GetType())
+        {
+            converted = new(natural, 0);
+            return true;
+        }
+
+        BigInteger? integer = natural switch { byte b => b, long l => l, BigInteger b => b, _ => null };
+        if (integer is { } n)
+        {
+            for (var i = 0; i < Integrals.Length; i++)
+            {
+                var (type, min, max) = Integrals[i];
+                if (type != target) continue;
+                if (n < min || n > max) return false;
+                // A byte widens to long, which is what Lispish's other integers are, before anything else.
+                var cost = natural is byte && target == typeof(long) ? 1 : i + 2;
+                converted = new(System.Convert.ChangeType((long)BigInteger.Min(n, long.MaxValue), type), cost);
+                if (type == typeof(ulong)) converted = converted with { Value = (ulong)n };
+                return true;
+            }
+
+            if (target == typeof(BigInteger)) converted = new(n, 12);
+            else if (target == typeof(decimal) && BigInteger.Abs(n) <= (BigInteger)decimal.MaxValue)
+                converted = new((decimal)n, 13);
+            else if (target == typeof(double)) converted = new((double)n, 14);
+            else if (target == typeof(float)) converted = new((float)n, 15);
+            if (converted.Value is not null) return true;
+        }
+
+        if (natural is float f && target == typeof(double))
+        {
+            converted = new((double)f, 1);
+            return true;
+        }
+
+        if (natural is char ch && target == typeof(Rune) && Rune.TryCreate(ch, out var rune))
+        {
+            converted = new(rune, 1);
+            return true;
+        }
+
+        if (!target.IsInstanceOfType(natural)) return false;
+        converted = new(natural, target == typeof(object) ? ObjectCost : 20);
+        return true;
+    }
+
+    // Null when the method can't be given these arguments, or isn't of a kind that can be called.
+    private static Candidate? Match(MethodBase method, IReadOnlyList<SExprBase> args)
+    {
+        if (method.ContainsGenericParameters) return null;
+        var parameters = method.GetParameters();
+        if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsPointer || p.ParameterType.IsByRefLike))
+            return null;
+
+        return Match(method, parameters, args, expanded: false)
+            ?? (parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute))
+                ? Match(method, parameters, args, expanded: true)
+                : null);
+    }
+
+    private static Candidate? Match(
+        MethodBase method, ParameterInfo[] parameters, IReadOnlyList<SExprBase> args, bool expanded)
+    {
+        var fixedCount = expanded ? parameters.Length - 1 : parameters.Length;
+        if (!expanded && args.Count > fixedCount) return null;
+
+        var arguments = new object?[parameters.Length];
+        var given = new Converted[args.Count];
+        var targets = new Type[args.Count];
+        var omitted = 0;
+        for (var i = 0; i < fixedCount; i++)
+        {
+            if (i >= args.Count)
+            {
+                if (!parameters[i].HasDefaultValue) return null;
+                arguments[i] = Type.Missing;
+                omitted++;
+                continue;
+            }
+
+            targets[i] = parameters[i].ParameterType;
+            if (!TryConvert(args[i], targets[i], out given[i])) return null;
+            arguments[i] = given[i].Value;
+        }
+
+        if (expanded)
+        {
+            var element = parameters[^1].ParameterType.GetElementType()!;
+            var rest = Array.CreateInstance(element, Math.Max(0, args.Count - fixedCount));
+            for (var i = fixedCount; i < args.Count; i++)
+            {
+                targets[i] = element;
+                if (!TryConvert(args[i], element, out given[i])) return null;
+                rest.SetValue(given[i].Value, i - fixedCount);
+            }
+
+            arguments[^1] = rest;
+        }
+
+        return new Candidate(method, arguments, given, targets, expanded, omitted);
+    }
+
+    // Whether a is at least as close as b for every argument, and closer in some way.
+    private static bool IsBetter(Candidate a, Candidate b)
+    {
+        var closer = false;
+        for (var i = 0; i < a.Given.Length; i++)
+        {
+            var (x, y) = (a.Targets[i], b.Targets[i]);
+            var order = a.Given[i].Cost.CompareTo(b.Given[i].Cost);
+            if (order == 0 && x != y) order = y.IsAssignableFrom(x) ? -1 : x.IsAssignableFrom(y) ? 1 : 0;
+            if (order > 0) return false;
+            closer |= order < 0;
+        }
+
+        if (closer) return true;
+        if (!a.Targets.SequenceEqual(b.Targets)) return false;
+        if (a.Expanded != b.Expanded) return !a.Expanded;
+        if (a.Omitted != b.Omitted) return a.Omitted < b.Omitted;
+        // A member that hides one of the same shape in a base type.
+        return a.Method.DeclaringType != b.Method.DeclaringType
+            && b.Method.DeclaringType!.IsAssignableFrom(a.Method.DeclaringType);
+    }
+
+    private static Candidate Choose(
+        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, string name)
+    {
+        var candidates = methods.Select(m => Match(m, args)).OfType<Candidate>().ToList();
+        var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
+        if (best.Count == 1) return best[0];
+
+        // Neither is closer in every argument, so take the closest overall if only one is.
+        var closest = best.GroupBy(c => c.Given.Sum(g => g.Cost)).MinBy(g => g.Key)?.ToList();
+        if (closest is [var only]) return only;
+
+        var given = "(" + string.Join(" ", args.Select(a => a.ToSyntax())) + ")";
+        throw new EvalException(
+            candidates.Count == 0 ? $"No {name} method takes {given}" : $"{name} is ambiguous for {given}", default);
+    }
+
+    /// <summary>
+    /// Calls whichever of the methods best fits the arguments. Errors carry no position, as the caller supplies it.
+    /// </summary>
+    private static SExprBase Invoke(
+        IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name)
+    {
+        var chosen = Choose(methods, args, name);
+        return Guard(name, () => ToLispish(chosen.Method is ConstructorInfo constructor
+            ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
+            : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)));
+    }
+
+    // Turns what .NET throws while a member is used into an evaluation error.
+    private static T Guard<T>(string name, Func<T> use)
+    {
+        try
+        {
+            return use();
+        }
+        catch (TargetInvocationException e) when (e.InnerException is { } inner)
+        {
+            throw new EvalException($"{name} failed: {inner.Message}", default);
+        }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException) // such as a ref struct result
+        {
+            throw new EvalException($"{name} failed: {e.Message}", default);
+        }
+    }
+}

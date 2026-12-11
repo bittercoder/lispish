@@ -31,6 +31,8 @@ public record RatioValue : AtomBase
         Denominator = denominator;
     }
 
+    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
+
     public override string ToSyntax() =>
         Numerator.ToString(CultureInfo.InvariantCulture) + "/" + Denominator.ToString(CultureInfo.InvariantCulture);
 }
@@ -133,12 +135,16 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
 
     public override int GetHashCode() => HashCode.Combine(Name, Package, IsInternal);
 
+    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
+
     public override string ToSyntax() => Package is null ? Name : Package + (IsInternal ? "::" : ":") + Name;
 }
 
 /// <summary>A self-evaluating name written with a leading colon, such as <c>:a</c>. <see cref="Name"/> excludes the colon.</summary>
 public record KeywordValue(string Name) : AtomBase
 {
+    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
+
     public override string ToSyntax() => ":" + Name;
 }
 
