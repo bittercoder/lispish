@@ -82,9 +82,9 @@ public sealed partial class Evaluator
     }
 
     // C# has to be able to write the name too.
-    private static void RequireIdentifier(string name, Symbol symbol)
+    private static void RequireIdentifier(string name, Symbol symbol, string form = "defexception")
     {
         if (name.Length == 0 || char.IsDigit(name[0]) || !name.All(c => c == '_' || char.IsLetterOrDigit(c)))
-            throw new EvalException($"defexception: {symbol.Name} is not a valid C# name", symbol.Position);
+            throw new EvalException($"{form}: {symbol.Name} is not a valid C# name", symbol.Position);
     }
 }

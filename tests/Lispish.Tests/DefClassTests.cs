@@ -24,7 +24,7 @@ public class DefClassTests
 
     [Theory]
     [InlineData("(defclass Calc (static Add ((a int) (b int)) int (+ a b))) (Calc:Add 2 3)", "5")]
-    [InlineData("(defclass Greeter (static Hi ((name string)) string (str \"Hi \" name))) (Greeter:Hi \"Al\")", "\"Hi Al\"")]
+    [InlineData("(defclass Greeter (static Hi ((name string)) string (System.String:Concat \"Hi \" name))) (Greeter:Hi \"Al\")", "\"Hi Al\"")]
     [InlineData("(defclass Twice (static Run ((f object)) object (f 4))) (Twice:Run (lambda (x) (* x 2)))", "8")]
     [InlineData("(defclass Flag (static Is ((n int)) bool (> n 1))) (list (Flag:Is 0) (Flag:Is 2))", "(false true)")]
     [InlineData("(defclass Nothing (static Run () void 1)) (Nothing:Run)", "nil")]
@@ -68,8 +68,8 @@ public class DefClassTests
     [Fact]
     public void AttributesTakeNamedValues() =>
         Assert.Equal("true", Eval(Reflect + """
-            (defclass Legacy (:attributes (Obsolete "old" :IsError true)) (property A int))
-            (.IsError (cast System.ObsoleteAttribute (first (attributes (.GetType (new Legacy))))))
+            (defclass Marker (:attributes (AttributeUsage System.AttributeTargets:Class :AllowMultiple true)) (property A int))
+            (.AllowMultiple (cast System.AttributeUsageAttribute (first (attributes (.GetType (new Marker))))))
             """));
 
     [Fact]
