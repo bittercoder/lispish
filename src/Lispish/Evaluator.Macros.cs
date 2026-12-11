@@ -154,7 +154,7 @@ public sealed partial class Evaluator
     {
         if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro) return known.Code;
 
-        var scope = new Environment(macro.Environment) { IsCall = true };
+        var scope = new Environment(macro.Environment) { Frame = Frame.Call };
         Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
 
         var outer = _expandingAt;

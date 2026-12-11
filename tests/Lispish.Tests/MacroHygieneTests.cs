@@ -31,6 +31,12 @@ public class MacroHygieneTests
     [InlineData("(defmacro aif (test then) `(let (,'it ,test) (if ,'it ,then nil))) (aif 5 (+ it 1))", "6")]
     [InlineData("(defmacro m () `'(a b)) (m)", "(a b)")]
     [InlineData("(= `a 'a)", "true")]
+    // a lambda written in a macro, or in a function, is part of it
+    [InlineData("(define x 1) (defmacro m (x) `(do ,@(map (lambda (i) `(list x ,i)) (list 2)))) (m 99)", "(1 2)")]
+    [InlineData("(define x 1) (define (h x) (first (map (lambda (i) `(list x ,i)) (list 2)))) (defmacro m () (h 99)) (m)", "(1 2)")]
+    [InlineData("(define x 1) (defmacro m (x) (let (f (lambda () `x)) (f))) (m 99)", "1")]
+    // but a macro made by a function still sees what that function could
+    [InlineData("(define (make y) (defmacro m () (first (map (lambda (i) `y) (list 1)))) (m)) (define y 0) (make 7)", "7")]
     public void KeepsTheMeaningOfNames(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

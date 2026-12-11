@@ -37,6 +37,9 @@ public sealed record ClosureValue(
     /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
     public bool IsVariadic { get; init; }
 
+    /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
+    internal bool IsLambda { get; init; }
+
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
 
@@ -318,7 +321,7 @@ public sealed partial class Evaluator
     {
         if (list.Count < 3 || list[1] is not List parameters)
             throw new EvalException("lambda expects (lambda (parameter...) body...)", list.Position);
-        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position) with { IsLambda = true };
     }
 
     private static ClosureValue MakeClosure(
@@ -367,7 +370,7 @@ public sealed partial class Evaluator
                 $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
         }
 
-        var scope = new Environment(closure.Environment) { IsCall = true };
+        var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
         for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
         if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
         return scope;
