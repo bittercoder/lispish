@@ -63,3 +63,21 @@ public class ReplHighlightingTests
         Assert.Contains(Highlighter.Render("(\"a\")"), output.ToString());
     }
 }
+
+public class BindingHighlightingTests
+{
+    private static string Heads(string text)
+    {
+        var styles = Highlighter.Classify(text);
+        return string.Concat(text.Select((c, i) => styles[i] == Style.Head ? c : '.'));
+    }
+
+    // The first name in a list of bindings or parameters is not a call.
+    [Theory]
+    [InlineData("(let (x 1) (f x))", ".let........f....")]
+    [InlineData("(let (x (g)) x)", ".let.....g.....")]
+    [InlineData("(let ; why\n (x 1", ".let............")]
+    [InlineData("(lambda (a & b) (f a))", ".lambda..........f....")]
+    [InlineData("(let x (f))", ".let....f..")] // not a list of bindings, so what follows is as usual
+    public void BindingsAndParametersAreNotCalls(string text, string expected) => Assert.Equal(expected, Heads(text));
+}

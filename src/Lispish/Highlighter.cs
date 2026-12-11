@@ -22,6 +22,7 @@ public static class Highlighter
         var styles = new Style[text.Length];
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
+        var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
         var i = 0;
         while (i < text.Length)
         {
@@ -44,13 +45,14 @@ public static class Highlighter
             else if (c == '(')
             {
                 styles[i] = Bracket(depth++);
-                atHead = i == 0 || text[i - 1] is not ('\'' or '`'); // quoted data is not a call
+                atHead = !namesNext && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
+                namesNext = false;
                 i++;
             }
             else if (c == ')')
             {
                 styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
-                atHead = false;
+                atHead = namesNext = false;
                 i++;
             }
             else if (c == '"')
@@ -59,11 +61,11 @@ public static class Highlighter
                     if (text[i] == '\\') i++;
                 i = Math.Min(i + 1, text.Length);
                 Array.Fill(styles, Style.Text, start, i - start);
-                atHead = false;
+                atHead = namesNext = false;
             }
             else if (c is '\'' or '`' or ',')
             {
-                atHead = false;
+                atHead = namesNext = false;
                 i++;
             }
             else
@@ -73,6 +75,7 @@ public static class Highlighter
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
+                namesNext = atHead && text.AsSpan(start, i - start) is "let" or "lambda";
                 atHead = false;
             }
         }

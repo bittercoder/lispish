@@ -94,6 +94,7 @@ public sealed partial class Evaluator
                     $"extend: {name.Name} is not a function of protocol {protocol.Name}", name.Position);
             if (methods.ContainsKey(function))
                 throw new EvalException($"extend: duplicate function: {name.Name}", name.Position);
+            RejectRestMarker(parameters, "extend");
             RequireArity(function, parameters, "extend");
             var names = RequireParameterNames(parameters, "extend");
 

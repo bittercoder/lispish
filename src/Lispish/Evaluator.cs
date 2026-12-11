@@ -31,6 +31,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {
+    /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
+    public bool IsVariadic { get; init; }
+
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
 
@@ -38,7 +41,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -136,6 +139,21 @@ public sealed partial class Evaluator
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
+                        case "cond":
+                            expr = SelectClause(list, env);
+                            continue;
+                        case "and":
+                        case "or":
+                            var (deciding, decided) = EvalAndOr(list, env, stopWhen: special.Name == "or");
+                            if (decided) return Result(deciding);
+                            expr = deciding;
+                            continue;
+                        case "do":
+                            expr = EvalAllButLast(list.Rest, env);
+                            continue;
+                        case "let":
+                            (expr, env) = EnterLet(list, env);
+                            continue;
                     }
                 }
 
@@ -154,6 +172,19 @@ public sealed partial class Evaluator
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
                 foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                // apply is replaced by the call it describes.
+                while ((object)callee == _apply)
+                {
+                    try
+                    {
+                        (callee, args) = Spread(args);
+                    }
+                    catch (EvalException error) when (!error.Position.IsKnown)
+                    {
+                        throw new EvalException(error.Detail, list.Position);
+                    }
+                }
+
                 // A generic function is replaced by the method it chooses, which is then called like any function.
                 if (callee is GenericFunction generic)
                 {
@@ -253,8 +284,18 @@ public sealed partial class Evaluator
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
+        var marker = -1; // where "&" was
+        var index = -1;
         foreach (var parameter in parameters)
         {
+            index++;
+            if (IsRestMarker(parameter))
+            {
+                if (marker >= 0 || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
+                marker = index;
+                continue;
+            }
+
             if (parameter is not Symbol { Package: null } symbol)
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
@@ -262,21 +303,29 @@ public sealed partial class Evaluator
             names.Add(symbol.Name);
         }
 
-        return new ClosureValue(name, names.MoveToImmutable(), [..body], env);
+        return new ClosureValue(name, names.DrainToImmutable(), [..body], env) { IsVariadic = marker >= 0 };
     }
+
+    // (a & more): "&" says that the parameter after it takes any remaining arguments.
+    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" };
+
+    private static EvalException BadRestMarker(SourcePosition at) =>
+        new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
     private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at)
     {
-        if (args.Length != closure.Parameters.Length)
+        var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
+        if (closure.IsVariadic ? args.Length < required : args.Length != required)
         {
             var name = closure.Name is null ? "function" : $"function {closure.Name}";
             throw new EvalException(
-                $"The {name} takes {closure.Parameters.Length} argument(s) but was given {args.Length}", at);
+                $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
         }
 
         var scope = new Environment(closure.Environment);
-        for (var i = 0; i < args.Length; i++) scope.Define(closure.Parameters[i], args[i]);
+        for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
+        if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
         return scope;
     }
 
@@ -289,6 +338,71 @@ public sealed partial class Evaluator
         if (IsTruthy(Eval(list[1], env))) return list[2];
         return list.Count == 4 ? list[3] : NilValue.Instance;
     }
+
+    // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
+    // evaluated in tail position. If none is true the answer is nil.
+    private SExprBase SelectClause(List form, Environment env)
+    {
+        if (form.Count % 2 == 0) throw new EvalException("cond expects pairs of a test and a result", form.Position);
+
+        for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
+            if (IsTruthy(Eval(clause.First, env))) return clause.Rest.First;
+        return NilValue.Instance;
+    }
+
+    // (and expr...) and (or expr...) stop at the first value that decides the answer, which is false for "and" and
+    // true for "or", and return it. If none before the last does, the last expression is returned unevaluated, to be
+    // evaluated in tail position.
+    private (SExprBase Result, bool Decided) EvalAndOr(List form, Environment env, bool stopWhen)
+    {
+        var rest = form.Rest;
+        if (rest.IsEmpty) return (stopWhen ? NilValue.Instance : Boolean(true), true);
+
+        for (; !rest.Rest.IsEmpty; rest = rest.Rest)
+        {
+            var value = Eval(rest.First, env);
+            if (IsTruthy(value) == stopWhen) return (value, true);
+        }
+
+        return (rest.First, false);
+    }
+
+    // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body
+    // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
+    private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
+    {
+        if (form.Count < 2 || form[1] is not List bindings)
+            throw new EvalException("let expects (let (name value...) body...)", form.Position);
+
+        var scope = env;
+        for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
+        {
+            if (rest.First is not Symbol { Package: null } name)
+                throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
+            if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
+
+            // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
+            // value is evaluated inside it, so that a function can call itself.
+            scope = new Environment(scope);
+            scope.Define(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
+        }
+
+        if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
+        return (EvalAllButLast(form.Rest.Rest, scope), scope);
+    }
+
+    // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body
+    // gives nil.
+    private SExprBase EvalAllButLast(List body, Environment env)
+    {
+        if (body.IsEmpty) return NilValue.Instance;
+        for (; !body.Rest.IsEmpty; body = body.Rest) Eval(body.First, env);
+        return body.First;
+    }
+
+    // A function bound to a name is shown by that name.
+    private static SExprBase Named(SExprBase value, string name) =>
+        value is ClosureValue { Name: null } anonymous ? anonymous with { Name = name } : value;
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
@@ -311,10 +425,7 @@ public sealed partial class Evaluator
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 
-        var value = Eval(list[2], env);
-        // A function bound to a name is shown by that name.
-        if (value is ClosureValue { Name: null } anonymous) value = anonymous with { Name = name.Name };
-        env.Define(name.Name, value);
+        env.Define(name.Name, Named(Eval(list[2], env), name.Name));
         return name;
     }
 
