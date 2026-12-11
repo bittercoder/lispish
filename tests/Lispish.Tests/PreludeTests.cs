@@ -41,3 +41,15 @@ public class PreludeTests
     [Fact]
     public void TheyAreListedAsMacros() => Assert.Contains("#<macro unless>", Eval("(names :macro)"));
 }
+
+public class MacroHighlightingTests
+{
+    [Fact]
+    public void AMacrosParametersAreNotHighlightedAsACall()
+    {
+        const string source = "(defmacro m (x y) (list x))";
+        var styles = Highlighter.Classify(source);
+        Assert.Equal(Style.Plain, styles[source.IndexOf("x y", StringComparison.Ordinal)]);
+        Assert.Equal(Style.Head, styles[source.IndexOf("list", StringComparison.Ordinal)]);
+    }
+}
