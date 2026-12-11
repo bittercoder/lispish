@@ -49,6 +49,28 @@ public class CoreTests
     [InlineData("((partial list))", "()")]
     public void FunctionHelpers(string source, string expected) => Assert.Equal(expected, Eval(source));
 
+    [Theory]
+    [InlineData("(second '(1 2 3))", "2")]
+    [InlineData("(last '(1 2 3))", "3")]
+    [InlineData("(last '())", "nil")]
+    [InlineData("(last nil)", "nil")]
+    [InlineData("(last (map identity '(1 2)))", "2")]
+    [InlineData("(some (lambda (n) (and (> n 1) (* n 10))) '(1 2 3))", "20")]
+    [InlineData("(some list? '(1 2))", "nil")]
+    [InlineData("(some list? nil)", "nil")]
+    [InlineData("(every? list? '(() ()))", "true")]
+    [InlineData("(every? list? '(() 1))", "false")]
+    [InlineData("(every? list? nil)", "true")]
+    public void SequenceHelpers(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void SequenceHelpersLoopWithoutNesting() => Assert.Equal("100000", Eval("""
+        (define (numbers n) (lazy-seq (cons n (numbers (+ n 1)))))
+        (define xs (take 100000 (numbers 1)))
+        (when (and (every? (lambda (n) (> n 0)) xs) (some (lambda (n) (= n 100000)) xs))
+          (last xs))
+        """, maxDepth: 10));
+
     // core.lsp is not the program's source, so a position in it would only mislead
     [Theory]
     [InlineData("\n  ((partial 5) 1)", "(line 2, column 3)")]

@@ -67,3 +67,23 @@
 ; f with its first arguments already given.
 (define (partial f & given)
   (lambda (& args) (apply f `(,@given ,@args))))
+
+; ---- sequences
+
+(define (second coll) (first (rest coll)))
+
+(define (last coll)
+  (cond (empty? coll) nil
+        (empty? (rest coll)) (first coll)
+        :else (last (rest coll))))
+
+; The first true value that pred gives, or nil if there is none.
+(define (some pred coll)
+  (if (empty? coll)
+      nil
+      (or (pred (first coll)) (some pred (rest coll)))))
+
+(define (every? pred coll)
+  (cond (empty? coll) true
+        (pred (first coll)) (every? pred (rest coll))
+        :else false))
