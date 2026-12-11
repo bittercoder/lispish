@@ -49,7 +49,9 @@ internal static partial class DotNet
                 wanted = inputs[^1].ParameterType.GetElementType()!;
             else if (i < inputs.Length) wanted = ValueType(inputs[i]);
             else return null;
-            pairs.Add((wanted, natural.GetType()));
+            // A string is read as a span of its characters.
+            var given = IsSpan(wanted) && natural is string ? typeof(char[]) : natural.GetType();
+            pairs.Add((wanted, given));
         }
 
         var found = new Type?[method.GetGenericArguments().Length];
@@ -71,6 +73,12 @@ internal static partial class DotNet
         }
 
         if (!wanted.ContainsGenericParameters) return;
+
+        if (IsSpan(wanted))
+        {
+            if (given.IsArray) Unify(wanted.GetGenericArguments()[0], given.GetElementType()!, found);
+            return;
+        }
 
         if (wanted.IsArray)
         {

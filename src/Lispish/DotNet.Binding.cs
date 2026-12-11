@@ -65,6 +65,7 @@ internal static partial class DotNet
     {
         const int ObjectCost = 30;
         converted = default;
+        if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 
@@ -133,7 +134,9 @@ internal static partial class DotNet
     {
         if (method.ContainsGenericParameters) return null;
         var parameters = method.GetParameters();
-        if (parameters.Any(p => ValueType(p) is { IsPointer: true } or { IsByRefLike: true }))
+        // Spans can be passed, but not by reference.
+        if (parameters.Any(p => ValueType(p) is { IsPointer: true }
+                || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType))))
             return null;
 
         return Match(method, parameters, args, expanded: false)
@@ -239,7 +242,9 @@ internal static partial class DotNet
         Type[]? typeArguments = null)
     {
         var chosen = Choose(methods, args, name, typeArguments);
-        var result = Guard(name, () => chosen.Method is ConstructorInfo constructor
+        var result = UsesSpans(chosen.Method)
+            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
+            : Guard(name, () => chosen.Method is ConstructorInfo constructor
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
             : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
         if (chosen.Outputs.Length == 0) return ToLispish(result);
