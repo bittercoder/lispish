@@ -38,7 +38,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c> and <c>reflect</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -74,6 +74,7 @@ public sealed partial class Evaluator
         DefineComparisons();
         DefineListFunctions();
         DefineProtocols();
+        DefineReflection();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -125,6 +126,7 @@ public sealed partial class Evaluator
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
                         case "lambda": return Result(EvalLambda(list, env));
+                        case "reflect": return Result(EvalReflect(list));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);

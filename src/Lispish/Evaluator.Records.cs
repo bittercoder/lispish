@@ -35,13 +35,17 @@ public sealed partial class Evaluator
 
     private static void DefineRecordFunctions(RecordType type, Environment env)
     {
-        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body) =>
-            env.Define(name, new BuiltinFunction(name, body));
-
-        Define(type.Name, (args, at) => args.Count == type.Fields.Length
+        env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
             ? new RecordValue(type, [..args]) { Position = at }
             : throw new EvalException(
-                $"{type.Name} takes {type.Fields.Length} argument(s) but was given {args.Count}", default));
+                $"{type.Name} takes {type.Fields.Length} argument(s) but was given {args.Count}", default)));
+        DefineRecordPredicateAndAccessors(type, env);
+    }
+
+    private static void DefineRecordPredicateAndAccessors(RecordType type, Environment env)
+    {
+        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body) =>
+            env.Define(name, new BuiltinFunction(name, body));
 
         var predicate = type.Name + "?";
         Define(predicate, (args, _) => args.Count == 1

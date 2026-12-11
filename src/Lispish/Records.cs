@@ -14,6 +14,9 @@ public sealed class RecordType : LispType
 
     public ImmutableArray<string> Fields { get; }
 
+    /// <summary>How the type's records are written, for a built-in type that has a form of its own.</summary>
+    internal Func<RecordValue, string>? Printer { get; init; }
+
     /// <summary>The evaluator that made the type, which knows the methods that can make it a sequence.</summary>
     internal ISequenceProtocol Protocol { get; }
 }
@@ -62,6 +65,7 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
     public override string ToSyntax()
     {
         if (IsSequence) return Sequences.ToSyntax(this);
+        if (Type.Printer is { } print) return print(this);
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("A record is nested too deeply to print", Position);
 
