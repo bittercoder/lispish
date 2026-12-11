@@ -9,7 +9,7 @@ public sealed partial class Evaluator
             throw new EvalException("new expects (new Type argument...)", list.Position);
 
         var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
-        var args = list.Rest.Rest.Select(a => Eval(a, env)).ToArray();
+        var args = list.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
         try
         {
             return DotNet.Construct(type, args);
@@ -39,7 +39,7 @@ public sealed partial class Evaluator
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place
                     when DotNet.IsMemberName(head.Name):
                 {
-                    var args = place.Rest.Select(a => Eval(a, env)).ToArray();
+                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
                     if (args is [DotNetObject { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
                         throw new EvalException(

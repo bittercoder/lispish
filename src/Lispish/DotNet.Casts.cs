@@ -1,0 +1,157 @@
+using System.Numerics;
+using System.Reflection;
+
+namespace Lispish;
+
+/// <summary>
+/// A value written as <c>(cast Type value)</c> or <c>(as Type value)</c> where a .NET member takes it. As in C#, that
+/// type, and not what the value happens to be, decides which overload is called.
+/// </summary>
+internal sealed record TypedValue(object? Value, Type Type) : AtomBase
+{
+    public override string ToSyntax() =>
+        $"(cast {DotNet.NameOf(Type)} {(Value is null ? "nil" : DotNet.ToLispish(Value).ToSyntax())})";
+}
+
+internal static partial class DotNet
+{
+    // C#'s implicit numeric conversions, closest first.
+    private static readonly Dictionary<Type, Type[]> Widenings = new()
+    {
+        [typeof(sbyte)] = [typeof(short), typeof(int), typeof(long), typeof(float), typeof(double), typeof(decimal)],
+        [typeof(byte)] = [typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong),
+            typeof(float), typeof(double), typeof(decimal)],
+        [typeof(short)] = [typeof(int), typeof(long), typeof(float), typeof(double), typeof(decimal)],
+        [typeof(ushort)] = [typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double),
+            typeof(decimal)],
+        [typeof(int)] = [typeof(long), typeof(float), typeof(double), typeof(decimal)],
+        [typeof(uint)] = [typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(decimal)],
+        [typeof(long)] = [typeof(float), typeof(double), typeof(decimal)],
+        [typeof(ulong)] = [typeof(float), typeof(double), typeof(decimal)],
+        [typeof(char)] = [typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float),
+            typeof(double), typeof(decimal)],
+        [typeof(float)] = [typeof(double)]
+    };
+
+    // A value with a type given to it goes only where C# would let a value of that type go.
+    private static bool TryConvertTyped(TypedValue typed, Type target, out Converted converted)
+    {
+        converted = default;
+        if (typed.Type == target) converted = new(typed.Value, 0);
+        else if (target.IsAssignableFrom(typed.Type)) converted = new(typed.Value, target == typeof(object) ? 30 : 20);
+        else if (Widenings.TryGetValue(typed.Type, out var wider) && Array.IndexOf(wider, target) is >= 0 and var at
+                 && typed.Value is not null)
+        {
+            var value = typed.Value is char c ? (int)c : typed.Value;
+            converted = new(System.Convert.ChangeType(value, target), 1 + at);
+        }
+        else return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// What a cast of the value to the type gives, converting it as C# would: numbers are truncated, enums and
+    /// characters convert to and from numbers, and a type's own conversion operators are used.
+    /// </summary>
+    public static bool TryCast(SExprBase value, Type target, out object? result)
+    {
+        result = null;
+        var natural = Natural(value);
+        var wanted = Nullable.GetUnderlyingType(target) ?? target;
+
+        if (natural is null) return !target.IsValueType || wanted != target;
+        if (wanted.IsInstanceOfType(natural))
+        {
+            result = natural;
+            return true;
+        }
+
+        try
+        {
+            if (TryCastNumber(value, natural, wanted, out result)) return true;
+            if (TryConvert(value, target, out var converted))
+            {
+                result = converted.Value;
+                return true;
+            }
+
+            return TryConversionOperator(natural, wanted, out result);
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+        catch (EvalException) // such as an infinity to an integer
+        {
+            return false;
+        }
+    }
+
+    private static bool TryCastNumber(SExprBase value, object natural, Type target, out object? result)
+    {
+        result = null;
+        var isNumber = value is ByteValue or IntValue or BigIntValue or DecimalValue or RatioValue or FloatValue
+            or DoubleValue;
+        if (!isNumber && natural is not (char or Enum)) return false;
+
+        var number = natural switch
+        {
+            char c => Numbers.Int(c),
+            Enum e => Numbers.Integer(Type.GetTypeCode(e.GetType()) == TypeCode.UInt64
+                ? System.Convert.ToUInt64(e)
+                : System.Convert.ToInt64(e)),
+            _ => value
+        };
+
+        if (target == typeof(double)) result = Evaluator.ToDouble(number);
+        else if (target == typeof(float)) result = Evaluator.ToFloat(number);
+        else if (target == typeof(decimal)) result = Evaluator.ToDecimal(number);
+        else if (target == typeof(BigInteger)) result = Evaluator.Truncate(number);
+        else if (target == typeof(char)) result = checked((char)Evaluator.Truncate(number));
+        else if (target.IsEnum)
+        {
+            var underlying = System.Convert.ChangeType((long)Evaluator.Truncate(number), target.GetEnumUnderlyingType());
+            result = Enum.ToObject(target, underlying);
+        }
+        else if (Integrals.Any(i => i.Type == target))
+        {
+            var integer = Evaluator.Truncate(number);
+            var (_, min, max) = Integrals.First(i => i.Type == target);
+            if (integer < min || integer > max) throw new OverflowException();
+            result = target == typeof(ulong)
+                ? (ulong)integer
+                : System.Convert.ChangeType((long)integer, target);
+        }
+        else return false;
+
+        return true;
+    }
+
+    private static bool TryConversionOperator(object value, Type target, out object? result)
+    {
+        var source = value.GetType();
+        var conversion = new[] { source, target }
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+            .FirstOrDefault(m => m.Name is "op_Implicit" or "op_Explicit"
+                && target.IsAssignableFrom(m.ReturnType)
+                && m.GetParameters() is [var from] && from.ParameterType.IsAssignableFrom(source));
+        result = conversion is null ? null : Guard("cast", () => conversion.Invoke(null, [value]));
+        return conversion is not null;
+    }
+
+    // The type whose members .Member uses, which a cast can narrow, such as to an interface implemented explicitly.
+    private static Type MemberType(SExprBase receiver, object value) =>
+        receiver is TypedValue typed && typed.Type != typeof(object) ? typed.Type : value.GetType();
+
+    // An interface doesn't report the members of those it extends.
+    private static MemberInfo[] InstanceMembersOf(Type type, string name)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+        var members = type.GetMember(name, flags);
+        if (members.Length > 0 || !type.IsInterface) return members;
+
+        var inherited = type.GetInterfaces().SelectMany(i => i.GetMember(name, flags)).ToArray();
+        return inherited.Length > 0 ? inherited : typeof(object).GetMember(name, flags);
+    }
+}

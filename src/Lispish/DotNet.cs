@@ -177,7 +177,10 @@ internal static partial class DotNet
     {
         var name = symbol.ToSyntax();
         MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
-        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
+        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments))
+        {
+            TakesTypes = true
+        };
         if (typeArguments is not null || !methods.Any(m => m.IsGenericMethodDefinition)) return function;
 
         return function with
@@ -185,7 +188,10 @@ internal static partial class DotNet
             Specialise = types =>
             {
                 var specialised = WithTypeArguments(name, types);
-                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types));
+                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types))
+                {
+                    TakesTypes = true
+                };
             }
         };
     }

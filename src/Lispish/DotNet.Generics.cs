@@ -46,15 +46,17 @@ internal static partial class DotNet
         var pairs = new System.Collections.Generic.List<(Type Wanted, Type Given)>();
         for (var i = 0; i < args.Count; i++)
         {
-            // nil says nothing about a type, and a function nothing until it has run.
-            if (IsFunction(args[i]) || Natural(args[i]) is not { } natural) continue;
+            // A cast says what the type is, even of nil. Otherwise nil says nothing about a type, and a function nothing until it has run.
+            var natural = Natural(args[i]);
+            var typed = (args[i] as TypedValue)?.Type;
+            if (IsFunction(args[i]) || typed is null && natural is null) continue;
             Type wanted;
             if (expands && i >= inputs.Length - 1 && !(args.Count == inputs.Length && natural is Array))
                 wanted = inputs[^1].ParameterType.GetElementType()!;
             else if (i < inputs.Length) wanted = ValueType(inputs[i]);
             else return null;
             // A string is read as a span of its characters.
-            var given = IsSpan(wanted) && natural is string ? typeof(char[]) : natural.GetType();
+            var given = IsSpan(wanted) && natural is string ? typeof(char[]) : typed ?? natural!.GetType();
             // A list stands for a collection wherever a collection is wanted, not just T.
             if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
             {

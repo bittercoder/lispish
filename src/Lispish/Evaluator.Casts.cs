@@ -1,0 +1,38 @@
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    private static bool IsCast(SExprBase expression) =>
+        expression is List { IsEmpty: false, First: Symbol { Package: null, Name: "cast" or "as" } };
+
+    // An argument of a .NET member. A cast written there also says which type the member is given.
+    private SExprBase EvalArgument(SExprBase argument, Environment env) =>
+        IsCast(argument) ? EvalCast((List)argument, env) : Eval(argument, env);
+
+    // (cast Type value) converts the value, and fails if it can't be. (as Type value) gives nil instead.
+    private TypedValue EvalCast(List form, Environment env)
+    {
+        var how = ((Symbol)form.First).Name;
+        if (form.Count != 3 || form[1] is not Symbol { Package: null } name)
+            throw new EvalException($"{how} expects ({how} Type value)", form.Position);
+
+        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
+        var value = Eval(form[2], env);
+        try
+        {
+            if (DotNet.TryCast(value, type, out var result)) return new TypedValue(result, type);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw new EvalException(e.Detail, form.Position);
+        }
+
+        if (how == "cast")
+            throw new EvalException($"cast: cannot cast {value.ToSyntax()} to {DotNet.NameOf(type)}", form.Position);
+
+        // Nothing of a value type can be null, so what as gives is of the nullable type, as it would be in C#.
+        return new TypedValue(null, type.IsValueType && Nullable.GetUnderlyingType(type) is null
+            ? typeof(Nullable<>).MakeGenericType(type)
+            : type);
+    }
+}

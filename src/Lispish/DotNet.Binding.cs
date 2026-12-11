@@ -59,6 +59,7 @@ internal static partial class DotNet
         StringValue s => s.Value,
         CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
         DotNetObject o => o.Value,
+        TypedValue t => t.Value,
         _ => value
     };
 
@@ -66,6 +67,7 @@ internal static partial class DotNet
     {
         const int ObjectCost = 30;
         converted = default;
+        if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
         if (IsList(value) && ElementTypeFor(target) is { } element)
             return TryConvertToArray(value, element, out converted);
@@ -276,11 +278,15 @@ internal static partial class DotNet
     public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
         dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args))
         {
+            TakesTypes = true,
             // The type of the object isn't known yet, so whether there is such a method is found out when called.
             Specialise = dotted.Contains('<') ? null : types =>
             {
                 var specialised = WithTypeArguments(dotted, types);
-                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types));
+                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types))
+                {
+                    TakesTypes = true
+                };
             }
         });
 
@@ -289,9 +295,9 @@ internal static partial class DotNet
         string dotted, IReadOnlyList<SExprBase> args, Type[]? given = null)
     {
         var receiver = Receiver(dotted, args);
-        var type = receiver.GetType();
+        var type = MemberType(args[0], receiver);
         var (name, written) = SplitMethodName(dotted[1..]);
-        var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
+        var members = InstanceMembersOf(type, name);
         var rest = args.Skip(1).ToArray();
         if (receiver is Array array && name == "Item" && rest.Length > 0)
             return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));

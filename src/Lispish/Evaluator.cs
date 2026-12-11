@@ -27,6 +27,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
     internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
 
+    /// <summary>Whether it is a .NET member, which a cast written as an argument tells the argument's type.</summary>
+    internal bool TakesTypes { get; init; }
+
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
 
@@ -44,7 +47,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
@@ -155,6 +158,10 @@ public sealed partial class Evaluator
                         case "new": return Result(EvalNew(list, env));
                         case "set!": return Result(EvalSet(list, env));
                         case "import": return Result(EvalImport(list, env));
+                        case "cast":
+                        case "as":
+                            var typed = EvalCast(list, env);
+                            return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);
@@ -191,7 +198,9 @@ public sealed partial class Evaluator
 
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
-                foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                var takesTypes = callee is BuiltinFunction { TakesTypes: true };
+                foreach (var argument in list.Rest)
+                    args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
                 // apply is replaced by the call it describes.
                 while ((object)callee == _apply)
                 {
@@ -657,7 +666,7 @@ public sealed partial class Evaluator
     }
 
     // Rounds toward zero.
-    private static BigInteger Truncate(SExprBase x)
+    internal static BigInteger Truncate(SExprBase x)
     {
         switch (x)
         {
