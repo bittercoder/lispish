@@ -1,9 +1,17 @@
+using System.Collections.Concurrent;
+
 namespace Lispish;
 
 // (defexception Name [:base Type] (field...)) makes a .NET exception class, which Name stands for in the current scope.
 // A field is a name, which holds any object, or (name Type).
 public sealed partial class Evaluator
 {
+    // Making a class is not free, and it is never unloaded, so those in core.lsp are made once for all evaluators. A host
+    // can then also catch them whichever evaluator threw.
+    private static readonly ConcurrentDictionary<string, Lazy<string>> CoreExceptions = new();
+
+    private bool _loadingCore;
+
     private Symbol EvalDefexception(List form, Environment env)
     {
         const string usage = "defexception expects (defexception Name [:base Type] (field...))";
@@ -54,7 +62,9 @@ public sealed partial class Evaluator
 
         try
         {
-            env.DefineAlias(name.Name, DotNet.DefineException(name.Name, baseType, fields));
+            string Make() => DotNet.DefineException(name.Name, baseType, fields);
+            env.DefineAlias(name.Name,
+                _loadingCore ? CoreExceptions.GetOrAdd(name.Name, _ => new Lazy<string>(Make)).Value : Make());
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {

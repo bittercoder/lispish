@@ -101,7 +101,9 @@
   `(if-let (,name ,value) (do ,@body)))
 
 ; (case x value result... default) compares x with each value, which is not evaluated. A list of values matches any
-; of them. With no match and no default the answer is nil.
+; of them. With no match and no default it throws NoMatchingClause.
+(defexception NoMatchingClause :base System.ArgumentException (Value))
+
 (defmacro case (x & clauses)
   (let (value (gensym "case")
         test (lambda (constant)
@@ -109,7 +111,10 @@
                    `(or ,@(map (lambda (item) `(equals ,value ',item)) constant))
                    `(equals ,value ',constant)))
         build (lambda (remaining)
-                (cond (empty? remaining) nil
+                (cond (empty? remaining)
+                      `(throw (new NoMatchingClause
+                                   (System.String:Concat "case: no clause matches " (pr-str ,value))
+                                   ,value))
                       (empty? (rest remaining)) (first remaining)
                       :else `(if ,(test (first remaining))
                                  ,(second remaining)

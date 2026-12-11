@@ -20,6 +20,11 @@ public sealed partial class Evaluator
             ? Cons(args[0], AsSequence(args[1], "cons"))
             : throw new EvalException("cons takes exactly two arguments", default));
 
+        // A value as it would be written, which Lispish has no other way to find out.
+        DefineBuiltin("pr-str", args => args.Count == 1
+            ? new StringValue(args[0].ToSyntax())
+            : throw new EvalException("pr-str takes exactly one argument", default));
+
         DefineBuiltin("list", args => new List(args.ToArray()));
         DefineBuiltin("list?", args => args.Count == 1
             ? Boolean(args[0] is List)
@@ -169,7 +174,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
 
         return result;

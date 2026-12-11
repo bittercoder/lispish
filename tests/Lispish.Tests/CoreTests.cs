@@ -80,8 +80,6 @@ public class CoreTests
     [InlineData("(when-let (x nil) (undefined))", "nil")]
     [InlineData("(case 2 1 \"one\" 2 \"two\")", "\"two\"")]
     [InlineData("(case 3 1 \"one\" \"many\")", "\"many\"")]
-    [InlineData("(case 3 1 \"one\")", "nil")]
-    [InlineData("(case 3)", "nil")]
     [InlineData("(case \"a\" 1 2 \"a\" 3)", "3")]
     // the values to match are constants, and a list of them matches any one
     [InlineData("(case 'b a 1 b 2)", "2")]
@@ -99,6 +97,31 @@ public class CoreTests
         (define (numbers n) (lazy-seq (cons n (numbers (+ n 1)))))
         (doseq (x (take 100000 (numbers 1))) x)
         """, maxDepth: 10));
+
+    [Theory]
+    [InlineData("(try (case 3 1 :a) (catch NoMatchingClause e (.Value e)))", "3")]
+    [InlineData("(try (case :k) (catch NoMatchingClause e (.Value e)))", ":k")]
+    [InlineData("(try (case 3 1 :a) (catch System.ArgumentException e (.Message e)))", "\"case: no clause matches 3\"")]
+    [InlineData("(try (case \"s\") (catch NoMatchingClause e (.Message e)))", "\"case: no clause matches \\\"s\\\"\"")]
+    [InlineData("(try (case nil) (catch NoMatchingClause e (.Message e)))", "\"case: no clause matches nil\"")]
+    [InlineData("(try (case '(a 1)) (catch NoMatchingClause e (.Message e)))", "\"case: no clause matches (a 1)\"")]
+    [InlineData("(case 3 1 :a nil)", "nil")] // a default of nil is still a default
+    public void CaseThrowsWhenNothingMatches(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void CoreExceptionsAreTheSameTypeInEveryEvaluator()
+    {
+        const string source = "(.GetHashCode (.GetType (new NoMatchingClause \"m\" 1)))";
+        Assert.Equal(Eval(source), Eval(source));
+    }
+
+    // moving an error to the program's call keeps what .NET threw
+    [Theory]
+    [InlineData("(try ((partial System.Int32:Parse \"z\")) (catch System.FormatException e 1))", "1")]
+    [InlineData("(try (map (partial System.Int32:Parse) '(\"z\")) (first (map (partial System.Int32:Parse) '(\"z\"))) "
+        + "(catch System.FormatException e 1))", "1")]
+    public void DotNetExceptionsFromCoreCanBeCaught(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
 
     // core.lsp is not the program's source, so a position in it would only mislead
     [Theory]

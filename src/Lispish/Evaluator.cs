@@ -97,7 +97,9 @@ public sealed partial class Evaluator
         DefineNamespaces();
         DefineNames();
         DefineGensym();
+        _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
+        _loadingCore = false;
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -300,7 +302,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
         {
-            throw new EvalException(e.Detail, calledAt);
+            throw e.At(calledAt);
         }
         finally
         {

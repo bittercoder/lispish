@@ -35,7 +35,7 @@ public class DotNetImportTests
     [InlineData("(import System.Math :as M) (M:Max 1 2)", "2")]
     [InlineData("(import System.Math :as M) (first (reflect M :match \"Tau\"))", "#<field Tau System.Double>")]
     [InlineData("(define (f) (import System.Math :as M) (M:Abs -1)) (f)", "1")]
-    [InlineData(Day + "(names :type-alias)", "(#<type-alias Day>)")]
+    [InlineData(Day + "(names :type-alias)", "(#<type-alias Day> #<type-alias NoMatchingClause>)")]
     public void Imports(string source, string expected)
     {
         if (source.Contains("Title") && !OperatingSystem.IsWindows()) return; // only Windows lets a title be set
