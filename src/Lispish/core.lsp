@@ -87,3 +87,39 @@
   (cond (empty? coll) true
         (pred (first coll)) (every? pred (rest coll))
         :else false))
+
+; ---- binding
+
+; (if-let (name value) then else) binds name for then, if value is true.
+(defmacro if-let ((name value) then & else)
+  `(let (value# ,value)
+     (if value#
+         (let (,name value#) ,then)
+         ,@else)))
+
+(defmacro when-let ((name value) & body)
+  `(if-let (,name ,value) (do ,@body)))
+
+; (case x value result... default) compares x with each value, which is not evaluated. A list of values matches any
+; of them. With no match and no default the answer is nil.
+(defmacro case (x & clauses)
+  (let (value (gensym "case")
+        test (lambda (constant)
+               (if (list? constant)
+                   `(or ,@(map (lambda (item) `(equals ,value ',item)) constant))
+                   `(equals ,value ',constant)))
+        build (lambda (remaining)
+                (cond (empty? remaining) nil
+                      (empty? (rest remaining)) (first remaining)
+                      :else `(if ,(test (first remaining))
+                                 ,(second remaining)
+                                 ,(build (rest (rest remaining)))))))
+    `(let (,value ,x) ,(build clauses))))
+
+; (doseq (x coll) body...) evaluates the body for each item of coll in turn.
+(defmacro doseq ((x coll) & body)
+  `(let (loop# (lambda (items#)
+                 (unless (empty? items#)
+                   (let (,x (first items#)) ,@body)
+                   (loop# (rest items#)))))
+     (loop# ,coll)))

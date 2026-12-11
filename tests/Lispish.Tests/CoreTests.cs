@@ -71,6 +71,35 @@ public class CoreTests
           (last xs))
         """, maxDepth: 10));
 
+    [Theory]
+    [InlineData("(if-let (x 1) (+ x 1) 0)", "2")]
+    [InlineData("(if-let (x nil) x 0)", "0")]
+    [InlineData("(if-let (x false) x)", "nil")]
+    [InlineData("(let (x 5) (if-let (x nil) 1 x))", "5")] // the name is bound only for the first branch
+    [InlineData("(when-let (x 2) (define y x) (+ y 1))", "3")]
+    [InlineData("(when-let (x nil) (undefined))", "nil")]
+    [InlineData("(case 2 1 \"one\" 2 \"two\")", "\"two\"")]
+    [InlineData("(case 3 1 \"one\" \"many\")", "\"many\"")]
+    [InlineData("(case 3 1 \"one\")", "nil")]
+    [InlineData("(case 3)", "nil")]
+    [InlineData("(case \"a\" 1 2 \"a\" 3)", "3")]
+    // the values to match are constants, and a list of them matches any one
+    [InlineData("(case 'b a 1 b 2)", "2")]
+    [InlineData("(case :c (:a :b) 1 (:c :d) 2)", "2")]
+    [InlineData("(case 1 1 :yes (undefined))", ":yes")]
+    [InlineData("(let (n (new System.Text.StringBuilder)) (case (.Length (.Append n \"x\")) 0 0 1 (.ToString n)))", "\"x\"")]
+    [InlineData("(let (s (new System.Text.StringBuilder)) (doseq (x '(1 2 3)) (.Append s x)) (.ToString s))", "\"123\"")]
+    [InlineData("(doseq (x '(1 2)) x)", "nil")]
+    [InlineData("(doseq (x nil) (undefined))", "nil")]
+    [InlineData("(doseq (x '(1)))", "nil")]
+    public void BindingMacros(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void DoseqLoopsWithoutNesting() => Assert.Equal("nil", Eval("""
+        (define (numbers n) (lazy-seq (cons n (numbers (+ n 1)))))
+        (doseq (x (take 100000 (numbers 1))) x)
+        """, maxDepth: 10));
+
     // core.lsp is not the program's source, so a position in it would only mislead
     [Theory]
     [InlineData("\n  ((partial 5) 1)", "(line 2, column 3)")]
