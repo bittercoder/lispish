@@ -293,7 +293,11 @@ internal static partial class DotNet
 
     // Replaced even if it is still being built, as that may have passed the new assembly by. Nothing is computed
     // until the replacement is read.
-    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) => _children = new(IndexChildren);
+    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) =>
+    {
+        _children = new(IndexChildren);
+        _extensions = new();
+    };
 
     /// <summary>
     /// The names of the namespaces and types directly inside a namespace, or of the top level namespaces for "".

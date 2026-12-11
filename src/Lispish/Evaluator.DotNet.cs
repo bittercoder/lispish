@@ -109,13 +109,26 @@ public sealed partial class Evaluator
         return specialise(arguments.Select(a => DotNet.FindType(ExpandAliases(a, env), at)).ToArray());
     }
 
-    // (import Type :as Name) lets Name be written for the .NET type.
+    // (import Type :as Name) lets Name be written for the .NET type. (import Namespace) lets .Name call the extension
+    // methods in the namespace.
     private static Symbol EvalImport(List list, Environment env)
     {
+        const string usage = "import expects (import Type :as Name) or (import Namespace)";
+        if (list.Count == 2 && list[1] is Symbol { Package: null } space)
+        {
+            if (DotNet.Children(space.Name).Count == 0)
+                throw new EvalException(
+                    DotNet.TryFindType(ExpandAliases(space.Name, env), out _)
+                        ? usage
+                        : $"Unknown .NET namespace: {space.Name}", list.Position);
+            env.Import(space.Name);
+            return space;
+        }
+
         if (list.Count != 4 || list[1] is not Symbol { Package: null } type
             || list[2] is not KeywordValue { Name: "as" }
             || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
-            throw new EvalException("import expects (import Type :as Name)", list.Position);
+            throw new EvalException(usage, list.Position);
 
         var name = ExpandAliases(type.Name, env);
         DotNet.FindType(name, type.Position);

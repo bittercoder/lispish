@@ -1,0 +1,47 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace Lispish;
+
+// Finds the extension methods that .Name can call: those of System.Linq, and of the namespaces that were imported.
+internal static partial class DotNet
+{
+    private const string Linq = "System.Linq";
+
+    // The extension methods of each namespace by name. Finding them means looking at every type, so they are kept,
+    // until an assembly loaded later might have added to them.
+    private static volatile ConcurrentDictionary<string, Lazy<ILookup<string, MethodInfo>>> _extensions = new();
+
+    private static MethodBase[] Extensions(string name, string[] imports)
+    {
+        LoadFramework(); // before the cache is chosen, as loading assemblies replaces it
+        var cache = _extensions;
+        return imports.Prepend(Linq)
+            .Distinct()
+            .SelectMany(space => cache.GetOrAdd(space, s => new(() => IndexExtensions(s))).Value[name])
+            .ToArray<MethodBase>();
+    }
+
+    private static ILookup<string, MethodInfo> IndexExtensions(string space) => PublicTypes()
+        .Where(t => t.Namespace == space && t.IsDefined(typeof(ExtensionAttribute), false))
+        .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+        .Where(m => m.IsDefined(typeof(ExtensionAttribute), false))
+        .ToLookup(m => m.Name, StringComparer.Ordinal);
+
+    // The extension methods that can take the target and the arguments after it, and what to pass them. A nil target
+    // is the empty list where a collection is wanted, and null where one is not.
+    private static (System.Collections.Generic.List<Candidate> Candidates, SExprBase[] Arguments) ApplicableExtensions(
+        MethodBase[] extensions, SExprBase[] args, Type[]? typeArguments)
+    {
+        if (args[0] is NilValue)
+        {
+            SExprBase[] emptied = [List.Empty, .. args[1..]];
+            var taken = Applicable(extensions, emptied, typeArguments, emptyTarget: true);
+            if (taken.Count > 0) return (taken, emptied);
+        }
+
+        var empty = args[0] is List { IsEmpty: true };
+        return (Applicable(extensions, args, typeArguments, empty), args);
+    }
+}
