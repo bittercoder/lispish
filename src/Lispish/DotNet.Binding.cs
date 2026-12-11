@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text;
 
 namespace Lispish;
@@ -58,6 +59,7 @@ internal static partial class DotNet
         StringValue s => s.Value,
         CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
         DotNetObject o => o.Value,
+        TypedValue t => t.Value,
         _ => value
     };
 
@@ -65,9 +67,13 @@ internal static partial class DotNet
     {
         const int ObjectCost = 30;
         converted = default;
+        if (value is TypedValue typed && !IsSpan(target)) return TryConvertTyped(typed, target, out converted);
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
         if (IsList(value) && ElementTypeFor(target) is { } element)
             return TryConvertToArray(value, element, out converted);
+        if (IsList(value) && CollectionFor(target) is { } collection)
+            return TryConvertToCollection(value, collection, out converted);
+        if (IsFunction(value) && TryConvertToDelegate(value, target, out converted)) return true;
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 
@@ -272,11 +278,15 @@ internal static partial class DotNet
     public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
         dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args))
         {
+            TakesTypes = true,
             // The type of the object isn't known yet, so whether there is such a method is found out when called.
             Specialise = dotted.Contains('<') ? null : types =>
             {
                 var specialised = WithTypeArguments(dotted, types);
-                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types));
+                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types))
+                {
+                    TakesTypes = true
+                };
             }
         });
 
@@ -285,10 +295,12 @@ internal static partial class DotNet
         string dotted, IReadOnlyList<SExprBase> args, Type[]? given = null)
     {
         var receiver = Receiver(dotted, args);
-        var type = receiver.GetType();
+        var type = MemberType(args[0], receiver);
         var (name, written) = SplitMethodName(dotted[1..]);
-        var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
+        var members = InstanceMembersOf(type, name);
         var rest = args.Skip(1).ToArray();
+        if (receiver is Array array && name == "Item" && rest.Length > 0)
+            return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));
 
         foreach (var member in members)
         {
@@ -301,6 +313,9 @@ internal static partial class DotNet
                     ? Guard(dotted, () => ToLispish(property.GetValue(receiver)))
                     : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
         }
+
+        if (members.OfType<EventInfo>().Any())
+            throw new EvalException($"{name} is an event; use add! or remove!", default);
 
         // Methods, and the getters of indexers, which take arguments as methods do.
         var methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
@@ -320,6 +335,13 @@ internal static partial class DotNet
             ? throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default)
             : receiver;
     }
+
+    // The indices of an array element, one for each of its dimensions.
+    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args) => args
+        .Select(a => TryConvert(a, typeof(int), out var index) && index.Value is int i
+            ? i
+            : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
+        .ToArray();
 
     private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => type
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -362,6 +384,18 @@ internal static partial class DotNet
         var name = dotted[1..];
         var indices = args.Skip(1).ToArray();
 
+        if (receiver is Array array && name == "Item" && indices.Length > 0)
+        {
+            if (!TryConvert(value, type.GetElementType()!, out var element))
+                throw new EvalException($"{dotted} cannot be set to {value.ToSyntax()}", default);
+            Guard(dotted, () =>
+            {
+                array.SetValue(element.Value, Indices(dotted, indices));
+                return true;
+            });
+            return;
+        }
+
         if (indices.Length > 0 && Indexers(type, name).ToList() is { Count: > 0 } indexers)
         {
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
@@ -402,6 +436,26 @@ internal static partial class DotNet
     private static bool IsInitOnly(MethodInfo setter) =>
         setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 
+    private static EvalException? FromLispish(Exception? e)
+    {
+        while (e is not null and not EvalException) e = e.InnerException;
+        return (EvalException?)e;
+    }
+
+    /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
+    public static bool TryReadMember(object receiver, Type type, string name, out SExprBase value)
+    {
+        var member = InstanceMembersOf(type, name)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
+        value = member switch
+        {
+            FieldInfo field => Guard(name, () => ToLispish(field.GetValue(receiver))),
+            PropertyInfo property => Guard(name, () => ToLispish(property.GetValue(receiver))),
+            _ => null!
+        };
+        return member is not null;
+    }
+
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)
     {
@@ -409,13 +463,19 @@ internal static partial class DotNet
         {
             return use();
         }
+        catch (Exception e) when (FromLispish(e) is { } error) // a delegate's own error says more than what wraps it
+        {
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
+        }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
-            throw new EvalException($"{name} failed: {inner.Message}", default);
+            throw new EvalException($"{name} failed: {inner.Message}", default, inner);
         }
-        catch (Exception e) when (e is NotSupportedException or ArgumentException) // such as a ref struct result
+        // such as a ref struct result, or an index that is out of range
+        catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
-            throw new EvalException($"{name} failed: {e.Message}", default);
+            throw new EvalException($"{name} failed: {e.Message}", default, e);
         }
     }
 }

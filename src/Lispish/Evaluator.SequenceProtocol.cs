@@ -1,10 +1,11 @@
 namespace Lispish;
 
-// empty?, first and rest are generic functions. Lists, lazy sequences and nil have built-in methods, and a record type
+// empty?, first and rest are generic functions. Lists, lazy sequences, .NET collections and nil have built-in methods, and a record type
 // with methods for all three is a sequence too. Only records can join them in this way.
 public sealed partial class Evaluator : ISequenceProtocol
 {
-    private static readonly LispType[] BuiltInSequenceTypes = [BuiltinType.List, BuiltinType.LazySeq, BuiltinType.Nil];
+    private static readonly LispType[] BuiltInSequenceTypes = 
+        [BuiltinType.List, BuiltinType.LazySeq, BuiltinType.Nil, BuiltinType.Enumerable];
 
     private GenericFunction _empty = null!;
     private GenericFunction _first = null!;

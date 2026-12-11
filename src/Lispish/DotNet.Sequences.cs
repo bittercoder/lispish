@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Lispish;
 
 // A list or lazy sequence given to a parameter that takes a collection is converted element by element, to an array.
@@ -24,6 +26,32 @@ internal static partial class DotNet
             || !target.IsAssignableFrom(element.MakeArrayType())
                 ? null
                 : element;
+    }
+
+    // The element type of a collection class, such as List<T> or HashSet<T>, that can be made from a list, along with
+    // the constructor that makes it. Null for any other type.
+    private static (Type Element, ConstructorInfo Constructor)? CollectionFor(Type target)
+    {
+        if (!target.IsClass || target.IsAbstract || !target.IsGenericType) return null;
+        foreach (var constructor in target.GetConstructors())
+        {
+            if (constructor.GetParameters() is not [{ ParameterType: { IsGenericType: true } source }]
+                || source.GetGenericTypeDefinition() != typeof(IEnumerable<>)) continue;
+            var element = source.GetGenericArguments()[0];
+            if (typeof(IEnumerable<>).MakeGenericType(element).IsAssignableFrom(target))
+                return (element, constructor);
+        }
+
+        return null;
+    }
+
+    private static bool TryConvertToCollection(
+        SExprBase list, (Type Element, ConstructorInfo Constructor) collection, out Converted converted)
+    {
+        if (!TryConvertToArray(list, collection.Element, out converted)) return false;
+        // After an array, or anything an array already is.
+        converted = new(collection.Constructor.Invoke([converted.Value]), converted.Cost + 1);
+        return true;
     }
 
     private static bool TryConvertToArray(SExprBase list, Type element, out Converted converted)

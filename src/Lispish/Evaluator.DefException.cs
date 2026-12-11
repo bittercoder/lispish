@@ -1,0 +1,73 @@
+namespace Lispish;
+
+// (defexception Name [:base Type] (field...)) makes a .NET exception class, which Name stands for in the current scope.
+// A field is a name, which holds any object, or (name Type).
+public sealed partial class Evaluator
+{
+    private Symbol EvalDefexception(List form, Environment env)
+    {
+        const string usage = "defexception expects (defexception Name [:base Type] (field...))";
+        var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };
+        if (!hasBase && form.Count != 3 || form[1] is not Symbol { Package: null } name
+            || form[form.Count - 1] is not (List or NilValue))
+            throw new EvalException(usage, form.Position);
+
+        var baseType = typeof(Exception);
+        if (hasBase)
+        {
+            if (form[3] is not Symbol { Package: null } written) throw new EvalException(usage, form.Position);
+            baseType = DotNet.FindType(ExpandAliases(written.Name, written.Home ?? env), written.Position);
+            if (!typeof(Exception).IsAssignableFrom(baseType) || baseType.IsSealed)
+                throw new EvalException(
+                    typeof(Exception).IsAssignableFrom(baseType)
+                        ? $"defexception: {DotNet.NameOf(baseType)} is sealed"
+                        : $"{DotNet.NameOf(baseType)} is not a type of exception",
+                    written.Position);
+        }
+
+        RequireBindable(name);
+        foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);
+
+        var fields = new System.Collections.Generic.List<(string Name, Type Type)>();
+        foreach (var field in form[form.Count - 1] as List ?? List.Empty)
+        {
+            var (written, typeName) = field switch
+            {
+                Symbol { Package: null } symbol => (symbol, null),
+                List { Count: 2, First: Symbol { Package: null } symbol } pair
+                    when pair[1] is Symbol { Package: null } type => (symbol, type),
+                _ => throw new EvalException(
+                    $"defexception: a field is a name or (name Type), got {field.ToSyntax()}", field.Position)
+            };
+            RequireIdentifier(written.Name, written);
+            if (fields.Any(f => f.Name == written.Name))
+                throw new EvalException($"defexception: duplicate field: {written.Name}", written.Position);
+            if (baseType.GetMember(written.Name).Length > 0)
+                throw new EvalException(
+                    $"defexception: {DotNet.NameOf(baseType)} already has a member named {written.Name}",
+                    written.Position);
+
+            fields.Add((written.Name, typeName is null
+                ? typeof(object)
+                : DotNet.FindType(ExpandAliases(typeName.Name, typeName.Home ?? env), typeName.Position)));
+        }
+
+        try
+        {
+            env.DefineAlias(name.Name, DotNet.DefineException(name.Name, baseType, fields));
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw e.At(form.Position);
+        }
+
+        return name;
+    }
+
+    // C# has to be able to write the name too.
+    private static void RequireIdentifier(string name, Symbol symbol)
+    {
+        if (name.Length == 0 || char.IsDigit(name[0]) || !name.All(c => c == '_' || char.IsLetterOrDigit(c)))
+            throw new EvalException($"defexception: {symbol.Name} is not a valid C# name", symbol.Position);
+    }
+}

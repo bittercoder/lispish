@@ -5,7 +5,7 @@ namespace Lispish;
 // Conversions between numeric types. Each rounds once, from the exact value to the nearest result, ties to even.
 public sealed partial class Evaluator
 {
-    private static double ToDouble(SExprBase x) => x switch
+    internal static double ToDouble(SExprBase x) => x switch
     {
         DoubleValue d => d.Value,
         FloatValue f => f.Value,
@@ -18,7 +18,7 @@ public sealed partial class Evaluator
     };
 
     // Not (float)ToDouble(x): rounding to double and then to float can give the wrong float.
-    private static float ToFloat(SExprBase x) => x switch
+    internal static float ToFloat(SExprBase x) => x switch
     {
         FloatValue f => f.Value,
         DoubleValue d => (float)d.Value,
@@ -78,7 +78,7 @@ public sealed partial class Evaluator
     }
 
     // Overflow (a value too large for 28 digits, NaN, infinity) surfaces as an OverflowException.
-    private static decimal ToDecimal(SExprBase x) => x switch
+    internal static decimal ToDecimal(SExprBase x) => x switch
     {
         DecimalValue d => d.Value,
         ByteValue b => b.Value,

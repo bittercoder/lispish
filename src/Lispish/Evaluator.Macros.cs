@@ -133,7 +133,7 @@ public sealed partial class Evaluator
 
         switch ((list.First as Symbol)?.Name)
         {
-            case "quote" or "defrecord" or "defgeneric" or "defprotocol": return code;
+            case "quote" or "defrecord" or "defexception" or "defgeneric" or "defprotocol": return code;
             case "quasiquote":
                 return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, bound, depth + 1)) : code;
             case "let" when list.Count >= 2 && items[1] is List bindings:
@@ -151,6 +151,33 @@ public sealed partial class Evaluator
                 items[1] = new List(pairs);
                 for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
                 bound = around;
+                break;
+            case "using" when list.Count >= 2 && items[1] is List resources:
+                var outside = bound;
+                var named = resources.ToArray();
+                for (var i = 1; i < named.Length; i += 2)
+                {
+                    named[i] = Inner(named[i]);
+                    bound = bound.Union(NamesIn(named[i - 1]));
+                }
+
+                items[1] = new List(named);
+                for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
+                bound = outside;
+                break;
+            case "try":
+                for (var i = 1; i < items.Length; i++)
+                {
+                    // A catch's pattern and name are not code.
+                    if (items[i] is List { Count: >= 3, First: Symbol { Name: "catch" } } clause)
+                    {
+                        var parts = clause.ToArray();
+                        Body(parts, 3, parts[2]);
+                        items[i] = new List(parts);
+                    }
+                    else items[i] = Inner(items[i]);
+                }
+
                 break;
             case "lambda" or "define" when list.Count >= 2:
                 Body(items, 2, items[1]);

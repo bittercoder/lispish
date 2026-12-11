@@ -111,9 +111,9 @@ internal static partial class DotNet
         {
             return stub(receiver, arguments);
         }
-        catch (Exception e) // thrown by the method itself, with nothing around it
+        catch (Exception e) when (e is not EvalException) // thrown by the method itself, with nothing around it
         {
-            throw new EvalException($"{name} failed: {e.Message}", default);
+            throw new EvalException($"{name} failed: {e.Message}", default, e);
         }
     }
 }

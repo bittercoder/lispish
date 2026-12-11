@@ -3,7 +3,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     private int _gensyms;
-    private SourcePosition? _expandingAt; // where the macro call being expanded is
+    [ThreadStatic] private static SourcePosition? _expandingAt; // where the macro call being expanded is
 
     private void DefineGensym() => DefineBuiltin("gensym", args => args switch
     {
@@ -13,7 +13,7 @@ public sealed partial class Evaluator
     });
 
     // A name that no one has written, as far as can be arranged.
-    private Symbol Gensym(string prefix) => new($"{prefix}__{++_gensyms}");
+    private Symbol Gensym(string prefix) => new($"{prefix}__{Interlocked.Increment(ref _gensyms)}");
 
     // `x is x as written, except that ,y is replaced by the value of y, ,@y has the items of y spliced in, and each
     // name ending in # is replaced by a fresh one.
@@ -42,10 +42,10 @@ public sealed partial class Evaluator
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
             Symbol { Home: null } symbol when symbol.Name != "&" =>
-                symbol.WithHome(_home) with { Position = evaluator._expandingAt ?? symbol.Position },
+                symbol.WithHome(_home) with { Position = _expandingAt ?? symbol.Position },
             List { IsEmpty: false } list => FillList(list, depth),
             // A literal in the template belongs to the call too, as errors are often reported where a value was written.
-            AtomBase atom when evaluator._expandingAt is { } at => atom with { Position = at },
+            AtomBase atom when _expandingAt is { } at => atom with { Position = at },
             _ => expr
         };
 
@@ -92,7 +92,7 @@ public sealed partial class Evaluator
                 items.Add(first);
         }
 
-        private SourcePosition At(List list) => evaluator._expandingAt ?? list.Position;
+        private SourcePosition At(List list) => _expandingAt ?? list.Position;
 
         private static string? Marker(List list) =>
             list is { Count: 2, First: Symbol { Package: null, Name: "quasiquote" or "unquote" or "unquote-splicing" } head }
