@@ -69,3 +69,21 @@ public class ByRefFixture
         return "out";
     }
 }
+
+public class DotNetReflectByRefTests
+{
+    private static string Eval(string source) => new Evaluator().Eval(Parser.ParseAll(source)[0]).ToSyntax();
+
+    [Theory]
+    [InlineData("Two", "(#<method (Two System.Int32 out System.Int32 out System.Int32) System.Void>)")]
+    [InlineData("Swap", "(#<method (Swap ref System.Int32 ref System.Int32) System.Void>)")]
+    [InlineData("ReadOnly", "(#<method (ReadOnly in System.Int32) System.Int32>)")]
+    public void ShowsHowParametersArePassed(string method, string expected) =>
+        Assert.Equal(expected, Eval($"(reflect Lispish.Tests.ByRefFixture :match \"{method}\")"));
+
+    [Fact]
+    public void TheModeIsPartOfTheParameter() => Assert.Equal(
+        "((x System.Int32) (a System.Int32 :out) (b System.Int32 :out))",
+        new Evaluator().Eval(Parser.ParseAll(
+            "(dotnet-member-params (first (reflect Lispish.Tests.ByRefFixture :match \"Two\")))")[0]).ToSyntax());
+}

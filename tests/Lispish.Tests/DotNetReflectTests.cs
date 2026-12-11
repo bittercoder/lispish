@@ -23,7 +23,7 @@ public class DotNetReflectTests
             "#<property Name System.String>",
             "#<method (Make) System.Collections.Generic.List<System.String>>",
             "#<method (Parse System.Int32) System.Void>",
-            "#<method (Parse System.String System.Int32&) System.Boolean>"
+            "#<method (Parse System.String out System.Int32) System.Boolean>"
         ],
         Members($"(reflect {Sample})"));
 
