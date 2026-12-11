@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Lispish;
 
 /// <summary>What a scope was made for: not a call, a call of a named function or macro, or a call of a lambda.</summary>
@@ -15,7 +17,12 @@ internal sealed class Cell(Environment owner, SExprBase value)
     }
 }
 
-/// <summary>A scope of name bindings, chained to the scope that encloses it.</summary>
+/// <summary>
+/// A scope of name bindings, chained to the scope that encloses it. It may be used from several threads at once, as
+/// .NET may call a Lispish function from any of them.
+/// </summary>
+// Names are looked up far more often than they are bound, so looking up takes no lock. Writers lock the scope, and
+// make each change visible in one step: a reader sees the scope as it was before or after.
 public sealed class Environment(Environment? parent = null)
 {
     // A function's scope holds a few parameters, so bindings start in two small arrays that are searched in order,
@@ -23,21 +30,23 @@ public sealed class Environment(Environment? parent = null)
     // one, moves to a dictionary.
     private const int MaxLinear = 8;
 
+    // The count is raised only after the name and value it takes in have been written, so it is read first.
     private string[]? _names;
     private SExprBase[]? _values;
-    private int _count;
-    private Dictionary<string, Cell>? _bindings;
+    private volatile int _count;
+    private volatile ConcurrentDictionary<string, Cell>? _bindings;
 
     // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
-    private Dictionary<string, RecordType>? _types;
+    private ConcurrentDictionary<string, RecordType>? _types;
 
     // Short names given to .NET types by import.
-    private Dictionary<string, string>? _aliases;
+    private ConcurrentDictionary<string, string>? _aliases;
 
     public Environment? Parent { get; } = parent;
 
     /// <summary>Gives a .NET type another name in this scope.</summary>
-    public void DefineAlias(string name, string type) => (_aliases ??= new())[name] = type;
+    public void DefineAlias(string name, string type) =>
+        LazyInitializer.EnsureInitialized(ref _aliases)[name] = type;
 
     /// <summary>The type's name that an alias stands for, in this scope or the nearest enclosing one.</summary>
     public bool TryLookupAlias(string name, out string type)
@@ -77,7 +86,7 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
-    public void DefineType(RecordType type) => (_types ??= new())[type.Name] = type;
+    public void DefineType(RecordType type) => LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)
@@ -101,7 +110,8 @@ public sealed class Environment(Environment? parent = null)
                 continue;
             }
 
-            for (var i = 0; i < scope._count; i++)
+            var count = scope._count;
+            for (var i = 0; i < count; i++)
                 if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
         }
     }
@@ -118,47 +128,53 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {
-        if (_bindings is not null)
+        lock (this)
         {
-            DefineInDictionary(name, value);
-            return;
-        }
+            if (_bindings is { } bindings)
+            {
+                DefineInDictionary(bindings, name, value);
+                return;
+            }
 
-        var index = IndexOf(name);
-        if (index >= 0)
-        {
-            _values![index] = value;
-            return;
-        }
+            var index = IndexOf(name);
+            if (index >= 0)
+            {
+                _values![index] = value;
+                return;
+            }
 
-        if (_count == MaxLinear)
-        {
-            _bindings = new Dictionary<string, Cell>(MaxLinear * 2);
-            for (var i = 0; i < _count; i++) DefineInDictionary(_names![i], _values![i]);
-            (_names, _values, _count) = (null, null, 0);
-            DefineInDictionary(name, value);
-            return;
-        }
+            var count = _count;
+            if (count == MaxLinear)
+            {
+                // The arrays are left as they are, for any reader that is part way through them.
+                var grown = new ConcurrentDictionary<string, Cell>();
+                for (var i = 0; i < count; i++) DefineInDictionary(grown, _names![i], _values![i]);
+                DefineInDictionary(grown, name, value);
+                _bindings = grown;
+                return;
+            }
 
-        if (_names is null)
-        {
-            _names = new string[4];
-            _values = new SExprBase[4];
-        }
-        else if (_count == _names.Length)
-        {
-            Array.Resize(ref _names, MaxLinear);
-            Array.Resize(ref _values, MaxLinear);
-        }
+            if (_names is null)
+            {
+                _names = new string[4];
+                _values = new SExprBase[4];
+            }
+            else if (count == _names.Length)
+            {
+                Array.Resize(ref _names, MaxLinear);
+                Array.Resize(ref _values, MaxLinear);
+            }
 
-        _names[_count] = name;
-        _values![_count++] = value;
+            _names[count] = name;
+            _values![count] = value;
+            _count = count + 1;
+        }
     }
 
-    private void DefineInDictionary(string name, SExprBase value)
+    private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
     {
-        if (_bindings!.TryGetValue(name, out var cell)) cell.Value = value;
-        else _bindings[name] = new Cell(this, value);
+        if (bindings.TryGetValue(name, out var cell)) cell.Value = value;
+        else bindings[name] = new Cell(this, value);
     }
 
     /// <summary>
@@ -241,8 +257,9 @@ public sealed class Environment(Environment? parent = null)
 
     private int IndexOf(string name)
     {
+        var count = _count; // before the arrays, which are then at least as new as it
         var names = _names;
-        for (var i = 0; i < _count; i++)
+        for (var i = 0; i < count; i++)
         {
             var candidate = names![i];
             if ((object)candidate == name || candidate == name) return i;
