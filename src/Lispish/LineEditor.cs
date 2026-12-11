@@ -1,0 +1,110 @@
+using System.Text;
+
+namespace Lispish;
+
+/// <summary>
+/// Reads a line a key at a time, colouring it as it is typed. It works on any source of keys, so it can be driven
+/// from tests. The arrows, Home, End, Backspace and Delete edit the line, Up and Down recall earlier lines, Ctrl+A,
+/// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input.
+/// </summary>
+public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true)
+{
+    private readonly System.Collections.Generic.List<string> _history = [];
+    private readonly StringBuilder _line = new();
+    private int _cursor;
+    private int _cursorRow; // how far below the prompt's first row the terminal's cursor was left
+
+    /// <summary>Reads a line, or null at the end of input.</summary>
+    /// <param name="prompt">Shown before the line.</param>
+    /// <param name="before">The lines this one continues, which affect how it is coloured.</param>
+    public string? ReadLine(string prompt, string before = "")
+    {
+        _line.Clear();
+        _cursor = _cursorRow = 0;
+        var recalled = _history.Count; // which line of the history is shown; the count means the new one
+        var draft = "";
+        Draw(prompt, before);
+
+        while (true)
+        {
+            var key = readKey();
+            var control = key.Modifiers.HasFlag(ConsoleModifiers.Control);
+            if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')
+            {
+                _cursor = _line.Length;
+                Draw(prompt, before);
+                output.WriteLine();
+                var line = _line.ToString();
+                if (line.Length > 0) _history.Add(line);
+                return line;
+            }
+
+            if (control && key.Key == ConsoleKey.D && _line.Length == 0) return null;
+
+            if (key.Key == ConsoleKey.LeftArrow) _cursor -= WidthBefore(_cursor);
+            else if (key.Key == ConsoleKey.RightArrow) _cursor += WidthAt(_cursor);
+            else if (key.Key == ConsoleKey.Home || control && key.Key == ConsoleKey.A) _cursor = 0;
+            else if (key.Key == ConsoleKey.End || control && key.Key == ConsoleKey.E) _cursor = _line.Length;
+            else if (control && key.Key == ConsoleKey.U) Replace("");
+            else if (key.Key == ConsoleKey.Delete) _line.Remove(_cursor, WidthAt(_cursor));
+            else if (key.Key == ConsoleKey.Backspace)
+            {
+                var size = WidthBefore(_cursor);
+                _line.Remove(_cursor -= size, size);
+            }
+            else if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
+            {
+                var next = recalled + (key.Key == ConsoleKey.UpArrow ? -1 : 1);
+                if (next < 0 || next > _history.Count) continue;
+                if (recalled == _history.Count) draft = _line.ToString();
+                recalled = next;
+                Replace(recalled == _history.Count ? draft : _history[recalled]);
+            }
+            else if (key.KeyChar == '\t') Insert(' ');
+            else if (!char.IsControl(key.KeyChar)) Insert(key.KeyChar);
+            else continue;
+
+            Draw(prompt, before);
+        }
+    }
+
+    private void Insert(char c) => _line.Insert(_cursor++, c);
+
+    private void Replace(string text)
+    {
+        _line.Clear().Append(text);
+        _cursor = text.Length;
+    }
+
+    // A character outside the Basic Multilingual Plane is two chars, which are moved over and deleted together.
+    private int WidthBefore(int i) => i == 0 ? 0 : i > 1 && char.IsSurrogatePair(_line[i - 2], _line[i - 1]) ? 2 : 1;
+
+    private int WidthAt(int i) =>
+        i == _line.Length ? 0 : i + 1 < _line.Length && char.IsSurrogatePair(_line[i], _line[i + 1]) ? 2 : 1;
+
+    // Redraws the prompt and line, which may wrap over several rows, and puts the cursor where it belongs.
+    private void Draw(string prompt, string before)
+    {
+        var line = _line.ToString();
+        var shown = !color ? line
+            : before.Length == 0 ? Highlighter.Render(line)
+            : Highlighter.Render(before + "\n" + line, before.Length + 1);
+
+        if (_cursorRow > 0) output.Write($"\u001b[{_cursorRow}A");
+        output.Write("\r\u001b[J"); // clear from here to the bottom of the screen
+        output.Write(prompt + shown);
+
+        var columns = Math.Max(width(), 1);
+        var end = prompt.Length + line.Length;
+        // A terminal does not move to the next row until something is written there.
+        if (end % columns == 0) output.Write("\r\n");
+
+        var cursor = prompt.Length + _cursor;
+        _cursorRow = cursor / columns;
+        var up = end / columns - _cursorRow;
+        if (up > 0) output.Write($"\u001b[{up}A");
+        output.Write('\r');
+        if (cursor % columns > 0) output.Write($"\u001b[{cursor % columns}C");
+        output.Flush();
+    }
+}
