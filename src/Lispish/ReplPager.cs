@@ -1,7 +1,7 @@
 namespace Lispish;
 
 /// <summary>Shows a long list or sequence a page at a time, remembering where it got to.</summary>
-internal sealed class ReplPager(TextWriter output)
+internal sealed class ReplPager(TextWriter output, bool color)
 {
     private const int PageSize = 50;
 
@@ -13,7 +13,7 @@ internal sealed class ReplPager(TextWriter output)
     {
         if (value is not ISequence sequence || !Sequences.IsSequence(value))
         {
-            output.WriteLine(value.ToSyntax());
+            WriteSource(value.ToSyntax());
             return;
         }
 
@@ -21,7 +21,7 @@ internal sealed class ReplPager(TextWriter output)
         if (rest is null)
         {
             // Short enough to show whole. Descriptions of .NET members and types get a line each.
-            output.WriteLine(items.Count > 0 && items.All(Evaluator.IsDotNetDescription)
+            WriteSource(items.Count > 0 && items.All(Evaluator.IsDotNetDescription)
                 ? "(" + Join(items) + ")"
                 : value.ToSyntax());
             return;
@@ -45,6 +45,8 @@ internal sealed class ReplPager(TextWriter output)
         Write(" ", items, rest);
     }
 
+    private void WriteSource(string text) => output.WriteLine(color ? Highlighter.Render(text) : text);
+
     // The next page of items, and what follows them, or null if nothing does. Finding that out reads one item more.
     private static (List<SExprBase> Items, ISequence? Remaining) Take(ISequence sequence)
     {
@@ -62,9 +64,9 @@ internal sealed class ReplPager(TextWriter output)
     private void Write(string start, List<SExprBase> items, ISequence? rest)
     {
         _shown += items.Count;
-        output.WriteLine(start + Join(items) + (rest is null ? ")" : ""));
+        WriteSource(start + Join(items) + (rest is null ? ")" : ""));
         if (rest is not null)
-            output.WriteLine($"; {_shown} shown, more to come. Type (more) for the next page.");
+            WriteSource($"; {_shown} shown, more to come. Type (more) for the next page.");
     }
 
     private static string Join(List<SExprBase> items) => string.Join(

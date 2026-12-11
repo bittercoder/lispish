@@ -9,18 +9,27 @@ public static class Repl
     // ANSI: home the cursor, clear the screen, then clear the scrollback.
     private const string ClearScreen = "\u001b[H\u001b[2J\u001b[3J";
 
-    public static void Run(TextReader input, TextWriter output, Evaluator? evaluator = null)
+    /// <param name="readLine">
+    /// Shows a prompt and reads a line, given the lines it continues; by default, a plain read from the input.
+    /// </param>
+    /// <param name="color">Whether to colour results with terminal codes.</param>
+    public static void Run(TextReader input, TextWriter output, Evaluator? evaluator = null,
+        Func<string, string, string?>? readLine = null, bool color = false)
     {
+        readLine ??= (prompt, _) =>
+        {
+            output.Write(prompt);
+            output.Flush();
+            return input.ReadLine();
+        };
         evaluator ??= new Evaluator();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
-        var pager = new ReplPager(output);
+        var pager = new ReplPager(output, color);
         var pending = "";
         while (true)
         {
-            output.Write(pending.Length == 0 ? Prompt : ContinuationPrompt);
-            output.Flush();
-            var line = input.ReadLine();
+            var line = readLine(pending.Length == 0 ? Prompt : ContinuationPrompt, pending);
             if (line is null)
             {
                 output.WriteLine();

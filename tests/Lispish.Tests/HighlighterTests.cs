@@ -42,3 +42,24 @@ public class HighlighterTests
     public void CanRenderTheEndOfALongerText() => Assert.Equal(
         "\u001b[38;5;209mb\"\u001b[33m)\u001b[0m", Highlighter.Render("(f \"a\nb\")", from: 6));
 }
+
+public class ReplHighlightingTests
+{
+    [Fact]
+    public void TheReplReadsThroughTheEditorAndColoursResults()
+    {
+        var lines = new Queue<string?>(["(list \"a\"", ")", null]);
+        var asked = new System.Collections.Generic.List<(string Prompt, string Before)>();
+        var output = new StringWriter();
+
+        Repl.Run(TextReader.Null, output, readLine: (prompt, before) =>
+        {
+            asked.Add((prompt, before));
+            return lines.Dequeue();
+        }, color: true);
+
+        Assert.Equal(
+            [(Repl.Prompt, ""), (Repl.ContinuationPrompt, "(list \"a\""), (Repl.Prompt, "")], asked);
+        Assert.Contains(Highlighter.Render("(\"a\")"), output.ToString());
+    }
+}

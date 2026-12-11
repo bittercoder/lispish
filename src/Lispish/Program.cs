@@ -1,6 +1,21 @@
 using Lispish;
 
 // The evaluator recurses on the host stack, so run it on a thread with room for deep (but bounded) recursion.
-var repl = new Thread(() => Repl.Run(Console.In, Console.Out), maxStackSize: 256 * 1024 * 1024);
+var repl = new Thread(Run, maxStackSize: 256 * 1024 * 1024);
 repl.Start();
 repl.Join();
+return;
+
+static void Run()
+{
+    // Editing as you type needs a real terminal; with redirected input or output, lines are read plainly.
+    if (Console.IsInputRedirected || Console.IsOutputRedirected)
+    {
+        Repl.Run(Console.In, Console.Out);
+        return;
+    }
+
+    var color = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
+    var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color);
+    Repl.Run(Console.In, Console.Out, readLine: editor.ReadLine, color: color);
+}
