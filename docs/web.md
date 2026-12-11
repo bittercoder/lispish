@@ -55,7 +55,7 @@ by name, a parameter of a class type is the JSON body, `[FromServices]` and `[Fr
 from, and the return type decides the response (`void` is 204, `nil` for a class is 404, `CreationResponse` is 201,
 `IResult` is as it says, anything else is JSON).
 
-A parameter whose type is registered as a service (see `configure-services`) is given that service, with no
+A parameter whose type is registered as a service (see `service`) is given that service, with no
 attribute needed, even beside a JSON body. `(:attributes (FromServices))` is only for forcing it.
 
 Results for `IResult` endpoints: `(ok x)`, `(created url x)`, `(no-content)`, `(not-found)`, `(bad-request)`,
@@ -64,6 +64,9 @@ Results for `IResult` endpoints: `(ok x)`, `(created url x)`, `(no-content)`, `(
 ## Running it
 
 - `(serve :urls "http://localhost:5000")` serves until Ctrl+C. Without `:urls` it uses port 5000.
+- `(service Type [lifetime] [instance-or-factory])` registers a service: `(service Store)` lets the container build one
+  singleton, `(service Store (new Store))` shares that instance, `(service Store :scoped)` or `:transient` changes the
+  lifetime, and `(service Store :scoped (lambda (provider) ...))` makes each one with a function.
 - `(configure-services (lambda (services) ...))` and `(configure-app (lambda (app) ...))` give Lispish the
   `IServiceCollection` before the server is built, and the `WebApplication` after the endpoints are mapped. Extension
   methods such as `.AddSingleton<T>` work, as `Microsoft.Extensions.DependencyInjection` is imported.

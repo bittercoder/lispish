@@ -39,11 +39,10 @@
 
 ; ---- services
 
-(configure-services
-  (lambda (services)
-    (let (store (new TodoStore (new List<Todo>) (lambda () System.DateTime:UtcNow)))
-      (.Add (.Items store) (new Todo 1 "try Lispish on the web" false))
-      (.AddSingleton<TodoStore> services store))))
+; One TodoStore, shared by every request. (service Type) alone lets the container build it.
+(define store (new TodoStore (new List<Todo>) (lambda () System.DateTime:UtcNow)))
+(.Add (.Items store) (new Todo 1 "try Lispish on the web" false))
+(service TodoStore store)
 
 ; ---- endpoints
 
