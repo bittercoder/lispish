@@ -11,7 +11,7 @@ namespace Lispish;
 /// line as usual.
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
-    Func<string, int, Completions>? complete = null)
+    Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null)
 {
     private const int MenuRows = 8;
 
@@ -66,7 +66,14 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             else if (key.Key == ConsoleKey.Escape) Close();
             else if (key.KeyChar == '\t')
             {
-                if (open) Accept();
+                // More input already waiting means the tab was pasted, so it is only space between words.
+                var pasted = keyWaiting?.Invoke() == true;
+                if (open && !pasted) Accept();
+                else if (pasted)
+                {
+                    Insert(' ');
+                    edited = true;
+                }
                 else
                 {
                     Suggest(before);

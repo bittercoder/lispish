@@ -134,4 +134,14 @@ public class LineEditorCompletionTests
 
     [Fact]
     public void EnterSubmitsAfterTypingOnFromAChoice() => Assert.Equal("apr", Line(Typed("ap"), [Down, Key('r'), Enter]));
+
+    [Fact]
+    public void ATabThatArrivesWithMoreInputIsASpace()
+    {
+        // As when pasting: the keys after the tab are already waiting.
+        var queue = new Queue<ConsoleKeyInfo>([.. Typed("ap"), Tab, Key('1'), Enter]);
+        var editor = new LineEditor(queue.Dequeue, new StringWriter(), () => 80, color: false,
+            (text, cursor) => Complete(text, cursor, Words), keyWaiting: () => queue.Count > 0);
+        Assert.Equal("ap 1", editor.ReadLine("> "));
+    }
 }
