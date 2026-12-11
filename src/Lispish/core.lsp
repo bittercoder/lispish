@@ -72,21 +72,31 @@
 
 (define (second coll) (first (rest coll)))
 
+; A .NET collection is enumerated again by every call to empty?, first and rest, which loses or repeats the items of
+; one that can only be read once. What walks a collection with those calls reads it through this, which enumerates it
+; once and remembers what it gave.
+(defgeneric cached-seq (coll))
+(defmethod cached-seq (coll) coll)
+(defmethod cached-seq ((coll enumerable)) (drop 0 coll))
+
 (define (last coll)
-  (cond (empty? coll) nil
-        (empty? (rest coll)) (first coll)
-        :else (last (rest coll))))
+  (let (items (cached-seq coll))
+    (cond (empty? items) nil
+          (empty? (rest items)) (first items)
+          :else (last (rest items)))))
 
 ; The first true value that pred gives, or nil if there is none.
 (define (some pred coll)
-  (if (empty? coll)
-      nil
-      (or (pred (first coll)) (some pred (rest coll)))))
+  (let (items (cached-seq coll))
+    (if (empty? items)
+        nil
+        (or (pred (first items)) (some pred (rest items))))))
 
 (define (every? pred coll)
-  (cond (empty? coll) true
-        (pred (first coll)) (every? pred (rest coll))
-        :else false))
+  (let (items (cached-seq coll))
+    (cond (empty? items) true
+          (pred (first items)) (every? pred (rest items))
+          :else false)))
 
 ; ---- binding
 
@@ -127,4 +137,4 @@
                  (unless (empty? items#)
                    (let (,x (first items#)) ,@body)
                    (loop# (rest items#)))))
-     (loop# ,coll)))
+     (loop# (cached-seq ,coll))))
