@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lispish/Lispish.csproj" />
+    <Project Path="src/Lispish.Web/Lispish.Web.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Lispish.Benchmarks/Lispish.Benchmarks.csproj" />

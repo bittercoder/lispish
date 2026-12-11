@@ -6,22 +6,21 @@ public class DefClassTests
 {
     [Fact]
     public void PropertiesAreReadAndSet() =>
-        Assert.Equal("\"Bo\" 3",
-            Eval("""
-                 (defclass Person (property Name string) (property Age int))
-                 (define p (new Person))
-                 (set! (.Name p) "Bo")
-                 (set! (.Age p) 3)
-                 (str (pr-str (.Name p)) " " (.Age p))
-                 """).Trim('"').Replace("\\\"", "\""));
+        Assert.Equal("(\"Bo\" 3)", Eval("""
+            (defclass Person (property Name string) (property Age int))
+            (define p (new Person))
+            (set! (.Name p) "Bo")
+            (set! (.Age p) 3)
+            (list (.Name p) (.Age p))
+            """));
 
     [Fact]
     public void ConstructorTakesEveryProperty() =>
-        Eval("""
-             (defclass Point (property X int) (property Y int))
-             (define p (new Point 3 4))
-             (+ (.X p) (.Y p))
-             """).Equals("7");
+        Assert.Equal("7", Eval("""
+            (defclass Point (property X int) (property Y int))
+            (define p (new Point 3 4))
+            (+ (.X p) (.Y p))
+            """));
 
     [Theory]
     [InlineData("(defclass Calc (static Add ((a int) (b int)) int (+ a b))) (Calc:Add 2 3)", "5")]
@@ -82,7 +81,7 @@ public class DefClassTests
 
     [Fact]
     public void PropertyAndMethodAttributes() =>
-        Assert.Equal("\"m\" \"p\" \"x\"", Eval(Reflect + """
+        Assert.Equal("(\"m\" \"p\" \"x\")", Eval(Reflect + """
             (defclass Tagged
               (property Name string (:attributes (System.ComponentModel.Description "p")))
               (static Run ((x int (:attributes (System.ComponentModel.Description "x")))) int
@@ -90,10 +89,10 @@ public class DefClassTests
                 x))
             (define type (.GetType (new Tagged)))
             (define (described member) (.Description (cast System.ComponentModel.DescriptionAttribute (first (attributes member)))))
-            (str (pr-str (described (.GetMethod type "Run")))
-                 " " (pr-str (described (.GetProperty type "Name")))
-                 " " (pr-str (described (first (.GetParameters (.GetMethod type "Run"))))))
-            """).Replace("\\\"", "\"").Trim('"'));
+            (list (described (.GetMethod type "Run"))
+                  (described (.GetProperty type "Name"))
+                  (described (first (.GetParameters (.GetMethod type "Run")))))
+            """));
 
     [Theory]
     [InlineData("(defclass A (property B Nonsense))", "defclass: unknown type Nonsense")]
