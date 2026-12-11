@@ -225,15 +225,18 @@ internal static partial class DotNet
             && b.Method.DeclaringType!.IsAssignableFrom(a.Method.DeclaringType);
     }
 
+    private static System.Collections.Generic.List<Candidate> Applicable(
+        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments,
+        bool emptyTarget = false) => methods
+        .Select(m => Close(m, typeArguments, args, emptyTarget))
+        .OfType<MethodBase>()
+        .Select(m => Match(m, args))
+        .OfType<Candidate>()
+        .ToList();
+
     private static Candidate Choose(
-        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, string name, Type[]? typeArguments)
+        System.Collections.Generic.List<Candidate> candidates, IReadOnlyList<SExprBase> args, string name)
     {
-        var candidates = methods
-            .Select(m => Close(m, typeArguments, args))
-            .OfType<MethodBase>()
-            .Select(m => Match(m, args))
-            .OfType<Candidate>()
-            .ToList();
         var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
         if (best.Count == 1) return best[0];
 
@@ -255,9 +258,11 @@ internal static partial class DotNet
     /// </summary>
     private static SExprBase Invoke(
         IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name,
-        Type[]? typeArguments = null)
+        Type[]? typeArguments = null) =>
+        Call(Choose(Applicable(methods, args, typeArguments), args, name), receiver, name);
+
+    private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
-        var chosen = Choose(methods, args, name, typeArguments);
         var result = UsesSpans(chosen.Method)
             ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
             : Guard(name, () => chosen.Method is ConstructorInfo constructor
@@ -272,63 +277,90 @@ internal static partial class DotNet
         return new List(outputs.ToArray());
     }
 
-    private static readonly ConcurrentDictionary<string, BuiltinFunction> InstanceMembers = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<(string, string), BuiltinFunction> InstanceMembers = new();
 
     /// <summary>Whether a name is one such as <c>.Length</c>, which stands for a member of its first argument.</summary>
     public static bool IsMemberName(string name) =>
         name.Length > 1 && name[0] == '.' && (char.IsLetter(name[1]) || name[1] == '_');
 
-    /// <summary>The function that <c>.Member</c> stands for.</summary>
-    public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
-        dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args))
+    /// <summary>
+    /// The function that <c>.Member</c> stands for, where these namespaces have been imported for their extension
+    /// methods.
+    /// </summary>
+    public static BuiltinFunction InstanceMember(string dotted, string[] imports) => InstanceMembers.GetOrAdd(
+        (dotted, string.Join(';', imports)), static (key, imports) =>
         {
-            TakesTypes = true,
-            // The type of the object isn't known yet, so whether there is such a method is found out when called.
-            Specialise = dotted.Contains('<') ? null : types =>
+            var dotted = key.Item1;
+            return new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args, imports))
             {
-                var specialised = WithTypeArguments(dotted, types);
-                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types))
+                TakesTypes = true,
+                // The type of the object isn't known yet, so whether there is such a method is found out when called.
+                Specialise = dotted.Contains('<') ? null : types =>
                 {
-                    TakesTypes = true
-                };
-            }
-        });
+                    var specialised = WithTypeArguments(dotted, types);
+                    return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, imports, types))
+                    {
+                        TakesTypes = true
+                    };
+                }
+            };
+        }, imports);
 
-    // Reads a property or field of the first argument, or calls its method with the others.
+    // Reads a property or field of the first argument, or calls its method, or an extension method, with the others.
     private static SExprBase UseMember(
-        string dotted, IReadOnlyList<SExprBase> args, Type[]? given = null)
+        string dotted, IReadOnlyList<SExprBase> args, string[] imports, Type[]? given = null)
     {
-        var receiver = Receiver(dotted, args);
-        var type = MemberType(args[0], receiver);
+        if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
         var (name, written) = SplitMethodName(dotted[1..]);
-        var members = InstanceMembersOf(type, name);
+        var typeArguments = given ?? written;
         var rest = args.Skip(1).ToArray();
+
+        // A list has no .NET members, and neither does nil, but either can be given to an extension method.
+        var receiver = Natural(args[0]);
+        if (receiver is SExprBase) receiver = null;
+        var type = receiver is null ? null : MemberType(args[0], receiver);
+        var members = type is null ? [] : InstanceMembersOf(type, name);
         if (receiver is Array array && name == "Item" && rest.Length > 0)
             return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));
 
-        foreach (var member in members)
-        {
-            if (member is FieldInfo field)
-                return rest.Length == 0
-                    ? Guard(dotted, () => ToLispish(field.GetValue(receiver)))
-                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
-            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
-                return rest.Length == 0
-                    ? Guard(dotted, () => ToLispish(property.GetValue(receiver)))
-                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
-        }
+        var value = members.FirstOrDefault(m => m is FieldInfo
+            || m is PropertyInfo property && property.GetIndexParameters().Length == 0);
+        if (value is not null && rest.Length == 0)
+            return Guard(dotted, () => ToLispish(value is FieldInfo field
+                ? field.GetValue(receiver)
+                : ((PropertyInfo)value).GetValue(receiver)));
 
-        if (members.OfType<EventInfo>().Any())
+        if (value is null && members.OfType<EventInfo>().Any())
             throw new EvalException($"{name} is an event; use add! or remove!", default);
 
         // Methods, and the getters of indexers, which take arguments as methods do.
-        var methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
+        var methods = value is not null || type is null ? [] : members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
             .ToArray<MethodBase>();
-        return methods.Length > 0
-            ? Invoke(methods, receiver, rest, dotted, given ?? written)
-            : throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+        var own = Applicable(methods, rest, typeArguments);
+        if (own.Count > 0) return Call(Choose(own, rest, dotted), receiver, dotted);
+
+        // As in C#, an extension method is used only if no member of the object's own can be.
+        var extensions = IsExtensionTarget(args[0], receiver) ? Extensions(name, imports) : [];
+        if (extensions.Length > 0)
+        {
+            var (candidates, all) = ApplicableExtensions(extensions, args.ToArray(), typeArguments);
+            if (candidates.Count > 0 || methods.Length == 0 && value is null)
+                return Call(Choose(candidates, all, dotted), null, dotted);
+        }
+
+        if (methods.Length > 0) Choose(own, rest, dotted); // which says why none of them will do
+        if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
+        throw new EvalException(
+            value is not null
+                ? $"{NameOf(type!)}.{name} is not a method"
+                : $"{NameOf(type!)} has no public instance member named {name}",
+            default);
     }
+
+    // Lists, nil and .NET values can be the first argument of an extension method.
+    private static bool IsExtensionTarget(SExprBase target, object? receiver) =>
+        receiver is not null || IsList(target) || target is NilValue or TypedValue { Value: null };
 
     // The .NET object that the first argument of .Member is.
     private static object Receiver(string dotted, IReadOnlyList<SExprBase> args)

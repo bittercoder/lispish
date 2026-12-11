@@ -42,7 +42,26 @@ public sealed class Environment(Environment? parent = null)
     // Short names given to .NET types by import.
     private ConcurrentDictionary<string, string>? _aliases;
 
+    // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
+    private volatile string[]? _imports;
+
     public Environment? Parent { get; } = parent;
+
+    /// <summary>Imports a .NET namespace in this scope.</summary>
+    public void Import(string space)
+    {
+        lock (this) _imports = [.. (_imports ?? []).Append(space).Distinct().Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>The namespaces imported in this scope and those around it, in order of name.</summary>
+    public string[] Imports()
+    {
+        string[]? found = null;
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope._imports is { } imports)
+                found = found is null ? imports : [.. found.Union(imports).Order(StringComparer.Ordinal)];
+        return found ?? [];
+    }
 
     /// <summary>Gives a .NET type another name in this scope.</summary>
     public void DefineAlias(string name, string type) =>

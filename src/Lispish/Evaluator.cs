@@ -58,7 +58,7 @@ public sealed record ClosureValue(
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
-/// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
+/// as <c>.Length</c> that has no definition is an instance member of its first argument, or an extension method. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
@@ -151,7 +151,8 @@ public sealed partial class Evaluator
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
-                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, s.Home ?? env)))
+                            ? Result(DotNet.InstanceMember(
+                                ExpandTypeArguments(s.Name, s.Home ?? env), (s.Home ?? env).Imports()))
                             : Result(Specialise(s, s.Home ?? env));
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves

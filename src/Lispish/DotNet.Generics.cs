@@ -20,12 +20,13 @@ internal static partial class DotNet
         $"{name}<{string.Join(",", types.Select(NameOf))}>";
 
     // The method with its type arguments, or null if it can't take them or they can't all be worked out.
-    private static MethodBase? Close(MethodBase method, Type[]? given, IReadOnlyList<SExprBase> args)
+    private static MethodBase? Close(
+        MethodBase method, Type[]? given, IReadOnlyList<SExprBase> args, bool emptyTarget)
     {
         if (method is not MethodInfo { IsGenericMethodDefinition: true } definition)
             return given is null ? method : null;
 
-        var arguments = given ?? Infer(definition, args);
+        var arguments = given ?? Infer(definition, args, emptyTarget);
         if (arguments is null || arguments.Length != definition.GetGenericArguments().Length) return null;
         try
         {
@@ -37,7 +38,7 @@ internal static partial class DotNet
         }
     }
 
-    private static Type[]? Infer(MethodInfo method, IReadOnlyList<SExprBase> args)
+    private static Type[]? Infer(MethodInfo method, IReadOnlyList<SExprBase> args, bool emptyTarget)
     {
         var parameters = method.GetParameters();
         var inputs = parameters.Where(p => !IsOutOnly(p)).ToArray();
@@ -80,6 +81,9 @@ internal static partial class DotNet
             foreach (var type in signature.GetParameters().Select(p => p.ParameterType).Append(signature.ReturnType))
                 FillWithObject(type, found);
         }
+
+        // An empty list that an extension method is used on has no items to say what they are.
+        if (emptyTarget && inputs.Length > 0) FillWithObject(ValueType(inputs[0]), found);
 
         return found.Any(t => t is null) ? null : (Type[])found!;
     }

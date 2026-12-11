@@ -26,6 +26,10 @@
         `(->> ,(if (list? step) `(,@step ,x) (list step x))
               ,@(rest steps)))))
 
+; (=> x body...) is (lambda (x) body...), and (=> (a b) body...) is (lambda (a b) body...).
+(defmacro => (parameters & body)
+  `(lambda ,(if (list? parameters) parameters (list parameters)) ,@body))
+
 ; Does each step to x, as -> would, and gives back x. Useful for setting up a .NET object.
 (defmacro doto (x & steps)
   (let (target (gensym "doto"))

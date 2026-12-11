@@ -96,7 +96,7 @@ public class DotNetInstanceMemberTests
     [InlineData("No .Substring method takes (\"x\")", "(.Substring \"abc\" \"x\")")]
     [InlineData(".Length needs an object to be used on", "(.Length)")]
     [InlineData("Cannot use .Length on nil", "(.Length nil)")]
-    [InlineData("Cannot use .Count on (1 2)", "(.Count '(1 2))")]
+    [InlineData("Cannot use .Length on (1 2)", "(.Length '(1 2))")]
     [InlineData("System.String.Length is not a method", "(.Length \"a\" 1)")]
     [InlineData(".Substring failed: startIndex cannot be larger than length of string. (Parameter 'startIndex')",
         "(.Substring \"a\" 5)")]
