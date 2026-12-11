@@ -392,8 +392,52 @@ public static class Numbers
 /// (so a character outside the Basic Multilingual Plane occupies two columns). The default value, with line 0,
 /// means the position is unknown, as for nodes that were built by hand rather than parsed.
 /// </summary>
-public readonly record struct SourcePosition(int Line, int Column)
+public readonly record struct SourcePosition
 {
+    // The column and the file share an int, so that a position stays the size of two.
+    private const int ColumnBits = 21;
+    private static readonly System.Collections.Generic.List<string> Files = [""];
+    private readonly int _columnAndFile;
+
+    public SourcePosition(int line, int column) : this(line, column, 0)
+    {
+    }
+
+    private SourcePosition(int line, int column, int file)
+    {
+        Line = line;
+        _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | file << ColumnBits;
+    }
+
+    public int Line { get; }
+    public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
+
+    /// <summary>The file the code was read from, if it was read from one.</summary>
+    public string? File => _columnAndFile >>> ColumnBits is > 0 and var file ? Named(file) : null;
+
+    /// <summary>The same place, in a file.</summary>
+    internal SourcePosition In(string file)
+    {
+        lock (Files)
+        {
+            var id = Files.IndexOf(file);
+            if (id < 0)
+            {
+                // Beyond what there is room for, a position is left without its file.
+                if (Files.Count >= 1 << (32 - ColumnBits)) return this;
+                id = Files.Count;
+                Files.Add(file);
+            }
+
+            return new SourcePosition(Line, Column, id);
+        }
+    }
+
+    private static string Named(int id)
+    {
+        lock (Files) return Files[id];
+    }
+
     public bool IsKnown => Line > 0;
 
     public override string ToString() => IsKnown ? $"{Line}:{Column}" : "unknown";

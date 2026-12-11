@@ -1,10 +1,16 @@
 using Lispish;
 
 // The evaluator recurses on the host stack, so run it on a thread with room for deep (but bounded) recursion.
-var repl = new Thread(Run, maxStackSize: 256 * 1024 * 1024);
-repl.Start();
-repl.Join();
-return;
+var status = 0;
+var main = new Thread(() =>
+{
+    // lispish file.lsp args... runs a file; with no arguments it is a REPL.
+    if (args.Length > 0) status = Script.Run(args[0], args[1..], Console.Error);
+    else Run();
+}, maxStackSize: 256 * 1024 * 1024);
+main.Start();
+main.Join();
+return status;
 
 static void Run()
 {

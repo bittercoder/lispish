@@ -1,0 +1,86 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+/// <summary>A folder of .lsp files that is deleted after the test.</summary>
+public sealed class ScriptFolder : IDisposable
+{
+    public string Path { get; } = Directory.CreateTempSubdirectory("lispish-test-").FullName;
+
+    public string Write(string name, string source)
+    {
+        var path = System.IO.Path.Combine(Path, name);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, source);
+        return path;
+    }
+
+    public void Dispose() => Directory.Delete(Path, recursive: true);
+
+    /// <summary>Runs a file, giving its exit code, what it added to the log, and what it reported.</summary>
+    public (int Code, string Log, string Errors) Run(string file, params string[] args)
+    {
+        var errors = new StringWriter();
+        var evaluator = new Evaluator();
+        evaluator.Eval(Parser.Parse("(define log (new System.Text.StringBuilder))"));
+        var code = Script.Run(System.IO.Path.Combine(Path, file), args, errors, evaluator);
+        return (code, evaluator.Eval(Parser.Parse("(.ToString log)")) is StringValue s ? s.Value : "", errors.ToString());
+    }
+}
+
+public sealed class ScriptTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose() => _folder.Dispose();
+
+    private const string Setup = "(define (say x) (.Append log x))\n\n";
+
+    private (int Code, string Log, string Errors) Run(string source, params string[] args)
+    {
+        _folder.Write("main.lsp", Setup + source);
+        return _folder.Run("main.lsp", args);
+    }
+
+    [Fact]
+    public void Evaluates_each_expression_in_turn() =>
+        Assert.Equal((0, "ab", ""), Run("(say \"a\")\n(say \"b\")"));
+
+    [Fact]
+    public void Gives_the_arguments_as_args() =>
+        Assert.Equal((0, "xy", ""), Run("(doseq (a *args*) (say a))", "x", "y"));
+
+    [Fact]
+    public void A_first_line_starting_with_a_shebang_is_skipped()
+    {
+        _folder.Write("main.lsp", "#!/usr/bin/env lispish\n(/ 1 0)");
+        var (code, _, errors) = _folder.Run("main.lsp");
+        Assert.Equal(1, code);
+        Assert.Contains("line 2, column 1", errors);
+    }
+
+    [Fact]
+    public void An_error_stops_the_script_and_names_the_file()
+    {
+        var (code, log, errors) = Run("(say 1)\n(/ 1 0)\n(say 2)");
+        Assert.Equal((1, "1"), (code, log));
+        Assert.Contains("Division by zero", errors);
+        Assert.Contains("main.lsp, line 4, column 1", errors);
+    }
+
+    [Fact]
+    public void A_parse_error_names_the_file()
+    {
+        var (code, _, errors) = Run("(say 1");
+        Assert.Equal(1, code);
+        Assert.Contains("main.lsp", errors);
+        Assert.Contains("Unterminated", errors);
+    }
+
+    [Fact]
+    public void A_missing_file_is_reported()
+    {
+        var errors = new StringWriter();
+        Assert.Equal(1, Script.Run(Path.Combine(_folder.Path, "none.lsp"), [], errors));
+        Assert.Contains("none.lsp", errors.ToString());
+    }
+}

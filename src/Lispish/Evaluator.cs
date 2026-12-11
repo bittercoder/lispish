@@ -7,9 +7,15 @@ namespace Lispish;
 
 /// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
 public class EvalException(string message, SourcePosition position, Exception? cause = null)
-    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message, cause)
+    : Exception(position.IsKnown ? $"{message} ({Where(position)})" : message, cause)
 {
     public SourcePosition Position { get; } = position;
+
+    private static string Where(SourcePosition at)
+    {
+        var place = $"line {at.Line}, column {at.Column}";
+        return at.File is { } file ? $"{file}, {place}" : place;
+    }
 
     /// <summary>Whether the message already says which macro made the code that failed.</summary>
     internal bool InExpansion { get; init; }
@@ -97,6 +103,9 @@ public sealed partial class Evaluator
         DefineNamespaces();
         DefineNames();
         DefineGensym();
+        DefineArguments([]);
+        DefineFiles();
+        DefinePackages();
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;

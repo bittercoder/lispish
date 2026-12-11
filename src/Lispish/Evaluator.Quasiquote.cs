@@ -78,7 +78,10 @@ public sealed partial class Evaluator
                     items.Add(Fill(item, depth));
             }
 
-            return Build(items, At(list));
+            var built = Build(items, At(list));
+            if (depth != 1 || ResolvePath(built, list.Position) is var resolved && ReferenceEquals(resolved, built))
+                return built;
+            return List.Cons(resolved.First, resolved.Rest, At(list));
         }
 
         private void Splice(List splice, List<SExprBase> items)

@@ -1,0 +1,22 @@
+namespace Lispish;
+
+/// <summary>Runs a .lsp file, as the command line does.</summary>
+public static class Script
+{
+    /// <summary>Evaluates a file, with the arguments as <c>*args*</c>. Returns the exit code.</summary>
+    public static int Run(string path, IReadOnlyList<string> args, TextWriter errors, Evaluator? evaluator = null)
+    {
+        evaluator ??= new Evaluator();
+        evaluator.DefineArguments(args);
+        try
+        {
+            evaluator.EvalFile(Path.GetFullPath(path));
+            return 0;
+        }
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            errors.WriteLine($"Error: {e.Message}");
+            return 1;
+        }
+    }
+}
