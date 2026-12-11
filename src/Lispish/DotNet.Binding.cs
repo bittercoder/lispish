@@ -14,7 +14,22 @@ internal static partial class DotNet
 
     // A method that can take the arguments, with what to pass it.
     private sealed record Candidate(MethodBase Method, object?[] Arguments, Converted[] Given, Type[] Targets,
-        bool Expanded, int Omitted);
+        bool Expanded, int Omitted)
+    {
+        // The positions of the out and ref parameters, whose values the call gives back.
+        public int[] Outputs { get; } = Method.GetParameters()
+            .Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
+            .Select(p => p.Position)
+            .ToArray();
+    }
+
+    // An out parameter takes no argument. (A ref one does, and so does an in one.)
+    private static bool IsOutOnly(ParameterInfo parameter) =>
+        parameter.ParameterType.IsByRef && parameter.IsOut && !parameter.IsIn;
+
+    private static Type ValueType(ParameterInfo parameter) => parameter.ParameterType is { IsByRef: true } byRef
+        ? byRef.GetElementType()!
+        : parameter.ParameterType;
 
     // The integral types, closest first. Narrowing is allowed when the value fits.
     private static readonly (Type Type, BigInteger Min, BigInteger Max)[] Integrals =
@@ -118,7 +133,7 @@ internal static partial class DotNet
     {
         if (method.ContainsGenericParameters) return null;
         var parameters = method.GetParameters();
-        if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsPointer || p.ParameterType.IsByRefLike))
+        if (parameters.Any(p => ValueType(p) is { IsPointer: true } or { IsByRefLike: true }))
             return null;
 
         return Match(method, parameters, args, expanded: false)
@@ -131,15 +146,16 @@ internal static partial class DotNet
         MethodBase method, ParameterInfo[] parameters, IReadOnlyList<SExprBase> args, bool expanded)
     {
         var fixedCount = expanded ? parameters.Length - 1 : parameters.Length;
-        if (!expanded && args.Count > fixedCount) return null;
+        if (!expanded && args.Count > parameters.Count(p => !IsOutOnly(p))) return null;
 
         var arguments = new object?[parameters.Length];
         var given = new Converted[args.Count];
         var targets = new Type[args.Count];
-        var omitted = 0;
+        var (next, omitted) = (0, 0); // the argument to use next
         for (var i = 0; i < fixedCount; i++)
         {
-            if (i >= args.Count)
+            if (IsOutOnly(parameters[i])) continue; // .NET fills it in
+            if (next >= args.Count)
             {
                 if (!parameters[i].HasDefaultValue) return null;
                 arguments[i] = Type.Missing;
@@ -147,20 +163,21 @@ internal static partial class DotNet
                 continue;
             }
 
-            targets[i] = parameters[i].ParameterType;
-            if (!TryConvert(args[i], targets[i], out given[i])) return null;
-            arguments[i] = given[i].Value;
+            targets[next] = ValueType(parameters[i]);
+            if (!TryConvert(args[next], targets[next], out given[next])) return null;
+            arguments[i] = given[next].Value;
+            next++;
         }
 
         if (expanded)
         {
             var element = parameters[^1].ParameterType.GetElementType()!;
-            var rest = Array.CreateInstance(element, Math.Max(0, args.Count - fixedCount));
-            for (var i = fixedCount; i < args.Count; i++)
+            var rest = Array.CreateInstance(element, args.Count - next);
+            for (var i = next; i < args.Count; i++)
             {
                 targets[i] = element;
                 if (!TryConvert(args[i], element, out given[i])) return null;
-                rest.SetValue(given[i].Value, i - fixedCount);
+                rest.SetValue(given[i].Value, i - next);
             }
 
             arguments[^1] = rest;
@@ -186,6 +203,7 @@ internal static partial class DotNet
         if (!a.Targets.SequenceEqual(b.Targets)) return false;
         if (a.Expanded != b.Expanded) return !a.Expanded;
         if (a.Omitted != b.Omitted) return a.Omitted < b.Omitted;
+        if (a.Outputs.Length != b.Outputs.Length) return a.Outputs.Length < b.Outputs.Length;
         // A member that hides one of the same shape in a base type.
         return a.Method.DeclaringType != b.Method.DeclaringType
             && b.Method.DeclaringType!.IsAssignableFrom(a.Method.DeclaringType);
@@ -214,9 +232,16 @@ internal static partial class DotNet
         IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name)
     {
         var chosen = Choose(methods, args, name);
-        return Guard(name, () => ToLispish(chosen.Method is ConstructorInfo constructor
+        var result = Guard(name, () => chosen.Method is ConstructorInfo constructor
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
-            : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)));
+            : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
+        if (chosen.Outputs.Length == 0) return ToLispish(result);
+
+        // The return value, if there is one, then what was left in each out and ref parameter.
+        var outputs = chosen.Outputs.Select(i => ToLispish(chosen.Arguments[i]));
+        if (chosen.Method is not MethodInfo method || method.ReturnType != typeof(void))
+            outputs = outputs.Prepend(ToLispish(result));
+        return new List(outputs.ToArray());
     }
 
     private static readonly ConcurrentDictionary<string, BuiltinFunction> InstanceMembers = new(StringComparer.Ordinal);
