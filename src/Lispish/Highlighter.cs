@@ -76,7 +76,7 @@ public static class Highlighter
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
-                namesNext = macroNameNext || atHead && text.AsSpan(start, i - start) is "let" or "lambda";
+                namesNext = macroNameNext || atHead && text.AsSpan(start, i - start) is "let" or "using" or "lambda";
                 macroNameNext = atHead && text.AsSpan(start, i - start) is "defmacro";
                 atHead = false;
             }

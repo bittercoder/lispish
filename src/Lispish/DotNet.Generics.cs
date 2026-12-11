@@ -46,14 +46,17 @@ internal static partial class DotNet
         var pairs = new System.Collections.Generic.List<(Type Wanted, Type Given)>();
         for (var i = 0; i < args.Count; i++)
         {
-            if (Natural(args[i]) is not { } natural) continue; // nil says nothing about a type
+            // A cast says what the type is, even of nil. Otherwise nil says nothing about a type, and a function nothing until it has run.
+            var natural = Natural(args[i]);
+            var typed = (args[i] as TypedValue)?.Type;
+            if (IsFunction(args[i]) || typed is null && natural is null) continue;
             Type wanted;
             if (expands && i >= inputs.Length - 1 && !(args.Count == inputs.Length && natural is Array))
                 wanted = inputs[^1].ParameterType.GetElementType()!;
             else if (i < inputs.Length) wanted = ValueType(inputs[i]);
             else return null;
             // A string is read as a span of its characters.
-            var given = IsSpan(wanted) && natural is string ? typeof(char[]) : natural.GetType();
+            var given = IsSpan(wanted) && natural is string ? typeof(char[]) : typed ?? natural!.GetType();
             // A list stands for a collection wherever a collection is wanted, not just T.
             if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
             {
@@ -70,7 +73,23 @@ internal static partial class DotNet
         foreach (var (wanted, given) in pairs.OrderBy(p => p.Wanted.IsGenericMethodParameter))
             Unify(wanted, given, found);
 
+        // A type that only a function's delegate mentions, such as what Select gives, is taken to be object.
+        for (var i = 0; i < args.Count && i < inputs.Length; i++)
+        {
+            if (!IsFunction(args[i]) || Signature(ValueType(inputs[i])) is not { } signature) continue;
+            foreach (var type in signature.GetParameters().Select(p => p.ParameterType).Append(signature.ReturnType))
+                FillWithObject(type, found);
+        }
+
         return found.Any(t => t is null) ? null : (Type[])found!;
+    }
+
+    private static void FillWithObject(Type type, Type?[] found)
+    {
+        if (type.IsGenericMethodParameter) found[type.GenericParameterPosition] ??= typeof(object);
+        else if (type.ContainsGenericParameters)
+            foreach (var argument in type.IsGenericType ? type.GetGenericArguments() : [type.GetElementType()!])
+                FillWithObject(argument, found);
     }
 
     private static void Unify(Type wanted, Type given, Type?[] found)
@@ -93,6 +112,13 @@ internal static partial class DotNet
         if (wanted.IsArray)
         {
             if (given.IsArray) Unify(wanted.GetElementType()!, given.GetElementType()!, found);
+            return;
+        }
+
+        // A list, which is given as an array, can also make a collection such as List<T>.
+        if (given.IsArray && wanted.IsClass && wanted.GetGenericArguments() is [var item])
+        {
+            Unify(item, given.GetElementType()!, found);
             return;
         }
 

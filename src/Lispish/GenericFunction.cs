@@ -19,7 +19,8 @@ internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase 
 /// </summary>
 public sealed record GenericFunction : AtomBase
 {
-    private readonly List<Method> _methods = [];
+    // Replaced rather than changed, so that a thread choosing a method works from one set of them throughout.
+    private volatile Method[] _methods = [];
 
     internal GenericFunction(string name, int arity) => (Name, Arity) = (name, arity);
 
@@ -37,14 +38,25 @@ public sealed record GenericFunction : AtomBase
     /// <summary>Adds a method, replacing any that has the same specialisers.</summary>
     internal void Add(Method method)
     {
-        var existing = IndexOf(method.Specialisers);
-        if (existing < 0) _methods.Add(method);
-        else _methods[existing] = method;
+        lock (this)
+        {
+            var existing = IndexOf(_methods, method.Specialisers);
+            if (existing < 0) _methods = [.. _methods, method];
+            else
+            {
+                Method[] changed = [.. _methods];
+                changed[existing] = method;
+                _methods = changed;
+            }
+        }
     }
 
     /// <summary>Whether there is a built-in method with these specialisers, which therefore can't be replaced.</summary>
-    internal bool HasBuiltInMethod(IReadOnlyList<LispType?> specialisers) =>
-        IndexOf(specialisers) is >= 0 and var index && _methods[index].IsBuiltIn;
+    internal bool HasBuiltInMethod(IReadOnlyList<LispType?> specialisers)
+    {
+        var methods = _methods;
+        return IndexOf(methods, specialisers) is >= 0 and var index && methods[index].IsBuiltIn;
+    }
 
     /// <summary>Whether any method accepts a value of this type as its first argument.</summary>
     internal bool HasMethodFor(LispType? type)
@@ -54,8 +66,8 @@ public sealed record GenericFunction : AtomBase
         return false;
     }
 
-    private int IndexOf(IReadOnlyList<LispType?> specialisers) =>
-        _methods.FindIndex(m => m.Specialisers.SequenceEqual(specialisers));
+    private static int IndexOf(Method[] methods, IReadOnlyList<LispType?> specialisers) =>
+        Array.FindIndex(methods, m => m.Specialisers.SequenceEqual(specialisers));
 
     /// <summary>The most specific method that applies to the arguments.</summary>
     internal Method Dispatch(SExprBase[] args, SourcePosition at)

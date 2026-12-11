@@ -35,10 +35,10 @@ internal static partial class DotNet
 
         // Misses are not remembered, as an assembly loaded later may have the type.
         var metadataName = MetadataName(name);
-        if (!TryFindLoaded(metadataName, out type))
+        if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
         {
             LoadFramework();
-            if (!TryFindLoaded(metadataName, out type)) return false;
+            if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type)) return false;
         }
 
         Types[name] = type;
@@ -71,9 +71,27 @@ internal static partial class DotNet
     {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
+            // Types that programs define are found only by the names they were given.
+            if (assembly.IsDynamic && assembly.GetName().Name == DefinedAssemblyName) continue;
             if (assembly.GetType(name) is not { IsVisible: true } found) continue;
             type = found;
             return true;
+        }
+
+        type = null!;
+        return false;
+    }
+
+    // .NET calls a nested type Outer+Inner, but it is written Outer.Inner as in C#. The last dots are the ones that
+    // can stand for a +, so they are tried first.
+    private static bool TryFindNested(string name, out Type type)
+    {
+        var chars = name.ToCharArray();
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            if (chars[i] != '.') continue;
+            chars[i] = '+';
+            if (TryFindLoaded(new string(chars), out type)) return true;
         }
 
         type = null!;
@@ -132,7 +150,7 @@ internal static partial class DotNet
         }
         catch (EvalException e)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
 
         var members = type.GetMember(name, flags);
@@ -148,8 +166,11 @@ internal static partial class DotNet
         }
         catch (EvalException e)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
+
+        if (members.OfType<EventInfo>().Any())
+            throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
 
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
             return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
@@ -161,7 +182,10 @@ internal static partial class DotNet
     {
         var name = symbol.ToSyntax();
         MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
-        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
+        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments))
+        {
+            TakesTypes = true
+        };
         if (typeArguments is not null || !methods.Any(m => m.IsGenericMethodDefinition)) return function;
 
         return function with
@@ -169,7 +193,10 @@ internal static partial class DotNet
             Specialise = types =>
             {
                 var specialised = WithTypeArguments(name, types);
-                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types));
+                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types))
+                {
+                    TakesTypes = true
+                };
             }
         };
     }
@@ -190,13 +217,13 @@ internal static partial class DotNet
     /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
     public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-        .Where(m => m is FieldInfo { IsSpecialName: false }
+        .Where(m => m is FieldInfo { IsSpecialName: false } or EventInfo
             || m is PropertyInfo property && property.GetIndexParameters().Length == 0
             || m is MethodInfo { IsSpecialName: false }
                 && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);
 
-    private static SExprBase ToLispish(object? value) => value switch
+    internal static SExprBase ToLispish(object? value) => value switch
     {
         null => NilValue.Instance,
         SExprBase lisp => lisp, // one that was passed in as an object

@@ -6,8 +6,8 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 /// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
-public class EvalException(string message, SourcePosition position)
-    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message)
+public class EvalException(string message, SourcePosition position, Exception? cause = null)
+    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message, cause)
 {
     public SourcePosition Position { get; } = position;
 
@@ -16,6 +16,9 @@ public class EvalException(string message, SourcePosition position)
 
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
+
+    /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
+    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -29,6 +32,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 
     /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
     internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
+
+    /// <summary>Whether it is a .NET member, which a cast written as an argument tells the argument's type.</summary>
+    internal bool TakesTypes { get; init; }
 
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
@@ -50,14 +56,14 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
-    private int _depth;
+    [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
     private ProtocolValue _sequenceProtocol = null!;
 
     /// <summary>
@@ -99,7 +105,19 @@ public sealed partial class Evaluator
         _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)) { Binary = binary });
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
-    public SExprBase Eval(SExprBase expr) => Eval(expr, _global);
+    public SExprBase Eval(SExprBase expr)
+    {
+        var outer = Current;
+        Current = this;
+        try
+        {
+            return Eval(expr, _global);
+        }
+        finally
+        {
+            Current = outer;
+        }
+    }
 
     // An expression in tail position (an if branch, or the last expression of a function body) is evaluated by going
     // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.
@@ -153,6 +171,7 @@ public sealed partial class Evaluator
                                 "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
+                        case "defexception": return Result(EvalDefexception(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
                         case "defmethod": return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
@@ -169,7 +188,16 @@ public sealed partial class Evaluator
                         case "names": return Result(EvalNames(list, env));
                         case "new": return Result(EvalNew(list, env));
                         case "set!": return Result(EvalSet(list, env));
+                        case "add!": return Result(EvalEvent(list, env, add: true));
+                        case "remove!": return Result(EvalEvent(list, env, add: false));
+                        case "try": return Result(EvalTry(list, env));
+                        case "throw": return Result(EvalThrow(list, env));
+                        case "using": return Result(EvalUsing(list, env));
                         case "import": return Result(EvalImport(list, env));
+                        case "cast":
+                        case "as":
+                            var typed = EvalCast(list, env);
+                            return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);
@@ -219,7 +247,9 @@ public sealed partial class Evaluator
 
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
-                foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                var takesTypes = callee is BuiltinFunction { TakesTypes: true };
+                foreach (var argument in list.Rest)
+                    args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
                 // apply is replaced by the call it describes.
                 while ((object)callee == _apply)
                 {
@@ -229,7 +259,7 @@ public sealed partial class Evaluator
                     }
                     catch (EvalException error) when (!error.Position.IsKnown)
                     {
-                        throw new EvalException(error.Detail, list.Position);
+                        throw error.At(list.Position);
                     }
                 }
 
@@ -263,7 +293,10 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position) { InExpansion = true };
+            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
+            {
+                InExpansion = true
+            };
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
         {
@@ -293,15 +326,15 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, at); // builtins don't know where they were called from
+            throw e.At(at); // builtins don't know where they were called from
         }
-        catch (DivideByZeroException)
+        catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at);
+            throw new EvalException("Division by zero", at, e);
         }
-        catch (OverflowException)
+        catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", at);
+            throw new EvalException("Numeric overflow", at, e);
         }
     }
 
@@ -314,15 +347,15 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
-        catch (DivideByZeroException)
+        catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at);
+            throw new EvalException("Division by zero", at, e);
         }
-        catch (OverflowException)
+        catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", at);
+            throw new EvalException("Numeric overflow", at, e);
         }
     }
 
@@ -385,8 +418,8 @@ public sealed partial class Evaluator
         }
 
         var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
-        for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
-        if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
+        for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
+        if (closure.IsVariadic) scope.Bind(closure.Parameters[^1], new List(args[required..]));
         return scope;
     }
 
@@ -446,7 +479,7 @@ public sealed partial class Evaluator
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
-            scope.Define(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
+            scope.Bind(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
         }
 
         if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
@@ -527,7 +560,7 @@ public sealed partial class Evaluator
     {
         if (args.Count == 0) return new IntValue(identity);
         var acc = args[0];
-        RankOf(acc, name);
+        if (acc is not DotNetObject) RankOf(acc, name);
         for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
         return acc;
     }
@@ -553,7 +586,9 @@ public sealed partial class Evaluator
     private static SExprBase Subtract(SExprBase a, SExprBase b) => Arithmetic(a, b, "-", Op.Subtract);
     private static SExprBase Multiply(SExprBase a, SExprBase b) => Arithmetic(a, b, "*", Op.Multiply);
     private static SExprBase Divide(SExprBase a, SExprBase b) => Arithmetic(a, b, "/", Op.Divide);
-    private static SExprBase Negate(SExprBase a) => Subtract(new IntValue(0), a);
+    private static SExprBase Negate(SExprBase a) => a is not DotNetObject ? Subtract(new IntValue(0), a)
+        : DotNet.TryOperator("op_UnaryNegation", out var negated, a) ? negated
+        : throw new EvalException($"-: cannot use {a.ToSyntax()}", default);
 
     // Two ints are by far the commonest operands, so they skip the general path, which goes through BigInteger. Anything
     // that doesn't fit in a long, or isn't exact (an inexact division), is left to the general path.
@@ -591,6 +626,19 @@ public sealed partial class Evaluator
     private static SExprBase Arithmetic(SExprBase a, SExprBase b, string name, Op op)
     {
         if (TryIntArithmetic(a, b, op, out var fast)) return fast;
+        if (a is DotNetObject || b is DotNetObject)
+        {
+            var method = op switch
+            {
+                Op.Add => "op_Addition",
+                Op.Subtract => "op_Subtraction",
+                Op.Multiply => "op_Multiply",
+                _ => "op_Division"
+            };
+            return DotNet.TryOperator(method, out var result, a, b) ? result
+                : throw new EvalException($"{name}: cannot use {a.ToSyntax()} with {b.ToSyntax()}", default);
+        }
+
         var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
         if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
         switch (rank)
@@ -686,7 +734,7 @@ public sealed partial class Evaluator
     }
 
     // Rounds toward zero.
-    private static BigInteger Truncate(SExprBase x)
+    internal static BigInteger Truncate(SExprBase x)
     {
         switch (x)
         {

@@ -9,14 +9,14 @@ public sealed partial class Evaluator
             throw new EvalException("new expects (new Type argument...)", list.Position);
 
         var type = DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position);
-        var args = list.Rest.Rest.Select(a => Eval(a, env)).ToArray();
+        var args = list.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
         try
         {
             return DotNet.Construct(type, args);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position);
+            throw e.At(list.Position);
         }
     }
 
@@ -39,7 +39,7 @@ public sealed partial class Evaluator
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place
                     when DotNet.IsMemberName(head.Name):
                 {
-                    var args = place.Rest.Select(a => Eval(a, env)).ToArray();
+                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
                     if (args is [DotNetObject { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
                         throw new EvalException(
@@ -55,8 +55,39 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position);
+            throw e.At(list.Position);
         }
+    }
+
+    // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
+    private SExprBase EvalEvent(List list, Environment env, bool add)
+    {
+        var form = add ? "add!" : "remove!";
+        var usage = $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
+        if (list.Count != 3) throw new EvalException(usage, list.Position);
+
+        try
+        {
+            switch (list[1])
+            {
+                case Symbol { Package: not null } member:
+                    DotNet.ChangeStaticEvent(ExpandAliases(member, member.Home ?? env), Eval(list[2], env), add);
+                    break;
+                case List { IsEmpty: false, First: Symbol { Package: null } head } place
+                    when DotNet.IsMemberName(head.Name):
+                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
+                    DotNet.ChangeEvent(head.Name, args, Eval(list[2], env), add);
+                    break;
+                default:
+                    throw new EvalException(usage, list.Position);
+            }
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw e.At(list.Position);
+        }
+
+        return NilValue.Instance;
     }
 
     // Whether an expression reads or calls a .NET member.
