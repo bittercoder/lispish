@@ -24,7 +24,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, form.Position);
+            throw e.At(form.Position);
         }
 
         if (how == "cast")

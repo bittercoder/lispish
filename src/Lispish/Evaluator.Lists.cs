@@ -49,7 +49,7 @@ public sealed partial class Evaluator
             }
             catch (Exception e) when (e is not EvalException)
             {
-                throw new EvalException($"Reading a .NET collection failed: {e.Message}", default);
+                throw new EvalException($"Reading a .NET collection failed: {e.Message}", default, e);
             }
         });
         return Next();

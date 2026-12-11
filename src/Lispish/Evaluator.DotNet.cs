@@ -16,7 +16,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position);
+            throw e.At(list.Position);
         }
     }
 
@@ -55,7 +55,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position);
+            throw e.At(list.Position);
         }
     }
 
@@ -84,7 +84,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, list.Position);
+            throw e.At(list.Position);
         }
 
         return NilValue.Instance;

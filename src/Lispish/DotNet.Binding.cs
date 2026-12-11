@@ -442,6 +442,20 @@ internal static partial class DotNet
         return (EvalException?)e;
     }
 
+    /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
+    public static bool TryReadMember(object receiver, Type type, string name, out SExprBase value)
+    {
+        var member = InstanceMembersOf(type, name)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
+        value = member switch
+        {
+            FieldInfo field => Guard(name, () => ToLispish(field.GetValue(receiver))),
+            PropertyInfo property => Guard(name, () => ToLispish(property.GetValue(receiver))),
+            _ => null!
+        };
+        return member is not null;
+    }
+
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)
     {
@@ -456,12 +470,12 @@ internal static partial class DotNet
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
-            throw new EvalException($"{name} failed: {inner.Message}", default);
+            throw new EvalException($"{name} failed: {inner.Message}", default, inner);
         }
         // such as a ref struct result, or an index that is out of range
         catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
-            throw new EvalException($"{name} failed: {e.Message}", default);
+            throw new EvalException($"{name} failed: {e.Message}", default, e);
         }
     }
 }

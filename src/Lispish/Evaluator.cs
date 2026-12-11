@@ -6,13 +6,16 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 /// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
-public class EvalException(string message, SourcePosition position)
-    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message)
+public class EvalException(string message, SourcePosition position, Exception? cause = null)
+    : Exception(position.IsKnown ? $"{message} (line {position.Line}, column {position.Column})" : message, cause)
 {
     public SourcePosition Position { get; } = position;
 
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
+
+    /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
+    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException);
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -47,7 +50,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
@@ -159,6 +162,8 @@ public sealed partial class Evaluator
                         case "set!": return Result(EvalSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));
                         case "remove!": return Result(EvalEvent(list, env, add: false));
+                        case "try": return Result(EvalTry(list, env));
+                        case "throw": return Result(EvalThrow(list, env));
                         case "import": return Result(EvalImport(list, env));
                         case "cast":
                         case "as":
@@ -212,7 +217,7 @@ public sealed partial class Evaluator
                     }
                     catch (EvalException error) when (!error.Position.IsKnown)
                     {
-                        throw new EvalException(error.Detail, list.Position);
+                        throw error.At(list.Position);
                     }
                 }
 
@@ -264,15 +269,15 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, at); // builtins don't know where they were called from
+            throw e.At(at); // builtins don't know where they were called from
         }
-        catch (DivideByZeroException)
+        catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at);
+            throw new EvalException("Division by zero", at, e);
         }
-        catch (OverflowException)
+        catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", at);
+            throw new EvalException("Numeric overflow", at, e);
         }
     }
 
@@ -285,15 +290,15 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
-        catch (DivideByZeroException)
+        catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at);
+            throw new EvalException("Division by zero", at, e);
         }
-        catch (OverflowException)
+        catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", at);
+            throw new EvalException("Numeric overflow", at, e);
         }
     }
 

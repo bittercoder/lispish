@@ -148,7 +148,7 @@ internal static partial class DotNet
         }
         catch (EvalException e)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
 
         var members = type.GetMember(name, flags);
@@ -164,7 +164,7 @@ internal static partial class DotNet
         }
         catch (EvalException e)
         {
-            throw new EvalException(e.Detail, at);
+            throw e.At(at);
         }
 
         if (members.OfType<EventInfo>().Any())

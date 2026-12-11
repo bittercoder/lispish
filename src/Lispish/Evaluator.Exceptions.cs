@@ -1,0 +1,138 @@
+using System.Reflection;
+using System.Runtime.ExceptionServices;
+
+namespace Lispish;
+
+// (try body... (catch pattern name [:when test] body...)... (finally body...)) and (throw exception). A pattern is an
+// exception type, a type with the values some of its properties must have, as in (Type :Property value...), or
+// (or pattern...) of those.
+public sealed partial class Evaluator
+{
+    private sealed record Catch(SExprBase Pattern, Symbol Name, SExprBase? When, List Body);
+
+    private SExprBase EvalTry(List form, Environment env)
+    {
+        var (body, catches, final) = ReadTry(form, env);
+        try
+        {
+            return EvalBody(body, env);
+        }
+        catch (Exception error)
+        {
+            // What .NET threw, if that is what happened, and otherwise the error from Lispish itself.
+            var exception = error is EvalException { InnerException: { } cause } ? cause : error;
+            foreach (var clause in catches)
+            {
+                if (!Matches(clause.Pattern, exception, env)) continue;
+                var scope = new Environment(env);
+                scope.Define(clause.Name.Name, new DotNetObject(exception));
+                if (clause.When is null || IsTruthy(Eval(clause.When, scope))) return EvalBody(clause.Body, scope);
+            }
+
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
+        }
+        finally
+        {
+            EvalBody(final, env);
+        }
+    }
+
+    private SExprBase EvalBody(List body, Environment env)
+    {
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in body) result = Eval(expression, env);
+        return result;
+    }
+
+    // Splits a try into its body, its catch clauses and what its finally does, checking the clauses before any run.
+    private (List Body, IReadOnlyList<Catch> Catches, List Final) ReadTry(List form, Environment env)
+    {
+        var body = new System.Collections.Generic.List<SExprBase>();
+        var catches = new System.Collections.Generic.List<Catch>();
+        List? final = null;
+
+        foreach (var item in form.Rest)
+        {
+            var head = item is List { IsEmpty: false, First: Symbol { Package: null } symbol } ? symbol.Name : null;
+            if (final is not null || catches.Count > 0 && head is not ("catch" or "finally"))
+                throw new EvalException("Only catch and finally clauses can follow a catch", item.Position);
+
+            if (head == "finally") final = ((List)item).Rest;
+            else if (head == "catch") catches.Add(ReadCatch((List)item, env));
+            else body.Add(item);
+        }
+
+        return (new List(body.ToArray()), catches, final ?? List.Empty);
+    }
+
+    private Catch ReadCatch(List clause, Environment env)
+    {
+        if (clause.Count < 3 || clause[2] is not Symbol { Package: null } name)
+            throw new EvalException("catch expects (catch pattern name body...)", clause.Position);
+
+        CheckPattern(clause[1], env);
+        var body = clause.Rest.Rest.Rest;
+        if (body is { IsEmpty: false, First: KeywordValue { Name: "when" } } && !body.Rest.IsEmpty)
+            return new Catch(clause[1], name, body.Rest.First, body.Rest.Rest);
+        return new Catch(clause[1], name, null, body);
+    }
+
+    private void CheckPattern(SExprBase pattern, Environment env)
+    {
+        if (pattern is List { IsEmpty: false, First: Symbol { Package: null, Name: "or" } } either)
+        {
+            foreach (var inner in either.Rest) CheckPattern(inner, env);
+            return;
+        }
+
+        var (name, properties) = pattern is List { IsEmpty: false } list ? (list.First, list.Rest) : (pattern, List.Empty);
+        if (name is not Symbol { Package: null } symbol || properties.Count % 2 != 0)
+            throw new EvalException(
+                "catch expects a pattern: Type, (Type :Property value...) or (or pattern...)", pattern.Position);
+
+        var type = DotNet.FindType(ExpandAliases(symbol.Name, env), symbol.Position);
+        if (!typeof(Exception).IsAssignableFrom(type))
+            throw new EvalException($"{DotNet.NameOf(type)} is not a type of exception", symbol.Position);
+    }
+
+    private bool Matches(SExprBase pattern, Exception exception, Environment env)
+    {
+        if (pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } either)
+            return either.Rest.Any(inner => Matches(inner, exception, env));
+
+        var (name, properties) = pattern is List list ? (list.First, list.Rest) : (pattern, List.Empty);
+        var type = DotNet.FindType(ExpandAliases(((Symbol)name).Name, env), name.Position);
+        if (!type.IsInstanceOfType(exception)) return false;
+
+        for (; !properties.IsEmpty; properties = properties.Rest.Rest)
+        {
+            if (properties.First is not KeywordValue property)
+                throw new EvalException(
+                    $"catch: expected a property such as :Message, got {properties.First.ToSyntax()}",
+                    properties.First.Position);
+            if (!DotNet.TryReadMember(exception, type, property.Name, out var actual))
+                throw new EvalException(
+                    $"{DotNet.NameOf(type)} has no property or field named {property.Name}", property.Position);
+            if (!Sequences.AreEqual(actual, Eval(properties.Rest.First, env))) return false;
+        }
+
+        return true;
+    }
+
+    // (throw exception) throws a .NET exception, which keeps its identity for whatever catches it.
+    private SExprBase EvalThrow(List form, Environment env)
+    {
+        if (form.Count != 2) throw new EvalException("throw expects (throw exception)", form.Position);
+
+        var value = Eval(form[1], env);
+        throw value switch
+        {
+            // An error from Lispish that was caught goes on as it was.
+            DotNetObject { Value: EvalException error } => error.Position.IsKnown ? error : error.At(form.Position),
+            DotNetObject { Value: Exception exception } =>
+                new EvalException(exception.Message, form.Position, exception),
+            _ => new EvalException($"throw expects an exception, got {value.ToSyntax()}", form.Position)
+        };
+    }
+}
