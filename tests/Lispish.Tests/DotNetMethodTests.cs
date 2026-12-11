@@ -59,3 +59,46 @@ public static class MethodFixture
     public static int Either(int[]? x) => 2;
     public static void Fail() => throw new InvalidOperationException("it broke");
 }
+
+public class DotNetInstanceMemberTests
+{
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    private static void Fails(string message, string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal(message, error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+
+    [Theory]
+    [InlineData("(.ToUpper \"abc\")", "\"ABC\"")]
+    [InlineData("(.Substring \"abcdef\" 1 3)", "\"bcd\"")]
+    [InlineData("(.Length \"abc\")", "3")] // a property
+    [InlineData("(.CompareTo 5 3)", "1")]
+    [InlineData("(.Year (System.DateTime:Parse \"2026-12-11\"))", "2026")]
+    [InlineData("(.Chars \"abc\" 1)", "#\\b")] // an indexer
+    [InlineData("(.Length (.Split \"a,b\" #\\,))", "2")]
+    [InlineData("(map .Length '(\"a\" \"bb\"))", "(1 2)")] // a member is a function
+    [InlineData("(map .ToUpper '(\"a\" \"b\"))", "(\"A\" \"B\")")]
+    [InlineData(".Length", "#<builtin .Length>")]
+    [InlineData("(define (.twice x) (* 2 x)) (.twice 4)", "8")] // a definition comes first
+    public void Members(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("System.String has no public instance member named Nope", "(.Nope \"a\")")]
+    [InlineData("No .Substring method takes (\"x\")", "(.Substring \"abc\" \"x\")")]
+    [InlineData(".Length needs an object to be used on", "(.Length)")]
+    [InlineData("Cannot use .Length on nil", "(.Length nil)")]
+    [InlineData("Cannot use .Count on (1 2)", "(.Count '(1 2))")]
+    [InlineData("System.String.Length is not a method", "(.Length \"a\" 1)")]
+    [InlineData(".Substring failed: startIndex cannot be larger than length of string. (Parameter 'startIndex')",
+        "(.Substring \"a\" 5)")]
+    public void Errors(string message, string source) => Fails(message, source);
+}

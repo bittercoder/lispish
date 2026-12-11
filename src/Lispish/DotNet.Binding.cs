@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
@@ -216,6 +217,60 @@ internal static partial class DotNet
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
             : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)));
     }
+
+    private static readonly ConcurrentDictionary<string, BuiltinFunction> InstanceMembers = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a name is one such as <c>.Length</c>, which stands for a member of its first argument.</summary>
+    public static bool IsMemberName(string name) =>
+        name.Length > 1 && name[0] == '.' && (char.IsLetter(name[1]) || name[1] == '_');
+
+    /// <summary>The function that <c>.Member</c> stands for.</summary>
+    public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
+        dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args)));
+
+    // Reads a property or field of the first argument, or calls its method with the others.
+    private static SExprBase UseMember(string dotted, IReadOnlyList<SExprBase> args)
+    {
+        var receiver = Receiver(dotted, args);
+        var type = receiver.GetType();
+        var name = dotted[1..];
+        var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
+        var rest = args.Skip(1).ToArray();
+
+        foreach (var member in members)
+        {
+            if (member is FieldInfo field)
+                return rest.Length == 0
+                    ? Guard(dotted, () => ToLispish(field.GetValue(receiver)))
+                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
+            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
+                return rest.Length == 0
+                    ? Guard(dotted, () => ToLispish(property.GetValue(receiver)))
+                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
+        }
+
+        // Methods, and the getters of indexers, which take arguments as methods do.
+        var methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
+            .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
+            .ToArray<MethodBase>();
+        return methods.Length > 0
+            ? Invoke(methods, receiver, rest, dotted)
+            : throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+    }
+
+    // The .NET object that the first argument of .Member is.
+    private static object Receiver(string dotted, IReadOnlyList<SExprBase> args)
+    {
+        if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
+        var receiver = Natural(args[0]);
+        return receiver is null or SExprBase
+            ? throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default)
+            : receiver;
+    }
+
+    private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => type
+        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Where(p => p.Name == name && p.GetIndexParameters().Length > 0);
 
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)

@@ -39,7 +39,8 @@ public sealed record ClosureValue(
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
-/// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
+/// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
+/// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
@@ -106,8 +107,9 @@ public sealed partial class Evaluator
                     case Symbol { Package: not null } s:
                         return Result(DotNet.ReadStatic(s));
                     case Symbol s:
-                        return env.TryLookup(s, out var value)
-                            ? Result(value)
+                        if (env.TryLookup(s, out var value)) return Result(value);
+                        return DotNet.IsMemberName(s.Name)
+                            ? Result(DotNet.InstanceMember(s.Name))
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
