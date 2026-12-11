@@ -13,16 +13,6 @@ internal static class Core
         using var stream = typeof(Core).Assembly.GetManifestResourceStream("Lispish.core.lsp")
             ?? throw new InvalidOperationException("The embedded resource Lispish.core.lsp is missing");
         using var reader = new StreamReader(stream);
-        return [..Parser.ParseAll(reader.ReadToEnd()).Select(WithoutPositions)];
-    }
-
-    private static SExprBase WithoutPositions(SExprBase code)
-    {
-        if (code is AtomBase atom) return atom with { Position = default };
-        if (code is not List list) return code;
-
-        var result = List.Empty;
-        foreach (var item in list.Reverse()) result = List.Cons(WithoutPositions(item), result);
-        return result;
+        return [..Parser.ParseAll(reader.ReadToEnd()).Select(code => code.MapPositions(_ => default))];
     }
 }
