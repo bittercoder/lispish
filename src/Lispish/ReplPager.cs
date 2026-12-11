@@ -31,6 +31,8 @@ internal sealed class ReplPager(TextWriter output, bool color)
         Write("(", items, rest);
     }
 
+    public void ShowCode(SExprBase code) => WriteSource(PrettyPrinter.Print(code));
+
     public void ShowMore()
     {
         if (_rest is not { } sequence)

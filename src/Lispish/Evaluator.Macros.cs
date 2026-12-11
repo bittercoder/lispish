@@ -70,6 +70,85 @@ public sealed partial class Evaluator
         }
     }
 
+    // (macroexpand-1 expr) expands expr once if it is a call of a macro, (macroexpand expr) until it is not, and
+    // (macroexpand-all expr) also expands the calls inside it.
+    private SExprBase EvalMacroexpand(List form, Environment env, string name)
+    {
+        if (form.Count != 2) throw new EvalException($"{name} takes exactly one argument", form.Position);
+
+        var code = Eval(form[1], env);
+        return name switch
+        {
+            "macroexpand-1" => TryExpandOnce(code, env, out var once) ? once : code,
+            "macroexpand" => ExpandWhole(code, env),
+            _ => ExpandAll(code, env, 0)
+        };
+    }
+
+    private bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
+    {
+        if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
+            && !SpecialForms.Contains(head.Name)
+            && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
+        {
+            expansion = Expand(macro, call);
+            return true;
+        }
+
+        expansion = code;
+        return false;
+    }
+
+    private SExprBase ExpandWhole(SExprBase code, Environment env)
+    {
+        for (var count = 0; TryExpandOnce(code, env, out var expansion); code = expansion)
+            if (++count > MaxExpansions)
+                throw new EvalException("Macro expansion does not end", code.Position);
+        return code;
+    }
+
+    // Quoted data is left as it is, as are the names that a form binds.
+    private SExprBase ExpandAll(SExprBase code, Environment env, int depth)
+    {
+        if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new EvalException("Macro expansion does not end", code.Position);
+
+        code = ExpandWhole(code, env);
+        if (code is not List { IsEmpty: false } list) return code;
+
+        SExprBase Inner(SExprBase item) => ExpandAll(item, env, depth + 1);
+        var items = list.ToArray();
+        switch ((list.First as Symbol)?.Name)
+        {
+            case "quote": return code;
+            case "quasiquote":
+                return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, depth + 1)) : code;
+            case "let" when list.Count >= 2 && items[1] is List bindings:
+                items[1] = new List([..bindings.Select((item, i) => i % 2 == 0 ? item : Inner(item))]);
+                for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
+                break;
+            case "lambda" or "define" or "defmacro" or "defmethod" or "defgeneric" or "defrecord" or "defprotocol":
+                // What follows the head is a name or parameters, and for a method or macro, so is what comes next.
+                var from = (list.First as Symbol)!.Name is "defmethod" or "defmacro" ? 3 : 2;
+                for (var i = from; i < items.Length; i++) items[i] = Inner(items[i]);
+                break;
+            default:
+                for (var i = 0; i < items.Length; i++) items[i] = Inner(items[i]);
+                break;
+        }
+
+        return new List(items);
+    }
+
+    // Inside a template only what is unquoted is code.
+    private SExprBase ExpandUnquoted(SExprBase code, Environment env, int depth)
+    {
+        if (code is not List { IsEmpty: false } list) return code;
+        if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } head })
+            return new List(head, ExpandAll(list[1], env, depth + 1));
+        return new List([..list.Select(item => ExpandUnquoted(item, env, depth + 1))]);
+    }
+
     // The code to evaluate in place of a call of a macro.
     private SExprBase Expand(MacroValue macro, List call)
     {

@@ -148,6 +148,10 @@ public sealed partial class Evaluator
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
                         case "defmacro": return Result(EvalDefmacro(list, env));
+                        case "macroexpand-1":
+                        case "macroexpand":
+                        case "macroexpand-all":
+                            return Result(EvalMacroexpand(list, env, special.Name));
                         case "lambda": return Result(EvalLambda(list, env));
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));

@@ -78,7 +78,16 @@ public static class Repl
             pending = "";
             foreach (var expression in expressions)
             {
-                if (!Report(output, () => pager.Show(evaluator.Eval(expression)))) break;
+                // An expansion is code to be read, so it is laid out as code.
+                var isExpansion = expression is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
+                    && head.Name.StartsWith("macroexpand", StringComparison.Ordinal);
+                if (!Report(output, () =>
+                    {
+                        var value = evaluator.Eval(expression);
+                        if (isExpansion) pager.ShowCode(value);
+                        else pager.Show(value);
+                    }))
+                    break;
             }
         }
     }

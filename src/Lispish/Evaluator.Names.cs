@@ -5,7 +5,7 @@ public sealed partial class Evaluator
     /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
     public static IReadOnlyList<string> SpecialForms { get; } =
     [
-        "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
+        "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "macroexpand-1", "macroexpand", "macroexpand-all", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
         "namespaces", "types", "names", "lazy-seq", "new", "set!", "import", "if", "let", "cond", "and", "or", "do"
     ];
 
