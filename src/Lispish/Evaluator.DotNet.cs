@@ -59,6 +59,37 @@ public sealed partial class Evaluator
         }
     }
 
+    // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
+    private SExprBase EvalEvent(List list, Environment env, bool add)
+    {
+        var form = add ? "add!" : "remove!";
+        var usage = $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
+        if (list.Count != 3) throw new EvalException(usage, list.Position);
+
+        try
+        {
+            switch (list[1])
+            {
+                case Symbol { Package: not null } member:
+                    DotNet.ChangeStaticEvent(ExpandAliases(member, env), Eval(list[2], env), add);
+                    break;
+                case List { IsEmpty: false, First: Symbol { Package: null } head } place
+                    when DotNet.IsMemberName(head.Name):
+                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
+                    DotNet.ChangeEvent(head.Name, args, Eval(list[2], env), add);
+                    break;
+                default:
+                    throw new EvalException(usage, list.Position);
+            }
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw new EvalException(e.Detail, list.Position);
+        }
+
+        return NilValue.Instance;
+    }
+
     // Whether an expression reads or calls a .NET member.
     private static bool IsMemberUse(SExprBase expression) => expression is Symbol { Package: not null }
         or List { IsEmpty: false, First: Symbol { Package: not null } }

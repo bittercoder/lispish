@@ -23,7 +23,7 @@ public sealed partial class Evaluator
     internal static bool IsDescription(SExprBase value) =>
         value is RecordValue { Type.Printer: not null };
 
-    // (reflect type [:static|:instance|:all] [option...]) lists the type's public properties, fields and methods.
+    // (reflect type [:static|:instance|:all] [option...]) lists the type's public properties, fields, events and methods.
     private List EvalReflect(List list, Environment env)
     {
         const string usage = "reflect expects (reflect type option...)";
@@ -49,13 +49,14 @@ public sealed partial class Evaluator
         return new List(options.Apply(members, m => m.Values[0].ToSyntax()));
     }
 
-    // Null for members that are not listed: constructors, events, nested types, indexers, and the methods that
+    // Null for members that are not listed: constructors, nested types, indexers, and the methods that
     // implement properties and operators.
     private RecordValue? Describe(MemberInfo member) => member switch
     {
         FieldInfo { IsSpecialName: false } f => Member(f.Name, "field", f.IsStatic, [], f.FieldType),
         PropertyInfo p when p.GetIndexParameters().Length == 0 =>
             Member(p.Name, "property", p.GetAccessors()[0].IsStatic, [], p.PropertyType),
+        EventInfo e => Member(e.Name, "event", e.AddMethod!.IsStatic, [], e.EventHandlerType!),
         MethodInfo { IsSpecialName: false } m =>
             Member(m.Name, "method", m.IsStatic, m.GetParameters(), m.ReturnType),
         _ => null

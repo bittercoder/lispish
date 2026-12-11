@@ -47,7 +47,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
@@ -157,6 +157,8 @@ public sealed partial class Evaluator
                         case "names": return Result(EvalNames(list, env));
                         case "new": return Result(EvalNew(list, env));
                         case "set!": return Result(EvalSet(list, env));
+                        case "add!": return Result(EvalEvent(list, env, add: true));
+                        case "remove!": return Result(EvalEvent(list, env, add: false));
                         case "import": return Result(EvalImport(list, env));
                         case "cast":
                         case "as":

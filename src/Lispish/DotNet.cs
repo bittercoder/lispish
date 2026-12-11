@@ -167,6 +167,9 @@ internal static partial class DotNet
             throw new EvalException(e.Detail, at);
         }
 
+        if (members.OfType<EventInfo>().Any())
+            throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
+
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
             return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
 
@@ -212,7 +215,7 @@ internal static partial class DotNet
     /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
     public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-        .Where(m => m is FieldInfo { IsSpecialName: false }
+        .Where(m => m is FieldInfo { IsSpecialName: false } or EventInfo
             || m is PropertyInfo property && property.GetIndexParameters().Length == 0
             || m is MethodInfo { IsSpecialName: false }
                 && (m.DeclaringType != typeof(object) || type == typeof(object)))

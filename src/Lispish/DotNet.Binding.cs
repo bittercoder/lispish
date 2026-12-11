@@ -314,6 +314,9 @@ internal static partial class DotNet
                     : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
         }
 
+        if (members.OfType<EventInfo>().Any())
+            throw new EvalException($"{name} is an event; use add! or remove!", default);
+
         // Methods, and the getters of indexers, which take arguments as methods do.
         var methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
