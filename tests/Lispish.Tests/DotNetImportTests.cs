@@ -24,6 +24,8 @@ public class DotNetImportTests
 
     [Theory]
     [InlineData("(import System.DayOfWeek :as Day)", "Day")]
+    [InlineData("(import System.Linq)", "System.Linq")]
+    [InlineData("(import System.Collections) 1", "1")]
     [InlineData(Day + "Day:Friday", "#<System.DayOfWeek>")]
     [InlineData(Day + "(System.Enum:TryParse<Day> \"Friday\")", "(true #<System.DayOfWeek>)")]
     [InlineData("(import System.Text.StringBuilder :as Builder) (.ToString (new Builder \"a\"))", "\"a\"")]
@@ -43,8 +45,9 @@ public class DotNetImportTests
     }
 
     [Theory]
-    [InlineData("import expects (import Type :as Name)", "(import System.Math)")]
-    [InlineData("import expects (import Type :as Name)", "(import System.Math :as a.b)")]
+    [InlineData("import expects (import Type :as Name) or (import Namespace)", "(import System.Math)")]
+    [InlineData("Unknown .NET namespace: No.Such", "(import No.Such)")]
+    [InlineData("import expects (import Type :as Name) or (import Namespace)", "(import System.Math :as a.b)")]
     [InlineData("Unknown .NET type: No.Such", "(import No.Such :as N)")]
     [InlineData("Unknown .NET type: M", "(define (f) (import System.Math :as M) 1) (f) M:PI")]
     public void Errors(string message, string source) => Fails(message, source);
