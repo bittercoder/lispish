@@ -18,7 +18,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     public string Detail { get; } = message;
 
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException);
+    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -287,7 +287,10 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position) { InExpansion = true };
+            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
+            {
+                InExpansion = true
+            };
         }
         finally
         {

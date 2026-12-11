@@ -71,7 +71,7 @@ public sealed partial class Evaluator
             switch (list[1])
             {
                 case Symbol { Package: not null } member:
-                    DotNet.ChangeStaticEvent(ExpandAliases(member, env), Eval(list[2], env), add);
+                    DotNet.ChangeStaticEvent(ExpandAliases(member, member.Home ?? env), Eval(list[2], env), add);
                     break;
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place
                     when DotNet.IsMemberName(head.Name):

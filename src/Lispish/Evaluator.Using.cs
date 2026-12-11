@@ -19,6 +19,7 @@ public sealed partial class Evaluator
         if (bindings.First is not Symbol { Package: null } name)
             throw new EvalException(
                 $"using: expected a name to bind, got {bindings.First.ToSyntax()}", bindings.First.Position);
+        RequireBindable(name);
         if (bindings.Rest.IsEmpty) throw new EvalException($"using: {name.Name} has no value", name.Position);
 
         var scope = new Environment(env);

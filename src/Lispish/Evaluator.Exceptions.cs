@@ -71,18 +71,19 @@ public sealed partial class Evaluator
         if (clause.Count < 3 || clause[2] is not Symbol { Package: null } name)
             throw new EvalException("catch expects (catch pattern name body...)", clause.Position);
 
-        CheckPattern(clause[1], env);
+        RequireBindable(name);
+        CheckExceptionPattern(clause[1], env);
         var body = clause.Rest.Rest.Rest;
         if (body is { IsEmpty: false, First: KeywordValue { Name: "when" } } && !body.Rest.IsEmpty)
             return new Catch(clause[1], name, body.Rest.First, body.Rest.Rest);
         return new Catch(clause[1], name, null, body);
     }
 
-    private void CheckPattern(SExprBase pattern, Environment env)
+    private void CheckExceptionPattern(SExprBase pattern, Environment env)
     {
         if (pattern is List { IsEmpty: false, First: Symbol { Package: null, Name: "or" } } either)
         {
-            foreach (var inner in either.Rest) CheckPattern(inner, env);
+            foreach (var inner in either.Rest) CheckExceptionPattern(inner, env);
             return;
         }
 
@@ -91,7 +92,7 @@ public sealed partial class Evaluator
             throw new EvalException(
                 "catch expects a pattern: Type, (Type :Property value...) or (or pattern...)", pattern.Position);
 
-        var type = DotNet.FindType(ExpandAliases(symbol.Name, env), symbol.Position);
+        var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
         if (!typeof(Exception).IsAssignableFrom(type))
             throw new EvalException($"{DotNet.NameOf(type)} is not a type of exception", symbol.Position);
     }
@@ -102,7 +103,8 @@ public sealed partial class Evaluator
             return either.Rest.Any(inner => Matches(inner, exception, env));
 
         var (name, properties) = pattern is List list ? (list.First, list.Rest) : (pattern, List.Empty);
-        var type = DotNet.FindType(ExpandAliases(((Symbol)name).Name, env), name.Position);
+        var symbol = (Symbol)name;
+        var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), name.Position);
         if (!type.IsInstanceOfType(exception)) return false;
 
         for (; !properties.IsEmpty; properties = properties.Rest.Rest)

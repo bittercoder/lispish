@@ -6,8 +6,12 @@ public sealed partial class Evaluator
         expression is List { IsEmpty: false, First: Symbol { Package: null, Name: "cast" or "as" } };
 
     // An argument of a .NET member. A cast written there also says which type the member is given.
-    private SExprBase EvalArgument(SExprBase argument, Environment env) =>
-        IsCast(argument) ? EvalCast((List)argument, env) : Eval(argument, env);
+    private SExprBase EvalArgument(SExprBase argument, Environment env)
+    {
+        // The cast may be what a macro writes.
+        var code = TryExpandOnce(argument, env, out _) ? ExpandWhole(argument, env) : argument;
+        return IsCast(code) ? EvalCast((List)code, env) : Eval(argument, env);
+    }
 
     // (cast Type value) converts the value, and fails if it can't be. (as Type value) gives nil instead.
     private TypedValue EvalCast(List form, Environment env)
@@ -16,7 +20,7 @@ public sealed partial class Evaluator
         if (form.Count != 3 || form[1] is not Symbol { Package: null } name)
             throw new EvalException($"{how} expects ({how} Type value)", form.Position);
 
-        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
+        var type = DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position);
         var value = Eval(form[2], env);
         try
         {
