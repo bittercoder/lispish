@@ -1,0 +1,130 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class LineEditorCompletionTests
+{
+    private static ConsoleKeyInfo Key(char c) => new(c, default, false, false, false);
+    private static ConsoleKeyInfo Key(ConsoleKey key) => new('\0', key, false, false, false);
+    private static ConsoleKeyInfo Tab => new('\t', ConsoleKey.Tab, false, false, false);
+    private static ConsoleKeyInfo Esc => new('\u001b', ConsoleKey.Escape, false, false, false);
+    private static ConsoleKeyInfo Up => Key(ConsoleKey.UpArrow);
+    private static ConsoleKeyInfo Down => Key(ConsoleKey.DownArrow);
+    private static ConsoleKeyInfo Enter => new('\r', ConsoleKey.Enter, false, false, false);
+
+    private static ConsoleKeyInfo[] Typed(string text) => [.. text.Select(Key)];
+
+    // Completes the word before the cursor from a fixed list.
+    private static Completions Complete(string text, int cursor, params string[] words)
+    {
+        var start = text.LastIndexOf(' ', Math.Max(cursor - 1, 0), cursor) + 1;
+        var typed = text[start..cursor];
+        string[] items = [.. words.Where(w => typed.Length > 0 && w != typed && w.StartsWith(typed))];
+        return items.Length == 0 ? Completions.None : new(start, items);
+    }
+
+    private static (List<string?> Lines, List<string> Frames) Read(string[] words, int width, params ConsoleKeyInfo[][] keys)
+    {
+        var queue = new Queue<ConsoleKeyInfo>(keys.SelectMany(k => k));
+        var output = new StringWriter();
+        var frames = new List<string>(); // what had been written when each key was asked for, since the last one
+        var written = 0;
+        var editor = new LineEditor(() =>
+        {
+            frames.Add(output.ToString()[written..]);
+            written = output.ToString().Length;
+            return queue.Dequeue();
+        }, output, () => width, color: false, (text, cursor) => Complete(text, cursor, words));
+        var lines = new List<string?>();
+        while (queue.Count > 0) lines.Add(editor.ReadLine("> "));
+        frames.Add(output.ToString()[written..]);
+        return (lines, frames);
+    }
+
+    private static readonly string[] Words = ["apple", "apricot", "banana"];
+
+    private static string? Line(params ConsoleKeyInfo[][] keys) => Read(Words, 80, keys).Lines.Single();
+
+    [Fact]
+    public void TabTakesTheFirstSuggestion() => Assert.Equal("apple", Line(Typed("ap"), [Tab, Enter]));
+
+    [Fact]
+    public void UpAndDownChooseASuggestionAndWrapAround()
+    {
+        Assert.Equal("apricot", Line(Typed("ap"), [Down, Tab, Enter]));
+        Assert.Equal("apricot", Line(Typed("ap"), [Up, Tab, Enter]));
+        Assert.Equal("apple", Line(Typed("ap"), [Down, Down, Tab, Enter]));
+    }
+
+    [Fact]
+    public void TypingFiltersTheSuggestions() => Assert.Equal("apricot", Line(Typed("apr"), [Tab, Enter]));
+
+    [Fact]
+    public void BackspaceWidensThemAgain() => Assert.Equal(
+        "apple", Line(Typed("apr"), [Key(ConsoleKey.Backspace), Tab, Enter]));
+
+    [Fact]
+    public void EnterSubmitsWhatWasTyped() => Assert.Equal("ap", Line(Typed("ap"), [Enter]));
+
+    [Fact]
+    public void EscapeClosesTheMenuSoUpRecallsAnEarlierLine() => Assert.Equal(
+        ["banana", "banana"], Read(Words, 80, Typed("banana"), [Enter], Typed("ap"), [Esc, Up, Enter]).Lines);
+
+    [Fact]
+    public void TabReopensAClosedMenu() => Assert.Equal("apricot", Line(Typed("ap"), [Esc, Tab, Down, Tab, Enter]));
+
+    [Fact]
+    public void TabCompletesAtOnceWhenThereIsOneSuggestion() => Assert.Equal(
+        "banana", Line(Typed("b"), [Esc, Tab, Enter]));
+
+    [Fact]
+    public void TabInsertsASpaceWhenThereIsNothingToSuggest() => Assert.Equal("x ", Line(Typed("x"), [Tab, Enter]));
+
+    [Fact]
+    public void TextAfterTheCursorIsKept() => Assert.Equal("apple!", Line(
+        Typed("a!"), [Key(ConsoleKey.LeftArrow), Key('p'), Tab, Enter]));
+
+    [Fact]
+    public void TheCompleterSeesTheLinesBeingContinued()
+    {
+        var queue = new Queue<ConsoleKeyInfo>([Key('b'), Tab, Enter]);
+        var seen = "";
+        var editor = new LineEditor(queue.Dequeue, new StringWriter(), () => 80, color: false, (text, cursor) =>
+        {
+            seen = text[..cursor];
+            return Complete(text.Replace('\n', ' '), cursor, Words);
+        });
+
+        Assert.Equal("banana", editor.ReadLine("> ", "(list"));
+        Assert.StartsWith("(list\n", seen);
+    }
+
+    [Fact]
+    public void RecallingALineDoesNotOpenTheMenu() => Assert.Equal(
+        ["ap", "bx", "ap"],
+        Read(Words, 80, Typed("ap"), [Enter], Typed("bx"), [Enter], [Up, Up, Enter]).Lines);
+
+    [Fact]
+    public void TheMenuIsShownBelowTheLineWithTheCursorLeftOnTheLine()
+    {
+        var shown = Read(Words, 80, Typed("ap"), [Enter]).Frames[2];
+        Assert.Contains("> ap\r\n> apple\r\n  apricot", shown);
+        Assert.EndsWith("\u001b[2A\r\u001b[4C", shown);
+    }
+
+    [Fact]
+    public void TheMenuIsClearedWhenTheLineIsSubmitted() =>
+        Assert.DoesNotContain("apple", Read(Words, 80, Typed("ap"), [Enter]).Frames[3]);
+
+    [Fact]
+    public void ALongMenuScrollsAndSuggestionsAreCutToFit()
+    {
+        string[] words = [.. Enumerable.Range(0, 20).Select(i => $"item{i:00}-with-a-long-name")];
+        var frames = Read(words, 12, Typed("i"), [Up, Enter]).Frames;
+        Assert.Equal(8, frames[1].Split("\r\n").Length - 1);
+        Assert.Contains("  item01-wi", frames[1]);
+        Assert.DoesNotContain("item00-with", frames[1]);
+        Assert.Contains("> item19-wi", frames[2]);
+        Assert.DoesNotContain("item11", frames[2]);
+    }
+}

@@ -5,10 +5,17 @@ namespace Lispish;
 /// <summary>
 /// Reads a line a key at a time, colouring it as it is typed. It works on any source of keys, so it can be driven
 /// from tests. The arrows, Home, End, Backspace and Delete edit the line, Up and Down recall earlier lines, Ctrl+A,
-/// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input.
+/// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input. Given a
+/// completer, suggestions are listed below the line as it is typed: Up and Down choose one, Tab takes it and Esc closes
+/// the list. Tab also opens it.
 /// </summary>
-public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true)
+public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
+    Func<string, int, Completions>? complete = null)
 {
+    private const int MenuRows = 8;
+
+    private Completions _menu = Completions.None;
+    private int _selected;
     private readonly System.Collections.Generic.List<string> _history = [];
     private readonly StringBuilder _line = new();
     private int _cursor;
@@ -21,6 +28,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         _line.Clear();
         _cursor = _cursorRow = 0;
+        Close();
         var recalled = _history.Count; // which line of the history is shown; the count means the new one
         var draft = "";
         Draw(prompt, before);
@@ -31,6 +39,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var control = key.Modifiers.HasFlag(ConsoleModifiers.Control);
             if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')
             {
+                Close();
                 _cursor = _line.Length;
                 Draw(prompt, before);
                 output.WriteLine();
@@ -41,34 +50,91 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
             if (control && key.Key == ConsoleKey.D && _line.Length == 0) return null;
 
-            if (key.Key == ConsoleKey.LeftArrow) _cursor -= WidthBefore(_cursor);
-            else if (key.Key == ConsoleKey.RightArrow) _cursor += WidthAt(_cursor);
-            else if (key.Key == ConsoleKey.Home || control && key.Key == ConsoleKey.A) _cursor = 0;
-            else if (key.Key == ConsoleKey.End || control && key.Key == ConsoleKey.E) _cursor = _line.Length;
-            else if (control && key.Key == ConsoleKey.U) Replace("");
-            else if (key.Key == ConsoleKey.Delete) _line.Remove(_cursor, WidthAt(_cursor));
+            var open = _menu.Items.Count > 0;
+            var edited = false;
+            if (open && key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
+            {
+                var step = key.Key == ConsoleKey.UpArrow ? -1 : 1;
+                _selected = (_selected + step + _menu.Items.Count) % _menu.Items.Count;
+            }
+            else if (key.Key == ConsoleKey.Escape) Close();
+            else if (key.KeyChar == '\t')
+            {
+                if (open) Accept();
+                else
+                {
+                    Suggest(before);
+                    if (_menu.Items.Count == 1) Accept();
+                    else if (_menu.Items.Count == 0)
+                    {
+                        Insert(' ');
+                        edited = true;
+                    }
+                }
+            }
+            else if (key.Key == ConsoleKey.Delete)
+            {
+                _line.Remove(_cursor, WidthAt(_cursor));
+                edited = true;
+            }
             else if (key.Key == ConsoleKey.Backspace)
             {
                 var size = WidthBefore(_cursor);
                 _line.Remove(_cursor -= size, size);
+                edited = true;
             }
-            else if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
+            else if (!char.IsControl(key.KeyChar))
             {
-                var next = recalled + (key.Key == ConsoleKey.UpArrow ? -1 : 1);
-                if (next < 0 || next > _history.Count) continue;
-                if (recalled == _history.Count) draft = _line.ToString();
-                recalled = next;
-                Replace(recalled == _history.Count ? draft : _history[recalled]);
+                Insert(key.KeyChar);
+                edited = true;
             }
-            else if (key.KeyChar == '\t') Insert(' ');
-            else if (!char.IsControl(key.KeyChar)) Insert(key.KeyChar);
-            else continue;
+            else
+            {
+                if (key.Key == ConsoleKey.LeftArrow) _cursor -= WidthBefore(_cursor);
+                else if (key.Key == ConsoleKey.RightArrow) _cursor += WidthAt(_cursor);
+                else if (key.Key == ConsoleKey.Home || control && key.Key == ConsoleKey.A) _cursor = 0;
+                else if (key.Key == ConsoleKey.End || control && key.Key == ConsoleKey.E) _cursor = _line.Length;
+                else if (control && key.Key == ConsoleKey.U) Replace("");
+                else if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
+                {
+                    var next = recalled + (key.Key == ConsoleKey.UpArrow ? -1 : 1);
+                    if (next < 0 || next > _history.Count) continue;
+                    if (recalled == _history.Count) draft = _line.ToString();
+                    recalled = next;
+                    Replace(recalled == _history.Count ? draft : _history[recalled]);
+                }
+                else continue;
 
+                Close();
+            }
+
+            if (edited) Suggest(before);
             Draw(prompt, before);
         }
     }
 
     private void Insert(char c) => _line.Insert(_cursor++, c);
+
+    private void Close() => (_menu, _selected) = (Completions.None, 0);
+
+    // Asks what could be typed at the cursor, seeing the lines this one continues too.
+    private void Suggest(string before)
+    {
+        Close();
+        if (complete is null) return;
+
+        var earlier = before.Length == 0 ? "" : before + "\n";
+        var found = complete(earlier + _line, earlier.Length + _cursor);
+        if (found.Items.Count > 0) _menu = found with { Start = found.Start - earlier.Length };
+    }
+
+    private void Accept()
+    {
+        var item = _menu.Items[_selected];
+        _line.Remove(_menu.Start, _cursor - _menu.Start).Insert(_menu.Start, item);
+        _cursor = _menu.Start + item.Length;
+        Close();
+    }
 
     private void Replace(string text)
     {
@@ -98,13 +164,31 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         var end = prompt.Length + line.Length;
         // A terminal does not move to the next row until something is written there.
         if (end % columns == 0) output.Write("\r\n");
+        var lastRow = end / columns + DrawMenu(columns, onNewRow: end % columns == 0);
 
         var cursor = prompt.Length + _cursor;
         _cursorRow = cursor / columns;
-        var up = end / columns - _cursorRow;
+        var up = lastRow - _cursorRow;
         if (up > 0) output.Write($"\u001b[{up}A");
         output.Write('\r');
         if (cursor % columns > 0) output.Write($"\u001b[{cursor % columns}C");
         output.Flush();
+    }
+
+    // Writes the suggestions around the chosen one, and gives the number of rows the cursor moved down in doing so.
+    private int DrawMenu(int columns, bool onNewRow)
+    {
+        var first = Math.Max(0, _selected - MenuRows + 1);
+        var count = Math.Min(MenuRows, _menu.Items.Count - first);
+        for (var i = first; i < first + count; i++)
+        {
+            if (i > first || !onNewRow) output.Write("\r\n");
+            var row = (i == _selected ? "> " : "  ") + _menu.Items[i];
+            // A row that filled the width could leave the cursor on the next one.
+            if (row.Length >= columns) row = row[..(columns - 1)];
+            output.Write(color && i == _selected ? $"\u001b[7m{row}\u001b[0m" : row);
+        }
+
+        return count > 0 && onNewRow ? count - 1 : count;
     }
 }

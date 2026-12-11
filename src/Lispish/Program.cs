@@ -16,6 +16,10 @@ static void Run()
     }
 
     var color = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
-    var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color);
-    Repl.Run(Console.In, Console.Out, readLine: editor.ReadLine, color: color);
+    var evaluator = new Evaluator();
+    var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color,
+        new Completer(evaluator).Complete);
+    // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
+    _ = Task.Run(() => DotNet.Children(""));
+    Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);
 }
