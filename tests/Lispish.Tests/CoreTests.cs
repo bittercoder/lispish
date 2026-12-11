@@ -2,8 +2,8 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>The macros every program starts with, which are written in Lispish.</summary>
-public class PreludeTests
+/// <summary>The definitions every program starts with, which are written in Lispish in core.lsp.</summary>
+public class CoreTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
     {
@@ -31,12 +31,16 @@ public class PreludeTests
     [InlineData("(dotimes (i 3) i)", "nil")]
     [InlineData("(list? '(1))", "true")]
     [InlineData("(list? 1)", "false")]
-    // a name used by the program does not upset a prelude macro
+    // a name used by the program does not upset a core macro
     [InlineData("(let (limit 2 loop 3 list 4) (dotimes (i limit) (+ i loop list)))", "nil")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
     public void DotimesLoopsWithoutNesting() => Assert.Equal("nil", Eval("(dotimes (i 100000) i)", maxDepth: 2));
+
+    [Fact]
+    public void CoreIsEmbeddedInTheAssembly() =>
+        Assert.Contains("Lispish.core.lsp", typeof(Evaluator).Assembly.GetManifestResourceNames());
 
     [Fact]
     public void TheyAreListedAsMacros() => Assert.Contains("#<macro unless>", Eval("(names :macro)"));
