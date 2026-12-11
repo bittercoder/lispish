@@ -41,7 +41,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -147,6 +147,9 @@ public sealed partial class Evaluator
                             var (deciding, decided) = EvalAndOr(list, env, stopWhen: special.Name == "or");
                             if (decided) return Result(deciding);
                             expr = deciding;
+                            continue;
+                        case "do":
+                            expr = EvalAllButLast(list.Rest, env);
                             continue;
                         case "let":
                             (expr, env) = EnterLet(list, env);
@@ -372,10 +375,16 @@ public sealed partial class Evaluator
         }
 
         if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
-        var body = form.Rest.Rest;
-        if (body.IsEmpty) return (NilValue.Instance, scope);
-        for (; !body.Rest.IsEmpty; body = body.Rest) Eval(body.First, scope);
-        return (body.First, scope);
+        return (EvalAllButLast(form.Rest.Rest, scope), scope);
+    }
+
+    // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body
+    // gives nil.
+    private SExprBase EvalAllButLast(List body, Environment env)
+    {
+        if (body.IsEmpty) return NilValue.Instance;
+        for (; !body.Rest.IsEmpty; body = body.Rest) Eval(body.First, env);
+        return body.First;
     }
 
     // A function bound to a name is shown by that name.
