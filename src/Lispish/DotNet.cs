@@ -200,10 +200,9 @@ internal static class DotNet
     // it is kept, until an assembly loaded later might have added to it.
     private static volatile Lazy<Dictionary<string, string[]>> _children = new(IndexChildren);
 
-    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) =>
-    {
-        if (_children.IsValueCreated) _children = new(IndexChildren);
-    };
+    // Replaced even if it is still being built, as that may have passed the new assembly by. Nothing is computed
+    // until the replacement is read.
+    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) => _children = new(IndexChildren);
 
     /// <summary>
     /// The names of the namespaces and types directly inside a namespace, or of the top level namespaces for "".
