@@ -237,7 +237,6 @@ public sealed partial class Evaluator
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;
-                expanded = null;
                 env = Bind(closure, args, list.Position);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
@@ -246,6 +245,9 @@ public sealed partial class Evaluator
                     EnterCall(list.Position);
                     inFunction = true;
                 }
+
+                // Only now, as a call that fails to be made is part of the expansion it is written in.
+                expanded = null;
 
                 for (var i = 0; i < closure.Body.Length - 1; i++) Eval(closure.Body[i], env);
                 expr = closure.Body[^1];

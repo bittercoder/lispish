@@ -213,7 +213,7 @@ public sealed partial class Evaluator
         {
             SExprBase result = NilValue.Instance;
             foreach (var expression in macro.Body) result = Eval(expression, scope);
-            code = ToCode(result);
+            code = ToCode(result, macro, call.Position);
         }
         finally
         {
@@ -251,15 +251,18 @@ public sealed partial class Evaluator
     }
 
     // A macro may build its code from lazy sequences, which are made into the lists that code is made of.
-    private static SExprBase ToCode(SExprBase value)
+    private static SExprBase ToCode(SExprBase value, MacroValue macro, SourcePosition at)
     {
         if (value is not (List or LazySeq or ConsSequence)) return value;
+
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new EvalException($"The code made by the macro {macro.Name} is nested too deeply", at);
 
         var items = new List<SExprBase>();
         var changed = value is not List;
         for (var rest = (ISequence)value; rest.TryUncons(out var first, out var next); rest = next)
         {
-            var item = ToCode(first);
+            var item = ToCode(first, macro, at);
             changed |= !ReferenceEquals(item, first);
             items.Add(item);
         }

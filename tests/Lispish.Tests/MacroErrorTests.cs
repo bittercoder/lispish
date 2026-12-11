@@ -34,6 +34,25 @@ public class MacroErrorTests
         Assert.Equal(2, error.Position.Line);
     }
 
+    [Theory]
+    [InlineData("(define (f x) x) (defmacro m () `(f)) (m)", "The function f takes 1 argument(s)")]
+    [InlineData("(define (f x) x) (define (g) (m)) (defmacro m () `(f 1 2)) (+ 1 (g))", "The function f takes 1 argument(s)")]
+    public void ACallThatFailsInAnExpansionSaysSo(string source, string start)
+    {
+        var detail = Fail(source).Detail;
+        Assert.StartsWith(start, detail);
+        Assert.EndsWith("(in expansion of m)", detail);
+    }
+
+    [Fact]
+    public void CodeNestedTooDeeplyIsAnError() => Assert.Equal(
+        "The code made by the macro m is nested too deeply",
+        Fail("""
+            (define (nest n acc) (if (= n 0) acc (nest (- n 1) (list 'list acc))))
+            (defmacro m () (nest 1000000 1))
+            (m)
+            """).Detail);
+
     [Fact]
     public void AnErrorInAnArgumentKeepsItsOwnPlace()
     {
