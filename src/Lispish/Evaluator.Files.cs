@@ -34,6 +34,16 @@ public sealed partial class Evaluator
         });
     }
 
+    // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.
+    private void DefinePackages() =>
+        _global.Define("package", new BuiltinFunction("package", (args, at) =>
+        {
+            if (args is not [StringValue { Value.Length: > 0 } id, StringValue { Value.Length: > 0 } version])
+                throw new EvalException("package expects (package \"id\" \"version\")", at);
+            Packages.Add(id.Value, version.Value, FolderOf(at));
+            return NilValue.Instance;
+        }));
+
     // A function of a path, which is relative to the folder of the file it is written in.
     private void DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body) =>
         _global.Define(name, new BuiltinFunction(name, (args, at) => args is [StringValue path]
