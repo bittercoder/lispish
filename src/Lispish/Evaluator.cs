@@ -85,6 +85,7 @@ public sealed partial class Evaluator
         DefineNamespaces();
         DefineNames();
         DefineGensym();
+        foreach (var definition in Prelude.Definitions) Eval(definition);
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
