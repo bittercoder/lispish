@@ -68,6 +68,8 @@ internal static partial class DotNet
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
         if (IsList(value) && ElementTypeFor(target) is { } element)
             return TryConvertToArray(value, element, out converted);
+        if (IsList(value) && CollectionFor(target) is { } collection)
+            return TryConvertToCollection(value, collection, out converted);
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 

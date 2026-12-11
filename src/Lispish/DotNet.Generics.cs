@@ -96,6 +96,13 @@ internal static partial class DotNet
             return;
         }
 
+        // A list, which is given as an array, can also make a collection such as List<T>.
+        if (given.IsArray && wanted.IsClass && wanted.GetGenericArguments() is [var item])
+        {
+            Unify(item, given.GetElementType()!, found);
+            return;
+        }
+
         var definition = wanted.GetGenericTypeDefinition();
         var match = Ancestors(given).FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
         if (match is null) return;
