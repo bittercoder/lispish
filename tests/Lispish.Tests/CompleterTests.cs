@@ -133,4 +133,15 @@ public class CompleterTests
             () => new Evaluator().Eval(Parser.ParseAll("System.Collections.Generic.Comparer<>:Default")[0]));
         Assert.Contains("needs type arguments", error.Message);
     }
+
+    [Fact]
+    public void KeepsTheCommasOfAGenericTypeInTheName()
+    {
+        Assert.Empty(Complete("(types System.Tuple<,>").Items);
+        Assert.Empty(Complete("System.Collections.Generic.Dictionary<,>.").Items);
+        Assert.Empty(Complete("System.Collections.Immutable.ImmutableDictionary<,>:").Items);
+    }
+
+    [Fact]
+    public void AnUnquoteStillEndsAName() => Assert.Equal("def", Complete("<,def").Replaced);
 }

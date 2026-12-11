@@ -14,7 +14,7 @@ public sealed class Completer(Evaluator evaluator)
     public Completions Complete(string text, int cursor)
     {
         var start = cursor;
-        while (start > 0 && !Highlighter.IsDelimiter(text[start - 1])) start--;
+        while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
 
         // Keywords, numbers and characters are not names.
         if (start == cursor || text[start] is ':' or '#' || char.IsAsciiDigit(text[start])) return Completions.None;
@@ -38,6 +38,7 @@ public sealed class Completer(Evaluator evaluator)
     private static Completions Members(int start, string typeName, string typed)
     {
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
+        // (A type with more than one parameter has no members to offer, so commas need not be allowed.)
         var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>');
         return !typed.Contains(':') && isName && DotNet.TryFindType(typeName, out var type)
             ? Matching(start, typed, DotNet.StaticValueNames(type))
