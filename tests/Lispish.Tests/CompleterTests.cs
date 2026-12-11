@@ -65,4 +65,35 @@ public class CompleterTests
     [InlineData("(lambda")] // the only suggestion would be what is already there
     [InlineData("(zzz")]
     public void SuggestsNothing(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsTopLevelNamespaces() => Assert.Contains("System", Complete("(types Sys").Items);
+
+    [Fact]
+    public void SuggestsNamespacesAndTypesInsideANamespace()
+    {
+        var (replaced, items) = Complete("(types System.T");
+        Assert.Equal("T", replaced);
+        Assert.Contains("Text", items);
+        Assert.Contains("TimeSpan", items);
+        Assert.Contains("Tuple<,>", items);
+        Assert.All(items, i => Assert.StartsWith("T", i, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void SuggestsEverythingInsideAfterADot()
+    {
+        var (replaced, items) = Complete("Lispish.Tests.Sample.");
+        Assert.Equal("", replaced);
+        Assert.Equal(["Box<>", "Callback", "Colour", "Deep", "IShape", "Other", "Point"], items);
+    }
+
+    [Fact]
+    public void FiltersWithoutRegardToCase() => Assert.Contains("Encoding", Complete("System.Text.e").Items);
+
+    [Theory]
+    [InlineData("Nowhere.At.")]
+    [InlineData("System..")]
+    [InlineData("1.")]
+    public void SuggestsNothingForUnknownNamespaces(string source) => Assert.Empty(Complete(source).Items);
 }

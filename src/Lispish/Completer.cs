@@ -21,10 +21,14 @@ public sealed class Completer(Evaluator evaluator)
         if (Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
+        var dot = token.LastIndexOf('.');
+        if (dot >= 0) return Matching(start + dot + 1, token[(dot + 1)..], DotNet.Children(token[..dot]));
+
         // A REPL command is only recognised when it is the whole line.
         var names = text[..start].Trim() == "("
             ? evaluator.GlobalNames().Concat(ReplCommands)
             : evaluator.GlobalNames();
+        names = names.Concat(DotNet.Children(""));
         return Matching(start, token, names);
     }
 

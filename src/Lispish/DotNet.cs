@@ -186,6 +186,46 @@ internal static class DotNet
         return all;
     }
 
+    // What is directly inside each namespace, with the top level under "". Finding it means looking at every type, so
+    // it is kept, until an assembly loaded later might have added to it.
+    private static volatile Lazy<Dictionary<string, string[]>> _children = new(IndexChildren);
+
+    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) =>
+    {
+        if (_children.IsValueCreated) _children = new(IndexChildren);
+    };
+
+    /// <summary>
+    /// The names of the namespaces and types directly inside a namespace, or of the top level namespaces for "".
+    /// </summary>
+    public static IReadOnlyList<string> Children(string space)
+    {
+        LoadFramework(); // before the index is chosen, as loading assemblies replaces it
+        return _children.Value.TryGetValue(space, out var children) ? children : [];
+    }
+
+    private static Dictionary<string, string[]> IndexChildren()
+    {
+        var index = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        void Add(string space, string child)
+        {
+            if (!index.TryGetValue(space, out var children)) index[space] = children = new(StringComparer.Ordinal);
+            children.Add(child);
+        }
+
+        foreach (var name in Namespaces())
+        {
+            var dot = name.LastIndexOf('.');
+            Add(dot < 0 ? "" : name[..dot], name[(dot + 1)..]);
+        }
+
+        foreach (var type in PublicTypes())
+            Add(type.Namespace!, NameOfDefinition(type)[(type.Namespace!.Length + 1)..]);
+
+        return index.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal);
+    }
+
     /// <summary>A type's full name, with a generic one written as <c>List&lt;&gt;</c> so that it can be read back.</summary>
     public static string NameOfDefinition(Type type)
     {
