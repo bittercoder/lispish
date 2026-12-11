@@ -70,7 +70,7 @@ public static class Highlighter
             {
                 var character = c == '#' && Next(text, i) == '\\';
                 if (character) i = Math.Min(i + 3, text.Length); // the character itself may be a bracket or quote
-                while (i < text.Length && !IsDelimiter(text[i])) i++;
+                while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
                 atHead = false;
@@ -118,6 +118,19 @@ public static class Highlighter
     private static Style Bracket(int depth) => Style.Bracket1 + depth % 3;
 
     private static char Next(string text, int i) => i + 1 < text.Length ? text[i + 1] : '\0';
+
+    /// <summary>
+    /// Whether the character cannot be part of a name. As in the parser, the commas of "&lt;,&gt;", which say how many
+    /// parameters a generic .NET type has, are part of one.
+    /// </summary>
+    internal static bool EndsName(string text, int i)
+    {
+        if (text[i] != ',') return IsDelimiter(text[i]);
+        var (open, close) = (i, i);
+        while (open >= 0 && text[open] == ',') open--;
+        while (close < text.Length && text[close] == ',') close++;
+        return !(open >= 0 && text[open] == '<' && close < text.Length && text[close] == '>');
+    }
 
     private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
 

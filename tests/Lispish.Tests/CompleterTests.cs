@@ -1,0 +1,157 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class CompleterTests
+{
+    // The cursor is where the | is, or at the end.
+    private static (string Replaced, IReadOnlyList<string> Items) Complete(string source, string setup = "")
+    {
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
+        var cursor = source.IndexOf('|');
+        if (cursor < 0) cursor = source.Length;
+        else source = source.Remove(cursor, 1);
+        var found = new Completer(evaluator).Complete(source, cursor);
+        return (source[found.Start..cursor], found.Items);
+    }
+
+    [Fact]
+    public void SuggestsSpecialForms()
+    {
+        var (replaced, items) = Complete("(def");
+        Assert.Equal("def", replaced);
+        Assert.Equal(["defgeneric", "define", "defmethod", "defprotocol", "defrecord"], items);
+    }
+
+    [Fact]
+    public void SuggestsWhatHasBeenDefined() => Assert.Equal(
+        ["area-of-circle", "area-of-square"],
+        Complete("(+ 1 (area-", "(define (area-of-circle r) r) (define area-of-square 1)").Items);
+
+    [Fact]
+    public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
+        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point (x))").Items);
+
+    [Fact]
+    public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area ((x big").Items);
+
+    [Fact]
+    public void IgnoresCase() => Assert.Contains("lambda", Complete("(LAM").Items);
+
+    [Fact]
+    public void ReplacesOnlyWhatIsBeforeTheCursor() => Assert.Equal("lam", Complete("(lam|xyz)").Replaced);
+
+    [Theory]
+    [InlineData("(ex", "exit")]
+    [InlineData("(cle", "clear")]
+    [InlineData("(mo", "more")]
+    public void SuggestsReplCommandsAtTheStart(string source, string command) =>
+        Assert.Contains(command, Complete(source).Items);
+
+    [Fact]
+    public void ReplCommandsAreNotSuggestedElsewhere() => Assert.DoesNotContain("exit", Complete("(list (ex").Items);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("(")]
+    [InlineData("(list ")]
+    [InlineData("\"def")]
+    [InlineData("; def")]
+    [InlineData("#| def")]
+    [InlineData(":def")]
+    [InlineData("12")]
+    [InlineData("#\\d")]
+    [InlineData("(lambda")] // the only suggestion would be what is already there
+    [InlineData("(zzz")]
+    public void SuggestsNothing(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsTopLevelNamespaces() => Assert.Contains("System", Complete("(types Sys").Items);
+
+    [Fact]
+    public void SuggestsNamespacesAndTypesInsideANamespace()
+    {
+        var (replaced, items) = Complete("(types System.T");
+        Assert.Equal("T", replaced);
+        Assert.Contains("Text", items);
+        Assert.Contains("TimeSpan", items);
+        Assert.Contains("Tuple<,>", items);
+        Assert.All(items, i => Assert.StartsWith("T", i, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void SuggestsEverythingInsideAfterADot()
+    {
+        var (replaced, items) = Complete("Lispish.Tests.Sample.");
+        Assert.Equal("", replaced);
+        Assert.Equal(["Box<>", "Callback", "Colour", "Deep", "IShape", "Other", "Point"], items);
+    }
+
+    [Fact]
+    public void FiltersWithoutRegardToCase() => Assert.Contains("Encoding", Complete("System.Text.e").Items);
+
+    [Theory]
+    [InlineData("Nowhere.At.")]
+    [InlineData("System..")]
+    [InlineData("1.")]
+    public void SuggestsNothingForUnknownNamespaces(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsStaticPropertiesAndFieldsAfterAColon()
+    {
+        var (replaced, items) = Complete("(list System.Math:");
+        Assert.Equal("", replaced);
+        Assert.Equal(["E", "PI", "Tau"], items);
+    }
+
+    [Fact]
+    public void FiltersMembers()
+    {
+        var (replaced, items) = Complete("System.Text.Encoding:u");
+        Assert.Equal("u", replaced);
+        Assert.Contains("UTF8", items);
+        Assert.All(items, i => Assert.StartsWith("U", i, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("System.Math:Ab")] // methods can't be called yet
+    [InlineData("System.Math::")]
+    [InlineData("Nothing:")]
+    [InlineData("System.Math[]:")]
+    [InlineData("a:b:")]
+    public void SuggestsNoMembers(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsNoMembersOfAGenericTypeWithNoTypeArguments() =>
+        Assert.Empty(Complete("System.Collections.Generic.Comparer<>:").Items);
+
+    [Fact]
+    public void MembersOfAGenericTypeWithNoTypeArgumentsCannotBeRead()
+    {
+        var error = Assert.Throws<EvalException>(
+            () => new Evaluator().Eval(Parser.ParseAll("System.Collections.Generic.Comparer<>:Default")[0]));
+        Assert.Contains("needs type arguments", error.Message);
+    }
+
+    [Fact]
+    public void KeepsTheCommasOfAGenericTypeInTheName()
+    {
+        Assert.Empty(Complete("(types System.Tuple<,>").Items);
+        Assert.Empty(Complete("System.Collections.Generic.Dictionary<,>.").Items);
+        Assert.Empty(Complete("System.Collections.Immutable.ImmutableDictionary<,>:").Items);
+    }
+
+    [Fact]
+    public void AnUnquoteStillEndsAName() => Assert.Equal("def", Complete("<,def").Replaced);
+
+    [Theory]
+    [InlineData("(+ config.")]
+    [InlineData("(+ config.po")]
+    public void SuggestsDefinedNamesThatHaveADot(string source)
+    {
+        var (replaced, items) = Complete(source, "(define config.port 80)");
+        Assert.Equal(source[3..], replaced);
+        Assert.Equal(["config.port"], items);
+    }
+}

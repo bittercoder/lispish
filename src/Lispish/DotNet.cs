@@ -96,6 +96,9 @@ internal static class DotNet
             throw new EvalException($"Non-public .NET members are not accessible: {symbol.ToSyntax()}", at);
 
         var type = FindType(symbol.Package!, at);
+        if (type.ContainsGenericParameters)
+            throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at);
+
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         var members = type.GetMember(symbol.Name, flags);
         try
@@ -122,6 +125,13 @@ internal static class DotNet
                 : $"{symbol.Package} has no public static property or field named {symbol.Name}",
             at);
     }
+
+    /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
+    public static IEnumerable<string> StaticValueNames(Type type) => type.ContainsGenericParameters ? [] : type
+        .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+        .Where(m => m is FieldInfo { IsSpecialName: false }
+            || m is PropertyInfo property && property.GetIndexParameters().Length == 0)
+        .Select(m => m.Name);
 
     private static SExprBase ToLispish(object? value) => value switch
     {
@@ -184,6 +194,45 @@ internal static class DotNet
         }
 
         return all;
+    }
+
+    // What is directly inside each namespace, with the top level under "". Finding it means looking at every type, so
+    // it is kept, until an assembly loaded later might have added to it.
+    private static volatile Lazy<Dictionary<string, string[]>> _children = new(IndexChildren);
+
+    // Replaced even if it is still being built, as that may have passed the new assembly by. Nothing is computed
+    // until the replacement is read.
+    static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) => _children = new(IndexChildren);
+
+    /// <summary>
+    /// The names of the namespaces and types directly inside a namespace, or of the top level namespaces for "".
+    /// </summary>
+    public static IReadOnlyList<string> Children(string space)
+    {
+        LoadFramework(); // before the index is chosen, as loading assemblies replaces it
+        return _children.Value.TryGetValue(space, out var children) ? children : [];
+    }
+
+    private static Dictionary<string, string[]> IndexChildren()
+    {
+        var index = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+        void Add(string space, string child)
+        {
+            if (!index.TryGetValue(space, out var children)) index[space] = children = new(StringComparer.Ordinal);
+            children.Add(child);
+        }
+
+        foreach (var name in Namespaces())
+        {
+            var dot = name.LastIndexOf('.');
+            Add(dot < 0 ? "" : name[..dot], name[(dot + 1)..]);
+        }
+
+        foreach (var type in PublicTypes())
+            Add(type.Namespace!, NameOfDefinition(type)[(type.Namespace!.Length + 1)..]);
+
+        return index.ToDictionary(p => p.Key, p => p.Value.ToArray(), StringComparer.Ordinal);
     }
 
     /// <summary>A type's full name, with a generic one written as <c>List&lt;&gt;</c> so that it can be read back.</summary>

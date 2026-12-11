@@ -1,0 +1,70 @@
+namespace Lispish;
+
+/// <summary>What could be typed at the cursor: any of the items, in place of the text from Start to the cursor.</summary>
+public sealed record Completions(int Start, IReadOnlyList<string> Items)
+{
+    public static Completions None { get; } = new(0, []);
+}
+
+/// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
+public sealed class Completer(Evaluator evaluator)
+{
+    private static readonly string[] ReplCommands = ["clear", "exit", "more", "quit"];
+
+    public Completions Complete(string text, int cursor)
+    {
+        var start = cursor;
+        while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
+
+        // Keywords, numbers and characters are not names.
+        if (start == cursor || text[start] is ':' or '#' || char.IsAsciiDigit(text[start])) return Completions.None;
+        if (Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
+
+        var token = text[start..cursor];
+        var colon = token.IndexOf(':');
+        if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
+
+        var dot = token.LastIndexOf('.');
+        if (dot >= 0)
+        {
+            var children = DotNet.Children(token[..dot]);
+            // Defined names may have dots too. If any fits, whole names are offered, .NET ones among them.
+            var dotted = evaluator.GlobalNames()
+                .Where(n => n.StartsWith(token, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            return dotted.Count == 0
+                ? Matching(start + dot + 1, token[(dot + 1)..], children)
+                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)));
+        }
+
+        // A REPL command is only recognised when it is the whole line.
+        var names = text[..start].Trim() == "("
+            ? evaluator.GlobalNames().Concat(ReplCommands)
+            : evaluator.GlobalNames();
+        names = names.Concat(DotNet.Children(""));
+        return Matching(start, token, names);
+    }
+
+    private static Completions Members(int start, string typeName, string typed)
+    {
+        // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
+        // (A type with more than one parameter has no members to offer, so commas need not be allowed.)
+        var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>');
+        return !typed.Contains(':') && isName && DotNet.TryFindType(typeName, out var type)
+            ? Matching(start, typed, DotNet.StaticValueNames(type))
+            : Completions.None;
+    }
+
+    // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
+    private static Completions Matching(int start, string typed, IEnumerable<string> names)
+    {
+        string[] items =
+        [
+            .. names
+                .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+        ];
+        return items is [var only] && only == typed || items.Length == 0 ? Completions.None : new(start, items);
+    }
+}

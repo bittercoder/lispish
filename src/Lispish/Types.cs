@@ -34,6 +34,8 @@ public sealed class BuiltinType : LispType
 
     private static BuiltinType Add(string name) => ByName[name] = new BuiltinType(name);
 
+    public static IEnumerable<string> Names => ByName.Keys;
+
     public static bool TryFind(string name, out BuiltinType type) => ByName.TryGetValue(name, out type!);
 
     /// <summary>
