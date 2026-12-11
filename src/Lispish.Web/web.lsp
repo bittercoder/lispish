@@ -61,6 +61,27 @@
        (:attributes ,@prefixes ,@written)
        ,@(map endpoint-member endpoints))))
 
+; ---- services
+
+; (service Type [lifetime] [instance-or-factory]) registers a service, in the order the forms are written.
+;   (service Counter)                       one Counter, built by the container, shared by everything
+;   (service Counter (new Counter 0))       that instance, shared by everything
+;   (service Counter :scoped)               a lifetime, :singleton (the default), :scoped or :transient
+;   (service Counter :scoped (lambda (provider) ...))   a function that is given the IServiceProvider and makes one
+; An instance goes with the singleton lifetime only. configure-services is still there for anything else.
+(defmacro service (type & options)
+  (let (named (and (not (empty? options)) (.StartsWith (pr-str (first options)) ":"))
+        lifetime (if named (first options) :singleton)
+        value (if named (rest options) options)
+        method (case lifetime
+                 :singleton "AddSingleton"
+                 :scoped "AddScoped"
+                 :transient "AddTransient"
+                 (throw (new System.ArgumentException
+                             (System.String:Concat "service: unknown lifetime " (pr-str lifetime) ", expected :singleton, :scoped or :transient"))))
+        add (new Lispish.Symbol (System.String:Concat "." method "<" (pr-str type) ">")))
+    `(configure-services (lambda (services#) (,add services# ,@value)))))
+
 ; ---- results, for endpoints that return IResult
 
 (define (ok & body) (if (empty? body) (Results:Ok) (Results:Ok (first body))))
