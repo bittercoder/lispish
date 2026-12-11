@@ -10,12 +10,13 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="WolverineFx.Http" Version="*" />
-    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="*" />
+    <PackageReference Include="WolverineFx.Http" Version="7.0.1" />
+    <PackageReference Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Lispish\Lispish.csproj" />
+    <EmbeddedResource Include="web.lsp" LogicalName="Lispish.Web.web.lsp" />
   </ItemGroup>
 
 </Project>

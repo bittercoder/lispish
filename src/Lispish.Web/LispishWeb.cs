@@ -1,22 +1,134 @@
+using System.Runtime.CompilerServices;
+using JasperFx.CodeGeneration;
 using Lispish;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Wolverine;
+using Wolverine.Http;
 
 namespace Lispish.Web;
 
 /// <summary>Web support for Lispish: endpoints defined in .lsp files, served by ASP.NET Core and Wolverine.</summary>
 public static class LispishWeb
 {
-    /// <summary>An evaluator that also has the web forms, such as <c>defendpoints</c>.</summary>
-    public static Evaluator NewEvaluator() => throw new NotImplementedException();
+    private sealed class State
+    {
+        public readonly List<SExprBase> ServiceHooks = [];
+        public readonly List<SExprBase> AppHooks = [];
+    }
 
-    /// <summary>Starts serving what the evaluator has defined.</summary>
-    public static Task<RunningServer> Start(Evaluator evaluator, string urls = "http://127.0.0.1:0") =>
-        throw new NotImplementedException();
+    private static readonly ConditionalWeakTable<Evaluator, State> States = new();
+
+    /// <summary>An evaluator that also has the web forms, such as <c>defendpoints</c>, <c>serve</c> and the hooks.</summary>
+    public static Evaluator NewEvaluator()
+    {
+        var evaluator = new Evaluator();
+        var state = States.GetOrCreateValue(evaluator);
+
+        // (configure-services (lambda (services) ...)) is run with the IServiceCollection before the server is built.
+        evaluator.Define("configure-services", args => Hook(args, "configure-services", state.ServiceHooks));
+        // (configure-app (lambda (app) ...)) is run with the WebApplication, after Wolverine's endpoints are mapped.
+        evaluator.Define("configure-app", args => Hook(args, "configure-app", state.AppHooks));
+        evaluator.Define("endpoint-name", args => new Symbol(EndpointName(args)));
+        // (serve [:urls "http://localhost:5000"]) serves until the program is stopped.
+        evaluator.Define("serve", args => Serve(evaluator, args));
+
+        // Namespaces can only be imported from assemblies that are loaded.
+        _ = new[]
+        {
+            typeof(WolverineGetAttribute), typeof(Microsoft.AspNetCore.Http.Results),
+            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute),
+            typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)
+        };
+
+        using var stream = typeof(LispishWeb).Assembly.GetManifestResourceStream("Lispish.Web.web.lsp")
+            ?? throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing");
+        using var reader = new StreamReader(stream);
+        evaluator.EvalAll(reader.ReadToEnd());
+        return evaluator;
+    }
+
+    private static SExprBase Hook(IReadOnlyList<SExprBase> args, string name, List<SExprBase> hooks)
+    {
+        if (args.Count != 1) throw new EvalException($"{name} expects a function", default);
+        hooks.Add(args[0]);
+        return NilValue.Instance;
+    }
+
+    // get /todos/{id} is Get_todos_id, which names the method (and so the operation, in OpenAPI).
+    private static string EndpointName(IReadOnlyList<SExprBase> args)
+    {
+        if (args is not [Symbol verb, StringValue route])
+            throw new EvalException("endpoint-name expects (endpoint-name verb route)", default);
+        var words = System.Text.RegularExpressions.Regex.Replace(route.Value, "[^A-Za-z0-9]+", "_").Trim('_');
+        return $"{char.ToUpperInvariant(verb.Name[0])}{verb.Name[1..]}_{words}".TrimEnd('_');
+    }
+
+    /// <summary>Starts serving the endpoints that the evaluator has defined.</summary>
+    public static async Task<RunningServer> Start(Evaluator evaluator, string urls = "http://127.0.0.1:0")
+    {
+        var state = States.TryGetValue(evaluator, out var found) ? found : new State();
+        var assemblies = Evaluator.DefinedAssemblies().ToArray();
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = "lispish-web", ContentRootPath = Directory.GetCurrentDirectory()
+        });
+        builder.WebHost.UseUrls(urls);
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Host.UseWolverine(options =>
+        {
+            foreach (var assembly in assemblies) options.Discovery.IncludeAssembly(assembly);
+            // The endpoints are made while the program runs, so their adapters can only be made then too.
+            options.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
+        });
+        builder.Services.AddWolverineHttp();
+        foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
+
+        var app = builder.Build();
+        app.MapWolverineEndpoints();
+        foreach (var hook in state.AppHooks) evaluator.Call(hook, Evaluator.FromDotNet(app));
+        await app.StartAsync();
+        return new RunningServer(app);
+    }
+
+    private static SExprBase Serve(Evaluator evaluator, IReadOnlyList<SExprBase> args)
+    {
+        var urls = "http://localhost:5000";
+        for (var i = 0; i < args.Count; i += 2)
+        {
+            if (args[i] is KeywordValue { Name: "urls" } && i + 1 < args.Count && args[i + 1] is StringValue value)
+                urls = value.Value;
+            else throw new EvalException("serve expects (serve [:urls \"http://localhost:5000\"])", default);
+        }
+
+        var server = Start(evaluator, urls).GetAwaiter().GetResult();
+        Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");
+        server.WaitForShutdown();
+        return NilValue.Instance;
+    }
 }
 
 /// <summary>A server that is listening.</summary>
-public sealed class RunningServer : IAsyncDisposable
+public sealed class RunningServer(WebApplication app) : IAsyncDisposable
 {
-    public Uri BaseAddress => throw new NotImplementedException();
-    public IServiceProvider Services => throw new NotImplementedException();
-    public ValueTask DisposeAsync() => throw new NotImplementedException();
+    public IReadOnlyList<string> Addresses { get; } =
+        [.. app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses];
+
+    public Uri BaseAddress => new(Addresses[0]);
+    public IServiceProvider Services => app.Services;
+
+    /// <summary>Blocks until the program is told to stop, as by Ctrl+C.</summary>
+    public void WaitForShutdown() => app.WaitForShutdown();
+
+    public async ValueTask DisposeAsync()
+    {
+        await app.StopAsync();
+        await app.DisposeAsync();
+    }
 }
