@@ -42,7 +42,7 @@ public static class LispishWeb
         _ = new[]
         {
             typeof(WolverineGetAttribute), typeof(Microsoft.AspNetCore.Http.Results),
-            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute), typeof(Microsoft.AspNetCore.Http.TagsAttribute),
+            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute), typeof(Microsoft.AspNetCore.Http.TagsAttribute), typeof(ServiceCollectionServiceExtensions),
             typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)
         };
 
@@ -81,6 +81,7 @@ public static class LispishWeb
         });
         builder.WebHost.UseUrls(urls);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Logging.AddFilter("Wolverine.Configuration.HandlerDiscovery", LogLevel.Error);
         builder.Host.UseWolverine(options =>
         {
             foreach (var assembly in assemblies) options.Discovery.IncludeAssembly(assembly);

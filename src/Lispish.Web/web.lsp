@@ -10,6 +10,7 @@
 (import Microsoft.AspNetCore.Http)
 (import Microsoft.AspNetCore.Mvc)
 (import Microsoft.AspNetCore.Authorization)
+(import Microsoft.Extensions.DependencyInjection)
 (import Microsoft.AspNetCore.Http.Results :as Results)
 
 (define (append-two a b) (if (empty? a) b (cons (first a) (append-two (rest a) b))))
