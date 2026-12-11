@@ -52,7 +52,12 @@ internal static partial class DotNet
                     Expression.Convert(slot, array), type, type.GetMethod("op_Implicit", [array]));
             }
 
-            if (!type.IsByRef) return Expression.Convert(slot, type);
+            // A null value type is one left to its default, which reflection reports as null for many structs.
+            if (!type.IsByRef)
+                return type.IsValueType && Nullable.GetUnderlyingType(type) is null
+                    ? Expression.Condition(Expression.Equal(slot, Expression.Constant(null)),
+                        Expression.Default(type), Expression.Convert(slot, type))
+                    : (Expression)Expression.Convert(slot, type);
 
             // An out or ref one is passed in a local, and copied back afterwards.
             var local = Expression.Variable(type.GetElementType()!);

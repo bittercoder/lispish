@@ -54,6 +54,13 @@ internal static partial class DotNet
             else return null;
             // A string is read as a span of its characters.
             var given = IsSpan(wanted) && natural is string ? typeof(char[]) : natural.GetType();
+            // A list stands for a collection wherever a collection is wanted, not just T.
+            if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
+            {
+                if (ArrayTypeOf(args[i]) is not { } array) continue;
+                given = array;
+            }
+
             pairs.Add((wanted, given));
         }
 

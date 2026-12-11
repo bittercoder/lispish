@@ -66,6 +66,8 @@ internal static partial class DotNet
         const int ObjectCost = 30;
         converted = default;
         if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
+        if (IsList(value) && ElementTypeFor(target) is { } element)
+            return TryConvertToArray(value, element, out converted);
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 
@@ -167,6 +169,10 @@ internal static partial class DotNet
             }
 
             targets[next] = ValueType(parameters[i]);
+            // As in String.Format("{0}", list), a list is one of the params objects, not all of them.
+            if (IsList(args[next]) && targets[next] == typeof(object[])
+                && parameters[i].IsDefined(typeof(ParamArrayAttribute)))
+                return null;
             if (!TryConvert(args[next], targets[next], out given[next])) return null;
             arguments[i] = given[next].Value;
             next++;
