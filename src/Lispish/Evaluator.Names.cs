@@ -34,6 +34,9 @@ public sealed partial class Evaluator
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
     }
 
+    /// <summary>The names that can be used at the top level.</summary>
+    internal IEnumerable<string> GlobalNames() => NamesIn(_global).Select(n => n.Name);
+
     private static IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
     [
         .. SpecialForms.Select(n => (n, "special-form")),

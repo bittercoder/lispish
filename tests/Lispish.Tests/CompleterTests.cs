@@ -1,0 +1,68 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class CompleterTests
+{
+    // The cursor is where the | is, or at the end.
+    private static (string Replaced, IReadOnlyList<string> Items) Complete(string source, string setup = "")
+    {
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
+        var cursor = source.IndexOf('|');
+        if (cursor < 0) cursor = source.Length;
+        else source = source.Remove(cursor, 1);
+        var found = new Completer(evaluator).Complete(source, cursor);
+        return (source[found.Start..cursor], found.Items);
+    }
+
+    [Fact]
+    public void SuggestsSpecialForms()
+    {
+        var (replaced, items) = Complete("(def");
+        Assert.Equal("def", replaced);
+        Assert.Equal(["defgeneric", "define", "defmethod", "defprotocol", "defrecord"], items);
+    }
+
+    [Fact]
+    public void SuggestsWhatHasBeenDefined() => Assert.Equal(
+        ["area-of-circle", "area-of-square"],
+        Complete("(+ 1 (area-", "(define (area-of-circle r) r) (define area-of-square 1)").Items);
+
+    [Fact]
+    public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
+        ["point", "point-x", "point?"], Complete("(poi", "(defrecord point (x))").Items);
+
+    [Fact]
+    public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area ((x big").Items);
+
+    [Fact]
+    public void IgnoresCase() => Assert.Contains("lambda", Complete("(LAM").Items);
+
+    [Fact]
+    public void ReplacesOnlyWhatIsBeforeTheCursor() => Assert.Equal("lam", Complete("(lam|xyz)").Replaced);
+
+    [Theory]
+    [InlineData("(ex", "exit")]
+    [InlineData("(cle", "clear")]
+    [InlineData("(mo", "more")]
+    public void SuggestsReplCommandsAtTheStart(string source, string command) =>
+        Assert.Contains(command, Complete(source).Items);
+
+    [Fact]
+    public void ReplCommandsAreNotSuggestedElsewhere() => Assert.DoesNotContain("exit", Complete("(list (ex").Items);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("(")]
+    [InlineData("(list ")]
+    [InlineData("\"def")]
+    [InlineData("; def")]
+    [InlineData("#| def")]
+    [InlineData(":def")]
+    [InlineData("12")]
+    [InlineData("#\\d")]
+    [InlineData("(lambda")] // the only suggestion would be what is already there
+    [InlineData("(zzz")]
+    public void SuggestsNothing(string source) => Assert.Empty(Complete(source).Items);
+}

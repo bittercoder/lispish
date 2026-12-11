@@ -119,7 +119,7 @@ public static class Highlighter
 
     private static char Next(string text, int i) => i + 1 < text.Length ? text[i + 1] : '\0';
 
-    private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
+    internal static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
 
     // Block comments nest. One that is not closed runs to the end.
     private static int EndOfBlockComment(string text, int i)
