@@ -36,7 +36,7 @@ public sealed partial class Evaluator
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
-        var type = DotNet.FindType(name.Name, name.Position);
+        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
             // Every type inherits Object's static Equals and ReferenceEquals, which would only be noise.
             .Where(m => !(m is MethodInfo { IsStatic: true } && m.DeclaringType == typeof(object) && type != typeof(object)))

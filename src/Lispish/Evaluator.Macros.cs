@@ -78,9 +78,19 @@ public sealed partial class Evaluator
         var scope = new Environment(macro.Environment) { IsCall = true };
         Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
 
-        SExprBase result = NilValue.Instance;
-        foreach (var expression in macro.Body) result = Eval(expression, scope);
-        var code = ToCode(result);
+        var outer = _expandingAt;
+        _expandingAt = call.Position;
+        SExprBase code;
+        try
+        {
+            SExprBase result = NilValue.Instance;
+            foreach (var expression in macro.Body) result = Eval(expression, scope);
+            code = ToCode(result);
+        }
+        finally
+        {
+            _expandingAt = outer;
+        }
 
         _expansions.AddOrUpdate(call, new Expansion(macro, code));
         return code;

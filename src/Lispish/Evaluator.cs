@@ -11,6 +11,9 @@ public class EvalException(string message, SourcePosition position)
 {
     public SourcePosition Position { get; } = position;
 
+    /// <summary>Whether the message already says which macro made the code that failed.</summary>
+    internal bool InExpansion { get; init; }
+
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 }
@@ -41,7 +44,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
@@ -99,6 +102,9 @@ public sealed partial class Evaluator
 
         var expansions = 0; // since a function was last called
 
+        // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
+        (string Name, SourcePosition At)? expanded = null;
+
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
@@ -111,11 +117,11 @@ public sealed partial class Evaluator
                 switch (expr)
                 {
                     case Symbol { Package: not null } s:
-                        return Result(DotNet.ReadStatic(s));
+                        return Result(DotNet.ReadStatic(ExpandAliases(s, env)));
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
-                            ? Result(DotNet.InstanceMember(s.Name))
+                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, env)))
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
@@ -149,6 +155,7 @@ public sealed partial class Evaluator
                         case "names": return Result(EvalNames(list, env));
                         case "new": return Result(EvalNew(list, env));
                         case "set!": return Result(EvalSet(list, env));
+                        case "import": return Result(EvalImport(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);
@@ -179,6 +186,7 @@ public sealed partial class Evaluator
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
                     expr = Expand(macro, list);
+                    expanded ??= (macro.Name, list.Position);
                     continue;
                 }
 
@@ -221,6 +229,7 @@ public sealed partial class Evaluator
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;
+                expanded = null;
                 env = Bind(closure, args, list.Position);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
@@ -233,6 +242,10 @@ public sealed partial class Evaluator
                 for (var i = 0; i < closure.Body.Length - 1; i++) Eval(closure.Body[i], env);
                 expr = closure.Body[^1];
             }
+        }
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
+        {
+            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position) { InExpansion = true };
         }
         finally
         {

@@ -3,6 +3,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     private int _gensyms;
+    private SourcePosition? _expandingAt; // where the macro call being expanded is
 
     private void DefineGensym() => DefineBuiltin("gensym", args => args switch
     {
@@ -41,8 +42,10 @@ public sealed partial class Evaluator
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
             Symbol { Package: null, Home: null } symbol when symbol.Name != "&" =>
-                symbol.WithHome(_home),
+                symbol.WithHome(_home) with { Position = evaluator._expandingAt ?? symbol.Position },
             List { IsEmpty: false } list => FillList(list, depth),
+            // A literal in the template belongs to the call too, as errors are often reported where a value was written.
+            AtomBase atom when evaluator._expandingAt is { } at => atom with { Position = at },
             _ => expr
         };
 
@@ -63,7 +66,7 @@ public sealed partial class Evaluator
                     return marker == "unquote"
                         ? evaluator.Eval(list[1], env)
                         : throw new EvalException("unquote-splicing (,@) needs a list to splice into", list.Position);
-                return Build([list.First, Fill(list[1], inner)], list.Position);
+                return Build([list.First, Fill(list[1], inner)], At(list));
             }
 
             var items = new List<SExprBase>(list.Count);
@@ -75,7 +78,7 @@ public sealed partial class Evaluator
                     items.Add(Fill(item, depth));
             }
 
-            return Build(items, list.Position);
+            return Build(items, At(list));
         }
 
         private void Splice(List splice, List<SExprBase> items)
@@ -88,6 +91,8 @@ public sealed partial class Evaluator
             for (var rest = (ISequence)value; rest.TryUncons(out var first, out var next); rest = next)
                 items.Add(first);
         }
+
+        private SourcePosition At(List list) => evaluator._expandingAt ?? list.Position;
 
         private static string? Marker(List list) =>
             list is { Count: 2, First: Symbol { Package: null, Name: "quasiquote" or "unquote" or "unquote-splicing" } head }
