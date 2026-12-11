@@ -11,6 +11,7 @@ public static class Repl
         evaluator ??= new Evaluator();
         output.WriteLine("Lispish. Type (exit) or press Ctrl+D to quit.");
 
+        var pager = new ReplPager(output);
         var pending = "";
         while (true)
         {
@@ -25,6 +26,12 @@ public static class Repl
 
             var text = pending.Length == 0 ? line : pending + "\n" + line;
             if (pending.Length == 0 && line.Trim() is "(exit)" or "(quit)") return;
+            if (pending.Length == 0 && line.Trim() == "(more)")
+            {
+                Report(output, pager.ShowMore);
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(text))
             {
                 pending = "";
@@ -51,24 +58,25 @@ public static class Repl
             pending = "";
             foreach (var expression in expressions)
             {
-                try
-                {
-                    output.WriteLine(Show(evaluator.Eval(expression)));
-                }
-                catch (EvalException e)
-                {
-                    output.WriteLine($"Error: {e.Message}");
-                    break;
-                }
+                if (!Report(output, () => pager.Show(evaluator.Eval(expression)))) break;
             }
         }
     }
 
-    // A list of .NET members or types is too long to read on one line, so it is written with a member on each.
-    private static string Show(SExprBase value) =>
-        value is List { IsEmpty: false } list && list.All(Evaluator.IsDotNetDescription)
-            ? "(" + string.Join("\n ", list.Select(m => m.ToSyntax())) + ")"
-            : value.ToSyntax();
+    // Runs something that may fail to evaluate, which printing a lazy sequence can do too.
+    private static bool Report(TextWriter output, Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (EvalException e)
+        {
+            output.WriteLine($"Error: {e.Message}");
+            return false;
+        }
+    }
 
     private static bool IsIncomplete(ParseException e) =>
         e.Message.StartsWith("Unterminated", StringComparison.Ordinal);
