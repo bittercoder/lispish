@@ -54,9 +54,8 @@ public class DotNetStaticMemberTests
 
     [Theory]
     [InlineData("Unknown .NET type: No.Such", "No.Such:Thing")]
-    [InlineData("System.Math has no public static property or field named Nope", "System.Math:Nope")]
-    [InlineData("System.Math has no public static property or field named pi", "System.Math:pi")]
-    [InlineData("Calling .NET methods is not supported yet: System.Math:Abs", "System.Math:Abs")]
+    [InlineData("System.Math has no public static member named Nope", "System.Math:Nope")]
+    [InlineData("System.Math has no public static member named pi", "System.Math:pi")]
     [InlineData("Non-public .NET members are not accessible: System.Math::PI", "System.Math::PI")]
     [InlineData("Lispish.Tests.StaticFixture:Broken failed: it broke", "Lispish.Tests.StaticFixture:Broken")]
     public void Errors(string message, string source) => Fails(message, source);

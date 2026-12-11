@@ -126,14 +126,8 @@ public static class Highlighter
     /// Whether the character cannot be part of a name. As in the parser, the commas of "&lt;,&gt;", which say how many
     /// parameters a generic .NET type has, are part of one.
     /// </summary>
-    internal static bool EndsName(string text, int i)
-    {
-        if (text[i] != ',') return IsDelimiter(text[i]);
-        var (open, close) = (i, i);
-        while (open >= 0 && text[open] == ',') open--;
-        while (close < text.Length && text[close] == ',') close++;
-        return !(open >= 0 && text[open] == '<' && close < text.Length && text[close] == '>');
-    }
+    internal static bool EndsName(string text, int i) =>
+        IsDelimiter(text[i]) && !TypeNames.IsGenericComma(text, i);
 
     private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
 

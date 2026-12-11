@@ -1,0 +1,415 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace Lispish;
+
+// Chooses which overload a call means, and turns Lispish arguments into what its parameters want.
+internal static partial class DotNet
+{
+    // One argument made ready for a parameter. A lower cost is a closer match.
+    private readonly record struct Converted(object? Value, int Cost);
+
+    // A method that can take the arguments, with what to pass it.
+    private sealed record Candidate(MethodBase Method, object?[] Arguments, Converted[] Given, Type[] Targets,
+        bool Expanded, int Omitted)
+    {
+        // The positions of the out and ref parameters, whose values the call gives back.
+        public int[] Outputs { get; } = Method.GetParameters()
+            .Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
+            .Select(p => p.Position)
+            .ToArray();
+    }
+
+    // An out parameter takes no argument. (A ref one does, and so does an in one.)
+    private static bool IsOutOnly(ParameterInfo parameter) =>
+        parameter.ParameterType.IsByRef && parameter.IsOut && !parameter.IsIn;
+
+    private static Type ValueType(ParameterInfo parameter) => parameter.ParameterType is { IsByRef: true } byRef
+        ? byRef.GetElementType()!
+        : parameter.ParameterType;
+
+    // The integral types, closest first. Narrowing is allowed when the value fits.
+    private static readonly (Type Type, BigInteger Min, BigInteger Max)[] Integrals =
+    [
+        (typeof(int), int.MinValue, int.MaxValue),
+        (typeof(uint), uint.MinValue, uint.MaxValue),
+        (typeof(short), short.MinValue, short.MaxValue),
+        (typeof(ushort), ushort.MinValue, ushort.MaxValue),
+        (typeof(sbyte), sbyte.MinValue, sbyte.MaxValue),
+        (typeof(byte), byte.MinValue, byte.MaxValue),
+        (typeof(long), long.MinValue, long.MaxValue),
+        (typeof(ulong), ulong.MinValue, ulong.MaxValue)
+    ];
+
+    // The .NET value a Lispish value is most like. One with no equivalent stays as it is.
+    private static object? Natural(SExprBase value) => value switch
+    {
+        NilValue => null,
+        BooleanValue b => b.Value,
+        ByteValue b => b.Value,
+        IntValue i => i.Value,
+        BigIntValue b => b.Value,
+        DecimalValue d => d.Value,
+        FloatValue f => f.Value,
+        DoubleValue d => d.Value,
+        StringValue s => s.Value,
+        CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
+        DotNetObject o => o.Value,
+        _ => value
+    };
+
+    private static bool TryConvert(SExprBase value, Type target, out Converted converted)
+    {
+        const int ObjectCost = 30;
+        converted = default;
+        if (IsSpan(target)) return TryConvertToSpan(value, target, out converted);
+        var natural = Natural(value);
+        var underlying = Nullable.GetUnderlyingType(target);
+
+        if (natural is null)
+        {
+            if (target.IsValueType && underlying is null) return false;
+            converted = new(null, target == typeof(object) ? ObjectCost : 1);
+            return true;
+        }
+
+        if (underlying is not null)
+        {
+            if (!TryConvert(value, underlying, out converted)) return false;
+            converted = converted with { Cost = converted.Cost + 1 };
+            return true;
+        }
+
+        if (target == natural.GetType())
+        {
+            converted = new(natural, 0);
+            return true;
+        }
+
+        BigInteger? integer = natural switch { byte b => b, long l => l, BigInteger b => b, _ => null };
+        if (integer is { } n)
+        {
+            for (var i = 0; i < Integrals.Length; i++)
+            {
+                var (type, min, max) = Integrals[i];
+                if (type != target) continue;
+                if (n < min || n > max) return false;
+                // A byte widens to long, which is what Lispish's other integers are, before anything else.
+                var cost = natural is byte && target == typeof(long) ? 1 : i + 2;
+                converted = new(System.Convert.ChangeType((long)BigInteger.Min(n, long.MaxValue), type), cost);
+                if (type == typeof(ulong)) converted = converted with { Value = (ulong)n };
+                return true;
+            }
+
+            if (target == typeof(BigInteger)) converted = new(n, 12);
+            else if (target == typeof(decimal) && BigInteger.Abs(n) <= (BigInteger)decimal.MaxValue)
+                converted = new((decimal)n, 13);
+            else if (target == typeof(double)) converted = new((double)n, 14);
+            else if (target == typeof(float)) converted = new((float)n, 15);
+            if (converted.Value is not null) return true;
+        }
+
+        if (natural is float f && target == typeof(double))
+        {
+            converted = new((double)f, 1);
+            return true;
+        }
+
+        if (natural is char ch && target == typeof(Rune) && Rune.TryCreate(ch, out var rune))
+        {
+            converted = new(rune, 1);
+            return true;
+        }
+
+        if (!target.IsInstanceOfType(natural)) return false;
+        converted = new(natural, target == typeof(object) ? ObjectCost : 20);
+        return true;
+    }
+
+    // Null when the method can't be given these arguments, or isn't of a kind that can be called.
+    private static Candidate? Match(MethodBase method, IReadOnlyList<SExprBase> args)
+    {
+        if (method.ContainsGenericParameters) return null;
+        var parameters = method.GetParameters();
+        // Spans can be passed, but not by reference.
+        if (parameters.Any(p => ValueType(p) is { IsPointer: true }
+                || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType))))
+            return null;
+
+        return Match(method, parameters, args, expanded: false)
+            ?? (parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute))
+                ? Match(method, parameters, args, expanded: true)
+                : null);
+    }
+
+    private static Candidate? Match(
+        MethodBase method, ParameterInfo[] parameters, IReadOnlyList<SExprBase> args, bool expanded)
+    {
+        var fixedCount = expanded ? parameters.Length - 1 : parameters.Length;
+        if (!expanded && args.Count > parameters.Count(p => !IsOutOnly(p))) return null;
+
+        var arguments = new object?[parameters.Length];
+        var given = new Converted[args.Count];
+        var targets = new Type[args.Count];
+        var (next, omitted) = (0, 0); // the argument to use next
+        for (var i = 0; i < fixedCount; i++)
+        {
+            if (IsOutOnly(parameters[i])) continue; // .NET fills it in
+            if (next >= args.Count)
+            {
+                if (!parameters[i].HasDefaultValue) return null;
+                arguments[i] = Type.Missing;
+                omitted++;
+                continue;
+            }
+
+            targets[next] = ValueType(parameters[i]);
+            if (!TryConvert(args[next], targets[next], out given[next])) return null;
+            arguments[i] = given[next].Value;
+            next++;
+        }
+
+        if (expanded)
+        {
+            var element = parameters[^1].ParameterType.GetElementType()!;
+            var rest = Array.CreateInstance(element, args.Count - next);
+            for (var i = next; i < args.Count; i++)
+            {
+                targets[i] = element;
+                if (!TryConvert(args[i], element, out given[i])) return null;
+                rest.SetValue(given[i].Value, i - next);
+            }
+
+            arguments[^1] = rest;
+        }
+
+        return new Candidate(method, arguments, given, targets, expanded, omitted);
+    }
+
+    // Whether a is at least as close as b for every argument, and closer in some way.
+    private static bool IsBetter(Candidate a, Candidate b)
+    {
+        var closer = false;
+        for (var i = 0; i < a.Given.Length; i++)
+        {
+            var (x, y) = (a.Targets[i], b.Targets[i]);
+            var order = a.Given[i].Cost.CompareTo(b.Given[i].Cost);
+            if (order == 0 && x != y) order = y.IsAssignableFrom(x) ? -1 : x.IsAssignableFrom(y) ? 1 : 0;
+            if (order > 0) return false;
+            closer |= order < 0;
+        }
+
+        if (closer) return true;
+        if (!a.Targets.SequenceEqual(b.Targets)) return false;
+        if (a.Method.IsGenericMethod != b.Method.IsGenericMethod) return !a.Method.IsGenericMethod;
+        if (a.Expanded != b.Expanded) return !a.Expanded;
+        if (a.Omitted != b.Omitted) return a.Omitted < b.Omitted;
+        if (a.Outputs.Length != b.Outputs.Length) return a.Outputs.Length < b.Outputs.Length;
+        // A member that hides one of the same shape in a base type.
+        return a.Method.DeclaringType != b.Method.DeclaringType
+            && b.Method.DeclaringType!.IsAssignableFrom(a.Method.DeclaringType);
+    }
+
+    private static Candidate Choose(
+        IEnumerable<MethodBase> methods, IReadOnlyList<SExprBase> args, string name, Type[]? typeArguments)
+    {
+        var candidates = methods
+            .Select(m => Close(m, typeArguments, args))
+            .OfType<MethodBase>()
+            .Select(m => Match(m, args))
+            .OfType<Candidate>()
+            .ToList();
+        var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
+        if (best.Count == 1) return best[0];
+
+        // Neither is closer in every argument, so take the closest overall if only one is.
+        var closest = best.GroupBy(c => c.Given.Sum(g => g.Cost)).MinBy(g => g.Key)?.ToList();
+        if (closest is [var only]) return only;
+
+        var given = "(" + string.Join(" ", args.Select(a => a.ToSyntax())) + ")";
+        throw new EvalException(
+            candidates.Count == 0 ? $"No {name} method takes {given}" : $"{name} is ambiguous for {given}", default);
+    }
+
+    /// <summary>
+    /// Calls whichever of the methods best fits the arguments. Errors carry no position, as the caller supplies it.
+    /// </summary>
+    private static SExprBase Invoke(
+        IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name,
+        Type[]? typeArguments = null)
+    {
+        var chosen = Choose(methods, args, name, typeArguments);
+        var result = UsesSpans(chosen.Method)
+            ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
+            : Guard(name, () => chosen.Method is ConstructorInfo constructor
+            ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
+            : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
+        if (chosen.Outputs.Length == 0) return ToLispish(result);
+
+        // The return value, if there is one, then what was left in each out and ref parameter.
+        var outputs = chosen.Outputs.Select(i => ToLispish(chosen.Arguments[i]));
+        if (chosen.Method is not MethodInfo method || method.ReturnType != typeof(void))
+            outputs = outputs.Prepend(ToLispish(result));
+        return new List(outputs.ToArray());
+    }
+
+    private static readonly ConcurrentDictionary<string, BuiltinFunction> InstanceMembers = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a name is one such as <c>.Length</c>, which stands for a member of its first argument.</summary>
+    public static bool IsMemberName(string name) =>
+        name.Length > 1 && name[0] == '.' && (char.IsLetter(name[1]) || name[1] == '_');
+
+    /// <summary>The function that <c>.Member</c> stands for.</summary>
+    public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
+        dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args))
+        {
+            // The type of the object isn't known yet, so whether there is such a method is found out when called.
+            Specialise = dotted.Contains('<') ? null : types =>
+            {
+                var specialised = WithTypeArguments(dotted, types);
+                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types));
+            }
+        });
+
+    // Reads a property or field of the first argument, or calls its method with the others.
+    private static SExprBase UseMember(
+        string dotted, IReadOnlyList<SExprBase> args, Type[]? given = null)
+    {
+        var receiver = Receiver(dotted, args);
+        var type = receiver.GetType();
+        var (name, written) = SplitMethodName(dotted[1..]);
+        var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
+        var rest = args.Skip(1).ToArray();
+
+        foreach (var member in members)
+        {
+            if (member is FieldInfo field)
+                return rest.Length == 0
+                    ? Guard(dotted, () => ToLispish(field.GetValue(receiver)))
+                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
+            if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
+                return rest.Length == 0
+                    ? Guard(dotted, () => ToLispish(property.GetValue(receiver)))
+                    : throw new EvalException($"{NameOf(type)}.{name} is not a method", default);
+        }
+
+        // Methods, and the getters of indexers, which take arguments as methods do.
+        var methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
+            .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
+            .ToArray<MethodBase>();
+        return methods.Length > 0
+            ? Invoke(methods, receiver, rest, dotted, given ?? written)
+            : throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+    }
+
+    // The .NET object that the first argument of .Member is.
+    private static object Receiver(string dotted, IReadOnlyList<SExprBase> args)
+    {
+        if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
+        var receiver = Natural(args[0]);
+        return receiver is null or SExprBase
+            ? throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default)
+            : receiver;
+    }
+
+    private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => type
+        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        .Where(p => p.Name == name && p.GetIndexParameters().Length > 0);
+
+    /// <summary>Makes an object of the type with whichever public constructor best fits the arguments.</summary>
+    public static SExprBase Construct(Type type, IReadOnlyList<SExprBase> args)
+    {
+        if (type.ContainsGenericParameters)
+            throw new EvalException($"{NameOfDefinition(type)} needs type arguments", default);
+
+        var name = $"new {NameOf(type)}";
+        var constructors = type.IsAbstract ? [] : type.GetConstructors();
+        // A struct can be made with no arguments even though it declares no such constructor.
+        if (type.IsValueType && args.Count == 0 && !constructors.Any(c => c.GetParameters().Length == 0))
+            return Guard(name, () => ToLispish(Activator.CreateInstance(type)));
+        return constructors.Length > 0
+            ? Invoke(constructors, null, args, name)
+            : throw new EvalException($"{NameOf(type)} cannot be constructed", default);
+    }
+
+    /// <summary>Sets the static property or field that <c>Type:Member</c> names.</summary>
+    public static void WriteStatic(Symbol symbol, SExprBase value)
+    {
+        var type = StaticType(symbol);
+        var member = type
+            .GetMember(symbol.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
+            ?? throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", default);
+        Write(member, null, [], value, symbol.ToSyntax());
+    }
+
+    /// <summary>
+    /// Sets a property or field of the first argument of <c>.Member</c>, or its indexer at the other arguments.
+    /// </summary>
+    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value)
+    {
+        var receiver = Receiver(dotted, args);
+        var type = receiver.GetType();
+        var name = dotted[1..];
+        var indices = args.Skip(1).ToArray();
+
+        if (indices.Length > 0 && Indexers(type, name).ToList() is { Count: > 0 } indexers)
+        {
+            var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
+            if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
+            Invoke(setters, receiver, [.. indices, value], dotted);
+            return;
+        }
+
+        var member = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
+            ?? throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+        Write(member, receiver, indices, value, dotted);
+    }
+
+    private static void Write(MemberInfo member, object? receiver, SExprBase[] indices, SExprBase value, string name)
+    {
+        var (target, set) = member switch
+        {
+            FieldInfo { IsInitOnly: false, IsLiteral: false } field =>
+                (field.FieldType, (Action<object?>)(v => field.SetValue(receiver, v))),
+            PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
+                && property.GetIndexParameters().Length == 0 =>
+                (property.PropertyType, v => property.SetValue(receiver, v)),
+            _ => throw new EvalException($"{name} cannot be set", default)
+        };
+
+        if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
+        if (!TryConvert(value, target, out var converted))
+            throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default);
+        Guard(name, () =>
+        {
+            set(converted.Value);
+            return true;
+        });
+    }
+
+    // C# only allows an init accessor to be used while the object is being made.
+    private static bool IsInitOnly(MethodInfo setter) =>
+        setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
+
+    // Turns what .NET throws while a member is used into an evaluation error.
+    private static T Guard<T>(string name, Func<T> use)
+    {
+        try
+        {
+            return use();
+        }
+        catch (TargetInvocationException e) when (e.InnerException is { } inner)
+        {
+            throw new EvalException($"{name} failed: {inner.Message}", default);
+        }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException) // such as a ref struct result
+        {
+            throw new EvalException($"{name} failed: {e.Message}", default);
+        }
+    }
+}

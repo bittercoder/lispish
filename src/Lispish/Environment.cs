@@ -28,7 +28,31 @@ public sealed class Environment(Environment? parent = null)
     // Record types have names of their own, as some built-in types (list, int) share theirs with functions.
     private Dictionary<string, RecordType>? _types;
 
+    // Short names given to .NET types by import.
+    private Dictionary<string, string>? _aliases;
+
     public Environment? Parent { get; } = parent;
+
+    /// <summary>Gives a .NET type another name in this scope.</summary>
+    public void DefineAlias(string name, string type) => (_aliases ??= new())[name] = type;
+
+    /// <summary>The type's name that an alias stands for, in this scope or the nearest enclosing one.</summary>
+    public bool TryLookupAlias(string name, out string type)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope._aliases is not null && scope._aliases.TryGetValue(name, out type!)) return true;
+        type = null!;
+        return false;
+    }
+
+    /// <summary>The aliases known in this scope and those around it.</summary>
+    public IEnumerable<string> AliasNames()
+    {
+        var all = new HashSet<string>(StringComparer.Ordinal);
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope._aliases is not null) all.UnionWith(scope._aliases.Keys);
+        return all;
+    }
 
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
     public void DefineType(RecordType type) => (_types ??= new())[type.Name] = type;

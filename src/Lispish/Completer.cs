@@ -45,13 +45,12 @@ public sealed class Completer(Evaluator evaluator)
         return Matching(start, token, names);
     }
 
-    private static Completions Members(int start, string typeName, string typed)
+    private Completions Members(int start, string typeName, string typed)
     {
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
-        // (A type with more than one parameter has no members to offer, so commas need not be allowed.)
-        var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>');
-        return !typed.Contains(':') && isName && DotNet.TryFindType(typeName, out var type)
-            ? Matching(start, typed, DotNet.StaticValueNames(type))
+        var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
+        return !typed.Contains(':') && isName && DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
+            ? Matching(start, typed, DotNet.StaticMemberNames(type))
             : Completions.None;
     }
 

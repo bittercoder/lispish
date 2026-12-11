@@ -24,6 +24,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// </summary>
     public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
 
+    /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
+    internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
+
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
 
@@ -41,8 +44,9 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
-/// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
+/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
+/// as <c>.Length</c> that has no definition is an instance member of its first argument. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
@@ -107,11 +111,12 @@ public sealed partial class Evaluator
                 switch (expr)
                 {
                     case Symbol { Package: not null } s:
-                        return Result(DotNet.ReadStatic(s));
+                        return Result(DotNet.ReadStatic(ExpandAliases(s, env)));
                     case Symbol s:
-                        return env.TryLookup(s, out var value)
-                            ? Result(value)
-                            : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
+                        if (env.TryLookup(s, out var value)) return Result(value);
+                        return DotNet.IsMemberName(s.Name)
+                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, env)))
+                            : Result(Specialise(s, env));
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
                         return Result(expr);
@@ -135,6 +140,9 @@ public sealed partial class Evaluator
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
                         case "names": return Result(EvalNames(list, env));
+                        case "new": return Result(EvalNew(list, env));
+                        case "set!": return Result(EvalSet(list, env));
+                        case "import": return Result(EvalImport(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);

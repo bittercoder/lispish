@@ -18,7 +18,7 @@ public sealed record DotNetObject(object Value) : AtomBase
 }
 
 /// <summary>Finds .NET types and members, and turns the values they give into Lispish values.</summary>
-internal static class DotNet
+internal static partial class DotNet
 {
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
@@ -30,6 +30,9 @@ internal static class DotNet
     {
         if (Types.TryGetValue(name, out type!)) return true;
 
+        if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
+            return TryMakeGeneric(definition, arguments, out type);
+
         // Misses are not remembered, as an assembly loaded later may have the type.
         var metadataName = MetadataName(name);
         if (!TryFindLoaded(metadataName, out type))
@@ -40,6 +43,28 @@ internal static class DotNet
 
         Types[name] = type;
         return true;
+    }
+
+    // Such as List<System.Int32>: the definition List<> with each of the arguments found in turn.
+    private static bool TryMakeGeneric(string definition, IReadOnlyList<string> arguments, out Type type)
+    {
+        type = null!;
+        if (!TryFindType(definition, out var open)) return false;
+
+        var found = new Type[arguments.Count];
+        for (var i = 0; i < arguments.Count; i++)
+            if (!TryFindType(arguments[i], out found[i]!))
+                return false;
+
+        try
+        {
+            type = open.MakeGenericType(found);
+            return true;
+        }
+        catch (ArgumentException) // the arguments don't meet its constraints
+        {
+            return false;
+        }
     }
 
     private static bool TryFindLoaded(string name, out Type type)
@@ -88,54 +113,93 @@ internal static class DotNet
     public static Type FindType(string name, SourcePosition at) =>
         TryFindType(name, out var type) ? type : throw new EvalException($"Unknown .NET type: {name}", at);
 
-    /// <summary>Reads the static property or field that <c>Type:Member</c> names. It is read afresh every time.</summary>
+    private static readonly ConcurrentDictionary<(Type, string), BuiltinFunction> StaticMethods = new();
+
+    /// <summary>
+    /// The value of the static property or field that <c>Type:Member</c> names, read afresh every time, or the
+    /// function that calls the static methods of that name.
+    /// </summary>
     public static SExprBase ReadStatic(Symbol symbol)
+    {
+        var at = symbol.Position;
+        var type = StaticType(symbol);
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+        string name;
+        Type[]? typeArguments;
+        try
+        {
+            (name, typeArguments) = SplitMethodName(symbol.Name);
+        }
+        catch (EvalException e)
+        {
+            throw new EvalException(e.Detail, at);
+        }
+
+        var members = type.GetMember(name, flags);
+        try
+        {
+            foreach (var member in members)
+            {
+                if (member is FieldInfo field)
+                    return Guard(symbol.ToSyntax(), () => ToLispish(field.GetValue(null)));
+                if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
+                    return Guard(symbol.ToSyntax(), () => ToLispish(property.GetValue(null)));
+            }
+        }
+        catch (EvalException e)
+        {
+            throw new EvalException(e.Detail, at);
+        }
+
+        if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
+            return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
+
+        throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", at);
+    }
+
+    private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members, Type[]? typeArguments)
+    {
+        var name = symbol.ToSyntax();
+        MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
+        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
+        if (typeArguments is not null || !methods.Any(m => m.IsGenericMethodDefinition)) return function;
+
+        return function with
+        {
+            Specialise = types =>
+            {
+                var specialised = WithTypeArguments(name, types);
+                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types));
+            }
+        };
+    }
+
+    // The type whose static member a qualified symbol names.
+    private static Type StaticType(Symbol symbol)
     {
         var at = symbol.Position;
         if (symbol.IsInternal)
             throw new EvalException($"Non-public .NET members are not accessible: {symbol.ToSyntax()}", at);
 
         var type = FindType(symbol.Package!, at);
-        if (type.ContainsGenericParameters)
-            throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at);
-
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-        var members = type.GetMember(symbol.Name, flags);
-        try
-        {
-            foreach (var member in members)
-            {
-                if (member is FieldInfo field) return ToLispish(field.GetValue(null));
-                if (member is PropertyInfo property && property.GetIndexParameters().Length == 0)
-                    return ToLispish(property.GetValue(null));
-            }
-        }
-        catch (TargetInvocationException e) when (e.InnerException is { } inner)
-        {
-            throw new EvalException($"{symbol.ToSyntax()} failed: {inner.Message}", at);
-        }
-        catch (NotSupportedException e) // such as a property that returns a ref struct
-        {
-            throw new EvalException($"{symbol.ToSyntax()} failed: {e.Message}", at);
-        }
-
-        throw new EvalException(
-            members.Any(m => m is MethodInfo)
-                ? $"Calling .NET methods is not supported yet: {symbol.ToSyntax()}"
-                : $"{symbol.Package} has no public static property or field named {symbol.Name}",
-            at);
+        return type.ContainsGenericParameters
+            ? throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at)
+            : type;
     }
 
-    /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
-    public static IEnumerable<string> StaticValueNames(Type type) => type.ContainsGenericParameters ? [] : type
+    /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
+    public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
         .Where(m => m is FieldInfo { IsSpecialName: false }
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0)
+            || m is PropertyInfo property && property.GetIndexParameters().Length == 0
+            || m is MethodInfo { IsSpecialName: false }
+                && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);
 
     private static SExprBase ToLispish(object? value) => value switch
     {
         null => NilValue.Instance,
+        SExprBase lisp => lisp, // one that was passed in as an object
         // An enum is not one of the number cases, so it stays a .NET object.
         Enum => new DotNetObject(value),
         bool b => b ? BooleanValue.True : BooleanValue.False,

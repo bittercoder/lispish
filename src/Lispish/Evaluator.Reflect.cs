@@ -36,7 +36,7 @@ public sealed partial class Evaluator
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
-        var type = DotNet.FindType(name.Name, name.Position);
+        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
             // Every type inherits Object's static Equals and ReferenceEquals, which would only be noise.
             .Where(m => !(m is MethodInfo { IsStatic: true } && m.DeclaringType == typeof(object) && type != typeof(object)))
@@ -63,15 +63,35 @@ public sealed partial class Evaluator
 
     private RecordValue Member(string name, string kind, bool isStatic, ParameterInfo[] parameters, Type returns)
     {
-        var described = parameters
-            .Select(p => (SExprBase)new List(new Symbol(p.Name ?? "_"), new Symbol(DotNet.NameOf(p.ParameterType))))
-            .ToArray();
+        var described = parameters.Select(DescribeParameter).ToArray();
         return new RecordValue(_memberType,
         [
             new Symbol(name), new KeywordValue(kind), Boolean(isStatic), new List(described),
             new Symbol(DotNet.NameOf(returns))
         ]);
     }
+
+    // (name type), with :out, :ref or :in after it for one that is passed by reference.
+    private static SExprBase DescribeParameter(ParameterInfo parameter)
+    {
+        var type = parameter.ParameterType;
+        var mode = !type.IsByRef ? null
+            : parameter is { IsOut: true, IsIn: false } ? "out"
+            : parameter is { IsOut: false, IsIn: true } ? "in"
+            : "ref";
+        System.Collections.Generic.List<SExprBase> parts =
+        [
+            new Symbol(parameter.Name ?? "_"),
+            new Symbol(DotNet.NameOf(mode is null ? type : type.GetElementType()!))
+        ];
+        if (mode is not null) parts.Add(new KeywordValue(mode));
+        return new List(parts.ToArray());
+    }
+
+    // The type of a described parameter as it is printed, such as out System.Int32.
+    private static string PrintParameter(List parameter) => parameter.Count > 2
+        ? $"{((KeywordValue)parameter[2]).Name} {parameter[1].ToSyntax()}"
+        : parameter[1].ToSyntax();
 
     private static bool IsMethod(RecordValue member) => member.Values[1] is KeywordValue { Name: "method" };
 
@@ -81,7 +101,7 @@ public sealed partial class Evaluator
         var name = member.Values[0].ToSyntax();
         var signature = IsMethod(member)
             ? "(" + string.Join(" ",
-                ((List)member.Values[3]).Select(p => ((List)p)[1].ToSyntax()).Prepend(name)) + ")"
+                ((List)member.Values[3]).Select(p => PrintParameter((List)p)).Prepend(name)) + ")"
             : name;
         var scope = IsTruthy(member.Values[2]) ? "" : "instance ";
         var kind = ((KeywordValue)member.Values[1]).Name;
