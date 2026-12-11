@@ -32,6 +32,12 @@ for. `lispish` has no reference to ASP.NET Core or Wolverine (a test checks this
 - Because the classes are real and saved as assemblies, anything that finds types by reflection (JSON, DI, Wolverine)
   works on them.
 
+## Short type names
+
+`(import (System.Collections.Generic List Dictionary))` gives each type its own name, as Clojure's `import` does, and
+a generic type is imported open, so `List<Todo>` can be written. `(import Type :as Name)` renames one type.
+`(import Namespace)` is for extension methods only.
+
 ## `defendpoints` (`lispish-web` only)
 
     (defendpoints TodoEndpoints
