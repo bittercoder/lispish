@@ -121,4 +121,16 @@ public class CompleterTests
     [InlineData("System.Math[]:")]
     [InlineData("a:b:")]
     public void SuggestsNoMembers(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsNoMembersOfAGenericTypeWithNoTypeArguments() =>
+        Assert.Empty(Complete("System.Collections.Generic.Comparer<>:").Items);
+
+    [Fact]
+    public void MembersOfAGenericTypeWithNoTypeArgumentsCannotBeRead()
+    {
+        var error = Assert.Throws<EvalException>(
+            () => new Evaluator().Eval(Parser.ParseAll("System.Collections.Generic.Comparer<>:Default")[0]));
+        Assert.Contains("needs type arguments", error.Message);
+    }
 }

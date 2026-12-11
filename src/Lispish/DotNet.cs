@@ -96,6 +96,9 @@ internal static class DotNet
             throw new EvalException($"Non-public .NET members are not accessible: {symbol.ToSyntax()}", at);
 
         var type = FindType(symbol.Package!, at);
+        if (type.ContainsGenericParameters)
+            throw new EvalException($"{symbol.Package} needs type arguments before its members can be read", at);
+
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         var members = type.GetMember(symbol.Name, flags);
         try
@@ -124,7 +127,7 @@ internal static class DotNet
     }
 
     /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
-    public static IEnumerable<string> StaticValueNames(Type type) => type
+    public static IEnumerable<string> StaticValueNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
         .Where(m => m is FieldInfo { IsSpecialName: false }
             || m is PropertyInfo property && property.GetIndexParameters().Length == 0)
