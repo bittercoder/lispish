@@ -39,7 +39,7 @@ public sealed record ClosureValue(
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
+/// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
@@ -81,6 +81,7 @@ public sealed partial class Evaluator
         DefineReflection();
         DefineNamespaces();
         DefineNames();
+        DefineGensym();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -126,6 +127,12 @@ public sealed partial class Evaluator
                     switch (special.Name)
                     {
                         case "quote": return Result(EvalQuote(list));
+                        case "quasiquote": return Result(EvalQuasiquote(list, env));
+                        case "unquote":
+                            throw new EvalException("unquote (,) can only be used inside a quasiquote (`)", list.Position);
+                        case "unquote-splicing":
+                            throw new EvalException(
+                                "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
