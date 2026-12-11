@@ -6,7 +6,7 @@ public sealed partial class Evaluator
     public static IReadOnlyList<string> SpecialForms { get; } =
     [
         "quote", "define", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
-        "namespaces", "types", "names", "lazy-seq", "if"
+        "namespaces", "types", "names", "lazy-seq", "new", "if"
     ];
 
     private static readonly string[] Kinds =

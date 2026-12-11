@@ -102,3 +102,40 @@ public class DotNetInstanceMemberTests
         "(.Substring \"a\" 5)")]
     public void Errors(string message, string source) => Fails(message, source);
 }
+
+public class DotNetConstructionTests
+{
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    private static void Fails(string message, string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal(message, error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+
+    [Theory]
+    [InlineData("(new System.Text.StringBuilder)", "#<System.Text.StringBuilder>")]
+    [InlineData("(.ToString (new System.Text.StringBuilder \"abc\"))", "\"abc\"")]
+    [InlineData("(define b (new System.Text.StringBuilder)) (.Append b \"a\") (.Append b 1) (.ToString b)", "\"a1\"")]
+    [InlineData("(new System.String #\\a 3)", "\"aaa\"")] // a string is a Lispish value
+    [InlineData("(new System.Int32)", "0")] // a struct has no need of a constructor
+    [InlineData("(.Year (new System.DateTime 2026 12 11))", "2026")]
+    public void Constructs(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("new expects (new Type argument...)", "(new)")]
+    [InlineData("new expects (new Type argument...)", "(new \"System.String\")")]
+    [InlineData("Unknown .NET type: No.Such", "(new No.Such)")]
+    [InlineData("System.Math cannot be constructed", "(new System.Math)")]
+    [InlineData("System.IO.Stream cannot be constructed", "(new System.IO.Stream)")]
+    [InlineData("System.Collections.Generic.List<> needs type arguments", "(new System.Collections.Generic.List<>)")]
+    [InlineData("No new System.Text.StringBuilder method takes (:a)", "(new System.Text.StringBuilder :a)")]
+    public void Errors(string message, string source) => Fails(message, source);
+}

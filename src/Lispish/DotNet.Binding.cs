@@ -272,6 +272,22 @@ internal static partial class DotNet
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
         .Where(p => p.Name == name && p.GetIndexParameters().Length > 0);
 
+    /// <summary>Makes an object of the type with whichever public constructor best fits the arguments.</summary>
+    public static SExprBase Construct(Type type, IReadOnlyList<SExprBase> args)
+    {
+        if (type.ContainsGenericParameters)
+            throw new EvalException($"{NameOfDefinition(type)} needs type arguments", default);
+
+        var name = $"new {NameOf(type)}";
+        var constructors = type.IsAbstract ? [] : type.GetConstructors();
+        // A struct can be made with no arguments even though it declares no such constructor.
+        if (type.IsValueType && args.Count == 0 && !constructors.Any(c => c.GetParameters().Length == 0))
+            return Guard(name, () => ToLispish(Activator.CreateInstance(type)));
+        return constructors.Length > 0
+            ? Invoke(constructors, null, args, name)
+            : throw new EvalException($"{NameOf(type)} cannot be constructed", default);
+    }
+
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)
     {
