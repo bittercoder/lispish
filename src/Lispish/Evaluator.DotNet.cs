@@ -111,9 +111,12 @@ public sealed partial class Evaluator
 
     // (import Type :as Name) lets Name be written for the .NET type. (import Namespace) lets .Name call the extension
     // methods in the namespace.
-    private static Symbol EvalImport(List list, Environment env)
+    private static SExprBase EvalImport(List list, Environment env)
     {
-        const string usage = "import expects (import Type :as Name) or (import Namespace)";
+        const string usage = "import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))";
+        if (list.Count == 2 && list[1] is List { Count: >= 2, First: Symbol { Package: null } group } members)
+            return ImportTypes(group, members.Rest, env, usage);
+
         if (list.Count == 2 && list[1] is Symbol { Package: null } space)
         {
             if (DotNet.Children(space.Name).Count == 0)
@@ -134,6 +137,27 @@ public sealed partial class Evaluator
         DotNet.FindType(name, type.Position);
         env.DefineAlias(alias.Name, name);
         return alias;
+    }
+
+    // (import (Namespace Type...)) gives each type the name it has in the namespace, as Clojure's import does. A generic
+    // type is imported open, so List stands for List<> and List<Todo> can be written.
+    private static List ImportTypes(Symbol space, List names, Environment env, string usage)
+    {
+        var imported = new System.Collections.Generic.List<SExprBase>();
+        foreach (var item in names)
+        {
+            if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
+                throw new EvalException(usage, item.Position);
+
+            var full = $"{ExpandAliases(space.Name, env)}.{name.Name}";
+            var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
+                .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
+            if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
+            env.DefineAlias(name.Name, found);
+            imported.Add(name);
+        }
+
+        return new List(imported.ToArray());
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.

@@ -14,6 +14,9 @@
 ; This file needs the lispish-web host, which brings ASP.NET Core. Programs that don't serve HTTP run on the plain
 ; lispish host, which needs only the .NET runtime.
 
+; Short names for .NET types, as in Clojure: List stands for System.Collections.Generic.List, and so List<Todo> works.
+(import (System.Collections.Generic List))
+
 ; ---- data: defclass makes real .NET classes, so the JSON serializer can read and write them
 
 (defclass Todo
@@ -26,7 +29,7 @@
 
 ; A service. Endpoints receive a registered service just by naming its type as a parameter.
 (defclass TodoStore
-  (property Items System.Collections.Generic.List<Todo>)
+  (property Items List<Todo>)
   (property Clock System.Func<System.DateTime>))
 
 (define (next-id store) (+ 1 (.Count (.Items store))))
@@ -38,7 +41,7 @@
 
 (configure-services
   (lambda (services)
-    (let (store (new TodoStore (new System.Collections.Generic.List<Todo>) (lambda () System.DateTime:UtcNow)))
+    (let (store (new TodoStore (new List<Todo>) (lambda () System.DateTime:UtcNow)))
       (.Add (.Items store) (new Todo 1 "try Lispish on the web" false))
       (.AddSingleton<TodoStore> services store))))
 
@@ -48,7 +51,7 @@
   (:prefix "/todos")
 
   ; A list of records is sent as JSON.
-  (get "" ((store TodoStore)) System.Collections.Generic.List<Todo>
+  (get "" ((store TodoStore)) List<Todo>
     (.Items store))
 
   ; {id} is read into the parameter of the same name. Returning nil is a 404.

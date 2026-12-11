@@ -45,9 +45,9 @@ public class DotNetImportTests
     }
 
     [Theory]
-    [InlineData("import expects (import Type :as Name) or (import Namespace)", "(import System.Math)")]
+    [InlineData("import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))", "(import System.Math)")]
     [InlineData("Unknown .NET namespace: No.Such", "(import No.Such)")]
-    [InlineData("import expects (import Type :as Name) or (import Namespace)", "(import System.Math :as a.b)")]
+    [InlineData("import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))", "(import System.Math :as a.b)")]
     [InlineData("Unknown .NET type: No.Such", "(import No.Such :as N)")]
     [InlineData("Unknown .NET type: M", "(define (f) (import System.Math :as M) 1) (f) M:PI")]
     public void Errors(string message, string source) => Fails(message, source);
