@@ -5,6 +5,11 @@ internal sealed class Cell(Environment owner, SExprBase value)
 {
     public readonly Environment Owner = owner;
     public SExprBase Value = value;
+
+    public void S()
+    {
+        
+    }
 }
 
 /// <summary>A scope of name bindings, chained to the scope that encloses it.</summary>
