@@ -39,7 +39,7 @@ public sealed record ClosureValue(
 
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
+/// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>set!</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
@@ -97,6 +97,8 @@ public sealed partial class Evaluator
     {
         var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
 
+        var expansions = 0; // since a function was last called
+
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
         // calls follow, so it can be checked on the way out without nesting.
         SourcePosition? restMethod = null;
@@ -139,6 +141,7 @@ public sealed partial class Evaluator
                         case "defmethod": return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
+                        case "defmacro": return Result(EvalDefmacro(list, env));
                         case "lambda": return Result(EvalLambda(list, env));
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
@@ -169,6 +172,16 @@ public sealed partial class Evaluator
                 }
 
                 var callee = Eval(head, env);
+                if (callee is MacroValue macro)
+                {
+                    // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
+                    // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
+                    if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                        throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
+                    expr = Expand(macro, list);
+                    continue;
+                }
+
                 if (!IsFunction(callee))
                     throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
 
@@ -207,6 +220,7 @@ public sealed partial class Evaluator
                 if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position));
 
                 var closure = (ClosureValue)callee;
+                expansions = 0;
                 env = Bind(closure, args, list.Position);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
