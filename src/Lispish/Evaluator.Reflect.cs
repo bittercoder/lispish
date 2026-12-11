@@ -20,6 +20,9 @@ public sealed partial class Evaluator
         DefineRecordPredicateAndAccessors(_memberType, _global);
     }
 
+    internal static bool IsDotNetMember(SExprBase value) =>
+        value is RecordValue record && record.Type.Printer == PrintMember;
+
     // (reflect type [:static|:instance|:all]) lists the type's public properties, fields and methods.
     private List EvalReflect(List list)
     {

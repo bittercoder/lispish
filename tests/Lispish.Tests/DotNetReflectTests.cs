@@ -81,3 +81,21 @@ public class ReflectSample
     public int Size => 0;
     public void Grow(params int[] by) { }
 }
+
+public class DotNetReflectReplTests
+{
+    private static string Run(string input)
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        Repl.Run(new StringReader(input), output);
+        return output.ToString();
+    }
+
+    [Fact]
+    public void TheReplShowsOneMemberPerLine() => Assert.Contains(
+        "(#<field Count System.Int32>\n #<property Name System.String>\n #<method (Make) ",
+        Run("(reflect Lispish.Tests.ReflectSample)\n"));
+
+    [Fact]
+    public void OtherListsStayOnOneLine() => Assert.Contains("(1 2)\n", Run("'(1 2)\n"));
+}

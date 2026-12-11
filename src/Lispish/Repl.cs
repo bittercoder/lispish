@@ -53,7 +53,7 @@ public static class Repl
             {
                 try
                 {
-                    output.WriteLine(evaluator.Eval(expression).ToSyntax());
+                    output.WriteLine(Show(evaluator.Eval(expression)));
                 }
                 catch (EvalException e)
                 {
@@ -63,6 +63,12 @@ public static class Repl
             }
         }
     }
+
+    // A list of .NET members is too long to read on one line, so it is written with a member on each.
+    private static string Show(SExprBase value) =>
+        value is List { IsEmpty: false } list && list.All(Evaluator.IsDotNetMember)
+            ? "(" + string.Join("\n ", list.Select(m => m.ToSyntax())) + ")"
+            : value.ToSyntax();
 
     private static bool IsIncomplete(ParseException e) =>
         e.Message.StartsWith("Unterminated", StringComparison.Ordinal);
