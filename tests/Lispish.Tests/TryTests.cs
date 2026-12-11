@@ -15,7 +15,7 @@ public class TryTests
     [InlineData("(try " + Parse + " (catch System.SystemException e 1) (catch System.FormatException e 2))", "1")]
     [InlineData("(try (/ 1 0) (catch System.DivideByZeroException e :zero))", ":zero")]
     [InlineData("(try (+ 1 (/ 1 0)) (catch System.ArithmeticException e (.GetType e)))",
-        "#<System.Type>")]
+        "#<System.Reflection.TypeInfo>")]
     [InlineData("(try (nope) (catch System.Exception e (.Detail e)))", "\"Unbound symbol: nope\"")]
     [InlineData("(try (.Substring \"a\" 5) (catch System.ArgumentOutOfRangeException e (.ParamName e)))",
         "\"startIndex\"")]
