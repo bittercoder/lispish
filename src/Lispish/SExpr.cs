@@ -119,15 +119,47 @@ public record CharacterValue(Rune Value) : AtomBase
 /// </summary>
 public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
-    // The global binding that evaluating this symbol found, so that the next time is quicker. It is not part of the
-    // symbol's value: it is left out of equality and is not copied, as a copy may have a different name.
-    internal Cell? GlobalCell;
+    // Either the global binding that evaluating this symbol found, so that the next time is quicker, or the template a
+    // symbol was written in. They share a field so that the symbols a parser makes are no bigger for the latter. It is
+    // not part of the symbol's value, so is left out of equality.
+    private object? _link;
+
+    private sealed class TemplateLink(Environment home)
+    {
+        public readonly Environment Home = home;
+        public Cell? Cell;
+    }
+
+    internal Cell? GlobalCell
+    {
+        get => _link as Cell ?? (_link as TemplateLink)?.Cell;
+        set
+        {
+            if (_link is TemplateLink template) template.Cell = value;
+            else _link = value;
+        }
+    }
+
+    /// <summary>
+    /// For a name that was written in a quasiquote template, the scope its meaning comes from. It is looked up there,
+    /// not where the code ends up, so it cannot be captured by a binding there.
+    /// </summary>
+    internal Environment? Home => (_link as TemplateLink)?.Home;
+
+    /// <summary>This name as written in a template whose names are looked up in the given scope.</summary>
+    internal Symbol WithHome(Environment home)
+    {
+        var copy = this with { };
+        copy._link = new TemplateLink(home);
+        return copy;
+    }
 
     protected Symbol(Symbol original) : base(original)
     {
         Name = original.Name;
         Package = original.Package;
         IsInternal = original.IsInternal;
+        if (original.Home is { } home) _link = new TemplateLink(home);
     }
 
     public virtual bool Equals(Symbol? other) =>

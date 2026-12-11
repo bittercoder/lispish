@@ -1,5 +1,8 @@
 namespace Lispish;
 
+/// <summary>What a scope was made for: not a call, a call of a named function or macro, or a call of a lambda.</summary>
+internal enum Frame : byte { None, Call, Lambda }
+
 /// <summary>A binding in a scope that holds many, so that code which found it once can read it again directly.</summary>
 internal sealed class Cell(Environment owner, SExprBase value)
 {
@@ -52,6 +55,25 @@ public sealed class Environment(Environment? parent = null)
         for (var scope = this; scope is not null; scope = scope.Parent)
             if (scope._aliases is not null) all.UnionWith(scope._aliases.Keys);
         return all;
+    }
+
+    /// <summary>Whether this is the scope holding the arguments of a call, and of what.</summary>
+    internal Frame Frame { get; init; }
+
+    /// <summary>
+    /// The scope in which the function or macro being run here was defined, or this scope if none is being run. A
+    /// lambda is part of what it is written in, so it is passed over, unless there is nothing around it.
+    /// </summary>
+    internal Environment DefinitionScope()
+    {
+        var outsideLambda = this;
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope.Frame == Frame.Lambda) outsideLambda = scope.Parent!;
+            else if (scope.Frame == Frame.Call) return scope.Parent!;
+        }
+
+        return outsideLambda;
     }
 
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
