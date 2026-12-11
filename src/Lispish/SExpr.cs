@@ -415,23 +415,23 @@ public readonly record struct SourcePosition
     /// <summary>The file the code was read from, if it was read from one.</summary>
     public string? File => _columnAndFile >>> ColumnBits is > 0 and var file ? Named(file) : null;
 
-    /// <summary>The same place, in a file.</summary>
-    internal SourcePosition In(string file)
+    /// <summary>Makes a file known to positions once, for <see cref="In(int)"/> to use for every node in it.</summary>
+    /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>
+    internal static int Intern(string file)
     {
         lock (Files)
         {
             var id = Files.IndexOf(file);
-            if (id < 0)
-            {
-                // Beyond what there is room for, a position is left without its file.
-                if (Files.Count >= 1 << (32 - ColumnBits)) return this;
-                id = Files.Count;
-                Files.Add(file);
-            }
-
-            return new SourcePosition(Line, Column, id);
+            if (id >= 0) return id;
+            // Beyond what there is room for, a position is left without its file.
+            if (Files.Count >= 1 << (32 - ColumnBits)) return 0;
+            Files.Add(file);
+            return Files.Count - 1;
         }
     }
+
+    /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
+    internal SourcePosition In(int file) => new(Line, Column, file);
 
     private static string Named(int id)
     {

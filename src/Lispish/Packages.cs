@@ -81,7 +81,8 @@ internal static class Packages
     private static string Build(SortedDictionary<string, string> references, string folder)
     {
         var framework = $"net{System.Environment.Version.Major}.{System.Environment.Version.Minor}";
-        var key = string.Join('\n', references.Select(r => $"{r.Key}={r.Value}").Prepend(folder).Prepend(framework));
+        var key = string.Join('\n', references.Select(r => $"{r.Key}={r.Value}")
+            .Prepend(Configuration(folder)).Prepend(folder).Prepend(framework));
         var chosenOrDefault = System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
             ? chosen
             : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData,
@@ -120,6 +121,34 @@ internal static class Packages
         return assembly;
     }
 
+    // What the nuget.config files that apply say, as NuGet looks for them: in the folder and each one above it, then the
+    // user's. A change to any of them, such as to a source, is a different build.
+    private static string Configuration(string folder)
+    {
+        var files = new List<string>();
+        for (var directory = new DirectoryInfo(folder); directory is not null; directory = directory.Parent)
+            files.AddRange(directory.EnumerateFiles().Where(f => f.Name.Equals("nuget.config", StringComparison.OrdinalIgnoreCase))
+                .Select(f => f.FullName));
+        var home = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
+        var user = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
+        foreach (var directory in new[] { Path.Combine(home, ".nuget", "NuGet"), Path.Combine(user, "NuGet") })
+            if (Directory.Exists(directory))
+                files.AddRange(Directory.EnumerateFiles(directory)
+                    .Where(f => Path.GetFileName(f).Equals("nuget.config", StringComparison.OrdinalIgnoreCase)));
+
+        return string.Join('\n', files.Distinct().Select(file =>
+        {
+            try
+            {
+                return $"{file}:{Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))}";
+            }
+            catch (IOException)
+            {
+                return file;
+            }
+        }));
+    }
+
     private static FileStream Hold(string path)
     {
         var waiting = Stopwatch.StartNew();
@@ -135,6 +164,12 @@ internal static class Packages
             }
         }
     }
+
+    // How long a restore or build may take: ten minutes, or LISPISH_PACKAGE_TIMEOUT seconds.
+    private static TimeSpan Timeout() =>
+        int.TryParse(System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_TIMEOUT"), out var seconds) && seconds > 0
+            ? TimeSpan.FromSeconds(seconds)
+            : TimeSpan.FromMinutes(10);
 
     private static void Dotnet(string[] arguments, string directory)
     {
@@ -161,8 +196,18 @@ internal static class Packages
         {
             process.StandardInput.Close();
             var errors = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
+            var outputTask = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(Timeout()))
+            {
+                // dotnet starts others, such as the build server, which hold the pipes open.
+                process.Kill(entireProcessTree: true);
+                throw new EvalException(
+                    $"package: dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; "
+                    + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it may take", default);
+            }
+
+            process.WaitForExit(); // for the output to be complete
+            var output = outputTask.Result;
             if (process.ExitCode == 0) return;
 
             var reasons = (output + errors.Result).Split('\n')
@@ -189,7 +234,7 @@ internal static class Packages
             .Select(path => (Path: path, Name: AssemblyName.GetAssemblyName(path)))
             .ToArray();
 
-        // Checked before any is loaded, so that a failure changes nothing. The package's version is compared, as the
+        // Checked before any is loaded, so that a conflict changes nothing. The package's version is compared, as the
         // assembly's is often the same from one release to the next.
         var packages = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
         foreach (var (id, version) in packages)
@@ -203,18 +248,28 @@ internal static class Packages
         var current = AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetName().Name!)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Loading an assembly can ask for the others, so the resolver is there from the start.
         Resolvers.Add(resolver);
-        foreach (var (path, name) in found)
+        try
         {
-            if (current.Contains(name.Name!)) continue;
-            try
+            foreach (var (path, name) in found)
             {
-                AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+                if (current.Contains(name.Name!)) continue;
+                try
+                {
+                    AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
+                }
+                catch (Exception e) when (e is IOException or BadImageFormatException)
+                {
+                    throw new EvalException($"package: {name.Name} cannot be loaded: {e.Message}", default, e);
+                }
             }
-            catch (Exception e) when (e is IOException or BadImageFormatException)
-            {
-                throw new EvalException($"package: {name.Name} cannot be loaded: {e.Message}", default, e);
-            }
+        }
+        catch
+        {
+            // Assemblies cannot be unloaded, but a package that did not load should not be searched for others.
+            Resolvers.Remove(resolver);
+            throw;
         }
 
         foreach (var (id, version) in packages) Loaded[id] = version;
