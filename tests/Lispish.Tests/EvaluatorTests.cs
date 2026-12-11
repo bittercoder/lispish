@@ -101,7 +101,7 @@ public class EvaluatorTests
     [InlineData("(decimal ##Inf)", "overflow")]
     [InlineData("(-)", "at least one argument")]
     [InlineData("(quote 1 2)", "exactly one argument")]
-    [InlineData("pkg:x", "not supported")]
+    [InlineData("pkg:x", "Unknown .NET type: pkg")]
     public void Errors(string source, string message)
     {
         var e = Assert.Throws<EvalException>(() => Eval(source));

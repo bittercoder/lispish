@@ -39,7 +39,7 @@ public sealed record ClosureValue(
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
 /// <c>lazy-seq</c> are handled here, and any other list is a function
-/// call. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
+/// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
@@ -101,8 +101,7 @@ public sealed partial class Evaluator
                 switch (expr)
                 {
                     case Symbol { Package: not null } s:
-                        throw new EvalException(
-                            $"Package-qualified symbols are not supported yet: {s.ToSyntax()}", s.Position);
+                        return Result(DotNet.ReadStatic(s));
                     case Symbol s:
                         return env.TryLookup(s, out var value)
                             ? Result(value)
