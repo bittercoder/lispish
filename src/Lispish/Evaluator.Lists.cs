@@ -33,6 +33,28 @@ public sealed partial class Evaluator
         Alias("cdr", "rest");
     }
 
+    // A .NET collection read as a lazy sequence. It is enumerated afresh every time one is made, and only as far as
+    // it is read, so an endless one is no trouble.
+    private static ISequence Enumerate(System.Collections.IEnumerable source)
+    {
+        System.Collections.IEnumerator? items = null;
+        LazySeq Next() => new(() =>
+        {
+            try
+            {
+                items ??= source.GetEnumerator();
+                if (items.MoveNext()) return new ConsSequence(DotNet.ToLispish(items.Current), Next());
+                (items as IDisposable)?.Dispose();
+                return List.Empty;
+            }
+            catch (Exception e) when (e is not EvalException)
+            {
+                throw new EvalException($"Reading a .NET collection failed: {e.Message}", default);
+            }
+        });
+        return Next();
+    }
+
     // Putting an item in front never looks inside the sequence, so it doesn't force a lazy one.
     private static SExprBase Cons(SExprBase first, ISequence rest) =>
         rest is List list ? List.Cons(first, list) : new ConsSequence(first, rest);
@@ -171,6 +193,7 @@ public sealed partial class Evaluator
     {
         ISequence sequence when Sequences.IsSequence(value) => sequence,
         NilValue => List.Empty,
+        DotNetObject { Value: System.Collections.IEnumerable items } => Enumerate(items),
         _ => throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default)
     };
 }

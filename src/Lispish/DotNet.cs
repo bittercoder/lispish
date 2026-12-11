@@ -212,7 +212,7 @@ internal static partial class DotNet
                 && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);
 
-    private static SExprBase ToLispish(object? value) => value switch
+    internal static SExprBase ToLispish(object? value) => value switch
     {
         null => NilValue.Instance,
         SExprBase lisp => lisp, // one that was passed in as an object

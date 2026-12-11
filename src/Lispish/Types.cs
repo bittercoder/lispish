@@ -27,6 +27,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType List = Add("list");
     public static readonly BuiltinType LazySeq = Add("lazy-seq");
     public static readonly BuiltinType Function = Add("function");
+    public static readonly BuiltinType Enumerable = Add("enumerable");
 
     private BuiltinType(string name) : base(name)
     {
@@ -56,11 +57,12 @@ public sealed class BuiltinType : LispType
         Lispish.Symbol => Symbol,
         KeywordValue => Keyword,
         BooleanValue => Boolean,
+        DotNetObject { Value: System.Collections.IEnumerable } => Enumerable,
         NilValue => Nil,
         Lispish.List => List,
         // cons in front of a lazy sequence gives another sequence that is produced on demand
         Lispish.LazySeq or ConsSequence => LazySeq,
         BuiltinFunction or ClosureValue or GenericFunction => Function,
-        _ => null // protocols
+        _ => null // protocols and other .NET objects
     };
 }
