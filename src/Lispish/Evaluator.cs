@@ -172,6 +172,19 @@ public sealed partial class Evaluator
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
                 foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                // apply is replaced by the call it describes.
+                while ((object)callee == _apply)
+                {
+                    try
+                    {
+                        (callee, args) = Spread(args);
+                    }
+                    catch (EvalException error) when (!error.Position.IsKnown)
+                    {
+                        throw new EvalException(error.Detail, list.Position);
+                    }
+                }
+
                 // A generic function is replaced by the method it chooses, which is then called like any function.
                 if (callee is GenericFunction generic)
                 {
