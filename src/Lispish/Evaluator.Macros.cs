@@ -133,7 +133,7 @@ public sealed partial class Evaluator
 
         switch ((list.First as Symbol)?.Name)
         {
-            case "quote" or "defrecord" or "defexception" or "defgeneric" or "defprotocol": return code;
+            case "quote" or "defrecord" or "defexception" or "defclass" or "defgeneric" or "defprotocol": return code;
             case "quasiquote":
                 return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, bound, depth + 1)) : code;
             case "let" when list.Count >= 2 && items[1] is List bindings:

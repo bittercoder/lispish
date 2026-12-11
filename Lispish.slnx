@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lispish/Lispish.csproj" />
+    <Project Path="src/Lispish.Web/Lispish.Web.csproj" />
   </Folder>
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Lispish.Benchmarks/Lispish.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />
+    <Project Path="tests/Lispish.Web.Tests/Lispish.Web.Tests.csproj" />
   </Folder>
 </Solution>

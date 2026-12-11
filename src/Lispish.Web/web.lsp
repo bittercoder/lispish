@@ -1,0 +1,72 @@
+; The forms that only a web host has. They are evaluated when a web evaluator is made, so a program run by the plain
+; lispish host, which has no ASP.NET Core, does not see them.
+;
+; Endpoints are .NET classes (see defclass) whose methods carry Wolverine's attributes, so everything Wolverine does
+; with a method applies: route values, query strings, headers, JSON bodies and results are mapped from the parameter
+; and return types.
+
+; Makes attribute names such as WolverineGet and Authorize, and the Results helpers, available.
+(import Wolverine.Http)
+(import Microsoft.AspNetCore.Http)
+(import Microsoft.AspNetCore.Mvc)
+(import Microsoft.AspNetCore.Authorization)
+(import Microsoft.Extensions.DependencyInjection)
+(import Microsoft.AspNetCore.Http.Results :as Results)
+
+(define (append-two a b) (if (empty? a) b (cons (first a) (append-two (rest a) b))))
+(define (append-all lists) (if (empty? lists) () (append-two (first lists) (append-all (rest lists)))))
+
+(define (endpoint-verb-attribute verb)
+  (case verb
+    get 'WolverineGet
+    post 'WolverinePost
+    put 'WolverinePut
+    delete 'WolverineDelete
+    patch 'WolverinePatch
+    head 'WolverineHead
+    options 'WolverineOptions
+    (throw (new System.ArgumentException
+                (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")))))
+
+; (verb route (parameter...) ReturnType [(:attributes ...)] body...) as a static method of the endpoint class.
+(define (endpoint-member clause)
+  (let (verb (first clause)
+        route (second clause)
+        parameters (second (rest clause))
+        returns (second (rest (rest clause)))
+        body (rest (rest (rest (rest clause))))
+        written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))
+                     (equals (first (first body)) :attributes))
+        extra (if written (rest (first body)) ())
+        body (if written (rest body) body))
+    `(static ,(endpoint-name verb route) ,parameters ,returns
+       (:attributes (,(endpoint-verb-attribute verb) ,route) ,@extra)
+       ,@body)))
+
+; (defendpoints Name option... (verb route (parameter...) ReturnType body...)...) defines a class of endpoints.
+;   option: (:prefix "/api") puts that in front of every route
+;           (:attributes ...) puts attributes on the class
+;   verb:   get, post, put, delete, patch, head or options
+;   route:  "/todos/{id}", whose values are given to the parameters of the same name
+;   parameter: (name Type [(:attributes (FromHeader :Name "X-Agent"))]); one that is not in the route is read from the
+;           query string, or from the JSON body if it is of a class, or from a service if it has [FromServices]
+;   body:   starts with (:attributes ...) to put attributes, such as (Authorize), on the method
+(defmacro defendpoints (name & clauses)
+  (let (is-option (lambda (clause) (equals (first clause) :prefix))
+        is-attributes (lambda (clause) (equals (first clause) :attributes))
+        prefixes (map (lambda (clause) `(RoutePrefix ,(second clause))) (filter is-option clauses))
+        written (append-all (map rest (filter is-attributes clauses)))
+        endpoints (filter (lambda (clause) (not (or (is-option clause) (is-attributes clause)))) clauses))
+    `(defclass ,name
+       (:attributes ,@prefixes ,@written)
+       ,@(map endpoint-member endpoints))))
+
+; ---- results, for endpoints that return IResult
+
+(define (ok & body) (if (empty? body) (Results:Ok) (Results:Ok (first body))))
+(define (created url body) (Results:Created url body))
+(define (no-content) (Results:NoContent))
+(define (not-found & body) (if (empty? body) (Results:NotFound) (Results:NotFound (first body))))
+(define (bad-request & body) (if (empty? body) (Results:BadRequest) (Results:BadRequest (first body))))
+(define (status code) (Results:StatusCode code))
+(define (text value) (Results:Text value))
