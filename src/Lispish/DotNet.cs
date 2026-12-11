@@ -147,6 +147,53 @@ internal static class DotNet
         _ => new DotNetObject(value)
     };
 
+    /// <summary>
+    /// Every public type that is in a namespace and not nested in another type. The framework is loaded first, so
+    /// that the answer does not depend on what happens to have been used already.
+    /// </summary>
+    public static IEnumerable<Type> PublicTypes()
+    {
+        LoadFramework();
+        return AppDomain.CurrentDomain.GetAssemblies()
+            .Where(a => !a.IsDynamic)
+            .SelectMany(ExportedTypes)
+            .Where(t => !t.IsNested && !string.IsNullOrEmpty(t.Namespace));
+    }
+
+    private static Type[] ExportedTypes(Assembly assembly)
+    {
+        try
+        {
+            return assembly.GetExportedTypes();
+        }
+        catch (Exception e) when (e is FileNotFoundException or FileLoadException or TypeLoadException)
+        {
+            return []; // something it depends on is missing
+        }
+    }
+
+    /// <summary>The namespaces that have public types, and those that contain them.</summary>
+    public static HashSet<string> Namespaces()
+    {
+        var all = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in PublicTypes())
+        {
+            for (var name = type.Namespace!; all.Add(name) && name.LastIndexOf('.') is > 0 and var dot; name = name[..dot])
+            {
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>A type's full name, with a generic one written as <c>List&lt;&gt;</c> so that it can be read back.</summary>
+    public static string NameOfDefinition(Type type)
+    {
+        var name = type.FullName!;
+        var tick = name.IndexOf('`');
+        return tick < 0 ? name : $"{name[..tick]}<{new string(',', type.GetGenericArguments().Length - 1)}>";
+    }
+
     /// <summary>A type's full name as it would be written in C#.</summary>
     public static string NameOf(Type type)
     {

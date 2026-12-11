@@ -64,9 +64,9 @@ public static class Repl
         }
     }
 
-    // A list of .NET members is too long to read on one line, so it is written with a member on each.
+    // A list of .NET members or types is too long to read on one line, so it is written with a member on each.
     private static string Show(SExprBase value) =>
-        value is List { IsEmpty: false } list && list.All(Evaluator.IsDotNetMember)
+        value is List { IsEmpty: false } list && list.All(Evaluator.IsDotNetDescription)
             ? "(" + string.Join("\n ", list.Select(m => m.ToSyntax())) + ")"
             : value.ToSyntax();
 
