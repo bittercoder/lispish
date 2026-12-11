@@ -16,6 +16,9 @@ internal static partial class DotNet
         return (definition[..definition.IndexOf('<')], types);
     }
 
+    private static string WithTypeArguments(string name, Type[] types) =>
+        $"{name}<{string.Join(",", types.Select(NameOf))}>";
+
     // The method with its type arguments, or null if it can't take them or they can't all be worked out.
     private static MethodBase? Close(MethodBase method, Type[]? given, IReadOnlyList<SExprBase> args)
     {
@@ -51,6 +54,13 @@ internal static partial class DotNet
             else return null;
             // A string is read as a span of its characters.
             var given = IsSpan(wanted) && natural is string ? typeof(char[]) : natural.GetType();
+            // A list stands for a collection wherever a collection is wanted, not just T.
+            if (IsList(args[i]) && !wanted.IsGenericMethodParameter)
+            {
+                if (ArrayTypeOf(args[i]) is not { } array) continue;
+                given = array;
+            }
+
             pairs.Add((wanted, given));
         }
 

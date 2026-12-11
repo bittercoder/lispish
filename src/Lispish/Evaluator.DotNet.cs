@@ -40,6 +40,11 @@ public sealed partial class Evaluator
                     when DotNet.IsMemberName(head.Name):
                 {
                     var args = place.Rest.Select(a => Eval(a, env)).ToArray();
+                    // Reading a struct from a member gives a copy, so changing it would change nothing else.
+                    if (args is [DotNetObject { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
+                        throw new EvalException(
+                            $"{head.Name} cannot be set on a copy of a struct; "
+                            + "give the copy a name, change it, and set it back", default);
                     var value = Eval(list[2], env);
                     DotNet.WriteMember(head.Name, args, value);
                     return value;
@@ -52,6 +57,25 @@ public sealed partial class Evaluator
         {
             throw new EvalException(e.Detail, list.Position);
         }
+    }
+
+    // Whether an expression reads or calls a .NET member.
+    private static bool IsMemberUse(SExprBase expression) => expression is Symbol { Package: not null }
+        or List { IsEmpty: false, First: Symbol { Package: not null } }
+        || expression is List { IsEmpty: false, First: Symbol head } && DotNet.IsMemberName(head.Name);
+
+    // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).
+    private static BuiltinFunction Specialise(Symbol symbol, Environment env)
+    {
+        var at = symbol.Position;
+        if (!TypeNames.TrySplitGeneric(symbol.Name, out var definition, out var arguments)
+            || definition[..definition.IndexOf('<')] is var name && !env.TryLookup(name, out var value))
+            throw new EvalException($"Unbound symbol: {symbol.Name}", at);
+
+        if (value is not BuiltinFunction { Specialise: { } specialise })
+            throw new EvalException($"{name} takes no type arguments", at);
+
+        return specialise(arguments.Select(a => DotNet.FindType(ExpandAliases(a, env), at)).ToArray());
     }
 
     // (import Type :as Name) lets Name be written for the .NET type.

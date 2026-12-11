@@ -161,7 +161,17 @@ internal static partial class DotNet
     {
         var name = symbol.ToSyntax();
         MethodBase[] methods = members.OfType<MethodInfo>().Where(m => !m.IsSpecialName).ToArray<MethodBase>();
-        return new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
+        var function = new BuiltinFunction(name, (args, _) => Invoke(methods, null, args, name, typeArguments));
+        if (typeArguments is not null || !methods.Any(m => m.IsGenericMethodDefinition)) return function;
+
+        return function with
+        {
+            Specialise = types =>
+            {
+                var specialised = WithTypeArguments(name, types);
+                return new BuiltinFunction(specialised, (args, _) => Invoke(methods, null, args, specialised, types));
+            }
+        };
     }
 
     // The type whose static member a qualified symbol names.

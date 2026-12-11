@@ -27,6 +27,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// </summary>
     public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
 
+    /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
+    internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
+
     public override string ToSyntax() => $"#<builtin {Name}>";
 }
 
@@ -126,7 +129,7 @@ public sealed partial class Evaluator
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
                             ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, s.Home ?? env)))
-                            : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
+                            : Result(Specialise(s, s.Home ?? env));
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
                         return Result(expr);
