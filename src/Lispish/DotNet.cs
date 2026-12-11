@@ -35,10 +35,10 @@ internal static partial class DotNet
 
         // Misses are not remembered, as an assembly loaded later may have the type.
         var metadataName = MetadataName(name);
-        if (!TryFindLoaded(metadataName, out type))
+        if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
         {
             LoadFramework();
-            if (!TryFindLoaded(metadataName, out type)) return false;
+            if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type)) return false;
         }
 
         Types[name] = type;
@@ -74,6 +74,22 @@ internal static partial class DotNet
             if (assembly.GetType(name) is not { IsVisible: true } found) continue;
             type = found;
             return true;
+        }
+
+        type = null!;
+        return false;
+    }
+
+    // .NET calls a nested type Outer+Inner, but it is written Outer.Inner as in C#. The last dots are the ones that
+    // can stand for a +, so they are tried first.
+    private static bool TryFindNested(string name, out Type type)
+    {
+        var chars = name.ToCharArray();
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            if (chars[i] != '.') continue;
+            chars[i] = '+';
+            if (TryFindLoaded(new string(chars), out type)) return true;
         }
 
         type = null!;

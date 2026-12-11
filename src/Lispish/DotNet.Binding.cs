@@ -289,6 +289,8 @@ internal static partial class DotNet
         var (name, written) = SplitMethodName(dotted[1..]);
         var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
         var rest = args.Skip(1).ToArray();
+        if (receiver is Array array && name == "Item" && rest.Length > 0)
+            return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));
 
         foreach (var member in members)
         {
@@ -320,6 +322,13 @@ internal static partial class DotNet
             ? throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default)
             : receiver;
     }
+
+    // The indices of an array element, one for each of its dimensions.
+    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args) => args
+        .Select(a => TryConvert(a, typeof(int), out var index) && index.Value is int i
+            ? i
+            : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
+        .ToArray();
 
     private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => type
         .GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -361,6 +370,18 @@ internal static partial class DotNet
         var type = receiver.GetType();
         var name = dotted[1..];
         var indices = args.Skip(1).ToArray();
+
+        if (receiver is Array array && name == "Item" && indices.Length > 0)
+        {
+            if (!TryConvert(value, type.GetElementType()!, out var element))
+                throw new EvalException($"{dotted} cannot be set to {value.ToSyntax()}", default);
+            Guard(dotted, () =>
+            {
+                array.SetValue(element.Value, Indices(dotted, indices));
+                return true;
+            });
+            return;
+        }
 
         if (indices.Length > 0 && Indexers(type, name).ToList() is { Count: > 0 } indexers)
         {
@@ -413,7 +434,8 @@ internal static partial class DotNet
         {
             throw new EvalException($"{name} failed: {inner.Message}", default);
         }
-        catch (Exception e) when (e is NotSupportedException or ArgumentException) // such as a ref struct result
+        // such as a ref struct result, or an index that is out of range
+        catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
             throw new EvalException($"{name} failed: {e.Message}", default);
         }
