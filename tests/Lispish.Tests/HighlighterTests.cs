@@ -1,0 +1,44 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class HighlighterTests
+{
+    // One letter for each character: h head, s string, c comment, x unmatched ")", 1-3 a bracket by depth, . plain.
+    private static string Styles(string text) => string.Concat(Highlighter.Classify(text).Select(style => style switch
+    {
+        Style.Head => 'h',
+        Style.Text => 's',
+        Style.Comment => 'c',
+        Style.Unmatched => 'x',
+        Style.Bracket1 => '1',
+        Style.Bracket2 => '2',
+        Style.Bracket3 => '3',
+        _ => '.'
+    }));
+
+    [Theory]
+    [InlineData("(map f xs)", "1hhh.....1")]
+    [InlineData("(a (b (c (d))))", "1h.2h.3h.1h1321")] // colours repeat after three levels
+    [InlineData("(define (f x", "1hhhhhh.2h..")] // unfinished input
+    [InlineData("(a))", "1h1x")]
+    [InlineData("(p \"a (b)\" 1)", "1h.sssssss..1")]
+    [InlineData("(p \"a\\\" )", "1h.ssssss")] // an escaped quote doesn't end a string, which may be unfinished
+    [InlineData("(a #\\( #\\))", "1h.sss.sss1")] // character literals are not brackets
+    [InlineData("a ; (b\n(c)", "..cccc.1h1")]
+    [InlineData("#| (a #| b |# |# (c)", "cccccccccccccccc.1h1")]
+    [InlineData("#| (a", "ccccc")]
+    [InlineData("'(a (b))", ".1..2h21")] // the first item of quoted data is not a method name
+    [InlineData("( a)", "1.h1")]
+    [InlineData("((f) x)", "12h2..1")]
+    public void Classifies(string text, string expected) => Assert.Equal(expected, Styles(text));
+
+    [Fact]
+    public void RendersWithColourCodesAndResetsAtTheEnd() => Assert.Equal(
+        "\u001b[33m(\u001b[94mf\u001b[0m \u001b[38;5;209m\"s\"\u001b[33m)\u001b[0m",
+        Highlighter.Render("(f \"s\")"));
+
+    [Fact]
+    public void CanRenderTheEndOfALongerText() => Assert.Equal(
+        "\u001b[38;5;209mb\"\u001b[33m)\u001b[0m", Highlighter.Render("(f \"a\nb\")", from: 6));
+}

@@ -1,0 +1,141 @@
+using System.Text;
+
+namespace Lispish;
+
+/// <summary>How a character of source is shown.</summary>
+public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3 }
+
+/// <summary>
+/// Colours source text for a terminal. It does not use the parser, as it has to cope with text that is still being
+/// typed: unclosed lists, strings and comments, and stray closing brackets.
+/// </summary>
+public static class Highlighter
+{
+    private const string Reset = "\u001b[0m";
+
+    /// <summary>
+    /// The style of each character. A bracket and the one that closes it share a colour, which depends on how deeply
+    /// they are nested. The name at the front of a list, usually of a function, stands out from its arguments.
+    /// </summary>
+    public static Style[] Classify(string text)
+    {
+        var styles = new Style[text.Length];
+        var depth = 0;
+        var atHead = false; // whether the next atom is the first item of a list
+        var i = 0;
+        while (i < text.Length)
+        {
+            var c = text[i];
+            var start = i;
+            if (char.IsWhiteSpace(c))
+            {
+                i++;
+            }
+            else if (c == ';')
+            {
+                while (i < text.Length && text[i] != '\n') i++;
+                Array.Fill(styles, Style.Comment, start, i - start);
+            }
+            else if (c == '#' && Next(text, i) == '|')
+            {
+                i = EndOfBlockComment(text, i);
+                Array.Fill(styles, Style.Comment, start, i - start);
+            }
+            else if (c == '(')
+            {
+                styles[i] = Bracket(depth++);
+                atHead = i == 0 || text[i - 1] is not ('\'' or '`'); // quoted data is not a call
+                i++;
+            }
+            else if (c == ')')
+            {
+                styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
+                atHead = false;
+                i++;
+            }
+            else if (c == '"')
+            {
+                for (i++; i < text.Length && text[i] != '"'; i++)
+                    if (text[i] == '\\') i++;
+                i = Math.Min(i + 1, text.Length);
+                Array.Fill(styles, Style.Text, start, i - start);
+                atHead = false;
+            }
+            else if (c is '\'' or '`' or ',')
+            {
+                atHead = false;
+                i++;
+            }
+            else
+            {
+                var character = c == '#' && Next(text, i) == '\\';
+                if (character) i = Math.Min(i + 3, text.Length); // the character itself may be a bracket or quote
+                while (i < text.Length && !IsDelimiter(text[i])) i++;
+                if (character) Array.Fill(styles, Style.Text, start, i - start);
+                else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
+                atHead = false;
+            }
+        }
+
+        return styles;
+    }
+
+    /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
+    public static string Render(string text, int from = 0)
+    {
+        var styles = Classify(text);
+        var result = new StringBuilder();
+        var current = Style.Plain;
+        for (var i = from; i < text.Length; i++)
+        {
+            if (styles[i] != current)
+            {
+                // An unmatched bracket sets the background too, which only a reset undoes.
+                if (current == Style.Unmatched && styles[i] != Style.Plain) result.Append(Reset);
+                current = styles[i];
+                result.Append(Code(current));
+            }
+
+            result.Append(text[i]);
+        }
+
+        if (current != Style.Plain) result.Append(Reset);
+        return result.ToString();
+    }
+
+    private static string Code(Style style) => style switch
+    {
+        Style.Head => "\u001b[94m",          // blue
+        Style.Text => "\u001b[38;5;209m",    // peach
+        Style.Comment => "\u001b[32m",       // green
+        Style.Unmatched => "\u001b[97;41m",  // white on red
+        Style.Bracket1 => "\u001b[33m",      // yellow
+        Style.Bracket2 => "\u001b[35m",      // magenta
+        Style.Bracket3 => "\u001b[36m",      // cyan
+        _ => Reset                           // the terminal's own colour
+    };
+
+    private static Style Bracket(int depth) => Style.Bracket1 + depth % 3;
+
+    private static char Next(string text, int i) => i + 1 < text.Length ? text[i + 1] : '\0';
+
+    private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
+
+    // Block comments nest. One that is not closed runs to the end.
+    private static int EndOfBlockComment(string text, int i)
+    {
+        var depth = 0;
+        while (i < text.Length)
+        {
+            if (text[i] == '#' && Next(text, i) == '|') (depth, i) = (depth + 1, i + 2);
+            else if (text[i] == '|' && Next(text, i) == '#')
+            {
+                (depth, i) = (depth - 1, i + 2);
+                if (depth == 0) return i;
+            }
+            else i++;
+        }
+
+        return text.Length;
+    }
+}
