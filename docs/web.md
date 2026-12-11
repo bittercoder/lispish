@@ -36,7 +36,7 @@ for. `lispish` has no reference to ASP.NET Core or Wolverine (a test checks this
 
     (defendpoints TodoEndpoints
       (:prefix "/todos")
-      (get "/{id}" ((id int) (store TodoStore (:attributes (FromServices)))) Todo
+      (get "/{id}" ((id int) (store TodoStore)) Todo
         (find-todo store id))
       (post "" ((body NewTodo)) Wolverine.Http.CreationResponse ...)
       (delete "/{id}" ((id int)) void
@@ -48,6 +48,9 @@ Each clause is `(verb route (parameter...) ReturnType [(:attributes ...)] body..
 by name, a parameter of a class type is the JSON body, `[FromServices]` and `[FromHeader]` say where others come
 from, and the return type decides the response (`void` is 204, `nil` for a class is 404, `CreationResponse` is 201,
 `IResult` is as it says, anything else is JSON).
+
+A parameter whose type is registered as a service (see `configure-services`) is given that service, with no
+attribute needed, even beside a JSON body. `(:attributes (FromServices))` is only for forcing it.
 
 Results for `IResult` endpoints: `(ok x)`, `(created url x)`, `(no-content)`, `(not-found)`, `(bad-request)`,
 `(status code)`, `(text s)`.
