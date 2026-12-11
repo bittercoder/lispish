@@ -168,6 +168,7 @@ public sealed partial class Evaluator
                                 "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
+                        case "defexception": return Result(EvalDefexception(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
                         case "defmethod": return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));

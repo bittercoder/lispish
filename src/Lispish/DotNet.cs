@@ -71,6 +71,8 @@ internal static partial class DotNet
     {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
+            // Types that programs define are found only by the names they were given.
+            if (assembly.IsDynamic && assembly.GetName().Name == DefinedAssemblyName) continue;
             if (assembly.GetType(name) is not { IsVisible: true } found) continue;
             type = found;
             return true;
