@@ -30,6 +30,19 @@ public sealed class Environment(Environment? parent = null)
 
     public Environment? Parent { get; } = parent;
 
+    /// <summary>Whether this is the scope holding the arguments of a call.</summary>
+    internal bool IsCall { get; init; }
+
+    /// <summary>
+    /// The scope in which the function being run here was defined, or this scope if no function is being run.
+    /// </summary>
+    internal Environment DefinitionScope()
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope.IsCall) return scope.Parent!;
+        return this;
+    }
+
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
     public void DefineType(RecordType type) => (_types ??= new())[type.Name] = type;
 

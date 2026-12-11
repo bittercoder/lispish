@@ -22,14 +22,26 @@ public sealed partial class Evaluator
         return new Template(this, env).Fill(form[1], depth: 1);
     }
 
+    // A template's names keep their meaning, so binding one would not do what it appears to.
+    private static void RequireBindable(Symbol name)
+    {
+        if (name.Home is not null)
+            throw new EvalException(
+                $"Cannot bind {name.Name}, which is written in a template: "
+                + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.Position);
+    }
+
     private sealed class Template(Evaluator evaluator, Environment env)
     {
         private Dictionary<string, Symbol>? _fresh;
+        private readonly Environment _home = env.DefinitionScope();
 
         // The depth counts the quasiquotes around an expression, less the unquotes: only at 1 is an unquote ours.
         public SExprBase Fill(SExprBase expr, int depth) => expr switch
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
+            Symbol { Package: null, Home: null } symbol when symbol.Name != "&" =>
+                symbol.WithHome(_home),
             List { IsEmpty: false } list => FillList(list, depth),
             _ => expr
         };

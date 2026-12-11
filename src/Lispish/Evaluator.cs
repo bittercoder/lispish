@@ -113,7 +113,7 @@ public sealed partial class Evaluator
                     case Symbol { Package: not null } s:
                         return Result(DotNet.ReadStatic(s));
                     case Symbol s:
-                        if (env.TryLookup(s, out var value)) return Result(value);
+                        if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
                             ? Result(DotNet.InstanceMember(s.Name))
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
@@ -325,6 +325,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
         }
 
@@ -348,7 +349,7 @@ public sealed partial class Evaluator
                 $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
         }
 
-        var scope = new Environment(closure.Environment);
+        var scope = new Environment(closure.Environment) { IsCall = true };
         for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
         if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
         return scope;
@@ -406,6 +407,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
             if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
 
+            RequireBindable(name);
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
@@ -440,6 +442,7 @@ public sealed partial class Evaluator
         {
             if (signature.First is not Symbol { Package: null } functionName)
                 throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
+            RequireBindable(functionName);
             env.Define(functionName.Name,
                 MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position));
             return functionName;
@@ -450,6 +453,7 @@ public sealed partial class Evaluator
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 
+        RequireBindable(name);
         env.Define(name.Name, Named(Eval(list[2], env), name.Name));
         return name;
     }

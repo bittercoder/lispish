@@ -32,6 +32,7 @@ public sealed partial class Evaluator
         if (SpecialForms.Contains(name.Name))
             throw new EvalException($"defmacro: {name.Name} is a special form", name.Position);
 
+        RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
         env.Define(name.Name, new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env));
         return name;
@@ -62,6 +63,10 @@ public sealed partial class Evaluator
             {
                 throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
             }
+            else
+            {
+                RequireBindable(symbol);
+            }
         }
     }
 
@@ -70,7 +75,7 @@ public sealed partial class Evaluator
     {
         if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro) return known.Code;
 
-        var scope = new Environment(macro.Environment);
+        var scope = new Environment(macro.Environment) { IsCall = true };
         Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
 
         SExprBase result = NilValue.Instance;

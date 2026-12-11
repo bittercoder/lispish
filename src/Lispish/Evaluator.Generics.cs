@@ -47,6 +47,7 @@ public sealed partial class Evaluator
             };
             if (names.Contains(symbol.Name))
                 throw new EvalException($"defmethod: duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
             types.Add(type);
         }
@@ -70,6 +71,7 @@ public sealed partial class Evaluator
                     $"{form}: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw new EvalException($"{form}: duplicate parameter: {symbol.Name}", symbol.Position);
+            RequireBindable(symbol);
             names.Add(symbol.Name);
         }
 
