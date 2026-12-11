@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Lispish;
@@ -287,6 +288,67 @@ internal static partial class DotNet
             ? Invoke(constructors, null, args, name)
             : throw new EvalException($"{NameOf(type)} cannot be constructed", default);
     }
+
+    /// <summary>Sets the static property or field that <c>Type:Member</c> names.</summary>
+    public static void WriteStatic(Symbol symbol, SExprBase value)
+    {
+        var type = StaticType(symbol);
+        var member = type
+            .GetMember(symbol.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
+            ?? throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", default);
+        Write(member, null, [], value, symbol.ToSyntax());
+    }
+
+    /// <summary>
+    /// Sets a property or field of the first argument of <c>.Member</c>, or its indexer at the other arguments.
+    /// </summary>
+    public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value)
+    {
+        var receiver = Receiver(dotted, args);
+        var type = receiver.GetType();
+        var name = dotted[1..];
+        var indices = args.Skip(1).ToArray();
+
+        if (indices.Length > 0 && Indexers(type, name).ToList() is { Count: > 0 } indexers)
+        {
+            var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
+            if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);
+            Invoke(setters, receiver, [.. indices, value], dotted);
+            return;
+        }
+
+        var member = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
+            ?? throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+        Write(member, receiver, indices, value, dotted);
+    }
+
+    private static void Write(MemberInfo member, object? receiver, SExprBase[] indices, SExprBase value, string name)
+    {
+        var (target, set) = member switch
+        {
+            FieldInfo { IsInitOnly: false, IsLiteral: false } field =>
+                (field.FieldType, (Action<object?>)(v => field.SetValue(receiver, v))),
+            PropertyInfo property when property.GetSetMethod() is { } setter && !IsInitOnly(setter)
+                && property.GetIndexParameters().Length == 0 =>
+                (property.PropertyType, v => property.SetValue(receiver, v)),
+            _ => throw new EvalException($"{name} cannot be set", default)
+        };
+
+        if (indices.Length > 0) throw new EvalException($"{name} cannot be set", default);
+        if (!TryConvert(value, target, out var converted))
+            throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default);
+        Guard(name, () =>
+        {
+            set(converted.Value);
+            return true;
+        });
+    }
+
+    // C# only allows an init accessor to be used while the object is being made.
+    private static bool IsInitOnly(MethodInfo setter) =>
+        setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)

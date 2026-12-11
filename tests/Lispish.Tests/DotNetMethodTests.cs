@@ -139,3 +139,62 @@ public class DotNetConstructionTests
     [InlineData("No new System.Text.StringBuilder method takes (:a)", "(new System.Text.StringBuilder :a)")]
     public void Errors(string message, string source) => Fails(message, source);
 }
+
+public class DotNetSetTests
+{
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    private static void Fails(string message, string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal(message, error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+
+    [Theory]
+    [InlineData("(set! Lispish.Tests.SetFixture:Property 5) Lispish.Tests.SetFixture:Property", "5")]
+    [InlineData("(set! Lispish.Tests.SetFixture:Field \"a\") Lispish.Tests.SetFixture:Field", "\"a\"")]
+    [InlineData("(set! Lispish.Tests.SetFixture:Field nil)", "nil")] // the value set is the result
+    [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Length b) 1) (.ToString b)", "\"a\"")]
+    [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Chars b 0) #\\x) (.ToString b)", "\"xbc\"")]
+    [InlineData("(define f (new Lispish.Tests.SetFixture)) (set! (.Count f) 3) (.Count f)", "3")] // a field
+    [InlineData("(define f (new Lispish.Tests.SetFixture)) (set! (.Item f \"k\") 2) (.Item f \"k\")", "2")]
+    public void Sets(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("set! expects (set! place value), where a place is Type:Member or (.Member object)", "(set! x 1)")]
+    [InlineData("set! expects (set! place value), where a place is Type:Member or (.Member object)",
+        "(set! System.Math:PI)")]
+    [InlineData("System.Math:PI cannot be set", "(set! System.Math:PI 3)")]
+    [InlineData(".Length cannot be set", "(set! (.Length \"abc\") 1)")]
+    [InlineData("Lispish.Tests.SetFixture:Initial cannot be set", "(set! Lispish.Tests.SetFixture:Initial 1)")]
+    [InlineData(".Name cannot be set", "(set! (.Name (new Lispish.Tests.SetFixture)) \"x\")")] // init only
+    [InlineData("Lispish.Tests.SetFixture:Property cannot be set to \"x\"",
+        "(set! Lispish.Tests.SetFixture:Property \"x\")")]
+    [InlineData("System.Math has no public static member named Nope", "(set! System.Math:Nope 1)")]
+    [InlineData("Lispish.Tests.SetFixture has no public instance member named Nope",
+        "(set! (.Nope (new Lispish.Tests.SetFixture)) 1)")]
+    public void Errors(string message, string source) => Fails(message, source);
+}
+
+public class SetFixture
+{
+    private readonly Dictionary<string, int> _items = new();
+    public static int Property { get; set; }
+    public static string? Field;
+    public static readonly int Initial = 0;
+    public int Count;
+    public string Name { get; init; } = "";
+
+    public int this[string key]
+    {
+        get => _items[key];
+        set => _items[key] = value;
+    }
+}
