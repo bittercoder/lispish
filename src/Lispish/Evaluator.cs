@@ -139,6 +139,9 @@ public sealed partial class Evaluator
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
+                        case "let":
+                            (expr, env) = EnterLet(list, env);
+                            continue;
                     }
                 }
 
@@ -311,6 +314,37 @@ public sealed partial class Evaluator
         return list.Count == 4 ? list[3] : NilValue.Instance;
     }
 
+    // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body
+    // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
+    private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
+    {
+        if (form.Count < 2 || form[1] is not List bindings)
+            throw new EvalException("let expects (let (name value...) body...)", form.Position);
+
+        var scope = env;
+        for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
+        {
+            if (rest.First is not Symbol { Package: null } name)
+                throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
+            if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
+
+            // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
+            // value is evaluated inside it, so that a function can call itself.
+            scope = new Environment(scope);
+            scope.Define(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
+        }
+
+        if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
+        var body = form.Rest.Rest;
+        if (body.IsEmpty) return (NilValue.Instance, scope);
+        for (; !body.Rest.IsEmpty; body = body.Rest) Eval(body.First, scope);
+        return (body.First, scope);
+    }
+
+    // A function bound to a name is shown by that name.
+    private static SExprBase Named(SExprBase value, string name) =>
+        value is ClosureValue { Name: null } anonymous ? anonymous with { Name = name } : value;
+
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
 
@@ -332,10 +366,7 @@ public sealed partial class Evaluator
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 
-        var value = Eval(list[2], env);
-        // A function bound to a name is shown by that name.
-        if (value is ClosureValue { Name: null } anonymous) value = anonymous with { Name = name.Name };
-        env.Define(name.Name, value);
+        env.Define(name.Name, Named(Eval(list[2], env), name.Name));
         return name;
     }
 
