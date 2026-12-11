@@ -25,7 +25,17 @@ public sealed class Completer(Evaluator evaluator)
         if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
 
         var dot = token.LastIndexOf('.');
-        if (dot >= 0) return Matching(start + dot + 1, token[(dot + 1)..], DotNet.Children(token[..dot]));
+        if (dot >= 0)
+        {
+            var children = DotNet.Children(token[..dot]);
+            // Defined names may have dots too. If any fits, whole names are offered, .NET ones among them.
+            var dotted = evaluator.GlobalNames()
+                .Where(n => n.StartsWith(token, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            return dotted.Count == 0
+                ? Matching(start + dot + 1, token[(dot + 1)..], children)
+                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)));
+        }
 
         // A REPL command is only recognised when it is the whole line.
         var names = text[..start].Trim() == "("

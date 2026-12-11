@@ -144,4 +144,14 @@ public class CompleterTests
 
     [Fact]
     public void AnUnquoteStillEndsAName() => Assert.Equal("def", Complete("<,def").Replaced);
+
+    [Theory]
+    [InlineData("(+ config.")]
+    [InlineData("(+ config.po")]
+    public void SuggestsDefinedNamesThatHaveADot(string source)
+    {
+        var (replaced, items) = Complete(source, "(define config.port 80)");
+        Assert.Equal(source[3..], replaced);
+        Assert.Equal(["config.port"], items);
+    }
 }
