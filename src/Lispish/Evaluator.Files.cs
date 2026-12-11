@@ -2,37 +2,95 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // The files that require has evaluated, and those it is evaluating. The lock is held while a file is evaluated, so
-    // that another thread requiring it waits until what it defines is there.
-    private readonly Lock _requiring = new();
-    private readonly Dictionary<string, bool> _required = new(StringComparer.Ordinal);
+    // The files that require has evaluated or is evaluating, and what each thread is waiting for. The gate is not held
+    // while a file is evaluated, as it may wait for another thread that requires something.
+    private readonly object _gate = new();
+    private readonly Dictionary<string, Requirement> _required = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Requirement> _awaited = [];
+
+    private sealed class Requirement
+    {
+        public int Owner { get; } = System.Environment.CurrentManagedThreadId;
+        public bool Done { get; set; }
+    }
+
+    // The file this thread is evaluating, for a path that is passed to load by code that has no file.
+    [ThreadStatic] private static string? _evaluatingFile;
 
     // (load "path") evaluates a file and gives its last value. (require "path") evaluates it only if it has not been.
     private void DefineFiles()
     {
         DefineFileFunction("load", (path, at) => Load(path, "load", at));
-        DefineFileFunction("require", (path, at) =>
-        {
-            lock (_requiring)
-            {
-                if (_required.TryGetValue(path, out var done))
-                    return done ? NilValue.Instance : throw new EvalException($"require: circular reference to {path}", at);
-
-                _required[path] = false;
-                try
-                {
-                    Load(path, "require", at);
-                    _required[path] = true;
-                }
-                finally
-                {
-                    if (!_required[path]) _required.Remove(path);
-                }
-
-                return NilValue.Instance;
-            }
-        });
+        DefineFileFunction("require", Require);
     }
+
+    private SExprBase Require(string path, SourcePosition at)
+    {
+        var thread = System.Environment.CurrentManagedThreadId;
+        Requirement mine;
+        lock (_gate)
+        {
+            while (_required.TryGetValue(path, out var other))
+            {
+                if (other.Done) return NilValue.Instance;
+                if (WaitsFor(other, thread))
+                    throw new EvalException($"require: circular reference to {path}", at);
+
+                // Another thread is evaluating it, so what it defines is not all there yet.
+                _awaited[thread] = other;
+                Monitor.Wait(_gate);
+                _awaited.Remove(thread);
+            }
+
+            _required[path] = mine = new Requirement();
+        }
+
+        try
+        {
+            Load(path, "require", at);
+            mine.Done = true;
+            return NilValue.Instance;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (!mine.Done) _required.Remove(path);
+                Monitor.PulseAll(_gate);
+            }
+        }
+    }
+
+    // Whether waiting for a requirement would be waiting for the thread itself, directly or through other threads.
+    private bool WaitsFor(Requirement? requirement, int thread)
+    {
+        while (requirement is { Done: false })
+        {
+            if (requirement.Owner == thread) return true;
+            requirement = _awaited.GetValueOrDefault(requirement.Owner);
+        }
+
+        return false;
+    }
+
+    // A function of a path, which is relative to the folder of the file it is written in.
+    private void DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body) =>
+        _global.Define(name, new BuiltinFunction(name, (args, at) => args is [StringValue path]
+            ? body(Path.GetFullPath(path.Value, FolderOf(at)), at)
+            : throw new EvalException($"{name} expects ({name} \"path\")", at)));
+
+    private static string FolderOf(SourcePosition at) =>
+        (at.File ?? _evaluatingFile) is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
+
+    // A template's code is placed where its macro is called, so a path written in a template is made whole while the
+    // file it was written in is still known.
+    private static List ResolvePath(List form, SourcePosition written) =>
+        written.File is { } file
+        && form is { Count: 2, First: Symbol { Package: null, Name: "load" or "require" } head }
+        && form[1] is StringValue path
+            ? new List(head, new StringValue(Path.GetFullPath(path.Value, Path.GetDirectoryName(file)!))
+                { Position = form[1].Position })
+            : form;
 
     // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.
     private void DefinePackages() =>
@@ -43,15 +101,6 @@ public sealed partial class Evaluator
             Packages.Add(id.Value, version.Value, FolderOf(at));
             return NilValue.Instance;
         }));
-
-    // A function of a path, which is relative to the folder of the file it is written in.
-    private void DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body) =>
-        _global.Define(name, new BuiltinFunction(name, (args, at) => args is [StringValue path]
-            ? body(Path.GetFullPath(path.Value, FolderOf(at)), at)
-            : throw new EvalException($"{name} expects ({name} \"path\")", at)));
-
-    private static string FolderOf(SourcePosition at) =>
-        at.File is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
 
     private SExprBase Load(string path, string name, SourcePosition at)
     {
@@ -96,9 +145,18 @@ public sealed partial class Evaluator
             throw new EvalException($"Parse error in {path}: {e.Message}", default, e);
         }
 
-        SExprBase result = NilValue.Instance;
-        foreach (var expression in expressions)
-            result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(path) : at));
-        return result;
+        var outer = _evaluatingFile;
+        _evaluatingFile = path;
+        try
+        {
+            SExprBase result = NilValue.Instance;
+            foreach (var expression in expressions)
+                result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(path) : at));
+            return result;
+        }
+        finally
+        {
+            _evaluatingFile = outer;
+        }
     }
 }

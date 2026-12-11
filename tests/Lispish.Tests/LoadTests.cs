@@ -73,6 +73,33 @@ public sealed class LoadTests : IDisposable
         Assert.Equal("aa", Run("(try (require \"a.lsp\") (catch System.Exception e 1)) (require \"a.lsp\")").Log);
     }
 
+    [Fact]
+    public void A_path_passed_on_by_the_language_is_relative_to_the_file_being_evaluated()
+    {
+        _folder.Write("lib/a.lsp", "(some load (list \"b.lsp\"))");
+        _folder.Write("lib/b.lsp", "(say \"b\")");
+        Assert.Equal((0, "b", ""), Run("(require \"lib/a.lsp\")"));
+    }
+
+    [Fact]
+    public void A_path_written_in_a_template_is_relative_to_the_macros_file()
+    {
+        _folder.Write("lib/m.lsp", "(defmacro helper () `(require \"h.lsp\"))\n(defmacro again () `(load \"h.lsp\"))");
+        _folder.Write("lib/h.lsp", "(say \"h\")");
+        Assert.Equal((0, "hh", ""), Run("(require \"lib/m.lsp\") (helper) (again)"));
+    }
+
+    [Fact]
+    public void A_file_being_required_can_wait_for_a_thread_that_requires_another()
+    {
+        _folder.Write("a.lsp", """
+            (say (.Wait (System.Threading.Tasks.Task:Run (cast System.Action (lambda () (require "util.lsp"))))
+                        (cast System.Int32 5000)))
+            """);
+        _folder.Write("util.lsp", "1");
+        Assert.Equal((0, "True", ""), Run("(require \"a.lsp\")"));
+    }
+
     [Theory]
     [InlineData("load: file not found", "(load \"none.lsp\")")]
     [InlineData("load expects (load \"path\")", "(load 1)")]
