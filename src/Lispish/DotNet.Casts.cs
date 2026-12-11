@@ -88,6 +88,17 @@ internal static partial class DotNet
         }
     }
 
+    /// <summary>
+    /// What <c>as</c> gives: the value as the type, if it can be passed there without being changed, as an argument
+    /// of a method could. Unlike a cast, it never truncates a number or uses an explicit conversion.
+    /// </summary>
+    public static bool TryAs(SExprBase value, Type target, out object? result)
+    {
+        var fits = TryConvert(value, target, out var converted);
+        result = fits ? converted.Value : null;
+        return fits;
+    }
+
     private static bool TryCastNumber(SExprBase value, object natural, Type target, out object? result)
     {
         result = null;

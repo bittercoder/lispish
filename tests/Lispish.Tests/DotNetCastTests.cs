@@ -38,6 +38,9 @@ public class DotNetCastTests
     [InlineData("(as System.Int32 \"5\")", "nil")]
     [InlineData("(as System.Int32 5)", "5")]
     [InlineData("(as System.Byte 300)", "nil")]
+    [InlineData("(as System.Int32 3.7)", "nil")] // as never changes a value, where cast would truncate
+    [InlineData("(as System.Int32 #\\A)", "nil")]
+    [InlineData("(as System.DayOfWeek 1)", "nil")]
     [InlineData("(as System.IDisposable (new System.Version 1 0))", "nil")]
     public void As(string source, string expected) => Assert.Equal(expected, Eval(source));
 

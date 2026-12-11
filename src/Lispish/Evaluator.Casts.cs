@@ -13,7 +13,8 @@ public sealed partial class Evaluator
         return IsCast(code) ? EvalCast((List)code, env) : Eval(argument, env);
     }
 
-    // (cast Type value) converts the value, and fails if it can't be. (as Type value) gives nil instead.
+    // (cast Type value) converts the value, and fails if it can't be. (as Type value) gives nil if the value isn't
+    // already one, or can't be passed as one unchanged.
     private TypedValue EvalCast(List form, Environment env)
     {
         var how = ((Symbol)form.First).Name;
@@ -24,7 +25,10 @@ public sealed partial class Evaluator
         var value = Eval(form[2], env);
         try
         {
-            if (DotNet.TryCast(value, type, out var result)) return new TypedValue(result, type);
+            var done = how == "cast"
+                ? DotNet.TryCast(value, type, out var result)
+                : DotNet.TryAs(value, type, out result);
+            if (done) return new TypedValue(result, type);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
