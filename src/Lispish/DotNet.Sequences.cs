@@ -50,7 +50,9 @@ internal static partial class DotNet
     {
         if (!TryConvertToArray(list, collection.Element, out converted)) return false;
         // After an array, or anything an array already is.
-        converted = new(collection.Constructor.Invoke([converted.Value]), converted.Cost + 1);
+        var items = converted.Value;
+        var type = collection.Constructor.DeclaringType!;
+        converted = new(Guard($"new {NameOf(type)}", () => collection.Constructor.Invoke([items])), converted.Cost + 1);
         return true;
     }
 
