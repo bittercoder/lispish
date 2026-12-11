@@ -139,6 +139,9 @@ public sealed partial class Evaluator
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
+                        case "cond":
+                            expr = SelectClause(list, env);
+                            continue;
                         case "let":
                             (expr, env) = EnterLet(list, env);
                             continue;
@@ -312,6 +315,17 @@ public sealed partial class Evaluator
 
         if (IsTruthy(Eval(list[1], env))) return list[2];
         return list.Count == 4 ? list[3] : NilValue.Instance;
+    }
+
+    // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
+    // evaluated in tail position. If none is true the answer is nil.
+    private SExprBase SelectClause(List form, Environment env)
+    {
+        if (form.Count % 2 == 0) throw new EvalException("cond expects pairs of a test and a result", form.Position);
+
+        for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
+            if (IsTruthy(Eval(clause.First, env))) return clause.Rest.First;
+        return NilValue.Instance;
     }
 
     // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body
