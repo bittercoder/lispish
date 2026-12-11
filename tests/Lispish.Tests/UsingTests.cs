@@ -35,3 +35,10 @@ public class UsingTests
     [InlineData("using: 1 cannot be disposed", "(using (a 1) a)")]
     public void Errors(string message, string source) => Fails(message, source);
 }
+
+public class UsingHighlightTests
+{
+    [Fact]
+    public void Bindings_are_not_highlighted_as_a_call() =>
+        Assert.Equal(Highlighter.Render("(let (a 1) a)").Replace("let", "using"), Highlighter.Render("(using (a 1) a)"));
+}
