@@ -4,8 +4,18 @@ namespace Lispish;
 // treated as the empty list.
 public sealed partial class Evaluator
 {
+    private BuiltinFunction _apply = null!;
+
     private void DefineListFunctions()
     {
+        // The body is for when a built-in calls apply; an ordinary call is spread by Eval, so that it can be a tail call.
+        _apply = new BuiltinFunction("apply", (args, at) =>
+        {
+            var (function, spread) = Spread(args);
+            return Invoke(function, spread, at);
+        });
+        _global.Define("apply", _apply);
+
         DefineBuiltin("cons", args => args.Count == 2
             ? Cons(args[0], AsSequence(args[1], "cons"))
             : throw new EvalException("cons takes exactly two arguments", default));
@@ -105,6 +115,19 @@ public sealed partial class Evaluator
 
         return List.Empty;
     }, at);
+
+    // (apply function argument... list) as the function and all the arguments it is to be called with.
+    private static (SExprBase Function, SExprBase[] Args) Spread(IReadOnlyList<SExprBase> args)
+    {
+        if (args.Count < 2) throw new EvalException("apply expects (apply function argument... list)", default);
+        var function = Function(args[0], "apply");
+
+        var spread = new System.Collections.Generic.List<SExprBase>();
+        for (var i = 1; i < args.Count - 1; i++) spread.Add(args[i]);
+        for (var rest = AsSequence(args[^1], "apply"); rest.TryUncons(out var first, out var next); rest = next)
+            spread.Add(first);
+        return (function, [..spread]);
+    }
 
     // Calls a Lispish function from C#.
     private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at)
