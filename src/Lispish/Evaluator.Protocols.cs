@@ -37,6 +37,8 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
 
+        RequireBindable(name);
+
         // Every signature is checked before anything is defined.
         var functions = ImmutableArray.CreateBuilder<GenericFunction>(form.Count - 2);
         foreach (var signature in form.Rest.Rest)
@@ -49,6 +51,7 @@ public sealed partial class Evaluator
             if (parameters.IsEmpty)
                 throw new EvalException(
                     $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
+            RequireBindable(function);
             RequireParameterNames(parameters, "defprotocol");
             if (function.Name == name.Name)
                 throw new EvalException(

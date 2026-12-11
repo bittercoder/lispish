@@ -8,7 +8,7 @@ public sealed partial class Evaluator
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
             throw new EvalException("new expects (new Type argument...)", list.Position);
 
-        var type = DotNet.FindType(ExpandAliases(name.Name, env), name.Position);
+        var type = DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position);
         var args = list.Rest.Rest.Select(a => Eval(a, env)).ToArray();
         try
         {
@@ -33,7 +33,7 @@ public sealed partial class Evaluator
                 case Symbol { Package: not null } member:
                 {
                     var value = Eval(list[2], env);
-                    DotNet.WriteStatic(ExpandAliases(member, env), value);
+                    DotNet.WriteStatic(ExpandAliases(member, member.Home ?? env), value);
                     return value;
                 }
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place

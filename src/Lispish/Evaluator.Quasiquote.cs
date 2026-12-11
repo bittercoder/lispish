@@ -41,7 +41,7 @@ public sealed partial class Evaluator
         public SExprBase Fill(SExprBase expr, int depth) => expr switch
         {
             Symbol { Package: null } symbol when symbol.Name.Length > 1 && symbol.Name[^1] == '#' => Fresh(symbol),
-            Symbol { Package: null, Home: null } symbol when symbol.Name != "&" =>
+            Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = evaluator._expandingAt ?? symbol.Position },
             List { IsEmpty: false } list => FillList(list, depth),
             // A literal in the template belongs to the call too, as errors are often reported where a value was written.

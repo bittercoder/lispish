@@ -51,6 +51,25 @@ public class MacroHygieneTests
         $"Cannot bind {name}, which is written in a template: use {name}# for a fresh name, or ,'{name} to mean it",
         Assert.Throws<EvalException>(() => Eval($"(defmacro m () `{template}) (m)")).Detail);
 
+    [Theory]
+    // a method goes on the generic function the template means, not one of the same name where the macro is used
+    [InlineData("(defgeneric area (s)) (defrecord sq (a)) (defmacro m () `(defmethod area ((s# sq)) 1)) (let () (defgeneric area (s)) (m)) (area (sq 2))", "1")]
+    // and its types are the template's
+    [InlineData("(defrecord sq (a)) (defgeneric area (s)) (defmacro m () `(defmethod area ((s# sq)) 1)) (define old (sq 2)) (let () (defrecord sq (a)) (m)) (area old)", "1")]
+    // as are the short names of .NET types
+    [InlineData("(import System.Math :as M) (defmacro m () `(M:Abs -1)) (let () (import System.String :as M) (m))", "1")]
+    [InlineData("(import System.Text.StringBuilder :as B) (defmacro m () `(.ToString (new B \"a\"))) (let () (import System.Uri :as B) (m))", "\"a\"")]
+    public void ADefinitionUsesWhatTheTemplateMeans(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(defrecord pt (x))", "pt")]
+    [InlineData("(defgeneric g (a))", "g")]
+    [InlineData("(defprotocol p (g (a)))", "p")]
+    [InlineData("(defprotocol ,'p (g (a)))", "g")]
+    public void NorCanARecordGenericOrProtocolBeNamed(string template, string name) => Assert.StartsWith(
+        $"Cannot bind {name},",
+        Assert.Throws<EvalException>(() => Eval($"(defmacro m () `{template}) (m)")).Detail);
+
     [Fact]
     public void NorCanAMethod() => Assert.StartsWith(
         "Cannot bind s,",

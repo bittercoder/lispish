@@ -16,6 +16,8 @@ public sealed partial class Evaluator
         if (BuiltinType.TryFind(name.Name, out _))
             throw new EvalException($"defrecord: {name.Name} is the name of a built-in type", name.Position);
 
+        RequireBindable(name);
+
         var fields = ImmutableArray.CreateBuilder<string>(fieldList.Count);
         foreach (var field in fieldList)
         {

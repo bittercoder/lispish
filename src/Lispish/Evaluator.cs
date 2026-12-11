@@ -121,11 +121,11 @@ public sealed partial class Evaluator
                 switch (expr)
                 {
                     case Symbol { Package: not null } s:
-                        return Result(DotNet.ReadStatic(ExpandAliases(s, env)));
+                        return Result(DotNet.ReadStatic(ExpandAliases(s, s.Home ?? env)));
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
                         return DotNet.IsMemberName(s.Name)
-                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, env)))
+                            ? Result(DotNet.InstanceMember(ExpandTypeArguments(s.Name, s.Home ?? env)))
                             : throw new EvalException($"Unbound symbol: {s.Name}", s.Position);
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
