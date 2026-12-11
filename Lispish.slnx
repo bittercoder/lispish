@@ -8,5 +8,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />
+    <Project Path="tests/Lispish.Web.Tests/Lispish.Web.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,139 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Lispish.Web;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Lispish.Web.Tests;
+
+/// <summary>One server, started from a .lsp program, that every test talks to.</summary>
+public sealed class ServerFixture : IAsyncLifetime
+{
+    private RunningServer? _server;
+    public HttpClient Client { get; private set; } = null!;
+    public RunningServer Server => _server!;
+    public Lispish.Evaluator Evaluator { get; private set; } = null!;
+
+    public const string Program = """
+        (define configured (new System.Collections.Generic.List<System.Boolean>))
+        (configure-services (lambda (services) (.Add configured true)))
+
+        (defclass Todo (property Id int) (property Title string) (property Done bool))
+        (defclass NewTodo (property Title string))
+        (define todos (new System.Collections.Generic.List<Todo>))
+        (.Add todos (new Todo 1 "write tests" false))
+
+        (defendpoints TodoEndpoints
+          (:prefix "/api")
+          (get "/hello/{name}" ((name string)) string
+            (System.String:Concat "Hello " name))
+          (get "/todos" () System.Collections.Generic.List<Todo>
+            todos)
+          (get "/todos/{id}" ((id int)) Todo
+            (first (filter (lambda (t) (= (.Id t) id)) todos)))
+          (post "/todos" ((body NewTodo)) Wolverine.Http.CreationResponse
+            (let (todo (new Todo (+ 1 (.Count todos)) (.Title body) false))
+              (.Add todos todo)
+              (new Wolverine.Http.CreationResponse (System.String:Concat "/api/todos/" (.Id todo)))))
+          (delete "/todos/{id}" ((id int)) void
+            (.RemoveAll todos (lambda (t) (= (.Id t) id))))
+          (get "/search" ((q string) (limit int)) string
+            (System.String:Concat q ":" limit))
+          (get "/agent" ((agent string (:attributes (FromHeader :Name "X-Agent")))) string
+            agent)
+          (get "/secret" () string
+            (:attributes (Authorize :Roles "admin"))
+            "hidden")
+          (get "/missing" () Microsoft.AspNetCore.Http.IResult
+            (not-found)))
+        """;
+
+    public async ValueTask InitializeAsync()
+    {
+        Evaluator = LispishWeb.NewEvaluator();
+        Evaluator.EvalAll(Program);
+        _server = await LispishWeb.Start(Evaluator);
+        Client = new HttpClient { BaseAddress = _server.BaseAddress };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client?.Dispose();
+        if (_server is not null) await _server.DisposeAsync();
+    }
+}
+
+public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
+{
+    private HttpClient Client => fixture.Client;
+
+    [Fact]
+    public async Task RouteValuesAreArguments() =>
+        Assert.Equal("Hello Bo", await Client.GetStringAsync("/api/hello/Bo"));
+
+    [Fact]
+    public async Task ListsAreSentAsJson()
+    {
+        var todos = await Client.GetFromJsonAsync<JsonElement>("/api/todos");
+        Assert.Equal("write tests", todos[0].GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task ARecordIsSentAsJson()
+    {
+        var todo = await Client.GetFromJsonAsync<JsonElement>("/api/todos/1");
+        Assert.Equal(1, todo.GetProperty("id").GetInt32());
+        Assert.False(todo.GetProperty("done").GetBoolean());
+    }
+
+    [Fact]
+    public async Task NilIsNotFound() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/todos/99")).StatusCode);
+
+    [Fact]
+    public async Task TheBodyIsReadAsTheTypeOfTheParameter()
+    {
+        var response = await Client.PostAsJsonAsync("/api/todos", new { title = "second" });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal("/api/todos/2", response.Headers.Location?.OriginalString);
+        var made = await Client.GetFromJsonAsync<JsonElement>("/api/todos/2");
+        Assert.Equal("second", made.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task VoidIsNoContent()
+    {
+        await Client.PostAsJsonAsync("/api/todos", new { title = "doomed" });
+        var id = (await Client.GetFromJsonAsync<JsonElement>("/api/todos")).GetArrayLength();
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/api/todos/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/api/todos/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task QueryStringValuesAreArguments() =>
+        Assert.Equal("ducks:3", await Client.GetStringAsync("/api/search?q=ducks&limit=3"));
+
+    [Fact]
+    public async Task ParameterAttributesApply() =>
+        Assert.Equal("curl", await Client.SendAsync(
+            new HttpRequestMessage(HttpMethod.Get, "/api/agent") { Headers = { { "X-Agent", "curl" } } })
+            .ContinueWith(t => t.Result.Content.ReadAsStringAsync().Result));
+
+    [Fact]
+    public void MethodAttributesBecomeEndpointMetadata()
+    {
+        var endpoints = fixture.Server.Services.GetServices<EndpointDataSource>().SelectMany(s => s.Endpoints);
+        var secret = endpoints.Single(e => (e as RouteEndpoint)?.RoutePattern.RawText == "/api/secret");
+        Assert.Equal("admin", secret.Metadata.GetMetadata<AuthorizeAttribute>()?.Roles);
+    }
+
+    [Fact]
+    public async Task ResultsAreReturnedAsTheyAre() =>
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/missing")).StatusCode);
+
+    [Fact]
+    public void ServicesCanBeConfiguredFromLispish() =>
+        Assert.Equal("1", fixture.Evaluator.EvalAll("(.Count configured)").ToSyntax());
+}
