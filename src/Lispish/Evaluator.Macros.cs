@@ -81,7 +81,7 @@ public sealed partial class Evaluator
         {
             "macroexpand-1" => TryExpandOnce(code, env, out var once) ? once : code,
             "macroexpand" => ExpandWhole(code, env),
-            _ => ExpandAll(code, env, 0)
+            _ => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0)
         };
     }
 
@@ -107,30 +107,67 @@ public sealed partial class Evaluator
         return code;
     }
 
-    // Quoted data is left as it is, as are the names that a form binds.
-    private SExprBase ExpandAll(SExprBase code, Environment env, int depth)
+    // Quoted data is left as it is, as are the names that a form binds. A name bound around a call hides a macro of the
+    // same name, so those are collected on the way in.
+    private SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("Macro expansion does not end", code.Position);
 
-        code = ExpandWhole(code, env);
+        for (var count = 0; !IsHidden(code, bound) && TryExpandOnce(code, env, out var expansion); code = expansion)
+            if (++count > MaxExpansions)
+                throw new EvalException("Macro expansion does not end", code.Position);
         if (code is not List { IsEmpty: false } list) return code;
 
-        SExprBase Inner(SExprBase item) => ExpandAll(item, env, depth + 1);
+        SExprBase Inner(SExprBase item) => ExpandAll(item, env, bound, depth + 1);
         var items = list.ToArray();
+
+        // Expands the items from the given one on, with the parameters bound.
+        void Body(SExprBase[] forms, int from, SExprBase parameters)
+        {
+            var outer = bound;
+            bound = bound.Union(NamesIn(parameters));
+            for (var i = from; i < forms.Length; i++) forms[i] = Inner(forms[i]);
+            bound = outer;
+        }
+
         switch ((list.First as Symbol)?.Name)
         {
-            case "quote": return code;
+            case "quote" or "defrecord" or "defgeneric" or "defprotocol": return code;
             case "quasiquote":
-                return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, depth + 1)) : code;
+                return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, bound, depth + 1)) : code;
             case "let" when list.Count >= 2 && items[1] is List bindings:
-                items[1] = new List([..bindings.Select((item, i) => i % 2 == 0 ? item : Inner(item))]);
+                var around = bound;
+                var pairs = bindings.ToArray();
+                for (var i = 1; i < pairs.Length; i += 2)
+                {
+                    // As when it runs, only a function sees the name it is being bound to, to call itself.
+                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" } };
+                    if (isFunction) bound = bound.Union(NamesIn(pairs[i - 1]));
+                    pairs[i] = Inner(pairs[i]);
+                    bound = bound.Union(NamesIn(pairs[i - 1]));
+                }
+
+                items[1] = new List(pairs);
                 for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
+                bound = around;
                 break;
-            case "lambda" or "define" or "defmacro" or "defmethod" or "defgeneric" or "defrecord" or "defprotocol":
-                // What follows the head is a name or parameters, and for a method or macro, so is what comes next.
-                var from = (list.First as Symbol)!.Name is "defmethod" or "defmacro" ? 3 : 2;
-                for (var i = from; i < items.Length; i++) items[i] = Inner(items[i]);
+            case "lambda" or "define" when list.Count >= 2:
+                Body(items, 2, items[1]);
+                break;
+            case "defmethod" or "defmacro" when list.Count >= 3:
+                Body(items, 3, items[2]);
+                break;
+            case "extend" when list.Count >= 3:
+                items[2] = Inner(items[2]);
+                for (var i = 3; i < items.Length; i++)
+                {
+                    if (items[i] is not List { Count: >= 2 } clause) continue;
+                    var method = clause.ToArray();
+                    Body(method, 2, method[1]);
+                    items[i] = new List(method);
+                }
+
                 break;
             default:
                 for (var i = 0; i < items.Length; i++) items[i] = Inner(items[i]);
@@ -140,13 +177,25 @@ public sealed partial class Evaluator
         return new List(items);
     }
 
+    // A name written in a template means what it did there, whatever is bound around it now.
+    private static bool IsHidden(SExprBase code, ImmutableHashSet<string> bound) =>
+        code is List { IsEmpty: false, First: Symbol { Home: null } head } && bound.Contains(head.Name);
+
+    // The symbols in a parameter list or pattern.
+    private static IEnumerable<string> NamesIn(SExprBase parameters) => parameters switch
+    {
+        Symbol symbol => [symbol.Name],
+        List list => list.SelectMany(NamesIn),
+        _ => []
+    };
+
     // Inside a template only what is unquoted is code.
-    private SExprBase ExpandUnquoted(SExprBase code, Environment env, int depth)
+    private SExprBase ExpandUnquoted(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (code is not List { IsEmpty: false } list) return code;
         if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } head })
-            return new List(head, ExpandAll(list[1], env, depth + 1));
-        return new List([..list.Select(item => ExpandUnquoted(item, env, depth + 1))]);
+            return new List(head, ExpandAll(list[1], env, bound, depth + 1));
+        return new List([..list.Select(item => ExpandUnquoted(item, env, bound, depth + 1))]);
     }
 
     // The code to evaluate in place of a call of a macro.

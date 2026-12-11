@@ -26,10 +26,19 @@ public class MacroExpandTests
         "(list (+ 1 1) '(inc2 2) `(inc2 ,(+ 3 1)))")]
     // names being bound are not calls
     [InlineData("(macroexpand-all '(let (inc2 (inc2 1)) inc2))", "(let (inc2 (+ 1 1)) inc2)")]
-    [InlineData("(macroexpand-all '(lambda (inc2 x) (inc2 x)))", "(lambda (inc2 x) (+ x 1))")]
-    [InlineData("(macroexpand-all '(define (inc2 x) (inc2 x)))", "(define (inc2 x) (+ x 1))")]
+    [InlineData("(macroexpand-all '(lambda (inc2 x) (inc2 x)))", "(lambda (inc2 x) (inc2 x))")]
+    [InlineData("(macroexpand-all '(define (inc2 x) (inc2 x)))", "(define (inc2 x) (inc2 x))")]
     // a local macro is seen
     [InlineData("(let () (defmacro m () 1) (macroexpand '(m)))", "1")]
+    [InlineData("(macroexpand-all '(defrecord rule (when then)))", "(defrecord rule (when then))")]
+    [InlineData("(macroexpand-all '(defgeneric g (inc2 x)))", "(defgeneric g (inc2 x))")]
+    [InlineData("(macroexpand-all '(defprotocol p (inc2 (x))))", "(defprotocol p (inc2 (x)))")]
+    [InlineData("(macroexpand-all '(extend rule p (inc2 (x) (inc2 x))))", "(extend rule p (inc2 (x) (+ x 1)))")]
+    // a local binding hides a macro
+    [InlineData("(macroexpand-all '(let (inc2 car) (inc2 x)))", "(let (inc2 car) (inc2 x))")]
+    [InlineData("(macroexpand-all '(lambda (inc2) (inc2 1)))", "(lambda (inc2) (inc2 1))")]
+    [InlineData("(macroexpand-all '(define (f & inc2) (inc2 1)))", "(define (f & inc2) (inc2 1))")]
+    [InlineData("(macroexpand-all '(list (let (inc2 car) 1) (inc2 1)))", "(list (let (inc2 car) 1) (+ 1 1))")]
     public void Expands(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
