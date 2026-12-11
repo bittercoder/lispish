@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Xml.Linq;
 
 namespace Lispish;
@@ -16,6 +17,7 @@ internal static class Packages
 {
     private static readonly Lock Loading = new();
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
+    // The version of every package that has put something into the process, asked for or depended on.
     private static readonly Dictionary<string, string> Loaded = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<AssemblyDependencyResolver> Resolvers = [];
 
@@ -41,7 +43,7 @@ internal static class Packages
         {
             if (References.TryGetValue(id, out var existing))
             {
-                if (existing == version) return;
+                if (Normalised(existing) == Normalised(version)) return;
                 throw new EvalException(
                     $"package: {id} {existing} is already loaded, so {version} cannot be", default);
             }
@@ -50,9 +52,29 @@ internal static class Packages
             {
                 [id] = version
             };
-            Load(Build(wanted, folder));
+            try
+            {
+                Load(Build(wanted, folder));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                                          or BadImageFormatException or JsonException)
+            {
+                throw new EvalException($"package: {e.Message}", default, e);
+            }
+
             References[id] = version;
         }
+    }
+
+    // 1.0, 1.0.0 and 1.0.0.0 are one version to NuGet, as are two that differ only after a +.
+    private static string Normalised(string version)
+    {
+        var plain = version.Split('+')[0].ToLowerInvariant();
+        var dash = plain.IndexOf('-');
+        var (numbers, label) = dash < 0 ? (plain, "") : (plain[..dash], plain[dash..]);
+        return System.Version.TryParse(numbers.Contains('.') ? numbers : numbers + ".0", out var parsed)
+            ? $"{parsed.Major}.{parsed.Minor}.{Math.Max(parsed.Build, 0)}.{Math.Max(parsed.Revision, 0)}{label}"
+            : plain;
     }
 
     // Builds a project that refers to the packages, and gives the assembly it makes.
@@ -60,18 +82,24 @@ internal static class Packages
     {
         var framework = $"net{System.Environment.Version.Major}.{System.Environment.Version.Minor}";
         var key = string.Join('\n', references.Select(r => $"{r.Key}={r.Value}").Prepend(folder).Prepend(framework));
-        var cache = System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
+        var chosenOrDefault = System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
             ? chosen
             : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData,
                 System.Environment.SpecialFolderOption.Create), "lispish", "packages");
+        // dotnet is run from inside it, so a relative path would be followed twice.
+        var cache = Path.GetFullPath(chosenOrDefault);
         var directory = Path.Combine(cache, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24]);
         var assembly = Path.Combine(directory, "out", "Packages.dll");
         var built = Path.Combine(directory, "built");
 
-        // A floating version, such as 1.*, can stand for something newer each time, so it is restored again.
-        if (File.Exists(built) && !references.Values.Any(v => v.Contains('*'))) return assembly;
-
         Directory.CreateDirectory(directory);
+        // Other processes share the cache, and only one at a time may build here.
+        using var held = Hold(Path.Combine(directory, "lock"));
+
+        // A floating version, such as 1.*, can stand for something newer each time, so it is restored again.
+        var floating = references.Values.Any(v => v.Contains('*'));
+        if (File.Exists(built) && !floating) return assembly;
+
         var project = Path.Combine(directory, "Packages.csproj");
         new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
             new XElement("PropertyGroup",
@@ -85,9 +113,27 @@ internal static class Packages
             File.WriteAllText(Path.Combine(directory, name), "<Project />");
 
         File.Delete(built);
+        // NuGet would otherwise keep what it chose last time, as the project has not changed.
+        if (floating) Dotnet(["restore", project, "--force", "--no-http-cache", "-nologo"], directory);
         Dotnet(["build", project, "-o", Path.Combine(directory, "out"), "-nologo"], directory);
         File.WriteAllText(built, "");
         return assembly;
+    }
+
+    private static FileStream Hold(string path)
+    {
+        var waiting = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (File.Exists(path) && waiting.Elapsed < TimeSpan.FromMinutes(5))
+            {
+                Thread.Sleep(100);
+            }
+        }
     }
 
     private static void Dotnet(string[] arguments, string directory)
@@ -125,7 +171,8 @@ internal static class Packages
                 .Distinct()
                 .ToArray();
             throw new EvalException(
-                $"package: {(reasons.Length > 0 ? string.Join("; ", reasons) : output.Trim())}", default);
+                $"package: {(reasons.Length > 0 ? string.Join("; ", reasons) : (output + errors.Result).Trim())}",
+                default);
         }
     }
 
@@ -142,18 +189,20 @@ internal static class Packages
             .Select(path => (Path: path, Name: AssemblyName.GetAssemblyName(path)))
             .ToArray();
 
-        // Checked before any is loaded, so that a failure changes nothing.
-        var current = AppDomain.CurrentDomain.GetAssemblies()
-            .Select(a => a.GetName())
-            .ToLookup(n => n.Name!, n => n.Version, StringComparer.OrdinalIgnoreCase);
-        foreach (var (_, name) in found)
+        // Checked before any is loaded, so that a failure changes nothing. The package's version is compared, as the
+        // assembly's is often the same from one release to the next.
+        var packages = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
+        foreach (var (id, version) in packages)
         {
-            if (Loaded.ContainsKey(name.Name!) && current[name.Name!].All(v => v < name.Version))
+            if (Loaded.TryGetValue(id, out var existing) && existing != version)
                 throw new EvalException(
-                    $"package: {name.Name} {name.Version} is needed, but an older one is already loaded; "
-                    + "ask for this package first", default);
+                    $"package: {id} {existing} is already loaded, and {version} is needed; "
+                    + $"ask for {id} {version} first", default);
         }
 
+        var current = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetName().Name!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         Resolvers.Add(resolver);
         foreach (var (path, name) in found)
         {
@@ -161,12 +210,27 @@ internal static class Packages
             try
             {
                 AssemblyLoadContext.Default.LoadFromAssemblyPath(path);
-                Loaded[name.Name!] = path;
             }
             catch (Exception e) when (e is IOException or BadImageFormatException)
             {
                 throw new EvalException($"package: {name.Name} cannot be loaded: {e.Message}", default, e);
             }
         }
+
+        foreach (var (id, version) in packages) Loaded[id] = version;
+    }
+
+    // The packages that have an assembly or a native library to load, with the versions that were chosen.
+    private static (string Id, string Version)[] PackagesIn(string deps)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(deps));
+        return document.RootElement.GetProperty("targets").EnumerateObject()
+            .SelectMany(target => target.Value.EnumerateObject())
+            .Where(library => new[] { "runtime", "runtimeTargets", "native" }
+                .Any(kind => library.Value.TryGetProperty(kind, out _)))
+            .Select(library => library.Name.Split('/'))
+            .Where(name => name[0] != "Packages") // the project that was built
+            .Select(name => (name[0], name[1]))
+            .ToArray();
     }
 }
