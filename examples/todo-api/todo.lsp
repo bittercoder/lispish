@@ -24,7 +24,7 @@
 (defclass NewTodo
   (property Title string))
 
-; A service that endpoints receive by asking for it as a parameter.
+; A service. Endpoints receive a registered service just by naming its type as a parameter.
 (defclass TodoStore
   (property Items System.Collections.Generic.List<Todo>)
   (property Clock System.Func<System.DateTime>))
@@ -48,21 +48,21 @@
   (:prefix "/todos")
 
   ; A list of records is sent as JSON.
-  (get "" ((store TodoStore (:attributes (FromServices)))) System.Collections.Generic.List<Todo>
+  (get "" ((store TodoStore)) System.Collections.Generic.List<Todo>
     (.Items store))
 
   ; {id} is read into the parameter of the same name. Returning nil is a 404.
-  (get "/{id}" ((id int) (store TodoStore (:attributes (FromServices)))) Todo
+  (get "/{id}" ((id int) (store TodoStore)) Todo
     (find-todo store id))
 
   ; The parameter of a class type is the JSON body. CreationResponse is a 201 with a Location header.
-  (post "" ((body NewTodo) (store TodoStore (:attributes (FromServices)))) Wolverine.Http.CreationResponse
+  (post "" ((body NewTodo) (store TodoStore)) Wolverine.Http.CreationResponse
     (let (todo (new Todo (next-id store) (.Title body) false))
       (.Add (.Items store) todo)
       (new Wolverine.Http.CreationResponse (System.String:Concat "/todos/" (.Id todo)))))
 
   ; A method that returns void is a 204. Attributes go first in the body.
-  (delete "/{id}" ((id int) (store TodoStore (:attributes (FromServices)))) void
+  (delete "/{id}" ((id int) (store TodoStore)) void
     (:attributes (Tags "todos"))
     (.RemoveAll (.Items store) (lambda (todo) (= (.Id todo) id)))))
 
