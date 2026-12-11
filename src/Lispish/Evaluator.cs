@@ -51,7 +51,7 @@ public sealed record ClosureValue(
 public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
-    private int _depth;
+    [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
     private ProtocolValue _sequenceProtocol = null!;
 
     /// <summary>
@@ -91,7 +91,19 @@ public sealed partial class Evaluator
         _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)) { Binary = binary });
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
-    public SExprBase Eval(SExprBase expr) => Eval(expr, _global);
+    public SExprBase Eval(SExprBase expr)
+    {
+        var outer = Current;
+        Current = this;
+        try
+        {
+            return Eval(expr, _global);
+        }
+        finally
+        {
+            Current = outer;
+        }
+    }
 
     // An expression in tail position (an if branch, or the last expression of a function body) is evaluated by going
     // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.

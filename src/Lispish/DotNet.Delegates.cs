@@ -1,0 +1,71 @@
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+
+namespace Lispish;
+
+// A Lispish function given to a parameter that takes a delegate is wrapped in one.
+internal static partial class DotNet
+{
+    // One delegate per function and delegate type, so that an event can be unsubscribed from with the same function.
+    private static readonly ConditionalWeakTable<SExprBase, Dictionary<Type, Delegate>> Delegates = new();
+
+    private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
+
+    private static MethodInfo? Signature(Type type) =>
+        typeof(Delegate).IsAssignableFrom(type) && !type.IsAbstract ? type.GetMethod("Invoke") : null;
+
+    private static bool TryConvertToDelegate(SExprBase function, Type target, out Converted converted)
+    {
+        converted = default;
+        if (Signature(target) is not { } signature) return false;
+
+        var parameters = signature.GetParameters();
+        if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
+        if (function is ClosureValue closure
+            && (closure.IsVariadic
+                ? parameters.Length < closure.Parameters.Length - 1
+                : parameters.Length != closure.Parameters.Length))
+            return false;
+
+        // A built-in may take any number of arguments, so the delegate with the fewest parameters is preferred.
+        converted = new(DelegateFor(function, target), 5 + parameters.Length);
+        return true;
+    }
+
+    private static Delegate DelegateFor(SExprBase function, Type type)
+    {
+        var made = Delegates.GetValue(function, _ => new());
+        lock (made)
+        {
+            if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(function, type);
+            return existing;
+        }
+    }
+
+    private static Delegate MakeDelegate(SExprBase function, Type type)
+    {
+        var signature = Signature(type)!;
+        var returns = signature.ReturnType;
+        var evaluator = Evaluator.Current
+            ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
+
+        Func<object?[], object?> call = args =>
+            FromDelegate(evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray()), returns);
+
+        var parameters = signature.GetParameters().Select(p => Expression.Parameter(p.ParameterType)).ToArray();
+        Expression body = Expression.Invoke(Expression.Constant(call),
+            Expression.NewArrayInit(typeof(object), parameters.Select(p => Expression.Convert(p, typeof(object)))));
+        body = returns == typeof(void) ? Expression.Block(typeof(void), body) : Expression.Convert(body, returns);
+        return Expression.Lambda(type, body, parameters).Compile();
+    }
+
+    // What a function returned, as the delegate's return type. A bool is whether the value counts as true.
+    private static object? FromDelegate(SExprBase result, Type type)
+    {
+        if (type == typeof(void)) return null;
+        if (type == typeof(bool)) return Evaluator.IsTruthy(result);
+        if (TryConvert(result, type, out var converted)) return converted.Value;
+        throw new EvalException($"A delegate returning {NameOf(type)} was given {result.ToSyntax()}", default);
+    }
+}

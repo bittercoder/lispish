@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Text;
 
 namespace Lispish;
@@ -70,6 +71,7 @@ internal static partial class DotNet
             return TryConvertToArray(value, element, out converted);
         if (IsList(value) && CollectionFor(target) is { } collection)
             return TryConvertToCollection(value, collection, out converted);
+        if (IsFunction(value) && TryConvertToDelegate(value, target, out converted)) return true;
         var natural = Natural(value);
         var underlying = Nullable.GetUnderlyingType(target);
 
@@ -425,12 +427,23 @@ internal static partial class DotNet
     private static bool IsInitOnly(MethodInfo setter) =>
         setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 
+    private static EvalException? FromLispish(Exception? e)
+    {
+        while (e is not null and not EvalException) e = e.InnerException;
+        return (EvalException?)e;
+    }
+
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)
     {
         try
         {
             return use();
+        }
+        catch (Exception e) when (FromLispish(e) is { } error) // a delegate's own error says more than what wraps it
+        {
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
