@@ -120,11 +120,18 @@ public class LineEditorCompletionTests
     public void ALongMenuScrollsAndSuggestionsAreCutToFit()
     {
         string[] words = [.. Enumerable.Range(0, 20).Select(i => $"item{i:00}-with-a-long-name")];
-        var frames = Read(words, 12, Typed("i"), [Up, Enter]).Frames;
+        var frames = Read(words, 12, Typed("i"), [Up, Enter, Enter]).Frames;
         Assert.Equal(8, frames[1].Split("\r\n").Length - 1);
         Assert.Contains("  item01-wi", frames[1]);
         Assert.DoesNotContain("item00-with", frames[1]);
         Assert.Contains("> item19-wi", frames[2]);
         Assert.DoesNotContain("item11", frames[2]);
     }
+
+    [Fact]
+    public void EnterTakesASuggestionThatWasChosenAndASecondEnterSubmits() => Assert.Equal(
+        "apricot", Line(Typed("ap"), [Down, Enter, Enter]));
+
+    [Fact]
+    public void EnterSubmitsAfterTypingOnFromAChoice() => Assert.Equal("apr", Line(Typed("ap"), [Down, Key('r'), Enter]));
 }

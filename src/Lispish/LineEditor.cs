@@ -7,7 +7,8 @@ namespace Lispish;
 /// from tests. The arrows, Home, End, Backspace and Delete edit the line, Up and Down recall earlier lines, Ctrl+A,
 /// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input. Given a
 /// completer, suggestions are listed below the line as it is typed: Up and Down choose one, Tab takes it and Esc closes
-/// the list. Tab also opens it.
+/// the list. Tab also opens it. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
+/// line as usual.
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
     Func<string, int, Completions>? complete = null)
@@ -16,6 +17,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
     private Completions _menu = Completions.None;
     private int _selected;
+    private bool _chosen; // whether Up or Down has been used on the menu
     private readonly System.Collections.Generic.List<string> _history = [];
     private readonly StringBuilder _line = new();
     private int _cursor;
@@ -37,7 +39,9 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         {
             var key = readKey();
             var control = key.Modifiers.HasFlag(ConsoleModifiers.Control);
-            if (key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n')
+            var enter = key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n';
+            if (enter && _chosen) Accept();
+            else if (enter)
             {
                 Close();
                 _cursor = _line.Length;
@@ -52,10 +56,12 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
             var open = _menu.Items.Count > 0;
             var edited = false;
-            if (open && key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
+            if (enter) { }
+            else if (open && key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
             {
                 var step = key.Key == ConsoleKey.UpArrow ? -1 : 1;
                 _selected = (_selected + step + _menu.Items.Count) % _menu.Items.Count;
+                _chosen = true;
             }
             else if (key.Key == ConsoleKey.Escape) Close();
             else if (key.KeyChar == '\t')
@@ -115,7 +121,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
     private void Insert(char c) => _line.Insert(_cursor++, c);
 
-    private void Close() => (_menu, _selected) = (Completions.None, 0);
+    private void Close() => (_menu, _selected, _chosen) = (Completions.None, 0, false);
 
     // Asks what could be typed at the cursor, seeing the lines this one continues too.
     private void Suggest(string before)
