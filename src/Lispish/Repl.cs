@@ -6,10 +6,13 @@ public static class Repl
     public const string Prompt = "lispish> ";
     public const string ContinuationPrompt = "......> ";
 
+    // ANSI: home the cursor, clear the screen, then clear the scrollback.
+    private const string ClearScreen = "\u001b[H\u001b[2J\u001b[3J";
+
     public static void Run(TextReader input, TextWriter output, Evaluator? evaluator = null)
     {
         evaluator ??= new Evaluator();
-        output.WriteLine("Lispish. Type (exit) or press Ctrl+D to quit.");
+        output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
         var pager = new ReplPager(output);
         var pending = "";
@@ -25,8 +28,16 @@ public static class Repl
             }
 
             var text = pending.Length == 0 ? line : pending + "\n" + line;
-            if (pending.Length == 0 && line.Trim() is "(exit)" or "(quit)") return;
-            if (pending.Length == 0 && line.Trim() == "(more)")
+            // Commands to the REPL itself, rather than expressions, so only recognised at a fresh prompt.
+            var command = pending.Length == 0 ? line.Trim() : "";
+            if (command is "(exit)" or "(quit)") return;
+            if (command == "(clear)")
+            {
+                output.Write(ClearScreen);
+                continue;
+            }
+
+            if (command == "(more)")
             {
                 Report(output, pager.ShowMore);
                 continue;

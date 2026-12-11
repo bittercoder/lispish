@@ -352,6 +352,18 @@ public class LambdaTests
     public void RunawayRecursion_IsReportedNotCrashed() =>
         Fails("Call depth exceeded 200", "(define (loop n) (+ 1 (loop n)))", "(loop 1)"); // not a tail call
 
+    [Theory]
+    [InlineData("(clear)")]
+    [InlineData("  (clear)  ")]
+    public void TheReplClearsTheScreen(string command)
+    {
+        var output = new StringWriter();
+        Repl.Run(new StringReader(command), output);
+        // Home the cursor, then clear the screen and the scrollback.
+        Assert.Contains("\u001b[H\u001b[2J\u001b[3J" + Repl.Prompt, output.ToString());
+        Assert.DoesNotContain("Error", output.ToString());
+    }
+
     [Fact]
     public void DepthIsRestoredAfterAnError()
     {
