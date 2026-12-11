@@ -29,6 +29,7 @@ public sealed partial class Evaluator
         if (!env.TryLookup(name.Name, out var value) || value is not GenericFunction generic)
             throw new EvalException(
                 $"defmethod: {name.Name} is not a generic function; declare it with defgeneric", name.Position);
+        RejectRestMarker(parameters, "defmethod");
         RequireArity(generic, parameters, "defmethod");
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
@@ -60,6 +61,7 @@ public sealed partial class Evaluator
     // The names in a parameter list that takes no specialisers.
     private static ImmutableArray<string> RequireParameterNames(List parameters, string form)
     {
+        RejectRestMarker(parameters, form);
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         foreach (var parameter in parameters)
         {
@@ -72,6 +74,14 @@ public sealed partial class Evaluator
         }
 
         return names.MoveToImmutable();
+    }
+
+    // Generic functions are chosen by a fixed number of arguments.
+    private static void RejectRestMarker(List parameters, string form)
+    {
+        foreach (var parameter in parameters)
+            if (IsRestMarker(parameter))
+                throw new EvalException($"{form}: variadic parameters are not supported", parameter.Position);
     }
 
     private static void RequireArity(GenericFunction generic, List parameters, string form)

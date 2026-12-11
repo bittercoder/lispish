@@ -31,6 +31,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {
+    /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
+    public bool IsVariadic { get; init; }
+
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
 
@@ -253,8 +256,18 @@ public sealed partial class Evaluator
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
+        var marker = -1; // where "&" was
+        var index = -1;
         foreach (var parameter in parameters)
         {
+            index++;
+            if (IsRestMarker(parameter))
+            {
+                if (marker >= 0 || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
+                marker = index;
+                continue;
+            }
+
             if (parameter is not Symbol { Package: null } symbol)
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
@@ -262,21 +275,29 @@ public sealed partial class Evaluator
             names.Add(symbol.Name);
         }
 
-        return new ClosureValue(name, names.MoveToImmutable(), [..body], env);
+        return new ClosureValue(name, names.DrainToImmutable(), [..body], env) { IsVariadic = marker >= 0 };
     }
+
+    // (a & more): "&" says that the parameter after it takes any remaining arguments.
+    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" };
+
+    private static EvalException BadRestMarker(SourcePosition at) =>
+        new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
     private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at)
     {
-        if (args.Length != closure.Parameters.Length)
+        var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
+        if (closure.IsVariadic ? args.Length < required : args.Length != required)
         {
             var name = closure.Name is null ? "function" : $"function {closure.Name}";
             throw new EvalException(
-                $"The {name} takes {closure.Parameters.Length} argument(s) but was given {args.Length}", at);
+                $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
         }
 
         var scope = new Environment(closure.Environment);
-        for (var i = 0; i < args.Length; i++) scope.Define(closure.Parameters[i], args[i]);
+        for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
+        if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
         return scope;
     }
 
