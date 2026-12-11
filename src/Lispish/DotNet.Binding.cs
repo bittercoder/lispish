@@ -264,14 +264,23 @@ internal static partial class DotNet
 
     /// <summary>The function that <c>.Member</c> stands for.</summary>
     public static BuiltinFunction InstanceMember(string dotted) => InstanceMembers.GetOrAdd(
-        dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args)));
+        dotted, static dotted => new BuiltinFunction(dotted, (args, _) => UseMember(dotted, args))
+        {
+            // The type of the object isn't known yet, so whether there is such a method is found out when called.
+            Specialise = dotted.Contains('<') ? null : types =>
+            {
+                var specialised = WithTypeArguments(dotted, types);
+                return new BuiltinFunction(specialised, (args, _) => UseMember(dotted, args, types));
+            }
+        });
 
     // Reads a property or field of the first argument, or calls its method with the others.
-    private static SExprBase UseMember(string dotted, IReadOnlyList<SExprBase> args)
+    private static SExprBase UseMember(
+        string dotted, IReadOnlyList<SExprBase> args, Type[]? given = null)
     {
         var receiver = Receiver(dotted, args);
         var type = receiver.GetType();
-        var (name, typeArguments) = SplitMethodName(dotted[1..]);
+        var (name, written) = SplitMethodName(dotted[1..]);
         var members = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance);
         var rest = args.Skip(1).ToArray();
 
@@ -292,7 +301,7 @@ internal static partial class DotNet
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
             .ToArray<MethodBase>();
         return methods.Length > 0
-            ? Invoke(methods, receiver, rest, dotted, typeArguments)
+            ? Invoke(methods, receiver, rest, dotted, given ?? written)
             : throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
     }
 

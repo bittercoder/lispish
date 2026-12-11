@@ -54,6 +54,20 @@ public sealed partial class Evaluator
         }
     }
 
+    // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).
+    private static BuiltinFunction Specialise(Symbol symbol, Environment env)
+    {
+        var at = symbol.Position;
+        if (!TypeNames.TrySplitGeneric(symbol.Name, out var definition, out var arguments)
+            || definition[..definition.IndexOf('<')] is var name && !env.TryLookup(name, out var value))
+            throw new EvalException($"Unbound symbol: {symbol.Name}", at);
+
+        if (value is not BuiltinFunction { Specialise: { } specialise })
+            throw new EvalException($"{name} takes no type arguments", at);
+
+        return specialise(arguments.Select(a => DotNet.FindType(ExpandAliases(a, env), at)).ToArray());
+    }
+
     // (import Type :as Name) lets Name be written for the .NET type.
     private static Symbol EvalImport(List list, Environment env)
     {

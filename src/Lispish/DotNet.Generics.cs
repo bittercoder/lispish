@@ -16,6 +16,9 @@ internal static partial class DotNet
         return (definition[..definition.IndexOf('<')], types);
     }
 
+    private static string WithTypeArguments(string name, Type[] types) =>
+        $"{name}<{string.Join(",", types.Select(NameOf))}>";
+
     // The method with its type arguments, or null if it can't take them or they can't all be worked out.
     private static MethodBase? Close(MethodBase method, Type[]? given, IReadOnlyList<SExprBase> args)
     {

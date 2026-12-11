@@ -57,3 +57,42 @@ public class DotNetImportTests
         Assert.Equal(["Sqrt"], new Completer(evaluator).Complete("(M:Sq", 5).Items);
     }
 }
+
+public class DotNetMethodAliasTests
+{
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    private static void Fails(string message, string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal(message, error.Detail);
+        Assert.True(error.Position.IsKnown);
+    }
+
+    private const string Parse = "(define EnumParse System.Enum:TryParse) ";
+
+    [Theory]
+    [InlineData(Parse + "(EnumParse<System.DayOfWeek> \"Friday\")", "(true #<System.DayOfWeek>)")]
+    [InlineData(Parse + "(import System.DayOfWeek :as Day) (EnumParse<Day> \"Friday\")",
+        "(true #<System.DayOfWeek>)")]
+    [InlineData(Parse + "EnumParse<System.DayOfWeek>", "#<builtin System.Enum:TryParse<System.DayOfWeek>>")]
+    [InlineData("(define name Lispish.Tests.GenericFixture:Name) (name<System.Int32> 1)", "\"Int32\"")]
+    [InlineData("(define make .Make) (make<System.Int32> (new Lispish.Tests.GenericFixture))", "0")]
+    [InlineData("(define (f g) (g<System.Int32>)) (.Length (f System.Array:Empty))", "0")] // a parameter
+    [InlineData("(define x<y> 1) x<y>", "1")] // a definition of the whole name comes first
+    public void TypeArgumentsCanBeGivenToAnAlias(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("abs takes no type arguments", "(define abs System.Math:Abs) abs<System.Int32>")]
+    [InlineData("x takes no type arguments", "(define x 1) x<System.Int32>")]
+    [InlineData("Unbound symbol: nothing<System.Int32>", "nothing<System.Int32>")]
+    [InlineData("Unknown .NET type: No.Such", Parse + "EnumParse<No.Such>")]
+    public void Errors(string message, string source) => Fails(message, source);
+}
