@@ -42,6 +42,33 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    /// <summary>The names bound in this scope and those around it. A shadowed name is given once.</summary>
+    public IEnumerable<(string Name, SExprBase Value)> Bindings()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            if (scope._bindings is not null)
+            {
+                foreach (var (name, cell) in scope._bindings)
+                    if (seen.Add(name)) yield return (name, cell.Value);
+                continue;
+            }
+
+            for (var i = 0; i < scope._count; i++)
+                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+        }
+    }
+
+    /// <summary>The names of the record types known in this scope and those around it.</summary>
+    public IEnumerable<string> TypeNames()
+    {
+        var all = new HashSet<string>(StringComparer.Ordinal);
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope._types is not null) all.UnionWith(scope._types.Keys);
+        return all;
+    }
+
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {

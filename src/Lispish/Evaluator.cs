@@ -38,7 +38,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>define</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>reflect</c>, <c>namespaces</c> and <c>types</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> reads a static member of a .NET type. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
@@ -76,6 +76,7 @@ public sealed partial class Evaluator
         DefineProtocols();
         DefineReflection();
         DefineNamespaces();
+        DefineNames();
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -130,6 +131,7 @@ public sealed partial class Evaluator
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
+                        case "names": return Result(EvalNames(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);

@@ -21,7 +21,7 @@ internal sealed class ReplPager(TextWriter output, bool color)
         if (rest is null)
         {
             // Short enough to show whole. Descriptions of .NET members and types get a line each.
-            WriteSource(items.Count > 0 && items.All(Evaluator.IsDotNetDescription)
+            WriteSource(items.Count > 0 && items.All(Evaluator.IsDescription)
                 ? "(" + Join(items) + ")"
                 : value.ToSyntax());
             return;
@@ -70,5 +70,5 @@ internal sealed class ReplPager(TextWriter output, bool color)
     }
 
     private static string Join(List<SExprBase> items) => string.Join(
-        items.All(Evaluator.IsDotNetDescription) ? "\n " : " ", items.Select(item => item.ToSyntax()));
+        items.All(Evaluator.IsDescription) ? "\n " : " ", items.Select(item => item.ToSyntax()));
 }

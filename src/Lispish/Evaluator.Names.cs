@@ -1,0 +1,56 @@
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
+    public static IReadOnlyList<string> SpecialForms { get; } =
+    [
+        "quote", "define", "defrecord", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
+        "namespaces", "types", "names", "lazy-seq", "if"
+    ];
+
+    private static readonly string[] Kinds =
+        ["special-form", "function", "generic", "protocol", "record-type", "built-in-type", "value"];
+
+    private RecordType _nameType = null!;
+
+    private void DefineNames()
+    {
+        _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
+        _global.DefineType(_nameType);
+        DefineRecordPredicateAndAccessors(_nameType, _global);
+    }
+
+    // (names [:kind...] [option...]) lists what can be named where it is called.
+    private List EvalNames(List list, Environment env)
+    {
+        var options = ReadOptions(list.Rest, env, "names", Kinds);
+        var found = NamesIn(env)
+            .Where(n => options.Flags.Count == 0 || options.Flags.Contains(n.Kind))
+            // A record type and its constructor share a name, and the type is listed first.
+            .OrderBy(n => n.Name, StringComparer.Ordinal)
+            .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
+            .Select(n => new RecordValue(_nameType, [new Symbol(n.Name), new KeywordValue(n.Kind)]));
+        return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
+    }
+
+    private static IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
+    [
+        .. SpecialForms.Select(n => (n, "special-form")),
+        .. BuiltinType.Names.Select(n => (n, "built-in-type")),
+        .. env.TypeNames().Select(n => (n, "record-type")),
+        .. env.Bindings().Select(b => (b.Name, NameKindOf(b.Value)))
+    ];
+
+    private static string NameKindOf(SExprBase value) => value switch
+    {
+        GenericFunction => "generic",
+        ProtocolValue => "protocol",
+        BuiltinFunction or ClosureValue => "function",
+        _ => "value"
+    };
+
+    // Such as #<record-type point>.
+    private static string PrintName(RecordValue name) =>
+        $"#<{((KeywordValue)name.Values[1]).Name} {name.Values[0].ToSyntax()}>";
+}
