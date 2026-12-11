@@ -31,9 +31,25 @@ public sealed partial class Evaluator
             _ => throw new EvalException($"using: {value.ToSyntax()} cannot be disposed", name.Position)
         };
         scope.Define(name.Name, value);
-        using (resource)
+        try
         {
             return Using(bindings.Rest.Rest, body, scope);
+        }
+        finally
+        {
+            Dispose(resource, name);
+        }
+    }
+
+    private static void Dispose(IDisposable? resource, Symbol name)
+    {
+        try
+        {
+            resource?.Dispose();
+        }
+        catch (Exception e) when (e is not EvalException)
+        {
+            throw new EvalException($"using: disposing {name.Name} failed: {e.Message}", name.Position, e);
         }
     }
 }

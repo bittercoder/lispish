@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 
+using System.Reflection;
+
 namespace Lispish;
 
 // (defexception Name [:base Type] (field...)) makes a .NET exception class, which Name stands for in the current scope.
@@ -32,6 +34,11 @@ public sealed partial class Evaluator
                         : $"{DotNet.NameOf(baseType)} is not a type of exception",
                     written.Position);
         }
+
+        if (baseType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+            .Any(m => m.IsAbstract))
+            throw new EvalException(
+                $"defexception: {DotNet.NameOf(baseType)} has abstract members", form[3].Position);
 
         RequireBindable(name);
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name);

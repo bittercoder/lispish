@@ -24,8 +24,12 @@ internal static partial class DotNet
         return true;
     }
 
-    /// <summary>Negative, zero or positive, as for numbers; false if the values have no order.</summary>
-    public static bool TryCompare(SExprBase a, SExprBase b, out int order)
+    /// <summary>
+    /// Negative, zero or positive, as for numbers, so far as the comparison written needs it; false if the values have
+    /// no order. Without <see cref="IComparable"/> it is the type's operator of that name that answers, as two values
+    /// may be neither less, greater nor equal.
+    /// </summary>
+    public static bool TryCompare(SExprBase a, SExprBase b, string comparison, out int order)
     {
         order = 0;
         var (x, y) = (Natural(a), Natural(b));
@@ -35,9 +39,15 @@ internal static partial class DotNet
             return true;
         }
 
-        if (!TryOperator("op_LessThan", out var less, a, b)) return false;
-        if (less is BooleanValue { Value: true }) order = -1;
-        else if (TryOperator("op_GreaterThan", out var more, a, b) && more is BooleanValue { Value: true }) order = 1;
+        var (method, holds) = comparison switch
+        {
+            "<" => ("op_LessThan", -1),
+            ">" => ("op_GreaterThan", 1),
+            "<=" => ("op_LessThanOrEqual", -1),
+            _ => ("op_GreaterThanOrEqual", 1)
+        };
+        if (!TryOperator(method, out var answer, a, b)) return false;
+        order = answer is BooleanValue { Value: true } ? holds : -holds;
         return true;
     }
 }
