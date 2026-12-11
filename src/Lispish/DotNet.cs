@@ -123,6 +123,13 @@ internal static class DotNet
             at);
     }
 
+    /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
+    public static IEnumerable<string> StaticValueNames(Type type) => type
+        .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+        .Where(m => m is FieldInfo { IsSpecialName: false }
+            || m is PropertyInfo property && property.GetIndexParameters().Length == 0)
+        .Select(m => m.Name);
+
     private static SExprBase ToLispish(object? value) => value switch
     {
         null => NilValue.Instance,

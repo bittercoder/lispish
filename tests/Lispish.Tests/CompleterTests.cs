@@ -96,4 +96,29 @@ public class CompleterTests
     [InlineData("System..")]
     [InlineData("1.")]
     public void SuggestsNothingForUnknownNamespaces(string source) => Assert.Empty(Complete(source).Items);
+
+    [Fact]
+    public void SuggestsStaticPropertiesAndFieldsAfterAColon()
+    {
+        var (replaced, items) = Complete("(list System.Math:");
+        Assert.Equal("", replaced);
+        Assert.Equal(["E", "PI", "Tau"], items);
+    }
+
+    [Fact]
+    public void FiltersMembers()
+    {
+        var (replaced, items) = Complete("System.Text.Encoding:u");
+        Assert.Equal("u", replaced);
+        Assert.Contains("UTF8", items);
+        Assert.All(items, i => Assert.StartsWith("U", i, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("System.Math:Ab")] // methods can't be called yet
+    [InlineData("System.Math::")]
+    [InlineData("Nothing:")]
+    [InlineData("System.Math[]:")]
+    [InlineData("a:b:")]
+    public void SuggestsNoMembers(string source) => Assert.Empty(Complete(source).Items);
 }

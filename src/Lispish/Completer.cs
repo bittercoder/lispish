@@ -21,6 +21,9 @@ public sealed class Completer(Evaluator evaluator)
         if (Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
+        var colon = token.IndexOf(':');
+        if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
+
         var dot = token.LastIndexOf('.');
         if (dot >= 0) return Matching(start + dot + 1, token[(dot + 1)..], DotNet.Children(token[..dot]));
 
@@ -30,6 +33,15 @@ public sealed class Completer(Evaluator evaluator)
             : evaluator.GlobalNames();
         names = names.Concat(DotNet.Children(""));
         return Matching(start, token, names);
+    }
+
+    private static Completions Members(int start, string typeName, string typed)
+    {
+        // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
+        var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>');
+        return !typed.Contains(':') && isName && DotNet.TryFindType(typeName, out var type)
+            ? Matching(start, typed, DotNet.StaticValueNames(type))
+            : Completions.None;
     }
 
     // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
