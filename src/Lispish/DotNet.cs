@@ -31,15 +31,59 @@ internal static class DotNet
         if (Types.TryGetValue(name, out type!)) return true;
 
         // Misses are not remembered, as an assembly loaded later may have the type.
+        var metadataName = MetadataName(name);
+        if (!TryFindLoaded(metadataName, out type))
+        {
+            LoadFramework();
+            if (!TryFindLoaded(metadataName, out type)) return false;
+        }
+
+        Types[name] = type;
+        return true;
+    }
+
+    private static bool TryFindLoaded(string name, out Type type)
+    {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
             if (assembly.GetType(name) is not { IsVisible: true } found) continue;
-            type = Types[name] = found;
+            type = found;
             return true;
         }
 
+        type = null!;
         return false;
     }
+
+    // "List<>" and "Dictionary<,>" are what .NET calls List`1 and Dictionary`2.
+    private static string MetadataName(string name)
+    {
+        var open = name.IndexOf('<');
+        if (open < 0 || !name.EndsWith('>')) return name;
+        var commas = name.AsSpan(open + 1, name.Length - open - 2);
+        return commas.ContainsAnyExcept(',') ? name : $"{name[..open]}`{commas.Length + 1}";
+    }
+
+    private static readonly Lazy<bool> Framework = new(() =>
+    {
+        var directory = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+        foreach (var file in Directory.EnumerateFiles(directory, "*.dll"))
+        {
+            try
+            {
+                Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(file)));
+            }
+            catch (Exception e) when (e is BadImageFormatException or FileLoadException or FileNotFoundException)
+            {
+                // Not every file there is a .NET assembly that can be loaded.
+            }
+        }
+
+        return true;
+    });
+
+    /// <summary>Loads the runtime's own libraries, once, so that everything in them can be found.</summary>
+    public static void LoadFramework() => _ = Framework.Value;
 
     public static Type FindType(string name, SourcePosition at) =>
         TryFindType(name, out var type) ? type : throw new EvalException($"Unknown .NET type: {name}", at);

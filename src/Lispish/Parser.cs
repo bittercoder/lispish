@@ -393,7 +393,13 @@ public static class Parser
             var (line, column) = (_line, _column);
             var position = Pos(line, column);
             var end = _pos;
-            while (end < _text.Length && !IsDelimiter(_text[end])) end++;
+            while (end < _text.Length)
+            {
+                if (!IsDelimiter(_text[end])) end++;
+                else if (GenericArityEnd(end) is var after && after > end) end = after;
+                else break;
+            }
+
             var token = _text[_pos..end];
             SkipTo(end);
 
@@ -528,6 +534,16 @@ public static class Parser
             >= 'A' and <= 'Z' => c - 'A' + 10,
             _ => -1
         };
+
+        // A comma is a delimiter, except in the "<,>" that says how many parameters a generic .NET type has. Given the
+        // position of a delimiter, this returns where such a run of commas ends, or the same position if there is none.
+        private readonly int GenericArityEnd(int start)
+        {
+            if (start == 0 || _text[start - 1] != '<') return start;
+            var i = start;
+            while (i < _text.Length && _text[i] == ',') i++;
+            return i < _text.Length && _text[i] == '>' ? i : start;
+        }
 
         private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
 
