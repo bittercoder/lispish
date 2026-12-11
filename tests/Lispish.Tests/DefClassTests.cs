@@ -73,6 +73,17 @@ public class DefClassTests
             """));
 
     [Fact]
+    public void AttributesCanTakeParams() =>
+        Assert.Equal("(\"a\" \"b\")", Eval(Reflect + """
+            (defclass Many
+              (static Run () int
+                (:attributes (System.Diagnostics.CodeAnalysis.MemberNotNull "a" "b"))
+                1))
+            (list-of (.Members (cast System.Diagnostics.CodeAnalysis.MemberNotNullAttribute
+                                      (first (attributes (.GetMethod (.GetType (new Many)) "Run"))))))
+            """.Replace("list-of", "map (lambda (x) x)")));
+
+    [Fact]
     public void AttributesCanBeWrittenInFull() =>
         Assert.Equal("\"old\"", Eval(Reflect + """
             (defclass Legacy (:attributes (System.ObsoleteAttribute "old")) (property A int))

@@ -42,7 +42,7 @@ public static class LispishWeb
         _ = new[]
         {
             typeof(WolverineGetAttribute), typeof(Microsoft.AspNetCore.Http.Results),
-            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute),
+            typeof(Microsoft.AspNetCore.Mvc.FromHeaderAttribute), typeof(Microsoft.AspNetCore.Http.TagsAttribute),
             typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute)
         };
 

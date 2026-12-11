@@ -209,18 +209,9 @@ internal static partial class DotNet
         Type type, IReadOnlyList<SExprBase> arguments, IReadOnlyList<(string Name, SExprBase Value)> named,
         SourcePosition at)
     {
-        foreach (var constructor in type.GetConstructors().Where(c => c.GetParameters().Length == arguments.Count))
+        foreach (var constructor in type.GetConstructors())
         {
-            var parameters = constructor.GetParameters();
-            var converted = new object?[arguments.Count];
-            var fits = true;
-            for (var i = 0; i < converted.Length && fits; i++)
-            {
-                fits = TryConvert(arguments[i], parameters[i].ParameterType, out var one);
-                converted[i] = one.Value;
-            }
-
-            if (!fits) continue;
+            if (!TryBindAttributeArguments(constructor, arguments, out var converted)) continue;
 
             var members = new List<MemberInfo>();
             var values = new List<object?>();
@@ -252,5 +243,35 @@ internal static partial class DotNet
 
         throw new EvalException(
             $"{NameOf(type)} has no constructor that takes {string.Join(" ", arguments.Select(a => a.ToSyntax()))}", at);
+    }
+
+    // The arguments as the constructor's parameters, where those at the end may be a params array.
+    private static bool TryBindAttributeArguments(
+        ConstructorInfo constructor, IReadOnlyList<SExprBase> arguments, out object?[] converted)
+    {
+        var parameters = constructor.GetParameters();
+        var isParams = parameters.Length > 0 && parameters[^1].IsDefined(typeof(ParamArrayAttribute));
+        var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
+        converted = new object?[parameters.Length];
+        if (isParams ? arguments.Count < fixedCount : arguments.Count != fixedCount) return false;
+
+        for (var i = 0; i < fixedCount; i++)
+        {
+            if (!TryConvert(arguments[i], parameters[i].ParameterType, out var one)) return false;
+            converted[i] = one.Value;
+        }
+
+        if (!isParams) return true;
+
+        var element = parameters[^1].ParameterType.GetElementType()!;
+        var rest = Array.CreateInstance(element, arguments.Count - fixedCount);
+        for (var i = fixedCount; i < arguments.Count; i++)
+        {
+            if (!TryConvert(arguments[i], element, out var one)) return false;
+            rest.SetValue(one.Value, i - fixedCount);
+        }
+
+        converted[^1] = rest;
+        return true;
     }
 }
