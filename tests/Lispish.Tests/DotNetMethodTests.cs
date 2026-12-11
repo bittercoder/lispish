@@ -198,3 +198,39 @@ public class SetFixture
         set => _items[key] = value;
     }
 }
+
+public class DotNetClosedGenericTests
+{
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("(new System.Collections.Generic.List<System.Int32>)",
+        "#<System.Collections.Generic.List<System.Int32>>")]
+    [InlineData("(define l (new System.Collections.Generic.List<System.Int32>)) (.Add l 4) (.Item l 0)", "4")]
+    [InlineData("(define d (new System.Collections.Generic.Dictionary<System.String,System.Int32>)) "
+        + "(set! (.Item d \"a\") 1) (.Item d \"a\")", "1")]
+    [InlineData("(.Count (new System.Collections.Generic.Dictionary<System.String,"
+        + "System.Collections.Generic.List<System.Int32>>))", "0")]
+    [InlineData("System.Collections.Generic.Comparer<System.Int32>:Default",
+        "#<System.Collections.Generic.GenericComparer<System.Int32>>")]
+    public void TypeArgumentsCanBeGiven(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(new System.Collections.Generic.List<No.Such>)")]
+    [InlineData("(new System.Nullable<System.String>)")] // breaks the constraint
+    public void BadTypeArguments(string source) =>
+        Assert.StartsWith("Unknown .NET type", Assert.Throws<EvalException>(() => Eval(source)).Detail);
+
+    [Fact]
+    public void StaticMethodsAreCompleted()
+    {
+        var completions = new Completer(new Evaluator()).Complete("(System.Math:Sq", 15);
+        Assert.Equal(["Sqrt"], completions.Items);
+    }
+}

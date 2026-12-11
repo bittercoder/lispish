@@ -98,11 +98,12 @@ public class CompleterTests
     public void SuggestsNothingForUnknownNamespaces(string source) => Assert.Empty(Complete(source).Items);
 
     [Fact]
-    public void SuggestsStaticPropertiesAndFieldsAfterAColon()
+    public void SuggestsStaticMembersAfterAColon()
     {
         var (replaced, items) = Complete("(list System.Math:");
         Assert.Equal("", replaced);
-        Assert.Equal(["E", "PI", "Tau"], items);
+        Assert.Superset(new HashSet<string> { "Abs", "E", "Max", "PI", "Tau" }, items.ToHashSet());
+        Assert.DoesNotContain("ReferenceEquals", items); // every type has it
     }
 
     [Fact]
@@ -115,7 +116,7 @@ public class CompleterTests
     }
 
     [Theory]
-    [InlineData("System.Math:Ab")] // methods can't be called yet
+    [InlineData("System.Math:Abs")] // already typed in full
     [InlineData("System.Math::")]
     [InlineData("Nothing:")]
     [InlineData("System.Math[]:")]

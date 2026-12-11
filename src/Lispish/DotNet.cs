@@ -30,6 +30,9 @@ internal static partial class DotNet
     {
         if (Types.TryGetValue(name, out type!)) return true;
 
+        if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
+            return TryMakeGeneric(definition, arguments, out type);
+
         // Misses are not remembered, as an assembly loaded later may have the type.
         var metadataName = MetadataName(name);
         if (!TryFindLoaded(metadataName, out type))
@@ -40,6 +43,28 @@ internal static partial class DotNet
 
         Types[name] = type;
         return true;
+    }
+
+    // Such as List<System.Int32>: the definition List<> with each of the arguments found in turn.
+    private static bool TryMakeGeneric(string definition, IReadOnlyList<string> arguments, out Type type)
+    {
+        type = null!;
+        if (!TryFindType(definition, out var open)) return false;
+
+        var found = new Type[arguments.Count];
+        for (var i = 0; i < arguments.Count; i++)
+            if (!TryFindType(arguments[i], out found[i]!))
+                return false;
+
+        try
+        {
+            type = open.MakeGenericType(found);
+            return true;
+        }
+        catch (ArgumentException) // the arguments don't meet its constraints
+        {
+            return false;
+        }
     }
 
     private static bool TryFindLoaded(string name, out Type type)
@@ -141,11 +166,13 @@ internal static partial class DotNet
             : type;
     }
 
-    /// <summary>The names of the public static properties and fields of a type, which Type:Member can read.</summary>
-    public static IEnumerable<string> StaticValueNames(Type type) => type.ContainsGenericParameters ? [] : type
+    /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
+    public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
         .Where(m => m is FieldInfo { IsSpecialName: false }
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0)
+            || m is PropertyInfo property && property.GetIndexParameters().Length == 0
+            || m is MethodInfo { IsSpecialName: false }
+                && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);
 
     private static SExprBase ToLispish(object? value) => value switch
