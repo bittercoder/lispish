@@ -54,14 +54,23 @@ public sealed partial class Evaluator : ISequenceProtocol
     {
         SExprBase[] args = [record];
         var method = generic.Dispatch(args, record.Position);
-        EnterCall(method.Position);
+        var outer = Current;
+        Current = this;
         try
         {
-            return InvokeMethod(generic, method, args, method.Position);
+            EnterCall(method.Position);
+            try
+            {
+                return InvokeMethod(generic, method, args, method.Position);
+            }
+            finally
+            {
+                _depth--;
+            }
         }
         finally
         {
-            _depth--;
+            Current = outer;
         }
     }
 

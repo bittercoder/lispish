@@ -41,7 +41,7 @@ public sealed partial class Evaluator
                 {
                     var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
-                    if (args is [DotNetObject { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
+                    if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
                         throw new EvalException(
                             $"{head.Name} cannot be set on a copy of a struct; "
                             + "give the copy a name, change it, and set it back", default);

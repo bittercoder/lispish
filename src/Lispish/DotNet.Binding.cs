@@ -242,8 +242,12 @@ internal static partial class DotNet
         if (closest is [var only]) return only;
 
         var given = "(" + string.Join(" ", args.Select(a => a.ToSyntax())) + ")";
+        var hint = candidates.Count > 0 && args.Any(IsFunction)
+            ? "; say which delegate a function is with (cast System.Func<...> function)"
+            : "";
         throw new EvalException(
-            candidates.Count == 0 ? $"No {name} method takes {given}" : $"{name} is ambiguous for {given}", default);
+            candidates.Count == 0 ? $"No {name} method takes {given}" : $"{name} is ambiguous for {given}{hint}",
+            default);
     }
 
     /// <summary>
@@ -343,8 +347,10 @@ internal static partial class DotNet
             : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
         .ToArray();
 
-    private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => type
-        .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+    private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => (type.IsInterface
+            ? type.GetInterfaces().Prepend(type)
+            : [type])
+        .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         .Where(p => p.Name == name && p.GetIndexParameters().Length > 0);
 
     /// <summary>Makes an object of the type with whichever public constructor best fits the arguments.</summary>
@@ -380,13 +386,13 @@ internal static partial class DotNet
     public static void WriteMember(string dotted, IReadOnlyList<SExprBase> args, SExprBase value)
     {
         var receiver = Receiver(dotted, args);
-        var type = receiver.GetType();
+        var type = MemberType(args[0], receiver);
         var name = dotted[1..];
         var indices = args.Skip(1).ToArray();
 
         if (receiver is Array array && name == "Item" && indices.Length > 0)
         {
-            if (!TryConvert(value, type.GetElementType()!, out var element))
+            if (!TryConvert(value, array.GetType().GetElementType()!, out var element))
                 throw new EvalException($"{dotted} cannot be set to {value.ToSyntax()}", default);
             Guard(dotted, () =>
             {
@@ -404,7 +410,7 @@ internal static partial class DotNet
             return;
         }
 
-        var member = type.GetMember(name, BindingFlags.Public | BindingFlags.Instance)
+        var member = InstanceMembersOf(type, name)
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
             ?? throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
         Write(member, receiver, indices, value, dotted);
@@ -436,11 +442,18 @@ internal static partial class DotNet
     private static bool IsInitOnly(MethodInfo setter) =>
         setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit));
 
+    // The error from Lispish inside what .NET threw, unless it is one of an aggregate's, which has to be kept whole.
     private static EvalException? FromLispish(Exception? e)
     {
-        while (e is not null and not EvalException) e = e.InnerException;
-        return (EvalException?)e;
+        while (e is not null and not EvalException and not AggregateException) e = e.InnerException;
+        return e as EvalException;
     }
+
+    // An aggregate of what functions threw holds those exceptions themselves, as it would for C#'s.
+    private static Exception Unwrapped(Exception e) => e.GetType() == typeof(AggregateException)
+        ? new AggregateException(((AggregateException)e).InnerExceptions
+            .Select(inner => inner is EvalException { InnerException: { } cause } ? cause : inner))
+        : e;
 
     /// <summary>Reads a property or field of an object, as a type that it has declares it.</summary>
     public static bool TryReadMember(object receiver, Type type, string name, out SExprBase value)
@@ -470,7 +483,13 @@ internal static partial class DotNet
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
-            throw new EvalException($"{name} failed: {inner.Message}", default, inner);
+            var cause = Unwrapped(inner);
+            throw new EvalException($"{name} failed: {cause.Message}", default, cause);
+        }
+        catch (AggregateException e)
+        {
+            var cause = Unwrapped(e);
+            throw new EvalException($"{name} failed: {cause.Message}", default, cause);
         }
         // such as a ref struct result, or an index that is out of range
         catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)

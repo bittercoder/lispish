@@ -89,14 +89,24 @@ public sealed partial class Evaluator
     // A lazy sequence whose producer counts towards the call depth, as producing one may require producing others.
     private LazySeq Defer(Func<ISequence> produce, SourcePosition at) => new(() =>
     {
-        EnterCall(at);
+        // It may be read after Eval has returned, and by any thread, and may make delegates.
+        var outer = Current;
+        Current = this;
         try
         {
-            return produce();
+            EnterCall(at);
+            try
+            {
+                return produce();
+            }
+            finally
+            {
+                _depth--;
+            }
         }
         finally
         {
-            _depth--;
+            Current = outer;
         }
     }, at);
 
