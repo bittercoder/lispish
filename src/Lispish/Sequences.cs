@@ -35,7 +35,7 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
 public sealed record LazySeq : SExprBase, ISequence
 {
     private Func<ISequence>? _produce; // null once it has run
-    private ISequence? _value;         // what it produced, which may itself still be lazy
+    private volatile ISequence? _value; // what it produced, which may itself still be lazy
     private bool _realizing;
 
     public LazySeq(Func<ISequence> produce, SourcePosition position = default)
@@ -49,34 +49,50 @@ public sealed record LazySeq : SExprBase, ISequence
     // A producer may return another lazy sequence, and that one another, for as long as it takes to reach an item
     // (when filtering, say). They are followed in a loop, so the stack doesn't grow, and the links passed over are
     // dropped so they can be collected.
+    // Only one thread produces a sequence, while any others that want it wait. A thread locks each link it follows
+    // after the one it started from, which is the same order for all of them, so they can't deadlock on each other.
     private ISequence Realize()
     {
-        if (_value is not null and not LazySeq) return _value;
-        if (_realizing) throw new EvalException("lazy-seq depends on itself", Position);
+        if (_value is { } known and not LazySeq) return known;
 
-        _realizing = true;
-        try
+        lock (this)
         {
-            ISequence current = this;
-            while (current is LazySeq lazy)
+            if (_value is { } produced and not LazySeq) return produced;
+            if (_realizing) throw new EvalException("lazy-seq depends on itself", Position);
+
+            _realizing = true;
+            try
             {
-                if (lazy._value is null)
+                ISequence current = this;
+                while (current is LazySeq lazy)
                 {
-                    var produced = lazy._produce!(); // if this throws, it can be tried again
-                    if (ReferenceEquals(produced, this) || ReferenceEquals(produced, lazy))
-                        throw new EvalException("lazy-seq depends on itself", lazy.Position);
-                    (lazy._value, lazy._produce) = (produced, null);
+                    current = lazy.Step(this);
+                    _value = current;
                 }
 
-                current = lazy._value;
-                _value = current;
+                return current;
+            }
+            finally
+            {
+                _realizing = false;
+            }
+        }
+    }
+
+    // What this one link produces, for the sequence being realized.
+    private ISequence Step(LazySeq realizing)
+    {
+        lock (this)
+        {
+            if (_value is null)
+            {
+                var produced = _produce!(); // if this throws, it can be tried again
+                if (ReferenceEquals(produced, realizing) || ReferenceEquals(produced, this))
+                    throw new EvalException("lazy-seq depends on itself", Position);
+                (_value, _produce) = (produced, null);
             }
 
-            return current;
-        }
-        finally
-        {
-            _realizing = false;
+            return _value;
         }
     }
 

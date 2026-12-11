@@ -128,47 +128,53 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {
-        lock (this)
+        lock (this) Bind(name, value);
+    }
+
+    /// <summary>
+    /// <see cref="Define"/> without the lock, for the arguments and other names a scope is made to hold. Only the
+    /// thread that made the scope may use it, before anything else could be writing to it. Others may be reading.
+    /// </summary>
+    internal void Bind(string name, SExprBase value)
+    {
+        if (_bindings is { } bindings)
         {
-            if (_bindings is { } bindings)
-            {
-                DefineInDictionary(bindings, name, value);
-                return;
-            }
-
-            var index = IndexOf(name);
-            if (index >= 0)
-            {
-                _values![index] = value;
-                return;
-            }
-
-            var count = _count;
-            if (count == MaxLinear)
-            {
-                // The arrays are left as they are, for any reader that is part way through them.
-                var grown = new ConcurrentDictionary<string, Cell>();
-                for (var i = 0; i < count; i++) DefineInDictionary(grown, _names![i], _values![i]);
-                DefineInDictionary(grown, name, value);
-                _bindings = grown;
-                return;
-            }
-
-            if (_names is null)
-            {
-                _names = new string[4];
-                _values = new SExprBase[4];
-            }
-            else if (count == _names.Length)
-            {
-                Array.Resize(ref _names, MaxLinear);
-                Array.Resize(ref _values, MaxLinear);
-            }
-
-            _names[count] = name;
-            _values![count] = value;
-            _count = count + 1;
+            DefineInDictionary(bindings, name, value);
+            return;
         }
+
+        var index = IndexOf(name);
+        if (index >= 0)
+        {
+            _values![index] = value;
+            return;
+        }
+
+        var count = _count;
+        if (count == MaxLinear)
+        {
+            // The arrays are left as they are, for any reader that is part way through them.
+            var grown = new ConcurrentDictionary<string, Cell>();
+            for (var i = 0; i < count; i++) DefineInDictionary(grown, _names![i], _values![i]);
+            DefineInDictionary(grown, name, value);
+            _bindings = grown;
+            return;
+        }
+
+        if (_names is null)
+        {
+            _names = new string[4];
+            _values = new SExprBase[4];
+        }
+        else if (count == _names.Length)
+        {
+            Array.Resize(ref _names, MaxLinear);
+            Array.Resize(ref _values, MaxLinear);
+        }
+
+        _names[count] = name;
+        _values![count] = value;
+        _count = count + 1;
     }
 
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)

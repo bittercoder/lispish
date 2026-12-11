@@ -408,8 +408,8 @@ public sealed partial class Evaluator
         }
 
         var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
-        for (var i = 0; i < required; i++) scope.Define(closure.Parameters[i], args[i]);
-        if (closure.IsVariadic) scope.Define(closure.Parameters[^1], new List(args[required..]));
+        for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
+        if (closure.IsVariadic) scope.Bind(closure.Parameters[^1], new List(args[required..]));
         return scope;
     }
 
@@ -469,7 +469,7 @@ public sealed partial class Evaluator
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
-            scope.Define(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
+            scope.Bind(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
         }
 
         if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
