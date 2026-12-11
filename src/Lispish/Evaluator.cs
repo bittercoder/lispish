@@ -127,7 +127,7 @@ public sealed partial class Evaluator
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
                         case "lambda": return Result(EvalLambda(list, env));
-                        case "reflect": return Result(EvalReflect(list));
+                        case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));

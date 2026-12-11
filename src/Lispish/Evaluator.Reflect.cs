@@ -23,20 +23,18 @@ public sealed partial class Evaluator
     internal static bool IsDotNetDescription(SExprBase value) =>
         value is RecordValue { Type.Printer: not null };
 
-    // (reflect type [:static|:instance|:all]) lists the type's public properties, fields and methods.
-    private List EvalReflect(List list)
+    // (reflect type [:static|:instance|:all] [option...]) lists the type's public properties, fields and methods.
+    private List EvalReflect(List list, Environment env)
     {
-        const string usage = "reflect expects (reflect type) or (reflect type :static|:instance|:all)";
-        if (list.Count is not (2 or 3) || list[1] is not Symbol { Package: null } name)
+        const string usage = "reflect expects (reflect type option...)";
+        if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
             throw new EvalException(usage, list.Position);
 
-        var flags = BindingFlags.Public | (list.Count == 2 ? BindingFlags.Static : list[2] switch
-        {
-            KeywordValue { Name: "static" } => BindingFlags.Static,
-            KeywordValue { Name: "instance" } => BindingFlags.Instance,
-            KeywordValue { Name: "all" } => BindingFlags.Static | BindingFlags.Instance,
-            _ => throw new EvalException(usage, list.Position)
-        });
+        var options = ReadOptions(list.Rest.Rest, env, "reflect", "static", "instance", "all");
+        var flags = BindingFlags.Public;
+        if (options.Flags.Contains("instance") || options.Flags.Contains("all")) flags |= BindingFlags.Instance;
+        if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
+            flags |= BindingFlags.Static;
 
         var type = DotNet.FindType(name.Name, name.Position);
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
@@ -48,7 +46,7 @@ public sealed partial class Evaluator
             .ThenBy(m => m.Values[0].ToSyntax(), StringComparer.Ordinal)
             .ThenBy(m => ((List)m.Values[3]).Count)
             .ThenBy(m => m.ToSyntax(), StringComparer.Ordinal);
-        return new List([..members]);
+        return new List(options.Apply(members, m => m.Values[0].ToSyntax()));
     }
 
     // Null for members that are not listed: constructors, events, nested types, indexers, and the methods that

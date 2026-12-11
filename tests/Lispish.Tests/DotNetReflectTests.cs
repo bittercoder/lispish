@@ -60,9 +60,9 @@ public class DotNetReflectTests
 
     [Theory]
     [InlineData("(reflect No.Such)", "Unknown .NET type: No.Such")]
-    [InlineData("(reflect)", "reflect expects (reflect type) or (reflect type :static|:instance|:all)")]
-    [InlineData("(reflect \"System.Math\")", "reflect expects (reflect type) or (reflect type :static|:instance|:all)")]
-    [InlineData("(reflect System.Math :some)", "reflect expects (reflect type) or (reflect type :static|:instance|:all)")]
+    [InlineData("(reflect)", "reflect expects (reflect type option...)")]
+    [InlineData("(reflect \"System.Math\")", "reflect expects (reflect type option...)")]
+    [InlineData("(reflect System.Math :some)", "reflect: unknown option :some")]
     public void Errors(string source, string message)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));

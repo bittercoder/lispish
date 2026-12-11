@@ -11,7 +11,7 @@ public sealed partial class Evaluator
         DefineRecordPredicateAndAccessors(_typeType, _global);
     }
 
-    // (namespaces [namespace] [:recursive]) lists the namespaces directly inside one, or the top level ones.
+    // (namespaces [namespace] [:recursive] [option...]) lists the namespaces directly inside one, or the top level ones.
     private List EvalNamespaces(List list, Environment env)
     {
         var rest = list.Rest;
@@ -22,7 +22,8 @@ public sealed partial class Evaluator
             rest = rest.Rest;
         }
 
-        var recursive = ReadRecursive(rest, "namespaces");
+        var options = ReadOptions(rest, env, "namespaces", "recursive");
+        var recursive = options.Flags.Contains("recursive");
         var all = DotNet.Namespaces();
         if (parent is not null && !all.Contains(parent))
             throw new EvalException($"Unknown .NET namespace: {parent}", list.Position);
@@ -32,26 +33,27 @@ public sealed partial class Evaluator
             .Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.Length > prefix.Length
                 && (recursive || n.IndexOf('.', prefix.Length) < 0))
             .Order(StringComparer.Ordinal)
-            .Select(n => (SExprBase)new Symbol(n));
-        return new List([..found]);
+            .Select(n => new Symbol(n));
+        return new List(options.Apply(found, n => n.Name));
     }
 
-    // (types namespace [:recursive]) lists the public types in a namespace, leaving out those nested in other types.
+    // (types namespace [:recursive] [option...]) lists the public types in a namespace, leaving out those nested in other types.
     private List EvalTypes(List list, Environment env)
     {
         const string usage = "types expects (types namespace option...)";
         if (list.Count < 2) throw new EvalException(usage, list.Position);
 
         var name = NamespaceArgument(list[1], env, usage);
-        var recursive = ReadRecursive(list.Rest.Rest, "types");
+        var options = ReadOptions(list.Rest.Rest, env, "types", "recursive");
+        var recursive = options.Flags.Contains("recursive");
         if (!DotNet.Namespaces().Contains(name))
             throw new EvalException($"Unknown .NET namespace: {name}", list.Position);
 
         var found = DotNet.PublicTypes()
             .Where(t => t.Namespace == name || recursive && t.Namespace?.StartsWith(name + ".", StringComparison.Ordinal) == true)
             .OrderBy(DotNet.NameOfDefinition, StringComparer.Ordinal)
-            .Select(t => (SExprBase)Describe(t));
-        return new List([..found]);
+            .Select(Describe);
+        return new List(options.Apply(found, t => t.Values[0].ToSyntax()));
     }
 
     // A namespace is written as it is, or computed by a call such as (first (namespaces System)).
@@ -59,19 +61,6 @@ public sealed partial class Evaluator
     {
         var value = argument is List { IsEmpty: false } ? Eval(argument, env) : argument;
         return value is Symbol { Package: null } symbol ? symbol.Name : throw new EvalException(usage, argument.Position);
-    }
-
-    private static bool ReadRecursive(List options, string form)
-    {
-        var recursive = false;
-        foreach (var option in options)
-        {
-            if (option is not KeywordValue { Name: "recursive" })
-                throw new EvalException($"{form}: unknown option {option.ToSyntax()}", option.Position);
-            recursive = true;
-        }
-
-        return recursive;
     }
 
     private RecordValue Describe(Type type)
