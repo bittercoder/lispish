@@ -104,6 +104,7 @@ public sealed partial class Evaluator
         DefineNames();
         DefineGensym();
         DefineArguments([]);
+        DefineFiles();
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;

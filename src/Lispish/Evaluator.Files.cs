@@ -2,6 +2,67 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
+    // The files that require has evaluated, and those it is evaluating. The lock is held while a file is evaluated, so
+    // that another thread requiring it waits until what it defines is there.
+    private readonly Lock _requiring = new();
+    private readonly Dictionary<string, bool> _required = new(StringComparer.Ordinal);
+
+    // (load "path") evaluates a file and gives its last value. (require "path") evaluates it only if it has not been.
+    private void DefineFiles()
+    {
+        DefineFileFunction("load", (path, at) => Load(path, "load", at));
+        DefineFileFunction("require", (path, at) =>
+        {
+            lock (_requiring)
+            {
+                if (_required.TryGetValue(path, out var done))
+                    return done ? NilValue.Instance : throw new EvalException($"require: circular reference to {path}", at);
+
+                _required[path] = false;
+                try
+                {
+                    Load(path, "require", at);
+                    _required[path] = true;
+                }
+                finally
+                {
+                    if (!_required[path]) _required.Remove(path);
+                }
+
+                return NilValue.Instance;
+            }
+        });
+    }
+
+    // A function of a path, which is relative to the folder of the file it is written in.
+    private void DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body) =>
+        _global.Define(name, new BuiltinFunction(name, (args, at) => args is [StringValue path]
+            ? body(Path.GetFullPath(path.Value, FolderOf(at)), at)
+            : throw new EvalException($"{name} expects ({name} \"path\")", at)));
+
+    private static string FolderOf(SourcePosition at) =>
+        at.File is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
+
+    private SExprBase Load(string path, string name, SourcePosition at)
+    {
+        if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
+
+        // Counted as a call, so that a file that loads itself is an error rather than a stack overflow.
+        EnterCall(at);
+        try
+        {
+            return EvalFile(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new EvalException($"{name}: {e.Message}", at, e);
+        }
+        finally
+        {
+            _depth--;
+        }
+    }
+
     // *args* is what the command line gave the script, after its name.
     internal void DefineArguments(IReadOnlyList<string> args) =>
         _global.Define("*args*", new List(args.Select(a => (SExprBase)new StringValue(a)).ToArray()));
