@@ -3,4 +3,5 @@ index.md
 getting-started.md
 values.md
 functions.md
+sequences.md
 repl.md

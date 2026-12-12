@@ -20,6 +20,7 @@ The examples on these pages run in your browser. Press **Run**, change the code,
 - [Getting started](getting-started.md): running the examples, and installing Lispish on your machine.
 - [Values and literals](values.md): numbers, strings, keywords, lists, and what counts as true.
 - [Functions and control flow](functions.md): defining functions, conditionals, loops and recursion.
+- [Sequences](sequences.md): lists, lazy sequences, LINQ, sets and dictionaries.
 - [REPL](repl.md): a prompt in the browser for trying things.
 
 ## If you know Clojure
