@@ -65,7 +65,7 @@ Results for `IResult` endpoints: `(ok x)`, `(created url x)`, `(no-content)`, `(
 `(status code)`, `(text s)`.
 
 To `await` in an endpoint, return a task: `System.Threading.Tasks.Task<string>`, `Task<...IResult>` or, for no
-result, `Task` (see [classes.md](classes.md#async)).
+result, `Task` (see [async.md](async.md) and [classes.md](classes.md#async)).
 
 ## Running it
 

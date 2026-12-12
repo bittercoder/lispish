@@ -67,6 +67,15 @@ public sealed class AsyncTopLevelTests : IDisposable
     }
 
     [Fact]
+    public async Task A_using_at_a_top_level_that_awaits_disposes_asynchronously()
+    {
+        var task = _evaluator.EvalAllAsync($"(using (a (T:ClosesAt \"{_gate}\")) (await (A:Done))) 1");
+        Assert.False(task.IsCompleted);
+        Threads.Open(_gate);
+        Assert.Equal("1", (await task).ToSyntax());
+    }
+
+    [Fact]
     public async Task EvalAsync_takes_an_expression()
     {
         Assert.Equal("3", (await _evaluator.EvalAsync(Parser.Parse("(+ 1 2)"))).ToSyntax());

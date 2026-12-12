@@ -46,6 +46,8 @@
 
 ## Async
 
+See [async.md](async.md) for `define-async` and `await` in general.
+
 A method of `defclass`, `definterface` or `reify` that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` can use
 `await` in its body, and its errors are then in the task. In any other method, or one with `out` or `ref` parameters,
 `await` is an error.
