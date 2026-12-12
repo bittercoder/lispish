@@ -14,4 +14,4 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - **Stop** ends code that does not end by itself. The session is lost with it.
 
 There are no packages, threads or web servers in the browser, and recursion that is not in tail position goes only
-about 200 calls deep.
+about 180 calls deep.
