@@ -26,7 +26,7 @@ public sealed partial class Evaluator
         new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at)) { Async = closure };
 
     private static EvalException AwaitOutsideAsync(List form) => new(
-        "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
+        "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it",
         form.Position);
 
     // Runs the function as far as its first wait, and gives the task for the rest.
@@ -177,7 +177,7 @@ public sealed partial class Evaluator
                 {
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = Expand(macro, list);
+                    expr = Expand(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
@@ -441,22 +441,36 @@ public sealed partial class Evaluator
         var generation = Volatile.Read(ref _macroGeneration);
         if (_awaiting.TryGetValue(code, out var known) && known.Generation == generation) return known.Value;
 
-        bool found;
-        try
-        {
-            found = MentionsAwait(ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0));
-        }
-        catch (EvalException) // evaluating it will report this, if it gets that far
-        {
-            found = MentionsAwait(code);
-        }
-
+        var found = MentionsAwaitExpanded(code, env, orUsing: true);
         _awaiting.AddOrUpdate(code, new Awaiting(found, generation));
         return found;
     }
 
+    // (awaits? code) says whether there is an await in the code once its macros are expanded. A macro uses it to choose
+    // what to expand to, so the names are looked up where the macro was called.
+    private BooleanValue EvalAwaits(IReadOnlyList<SExprBase> args)
+    {
+        if (args.Count != 1) throw new EvalException("awaits? takes exactly one argument", default(SourcePosition));
+
+        _expansionAsked = true;
+        var found = args[0] is List code && MentionsAwaitExpanded(code, _expandingIn ?? _global, orUsing: false);
+        return Boolean(found);
+    }
+
+    private bool MentionsAwaitExpanded(List code, Environment env, bool orUsing)
+    {
+        try
+        {
+            return MentionsAwait(ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0), orUsing);
+        }
+        catch (EvalException) // evaluating it will report this, if it gets that far
+        {
+            return MentionsAwait(code, orUsing);
+        }
+    }
+
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
-    private static bool MentionsAwait(SExprBase code)
+    private static bool MentionsAwait(SExprBase code, bool orUsing = true)
     {
         if (code is not List { IsEmpty: false } list) return false;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -464,19 +478,20 @@ public sealed partial class Evaluator
 
         return (list.First as Symbol)?.Name switch
         {
-            "await" or "using" => true, // what a using holds may have to be awaited to be disposed of
+            "await" => true,
+            "using" when orUsing => true, // what a using holds may have to be awaited to be disposed of
             "quote" or "lambda" or "async-lambda" or "lazy-seq" or "defmacro" or "defrecord" or "defexception"
                 or "defclass" or "definterface" or "reify" or "defgeneric" or "defmethod" or "defprotocol"
                 or "extend" => false,
             "define" when list.Count >= 2 && list[1] is List => false,
-            "quasiquote" => list.Rest.Any(UnquotesAwait),
-            _ => list.Any(MentionsAwait)
+            "quasiquote" => list.Rest.Any(item => UnquotesAwait(item, orUsing)),
+            _ => list.Any(item => MentionsAwait(item, orUsing))
         };
     }
 
-    private static bool UnquotesAwait(SExprBase template) =>
+    private static bool UnquotesAwait(SExprBase template, bool orUsing) =>
         template is List { IsEmpty: false } list
         && (list.First is Symbol { Name: "unquote" or "unquote-splicing" }
-            ? list.Rest.Any(MentionsAwait)
-            : list.Any(UnquotesAwait));
+            ? list.Rest.Any(item => MentionsAwait(item, orUsing))
+            : list.Any(item => UnquotesAwait(item, orUsing)));
 }

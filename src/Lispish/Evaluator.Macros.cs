@@ -22,7 +22,12 @@ public sealed partial class Evaluator
     // redefining it makes a new value, and calls are then expanded again.
     private readonly ConditionalWeakTable<List, Expansion> _expansions = new();
 
-    private sealed record Expansion(MacroValue Macro, SExprBase Code);
+    // Generation is given where the macro asked awaits?, as a macro defined later may change the answer.
+    private sealed record Expansion(MacroValue Macro, SExprBase Code, int? Generation);
+
+    // Where the macro being expanded was called, and whether it has asked awaits?.
+    [ThreadStatic] private static Environment? _expandingIn;
+    [ThreadStatic] private static bool _expansionAsked;
 
     // (defmacro name (parameter...) body...) binds a macro in the current scope.
     private Symbol EvalDefmacro(List form, Environment env)
@@ -92,7 +97,7 @@ public sealed partial class Evaluator
             && !SpecialForms.Contains(head.Name)
             && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
         {
-            expansion = Expand(macro, call);
+            expansion = Expand(macro, call, env);
             return true;
         }
 
@@ -227,16 +232,20 @@ public sealed partial class Evaluator
     }
 
     // The code to evaluate in place of a call of a macro.
-    private SExprBase Expand(MacroValue macro, List call)
+    private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
-        if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro) return known.Code;
+        var generation = Volatile.Read(ref _macroGeneration);
+        if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro
+            && (known.Generation is null || known.Generation == generation))
+            return known.Code;
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call };
         Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
 
-        var outer = _expandingAt;
-        _expandingAt = call.Position;
+        var outer = (_expandingAt, _expandingIn, _expansionAsked);
+        (_expandingAt, _expandingIn, _expansionAsked) = (call.Position, env, false);
         SExprBase code;
+        bool asked;
         try
         {
             SExprBase result = NilValue.Instance;
@@ -245,10 +254,11 @@ public sealed partial class Evaluator
         }
         finally
         {
-            _expandingAt = outer;
+            asked = _expansionAsked;
+            (_expandingAt, _expandingIn, _expansionAsked) = outer;
         }
 
-        _expansions.AddOrUpdate(call, new Expansion(macro, code));
+        _expansions.AddOrUpdate(call, new Expansion(macro, code, asked ? generation : null));
         return code;
     }
 

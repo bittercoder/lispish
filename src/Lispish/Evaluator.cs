@@ -83,6 +83,7 @@ public sealed partial class Evaluator
 
     public Evaluator()
     {
+        DefineBuiltin("awaits?", EvalAwaits);
         DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add);
         DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply);
         DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract);
@@ -258,7 +259,7 @@ public sealed partial class Evaluator
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = Expand(macro, list);
+                    expr = Expand(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
