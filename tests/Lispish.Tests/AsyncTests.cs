@@ -170,7 +170,6 @@ public partial class AsyncTests
     [Theory]
     [InlineData("(define-async (f) (await 1)) (f)", "await expects a Task or ValueTask, got 1")]
     [InlineData("(define-async (f) (await)) (f)", "await expects (await task)")]
-    [InlineData("(define-async (f) (using (x nil) (await (A:Done)))) (f)", "await is not supported inside using yet")]
     [InlineData("(define-async (f) (throw (await (A:Done)))) (f)", "await is not supported inside throw yet")]
     [InlineData("(define-async (f) (new System.Uri (await (A:Done)))) (f)", "await is not supported inside new yet")]
     public async Task Await_WhereItIsNotSupported_SaysSo(string source, string message)

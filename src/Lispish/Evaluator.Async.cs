@@ -7,8 +7,8 @@ namespace Lispish;
 // (async-lambda (parameter...) body...) makes a function that gives a .NET task when it is called, and in whose body
 // (await task) waits for a task without blocking the thread. define-async, in core.lsp, names one.
 //
-// There are two ways to evaluate. Code that has an await in it, once its macros are expanded, is evaluated by
-// EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
+// There are two ways to evaluate. Code that has an await or a using in it, once its macros are expanded, is evaluated
+// by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
 public sealed partial class Evaluator
 {
     // Whether a list has an await in it, which means expanding its macros to find out, so is remembered. A macro that
@@ -149,6 +149,8 @@ public sealed partial class Evaluator
                             continue;
                         case "try":
                             return await EvalTryAsync(list, env);
+                        case "using":
+                            return await UsingAsync(UsingBindings(list), list.Rest.Rest, env);
                         case "define" when list.Count == 3 && list[1] is Symbol { Package: null } defined:
                             RequireBindable(defined);
                             env.Define(defined.Name,
@@ -364,7 +366,7 @@ public sealed partial class Evaluator
 
         return (list.First as Symbol)?.Name switch
         {
-            "await" => true,
+            "await" or "using" => true, // what a using holds may have to be awaited to be disposed of
             "quote" or "lambda" or "async-lambda" or "lazy-seq" or "defmacro" or "defrecord" or "defexception"
                 or "defclass" or "definterface" or "reify" or "defgeneric" or "defmethod" or "defprotocol"
                 or "extend" => false,
