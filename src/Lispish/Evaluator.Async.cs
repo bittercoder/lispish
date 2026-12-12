@@ -356,14 +356,14 @@ public sealed partial class Evaluator
         }
     }
 
-    // The one place where Lispish waits, so where it carries on, maybe on another thread.
-    private static async ValueTask<SExprBase> AwaitValue(SExprBase value, SourcePosition at)
+    // Where Lispish waits for what it is given to await, and so where it carries on, maybe on another thread.
+    private async ValueTask<SExprBase> AwaitValue(SExprBase value, SourcePosition at)
     {
         var task = TaskOf(value)
             ?? throw new EvalException($"await expects a Task or ValueTask, got {value.ToSyntax()}", at);
         try
         {
-            await task;
+            await Resuming(task);
         }
         catch (Exception e) when (e is not EvalException)
         {
@@ -371,6 +371,40 @@ public sealed partial class Evaluator
         }
 
         return ResultOf(task);
+    }
+
+    // Every wait on a task that is not Lispish's own goes through this, to take with it what the thread knows about the
+    // code being evaluated. The call depth stays behind, as it is that of the thread's stack.
+    private Resumption Resuming(Task task) => new(task, this, _evaluatingFile, _expandingAt);
+
+    // Awaits the task, and runs what comes after as if on the thread that waited, then puts back what the thread it
+    // runs on had, which may be other Lispish code that completed the task.
+    private readonly struct Resumption(Task task, Evaluator evaluator, string? file, SourcePosition? expandingAt)
+        : ICriticalNotifyCompletion
+    {
+        public Resumption GetAwaiter() => this;
+        public bool IsCompleted => task.IsCompleted;
+        public void GetResult() => task.GetAwaiter().GetResult();
+        public void OnCompleted(Action next) => task.GetAwaiter().OnCompleted(Carrying(next));
+        public void UnsafeOnCompleted(Action next) => task.GetAwaiter().UnsafeOnCompleted(Carrying(next));
+
+        private Action Carrying(Action next)
+        {
+            var (mine, itsFile, itsExpandingAt) = (evaluator, file, expandingAt);
+            return () =>
+            {
+                var outer = (Current, _evaluatingFile, _expandingAt);
+                (Current, _evaluatingFile, _expandingAt) = (mine, itsFile, itsExpandingAt);
+                try
+                {
+                    next();
+                }
+                finally
+                {
+                    (Current, _evaluatingFile, _expandingAt) = outer;
+                }
+            };
+        }
     }
 
     private static Task? TaskOf(SExprBase value)

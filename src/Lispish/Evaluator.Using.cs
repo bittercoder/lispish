@@ -76,11 +76,11 @@ public sealed partial class Evaluator
     private static EvalException CannotDispose(SExprBase value, Symbol name) =>
         new($"using: {value.ToSyntax()} cannot be disposed", name.Position);
 
-    private static async ValueTask DisposeAsync(IAsyncDisposable resource, Symbol name)
+    private async ValueTask DisposeAsync(IAsyncDisposable resource, Symbol name)
     {
         try
         {
-            await resource.DisposeAsync();
+            await Resuming(resource.DisposeAsync().AsTask());
         }
         catch (Exception e) when (e is not EvalException)
         {
