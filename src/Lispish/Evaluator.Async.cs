@@ -29,15 +29,24 @@ public sealed partial class Evaluator
         AsyncFunction((ClosureValue)EvalLambda(list, env));
 
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
-    private BuiltinFunction AsyncFunction(ClosureValue closure) =>
-        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at)) { Async = closure };
+    private BuiltinFunction AsyncFunction(ClosureValue closure, bool awaitsResult = false) =>
+        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, awaitsResult)) { Async = closure };
+
+    // A method that returns a task and has no await may still have to wait, to dispose of something or to load a file.
+    // It is then run as an async function that awaits any task its body gives, so that it gives what it did before.
+    internal SExprBase AsyncMethod(SExprBase function) =>
+        function is ClosureValue closure
+        && closure.Body.Any(e => e is List code && MentionsAwaitExpanded(code, closure.Environment, orUsing: true))
+            ? AsyncFunction(closure, awaitsResult: true)
+            : function;
 
     private static EvalException AwaitOutsideAsync(List form) => new(
         "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it",
         form.Position);
 
     // Runs the function as far as its first wait, and gives the task for the rest.
-    private DotNetObject StartAsync(ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at)
+    private DotNetObject StartAsync(
+        ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, bool awaitsResult)
     {
         var scope = Bind(closure, [..args], at);
         var outer = (Current, _evaluatingFile, _loader);
@@ -49,7 +58,7 @@ public sealed partial class Evaluator
             EnterCall(at);
             try
             {
-                return new DotNetObject(RunAsync(closure, scope));
+                return new DotNetObject(RunAsync(closure, scope, awaitsResult));
             }
             finally
             {
@@ -63,10 +72,17 @@ public sealed partial class Evaluator
     }
 
     // .NET code is given what it would be given as an object, and await turns that back.
-    private async Task<object?> RunAsync(ClosureValue closure, Environment scope)
+    private async Task<object?> RunAsync(ClosureValue closure, Environment scope, bool awaitsResult)
     {
         var last = await EvalAllButLastAsync(closure.Body, scope);
-        return DotNet.Natural(await EvalAsync(last, scope, tail: true));
+        var result = await EvalAsync(last, scope, tail: true);
+        if (awaitsResult && TaskOf(result) is { } task)
+        {
+            await Resuming(task);
+            result = ResultOf(task);
+        }
+
+        return DotNet.Natural(result);
     }
 
     // Eval for code that may await. It loops in the same way for what is in tail position. "tail" says that the result
@@ -92,7 +108,7 @@ public sealed partial class Evaluator
                         case "await":
                             if (list.Count != 2) throw new EvalException("await expects (await task)", list.Position);
                             calledAt = list.Position;
-                            var operand = ExpandWhole(list[1], env);
+                            var operand = ForAsync(true, () => ExpandWhole(list[1], env));
 
                             // A call of an async function needs no task: its body can be run here.
                             if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First))
@@ -190,7 +206,7 @@ public sealed partial class Evaluator
                 {
                     if (++expansions > MaxExpansions)
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = Expand(macro, list, env);
+                    expr = ForAsync(true, () => Expand(macro, list, env));
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
@@ -304,7 +320,7 @@ public sealed partial class Evaluator
     {
         if (argument is not List list || !Awaits(list, env)) return EvalArgument(argument, env);
 
-        var code = ExpandWhole(argument, env);
+        var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
             ? EvalCast(await ResolveAsync(cast, 2, env), env)
             : await EvalAsync(code, env, tail: false);
@@ -472,14 +488,30 @@ public sealed partial class Evaluator
         return found;
     }
 
+    // Expands macros for code that is, or is not, evaluated by EvalAsync.
+    private static T ForAsync<T>(bool forAsync, Func<T> expand)
+    {
+        var outer = _expandForAsync;
+        _expandForAsync = forAsync;
+        try
+        {
+            return expand();
+        }
+        finally
+        {
+            _expandForAsync = outer;
+        }
+    }
+
     // (awaits? code) says whether there is an await in the code once its macros are expanded. A macro uses it to choose
-    // what to expand to, so the names are looked up where the macro was called.
+    // what to expand to, so the names are looked up where the macro was called. In code that EvalAsync runs, a using or
+    // a load counts too, as either may have to wait.
     private BooleanValue EvalAwaits(IReadOnlyList<SExprBase> args)
     {
         if (args.Count != 1) throw new EvalException("awaits? takes exactly one argument", default(SourcePosition));
 
         _expansionAsked = true;
-        var found = args[0] is List code && MentionsAwaitExpanded(code, _expandingIn ?? _global, orUsing: false);
+        var found = args[0] is List code && MentionsAwaitExpanded(code, _expandingIn ?? _global, orUsing: _expandingForAsync);
         return Boolean(found);
     }
 
@@ -487,7 +519,8 @@ public sealed partial class Evaluator
     {
         try
         {
-            return MentionsAwait(ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0), orUsing);
+            return MentionsAwait(
+                ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0)), orUsing);
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {

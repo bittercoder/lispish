@@ -134,6 +134,8 @@ internal static partial class DotNet
         Func<MethodEntry, MethodEntry>? shape = null) => entry =>
     {
         var shaped = shape?.Invoke(entry) ?? entry;
+        if (TaskValue(returns) is not null && shaped.Written.Length == 0)
+            shaped = shaped with { Function = entry.Evaluator.AsyncMethod(shaped.Function) };
         if (shaped.Function is not BuiltinFunction { Async: not null }) return shaped;
         if (TaskValue(returns) is null)
         {

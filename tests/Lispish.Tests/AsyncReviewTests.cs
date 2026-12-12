@@ -10,6 +10,52 @@ public partial class AsyncTests
 
         """;
 
+    [Theory]
+    [InlineData("(doseq (x '(1 2)) (using (a (make \"a\")) (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
+    [InlineData("(dotimes (i 2) (using (a (make \"a\")) (note \"b\")))", "(\"b\" \"a\" \"b\" \"a\")")]
+    [InlineData("(doseq (x '(1)) (dotimes (i 1) (using (a (make \"a\")) (note \"b\"))))", "(\"b\" \"a\")")]
+    public async Task ALoopWithAUsingAndNoAwait_DisposesAsynchronously(string body, string expected)
+    {
+        Assert.Equal(expected, await Eval($"{Resource}(define-async (f) {body} {Logged}) (f)"));
+        Assert.Equal(expected, await Eval($"""
+            {Resource}(defclass T (method M (this) System.Threading.Tasks.Task<object> {body} {Logged}))
+            (define-async (f) (await (.M (new T)))) (f)
+            """));
+    }
+
+    [Theory]
+    [InlineData("System.Threading.Tasks.Task<int>", "(using (a (make \"a\")) 1)", "1")]
+    [InlineData("System.Threading.Tasks.Task<int>", "(using (a (make \"a\")) (A:Later 2))", "2")]
+    [InlineData("System.Threading.Tasks.Task", "(using (a (make \"a\")) (A:Nothing))", "nil")]
+    [InlineData("System.Threading.Tasks.ValueTask<int>", "(using (a (make \"a\")) (A:Value 3))", "3")]
+    public async Task AMethodWithAUsingAndNoAwait_GivesTheSameResult(string returns, string body, string expected) =>
+        Assert.Equal(expected, await Eval(
+            $"{Resource}(defclass T (method M (this) {returns} {body})) (define-async (f) (await (.M (new T)))) (f)"));
+
+    [Fact]
+    public void ALoopWithAUsing_OutsideAnAsyncFunction_IsStillSynchronous() =>
+        Assert.Equal("1", Run(new Evaluator(), Resource + """
+            (define (plain n) (new Lispish.Tests.Disposed log n))
+            (define (f) (doseq (x '(1)) (using (a (plain "a")) (note "b"))))
+            (defclass T (method M (this) void (doseq (x '(1)) (using (a (plain "a")) nil))))
+            (define-async (g) (define h (lambda () (f))) (h))
+            (g)
+            (.M (new T))
+            (dotimes (i 1) (using (a (plain "a")) nil))
+            1
+            """).ToSyntax());
+
+    [Theory]
+    [InlineData("doseq (x '(1))")]
+    [InlineData("dotimes (i 1)")]
+    public async Task ALoopThatLoadsAFileThatAwaits_CanBeSuspended(string loop)
+    {
+        using var folder = new ScriptFolder();
+        var file = folder.Write("a.lsp", "(await (Lispish.Tests.Awaitables:Nothing))").Replace("\\", "\\\\");
+
+        await new Evaluator().EvalAllAsync($"({loop} (load \"{file}\"))");
+    }
+
     [Fact]
     public async Task ATaskWhoseResultIsOfAPrivateType_GivesItsResult() =>
         Assert.Equal("\"hidden\"", await Eval("(define-async (f) (.ToString (await (Lispish.Tests.Hidden:Give)))) (f)"));
