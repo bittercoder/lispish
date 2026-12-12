@@ -82,6 +82,23 @@ internal static partial class DotNet
         if (self is not null) given = given.Prepend(new DotNetObject(self));
         var result = entry.Evaluator.CallFromDotNet(entry.Function, given.ToArray());
 
+        // What the function gave may still have to be made into a delegate, which needs to know whose it is.
+        var outer = Evaluator.Current;
+        Evaluator.Current = entry.Evaluator;
+        try
+        {
+            return Returned(entry, result, returns, byRef, arguments);
+        }
+        finally
+        {
+            Evaluator.Current = outer;
+        }
+    }
+
+    // What a method gives back, and writes to its out and ref parameters, from what its function gave.
+    private static object? Returned(
+        MethodEntry entry, SExprBase result, Type returns, Type?[]? byRef, object?[] arguments)
+    {
         var (value, wrap) = TaskResult(returns);
         if (entry.Written.Length == 0) return wrap(result);
 

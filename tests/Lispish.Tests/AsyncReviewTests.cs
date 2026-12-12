@@ -14,6 +14,28 @@ public partial class AsyncTests
     public async Task ATaskWhoseResultIsOfAPrivateType_GivesItsResult() =>
         Assert.Equal("\"hidden\"", await Eval("(define-async (f) (.ToString (await (Lispish.Tests.Hidden:Give)))) (f)"));
 
+    [Fact]
+    public async Task AnAsyncMethodThatGivesADelegate_CanBeCalledFromDotNet()
+    {
+        var evaluator = new Evaluator();
+        var made = Run(evaluator, Setup + """
+            (defclass T
+              (method M (this) System.Threading.Tasks.Task<System.Func<int,int>>
+                (await (A:Nothing)) (lambda (x) (+ x 1)))
+              (method N (this) System.Func<int,int> (lambda (x) (+ x 2))))
+            (new T)
+            """);
+        var target = Assert.IsType<DotNetObject>(made).Value;
+
+        // a thread that has never run Lispish
+        Task<Func<int, int>> task = null!;
+        var caller = new Thread(() => task = (Task<Func<int, int>>)target.GetType().GetMethod("M")!.Invoke(target, null)!);
+        caller.Start();
+        caller.Join();
+        Assert.Equal(2, (await task)(1));
+        Assert.Equal(3, ((Func<int, int>)target.GetType().GetMethod("N")!.Invoke(target, null)!)(1));
+    }
+
     [Theory]
     [InlineData("async-lambda", "(x)")]
     [InlineData("define-async", "(f x)")]
