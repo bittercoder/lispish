@@ -246,4 +246,38 @@ public sealed class ModuleTests : IDisposable
         Assert.Contains("Unbound symbol: extra", text);
         Assert.Contains("Unbound symbol: secret", text);
     }
+
+    [Fact]
+    public void A_module_can_be_required_by_its_name()
+    {
+        Module("acme/strings.lsp", "acme.strings", "one", "(define (one) 1)");
+        Assert.Equal((0, "1", ""), Run("(require acme.strings :as s) (say (.ToString (s/one)))"));
+    }
+
+    [Fact]
+    public void A_module_required_by_name_is_found_from_the_folder_of_the_file_requiring_it()
+    {
+        Module("acme/strings.lsp", "acme.strings", "one", "(define (one) 1)");
+        _folder.Write("acme/user.lsp", "(module acme.user (export two))\n(require acme.strings :as s)\n(define (two) (+ 1 (s/one)))");
+        Assert.Equal((0, "2", ""), Run("(require \"acme/user.lsp\" :as u) (say (.ToString (u/two)))"));
+    }
+
+    [Fact]
+    public void A_module_that_cannot_be_found_by_name_says_where_it_looked()
+    {
+        var (code, _, errors) = Run("(require acme.missing :as s)");
+        Assert.Equal(1, code);
+        Assert.Contains("acme/missing.lsp", errors);
+    }
+
+    [Fact]
+    public void Reload_evaluates_the_file_again()
+    {
+        Module("c.lsp", "acme.c", "n", "(define (n) 1)");
+        var path = Path.Combine(_folder.Path, "c.lsp").Replace("\\", "/");
+        Assert.Equal((0, "12", ""), Run(
+            "(require \"c.lsp\" :as c) (say (.ToString (c/n)))" +
+            $"(System.IO.File:WriteAllText \"{path}\" \"(module acme.c (export n))(define (n) 2)\")" +
+            "(require \"c.lsp\" :as c :reload true) (say (.ToString (c/n)))"));
+    }
 }

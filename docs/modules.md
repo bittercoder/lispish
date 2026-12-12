@@ -44,7 +44,23 @@ creates a new .NET type.
 - `(names)` called inside a module lists what that module can see.
 - The REPL completes `alias/` with the module's exports.
 
-## Not yet done
+## Requiring by name
 
-Name-based `(require acme.strings)` against a root folder, `:reload`, a REPL `in-module`, and extending the
-global-variable cache to module scopes (module code does a slower lookup for global names than global code).
+`(require acme.strings :as s)` finds `acme/strings.lsp`: beside the file that asks, then in each folder above
+it, then in the folder the program was started in. Give it an unquoted name; a string is still a path.
+
+## Reloading
+
+`(require "x.lsp" :as x :reload true)` evaluates the file again and points `x/` at the new definitions.
+Other files that required the old version keep it until they reload too.
+
+## REPL
+
+`(in-module acme.strings)` makes what you type run inside that loaded module, with its private names
+visible. `(in-module)` goes back to the top level.
+
+## Speed
+
+Code in a module looks up global names (`+`, `<`, ...) without the top level's cache. Recursive `fib 34`
+took about 4.1-4.3 s in a module against 3.7 s at the top level, around 12-15% slower. The cache has not been
+extended to module scopes.

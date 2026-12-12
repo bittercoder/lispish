@@ -46,14 +46,18 @@ public sealed partial class Evaluator
         return new Module(header.Name, path, scope, exports, types);
     }
 
-    // (require "path" [:as alias] [:refer (name...)] [:rename ((name other)...)]) evaluates a file the first time it
+    // (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)]) evaluates a file the first time it
     // is asked for. If the file is a module, :as lets alias/name be written for each name it exports, and :refer
     // lets the names themselves be written.
     private SExprBase EvalRequire(List form, Environment env)
     {
-        const string usage = "require expects (require \"path\" [:as alias] [:refer (name...)] [:rename ((name other)...)])";
-        if (form.Count < 2 || Eval(form[1], env) is not StringValue path || form.Count % 2 != 0)
+        const string usage = "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
+        // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
+        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : Eval(form[1], env);
+        if (requested is not StringValue path || form.Count % 2 != 0)
             throw new EvalException(usage, form.Position);
+        var byName = form[1] is Symbol;
+        var reload = false;
 
         Symbol? alias = null;
         var refer = new System.Collections.Generic.List<Symbol>();
@@ -62,6 +66,9 @@ public sealed partial class Evaluator
         {
             switch (form[i], form[i + 1])
             {
+                case (KeywordValue { Name: "reload" }, var flag):
+                    reload = IsTruthy(Eval(flag, env));
+                    break;
                 case (KeywordValue { Name: "as" }, Symbol { Package: null } name):
                     alias = name;
                     break;
@@ -78,6 +85,11 @@ public sealed partial class Evaluator
         }
 
         var full = Path.GetFullPath(path.Value, FolderOf(form.Position));
+        // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
+        if (byName && !File.Exists(full)) full = FindInFolders(path.Value, FolderOf(form.Position)) ?? full;
+        if (byName && !File.Exists(full))
+            throw new EvalException($"require: no module file {path.Value} (looked in {Path.GetDirectoryName(full)})", form.Position);
+        if (reload) Forget(full);
         var module = RequireFile(full, form.Position);
         if (alias is null && refer.Count == 0 && rename.Count == 0) return NilValue.Instance;
         if (module is null) throw new EvalException($"require: {path.Value} is not a module", form.Position);
@@ -88,16 +100,16 @@ public sealed partial class Evaluator
 
         if (alias is not null)
         {
-            foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position);
-            foreach (var (name, type) in module.Types) LinkType(env, $"{alias.Name}/{name}", type, form.Position);
+            foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position, reload);
+            foreach (var (name, type) in module.Types) LinkType(env, $"{alias.Name}/{name}", type, form.Position, reload);
             env.DefineModuleAlias(alias.Name, module);
         }
 
         foreach (var name in refer)
         {
             var target = rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name;
-            if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position);
-            else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position);
+            if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position, reload);
+            else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position, reload);
             else throw new EvalException($"require: {module.Name} does not export {name.Name}", name.Position);
         }
 
@@ -105,16 +117,16 @@ public sealed partial class Evaluator
     }
 
     // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
-    private static void LinkName(Environment env, string name, Cell cell, SourcePosition at)
+    private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)
     {
-        if (env.OwnCell(name) is { } existing && existing != cell)
+        if (env.OwnCell(name) is { } existing && existing != cell && !replace)
             throw new EvalException($"require: {name} is already defined", at);
         env.Link(name, cell);
     }
 
-    private static void LinkType(Environment env, string name, string type, SourcePosition at)
+    private static void LinkType(Environment env, string name, string type, SourcePosition at, bool replace)
     {
-        if (env.TryGetOwnAlias(name, out var existing) && existing != type)
+        if (env.TryGetOwnAlias(name, out var existing) && existing != type && !replace)
             throw new EvalException($"require: {name} is already defined", at);
         env.DefineAlias(name, type);
     }
@@ -151,5 +163,25 @@ public sealed partial class Evaluator
         Module? found;
         lock (_gate) found = _required.Values.FirstOrDefault(r => r.Module?.Name == name)?.Module;
         _replScope = (found ?? throw new EvalException($"in-module: no module named {name} has been loaded", default)).Scope;
+    }
+
+    // Makes a file as if it had not been required, so that requiring it evaluates it again.
+    private void Forget(string path)
+    {
+        lock (_gate)
+        {
+            if (_required.TryGetValue(path, out var existing) && !existing.Done) return;
+            _required.Remove(path);
+            foreach (var name in _moduleNames.Where(n => n.Value == path).Select(n => n.Key).ToList())
+                _moduleNames.Remove(name);
+        }
+    }
+
+    private static string? FindInFolders(string relative, string folder)
+    {
+        for (var dir = folder; dir is not null; dir = Path.GetDirectoryName(dir))
+            if (Path.Combine(dir, relative) is var candidate && File.Exists(candidate)) return candidate;
+        var fromRoot = Path.GetFullPath(relative);
+        return File.Exists(fromRoot) ? fromRoot : null;
     }
 }
