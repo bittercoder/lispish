@@ -7,7 +7,8 @@ public sealed partial class Evaluator
     [
         "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "macroexpand-1", "macroexpand",
         "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify",
-        "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "reflect",
+        "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "async-lambda", "await",
+        "reflect",
         "namespaces", "types", "names", "modules", "lazy-seq", "new", "set!", "add!", "remove!", "cast", "as", "try",
         "throw", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
     ];

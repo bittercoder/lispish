@@ -48,6 +48,10 @@
                    (loop# (+ ,i 1)))))
      (loop# 0)))
 
+; (define-async (name parameter...) body...) defines a function that can await, and gives a task when called.
+(defmacro define-async ((name & parameters) & body)
+  `(define ,name (async-lambda ,parameters ,@body)))
+
 ; ---- functions
 
 (define (not x) (if x false true))

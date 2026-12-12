@@ -35,6 +35,7 @@ public sealed partial class Evaluator
         RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
         env.Define(name.Name, new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env));
+        Interlocked.Increment(ref _macroGeneration);
         return name;
     }
 
@@ -142,7 +143,7 @@ public sealed partial class Evaluator
                 for (var i = 1; i < pairs.Length; i += 2)
                 {
                     // As when it runs, only a function sees the name it is being bound to, to call itself.
-                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" } };
+                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" } };
                     if (isFunction) bound = bound.Union(NamesIn(pairs[i - 1]));
                     pairs[i] = Inner(pairs[i]);
                     bound = bound.Union(NamesIn(pairs[i - 1]));
@@ -179,7 +180,7 @@ public sealed partial class Evaluator
                 }
 
                 break;
-            case "lambda" or "define" when list.Count >= 2:
+            case "lambda" or "async-lambda" or "define" when list.Count >= 2:
                 Body(items, 2, items[1]);
                 break;
             case "defmethod" or "defmacro" when list.Count >= 3:
