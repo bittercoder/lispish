@@ -133,7 +133,7 @@ internal static partial class DotNet
     private static IEnumerable<Type> WithInheritedOrBase(Type type) => type.IsInterface ? WithInherited(type) : [type];
 
     // Decides which methods to make.
-    private static System.Collections.Generic.List<Planned> Plan(string name, TypeSpec spec, Type baseType,
+    private static System.Collections.Generic.List<Planned> Plan(string what, string name, TypeSpec spec, Type baseType,
         System.Collections.Generic.List<Slot> slots)
     {
         var planned = new System.Collections.Generic.List<Planned>();
@@ -146,9 +146,9 @@ internal static partial class DotNet
             if (chosen.Parameters.Append(chosen.Returns).Any(t => t.IsPointer || !ContainsBuilder(t) && t.IsByRefLike)
                 || chosen.Returns.IsByRef)
                 throw new EvalException(
-                    $"defclass: {Describe(chosen)} takes or returns a type that is not supported", member.At);
+                    $"{what}: {Describe(chosen)} takes or returns a type that is not supported", member.At);
             if (taken.ContainsKey(shape))
-                throw new EvalException($"defclass: duplicate member: {member.Name}", member.At);
+                throw new EvalException($"{what}: duplicate member: {member.Name}", member.At);
 
             var method = taken[shape] = new Planned(member, chosen.Parameters, chosen.Returns);
             method.Slots.AddRange(slots.Where(s => s.Key + ":" + TypeKey(s.Returns) == shape));
@@ -170,7 +170,7 @@ internal static partial class DotNet
             if (shapes.Count == 0) unmatched.Add(member);
             else if (shapes.Select(s => s.Key).Distinct().Count() > 1)
                 throw new EvalException(
-                    $"defclass: {member.Name} could be any of several overloads; write the parameter types", member.At);
+                    $"{what}: {member.Name} could be any of several overloads; write the parameter types", member.At);
             else
                 foreach (var slot in shapes)
                     Fill(slot, member);
@@ -187,24 +187,24 @@ internal static partial class DotNet
                     && property.Accessors.Any(a => planned.Any(p => ReferenceEquals(p.Member, a))))
                     continue;
                 throw new EvalException(
-                    $"defclass: {NameOf(clause)} has no member {property?.Name ?? member.Name} that takes these",
+                    $"{what}: {NameOf(clause)} has no member {property?.Name ?? member.Name} that takes these",
                     member.At);
             }
 
             var types = member.Parameters.Select(p => p.Type!).ToArray();
             var key = SignatureKey(member.Name, 0, types);
             if (planned.Any(p => SignatureKey(p.Member.Name, 0, p.Parameters) == key))
-                throw new EvalException($"defclass: duplicate member: {member.Name}", member.At);
+                throw new EvalException($"{what}: duplicate member: {member.Name}", member.At);
             planned.Add(new Planned(member, types, member.Returns!));
         }
 
-        Complete(name, baseType, slots, planned);
+        Complete(what, name, baseType, slots, planned);
         return planned;
     }
 
     // Every abstract member needs something. One that differs from a written method only by returning less, as
     // IEnumerable.GetEnumerator does from IEnumerable<T>'s, is given the same function.
-    private static void Complete(string name, Type baseType, System.Collections.Generic.List<Slot> slots,
+    private static void Complete(string what, string name, Type baseType, System.Collections.Generic.List<Slot> slots,
         System.Collections.Generic.List<Planned> planned)
     {
         var filled = planned.SelectMany(p => p.Slots).ToHashSet();
@@ -230,14 +230,14 @@ internal static partial class DotNet
 
         if (missing.Count > 0)
             throw new EvalException(
-                $"defclass: {name} does not implement {string.Join(", ", missing.Distinct())}", default);
+                $"{what}: {name} does not implement {string.Join(", ", missing.Distinct())}", default);
     }
 
     /// <summary>
     /// Makes a public class. <paramref name="describe"/> is given the class being made, which its members can
     /// mention, and <paramref name="bodies"/> says how its methods find their functions.
     /// </summary>
-    public static (string Key, Type Type) DefineClass(string? space, string name, Func<Type, TypeSpec> describe,
+    public static (string Key, Type Type) DefineClass(string what, string? space, string name, Func<Type, TypeSpec> describe,
         Func<TypeBuilder, IMethodBodies> bodies)
     {
         var assembly = new NewAssembly(space, name, TypeAttributes.Public | TypeAttributes.Class);
@@ -251,7 +251,7 @@ internal static partial class DotNet
 
         var functions = bodies(builder);
         var slots = AllSlots(baseType, spec.Interfaces);
-        var planned = Plan(name, spec, baseType, slots);
+        var planned = Plan(what, name, spec, baseType, slots);
 
         var owners = spec.Properties.Concat(spec.Events)
             .SelectMany(p => p.Accessors.Select(a => (a, p)))
@@ -291,8 +291,11 @@ internal static partial class DotNet
         DefineMetadata(builder, typed, methods,
             member => planned.First(p => ReferenceEquals(p.Member, member) && !p.IsBridge).Parameters);
 
-        DefineBaseCalls(builder, baseType);
-        DefineConstructors(builder, spec, baseType, functions, fields);
+        // A class that extends nothing only has object's methods to go back to, and only if it overrides them.
+        DefineBaseCalls(builder, baseType, spec.Base is not null
+            ? null
+            : planned.SelectMany(p => p.Slots).Where(s => !s.FromInterface).Select(s => s.Name).ToHashSet());
+        DefineConstructors(what, builder, spec, baseType, functions, fields);
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
 
         var type = assembly.Load();
@@ -433,13 +436,14 @@ internal static partial class DotNet
     // What (base .Method this argument...) calls: public methods that call the base class's own.
     private const string BasePrefix = "__base_";
 
-    private static void DefineBaseCalls(TypeBuilder builder, Type baseType)
+    private static void DefineBaseCalls(TypeBuilder builder, Type baseType, HashSet<string>? only)
     {
         if (ContainsBuilder(baseType)) return;
 
         foreach (var method in baseType.GetMethods(AnyInstance))
         {
             if (method.IsAbstract || method.IsGenericMethodDefinition || method.Name == "Finalize") continue;
+            if (only is not null && !only.Contains(method.Name)) continue;
             if (!(method.IsFamily || method.IsFamilyOrAssembly || method is { IsPublic: true, IsVirtual: true }))
                 continue;
             var parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
@@ -466,17 +470,17 @@ internal static partial class DotNet
             .ToArray();
     }
 
-    private static void DefineConstructors(TypeBuilder builder, TypeSpec spec, Type baseType, IMethodBodies bodies,
+    private static void DefineConstructors(string what, TypeBuilder builder, TypeSpec spec, Type baseType, IMethodBodies bodies,
         Dictionary<PropertySpec, FieldBuilder> fields)
     {
         var bases = BaseConstructors(baseType);
         if (bases.Length == 0)
-            throw new EvalException($"defclass: {NameOf(baseType)} has no constructor that a class can call", default);
+            throw new EvalException($"{what}: {NameOf(baseType)} has no constructor that a class can call", default);
 
         var before = bodies as IFieldBodies;
         if (spec.Constructors.Count > 0)
         {
-            foreach (var constructor in spec.Constructors) DefineWritten(builder, constructor, bases, baseType, bodies);
+            foreach (var constructor in spec.Constructors) DefineWritten(what, builder, constructor, bases, baseType, bodies);
             return;
         }
 
@@ -531,7 +535,7 @@ internal static partial class DotNet
         return il;
     }
 
-    private static void DefineWritten(TypeBuilder builder, ConstructorSpec spec,
+    private static void DefineWritten(string what, TypeBuilder builder, ConstructorSpec spec,
         (ConstructorInfo Constructor, ParameterInfo[] Parameters)[] bases, Type baseType, IMethodBodies bodies)
     {
         var types = spec.Parameters.Select(p => p.Type!).ToArray();
@@ -547,8 +551,8 @@ internal static partial class DotNet
         if (chosen.Count != 1)
             throw new EvalException(
                 chosen.Count == 0
-                    ? $"defclass: {NameOf(baseType)} has no constructor that takes these"
-                    : $"defclass: several constructors of {NameOf(baseType)} could be meant", spec.At);
+                    ? $"{what}: {NameOf(baseType)} has no constructor that takes these"
+                    : $"{what}: several constructors of {NameOf(baseType)} could be meant", spec.At);
 
         var (constructor, parameters) = chosen[0];
         var defined = builder.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, types);

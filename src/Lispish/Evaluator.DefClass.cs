@@ -26,7 +26,7 @@ public sealed partial class Evaluator
         var reader = new TypeReader(this, env, "defclass");
         Define(form, "defclass", () =>
         {
-            var (key, _) = DotNet.DefineClass(env.ModuleName, name.Name,
+            var (key, _) = DotNet.DefineClass("defclass", env.ModuleName, name.Name,
                 builder =>
                 {
                     reader.Names[name.Name] = builder;

@@ -23,7 +23,7 @@
       (:implements Interface member...)          ; one clause per interface
       (property Name Type [(:attributes ...)] [accessor...])
       (event Name Type [(:attributes ...)] [accessor...])
-      (constructor ((name Type)...) [(:attributes ...)] [(:base argument...)] body...)
+      (constructor (this (name Type)...) [(:attributes ...)] [(:base argument...)] body...)
       (method Name (this (name Type)...) ReturnType [(:attributes ...)] body...)
       (static Name ((name Type)...) ReturnType [(:attributes ...)] body...))
 

@@ -180,6 +180,18 @@ public class ImplementsTests
                   (described (first (.GetParameters (.GetMethod t "Do")))))
             """));
 
+    [Fact]
+    public void GenericInterfacesFromDefinterface() =>
+        Assert.Equal("(1 \"x\" 0)", Eval("""
+            (definterface IBox<T>
+              (Get (this) T)
+              (Name<U> (this (u U)) U (System.Console:Write "") u)
+              (static Zero () int 0))
+            (defclass IntBox (:implements IBox<int> (Get (this) 1)))
+            (define b (cast IBox<System.Int32> (new IntBox)))
+            (list (.Get b) (.Name b "x") (IBox<System.Int32>:Zero))
+            """));
+
     [Theory]
     [InlineData("(defclass A (:implements System.IDisposable))",
         "defclass: A does not implement System.IDisposable.Dispose")]

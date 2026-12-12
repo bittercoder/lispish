@@ -14,6 +14,8 @@ for. `lispish` has no reference to ASP.NET Core or Wolverine (a test checks this
 
 ## `defclass`: real .NET classes, with attributes (in both hosts)
 
+Only what serving needs is shown here; interfaces, base classes and `reify` are in [classes.md](classes.md).
+
     (defclass Todo
       (:attributes (Serializable))
       (property Id int)

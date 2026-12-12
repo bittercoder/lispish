@@ -62,7 +62,9 @@ internal static partial class DotNet
         /// <summary>Gives the name to find the loaded type by.</summary>
         public string Publish(Type type)
         {
-            var key = $"{_name}#{_number}";
+            // A generic type's name ends in its brackets, so that type arguments can be written after the name.
+            var arity = type.IsGenericTypeDefinition ? type.GetGenericArguments().Length : 0;
+            var key = $"{_name}#{_number}" + (arity == 0 ? "" : $"<{new string(',', arity - 1)}>");
             Types[key] = type;
             return key;
         }

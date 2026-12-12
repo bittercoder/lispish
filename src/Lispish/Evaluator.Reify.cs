@@ -77,7 +77,7 @@ public sealed partial class Evaluator
         Reified? made = null;
         Define(form, "reify", () =>
         {
-            var (_, type) = DotNet.DefineClass(null, "Reified", _ => reader.ReadClass(form.Rest),
+            var (_, type) = DotNet.DefineClass("reify", null, "Reified", _ => reader.ReadClass(form.Rest),
                 builder => bodies = new FieldBodies(builder));
             made = new Reified(type, reader.Functions, bodies!.Entries);
         });
