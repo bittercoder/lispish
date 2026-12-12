@@ -123,7 +123,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"{name}: {e.Message}", at, e);
             }
 
-            return EvalSource(path, text);
+            return EvalSource(path, text, _global);
         }
         finally
         {
@@ -137,9 +137,10 @@ public sealed partial class Evaluator
 
     /// <summary>Reads a file and evaluates each expression in it in the global environment.</summary>
     /// <returns>The value of the last expression.</returns>
-    internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path));
+    internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path), _global);
 
-    private SExprBase EvalSource(string path, string text)
+    // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
+    private SExprBase EvalSource(string path, string text, Environment env)
     {
         // A first line such as #!/usr/bin/env lispish is for the shell. Its newline stays, to keep the line numbers.
         if (text.StartsWith("#!", StringComparison.Ordinal))
@@ -162,7 +163,7 @@ public sealed partial class Evaluator
         {
             SExprBase result = NilValue.Instance;
             foreach (var expression in expressions)
-                result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(file) : at));
+                result = EvalIn(expression.MapPositions(at => at.IsKnown ? at.In(file) : at), env);
             return result;
         }
         finally
