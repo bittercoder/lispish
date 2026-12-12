@@ -42,6 +42,24 @@ public sealed class PlaygroundSession
     public static Task RunOnceAsync(string source, Action<PlaygroundOutput> output) =>
         new PlaygroundSession(output).RunAsync(source);
 
+    /// <summary>
+    /// Loads assemblies, by name, so that their types are found. A browser has no folder of the runtime's libraries for
+    /// them to be found in, so the host names the ones its users are likely to want. Any it hasn't got are passed over.
+    /// </summary>
+    public static void LoadAssemblies(params string[] names)
+    {
+        foreach (var name in names)
+        {
+            try
+            {
+                System.Reflection.Assembly.Load(new System.Reflection.AssemblyName(name));
+            }
+            catch (Exception e) when (e is FileNotFoundException or FileLoadException or BadImageFormatException)
+            {
+            }
+        }
+    }
+
     /// <summary>Evaluates each expression in the text in turn, stopping at the first that fails.</summary>
     public async Task RunAsync(string source)
     {
@@ -88,6 +106,7 @@ public sealed class PlaygroundSession
                 UnhandledAsyncError = error =>
                     Emit(OutputKind.Error, $"Unhandled error in an async function: {error.Message}")
             };
+            Unavailable.In(_evaluator);
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false);
         }
 
