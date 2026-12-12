@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 
 namespace Lispish;
@@ -74,7 +75,8 @@ internal static partial class DotNet
     public static IEnumerable<Assembly> DefinedAssemblies() =>
         AssemblyLoadContext.Default.Assemblies.Where(a => a.GetName().Name?.StartsWith(ClassNamespace + ".") == true);
 
-    internal static object? CallDefined(MethodEntry entry, object? self, object?[] arguments, Type returns)
+    internal static object? CallDefined(
+        MethodEntry entry, object? self, object?[] arguments, Type returns, Type?[]? byRef)
     {
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
         if (self is not null) given = given.Prepend(new DotNetObject(self));
@@ -92,7 +94,7 @@ internal static partial class DotNet
         var next = count - entry.Written.Length;
         foreach (var position in entry.Written)
         {
-            arguments[position] = TryConvert(list[next], entry.WrittenTypes[position], out var converted)
+            arguments[position] = TryConvert(list[next], byRef![position]!, out var converted)
                 ? converted.Value
                 : throw new EvalException(
                     $"{list[next].ToSyntax()} cannot be written to an out or ref parameter", default);
@@ -114,6 +116,10 @@ internal static partial class DotNet
         return (value, result =>
         {
             if (result is DotNetObject { Value: var made } && returns.IsInstanceOfType(made)) return made;
+            if (result is DotNetObject { Value: Task task } && returns == typeof(ValueTask)) return new ValueTask(task);
+            if (result is DotNetObject { Value: var pending } && definition == typeof(ValueTask<>)
+                && typeof(Task<>).MakeGenericType(value).IsInstanceOfType(pending))
+                return Activator.CreateInstance(returns, pending);
             var inner = FromDelegate(result, value);
             if (returns == typeof(Task)) return Task.CompletedTask;
             if (returns == typeof(ValueTask)) return default(ValueTask);
@@ -123,16 +129,21 @@ internal static partial class DotNet
         });
     }
 
-    internal static object?[] CallBaseArguments(MethodEntry entry, object?[] arguments)
+    internal static object?[] CallBaseArguments(MethodEntry entry, object?[] arguments, Type[] takes)
     {
         var result = entry.Evaluator.CallFromDotNet(entry.Function, arguments.Select(ToLispish).ToArray());
         var values = result is List list ? list.ToArray() : [];
-        return values.Select((value, i) => TryConvert(value, entry.BaseParameters[i], out var converted)
+        return values.Select((value, i) => TryConvert(value, takes[i], out var converted)
             ? converted.Value
             : throw new EvalException(
-                $"{value.ToSyntax()} cannot be passed to the base constructor as {NameOf(entry.BaseParameters[i])}",
+                $"{value.ToSyntax()} cannot be passed to the base constructor as {NameOf(takes[i])}",
                 default)).ToArray();
     }
+
+    // Which attributes name a default member, as a built attribute doesn't say what it is.
+    private static readonly ConditionalWeakTable<CustomAttributeBuilder, Type> DefaultMembers = new();
+
+    private static bool IsDefaultMember(CustomAttributeBuilder attribute) => DefaultMembers.TryGetValue(attribute, out _);
 
     /// <summary>Makes an attribute from its constructor arguments and the values of its named properties.</summary>
     public static CustomAttributeBuilder MakeAttribute(
@@ -159,11 +170,13 @@ internal static partial class DotNet
 
             try
             {
-                return new CustomAttributeBuilder(constructor, converted,
+                var made = new CustomAttributeBuilder(constructor, converted,
                     members.OfType<PropertyInfo>().ToArray(),
                     values.Where((_, i) => members[i] is PropertyInfo).ToArray(),
                     members.OfType<FieldInfo>().ToArray(),
                     values.Where((_, i) => members[i] is FieldInfo).ToArray());
+                if (type == typeof(DefaultMemberAttribute)) DefaultMembers.Add(made, type);
+                return made;
             }
             catch (ArgumentException e)
             {

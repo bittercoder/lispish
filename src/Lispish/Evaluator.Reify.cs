@@ -12,8 +12,9 @@ public sealed partial class Evaluator
     private sealed record Reified(Type Type, IReadOnlyList<SExprBase> Functions,
         IReadOnlyList<(int Function, Func<MethodEntry, MethodEntry> Shape)> Entries);
 
-    // By the form, so that evaluating it again doesn't make another class, and also by how it is written, as a macro
-    // makes a new form each time it is expanded.
+    // By the form, so that evaluating it again doesn't make another class. A macro makes a new form each time it is
+    // expanded, so a class is also shared by forms that are written alike and mean the same types. Each form keeps its
+    // own functions, as symbols that are written alike can stand for different things.
     private readonly ConditionalWeakTable<List, ConcurrentDictionary<string, Reified>> _reified = new();
     private readonly ConcurrentDictionary<(string, string), Reified> _reifiedByText = new();
 
@@ -45,7 +46,7 @@ public sealed partial class Evaluator
         var byForm = _reified.GetValue(form, _ => new());
         if (!byForm.TryGetValue(types, out var made))
         {
-            made = _reifiedByText.GetOrAdd((form.ToSyntax(), types), _ => Make(form, reader));
+            made = Make(form, types, reader);
             byForm[types] = made;
         }
 
@@ -71,18 +72,41 @@ public sealed partial class Evaluator
         }
     }
 
-    private Reified Make(List form, TypeReader reader)
+    private Reified Make(List form, string types, TypeReader reader)
     {
-        FieldBodies? bodies = null;
         Reified? made = null;
         Define(form, "reify", () =>
         {
-            var (_, type) = DotNet.DefineClass("reify", null, "Reified", _ => reader.ReadClass(form.Rest),
+            var spec = reader.ReadClass(form.Rest);
+            // What attributes were given can't be compared, so a class that has any belongs to its form alone.
+            var key = HasAttributes(spec) ? null : ((string, string)?)(form.ToSyntax(), types + Signature(spec));
+            if (key is { } known && _reifiedByText.TryGetValue(known, out var shared))
+            {
+                made = shared with { Functions = reader.Functions };
+                return;
+            }
+
+            FieldBodies? bodies = null;
+            var (_, type) = DotNet.DefineClass("reify", null, "Reified", _ => spec,
                 builder => bodies = new FieldBodies(builder));
             made = new Reified(type, reader.Functions, bodies!.Entries);
+            if (key is { } unknown) _reifiedByText.TryAdd(unknown, made);
         });
         return made!;
     }
+
+    private static IEnumerable<MemberSpec> Members(TypeSpec spec) =>
+        spec.Methods.Concat(spec.Properties.Concat(spec.Events).SelectMany(p => p.Accessors));
+
+    private static bool HasAttributes(TypeSpec spec) => spec.Attributes.Count > 0
+        || spec.Properties.Concat(spec.Events).Any(p => p.Attributes.Count > 0)
+        || Members(spec).Any(m => m.Attributes.Count > 0 || m.Parameters.Any(p => p.Attributes.Count > 0));
+
+    // The types that the text of a form turned out to mean.
+    private static string Signature(TypeSpec spec) => string.Join(";", Members(spec)
+            .Select(m => string.Join(",", m.Parameters.Select(p => p.Type).Append(m.Returns)
+                .Select(t => t?.AssemblyQualifiedName ?? t?.ToString()))))
+        + string.Join(";", spec.Properties.Concat(spec.Events).Select(p => p.Type?.AssemblyQualifiedName));
 
     private static Type EnclosingClass(List form, Environment env, string what) =>
         env.Class?.Type ?? throw new EvalException($"{what} can only be used in the methods of a class", form.Position);
