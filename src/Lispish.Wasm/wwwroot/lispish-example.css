@@ -1,0 +1,146 @@
+/* Runnable examples. The colours are custom properties, for a site to change. */
+:root {
+    --lispish-background: #f6f8fa;
+    --lispish-border: #d0d7de;
+    --lispish-text: #1f2328;
+    --lispish-muted: #59636e;
+    --lispish-head: #6639ba;
+    --lispish-string: #0a6b2e;
+    --lispish-comment: #6e7781;
+    --lispish-error: #b3161f;
+    --lispish-bracket1: #0550ae;
+    --lispish-bracket2: #953800;
+    --lispish-bracket3: #8a1c7c;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --lispish-background: #161b22;
+        --lispish-border: #30363d;
+        --lispish-text: #e6edf3;
+        --lispish-muted: #9198a1;
+        --lispish-head: #d2a8ff;
+        --lispish-string: #7ee787;
+        --lispish-comment: #8b949e;
+        --lispish-error: #ff7b72;
+        --lispish-bracket1: #79c0ff;
+        --lispish-bracket2: #ffa657;
+        --lispish-bracket3: #f778ba;
+    }
+}
+
+.lispish-example {
+    margin: 1em 0;
+    border: 1px solid var(--lispish-border);
+    border-radius: 6px;
+    overflow: hidden;
+    color: var(--lispish-text);
+}
+
+.lispish-example pre,
+.lispish-example textarea {
+    margin: 0;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-ligatures: none;
+    letter-spacing: normal;
+    tab-size: 4;
+}
+
+.lispish-example > pre,
+.lispish-editor {
+    padding: 12px;
+    background: var(--lispish-background);
+    overflow: auto;
+}
+
+/* The textarea lies over a coloured copy of its text. The copy sizes them both, and the editor scrolls them. */
+.lispish-layers {
+    display: grid;
+    grid-template-columns: minmax(100%, max-content);
+}
+
+.lispish-layers > * {
+    grid-area: 1 / 1;
+    white-space: pre;
+}
+
+.lispish-painted {
+    pointer-events: none;
+    padding-right: 2ch !important; /* room for the cursor at the end of the longest line */
+}
+
+.lispish-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    resize: none;
+    overflow: hidden;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--lispish-text);
+}
+
+.lispish-editor:focus-within {
+    box-shadow: inset 0 0 0 2px var(--lispish-bracket1);
+}
+
+.lispish-input:focus {
+    outline: none;
+}
+
+.lispish-head { color: var(--lispish-head); }
+.lispish-string { color: var(--lispish-string); }
+.lispish-comment { color: var(--lispish-comment); }
+.lispish-unmatched { color: var(--lispish-error); text-decoration: underline wavy; }
+.lispish-bracket1 { color: var(--lispish-bracket1); }
+.lispish-bracket2 { color: var(--lispish-bracket2); }
+.lispish-bracket3 { color: var(--lispish-bracket3); }
+
+.lispish-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--lispish-border);
+}
+
+.lispish-toolbar button {
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 12px;
+    border: 1px solid var(--lispish-border);
+    border-radius: 5px;
+    background: var(--lispish-background);
+    color: inherit;
+    cursor: pointer;
+}
+
+.lispish-toolbar button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.lispish-status {
+    font-size: 13px;
+    color: var(--lispish-muted);
+}
+
+.lispish-output {
+    max-height: 20em;
+    overflow: auto;
+    padding: 8px 12px;
+    border-top: 1px solid var(--lispish-border);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.lispish-output:empty {
+    display: none;
+}
+
+.lispish-value { color: var(--lispish-muted); }
+.lispish-error { color: var(--lispish-error); }
+.lispish-truncated { color: var(--lispish-muted); font-style: italic; }
