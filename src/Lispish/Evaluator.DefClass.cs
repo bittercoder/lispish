@@ -26,16 +26,25 @@ public sealed partial class Evaluator
         var reader = new TypeReader(this, env, "defclass");
         Define(form, "defclass", () =>
         {
-            var (key, _) = DotNet.DefineClass("defclass", env.ModuleName, name.Name,
+            var scope = new ClassScope();
+            var (key, type) = DotNet.DefineClass("defclass", env.ModuleName, name.Name,
                 builder =>
                 {
                     reader.Names[name.Name] = builder;
                     return reader.ReadClass(form.Rest.Rest);
                 },
-                _ => new NamedBodies(this, reader.Functions.Select(f => Eval(f, env)).ToArray()));
+                _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+            scope.Type = type;
             env.DefineAlias(name.Name, key);
         });
         return name;
+    }
+
+    // The functions of a class's methods, which is where base and raise-event can be used.
+    private SExprBase[] EvalMethods(IReadOnlyList<SExprBase> functions, Environment env, ClassScope scope)
+    {
+        var inside = new Environment(env) { Class = scope };
+        return functions.Select(f => Eval(f, inside)).ToArray();
     }
 
     // Reports what goes wrong in making a type at the form that asked for it.

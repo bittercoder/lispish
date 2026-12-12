@@ -27,12 +27,13 @@ public static class DefinedMethods
     /// Calls the function that a method stands for. <paramref name="self"/> is null for a static method. The values of
     /// any out and ref parameters are written back into <paramref name="arguments"/>.
     /// </summary>
-    public static object? Invoke(object entry, object? self, object?[] arguments, Type returns) =>
-        DotNet.CallDefined((MethodEntry)entry, self, arguments, returns);
+    public static object? Invoke(
+        object entry, object? self, object?[] arguments, Type returns, Type?[]? byRef) =>
+        DotNet.CallDefined((MethodEntry)entry, self, arguments, returns, byRef);
 
     /// <summary>The values that a constructor passes to its base class's.</summary>
-    public static object?[] BaseArguments(object entry, object?[] arguments) =>
-        DotNet.CallBaseArguments((MethodEntry)entry, arguments);
+    public static object?[] BaseArguments(object entry, object?[] arguments, Type[] takes) =>
+        DotNet.CallBaseArguments((MethodEntry)entry, arguments, takes);
 
     /// <summary>Adds a handler to an event that stores its handlers.</summary>
     public static void AddHandler<T>(ref T? field, T handler) where T : Delegate
@@ -63,12 +64,6 @@ internal sealed record MethodEntry(Evaluator Evaluator, SExprBase Function)
     /// <summary>The positions of parameters that are only written, which the function isn't given.</summary>
     public int[] Outputs { get; init; } = [];
 
-    /// <summary>The types of the values of the out and ref parameters, by position.</summary>
-    public IReadOnlyDictionary<int, Type> WrittenTypes { get; init; } = new Dictionary<int, Type>();
-
     /// <summary>The positions of out and ref parameters, whose values the function gives back.</summary>
     public int[] Written { get; init; } = [];
-
-    /// <summary>What a base constructor takes, for a function that gives the arguments for one.</summary>
-    public Type[] BaseParameters { get; init; } = [];
 }

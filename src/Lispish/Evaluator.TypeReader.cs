@@ -411,11 +411,11 @@ public sealed partial class Evaluator
             var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true);
 
             var baseFunction = -1;
-            string?[] arguments = [];
+            SExprBase[] arguments = [];
             if (!body.IsEmpty && body.First is List { IsEmpty: false, First: KeywordValue { Name: "base" } } call)
             {
                 var given = call.Rest.ToArray();
-                arguments = given.Select(a => (a as Symbol)?.Name).ToArray();
+                arguments = given;
                 baseFunction = Function(null, read,
                     new List([new List([new Symbol("quasiquote"), new List(given.Select(a =>
                         (SExprBase)new List([new Symbol("unquote"), a])).ToArray())])]), at.Position);
@@ -434,7 +434,7 @@ public sealed partial class Evaluator
                 throw Fail($"expected a type, got {written.ToSyntax()}", written);
 
             return Names.GetValueOrDefault(symbol.Name)
-                ?? Resolve(ExpandAliases(symbol.Name, symbol.Home ?? env))
+                ?? Resolve(ExpandAliases(symbol.Name, symbol.Home ?? env, Names.Keys))
                 ?? throw Fail($"unknown type {symbol.Name}", symbol);
         }
 

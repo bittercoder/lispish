@@ -161,9 +161,11 @@ public sealed partial class Evaluator
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
-    internal static string ExpandAliases(string written, Environment env)
+    // Names in "local" mean what they do where they are written, not what an alias says.
+    internal static string ExpandAliases(string written, Environment env, IReadOnlyCollection<string>? local = null)
     {
         var open = written.IndexOf('<');
+        if (local?.Contains(written) == true) return written;
         if (open < 0) return env.TryLookupAlias(written, out var type) ? type : written;
 
         var definition = written[..open];
@@ -171,7 +173,7 @@ public sealed partial class Evaluator
             definition = aliased.IndexOf('<') is >= 0 and var bracket ? aliased[..bracket] : aliased;
 
         return TypeNames.TrySplitGeneric(written, out _, out var arguments)
-            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env)))}>"
+            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local)))}>"
             : definition + written[open..];
     }
 

@@ -43,7 +43,7 @@ internal sealed record ConstructorSpec(
     IReadOnlyList<ParameterSpec> Parameters,
     IReadOnlyList<CustomAttributeBuilder> Attributes,
     int BaseFunction,
-    IReadOnlyList<string?> BaseArguments,
+    IReadOnlyList<SExprBase> BaseArguments,
     int Function,
     SourcePosition At);
 
@@ -79,6 +79,22 @@ internal static partial class DotNet
 
     private static readonly MethodInfo InvokeDefined = typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.Invoke))!;
 
+    // Emits an array of types, in which those of a generic method and the class being made are the real ones.
+    private static void EmitTypes(ILGenerator il, IReadOnlyList<Type?> types)
+    {
+        il.Emit(OpCodes.Ldc_I4, types.Count);
+        il.Emit(OpCodes.Newarr, typeof(Type));
+        for (var i = 0; i < types.Count; i++)
+        {
+            if (types[i] is not { } type) continue;
+            il.Emit(OpCodes.Dup);
+            il.Emit(OpCodes.Ldc_I4, i);
+            il.Emit(OpCodes.Ldtoken, type);
+            il.Emit(OpCodes.Call, typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!);
+            il.Emit(OpCodes.Stelem_Ref);
+        }
+    }
+
     // Calls the function a method stands for, and returns what it gives.
     private static void EmitCall(ILGenerator il, Action loadEntry, bool isStatic, Type[] parameters,
         bool[] outOnly, Type returns)
@@ -106,6 +122,9 @@ internal static partial class DotNet
         il.Emit(OpCodes.Ldloc, array);
         il.Emit(OpCodes.Ldtoken, returns);
         il.Emit(OpCodes.Call, typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!);
+        if (parameters.Any(p => p.IsByRef))
+            EmitTypes(il, parameters.Select(p => p.IsByRef ? p.GetElementType() : null).ToArray());
+        else il.Emit(OpCodes.Ldnull);
         il.Emit(OpCodes.Call, InvokeDefined);
         if (returns == typeof(void)) il.Emit(OpCodes.Pop);
 
@@ -197,7 +216,7 @@ internal static partial class DotNet
             : method.DefineGenericParameters(member.TypeParameters.ToArray());
 
         Type Own(Type type) => Substitute(type, [], generics);
-        var types = member.Parameters.Select(p => Own(p.Type!)).ToArray();
+        var types = TypesOf("definterface", member).Select(Own).ToArray();
         var returns = Own(member.Returns!);
 
         // An init accessor is a set accessor that says so.
@@ -233,6 +252,13 @@ internal static partial class DotNet
             if (setter is not null) defined.SetSetMethod(methods[setter]);
             foreach (var attribute in property.Attributes) defined.SetCustomAttribute(attribute);
         }
+
+        // C# only treats a property with an index as obj[...] if the type says it is its default.
+        var indexer = spec.Properties.FirstOrDefault(p => p.Accessors.Any(a => methods.ContainsKey(a)
+            && parameters(a).Length > (a.Name.StartsWith("get_", StringComparison.Ordinal) ? 0 : 1)));
+        if (indexer is not null && !spec.Attributes.Any(IsDefaultMember))
+            builder.SetCustomAttribute(new CustomAttributeBuilder(
+                typeof(DefaultMemberAttribute).GetConstructor([typeof(string)])!, [indexer.Name]));
 
         foreach (var declared in spec.Events)
         {

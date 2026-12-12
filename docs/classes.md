@@ -41,6 +41,8 @@
 - Every abstract member has to be implemented.
 - `(base .Method this argument...)` calls the base class's method, including a `protected` one.
 - `(raise-event this Name argument...)` raises an event that stores its handlers.
+- As in C#, both can only be used in the class's own methods (and functions written inside them), on an object of
+  that class, and `raise-event` only on the class that declares the event.
 
 ## `reify`
 

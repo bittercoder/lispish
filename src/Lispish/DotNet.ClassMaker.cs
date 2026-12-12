@@ -116,7 +116,7 @@ internal static partial class DotNet
     private static bool Fits(Slot slot, MemberSpec member)
     {
         if (slot.Name != member.Name) return false;
-        if (member.Clause is { } clause && !WithInheritedOrBase(clause).Contains(slot.Owner)) return false;
+        if (member.Clause is { } clause && WithInheritedOrBase(clause).All(t => TypeKey(t) != TypeKey(slot.Owner))) return false;
 
         var inputs = slot.Inputs;
         if (inputs.Length != member.Parameters.Count) return false;
@@ -133,7 +133,7 @@ internal static partial class DotNet
     private static IEnumerable<Type> WithInheritedOrBase(Type type) => type.IsInterface ? WithInherited(type) : [type];
 
     // Decides which methods to make.
-    private static System.Collections.Generic.List<Planned> Plan(string what, string name, TypeSpec spec, Type baseType,
+    private static (List<Planned>, List<(Slot, MethodInfo)>) Plan(string what, string name, TypeSpec spec, Type baseType,
         System.Collections.Generic.List<Slot> slots)
     {
         var planned = new System.Collections.Generic.List<Planned>();
@@ -191,22 +191,26 @@ internal static partial class DotNet
                     member.At);
             }
 
-            var types = member.Parameters.Select(p => p.Type!).ToArray();
+            var types = TypesOf(what, member);
             var key = SignatureKey(member.Name, 0, types);
             if (planned.Any(p => SignatureKey(p.Member.Name, 0, p.Parameters) == key))
                 throw new EvalException($"{what}: duplicate member: {member.Name}", member.At);
             planned.Add(new Planned(member, types, member.Returns!));
         }
 
-        Complete(what, name, baseType, slots, planned);
-        return planned;
+        return (planned, Complete(what, name, baseType, slots, planned));
     }
+
+    // The written types of a member that has nothing to take them from.
+    private static Type[] TypesOf(string what, MemberSpec member) => member.Parameters.Select(p => p.Type
+        ?? throw new EvalException($"{what}: a parameter is (name Type), got {p.Name}", member.At)).ToArray();
 
     // Every abstract member needs something. One that differs from a written method only by returning less, as
     // IEnumerable.GetEnumerator does from IEnumerable<T>'s, is given the same function.
-    private static void Complete(string what, string name, Type baseType, System.Collections.Generic.List<Slot> slots,
-        System.Collections.Generic.List<Planned> planned)
+    private static List<(Slot, MethodInfo)> Complete(string what, string name, Type baseType,
+        System.Collections.Generic.List<Slot> slots, System.Collections.Generic.List<Planned> planned)
     {
+        var inherited = new List<(Slot, MethodInfo)>();
         var filled = planned.SelectMany(p => p.Slots).ToHashSet();
         var missing = new System.Collections.Generic.List<string>();
         foreach (var slot in slots.Where(s => s.Required && !filled.Contains(s)))
@@ -221,8 +225,13 @@ internal static partial class DotNet
                 planned.Add(bridge);
                 filled.Add(slot);
             }
-            else if (!(slot.FromInterface && !ContainsBuilder(baseType) && !slot.Parameters.Any(ContainsBuilder)
-                && baseType.GetMethod(slot.Name, slot.Parameters) is { IsAbstract: false }))
+            else if (slot.FromInterface && !ContainsBuilder(baseType) && !slot.Parameters.Any(ContainsBuilder)
+                && baseType.GetMethod(slot.Name, slot.Parameters) is { IsAbstract: false } has
+                && has.ReturnType == slot.Returns)
+            {
+                if (!has.IsVirtual) inherited.Add((slot, has));
+            }
+            else
             {
                 missing.Add(Describe(slot));
             }
@@ -231,6 +240,20 @@ internal static partial class DotNet
         if (missing.Count > 0)
             throw new EvalException(
                 $"{what}: {name} does not implement {string.Join(", ", missing.Distinct())}", default);
+        return inherited;
+    }
+
+    // Fills a slot with a method that calls one the base class has.
+    private static void DefineInherited(TypeBuilder builder, Slot slot, MethodInfo has)
+    {
+        var method = builder.DefineMethod($"{NameOf(slot.Owner)}.{slot.Name}",
+            MethodAttributes.Private | MethodAttributes.Virtual | MethodAttributes.NewSlot | MethodAttributes.Final
+            | MethodAttributes.HideBySig, slot.Returns, slot.Parameters);
+        var il = method.GetILGenerator();
+        for (var i = 0; i <= slot.Parameters.Length; i++) il.Emit(OpCodes.Ldarg, (short)i);
+        il.Emit(OpCodes.Call, has);
+        il.Emit(OpCodes.Ret);
+        builder.DefineMethodOverride(method, slot.Target);
     }
 
     /// <summary>
@@ -251,7 +274,8 @@ internal static partial class DotNet
 
         var functions = bodies(builder);
         var slots = AllSlots(baseType, spec.Interfaces);
-        var planned = Plan(what, name, spec, baseType, slots);
+        var (planned, inherited) = Plan(what, name, spec, baseType, slots);
+        foreach (var (slot, has) in inherited) DefineInherited(builder, slot, has);
 
         var owners = spec.Properties.Concat(spec.Events)
             .SelectMany(p => p.Accessors.Select(a => (a, p)))
@@ -286,15 +310,13 @@ internal static partial class DotNet
 
         // Records with the same contents are equal, so the typed copies are what the metadata is made from.
         var typed = new TypeSpec();
+        typed.Attributes.AddRange(spec.Attributes);
         typed.Properties.AddRange(spec.Properties.Select(p => p with { Type = types.GetValueOrDefault(p) ?? p.Type }));
         typed.Events.AddRange(spec.Events.Select(p => p with { Type = types.GetValueOrDefault(p) ?? p.Type }));
         DefineMetadata(builder, typed, methods,
             member => planned.First(p => ReferenceEquals(p.Member, member) && !p.IsBridge).Parameters);
 
-        // A class that extends nothing only has object's methods to go back to, and only if it overrides them.
-        DefineBaseCalls(builder, baseType, spec.Base is not null
-            ? null
-            : planned.SelectMany(p => p.Slots).Where(s => !s.FromInterface).Select(s => s.Name).ToHashSet());
+        DefineBaseCalls(builder, baseType);
         DefineConstructors(what, builder, spec, baseType, functions, fields);
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
 
@@ -392,8 +414,7 @@ internal static partial class DotNet
         EmitCall(il, () => bodies.Load(il, planned.Member.Function, entry => entry with
         {
             Outputs = Enumerable.Range(0, parameters.Length).Where(i => outOnly[i]).ToArray(),
-            Written = written,
-            WrittenTypes = written.ToDictionary(i => i, i => parameters[i].GetElementType()!)
+            Written = written
         }), isStatic: false, parameters, outOnly, returns);
     }
 
@@ -433,40 +454,38 @@ internal static partial class DotNet
         il.Emit(OpCodes.Ret);
     }
 
-    // What (base .Method this argument...) calls: public methods that call the base class's own.
+    // What (base .Method this argument...) calls: private methods that call the base class's own.
     private const string BasePrefix = "__base_";
 
-    private static void DefineBaseCalls(TypeBuilder builder, Type baseType, HashSet<string>? only)
+    private static bool IsUnboxable(Type type) => type.IsPointer || !ContainsBuilder(type) && type.IsByRefLike;
+
+    private static void DefineBaseCalls(TypeBuilder builder, Type baseType)
     {
-        if (ContainsBuilder(baseType)) return;
+        static bool Wanted(MethodInfo m) => !m.IsAbstract && !m.IsGenericMethodDefinition && m.Name != "Finalize"
+            && (m.IsFamily || m.IsFamilyOrAssembly || m is { IsPublic: true, IsVirtual: true });
 
-        foreach (var method in baseType.GetMethods(AnyInstance))
+        foreach (var slot in SlotsOf(baseType, AnyInstance, Wanted))
         {
-            if (method.IsAbstract || method.IsGenericMethodDefinition || method.Name == "Finalize") continue;
-            if (only is not null && !only.Contains(method.Name)) continue;
-            if (!(method.IsFamily || method.IsFamilyOrAssembly || method is { IsPublic: true, IsVirtual: true }))
-                continue;
-            var parameters = method.GetParameters().Select(p => p.ParameterType).ToArray();
-            if (parameters.Append(method.ReturnType).Any(t => t.IsByRefLike || t.IsPointer)) continue;
-            if (method.ReturnType.IsByRef) continue;
-
-            var forwarder = builder.DefineMethod(BasePrefix + method.Name,
-                MethodAttributes.Public | MethodAttributes.HideBySig, method.ReturnType, parameters);
+            if (slot.Parameters.Append(slot.Returns).Any(IsUnboxable) || slot.Returns.IsByRef) continue;
+            var forwarder = builder.DefineMethod(BasePrefix + slot.Name,
+                MethodAttributes.Private | MethodAttributes.HideBySig, slot.Returns, slot.Parameters);
             var il = forwarder.GetILGenerator();
-            for (var i = 0; i <= parameters.Length; i++) il.Emit(OpCodes.Ldarg, (short)i);
-            il.Emit(OpCodes.Call, method);
+            for (var i = 0; i <= slot.Parameters.Length; i++) il.Emit(OpCodes.Ldarg, (short)i);
+            il.Emit(OpCodes.Call, slot.Target);
             il.Emit(OpCodes.Ret);
         }
     }
 
     // ---- constructors
 
-    private static (ConstructorInfo Constructor, ParameterInfo[] Parameters)[] BaseConstructors(Type type)
+    private static (ConstructorInfo Constructor, Type[] Parameters)[] BaseConstructors(Type type)
     {
         var open = type.IsGenericType && ContainsBuilder(type) ? type.GetGenericTypeDefinition() : null;
+        var arguments = open is null ? [] : type.GetGenericArguments();
         return (open ?? type).GetConstructors(AnyInstance)
             .Where(c => c.IsPublic || c.IsFamily || c.IsFamilyOrAssembly)
-            .Select(c => (open is null ? c : TypeBuilder.GetConstructor(type, c), c.GetParameters()))
+            .Select(c => (open is null ? c : TypeBuilder.GetConstructor(type, c),
+                c.GetParameters().Select(p => Substitute(p.ParameterType, arguments, [])).ToArray()))
             .ToArray();
     }
 
@@ -488,8 +507,8 @@ internal static partial class DotNet
         var signatures = new HashSet<string>();
         foreach (var (constructor, parameters) in bases)
         {
-            var types = parameters.Select(p => p.ParameterType).ToArray();
-            if (types.Any(t => t.IsPointer || t.IsByRefLike || t.IsByRef)) continue;
+            var types = parameters;
+            if (types.Any(t => t.IsByRef || IsUnboxable(t))) continue;
             signatures.Add(SignatureKey("", 0, types));
             var il = StartConstructor(builder, types, before, out var first);
             il.Emit(OpCodes.Ldarg_0);
@@ -535,17 +554,29 @@ internal static partial class DotNet
         return il;
     }
 
+    private static bool Takes(Type parameter, Type given) => TypeKey(parameter) == TypeKey(given)
+        || !ContainsBuilder(parameter) && !ContainsBuilder(given) && parameter.IsAssignableFrom(given);
+
     private static void DefineWritten(string what, TypeBuilder builder, ConstructorSpec spec,
-        (ConstructorInfo Constructor, ParameterInfo[] Parameters)[] bases, Type baseType, IMethodBodies bodies)
+        (ConstructorInfo Constructor, Type[] Parameters)[] bases, Type baseType, IMethodBodies bodies)
     {
         var types = spec.Parameters.Select(p => p.Type!).ToArray();
         var chosen = bases.Where(b => b.Parameters.Length == spec.BaseArguments.Count).ToList();
         if (chosen.Count > 1)
         {
-            // An argument that is one of the parameters says what it is.
-            chosen = chosen.Where(b => spec.BaseArguments.Select((argument, i) => (argument, i)).All(a =>
-                spec.Parameters.FirstOrDefault(p => p.Name == a.argument) is not { } passed
-                || b.Parameters[a.i].ParameterType == passed.Type)).ToList();
+            // An argument that is one of the parameters, or written out, says what it can be.
+            var written = spec.BaseArguments.Select(argument => argument is Symbol symbol
+                ? (Type: spec.Parameters.FirstOrDefault(p => p.Name == symbol.Name)?.Type, Value: null)
+                : (Type: (Type?)null, Value: argument is List or Symbol ? null : argument)).ToArray();
+            chosen = chosen.Where(b => written.Select((a, i) => (a, i)).All(x =>
+                (x.a.Type is null || Takes(b.Parameters[x.i], x.a.Type))
+                && (x.a.Value is null || !ContainsBuilder(b.Parameters[x.i])
+                    && TryConvert(x.a.Value, b.Parameters[x.i], out _)))).ToList();
+
+            // Of those, one that takes exactly what is given, or less general things than the others.
+            var best = chosen.Where(b => chosen.All(other => b.Parameters.Select((p, i) =>
+                TypeKey(p) == TypeKey(written[i].Type ?? p) && Takes(other.Parameters[i], p)).All(x => x))).ToList();
+            if (best.Count == 1) chosen = best;
         }
 
         if (chosen.Count != 1)
@@ -578,11 +609,9 @@ internal static partial class DotNet
         var given = il.DeclareLocal(typeof(object[]));
         if (spec.BaseFunction >= 0)
         {
-            bodies.Load(il, spec.BaseFunction, entry => entry with
-            {
-                BaseParameters = parameters.Select(p => p.ParameterType).ToArray()
-            });
+            bodies.Load(il, spec.BaseFunction, e => e);
             il.Emit(OpCodes.Ldloc, array);
+            EmitTypes(il, parameters);
             il.Emit(OpCodes.Call, typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.BaseArguments))!);
             il.Emit(OpCodes.Stloc, given);
         }
@@ -593,7 +622,7 @@ internal static partial class DotNet
             il.Emit(OpCodes.Ldloc, given);
             il.Emit(OpCodes.Ldc_I4, i);
             il.Emit(OpCodes.Ldelem_Ref);
-            il.Emit(OpCodes.Unbox_Any, parameters[i].ParameterType);
+            il.Emit(OpCodes.Unbox_Any, parameters[i]);
         }
 
         il.Emit(OpCodes.Call, constructor);
@@ -604,6 +633,7 @@ internal static partial class DotNet
             il.Emit(OpCodes.Ldloc, array);
             il.Emit(OpCodes.Ldtoken, typeof(void));
             il.Emit(OpCodes.Call, typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!);
+            il.Emit(OpCodes.Ldnull);
             il.Emit(OpCodes.Call, InvokeDefined);
             il.Emit(OpCodes.Pop);
         }
