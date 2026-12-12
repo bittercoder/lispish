@@ -1,0 +1,141 @@
+// The page's side of the runtime, which is in a worker so that the page stays usable whatever the code does, and so
+// that it can be stopped. One runtime is meant to be shared by everything on a page.
+
+/** Why a run that was stopped did not finish. */
+export class Stopped extends Error {
+    constructor() {
+        super('Stopped');
+        this.name = 'Stopped';
+    }
+}
+
+const newWorker = () => new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module' });
+
+export function createRuntime({ createWorker = newWorker } = {}) {
+    let worker = null;
+    let state = 'idle'; // then loading, and ready or failed
+    let lastId = 0;
+    const requests = new Map(); // id to what was asked, until it is answered
+    const listeners = new Map(); // id to what hears a run's output, until the run is disposed of
+    const subscribers = new Set();
+
+    function setState(next) {
+        state = next;
+        for (const subscriber of subscribers) subscriber(state);
+    }
+
+    function start() {
+        if (worker) return;
+        worker = createWorker();
+        worker.onmessage = ({ data }) => receive(data);
+        worker.onerror = event => fail(event.message || 'The runtime could not be loaded');
+        setState('loading');
+    }
+
+    function receive({ type, id, kind, text, result, message }) {
+        const request = requests.get(id);
+        switch (type) {
+            case 'ready':
+                setState('ready');
+                break;
+            case 'failed':
+                fail(message);
+                break;
+            case 'started':
+                if (request) request.started = true;
+                break;
+            case 'output':
+                listeners.get(id)?.(kind, text);
+                break;
+            case 'done':
+                requests.delete(id);
+                request?.resolve(result);
+                break;
+            case 'error': // the runtime itself threw, so it is not to be trusted with more
+                requests.delete(id);
+                request?.reject(new Error(message));
+                restart();
+                break;
+        }
+    }
+
+    function discard() {
+        worker?.terminate();
+        if (worker) worker.onmessage = worker.onerror = null;
+        worker = null;
+        listeners.forEach((_, id) => { if (!requests.has(id)) listeners.delete(id); });
+    }
+
+    function fail(message) {
+        discard();
+        const waiting = [...requests.values()];
+        requests.clear();
+        listeners.clear();
+        setState('failed');
+        for (const request of waiting) request.reject(new Error(message));
+    }
+
+    // A new worker, which is sent what the old one had not started on. What it had started is lost.
+    function restart() {
+        discard();
+        const lost = [];
+        const unstarted = [];
+        for (const [id, request] of requests) (request.started ? lost : unstarted).push([id, request]);
+        for (const [id, request] of lost) {
+            requests.delete(id);
+            listeners.delete(id);
+            request.reject(new Stopped());
+        }
+        start();
+        for (const [id, { method, args }] of unstarted) worker.postMessage({ id, method, args });
+    }
+
+    function request(id, method, args) {
+        start();
+        return new Promise((resolve, reject) => {
+            requests.set(id, { method, args, resolve, reject, started: false });
+            worker.postMessage({ id, method, args });
+        });
+    }
+
+    const call = (method, ...args) => request(++lastId, method, args);
+
+    function execute(method, source, onOutput) {
+        const id = ++lastId;
+        listeners.set(id, onOutput);
+        return {
+            /** Settles when the run ends. Output can still arrive afterwards, from code that was not awaited. */
+            done: request(id, method, [source]),
+            /** Ends this run and whatever else the runtime is doing, by replacing the worker. */
+            stop() {
+                const asked = requests.get(id);
+                requests.delete(id);
+                listeners.delete(id);
+                asked?.reject(new Stopped());
+                if (worker) restart();
+            },
+            /** Stops listening. */
+            dispose() {
+                listeners.delete(id);
+            },
+        };
+    }
+
+    return {
+        /** Begins loading the runtime, if that has not begun. Anything that needs it does this too. */
+        start,
+        /** Tells the function the state now, and each time it changes. Returns a function that ends that. */
+        subscribe(subscriber) {
+            subscribers.add(subscriber);
+            subscriber(state);
+            return () => subscribers.delete(subscriber);
+        },
+        /** Runs an example on its own. */
+        run: (source, onOutput) => execute('RunAsync', source, onOutput),
+        replRun: (source, onOutput) => execute('ReplRunAsync', source, onOutput),
+        replReset: () => call('ReplReset'),
+        replModuleName: () => call('ReplModuleName'),
+        isIncomplete: source => call('IsIncomplete', source),
+        highlight: async source => JSON.parse(await call('Highlight', source)),
+    };
+}
