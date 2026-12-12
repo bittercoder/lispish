@@ -202,6 +202,7 @@ public sealed partial class Evaluator
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
                         case "names": return Result(EvalNames(list, env));
+                        case "modules": return Result(EvalModules(list));
                         case "new": return Result(EvalNew(list, env));
                         case "set!": return Result(EvalSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));

@@ -155,4 +155,18 @@ public class CompleterTests
         Assert.Equal(source[3..], replaced);
         Assert.Equal(["config.port"], items);
     }
+
+    [Fact]
+    public void SuggestsWhatAModuleExportsAfterItsAlias()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"cmod-{Guid.NewGuid():N}.lsp");
+        File.WriteAllText(path, "(module cmod.test (export shout shush)) (define (shout) 1) (define (shush) 2) (define (hidden) 3)");
+        try
+        {
+            var (replaced, items) = Complete("(sx/sh", $"(require \"{path}\" :as sx)");
+            Assert.Equal("sh", replaced);
+            Assert.Equal(["shout", "shush"], items);
+        }
+        finally { File.Delete(path); }
+    }
 }

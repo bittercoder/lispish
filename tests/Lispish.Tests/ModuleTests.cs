@@ -213,4 +213,13 @@ public sealed class ModuleTests : IDisposable
         Assert.Equal((0, "3True", ""), Run(
             "(require \"r.lsp\" :as r) (define p (r/point 3 4)) (say (.ToString (r/point-x p))) (say (.ToString (r/point? p)))"));
     }
+
+    [Fact]
+    public void Modules_lists_the_names_of_the_modules_loaded()
+    {
+        Module("a.lsp", "acme.b", "x", "(define x 1)");
+        Module("b.lsp", "acme.a", "y", "(define y 1)");
+        Assert.Equal((0, "acme.aacme.b", ""), Run(
+            "(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) (say (.ToString (first (modules)))) (say (.ToString (first (rest (modules)))))"));
+    }
 }

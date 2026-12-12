@@ -127,4 +127,17 @@ public sealed partial class Evaluator
             ? $"{symbol.Name}: {module.Name} does not export {symbol.Name[(slash + 1)..]}"
             : $"Unbound symbol: {symbol.Name}";
     }
+
+    // (modules) lists, in order, the names of the modules that have been loaded.
+    private List EvalModules(List list)
+    {
+        if (list.Count != 1) throw new EvalException("modules expects (modules)", list.Position);
+        lock (_gate) return new List([.. _moduleNames.Keys.Order(StringComparer.Ordinal).Select(n => (SExprBase)new StringValue(n))]);
+    }
+
+    /// <summary>What the module reached through an alias at the top level exports, for completion.</summary>
+    internal IEnumerable<string> ExportsOfAlias(string alias) =>
+        _global.TryLookupModuleAlias(alias, out var module)
+            ? module.Exports.Keys.Concat(module.Types.Keys)
+            : [];
 }

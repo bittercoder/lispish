@@ -21,6 +21,9 @@ public sealed class Completer(Evaluator evaluator)
         if (Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
+        var slash = token.IndexOf('/');
+        if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]));
+
         var colon = token.IndexOf(':');
         if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
 
