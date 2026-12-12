@@ -1,0 +1,100 @@
+namespace Lispish.Playground.Tests;
+
+// A session that is kept, as the web REPL keeps one.
+public class ReplTests
+{
+    private readonly List<PlaygroundOutput> _output = [];
+    private readonly PlaygroundSession _session;
+
+    public ReplTests() => _session = new PlaygroundSession(_output.Add);
+
+    private async Task<string[]> Run(string source)
+    {
+        _output.Clear();
+        await _session.RunAsync(source);
+        return [.. _output.Select(o => o.Text)];
+    }
+
+    private static string Numbers(int from, int to) => string.Join(" ", Enumerable.Range(from, to - from + 1));
+
+    [Fact]
+    public async Task DefinitionsAreKept()
+    {
+        await Run("(define x 1)");
+        Assert.Equal(["1"], await Run("x"));
+    }
+
+    [Fact]
+    public async Task More_ShowsTheNextPage()
+    {
+        await Run($"'({Numbers(1, 60)})");
+        Assert.Equal([$" {Numbers(51, 60)})"], await Run(" (more) "));
+        Assert.Equal(["Nothing more to show."], await Run("(more)"));
+    }
+
+    [Fact]
+    public async Task Clear_AsksForTheScreenToBeCleared()
+    {
+        await Run("(clear)");
+        Assert.Equal([new PlaygroundOutput(OutputKind.Clear, "")], _output);
+    }
+
+    [Fact]
+    public async Task InModule_EntersAndLeavesAModule()
+    {
+        var file = Path.Combine(Directory.CreateTempSubdirectory().FullName, "shapes.lsp");
+        await File.WriteAllTextAsync(file, "(module shapes (export))\n(define secret 42)", TestContext.Current.CancellationToken);
+        await Run($"(require \"{file.Replace("\\", "\\\\")}\")");
+
+        await Run("(in-module shapes)");
+        Assert.Equal("shapes", _session.ModuleName);
+        Assert.Equal(["42"], await Run("secret"));
+
+        await Run("(in-module)");
+        Assert.Null(_session.ModuleName);
+        Assert.Equal(OutputKind.Error, (await Run("secret"), _output[0].Kind).Kind);
+    }
+
+    [Fact]
+    public async Task InModule_OfOneThatIsNotLoaded_IsAnError()
+    {
+        Assert.Equal(["Error: in-module: no module named nope has been loaded"], await Run("(in-module nope)"));
+        Assert.Null(_session.ModuleName);
+    }
+
+    [Fact]
+    public async Task Reset_ForgetsEverything()
+    {
+        await Run($"(define x 1) '({Numbers(1, 60)})");
+        _session.Reset();
+
+        Assert.Equal(["Nothing more to show."], await Run("(more)"));
+        Assert.StartsWith("Error: Unbound symbol: x", Assert.Single(await Run("x")));
+    }
+
+    [Fact]
+    public async Task Reset_SilencesWhatWasLeftRunning()
+    {
+        await Run("""
+            (define-async (later)
+              (await (System.Threading.Tasks.Task:Delay 50))
+              (System.Console:WriteLine "late"))
+            (define task (later))
+            """);
+        _session.Reset();
+        _output.Clear();
+
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.Empty(_output);
+    }
+
+    [Theory]
+    [InlineData("(+ 1", true)]
+    [InlineData("\"open", true)]
+    [InlineData("#| open", true)]
+    [InlineData("(define (f x)\n  x)", false)]
+    [InlineData(")", false)] // a mistake, which running it reports
+    [InlineData("", false)]
+    public void InputThatNeedsMoreLines_IsRecognised(string source, bool incomplete) =>
+        Assert.Equal(incomplete, PlaygroundSession.IsIncomplete(source));
+}
