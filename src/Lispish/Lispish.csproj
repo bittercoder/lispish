@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Lispish.Playground" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="core.lsp" LogicalName="Lispish.core.lsp" />
   </ItemGroup>
 
