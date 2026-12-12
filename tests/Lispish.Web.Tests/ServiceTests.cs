@@ -77,3 +77,24 @@ public class ServiceTests
         await Task.CompletedTask;
     }
 }
+
+/// <summary>Services that Wolverine can't construct itself still reach endpoints.</summary>
+public class ServiceEndpointTests
+{
+    [Theory]
+    [InlineData("F", ":singleton")]
+    [InlineData("G", ":scoped")]
+    [InlineData("H", ":transient")]
+    public async Task AnEndpointIsGivenWhatAFactoryMakes(string id, string lifetime)
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        evaluator.EvalAll($"""
+            (defclass Clock{id} (method Now (this) string "noon"))
+            (service Clock{id} {lifetime} (lambda (provider) (new Clock{id})))
+            (defendpoints Times{id} (get "/now{id}" ((clock Clock{id})) string (.Now clock)))
+            """);
+        await using var server = await LispishWeb.Start(evaluator);
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+        Assert.Equal("noon", await client.GetStringAsync($"/now{id}"));
+    }
+}

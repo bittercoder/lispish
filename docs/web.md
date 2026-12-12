@@ -55,7 +55,8 @@ Each clause is `(verb route (parameter...) ReturnType [(:attributes ...)] body..
 `[WolverineGet("route")]` and so on, so Wolverine's own rules apply: route values and query strings fill parameters
 by name, a parameter of a class type is the JSON body, `[FromServices]` and `[FromHeader]` say where others come
 from, and the return type decides the response (`void` is 204, `nil` for a class is 404, `CreationResponse` is 201,
-`IResult` is as it says, anything else is JSON).
+`IResult` is as it says, `string` is plain text, `int` is the status code, anything else is JSON). To send a number as
+JSON, return it as a `long` or in a record or class.
 
 A parameter whose type is registered as a service (see `service`) is given that service, with no
 attribute needed, even beside a JSON body. `(:attributes (FromServices))` is only for forcing it.

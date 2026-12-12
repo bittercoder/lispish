@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using JasperFx.CodeGeneration;
+using JasperFx.CodeGeneration.Model;
 using Lispish;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -87,6 +88,8 @@ public static class LispishWeb
             foreach (var assembly in assemblies) options.Discovery.IncludeAssembly(assembly);
             // The endpoints are made while the program runs, so their adapters can only be made then too.
             options.CodeGeneration.TypeLoadMode = TypeLoadMode.Dynamic;
+            // A service made by a factory, as (service Type (lambda ...)) does, can only be asked of the container.
+            options.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed;
         });
         builder.Services.AddWolverineHttp();
         foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
