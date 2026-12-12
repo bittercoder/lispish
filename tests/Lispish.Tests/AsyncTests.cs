@@ -209,6 +209,11 @@ public partial class AsyncTests
     }
 
     [Fact]
+    public async Task AsyncTailCallsThroughAMacro_DoNotRunOutOfExpansions() =>
+        Assert.Equal(":done", await Eval(
+            "(define-async (f n) (if (= n 0) :done (when true (await (f (- n 1)))))) (f 20000)"));
+
+    [Fact]
     public void MacroexpandAll_LeavesTheParametersOfAnAsyncLambda() =>
         Assert.Equal("(async-lambda (when) (when 1))",
             Run(new Evaluator(), "(macroexpand-all '(async-lambda (when) (when 1)))").ToSyntax());

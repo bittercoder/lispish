@@ -95,6 +95,7 @@ public sealed partial class Evaluator
                                 {
                                     (expr, env) = await EnterAsync(next, args, call.Position);
                                     expanded = null;
+                                    expansions = 0;
                                     continue;
                                 }
 
