@@ -8,10 +8,14 @@ public sealed partial class Evaluator
     private readonly Dictionary<string, Requirement> _required = new(StringComparer.Ordinal);
     private readonly Dictionary<int, Requirement> _awaited = [];
 
+    // The file that declared each module's name, so that two files cannot be the same module. Guarded by the gate.
+    private readonly Dictionary<string, string> _moduleNames = new(StringComparer.Ordinal);
+
     private sealed class Requirement
     {
         public int Owner { get; } = System.Environment.CurrentManagedThreadId;
         public bool Done { get; set; }
+        public Module? Module { get; set; }
     }
 
     // The file this thread is evaluating, for a path that is passed to load by code that has no file.
@@ -20,11 +24,11 @@ public sealed partial class Evaluator
     // (load "path") evaluates a file and gives its last value. (require "path") evaluates it only if it has not been.
     private void DefineFiles()
     {
-        DefineFileFunction("load", (path, at) => Load(path, "load", at));
-        DefineFileFunction("require", Require);
+        DefineFileFunction("load", (path, at) => Load(path, "load", at).Result);
     }
 
-    private SExprBase Require(string path, SourcePosition at)
+    // Evaluates a file once, however often it is asked for. Gives the module it is, or null if it is not one.
+    private Module? RequireFile(string path, SourcePosition at)
     {
         var thread = System.Environment.CurrentManagedThreadId;
         Requirement mine;
@@ -32,7 +36,7 @@ public sealed partial class Evaluator
         {
             while (_required.TryGetValue(path, out var other))
             {
-                if (other.Done) return NilValue.Instance;
+                if (other.Done) return other.Module;
                 if (WaitsFor(other, thread))
                     throw new EvalException($"require: circular reference to {path}", at);
 
@@ -47,15 +51,21 @@ public sealed partial class Evaluator
 
         try
         {
-            Load(path, "require", at);
+            mine.Module = Load(path, "require", at).Module;
             mine.Done = true;
-            return NilValue.Instance;
+            return mine.Module;
         }
         finally
         {
             lock (_gate)
             {
-                if (!mine.Done) _required.Remove(path);
+                if (!mine.Done)
+                {
+                    _required.Remove(path);
+                    foreach (var name in _moduleNames.Where(n => n.Value == path).Select(n => n.Key).ToList())
+                        _moduleNames.Remove(name);
+                }
+
                 Monitor.PulseAll(_gate);
             }
         }
@@ -88,7 +98,8 @@ public sealed partial class Evaluator
     private static List ResolvePath(List form, SourcePosition written, Environment env) =>
         written.File is { } file
         && form is { Count: 2, First: Symbol { Package: null, Name: "load" or "require" } head }
-        && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction builtin && builtin.Name == head.Name
+        && (head.Name == "require"
+            || env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction builtin && builtin.Name == head.Name)
         && form[1] is StringValue path
             ? new List(head, new StringValue(Path.GetFullPath(path.Value, Path.GetDirectoryName(file)!))
                 { Position = form[1].Position })
@@ -104,7 +115,7 @@ public sealed partial class Evaluator
             return NilValue.Instance;
         }));
 
-    private SExprBase Load(string path, string name, SourcePosition at)
+    private (SExprBase Result, Module? Module) Load(string path, string name, SourcePosition at)
     {
         if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
 
@@ -123,7 +134,7 @@ public sealed partial class Evaluator
                 throw new EvalException($"{name}: {e.Message}", at, e);
             }
 
-            return EvalSource(path, text);
+            return EvalSource(path, text, _global, name != "load");
         }
         finally
         {
@@ -137,9 +148,12 @@ public sealed partial class Evaluator
 
     /// <summary>Reads a file and evaluates each expression in it in the global environment.</summary>
     /// <returns>The value of the last expression.</returns>
-    internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path));
+    internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path), _global, true).Result;
 
-    private SExprBase EvalSource(string path, string text)
+    // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
+    // A file that is a module is evaluated in a scope of its own. Only require may take one, as load would put what it
+    // defines in the scope of the code that loads it, which is not what a module is for.
+    private (SExprBase Result, Module? Module) EvalSource(string path, string text, Environment env, bool allowModule)
     {
         // A first line such as #!/usr/bin/env lispish is for the shell. Its newline stays, to keep the line numbers.
         if (text.StartsWith("#!", StringComparison.Ordinal))
@@ -160,10 +174,19 @@ public sealed partial class Evaluator
         _evaluatingFile = path;
         try
         {
+            ModuleHeader? header = null;
+            if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
+            {
+                if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
+                header = ReadModuleHeader(first, path);
+                env = new Environment(_global);
+                expressions = expressions.Skip(1).ToList();
+            }
+
             SExprBase result = NilValue.Instance;
             foreach (var expression in expressions)
-                result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(file) : at));
-            return result;
+                result = EvalIn(expression.MapPositions(at => at.IsKnown ? at.In(file) : at), env);
+            return (result, header is null ? null : MakeModule(header, path, env));
         }
         finally
         {

@@ -101,7 +101,7 @@ public sealed partial class Evaluator
         var at = symbol.Position;
         if (!TypeNames.TrySplitGeneric(symbol.Name, out var definition, out var arguments)
             || definition[..definition.IndexOf('<')] is var name && !env.TryLookup(name, out var value))
-            throw new EvalException($"Unbound symbol: {symbol.Name}", at);
+            throw new EvalException(UnboundMessage(symbol, env), at);
 
         if (value is not BuiltinFunction { Specialise: { } specialise })
             throw new EvalException($"{name} takes no type arguments", at);

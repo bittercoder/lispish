@@ -42,6 +42,9 @@ public sealed class Environment(Environment? parent = null)
     // Short names given to .NET types by import.
     private ConcurrentDictionary<string, string>? _aliases;
 
+    // Modules that a name has been given to by require, so that a name no module exports can be told apart.
+    private ConcurrentDictionary<string, Module>? _modules;
+
     // Namespaces imported for their extension methods. Replaced rather than changed, so reading takes no lock.
     private volatile string[]? _imports;
 
@@ -61,6 +64,55 @@ public sealed class Environment(Environment? parent = null)
             if (scope._imports is { } imports)
                 found = found is null ? imports : [.. found.Union(imports).Order(StringComparer.Ordinal)];
         return found ?? [];
+    }
+
+    /// <summary>Makes <c>alias/name</c> the way to write the names a module exports, in this scope.</summary>
+    internal void DefineModuleAlias(string alias, Module module) =>
+        LazyInitializer.EnsureInitialized(ref _modules)[alias] = module;
+
+    /// <summary>The module that an alias stands for, in this scope or the nearest enclosing one.</summary>
+    internal bool TryLookupModuleAlias(string alias, out Module module)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+            if (scope._modules is not null && scope._modules.TryGetValue(alias, out module!)) return true;
+        module = null!;
+        return false;
+    }
+
+    /// <summary>
+    /// The binding this scope holds for a name, which others can be given too, so that they see it change. Null if
+    /// the scope has no such name of its own.
+    /// </summary>
+    internal Cell? OwnCell(string name)
+    {
+        lock (this)
+        {
+            EnsureDictionary();
+            return _bindings!.GetValueOrDefault(name);
+        }
+    }
+
+    /// <summary>
+    /// Binds a name in this scope to another scope's binding. Defining the name here afterwards makes a binding of its
+    /// own, and leaves the other's as it was.
+    /// </summary>
+    internal void Link(string name, Cell cell)
+    {
+        lock (this)
+        {
+            EnsureDictionary();
+            _bindings![name] = cell;
+        }
+    }
+
+    // Bindings are held in a dictionary of cells, which others can share, instead of the arrays a scope starts with.
+    private void EnsureDictionary()
+    {
+        if (_bindings is not null) return;
+        var count = _count;
+        var all = new ConcurrentDictionary<string, Cell>();
+        for (var i = 0; i < count; i++) DefineInDictionary(all, _names![i], _values![i]);
+        _bindings = all;
     }
 
     /// <summary>Gives a .NET type another name in this scope.</summary>
@@ -198,7 +250,8 @@ public sealed class Environment(Environment? parent = null)
 
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
     {
-        if (bindings.TryGetValue(name, out var cell)) cell.Value = value;
+        // A cell that another scope owns is only shared here, so defining the name makes a cell of this scope's own.
+        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this) cell.Value = value;
         else bindings[name] = new Cell(this, value);
     }
 

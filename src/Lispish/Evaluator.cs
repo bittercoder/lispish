@@ -116,13 +116,16 @@ public sealed partial class Evaluator
         _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)) { Binary = binary });
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
-    public SExprBase Eval(SExprBase expr)
+    public SExprBase Eval(SExprBase expr) => EvalIn(expr, _global);
+
+    // The evaluator being run is known to .NET code that calls back into it, which is why Current is set.
+    private SExprBase EvalIn(SExprBase expr, Environment env)
     {
         var outer = Current;
         Current = this;
         try
         {
-            return Eval(expr, _global);
+            return Eval(expr, env);
         }
         finally
         {
@@ -207,6 +210,9 @@ public sealed partial class Evaluator
                         case "throw": return Result(EvalThrow(list, env));
                         case "using": return Result(EvalUsing(list, env));
                         case "import": return Result(EvalImport(list, env));
+                        case "require": return Result(EvalRequire(list, env));
+                        case "module":
+                            throw new EvalException("module must be the first form of a file", list.Position);
                         case "cast":
                         case "as":
                             var typed = EvalCast(list, env);

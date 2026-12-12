@@ -1,0 +1,150 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public sealed class ModuleTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose() => _folder.Dispose();
+
+    private (int Code, string Log, string Errors) Run(string source)
+    {
+        _folder.Write("main.lsp", "(define (say x) (.Append log x))\n" + source);
+        return _folder.Run("main.lsp");
+    }
+
+    private void Module(string file, string name, string exports, string body = "") =>
+        _folder.Write(file, $"(module {name} (export {exports}))\n{body}");
+
+    [Fact]
+    public void An_exported_name_is_reached_through_the_alias()
+    {
+        Module("s.lsp", "acme.strings", "shout", "(define (shout x) (.ToString (.Append (new System.Text.StringBuilder x) \"!\")))");
+        Assert.Equal((0, "hi!", ""), Run("(require \"s.lsp\" :as s) (say (s/shout \"hi\"))"));
+    }
+
+    [Fact]
+    public void A_name_that_is_not_exported_is_private()
+    {
+        Module("s.lsp", "acme.strings", "shout", "(define (hidden) 1) (define (shout x) (hidden))");
+        var (code, _, errors) = Run("(require \"s.lsp\" :as s) (s/hidden)");
+        Assert.Equal(1, code);
+        Assert.Contains("acme.strings does not export hidden", errors);
+    }
+
+    [Fact]
+    public void What_a_module_defines_does_not_reach_the_global_scope()
+    {
+        Module("s.lsp", "m", "a", "(define a 1) (define b 2)");
+        var (code, _, errors) = Run("(require \"s.lsp\" :as s) (say b)");
+        Assert.Equal(1, code);
+        Assert.Contains("b", errors);
+    }
+
+    [Fact]
+    public void Two_modules_may_define_the_same_name()
+    {
+        Module("a.lsp", "a", "f", "(define (helper) \"A\") (define (f) (helper))");
+        Module("b.lsp", "b", "f", "(define (helper) \"B\") (define (f) (helper))");
+        Assert.Equal((0, "AB", ""), Run("(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) (say (a/f)) (say (b/f))"));
+    }
+
+    [Fact]
+    public void A_function_keeps_the_private_names_of_its_module()
+    {
+        Module("s.lsp", "m", "make", "(define secret 7) (define (make) (lambda () secret))");
+        Assert.Equal((0, "7", ""), Run("(require \"s.lsp\" :as s) (define secret 1) (say ((s/make)))"));
+    }
+
+    [Fact]
+    public void Refer_binds_the_bare_name()
+    {
+        Module("s.lsp", "m", "a b", "(define (a) \"a\") (define (b) \"b\")");
+        Assert.Equal((0, "ab", ""), Run("(require \"s.lsp\" :refer (a b)) (say (a)) (say (b))"));
+    }
+
+    [Fact]
+    public void Referring_a_name_that_is_already_bound_differently_is_an_error()
+    {
+        Module("s.lsp", "m", "a", "(define (a) 1)");
+        var (code, _, errors) = Run("(define (a) 2) (require \"s.lsp\" :refer (a))");
+        Assert.Equal(1, code);
+        Assert.Contains("a is already defined", errors);
+    }
+
+    [Fact]
+    public void Rename_gives_a_referred_name_another_name()
+    {
+        Module("s.lsp", "m", "a", "(define (a) \"x\")");
+        Assert.Equal((0, "x", ""), Run("(require \"s.lsp\" :refer (a) :rename ((a b))) (say (b))"));
+    }
+
+    [Fact]
+    public void A_module_is_evaluated_once_however_often_it_is_required()
+    {
+        Module("s.lsp", "m", "a", "(say \"loaded\") (define (a) 1)");
+        Assert.Equal((0, "loaded1", ""),
+            Run("(require \"s.lsp\" :as one) (require \"s.lsp\" :as two) (say (two/a))"));
+    }
+
+    [Fact]
+    public void Exporting_a_name_the_module_does_not_define_is_an_error()
+    {
+        Module("s.lsp", "m", "missing");
+        var (code, _, errors) = Run("(require \"s.lsp\" :as s)");
+        Assert.Equal(1, code);
+        Assert.Contains("m exports missing, which it does not define", errors);
+    }
+
+    [Fact]
+    public void Two_files_may_not_declare_the_same_module_name()
+    {
+        Module("a.lsp", "same", "");
+        Module("b.lsp", "same", "");
+        var (code, _, errors) = Run("(require \"a.lsp\") (require \"b.lsp\")");
+        Assert.Equal(1, code);
+        Assert.Contains("module same is already declared by", errors);
+    }
+
+    [Fact]
+    public void Module_must_be_the_first_form_of_a_file()
+    {
+        _folder.Write("s.lsp", "(define a 1)\n(module m (export a))");
+        var (code, _, errors) = Run("(require \"s.lsp\")");
+        Assert.Equal(1, code);
+        Assert.Contains("module must be the first form of a file", errors);
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_module_cannot_be_given_an_alias()
+    {
+        _folder.Write("s.lsp", "(define a 1)");
+        var (code, _, errors) = Run("(require \"s.lsp\" :as s)");
+        Assert.Equal(1, code);
+        Assert.Contains("is not a module", errors);
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_module_still_defines_into_the_global_scope()
+    {
+        _folder.Write("s.lsp", "(define a 1)");
+        Assert.Equal((0, "1", ""), Run("(require \"s.lsp\") (say a)"));
+    }
+
+    [Fact]
+    public void A_module_is_loaded_with_require_not_load()
+    {
+        Module("s.lsp", "m", "");
+        var (code, _, errors) = Run("(load \"s.lsp\")");
+        Assert.Equal(1, code);
+        Assert.Contains("is a module", errors);
+    }
+
+    [Fact]
+    public void A_module_can_require_another_module()
+    {
+        Module("inner.lsp", "inner", "v", "(define (v) \"in\")");
+        Module("outer.lsp", "outer", "w", "(require \"inner.lsp\" :as i) (define (w) (i/v))");
+        Assert.Equal((0, "in", ""), Run("(require \"outer.lsp\" :as o) (say (o/w))"));
+    }
+}
