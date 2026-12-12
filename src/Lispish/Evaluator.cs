@@ -210,6 +210,9 @@ public sealed partial class Evaluator
                         case "throw": return Result(EvalThrow(list, env));
                         case "using": return Result(EvalUsing(list, env));
                         case "import": return Result(EvalImport(list, env));
+                        case "require": return Result(EvalRequire(list, env));
+                        case "module":
+                            throw new EvalException("module must be the first form of a file", list.Position);
                         case "cast":
                         case "as":
                             var typed = EvalCast(list, env);
