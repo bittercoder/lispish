@@ -197,4 +197,20 @@ public sealed class ModuleTests : IDisposable
         Module("t.lsp", "m", "Calc", "(defclass Calc (static Add ((a int) (b int)) int (+ a b)))");
         Assert.Equal((0, "5", ""), Run("(require \"t.lsp\" :as t) (say (t/Calc:Add 2 3))"));
     }
+
+    [Fact]
+    public void An_exported_macro_can_use_a_private_helper_when_expanded_elsewhere()
+    {
+        Module("m.lsp", "acme.macros", "twice",
+            "(define (helper x) (* 2 x)) (defmacro twice (x) `(helper ,x))");
+        Assert.Equal((0, "6", ""), Run("(require \"m.lsp\" :as m) (say (.ToString (m/twice 3)))"));
+    }
+
+    [Fact]
+    public void An_exported_record_works_through_alias_and_refer()
+    {
+        Module("r.lsp", "acme.shapes", "point point? point-x", "(defrecord point (x y))");
+        Assert.Equal((0, "3True", ""), Run(
+            "(require \"r.lsp\" :as r) (define p (r/point 3 4)) (say (.ToString (r/point-x p))) (say (.ToString (r/point? p)))"));
+    }
 }
