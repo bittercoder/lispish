@@ -56,6 +56,17 @@ public sealed class SiteTests : IDisposable
         Assert.Contains("href=\"../lispish-example.css\"", Read("guide/a.html"));
     }
 
+    // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
+    [Fact]
+    public void APageAtTheTop_ImportsTheScriptByARelativeAddress()
+    {
+        TwoPages();
+        Put("pages/index.md", "# Home\n\n```lisp\n1\n```\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("from './lispish-example.js'", Read("index.html"));
+    }
+
     [Fact]
     public void TheRuntime_IsCopiedBesideThePages_LessWhatIsNotServed()
     {

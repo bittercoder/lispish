@@ -104,7 +104,7 @@ public static class SiteBuilder
         var (styles, script) = page.Examples.Count == 0
             ? ("", "")
             : ($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css\">\n",
-               $"<script type=\"module\">\nimport {{ mountExamples }} from '{root}lispish-example.js';\n" +
+               $"<script type=\"module\">\nimport {{ mountExamples }} from '{(root.Length == 0 ? "./" : root)}lispish-example.js';\n" +
                "mountExamples();\n</script>\n");
 
         return $"""
