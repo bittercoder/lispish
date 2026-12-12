@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 
 namespace Lispish;
 
@@ -146,6 +147,8 @@ public sealed partial class Evaluator
                             env = bindings.IsEmpty ? new Environment(env) : scope;
                             expr = await EvalAllButLastAsync(list.Rest.Rest, env);
                             continue;
+                        case "try":
+                            return await EvalTryAsync(list, env);
                         case "define" when list.Count == 3 && list[1] is Symbol { Package: null } defined:
                             RequireBindable(defined);
                             env.Define(defined.Name,
@@ -196,6 +199,42 @@ public sealed partial class Evaluator
         }
 
         return last ?? NilValue.Instance;
+    }
+
+    private async ValueTask<SExprBase> EvalBodyAsync(List body, Environment env) =>
+        await EvalAsync(await EvalAllButLastAsync(body, env), env, tail: false);
+
+    // EvalTry, for one with an await in it. Nothing in it is in tail position, as the clauses have still to apply.
+    private async ValueTask<SExprBase> EvalTryAsync(List form, Environment env)
+    {
+        var (body, catches, final) = ReadTry(form, env);
+        // Patterns are matched without waiting.
+        foreach (var clause in catches)
+            if (MentionsAwait(clause.Pattern))
+                throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position);
+
+        try
+        {
+            return await EvalBodyAsync(body, env);
+        }
+        catch (Exception error)
+        {
+            var exception = Thrown(error);
+            foreach (var clause in catches)
+            {
+                if (!Matches(clause.Pattern, exception, env)) continue;
+                var scope = CatchScope(clause, exception, env);
+                if (clause.When is null || IsTruthy(await EvalAsync(clause.When, scope, tail: false)))
+                    return await EvalBodyAsync(clause.Body, scope);
+            }
+
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
+        }
+        finally
+        {
+            await EvalBodyAsync(final, env);
+        }
     }
 
     // The function a call makes, with apply replaced by what it describes, and its arguments.
