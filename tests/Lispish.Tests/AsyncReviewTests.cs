@@ -134,6 +134,17 @@ public partial class AsyncTests
     }
 
     [Theory]
+    [InlineData("(define (mk x) `(await ,x)) (defmacro w (x) (mk x)) (w (System.Threading.Tasks.Task:FromResult 1))")]
+    [InlineData("(define (mk x) `(await ,x)) (do (defmacro w (x) (mk x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
+    [InlineData("(do (defmacro w (x) `(await ,x)) (w (System.Threading.Tasks.Task:FromResult 1)))")]
+    [InlineData("(let (y 1) (defmacro w () `(await (System.Threading.Tasks.Task:FromResult ,y))) (w))")]
+    public async Task AMacroThatMakesAnAwait_WorksAtTheTopLevel(string source)
+    {
+        Assert.Equal("1", Run(new Evaluator(), source).ToSyntax());
+        Assert.Equal("1", (await new Evaluator().EvalAllAsync(source)).ToSyntax());
+    }
+
+    [Theory]
     [InlineData("async-lambda", "(x)")]
     [InlineData("define-async", "(f x)")]
     public void AsyncForms_AreLaidOutWithTheirParametersOnTheFirstLine(string head, string parameters)

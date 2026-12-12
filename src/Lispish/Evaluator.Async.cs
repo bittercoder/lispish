@@ -524,8 +524,10 @@ public sealed partial class Evaluator
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {
-            return MentionsAwait(code, orUsing);
         }
+
+        // Not in the catch, which runs on top of the stack that may have run out.
+        return MentionsAwait(code, orUsing);
     }
 
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
@@ -540,6 +542,8 @@ public sealed partial class Evaluator
             "await" => true,
             // What a using holds may have to be awaited to be disposed of, and a file that is loaded may await.
             "using" or "require" or "load" when orUsing => true,
+            // What a macro defined here makes can only be seen once it has been.
+            "defmacro" when orUsing => true,
             "quote" or "lambda" or "async-lambda" or "lazy-seq" or "defmacro" or "defrecord" or "defexception"
                 or "defclass" or "definterface" or "reify" or "defgeneric" or "defmethod" or "defprotocol"
                 or "extend" => false,

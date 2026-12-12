@@ -64,7 +64,10 @@ public sealed partial class Evaluator
     // Eval at the top level. Code with an await in it is run as EvalAsync runs it, and waited for here.
     private SExprBase EvalOrWait(SExprBase expr, Environment env)
     {
-        if (expr is not List list || !MightSuspend(list, env) || !MentionsAwaitExpanded(list, env, orUsing: false))
+        // Awaits remembers its answer, for code that is evaluated again and again. What a macro makes cannot be seen
+        // before it is defined, so code that defines one and may wait is run step by step.
+        if (expr is not List list || !MightSuspend(list, env) || !Awaits(list, env)
+            || !(MentionsAwaitExpanded(list, env, orUsing: false) || !_mustNotWait && list.First is not Symbol { Name: "defmacro" } && DefinesMacro(list)))
             return Eval(expr, env);
         if (_mustNotWait)
             throw new EvalException(
@@ -85,26 +88,26 @@ public sealed partial class Evaluator
     }
 
     // A quick look, so that the macros of code with nothing to wait for are not expanded just to find that out. What
-    // is waited for is written in the code, or in a macro it uses, though core.lsp's macros add no waits of their own.
-    private bool MightSuspend(SExprBase code, Environment env, HashSet<MacroValue>? seen = null)
+    // is waited for is written in the code, or made by a macro it uses, though core.lsp's macros add no waits of their
+    // own. A macro of the program's may make one with any function it calls, so it has to be expanded to know.
+    private bool MightSuspend(SExprBase code, Environment env)
     {
         if (_coreMacros is null) return false;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false; // Eval will report it
-        switch (code)
+        return code switch
         {
-            case Symbol { Package: null, Name: "await" or "using" or "require" or "load" }:
-                return true;
-            case Symbol { Package: null } name:
-                if (!(name.Home ?? env).TryLookup(name, out var bound) || bound is not MacroValue macro
-                    || _coreMacros.Contains(macro) || !(seen ??= []).Add(macro))
-                    return false;
-                return macro.Body.Any(e => MightSuspend(e, macro.Environment, seen));
-            case List { IsEmpty: false } list:
-                // What is quoted is data, except in a macro, which may be making code of it.
-                if (seen is null && list.First is Symbol { Package: null, Name: "quote" }) return false;
-                return list.Any(item => MightSuspend(item, env, seen));
-            default:
-                return false;
-        }
+            Symbol { Package: null, Name: "await" or "using" or "require" or "load" or "defmacro" } => true,
+            Symbol { Package: null } name => (name.Home ?? env).TryLookup(name, out var bound)
+                && bound is MacroValue macro && !_coreMacros.Contains(macro),
+            // What is quoted is data.
+            List { IsEmpty: false, First: Symbol { Package: null, Name: "quote" } } => false,
+            List list => list.Any(item => MightSuspend(item, env)),
+            _ => false
+        };
     }
+
+    private static bool DefinesMacro(SExprBase code) =>
+        code is List { IsEmpty: false } list
+        && list.First is not Symbol { Name: "quote" or "quasiquote" }
+        && (list.First is Symbol { Name: "defmacro" } || list.Any(DefinesMacro));
 }
