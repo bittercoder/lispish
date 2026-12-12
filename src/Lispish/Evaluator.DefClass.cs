@@ -2,13 +2,10 @@ using System.Reflection.Emit;
 
 namespace Lispish;
 
-// (defclass Name option... member...) makes a public .NET class that Name stands for in the current scope.
-//   option: (:attributes (Attribute arg... :Property value...)...)
-//   member: (property Name Type [(:attributes ...)])
-//           (static Name ((parameter Type [(:attributes ...)])...) ReturnType [(:attributes ...)] body...)
-// An attribute is named by its type, with or without "Attribute" on the end, in a namespace that is imported or System.
-// A static method runs its body as a function, and can be called by anything that can call .NET, such as a framework
-// that finds endpoints or handlers by their attributes.
+// (defclass Name option... member...) makes a public .NET class that Name stands for in the current scope. The forms
+// are described in docs/classes.md. An attribute is named by its type, with or without "Attribute" on the end, in a
+// namespace that is imported or System. Methods run their bodies as functions, and can be called by anything that can
+// call .NET, such as a framework that finds endpoints or handlers by their attributes.
 public sealed partial class Evaluator
 {
     private static readonly Dictionary<string, Type> BuiltinTypeNames = new()
@@ -26,93 +23,48 @@ public sealed partial class Evaluator
         RequireBindable(name);
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defclass");
 
-        var attributes = new System.Collections.Generic.List<CustomAttributeBuilder>();
-        var properties = new System.Collections.Generic.List<PropertySpec>();
-        var methods = new System.Collections.Generic.List<MethodSpec>();
-        var taken = new HashSet<string>();
-
-        void Claim(string member, SExprBase at)
+        var reader = new TypeReader(this, env, "defclass");
+        Define(form, "defclass", () =>
         {
-            if (!taken.Add(member)) throw new EvalException($"defclass: duplicate member: {member}", at.Position);
-            RequireIdentifier(member, at as Symbol ?? name, "defclass");
-        }
+            var (key, _) = DotNet.DefineClass(env.ModuleName, name.Name,
+                builder =>
+                {
+                    reader.Names[name.Name] = builder;
+                    return reader.ReadClass(form.Rest.Rest);
+                },
+                _ => new NamedBodies(this, reader.Functions.Select(f => Eval(f, env)).ToArray()));
+            env.DefineAlias(name.Name, key);
+        });
+        return name;
+    }
 
-        foreach (var member in form.Rest.Rest)
-        {
-            switch (member)
-            {
-                case List { Count: >= 1, First: KeywordValue { Name: "attributes" } } option:
-                    attributes.AddRange(ReadAttributes(option, env));
-                    break;
-                case List { Count: >= 3, First: Symbol { Name: "property" } } property
-                    when property[1] is Symbol { Package: null } propertyName && property[2] is Symbol typeName
-                        && property.Count <= 4:
-                    Claim(propertyName.Name, propertyName);
-                    properties.Add(new PropertySpec(propertyName.Name, ClassType(typeName, env),
-                        property.Count == 4 ? ReadAttributes(property[3], env) : []));
-                    break;
-                case List { Count: >= 5, First: Symbol { Name: "static" } } method
-                    when method[1] is Symbol { Package: null } methodName && method[2] is List parameters
-                        && method[3] is Symbol returnName:
-                    Claim(methodName.Name, methodName);
-                    methods.Add(ReadStatic(methodName, parameters, returnName, method.Rest.Rest.Rest.Rest, env));
-                    break;
-                default:
-                    throw new EvalException($"defclass: unknown member {member.ToSyntax()}", member.Position);
-            }
-        }
-
+    // Reports what goes wrong in making a type at the form that asked for it.
+    private static void Define(List form, string what, Action make)
+    {
         try
         {
-            env.DefineAlias(name.Name, DotNet.DefineClass(new ClassSpec(name.Name, env.ModuleName, attributes, properties, methods)));
+            make();
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
             throw e.At(form.Position);
         }
-
-        return name;
+        catch (Exception e) when (e is TypeLoadException or ArgumentException or InvalidOperationException
+                                      or NotSupportedException)
+        {
+            throw new EvalException($"{what}: {e.Message}", form.Position);
+        }
     }
 
-    private MethodSpec ReadStatic(Symbol name, List parameters, Symbol returnName, List rest, Environment env)
+    // The methods of a named class find their functions by number, as they are the same for every object.
+    private sealed class NamedBodies(Evaluator evaluator, SExprBase[] functions) : IMethodBodies
     {
-        var specs = new System.Collections.Generic.List<ParameterSpec>();
-        foreach (var parameter in parameters)
+        public void Load(ILGenerator il, int function, Func<MethodEntry, MethodEntry> shape)
         {
-            if (parameter is not List { Count: >= 2 and <= 3, First: Symbol { Package: null } parameterName } pair
-                || pair[1] is not Symbol typeName)
-                throw new EvalException(
-                    $"defclass: a parameter is (name Type), got {parameter.ToSyntax()}", parameter.Position);
-            RequireIdentifier(parameterName.Name, parameterName, "defclass");
-            specs.Add(new ParameterSpec(parameterName.Name, ClassType(typeName, env),
-                pair.Count == 3 ? ReadAttributes(pair[2], env) : []));
+            var id = DefinedMethods.Register(shape(new MethodEntry(evaluator, functions[function])));
+            il.Emit(OpCodes.Ldc_I4, id);
+            il.Emit(OpCodes.Call, typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.Entry))!);
         }
-
-        IReadOnlyList<CustomAttributeBuilder> attributes = [];
-        if (!rest.IsEmpty && rest.First is List { Count: >= 1, First: KeywordValue { Name: "attributes" } } option
-            && !rest.Rest.IsEmpty)
-        {
-            attributes = ReadAttributes(option, env);
-            rest = rest.Rest;
-        }
-
-        if (rest.IsEmpty) throw new EvalException($"defclass: {name.Name} has no body", name.Position);
-
-        SExprBase[] items =
-        [
-            new Symbol("lambda"), new List(specs.Select(s => (SExprBase)new Symbol(s.Name)).ToArray()), .. rest
-        ];
-        var lambda = new List(items) { Position = name.Position };
-        return new MethodSpec(name.Name, specs, ClassType(returnName, env), attributes, this, Eval(lambda, env));
-    }
-
-    private static Type ClassType(Symbol written, Environment env)
-    {
-        var expanded = ExpandAliases(written.Name, written.Home ?? env);
-        if (BuiltinTypeNames.TryGetValue(expanded, out var builtin)) return builtin;
-        return DotNet.TryFindType(expanded, out var type)
-            ? type
-            : throw new EvalException($"defclass: unknown type {written.Name}", written.Position);
     }
 
     // (:attributes (Attribute arg... :Name value...)...), or a list of attributes where it is not written first.

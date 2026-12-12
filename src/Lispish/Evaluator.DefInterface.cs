@@ -1,0 +1,36 @@
+namespace Lispish;
+
+// (definterface Name member...) makes a public .NET interface that Name stands for in the current scope. A generic one
+// is written Name<T,U>, and Name then stands for it as List does for List<>.
+public sealed partial class Evaluator
+{
+    private Symbol EvalDefinterface(List form, Environment env)
+    {
+        const string usage = "definterface expects (definterface Name member...)";
+        if (form.Count < 2 || form[1] is not Symbol { Package: null } written)
+            throw new EvalException(usage, form.Position);
+
+        var (bare, typeParameters) = TypeNames.TrySplitGeneric(written.Name, out _, out var arguments)
+            ? (written.Name[..written.Name.IndexOf('<')], arguments)
+            : (written.Name, []);
+        var name = new Symbol(bare) { Position = written.Position };
+        RequireBindable(name);
+        foreach (var part in bare.Split('.').Concat(typeParameters))
+            RequireIdentifier(part, written, "definterface");
+
+        var reader = new TypeReader(this, env, "definterface");
+        Define(form, "definterface", () =>
+        {
+            var key = DotNet.DefineInterface(env.ModuleName, bare, typeParameters,
+                (builder, parameters) =>
+                {
+                    for (var i = 0; i < parameters.Length; i++) reader.Names[typeParameters[i]] = parameters[i];
+                    reader.Names[written.Name] = parameters.Length == 0 ? builder : builder.MakeGenericType(parameters);
+                    return reader.ReadInterface(form.Rest.Rest);
+                },
+                () => new NamedBodies(this, reader.Functions.Select(f => Eval(f, env)).ToArray()));
+            env.DefineAlias(bare, key);
+        });
+        return name;
+    }
+}
