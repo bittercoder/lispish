@@ -452,7 +452,7 @@ public sealed partial class Evaluator
     {
         for (var type = task.GetType(); type is not null; type = type.BaseType)
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
-                return type.GetGenericArguments()[0].IsVisible
+                return type.GetGenericArguments()[0].FullName != "System.Threading.Tasks.VoidTaskResult"
                     ? DotNet.ToLispish(type.GetProperty(nameof(Task<int>.Result))!.GetValue(task))
                     : NilValue.Instance;
         return NilValue.Instance;

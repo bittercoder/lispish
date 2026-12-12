@@ -10,6 +10,10 @@ public partial class AsyncTests
 
         """;
 
+    [Fact]
+    public async Task ATaskWhoseResultIsOfAPrivateType_GivesItsResult() =>
+        Assert.Equal("\"hidden\"", await Eval("(define-async (f) (.ToString (await (Lispish.Tests.Hidden:Give)))) (f)"));
+
     [Theory]
     [InlineData("async-lambda", "(x)")]
     [InlineData("define-async", "(f x)")]
@@ -20,4 +24,14 @@ public partial class AsyncTests
 
         Assert.Contains($"({head} {parameters}\n", output.ToString());
     }
+}
+
+public static class Hidden
+{
+    private sealed class Secret
+    {
+        public override string ToString() => "hidden";
+    }
+
+    public static Task Give() => Task.FromResult(new Secret());
 }
