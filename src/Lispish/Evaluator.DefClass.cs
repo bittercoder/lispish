@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Reflection.Emit;
 
 namespace Lispish;
@@ -35,9 +36,29 @@ public sealed partial class Evaluator
                 },
                 _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
             scope.Type = type;
+            Replace($"{env.ModuleName}.{name.Name}", scope.Type.Assembly);
             env.DefineAlias(name.Name, key);
         });
         return name;
+    }
+
+    // The assembly of each class as last defined here, and those that a later definition has replaced.
+    private readonly Dictionary<string, Assembly> _latestClasses = new(StringComparer.Ordinal);
+    private readonly HashSet<Assembly> _replacedClasses = [];
+
+    private void Replace(string name, Assembly assembly)
+    {
+        lock (_replacedClasses)
+        {
+            if (_latestClasses.TryGetValue(name, out var old)) _replacedClasses.Add(old);
+            _latestClasses[name] = assembly;
+        }
+    }
+
+    /// <summary>The assemblies of <see cref="DefinedAssemblies"/>, without the classes redefined here since.</summary>
+    public IEnumerable<Assembly> CurrentAssemblies()
+    {
+        lock (_replacedClasses) return [.. DefinedAssemblies().Where(a => !_replacedClasses.Contains(a))];
     }
 
     // The functions of a class's methods, which is where base and raise-event can be used.

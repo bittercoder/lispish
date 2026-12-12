@@ -74,7 +74,7 @@ public static class LispishWeb
     public static async Task<RunningServer> Start(Evaluator evaluator, string urls = "http://127.0.0.1:0")
     {
         var state = States.TryGetValue(evaluator, out var found) ? found : new State();
-        var assemblies = Evaluator.DefinedAssemblies().ToArray();
+        var assemblies = evaluator.CurrentAssemblies().ToArray();
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -95,7 +95,8 @@ public static class LispishWeb
         foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
 
         var app = builder.Build();
-        app.MapWolverineEndpoints();
+        // What is asked of the container comes from the request's scope, so endpoints see what middleware did.
+        app.MapWolverineEndpoints(http => http.ServiceProviderSource = ServiceProviderSource.FromHttpContextRequestServices);
         foreach (var hook in state.AppHooks) evaluator.Call(hook, Evaluator.FromDotNet(app));
         await app.StartAsync();
         return new RunningServer(app);

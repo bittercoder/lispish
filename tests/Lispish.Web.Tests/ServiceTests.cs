@@ -98,3 +98,43 @@ public class ServiceEndpointTests
         Assert.Equal("noon", await client.GetStringAsync($"/now{id}"));
     }
 }
+
+/// <summary>What middleware and an endpoint are given in one request.</summary>
+public class RequestScopeTests
+{
+    [Fact]
+    public async Task MiddlewareAndTheEndpointShareAScopedService()
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        evaluator.EvalAll("""
+            (import Microsoft.AspNetCore.Builder)
+            (import Microsoft.Extensions.DependencyInjection)
+            (defclass Tag1 (property Id int))
+            (define made (new System.Collections.Generic.List<Tag1>))
+            (define seen (new System.Collections.Generic.List<System.Int32>))
+            (service Tag1 :scoped (lambda (provider) (let (tag (new Tag1 (+ 1 (.Count made)))) (.Add made tag) tag)))
+            (configure-app (lambda (app)
+              (.Use app (cast System.Func<Microsoft.AspNetCore.Http.HttpContext,Microsoft.AspNetCore.Http.RequestDelegate,System.Threading.Tasks.Task> (lambda (context next)
+                (.Add seen (.Id (.GetRequiredService<Tag1> (.RequestServices context))))
+                (.Invoke next context))))))
+            (defendpoints Tags1 (get "/tag" ((tag Tag1)) string
+              (System.String:Concat (.ToString (first seen)) " " (.ToString (.Id tag)))))
+            """);
+        await using var server = await LispishWeb.Start(evaluator);
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+        Assert.Equal("1 1", await client.GetStringAsync("/tag"));
+    }
+
+    [Fact]
+    public async Task RedefiningEndpointsServesTheNewOnesOnly()
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        evaluator.EvalAll("""
+            (defendpoints Dup1 (get "/dup" () string "old"))
+            (defendpoints Dup1 (get "/dup" () string "new"))
+            """);
+        await using var server = await LispishWeb.Start(evaluator);
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+        Assert.Equal("new", await client.GetStringAsync("/dup"));
+    }
+}
