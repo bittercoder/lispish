@@ -79,7 +79,7 @@ public sealed partial class Evaluator
             }
 
             var built = Build(items, At(list));
-            if (depth != 1 || ResolvePath(built, list.Position) is var resolved && ReferenceEquals(resolved, built))
+            if (depth != 1 || ResolvePath(built, list.Position, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
             return List.Cons(resolved.First, resolved.Rest, At(list));
         }

@@ -84,9 +84,11 @@ public sealed partial class Evaluator
 
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
     // file it was written in is still known.
-    private static List ResolvePath(List form, SourcePosition written) =>
+    // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
+    private static List ResolvePath(List form, SourcePosition written, Environment env) =>
         written.File is { } file
         && form is { Count: 2, First: Symbol { Package: null, Name: "load" or "require" } head }
+        && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction builtin && builtin.Name == head.Name
         && form[1] is StringValue path
             ? new List(head, new StringValue(Path.GetFullPath(path.Value, Path.GetDirectoryName(file)!))
                 { Position = form[1].Position })
@@ -110,11 +112,18 @@ public sealed partial class Evaluator
         EnterCall(at);
         try
         {
-            return EvalFile(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            throw new EvalException($"{name}: {e.Message}", at, e);
+            // Only reading the file is the load's own failure; what the file does when it runs is reported as it is.
+            string text;
+            try
+            {
+                text = File.ReadAllText(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new EvalException($"{name}: {e.Message}", at, e);
+            }
+
+            return EvalSource(path, text);
         }
         finally
         {
@@ -128,9 +137,10 @@ public sealed partial class Evaluator
 
     /// <summary>Reads a file and evaluates each expression in it in the global environment.</summary>
     /// <returns>The value of the last expression.</returns>
-    internal SExprBase EvalFile(string path)
+    internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path));
+
+    private SExprBase EvalSource(string path, string text)
     {
-        var text = File.ReadAllText(path);
         // A first line such as #!/usr/bin/env lispish is for the shell. Its newline stays, to keep the line numbers.
         if (text.StartsWith("#!", StringComparison.Ordinal))
             text = text.IndexOf('\n') is >= 0 and var end ? text[end..] : "";
@@ -145,13 +155,14 @@ public sealed partial class Evaluator
             throw new EvalException($"Parse error in {path}: {e.Message}", default, e);
         }
 
+        var file = SourcePosition.Intern(path);
         var outer = _evaluatingFile;
         _evaluatingFile = path;
         try
         {
             SExprBase result = NilValue.Instance;
             foreach (var expression in expressions)
-                result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(path) : at));
+                result = Eval(expression.MapPositions(at => at.IsKnown ? at.In(file) : at));
             return result;
         }
         finally

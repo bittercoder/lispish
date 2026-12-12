@@ -100,6 +100,23 @@ public sealed class LoadTests : IDisposable
         Assert.Equal((0, "True", ""), Run("(require \"a.lsp\")"));
     }
 
+    [Fact]
+    public void A_form_that_looks_like_a_load_is_left_alone_where_load_is_not_the_builtin()
+    {
+        _folder.Write("lib/d.lsp", "(define (data load) `(load \"x.lsp\"))");
+        Assert.Equal((0, "(load \"x.lsp\")", ""), Run("(require \"lib/d.lsp\") (say (pr-str (data 1)))"));
+    }
+
+    [Fact]
+    public void A_failure_inside_a_loaded_file_is_not_blamed_on_the_load()
+    {
+        _folder.Write("lib/a.lsp", "(System.IO.File:ReadAllText \"no-such-data.txt\")");
+        var (code, _, errors) = Run("(require \"lib/a.lsp\")");
+        Assert.Equal(1, code);
+        Assert.Contains("no-such-data.txt", errors);
+        Assert.DoesNotContain("require: Could not find", errors);
+    }
+
     [Theory]
     [InlineData("load: file not found", "(load \"none.lsp\")")]
     [InlineData("load expects (load \"path\")", "(load 1)")]

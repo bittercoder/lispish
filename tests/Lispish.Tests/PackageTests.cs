@@ -70,15 +70,18 @@ public sealed class Feed : IDisposable
     }
 
     /// <summary>Runs a script in a process of its own, as the command line does.</summary>
-    public Process Start(string source, params (string Name, string Value)[] environment)
+    public Process Start(string source, params (string Name, string Value)[] environment) => Start("", source, environment);
+
+    /// <summary>Runs a script written in a folder inside this one.</summary>
+    public Process Start(string inside, string source, params (string Name, string Value)[] environment)
     {
-        var script = _folder.Write($"{Guid.NewGuid():N}.lsp", source);
+        var script = _folder.Write(System.IO.Path.Combine(inside, $"{Guid.NewGuid():N}.lsp"), source);
         var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
         var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), script])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = Path
+            WorkingDirectory = System.IO.Path.GetDirectoryName(script)!
         };
         foreach (var (name, value) in environment) start.Environment[name] = value;
         return Process.Start(start)!;
@@ -224,6 +227,50 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         var (_, _, errors) = Feed.Finish(feed.Start(SayHello,
             ("DOTNET_HOST_PATH", host), ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "broken-cache"))));
         Assert.Contains("No SDK here", errors);
+    }
+
+    private string BrokenHost(string name, string script)
+    {
+        var host = Path.Combine(feed.Path, name);
+        File.WriteAllText(host, script);
+        File.SetUnixFileMode(host, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        return host;
+    }
+
+    [Fact]
+    public void An_sdk_that_never_finishes_is_stopped_and_reported()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "uses a shell script");
+        var host = BrokenHost("hung-dotnet", "#!/bin/sh\nsleep 60\n");
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var (_, _, errors) = Feed.Finish(feed.Start(SayHello, ("DOTNET_HOST_PATH", host),
+            ("LISPISH_PACKAGE_TIMEOUT", "2"), ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "hung-cache"))));
+        Assert.Contains("timed out", errors);
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(40), $"took {started.Elapsed}");
+    }
+
+    [Fact]
+    public void Changing_nuget_config_builds_again()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "uses a shell script");
+        var inside = "own-config";
+        Directory.CreateDirectory(Path.Combine(feed.Path, inside));
+        var config = Path.Combine(feed.Path, inside, "nuget.config");
+        string Config(string packages) => $"""
+            <configuration>
+              <config><add key="globalPackagesFolder" value="{packages}" /></config>
+              <packageSources><clear /><add key="feed" value="../feed" /></packageSources>
+            </configuration>
+            """;
+        var cache = ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "config-cache"));
+        File.WriteAllText(config, Config("packages-one"));
+        Assert.Equal((0, "hello", ""), Feed.Finish(feed.Start(inside, SayHello, cache)));
+
+        // Another source for the same package is another build, so the SDK is asked, and here it cannot answer.
+        File.WriteAllText(config, Config("packages-two"));
+        var host = BrokenHost("config-dotnet", "#!/bin/sh\necho 'asked again' >&2\nexit 1\n");
+        var (_, _, errors) = Feed.Finish(feed.Start(inside, SayHello, cache, ("DOTNET_HOST_PATH", host)));
+        Assert.Contains("asked again", errors);
     }
 
     [Theory]
