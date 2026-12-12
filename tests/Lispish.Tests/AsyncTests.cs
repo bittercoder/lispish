@@ -183,7 +183,6 @@ public partial class AsyncTests
         "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it";
 
     [Theory]
-    [InlineData("(await (A:Done))")]
     [InlineData("(define (f) (await (A:Done))) (f)")]
     [InlineData("((lambda () (await (A:Done))))")]
     [InlineData("(define-async (f) ((lambda () (await (A:Done))))) (f)")]

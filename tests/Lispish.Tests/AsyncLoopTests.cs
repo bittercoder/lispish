@@ -44,7 +44,6 @@ public partial class AsyncTests
 
     [Theory]
     [InlineData("(define (f) (doseq (x '(1)) (await (A:Done)))) (f)")]
-    [InlineData("(dotimes (i 1) (await (A:Done)))")]
     public void ALoopThatAwaits_OutsideAnAsyncFunction_IsAnError(string source)
     {
         var error = Assert.Throws<EvalException>(() => Run(new Evaluator(), Setup + source));

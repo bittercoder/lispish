@@ -40,7 +40,7 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at)
     {
         var scope = Bind(closure, [..args], at);
-        var outer = Current;
+        var outer = (Current, _evaluatingFile);
         Current = this;
         try
         {
@@ -57,7 +57,7 @@ public sealed partial class Evaluator
         }
         finally
         {
-            Current = outer;
+            (Current, _evaluatingFile) = outer;
         }
     }
 
@@ -173,7 +173,11 @@ public sealed partial class Evaluator
                             env.Define(defined.Name,
                                 Named(await EvalAsync(list[2], env, tail: false), defined.Name));
                             return defined;
+                        case "require":
+                            return await RequireAsync(list, env);
                         default:
+                            // It may only be here for what it loads, which it can do without waiting.
+                            if (!MentionsAwaitExpanded(list, env, orUsing: false)) return Eval(list, env);
                             throw new EvalException($"await is not supported inside {special.Name} yet", list.Position);
                     }
                 }
@@ -191,7 +195,9 @@ public sealed partial class Evaluator
                 }
 
                 var (target, arguments) = await Arguments(evaluated, list, env);
-                return Apply(target, arguments, list.Position);
+                return (object)target == _load
+                    ? await LoadAsync(arguments, list.Position)
+                    : Apply(target, arguments, list.Position);
             }
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
@@ -384,12 +390,23 @@ public sealed partial class Evaluator
 
     // Every wait on a task that is not Lispish's own goes through this, to take with it what the thread knows about the
     // code being evaluated. The call depth stays behind, as it is that of the thread's stack.
-    private Resumption Resuming(Task task) => new(task, this, _evaluatingFile, _expandingAt);
+    private Resumption Resuming(Task task) =>
+        new(task, new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait));
+
+    private readonly record struct ThreadState(
+        Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, object? Loader, bool MustNotWait)
+    {
+        public static ThreadState OfThread =>
+            new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+
+        public void Restore() =>
+            (Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait) =
+            (Evaluator, File, ExpandingAt, Loader, MustNotWait);
+    }
 
     // Awaits the task, and runs what comes after as if on the thread that waited, then puts back what the thread it
     // runs on had, which may be other Lispish code that completed the task.
-    private readonly struct Resumption(Task task, Evaluator evaluator, string? file, SourcePosition? expandingAt)
-        : ICriticalNotifyCompletion
+    private readonly struct Resumption(Task task, ThreadState state) : ICriticalNotifyCompletion
     {
         public Resumption GetAwaiter() => this;
         public bool IsCompleted => task.IsCompleted;
@@ -399,18 +416,18 @@ public sealed partial class Evaluator
 
         private Action Carrying(Action next)
         {
-            var (mine, itsFile, itsExpandingAt) = (evaluator, file, expandingAt);
+            var mine = state;
             return () =>
             {
-                var outer = (Current, _evaluatingFile, _expandingAt);
-                (Current, _evaluatingFile, _expandingAt) = (mine, itsFile, itsExpandingAt);
+                var outer = ThreadState.OfThread;
+                mine.Restore();
                 try
                 {
                     next();
                 }
                 finally
                 {
-                    (Current, _evaluatingFile, _expandingAt) = outer;
+                    outer.Restore();
                 }
             };
         }
@@ -487,7 +504,8 @@ public sealed partial class Evaluator
         return (list.First as Symbol)?.Name switch
         {
             "await" => true,
-            "using" when orUsing => true, // what a using holds may have to be awaited to be disposed of
+            // What a using holds may have to be awaited to be disposed of, and a file that is loaded may await.
+            "using" or "require" or "load" when orUsing => true,
             "quote" or "lambda" or "async-lambda" or "lazy-seq" or "defmacro" or "defrecord" or "defexception"
                 or "defclass" or "definterface" or "reify" or "defgeneric" or "defmethod" or "defprotocol"
                 or "extend" => false,

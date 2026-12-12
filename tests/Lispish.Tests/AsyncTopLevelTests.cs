@@ -1,0 +1,133 @@
+namespace Lispish.Tests;
+
+// await outside any function: Eval waits for what is awaited, and EvalAsync gives a task instead.
+public sealed class AsyncTopLevelTests : IDisposable
+{
+    private const string Setup = "(import Lispish.Tests.Awaitables :as A)\n(import Lispish.Tests.Threads :as T)\n";
+
+    private readonly ScriptFolder _folder = new();
+    private readonly Evaluator _evaluator = new();
+    private readonly string _gate = Guid.NewGuid().ToString();
+
+    public AsyncTopLevelTests() => _evaluator.EvalAll(Setup);
+    public void Dispose() => _folder.Dispose();
+
+    private string Run(string source) => _evaluator.EvalAll(source).ToSyntax();
+
+    private string FileNamed(string name, string source) =>
+        "\"" + _folder.Write(name, source).Replace("\\", "\\\\") + "\"";
+
+    private string Gated => $"(await (T:Gate \"{_gate}\"))";
+
+    [Theory]
+    [InlineData("(await (A:Later 1))", "1")]
+    [InlineData("(+ 1 (await (A:Later 2)))", "3")]
+    [InlineData("(define x (await (A:Later 4))) x", "4")]
+    [InlineData("(-> (A:Later 5) await (+ 1))", "6")]
+    [InlineData("(define-async (f) (await (A:Later 7))) (await (f))", "7")]
+    [InlineData("(define s (new System.Text.StringBuilder)) (dotimes (i 3) (.Append s (await (A:Later i)))) (.ToString s)", "\"012\"")]
+    [InlineData("(defmacro later (x) `(await (A:Later ,x))) (later 8)", "8")]
+    [InlineData("(let (r nil) (try (await (A:Fails)) (catch System.InvalidOperationException e :caught)))", ":caught")]
+    public void Eval_waits_at_the_top_level(string source, string expected) => Assert.Equal(expected, Run(source));
+
+    [Fact]
+    public void Eval_does_not_wait_for_a_function_that_awaits() =>
+        Assert.Throws<EvalException>(() => Run("(define (f) (await (A:Later 1))) (f)"));
+
+    [Fact]
+    public void A_macro_is_expanded_once_where_there_is_nothing_to_await() =>
+        Assert.Equal("\"x\"", Run(
+            "(define s (new System.Text.StringBuilder)) (defmacro m () (.Append s \"x\") 0) (m) (.ToString s)"));
+
+    [Theory]
+    [InlineData("load")]
+    [InlineData("require")]
+    public void A_loaded_file_can_await(string how)
+    {
+        var file = FileNamed("a.lsp", "(define x (await (A:Later 1)))");
+        Assert.Equal("1", Run($"({how} {file}) x"));
+    }
+
+    [Fact]
+    public void A_script_and_a_module_can_await()
+    {
+        _folder.Write("m.lsp",
+            "(module m (export x)) (import Lispish.Tests.Awaitables :as A) (define x (await (A:LaterValue 2)))");
+        _folder.Write("main.lsp", "(require \"m.lsp\" :as m)\n(.Append log (await (Lispish.Tests.Awaitables:Later m/x)))");
+        Assert.Equal((0, "2", ""), _folder.Run("main.lsp"));
+    }
+
+    [Fact]
+    public async Task EvalAsync_gives_a_task_rather_than_waiting()
+    {
+        var task = _evaluator.EvalAllAsync($"(define x 1) {Gated} (+ x 1)");
+        Assert.False(task.IsCompleted);
+        Threads.Open(_gate);
+        Assert.Equal("2", (await task).ToSyntax());
+    }
+
+    [Fact]
+    public async Task EvalAsync_takes_an_expression()
+    {
+        Assert.Equal("3", (await _evaluator.EvalAsync(Parser.Parse("(+ 1 2)"))).ToSyntax());
+        await Assert.ThrowsAsync<EvalException>(() => _evaluator.EvalAsync(Parser.Parse("(nothing)")));
+    }
+
+    [Theory]
+    [InlineData("(load FILE)")]
+    [InlineData("(require FILE)")]
+    [InlineData("(define y (load FILE))")]
+    [InlineData("(when true (list (load FILE)))")]
+    [InlineData("(define-async (f) (require FILE)) (await (f))")]
+    public async Task EvalAsync_does_not_wait_for_a_file_that_awaits(string source)
+    {
+        var file = FileNamed("a.lsp", $"{Gated}\n(define x 5)");
+        var task = _evaluator.EvalAllAsync(source.Replace("FILE", file));
+        Assert.False(task.IsCompleted);
+        Threads.Open(_gate);
+        await task;
+        Assert.Equal("5", Run("x"));
+    }
+
+    [Fact]
+    public async Task EvalAsync_does_not_wait_for_a_module_that_requires_another()
+    {
+        FileNamed("inner.lsp", $"(module inner (export x)) {Gated} (define x 6)");
+        var outer = FileNamed("outer.lsp", "(module outer (export y)) (require \"inner.lsp\" :as i) (define y i/x)");
+        var task = _evaluator.EvalAllAsync($"(require {outer} :as o) o/y");
+        Assert.False(task.IsCompleted);
+        Threads.Open(_gate);
+        Assert.Equal("6", (await task).ToSyntax());
+    }
+
+    [Fact]
+    public async Task A_file_being_required_is_waited_for_by_others_that_require_it()
+    {
+        var file = FileNamed("a.lsp", $"{Gated}\n(define x 7)");
+        var first = _evaluator.EvalAllAsync($"(require {file}) x");
+        var second = _evaluator.EvalAllAsync($"(require {file}) x");
+        Assert.False(second.IsCompleted);
+        Threads.Open(_gate);
+        Assert.Equal("7", (await first).ToSyntax());
+        Assert.Equal("7", (await second).ToSyntax());
+    }
+
+    [Fact]
+    public async Task A_file_that_requires_itself_after_awaiting_is_an_error()
+    {
+        var file = FileNamed("a.lsp", "(await (A:LaterDone))\n(require \"a.lsp\")");
+        var error = await Assert.ThrowsAsync<EvalException>(() => _evaluator.EvalAllAsync($"(require {file})"));
+        Assert.Contains("circular", error.Message);
+    }
+
+    [Theory]
+    [InlineData("load")]
+    [InlineData("require")]
+    public async Task A_function_called_from_EvalAsync_cannot_load_a_file_that_awaits(string how)
+    {
+        var file = FileNamed("a.lsp", $"{Gated}");
+        var error = await Assert.ThrowsAsync<EvalException>(
+            () => _evaluator.EvalAllAsync($"(define (f) ({how} {file})) (f)"));
+        Assert.Contains("cannot wait", error.Message);
+    }
+}

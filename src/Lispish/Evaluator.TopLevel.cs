@@ -1,0 +1,110 @@
+using System.Runtime.CompilerServices;
+
+namespace Lispish;
+
+// The top level can await, as if it were the body of an async function. Eval waits for the result, as it has no one to
+// give a task to. EvalAsync gives the task, for a host that has only one thread and so must never wait on it.
+public sealed partial class Evaluator
+{
+    // Whether the code running on this thread was started by EvalAsync.
+    [ThreadStatic] private static bool _mustNotWait;
+
+    private HashSet<MacroValue>? _coreMacros;
+
+    /// <summary>
+    /// Evaluates in the global environment without ever waiting for a task: where the code awaits one, including in a
+    /// file that it loads or requires, the task returned completes when the evaluation does.
+    /// </summary>
+    public Task<SExprBase> EvalAsync(SExprBase expr) =>
+        Started(mustNotWait: true, () => EvalTopAsync(expr, _replScope ?? _global));
+
+    /// <summary>EvalAll, without ever waiting for a task.</summary>
+    public Task<SExprBase> EvalAllAsync(string source) => Started(mustNotWait: true, async () =>
+    {
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source))
+            result = await EvalTopAsync(expression, _replScope ?? _global);
+        return result;
+    });
+
+    // Runs as far as the first wait, then puts back what the thread had, and gives the task for the rest.
+    private Task<SExprBase> Started(bool mustNotWait, Func<ValueTask<SExprBase>> evaluate)
+    {
+        var outer = (Current, _evaluatingFile, _loader, _mustNotWait);
+        // Unless it is from within another, it is an evaluation of its own, so requiring what that one is loading
+        // waits for it rather than being a cycle.
+        if (Current != this) _loader = null;
+        (Current, _mustNotWait) = (this, mustNotWait);
+        try
+        {
+            return Detached(evaluate().AsTask());
+        }
+        finally
+        {
+            (Current, _evaluatingFile, _loader, _mustNotWait) = outer;
+        }
+    }
+
+    // What awaits the task must not carry on from inside the evaluation that completes it, where the thread still has
+    // what that evaluation had.
+    private static Task<SExprBase> Detached(Task<SExprBase> task)
+    {
+        if (task.IsCompleted) return task;
+        var detached = new TaskCompletionSource<SExprBase>(TaskCreationOptions.RunContinuationsAsynchronously);
+        task.ContinueWith(done => detached.TrySetFromTask(done), CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return detached.Task;
+    }
+
+    private async ValueTask<SExprBase> EvalTopAsync(SExprBase expr, Environment env) =>
+        expr is List list && MightSuspend(list, env)
+            ? await EvalAsync(list, env, tail: false)
+            : Eval(expr, env);
+
+    // Eval at the top level. Code with an await in it is run as EvalAsync runs it, and waited for here.
+    private SExprBase EvalOrWait(SExprBase expr, Environment env)
+    {
+        if (expr is not List list || !MightSuspend(list, env) || !MentionsAwaitExpanded(list, env, orUsing: false))
+            return Eval(expr, env);
+        if (_mustNotWait)
+            throw new EvalException(
+                "await: cannot wait here, as this file was loaded by a function; load or require it at the top level",
+                list.Position);
+
+        // What is awaited must not have to come back to this thread, which is about to be blocked.
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            return Started(mustNotWait: false, () => EvalAsync(list, env, tail: false)).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(context);
+        }
+    }
+
+    // A quick look, so that the macros of code with nothing to wait for are not expanded just to find that out. What
+    // is waited for is written in the code, or in a macro it uses, though core.lsp's macros add no waits of their own.
+    private bool MightSuspend(SExprBase code, Environment env, HashSet<MacroValue>? seen = null)
+    {
+        if (_coreMacros is null) return false;
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false; // Eval will report it
+        switch (code)
+        {
+            case Symbol { Package: null, Name: "await" or "using" or "require" or "load" }:
+                return true;
+            case Symbol { Package: null } name:
+                if (!(name.Home ?? env).TryLookup(name, out var bound) || bound is not MacroValue macro
+                    || _coreMacros.Contains(macro) || !(seen ??= []).Add(macro))
+                    return false;
+                return macro.Body.Any(e => MightSuspend(e, macro.Environment, seen));
+            case List { IsEmpty: false } list:
+                // What is quoted is data, except in a macro, which may be making code of it.
+                if (seen is null && list.First is Symbol { Package: null, Name: "quote" }) return false;
+                return list.Any(item => MightSuspend(item, env, seen));
+            default:
+                return false;
+        }
+    }
+}

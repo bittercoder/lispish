@@ -2,18 +2,19 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // The files that require has evaluated or is evaluating, and what each thread is waiting for. The gate is not held
+    // The files that require has evaluated or is evaluating, and what each evaluation is waiting for. The gate is not held
     // while a file is evaluated, as it may wait for another thread that requires something.
     private readonly object _gate = new();
     private readonly Dictionary<string, Requirement> _required = new(StringComparer.Ordinal);
-    private readonly Dictionary<int, Requirement> _awaited = [];
+    private readonly Dictionary<object, Requirement> _awaited = [];
 
     // The file that declared each module's name, so that two files cannot be the same module. Guarded by the gate.
     private readonly Dictionary<string, string> _moduleNames = new(StringComparer.Ordinal);
 
     private sealed class Requirement
     {
-        public int Owner { get; } = System.Environment.CurrentManagedThreadId;
+        public object Owner { get; } = Loader;
+        public TaskCompletionSource Finished { get; } = new();
         public bool Done { get; set; }
         public Module? Module { get; set; }
     }
@@ -21,29 +22,37 @@ public sealed partial class Evaluator
     // The file this thread is evaluating, for a path that is passed to load by code that has no file.
     [ThreadStatic] private static string? _evaluatingFile;
 
+    // Which evaluation this thread is running, for telling a file that requires itself from one that two require. An
+    // evaluation that awaits takes it with it to whichever thread it carries on on.
+    [ThreadStatic] private static object? _loader;
+    private static object Loader => _loader ??= new object();
+
+    private BuiltinFunction _load = null!;
+
     // (load "path") evaluates a file and gives its last value. (require "path") evaluates it only if it has not been.
     private void DefineFiles()
     {
-        DefineFileFunction("load", (path, at) => Load(path, "load", at).Result);
+        _load = DefineFileFunction("load", (path, at) => Load(path, "load", at).Result);
     }
 
     // Evaluates a file once, however often it is asked for. Gives the module it is, or null if it is not one.
     private Module? RequireFile(string path, SourcePosition at)
     {
-        var thread = System.Environment.CurrentManagedThreadId;
         Requirement mine;
         lock (_gate)
         {
             while (_required.TryGetValue(path, out var other))
             {
                 if (other.Done) return other.Module;
-                if (WaitsFor(other, thread))
+                if (WaitsFor(other, Loader))
                     throw new EvalException($"require: circular reference to {path}", at);
+                if (_mustNotWait)
+                    throw new EvalException($"require: cannot wait here for {path}, which is still being loaded", at);
 
                 // Another thread is evaluating it, so what it defines is not all there yet.
-                _awaited[thread] = other;
+                _awaited[Loader] = other;
                 Monitor.Wait(_gate);
-                _awaited.Remove(thread);
+                _awaited.Remove(Loader);
             }
 
             _required[path] = mine = new Requirement();
@@ -57,26 +66,72 @@ public sealed partial class Evaluator
         }
         finally
         {
-            lock (_gate)
-            {
-                if (!mine.Done)
-                {
-                    _required.Remove(path);
-                    foreach (var name in _moduleNames.Where(n => n.Value == path).Select(n => n.Key).ToList())
-                        _moduleNames.Remove(name);
-                }
-
-                Monitor.PulseAll(_gate);
-            }
+            Release(path, mine);
         }
     }
 
-    // Whether waiting for a requirement would be waiting for the thread itself, directly or through other threads.
-    private bool WaitsFor(Requirement? requirement, int thread)
+    // RequireFile, where what is waited for is awaited.
+    private async ValueTask<Module?> RequireFileAsync(string path, SourcePosition at)
+    {
+        var loader = Loader;
+        Requirement mine;
+        while (true)
+        {
+            Requirement? other;
+            lock (_gate)
+            {
+                if (!_required.TryGetValue(path, out other))
+                {
+                    _required[path] = mine = new Requirement();
+                    break;
+                }
+
+                if (other.Done) return other.Module;
+                if (WaitsFor(other, loader))
+                    throw new EvalException($"require: circular reference to {path}", at);
+                _awaited[loader] = other;
+            }
+
+            await Resuming(other.Finished.Task);
+            lock (_gate) _awaited.Remove(loader);
+        }
+
+        try
+        {
+            mine.Module = (await LoadAsync(path, "require", at)).Module;
+            mine.Done = true;
+            return mine.Module;
+        }
+        finally
+        {
+            Release(path, mine);
+        }
+    }
+
+    // Lets those waiting for a file know that it is finished with, and forgets it if it failed.
+    private void Release(string path, Requirement mine)
+    {
+        lock (_gate)
+        {
+            if (!mine.Done)
+            {
+                _required.Remove(path);
+                foreach (var name in _moduleNames.Where(n => n.Value == path).Select(n => n.Key).ToList())
+                    _moduleNames.Remove(name);
+            }
+
+            Monitor.PulseAll(_gate);
+        }
+
+        mine.Finished.SetResult();
+    }
+
+    // Whether waiting for a requirement would be waiting for the evaluation itself, directly or through others.
+    private bool WaitsFor(Requirement? requirement, object loader)
     {
         while (requirement is { Done: false })
         {
-            if (requirement.Owner == thread) return true;
+            if (requirement.Owner == loader) return true;
             requirement = _awaited.GetValueOrDefault(requirement.Owner);
         }
 
@@ -84,10 +139,17 @@ public sealed partial class Evaluator
     }
 
     // A function of a path, which is relative to the folder of the file it is written in.
-    private void DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body) =>
-        _global.Define(name, new BuiltinFunction(name, (args, at) => args is [StringValue path]
-            ? body(Path.GetFullPath(path.Value, FolderOf(at)), at)
-            : throw new EvalException($"{name} expects ({name} \"path\")", at)));
+    private BuiltinFunction DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body)
+    {
+        var function = new BuiltinFunction(name, (args, at) => body(FileArgument(name, args, at), at));
+        _global.Define(name, function);
+        return function;
+    }
+
+    private static string FileArgument(string name, IReadOnlyList<SExprBase> args, SourcePosition at) =>
+        args is [StringValue path]
+            ? Path.GetFullPath(path.Value, FolderOf(at))
+            : throw new EvalException($"{name} expects ({name} \"path\")", at);
 
     private static string FolderOf(SourcePosition at) =>
         (at.File ?? _evaluatingFile) is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
@@ -117,28 +179,50 @@ public sealed partial class Evaluator
 
     private (SExprBase Result, Module? Module) Load(string path, string name, SourcePosition at)
     {
-        if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
-
+        var text = ReadSource(path, name, at);
         // Counted as a call, so that a file that loads itself is an error rather than a stack overflow.
         EnterCall(at);
         try
         {
-            // Only reading the file is the load's own failure; what the file does when it runs is reported as it is.
-            string text;
-            try
-            {
-                text = File.ReadAllText(path);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                throw new EvalException($"{name}: {e.Message}", at, e);
-            }
-
             return EvalSource(path, text, _global, name != "load");
         }
         finally
         {
             _depth--;
+        }
+    }
+
+    private async ValueTask<SExprBase> LoadAsync(SExprBase[] args, SourcePosition at) =>
+        (await LoadAsync(FileArgument("load", args, at), "load", at)).Result;
+
+    private ValueTask<(SExprBase Result, Module? Module)> LoadAsync(string path, string name, SourcePosition at)
+    {
+        var text = ReadSource(path, name, at);
+        // As in StartAsync, the depth is that of the thread's stack, so it only counts until the first wait.
+        EnterCall(at);
+        var outer = _evaluatingFile;
+        try
+        {
+            return EvalSourceAsync(path, text, _global, name != "load");
+        }
+        finally
+        {
+            _evaluatingFile = outer;
+            _depth--;
+        }
+    }
+
+    // Only reading the file is the load's own failure; what the file does when it runs is reported as it is.
+    private static string ReadSource(string path, string name, SourcePosition at)
+    {
+        if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new EvalException($"{name}: {e.Message}", at, e);
         }
     }
 
@@ -151,9 +235,48 @@ public sealed partial class Evaluator
     internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path), _global, true).Result;
 
     // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
-    // A file that is a module is evaluated in a scope of its own. Only require may take one, as load would put what it
-    // defines in the scope of the code that loads it, which is not what a module is for.
     private (SExprBase Result, Module? Module) EvalSource(string path, string text, Environment env, bool allowModule)
+    {
+        var (expressions, header) = ReadFile(path, text, allowModule);
+        if (header is not null) env = new Environment(_global) { ModuleName = header.Name };
+        var outer = _evaluatingFile;
+        _evaluatingFile = path;
+        try
+        {
+            SExprBase result = NilValue.Instance;
+            foreach (var expression in expressions) result = EvalIn(expression, env);
+            return (result, header is null ? null : MakeModule(header, path, env));
+        }
+        finally
+        {
+            _evaluatingFile = outer;
+        }
+    }
+
+    private async ValueTask<(SExprBase Result, Module? Module)> EvalSourceAsync(
+        string path, string text, Environment env, bool allowModule)
+    {
+        var (expressions, header) = ReadFile(path, text, allowModule);
+        if (header is not null) env = new Environment(_global) { ModuleName = header.Name };
+        var outer = _evaluatingFile;
+        _evaluatingFile = path;
+        try
+        {
+            SExprBase result = NilValue.Instance;
+            foreach (var expression in expressions) result = await EvalTopAsync(expression, env);
+            return (result, header is null ? null : MakeModule(header, path, env));
+        }
+        finally
+        {
+            _evaluatingFile = outer;
+        }
+    }
+
+    // The expressions of a file, placed in it, and its module header if it is one. A file that is a module is evaluated
+    // in a scope of its own. Only require may take one, as load would put what it defines in the scope of the code that
+    // loads it, which is not what a module is for.
+    private (IEnumerable<SExprBase> Expressions, ModuleHeader? Header) ReadFile(
+        string path, string text, bool allowModule)
     {
         // A first line such as #!/usr/bin/env lispish is for the shell. Its newline stays, to keep the line numbers.
         if (text.StartsWith("#!", StringComparison.Ordinal))
@@ -170,27 +293,14 @@ public sealed partial class Evaluator
         }
 
         var file = SourcePosition.Intern(path);
-        var outer = _evaluatingFile;
-        _evaluatingFile = path;
-        try
+        ModuleHeader? header = null;
+        if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
         {
-            ModuleHeader? header = null;
-            if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
-            {
-                if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
-                header = ReadModuleHeader(first, path);
-                env = new Environment(_global) { ModuleName = header.Name };
-                expressions = expressions.Skip(1).ToList();
-            }
+            if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
+            header = ReadModuleHeader(first, path);
+            expressions = expressions.Skip(1).ToList();
+        }
 
-            SExprBase result = NilValue.Instance;
-            foreach (var expression in expressions)
-                result = EvalIn(expression.MapPositions(at => at.IsKnown ? at.In(file) : at), env);
-            return (result, header is null ? null : MakeModule(header, path, env));
-        }
-        finally
-        {
-            _evaluatingFile = outer;
-        }
+        return (expressions.Select(x => x.MapPositions(at => at.IsKnown ? at.In(file) : at)), header);
     }
 }

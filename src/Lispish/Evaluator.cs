@@ -113,6 +113,7 @@ public sealed partial class Evaluator
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;
+        _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -129,7 +130,7 @@ public sealed partial class Evaluator
         Current = this;
         try
         {
-            return Eval(expr, env);
+            return EvalOrWait(expr, env);
         }
         finally
         {

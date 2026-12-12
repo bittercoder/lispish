@@ -51,6 +51,21 @@ public sealed partial class Evaluator
     // lets the names themselves be written.
     private SExprBase EvalRequire(List form, Environment env)
     {
+        var require = ReadRequire(form, env);
+        return Import(require, RequireFile(require.File, form.Position), form, env);
+    }
+
+    private async ValueTask<SExprBase> RequireAsync(List form, Environment env)
+    {
+        var require = ReadRequire(form, env);
+        return Import(require, await RequireFileAsync(require.File, form.Position), form, env);
+    }
+
+    private sealed record Require(string File, string Written, Symbol? Alias,
+        System.Collections.Generic.List<Symbol> Refer, Dictionary<string, Symbol> Rename, bool Reload);
+
+    private Require ReadRequire(List form, Environment env)
+    {
         const string usage = "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
         var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : Eval(form[1], env);
@@ -90,9 +105,15 @@ public sealed partial class Evaluator
         if (byName && !File.Exists(full))
             throw new EvalException($"require: no module file {path.Value} (looked in {Path.GetDirectoryName(full)})", form.Position);
         if (reload) Forget(full);
-        var module = RequireFile(full, form.Position);
+        return new Require(full, path.Value, alias, refer, rename, reload);
+    }
+
+    // Gives the names that were asked for, from the module that was required.
+    private static SExprBase Import(Require require, Module? module, List form, Environment env)
+    {
+        var (_, written, alias, refer, rename, reload) = require;
         if (alias is null && refer.Count == 0 && rename.Count == 0) return NilValue.Instance;
-        if (module is null) throw new EvalException($"require: {path.Value} is not a module", form.Position);
+        if (module is null) throw new EvalException($"require: {written} is not a module", form.Position);
 
         var unknown = rename.Keys.FirstOrDefault(n => refer.All(r => r.Name != n));
         if (unknown is not null)
