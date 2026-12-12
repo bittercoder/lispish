@@ -1,0 +1,46 @@
+:root {
+    color-scheme: light dark;
+}
+
+body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2em;
+    max-width: 64em;
+    margin: 0 auto;
+    padding: 1em;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+nav {
+    flex: 1 0 12em;
+}
+
+nav ul {
+    padding: 0;
+    list-style: none;
+}
+
+nav [aria-current] {
+    font-weight: bold;
+}
+
+main {
+    flex: 999 1 30em;
+    min-width: 0;
+}
+
+main pre {
+    overflow: auto;
+}
+
+table {
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 0.2em 0.8em;
+    border: 1px solid #8886;
+}
