@@ -159,6 +159,16 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public void An_interface_is_in_the_namespace_of_its_module_and_can_be_implemented()
+    {
+        Module("s.lsp", "acme.shapes", "IShape Square",
+            "(definterface IShape (Sides (this) int)) (defclass Square (:implements IShape (Sides (this) 4)))");
+        Assert.Equal((0, "acme.shapes 4", ""), Run(
+            "(require \"s.lsp\" :as s) (define x (cast s/IShape (new s/Square))) " +
+            "(say (.Namespace (.GetType (new s/Square)))) (say \" \") (say (.Sides x))"));
+    }
+
+    [Fact]
     public void Two_modules_may_define_a_class_of_the_same_name()
     {
         Module("a.lsp", "a", "Todo", Todo);

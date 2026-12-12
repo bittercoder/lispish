@@ -160,7 +160,14 @@ internal static partial class DotNet
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
         var members = type.GetMember(name, flags);
-        if (members.Length > 0 || !type.IsInterface) return members;
+        if (members.Length > 0) return members;
+
+        // A class doesn't report the default implementations it gets from an interface.
+        if (!type.IsInterface)
+            return type.GetInterfaces().SelectMany(i => i.GetMember(name, flags))
+                .Where(m => m is MethodInfo { IsAbstract: false }
+                    || m is PropertyInfo property && property.GetAccessors().All(a => !a.IsAbstract))
+                .ToArray();
 
         var inherited = type.GetInterfaces().SelectMany(i => i.GetMember(name, flags)).ToArray();
         return inherited.Length > 0 ? inherited : typeof(object).GetMember(name, flags);
