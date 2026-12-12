@@ -433,7 +433,7 @@ internal static partial class DotNet
         il.Emit(OpCodes.Ret);
     }
 
-    // What (base .Method this argument...) calls: public methods that call the base class's own.
+    // What (base .Method this argument...) calls: private methods that call the base class's own.
     private const string BasePrefix = "__base_";
 
     private static void DefineBaseCalls(TypeBuilder builder, Type baseType, HashSet<string>? only)
@@ -451,7 +451,7 @@ internal static partial class DotNet
             if (method.ReturnType.IsByRef) continue;
 
             var forwarder = builder.DefineMethod(BasePrefix + method.Name,
-                MethodAttributes.Public | MethodAttributes.HideBySig, method.ReturnType, parameters);
+                MethodAttributes.Private | MethodAttributes.HideBySig, method.ReturnType, parameters);
             var il = forwarder.GetILGenerator();
             for (var i = 0; i <= parameters.Length; i++) il.Emit(OpCodes.Ldarg, (short)i);
             il.Emit(OpCodes.Call, method);

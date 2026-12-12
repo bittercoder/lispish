@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 // (reify clause...) makes one object of a class without a name, whose methods see the variables around it.
-// Also (base .Method object argument...) and (raise-event object Name argument...), for use in methods.
+// Also (base .Method object argument...) and (raise-event object Name argument...), for use in the class's own methods.
 public sealed partial class Evaluator
 {
     // A class made for a form, and what each object of it needs: the functions, and how each method calls its own.
@@ -49,7 +49,7 @@ public sealed partial class Evaluator
             byForm[types] = made;
         }
 
-        var functions = made.Functions.Select(f => Eval(f, env)).ToArray();
+        var functions = EvalMethods(made.Functions, env, new ClassScope { Type = made.Type });
         object[] entries = made.Entries
             .Select(e => (object)e.Shape(new MethodEntry(this, functions[e.Function])))
             .ToArray();
@@ -84,15 +84,19 @@ public sealed partial class Evaluator
         return made!;
     }
 
+    private static Type EnclosingClass(List form, Environment env, string what) =>
+        env.Class?.Type ?? throw new EvalException($"{what} can only be used in the methods of a class", form.Position);
+
     private SExprBase EvalBase(List form, Environment env)
     {
         if (form.Count < 3 || form[1] is not Symbol { Package: null } method || !DotNet.IsMemberName(method.Name))
             throw new EvalException("base expects (base .Method object argument...)", form.Position);
 
+        var type = EnclosingClass(form, env, "base");
         var args = form.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
         try
         {
-            return DotNet.CallBase(method.Name[1..], args);
+            return DotNet.CallBase(type, method.Name[1..], args);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
@@ -105,11 +109,12 @@ public sealed partial class Evaluator
         if (form.Count < 3 || form[2] is not Symbol { Package: null } name)
             throw new EvalException("raise-event expects (raise-event object Name argument...)", form.Position);
 
+        var type = EnclosingClass(form, env, "raise-event");
         var target = Eval(form[1], env);
         var args = form.Rest.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
         try
         {
-            return DotNet.RaiseEvent(target, name.Name, args);
+            return DotNet.RaiseEvent(type, target, name.Name, args);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {

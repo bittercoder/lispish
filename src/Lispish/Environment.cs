@@ -17,6 +17,12 @@ internal sealed class Cell(Environment owner, SExprBase value)
     }
 }
 
+/// <summary>The class that methods were written in, which is only known once it has been made.</summary>
+internal sealed class ClassScope
+{
+    public Type? Type { get; set; }
+}
+
 /// <summary>
 /// A scope of name bindings, chained to the scope that encloses it. It may be used from several threads at once, as
 /// .NET may call a Lispish function from any of them.
@@ -79,6 +85,20 @@ public sealed class Environment(Environment? parent = null)
     }
 
     private readonly string? _moduleName;
+
+    /// <summary>The class whose method this scope is part of, or null if it is not part of one.</summary>
+    internal ClassScope? Class
+    {
+        get
+        {
+            for (var scope = this; scope is not null; scope = scope.Parent)
+                if (scope._class is not null) return scope._class;
+            return null;
+        }
+        init => _class = value;
+    }
+
+    private readonly ClassScope? _class;
 
     /// <summary>The .NET type that this scope itself, not one around it, gives a name to.</summary>
     internal bool TryGetOwnAlias(string name, out string type)
