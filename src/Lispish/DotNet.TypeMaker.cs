@@ -179,7 +179,7 @@ internal static partial class DotNet
         foreach (var member in spec.Methods.Concat(spec.Properties.Concat(spec.Events).SelectMany(p => p.Accessors)))
             methods[member] = DefineInterfaceMethod(builder, member, functions);
 
-        DefineMetadata(builder, spec, methods);
+        DefineMetadata(builder, spec, methods, m => m.Parameters.Select(p => p.Type!).ToArray());
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
         return assembly.Publish(assembly.Load());
     }
@@ -217,7 +217,7 @@ internal static partial class DotNet
 
     // The properties and events that accessors belong to.
     private static void DefineMetadata(TypeBuilder builder, TypeSpec spec,
-        Dictionary<MemberSpec, MethodBuilder> methods)
+        Dictionary<MemberSpec, MethodBuilder> methods, Func<MemberSpec, Type[]> parameters)
     {
         foreach (var property in spec.Properties)
         {
@@ -227,8 +227,7 @@ internal static partial class DotNet
             if (getter is null && setter is null) continue;
 
             var type = property.Type!;
-            var indexes = getter?.Parameters.Select(p => p.Type!).ToArray()
-                ?? setter!.Parameters.SkipLast(1).Select(p => p.Type!).ToArray();
+            var indexes = getter is not null ? parameters(getter) : parameters(setter!)[..^1];
             var defined = builder.DefineProperty(property.Name, PropertyAttributes.None, type, indexes);
             if (getter is not null) defined.SetGetMethod(methods[getter]);
             if (setter is not null) defined.SetSetMethod(methods[setter]);

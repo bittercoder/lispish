@@ -288,7 +288,8 @@ internal static partial class DotNet
         var typed = new TypeSpec();
         typed.Properties.AddRange(spec.Properties.Select(p => p with { Type = types.GetValueOrDefault(p) ?? p.Type }));
         typed.Events.AddRange(spec.Events.Select(p => p with { Type = types.GetValueOrDefault(p) ?? p.Type }));
-        DefineMetadata(builder, typed, methods);
+        DefineMetadata(builder, typed, methods,
+            member => planned.First(p => ReferenceEquals(p.Member, member) && !p.IsBridge).Parameters);
 
         DefineBaseCalls(builder, baseType);
         DefineConstructors(builder, spec, baseType, functions, fields);

@@ -150,7 +150,7 @@ public sealed partial class Evaluator
                         _spec.Methods.Add(ReadMethod(name.Name, name, parameters, returns,
                             method.Rest.Rest.Rest.Rest, instance: true, typed: true) with { Clause = type });
                         break;
-                    case List { Count: >= 3, First: Symbol { Package: null } head } method
+                    case List { Count: >= 2, First: Symbol { Package: null } head } method
                         when method[1] is List parameters:
                         var (bare, _) = SplitTypeParameters(head);
                         _spec.Methods.Add(ReadMethod(bare, head, parameters, null, method.Rest.Rest,
