@@ -4,7 +4,7 @@
 // Stop can only end what runs by ending the worker.
 import { createRuntime, Stopped } from './lispish-client.js';
 import { coloured, create, createEditor } from './lispish-editor.js';
-import { createHistory, historyStep, overflow, prompt } from './repl-logic.js';
+import { createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
 
 const limits = { entries: 2000, characters: 200_000 };
 
@@ -40,7 +40,7 @@ export function mountRepl(container, runtime = createRuntime()) {
 
     function update() {
         promptText.textContent = prompt(module);
-        evaluateButton.disabled = newLineButton.disabled = running || deciding;
+        evaluateButton.disabled = running || deciding;
         stopButton.disabled = !(running || deciding || stoppable);
         status.textContent = state === 'loading' ? 'Loading the runtime (about 8 MB)…'
             : state === 'failed' ? 'The runtime could not be loaded. Reload the page to try again.'
@@ -91,11 +91,15 @@ export function mountRepl(container, runtime = createRuntime()) {
         log.scrollTop = log.scrollHeight;
     }
 
-    async function evaluate(source = input.value) {
+    // What is left in the input afterwards is what was typed while finding out that the source was complete.
+    async function evaluate(source = input.value, rest = '') {
         if (running || deciding || !source.trim()) return;
+        source = source.trimEnd(); // of the new lines that typing ahead leaves behind
         history.add(source);
         echo(source);
-        editor.set('');
+        const cursor = Math.max(0, input.selectionStart - (input.value.length - rest.length));
+        editor.set(rest);
+        input.setSelectionRange(cursor, cursor);
         if (['(exit)', '(quit)'].includes(source.trim())) {
             note('There is nothing to leave here. Reset starts again.');
             return;
@@ -135,12 +139,20 @@ export function mountRepl(container, runtime = createRuntime()) {
         input.scrollIntoView({ block: 'nearest' });
     }
 
-    // Evaluates what is complete, and otherwise goes on to another line.
-    async function enter() {
-        if (running || deciding || !input.value.trim()) return;
+    // Evaluates what is complete, and otherwise goes on to another line. The key itself makes the new line, so that
+    // nothing typed while the runtime is asked is lost, and the line is taken away again if the input was complete.
+    async function enter(event) {
+        if (running || deciding) return;
         const source = input.value;
+        if (!source.trim()) {
+            event.preventDefault();
+            return;
+        }
+
+        input.setSelectionRange(input.selectionEnd, input.selectionEnd); // so that the new line replaces nothing
+        const at = input.selectionEnd;
         const mine = generation;
-        deciding = input.readOnly = true; // so that what is asked about is what is there when the answer comes
+        deciding = true;
         update();
         let incomplete = null;
         try {
@@ -148,11 +160,11 @@ export function mountRepl(container, runtime = createRuntime()) {
         } catch (error) {
             if (!(error instanceof Stopped)) show('error', `Error: ${error.message}`);
         }
-        deciding = input.readOnly = false;
+        deciding = false;
         update();
-        if (incomplete === null || generation !== mine) return;
-        if (incomplete) newLine();
-        else evaluate(source);
+        if (incomplete !== false || generation !== mine) return;
+        const rest = typedAfter(source, at, input.value);
+        if (rest !== null) evaluate(source, rest);
     }
 
     // Ends the session by ending its worker, unless that is only still loading, when there is no session yet.
@@ -197,10 +209,12 @@ export function mountRepl(container, runtime = createRuntime()) {
         const modified = event.ctrlKey || event.metaKey;
         if (event.key === 'Enter') {
             if (event.shiftKey && !modified) return; // a new line, as in any textarea
-            event.preventDefault();
-            if (modified) evaluate();
-            else enter();
-        } else if (!modified && !event.shiftKey && !event.altKey && !input.readOnly) {
+            if (!modified) enter(event);
+            else {
+                event.preventDefault();
+                evaluate();
+            }
+        } else if (!modified && !event.shiftKey && !event.altKey) {
             const direction = historyStep(event.key, input.value, input.selectionStart, input.selectionEnd);
             if (direction && recall(direction)) event.preventDefault();
         }
@@ -218,5 +232,5 @@ export function mountRepl(container, runtime = createRuntime()) {
     note('Lispish. Enter evaluates what is complete; Shift+Enter starts a new line; Up and Down recall earlier input.');
     editor.show();
     runtime.start();
-    input.focus();
+    input.focus({ preventScroll: true }); // the page's heading stays in view
 }

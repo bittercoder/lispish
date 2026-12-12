@@ -59,6 +59,12 @@
     min-width: 0;
     max-height: 15em;
     overflow: auto;
+    padding: 0; /* the entry has it, so that the prompt is level with the text */
+    box-shadow: none;
+}
+
+.lispish-entry:focus-within {
+    box-shadow: inset 0 0 0 2px var(--lispish-bracket1);
 }
 
 .lispish-repl .lispish-value { color: var(--lispish-muted); }
