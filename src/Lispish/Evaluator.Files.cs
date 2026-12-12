@@ -14,7 +14,8 @@ public sealed partial class Evaluator
     private sealed class Requirement
     {
         public object Owner { get; } = Loader;
-        public TaskCompletionSource Finished { get; } = new();
+        // What waits must not carry on inside Release, on the thread that loaded the file.
+        public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Done { get; set; }
         public Module? Module { get; set; }
     }

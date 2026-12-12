@@ -36,6 +36,25 @@ public partial class AsyncTests
         Assert.Equal(3, ((Func<int, int>)target.GetType().GetMethod("N")!.Invoke(target, null)!)(1));
     }
 
+    [Fact]
+    public async Task WhatWaitsForAFile_DoesNotCarryOnInsideTheLoadOfIt()
+    {
+        using var folder = new ScriptFolder();
+        var gate = Guid.NewGuid().ToString();
+        var file = folder.Write("a.lsp", $"(await (Lispish.Tests.Threads:Gate \"{gate}\"))").Replace("\\", "\\\\");
+        var evaluator = new Evaluator();
+        var first = evaluator.EvalAllAsync($"(require \"{file}\")");
+        var second = evaluator.EvalAllAsync(
+            $"(require \"{file}\") System.Environment:CurrentManagedThreadId");
+
+        var opener = new Thread(() => Threads.Open(gate));
+        opener.Start();
+        opener.Join();
+
+        await first;
+        Assert.NotEqual(opener.ManagedThreadId.ToString(), (await second).ToSyntax());
+    }
+
     [Theory]
     [InlineData("async-lambda", "(x)")]
     [InlineData("define-async", "(f x)")]
