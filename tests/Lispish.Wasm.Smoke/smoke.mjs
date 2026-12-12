@@ -1,0 +1,92 @@
+// Runs the published Lispish.Wasm under Node, as the page's worker will use it.
+//   dotnet publish src/Lispish.Wasm -c Release
+//   node tests/Lispish.Wasm.Smoke/smoke.mjs
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(import.meta.dirname, '../..');
+const published = process.argv[2] ?? `${root}/src/Lispish.Wasm/bin/Release/net10.0/publish/wwwroot`;
+const { dotnet } = await import(pathToFileURL(`${published}/_framework/dotnet.js`));
+const { getAssemblyExports, getConfig } = await dotnet.create();
+const lispish = (await getAssemblyExports(getConfig().mainAssemblyName)).Lispish.Wasm.Exports;
+
+async function collect(run, source) {
+    const output = [];
+    await run(source, (kind, text) => output.push([kind, text]));
+    return output;
+}
+const once = source => collect(lispish.RunAsync, source);
+const repl = source => collect(lispish.ReplRunAsync, source);
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+const tests = {
+    async 'a fresh run prints and returns values'() {
+        assert.deepEqual(await once('(System.Console:WriteLine "hi") (+ 1 2)'),
+            [['printed', 'hi\n'], ['value', 'nil'], ['value', '3']]);
+        await once('(define x 1)');
+        assert.equal((await once('x'))[0][0], 'error');
+    },
+    async 'the REPL keeps what was defined until it is reset'() {
+        await repl('(define y 41)');
+        assert.deepEqual(await repl('(+ y 1)'), [['value', '42']]);
+        await repl(`(System.IO.File:WriteAllText "shapes.lsp" "(module shapes (export)) (define secret 42)")`);
+        await repl('(require "shapes.lsp") (in-module shapes)');
+        assert.equal(lispish.ReplModuleName(), 'shapes');
+        lispish.ReplReset();
+        assert.equal(lispish.ReplModuleName(), null);
+        assert.equal((await repl('y'))[0][0], 'error');
+    },
+    async 'incomplete input is known'() {
+        assert.equal(lispish.IsIncomplete('(+ 1'), true);
+        assert.equal(lispish.IsIncomplete('(+ 1)'), false);
+    },
+    async 'defclass works'() {
+        const output = await once(`
+            (defclass Greeter
+              (property Name System.String)
+              (constructor (this (name System.String)) (set! (.Name this) name))
+              (method Greet (this) System.String (System.String:Concat "Hello " (.Name this))))
+            (.Greet (new Greeter "Ada"))`);
+        assert.deepEqual(output.at(-1), ['value', '"Hello Ada"']);
+    },
+    async 'await on a delay resumes'() {
+        const output = await once('(await (System.Threading.Tasks.Task:Delay 20)) (System.Console:WriteLine "after")');
+        assert.ok(output.some(([kind, text]) => kind === 'printed' && text === 'after\n'), JSON.stringify(output));
+    },
+    async 'output of what is not awaited still arrives'() {
+        const output = await once(`
+            (define-async (later)
+              (await (System.Threading.Tasks.Task:Delay 20))
+              (System.Console:WriteLine "later"))
+            (define task (later))`);
+        await sleep(200);
+        assert.ok(output.some(([, text]) => text === 'later\n'), JSON.stringify(output));
+    },
+    async 'recursion that is too deep says the stack is full'() {
+        const [[kind, text]] = (await once(
+            '(define (sum n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 100000)')).slice(-1);
+        assert.equal(kind, 'error');
+        assert.match(text, /The stack is full after \d+ nested calls/);
+        assert.deepEqual(await once('(+ 1 1)'), [['value', '2']]);
+    },
+    async 'common libraries are found'() {
+        const output = await once('(.ToString (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "a")))');
+        assert.deepEqual(output, [['value', '"<a />"']]);
+    },
+    async 'source is highlighted'() {
+        assert.deepEqual(JSON.parse(lispish.Highlight('(f "a") ; c'))[0], { start: 0, length: 1, class: 'bracket1' });
+    },
+};
+
+let failed = 0;
+for (const [name, test] of Object.entries(tests)) {
+    try {
+        await test();
+        console.log(`ok   ${name}`);
+    } catch (error) {
+        failed++;
+        console.log(`FAIL ${name}\n${error.message}`);
+    }
+}
+process.exit(failed ? 1 : 0);

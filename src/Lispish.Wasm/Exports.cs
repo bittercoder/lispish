@@ -1,0 +1,75 @@
+using System.Runtime.InteropServices.JavaScript;
+using System.Runtime.Versioning;
+using System.Text.Json;
+using Lispish.Playground;
+
+[assembly: SupportedOSPlatform("browser")]
+
+namespace Lispish.Wasm;
+
+/// <summary>
+/// The playground as JavaScript calls it. What there is to show is given to a function, as a kind (printed, value,
+/// error or clear) and a text, while the code runs and possibly after it has.
+/// </summary>
+public static partial class Exports
+{
+    private static Action<string, string>? _replOutput;
+    private static readonly PlaygroundSession Repl;
+
+    static Exports()
+    {
+        // There is no folder of the runtime's libraries to search here, so those likely to be wanted are named.
+        PlaygroundSession.LoadAssemblies(
+            "System.Collections",
+            "System.Collections.Concurrent",
+            "System.Collections.Immutable",
+            "System.ComponentModel.Primitives",
+            "System.Linq",
+            "System.Net.Http",
+            "System.Net.Primitives",
+            "System.Private.Uri",
+            "System.Private.Xml",
+            "System.Private.Xml.Linq",
+            "System.Runtime.Numerics",
+            "System.Text.Json",
+            "System.Text.RegularExpressions");
+
+        Repl = new PlaygroundSession(output => Send(_replOutput, output));
+    }
+
+    /// <summary>Runs an example on its own.</summary>
+    [JSExport]
+    public static Task RunAsync(
+        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Action<string, string> output) =>
+        PlaygroundSession.RunOnceAsync(source, shown => Send(output, shown));
+
+    /// <summary>
+    /// Runs input in the REPL, which keeps what earlier input defined. What is left running is heard from through the
+    /// function given last.
+    /// </summary>
+    [JSExport]
+    public static Task ReplRunAsync(
+        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Action<string, string> output)
+    {
+        _replOutput = output;
+        return Repl.RunAsync(source);
+    }
+
+    [JSExport]
+    public static void ReplReset() => Repl.Reset();
+
+    /// <summary>The module the REPL is in, or null at the top level.</summary>
+    [JSExport]
+    public static string? ReplModuleName() => Repl.ModuleName;
+
+    [JSExport]
+    public static bool IsIncomplete(string source) => PlaygroundSession.IsIncomplete(source);
+
+    /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
+    [JSExport]
+    public static string Highlight(string source) =>
+        JsonSerializer.Serialize(Highlighting.Spans(source), JsonSerializerOptions.Web);
+
+    private static void Send(Action<string, string>? output, PlaygroundOutput shown) =>
+        output?.Invoke(shown.Kind.ToString().ToLowerInvariant(), shown.Text);
+}
