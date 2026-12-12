@@ -1,5 +1,5 @@
 // Runs the Lispish runtime off the page's thread. See lispish-client.js, which is what talks to it.
-//   in:  {id, method, args}, method being one of Lispish.Wasm.Exports
+//   in:  {id, method, args}, method being one of Lispish.Wasm.Exports; or {cancel: id}, before it has started
 //   out: {type: 'ready'} or {type: 'failed', message}, once; then for each request {type: 'started', id},
 //        any number of {type: 'output', id, kind, text}, and {type: 'done', id, result} or {type: 'error', id, message}.
 //        Output can also follow 'done', from code that was not awaited.
@@ -19,13 +19,22 @@ async function load() {
 // The methods that are given a function for their output.
 const runs = new Set(['RunAsync', 'ReplRunAsync']);
 
-onmessage = async ({ data: { id, method, args } }) => {
+const cancelled = new Set();
+
+onmessage = async ({ data: { id, method, args, cancel } }) => {
+    if (cancel) {
+        cancelled.add(cancel);
+        return;
+    }
+
     let lispish;
     try {
         lispish = await loading;
     } catch {
         return; // said already
     }
+
+    if (cancelled.delete(id)) return;
 
     postMessage({ type: 'started', id });
     try {

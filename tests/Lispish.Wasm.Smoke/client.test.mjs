@@ -64,6 +64,7 @@ test('a call resolves with its result', async () => {
 test('stop kills the worker, and the next run has another', async () => {
     const lispish = runtime();
     const run = lispish.run('(loop)', () => { });
+    worker().say({ type: 'ready' });
     worker().say({ type: 'started', id: worker().sent[0].id });
     const first = worker();
     run.stop();
@@ -79,6 +80,7 @@ test('stop sends the new worker what the old one had not started, except what wa
     const looping = lispish.run('(loop)', () => { });
     const waiting = lispish.run('(waiting)', () => { });
     const stopped = lispish.run('(stopped)', () => { });
+    worker().say({ type: 'ready' });
     worker().say({ type: 'started', id: worker().sent[0].id });
     stopped.stop();
     await assert.rejects(stopped.done, Stopped);
@@ -135,4 +137,14 @@ test('output is cut off after enough messages, clear included', () => {
     const output = limitOutput(kind => shown.push(kind), { characters: 1000, messages: 2 });
     for (let i = 0; i < 100; i++) output('clear', '');
     assert.deepEqual(shown, ['clear', 'clear', 'truncated']);
+});
+
+test('stopping while the runtime loads cancels the run and lets the loading go on', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(f)', () => { });
+    const { id } = worker().sent[0];
+    run.stop();
+    await assert.rejects(run.done, Stopped);
+    assert.equal(worker().terminated, false);
+    assert.deepEqual(worker().sent.at(-1), { cancel: id });
 });

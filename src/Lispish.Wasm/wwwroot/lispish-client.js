@@ -112,7 +112,9 @@ export function createRuntime({ createWorker = newWorker } = {}) {
                 requests.delete(id);
                 listeners.delete(id);
                 asked?.reject(new Stopped());
-                if (worker) restart();
+                // While it loads there is nothing to interrupt, and replacing the worker would begin the loading again.
+                if (state === 'loading') worker.postMessage({ cancel: id });
+                else if (worker) restart();
             },
             /** Stops listening. */
             dispose() {
