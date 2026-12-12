@@ -18,6 +18,7 @@ The examples on these pages run in your browser. Press **Run**, change the code,
 ## Where to start
 
 - [Getting started](getting-started.md): running the examples, and installing Lispish on your machine.
+- [Values and literals](values.md): numbers, strings, keywords, lists, and what counts as true.
 - [REPL](repl.md): a prompt in the browser for trying things.
 
 ## If you know Clojure

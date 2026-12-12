@@ -94,4 +94,4 @@ is an error.
 
 ## Next
 
-The REPL page is [here](repl.md).
+[Values and literals](values.md) covers the things that programs are made of.
