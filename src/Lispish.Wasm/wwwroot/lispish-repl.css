@@ -1,0 +1,66 @@
+/* The REPL. The editor's colours and layers are those of lispish-example.css, which is loaded with this. */
+.lispish-repl {
+    border: 1px solid var(--lispish-border);
+    border-radius: 6px;
+    overflow: hidden;
+    color: var(--lispish-text);
+}
+
+.lispish-repl pre,
+.lispish-repl code,
+.lispish-repl textarea,
+.lispish-log,
+.lispish-prompt {
+    margin: 0;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-ligatures: none;
+    letter-spacing: normal;
+    tab-size: 4;
+}
+
+.lispish-log {
+    height: 55vh;
+    min-height: 12em;
+    overflow: auto;
+    padding: 8px 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.lispish-echo {
+    display: flex;
+}
+
+.lispish-echo code {
+    min-width: 0;
+}
+
+.lispish-prompt {
+    flex: none;
+    white-space: pre;
+    color: var(--lispish-muted);
+}
+
+.lispish-note {
+    color: var(--lispish-muted);
+    font-style: italic;
+}
+
+.lispish-entry {
+    display: flex;
+    align-items: flex-start;
+    padding: 8px 12px;
+    border-top: 1px solid var(--lispish-border);
+    background: var(--lispish-background);
+}
+
+.lispish-entry .lispish-editor {
+    flex: 1;
+    min-width: 0;
+    max-height: 15em;
+    overflow: auto;
+}
+
+.lispish-repl .lispish-value { color: var(--lispish-muted); }
+.lispish-repl .lispish-error { color: var(--lispish-error); }
+.lispish-repl .lispish-truncated { color: var(--lispish-muted); font-style: italic; }

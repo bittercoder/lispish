@@ -101,11 +101,19 @@ public static class SiteBuilder
             navigation.Append($"<li><a href=\"{root}{other.HtmlPath}\"{current}>{Encode(other.Title)}</a></li>\n");
         }
 
-        var (styles, script) = page.Examples.Count == 0
-            ? ("", "")
-            : ($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css\">\n",
-               $"<script type=\"module\">\nimport {{ mountExamples }} from '{(root.Length == 0 ? "./" : root)}lispish-example.js';\n" +
-               "mountExamples();\n</script>\n");
+        var styles = new StringBuilder();
+        var script = new StringBuilder();
+        var examples = page.Examples.Count > 0;
+        if (examples || page.HasRepl)
+            styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css\">\n");
+        if (page.HasRepl) styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-repl.css\">\n");
+        if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
+        if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
+
+        // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
+        string Mount(string function, string file) =>
+            $"<script type=\"module\">\nimport {{ {function} }} from '{(root.Length == 0 ? "./" : root)}{file}';\n" +
+            $"{function}();\n</script>\n";
 
         return $"""
             <!DOCTYPE html>

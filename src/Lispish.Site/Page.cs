@@ -17,6 +17,9 @@ public sealed record Example(int Line, string Source);
 public sealed record Page(
     string Path, string Title, string Body, IReadOnlyList<Example> Examples, IReadOnlyList<string> Links)
 {
+    /// <summary>Whether the page has a place for the REPL, written in it as a div of class lispish-repl.</summary>
+    public bool HasRepl => Body.Contains("<div class=\"lispish-repl\"");
+
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UsePipeTables()
         .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
