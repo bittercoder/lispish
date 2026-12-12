@@ -232,4 +232,18 @@ public sealed class ModuleTests : IDisposable
         Assert.Equal((0, "acme.aacme.b", ""), Run(
             "(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) (say (.ToString (first (modules)))) (say (.ToString (first (rest (modules)))))"));
     }
+
+    [Fact]
+    public void The_repl_can_work_inside_a_module_and_leave_it()
+    {
+        Module("m.lsp", "acme.m", "pub", "(define (pub) 1) (define secret 42)");
+        var output = new StringWriter();
+        var evaluator = new Evaluator();
+        evaluator.Eval(Parser.ParseAll($"(require \"{Path.Combine(_folder.Path, "m.lsp")}\" :as m)")[0]);
+        Repl.Run(new StringReader("secret\n(in-module acme.m)\nsecret\n(define extra 7)\n(in-module)\nextra\n"), output, evaluator);
+        var text = output.ToString();
+        Assert.Contains("42", text);
+        Assert.Contains("Unbound symbol: extra", text);
+        Assert.Contains("Unbound symbol: secret", text);
+    }
 }

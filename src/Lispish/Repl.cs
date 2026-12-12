@@ -46,6 +46,13 @@ public static class Repl
                 continue;
             }
 
+            if (command == "(in-module)" || command.StartsWith("(in-module ", StringComparison.Ordinal) && command.EndsWith(')'))
+            {
+                var name = command == "(in-module)" ? null : command[11..^1].Trim();
+                Report(output, () => evaluator.EnterModule(name));
+                continue;
+            }
+
             if (command == "(more)")
             {
                 Report(output, pager.ShowMore);

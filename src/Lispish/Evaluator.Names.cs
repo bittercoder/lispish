@@ -41,7 +41,7 @@ public sealed partial class Evaluator
     internal string ExpandGlobalAliases(string type) => ExpandAliases(type, _global);
 
     /// <summary>The names that can be used at the top level.</summary>
-    internal IEnumerable<string> GlobalNames() => NamesIn(_global).Select(n => n.Name);
+    internal IEnumerable<string> GlobalNames() => NamesIn(_replScope ?? _global).Select(n => n.Name);
 
     private static IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
     [

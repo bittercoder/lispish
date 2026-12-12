@@ -9,7 +9,7 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items)
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
 public sealed class Completer(Evaluator evaluator)
 {
-    private static readonly string[] ReplCommands = ["clear", "exit", "more", "quit"];
+    private static readonly string[] ReplCommands = ["clear", "exit", "in-module", "more", "quit"];
 
     public Completions Complete(string text, int cursor)
     {

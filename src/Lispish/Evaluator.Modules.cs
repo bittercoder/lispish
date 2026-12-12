@@ -140,4 +140,16 @@ public sealed partial class Evaluator
         _global.TryLookupModuleAlias(alias, out var module)
             ? module.Exports.Keys.Concat(module.Types.Keys)
             : [];
+
+    // Where the REPL's input is evaluated, if it has entered a module instead of working at the top level.
+    private Environment? _replScope;
+
+    /// <summary>Evaluates what follows inside a loaded module, as if typed in its file. Without a name, goes back out.</summary>
+    public void EnterModule(string? name)
+    {
+        if (name is null) { _replScope = null; return; }
+        Module? found;
+        lock (_gate) found = _required.Values.FirstOrDefault(r => r.Module?.Name == name)?.Module;
+        _replScope = (found ?? throw new EvalException($"in-module: no module named {name} has been loaded", default)).Scope;
+    }
 }
