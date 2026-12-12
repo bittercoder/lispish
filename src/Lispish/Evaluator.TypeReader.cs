@@ -274,7 +274,10 @@ public sealed partial class Evaluator
         {
             var names = parameters.Select(p => (SExprBase)new Symbol(p.Name));
             if (self is not null) names = names.Prepend(new Symbol(self.Name));
-            SExprBase[] items = [new Symbol("lambda"), new List(names.ToArray()), .. body];
+            // One that awaits is an async function, which only a method that returns a task can have.
+            var awaits = body.Any(e => e is List code && evaluator.MentionsAwaitExpanded(code, env, orUsing: false));
+            var lambda = new Symbol(awaits ? "async-lambda" : "lambda");
+            SExprBase[] items = [lambda, new List(names.ToArray()), .. body];
             Functions.Add(new List(items) { Position = at });
             return Functions.Count - 1;
         }

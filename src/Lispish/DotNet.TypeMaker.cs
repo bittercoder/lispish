@@ -159,7 +159,7 @@ internal static partial class DotNet
         foreach (var attribute in spec.Attributes) method.SetCustomAttribute(attribute);
         DefineParameters(method.DefineParameter, spec.Parameters);
         var il = method.GetILGenerator();
-        EmitCall(il, () => bodies.Load(il, spec.Function, e => e), isStatic: true, types,
+        EmitCall(il, () => bodies.Load(il, spec.Function, Calling(spec.Name, spec.Returns!, spec.At)), isStatic: true, types,
             new bool[types.Length], spec.Returns!);
     }
 
@@ -227,7 +227,7 @@ internal static partial class DotNet
         if (member.Function >= 0)
         {
             var il = method.GetILGenerator();
-            EmitCall(il, () => bodies.Load(il, member.Function, e => e), isStatic: false, types,
+            EmitCall(il, () => bodies.Load(il, member.Function, Calling(member.Name, returns, member.At)), isStatic: false, types,
                 new bool[types.Length], returns);
         }
 

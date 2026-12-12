@@ -164,6 +164,7 @@ public sealed partial class Evaluator
                         case "cast" or "as" when list.Count == 3:
                             return Eval(await ResolveAsync(list, list.Count - 1, env), env);
                         case "new" when list.Count >= 2:
+                        case "base" when list.Count >= 3:
                             return Eval(await ResolveArgumentsAsync(list, 2, env), env);
                         case "set!" or "add!" or "remove!" when list.Count == 3:
                             return Eval(await ResolvePlaceAsync(list, env), env);

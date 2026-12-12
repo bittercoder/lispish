@@ -112,6 +112,25 @@ internal static partial class DotNet
         return definition == typeof(Task<>) || definition == typeof(ValueTask<>) ? type.GetGenericArguments()[0] : null;
     }
 
+    // Says how a method calls its function, having checked that it can, if the function is an async one.
+    private static Func<MethodEntry, MethodEntry> Calling(string? name, Type returns, SourcePosition at,
+        Func<MethodEntry, MethodEntry>? shape = null) => entry =>
+    {
+        var shaped = shape?.Invoke(entry) ?? entry;
+        if (shaped.Function is not BuiltinFunction { Async: not null }) return shaped;
+        if (TaskValue(returns) is null)
+        {
+            var which = name is null ? "a constructor returns nothing"
+                : $"{name} returns {(returns == typeof(void) ? "void" : NameOf(returns))}";
+            throw new EvalException(
+                $"await can only be used in a method that returns a Task or ValueTask, and {which}", at);
+        }
+
+        return shaped.Written.Length == 0
+            ? shaped
+            : throw new EvalException("await cannot be used in a method with out or ref parameters", at);
+    };
+
     // What the function gives is the value of a task, for a method that returns one, unless it is already a task. One
     // whose result is of another type, as an async function's is, is turned into what is wanted when it finishes.
     private static (Type Value, Func<SExprBase, object?> Wrap) TaskResult(Type returns)
