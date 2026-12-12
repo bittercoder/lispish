@@ -1,3 +1,4 @@
 # The pages of the site, a line each, in the order of the navigation.
 index.md
+getting-started.md
 repl.md
