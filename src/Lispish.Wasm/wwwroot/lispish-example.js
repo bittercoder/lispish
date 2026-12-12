@@ -2,8 +2,8 @@
 //   <div class="lispish-example"><pre><code>(+ 1 2)</code></pre></div>
 // which reads well without scripts, and mountExamples() makes each into an editor. All share one runtime, which is
 // not loaded until an example comes near the screen or is used.
-import { segments, shiftSpans } from './highlight.js';
 import { createRuntime, Stopped } from './lispish-client.js';
+import { create, createEditor } from './lispish-editor.js';
 
 let shared;
 
@@ -14,20 +14,10 @@ export function mountExamples(root = document, runtime = sharedRuntime()) {
     for (const element of root.querySelectorAll('.lispish-example')) mountExample(element, runtime);
 }
 
-function create(tag, attributes = {}, ...children) {
-    const element = document.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
-    element.append(...children);
-    return element;
-}
-
 export function mountExample(container, runtime = sharedRuntime()) {
     const original = container.querySelector('code').textContent.replace(/\n$/, '');
-    const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
-    const input = create('textarea', {
-        class: 'lispish-input', 'aria-label': 'Lispish code', spellcheck: 'false', autocomplete: 'off',
-        autocapitalize: 'off', autocorrect: 'off', wrap: 'off', rows: '1',
-    });
+    const editor = createEditor(runtime, 'Lispish code');
+    const { input } = editor;
     const runButton = create('button', { type: 'button', class: 'lispish-run', title: 'Ctrl+Enter or Cmd+Enter' }, 'Run');
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
     const resetButton = create('button', { type: 'button', class: 'lispish-reset' }, 'Reset');
@@ -35,7 +25,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' });
 
     container.replaceChildren(
-        create('div', { class: 'lispish-editor' }, create('div', { class: 'lispish-layers' }, painted, input)),
+        editor.element,
         create('div', { class: 'lispish-toolbar' }, runButton, stopButton, resetButton, status),
         output);
     container.classList.add('lispish-mounted');
@@ -43,45 +33,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
     let state;
     let run = null; // the last run, kept so that what it left running is still heard from
     let running = false;
-    let spans = [];
-    let text = ''; // what is painted
-    let asking = false;
-    let visible = false;
-
-    function paint() {
-        const parts = segments(text, spans).map(([part, cls]) =>
-            cls ? create('span', { class: `lispish-${cls}` }, part) : part);
-        // Something after a final newline gives the empty last line its height.
-        painted.replaceChildren(...parts, '​');
-    }
-
-    function setText(next) {
-        spans = shiftSpans(spans, text, next);
-        text = next;
-        paint();
-        highlight();
-    }
-
-    // One request at a time, and another if the text has changed meanwhile.
-    async function highlight() {
-        if (asking || !visible || state === 'failed') return;
-        asking = true;
-        let asked;
-        do {
-            asked = text;
-            try {
-                const answer = await runtime.highlight(asked);
-                if (asked === text) {
-                    spans = answer;
-                    paint();
-                }
-            } catch (error) {
-                if (!(error instanceof Stopped)) break;
-                asked = null; // lost with the worker, so ask the new one
-            }
-        } while (asked !== text);
-        asking = false;
-    }
 
     function showStatus(message) {
         status.textContent = running && state === 'loading' ? 'Loading the runtime (about 8 MB)…'
@@ -133,8 +84,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
         run = null;
         if (wasRunning) last.stop();
         else last?.dispose();
-        input.value = original;
-        setText(original);
+        editor.set(original);
         output.replaceChildren();
         setRunning(false);
     }
@@ -142,7 +92,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
     runButton.addEventListener('click', start);
     stopButton.addEventListener('click', () => run?.stop());
     resetButton.addEventListener('click', reset);
-    input.addEventListener('input', () => setText(input.value));
     input.addEventListener('focus', () => runtime.start());
     input.addEventListener('keydown', event => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -156,14 +105,12 @@ export function mountExample(container, runtime = sharedRuntime()) {
         if (running) showStatus();
     });
 
-    input.value = original;
     setRunning(false);
-    setText(original);
+    editor.set(original);
 
     new IntersectionObserver((entries, observer) => {
         if (!entries.some(entry => entry.isIntersecting)) return;
         observer.disconnect();
-        visible = true;
-        highlight();
+        editor.show();
     }, { rootMargin: '200px' }).observe(container);
 }
