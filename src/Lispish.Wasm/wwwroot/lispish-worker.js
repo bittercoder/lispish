@@ -21,7 +21,9 @@ const runs = new Set(['RunAsync', 'ReplRunAsync']);
 
 const cancelled = new Set();
 
-onmessage = async ({ data: { id, method, args, cancel } }) => {
+// Not by setting onmessage: dotnet.js takes a worker that has it set, when dotnet.js is loaded, to be one of its own
+// threads, and then never finishes starting.
+addEventListener('message', async ({ data: { id, method, args, cancel } }) => {
     if (cancel) {
         cancelled.add(cancel);
         return;
@@ -45,4 +47,4 @@ onmessage = async ({ data: { id, method, args, cancel } }) => {
     } catch (error) {
         postMessage({ type: 'error', id, message: String(error?.message ?? error) });
     }
-};
+});

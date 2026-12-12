@@ -26,7 +26,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
     const input = create('textarea', {
         class: 'lispish-input', 'aria-label': 'Lispish code', spellcheck: 'false', autocomplete: 'off',
-        autocapitalize: 'off', autocorrect: 'off', wrap: 'off',
+        autocapitalize: 'off', autocorrect: 'off', wrap: 'off', rows: '1',
     });
     const runButton = create('button', { type: 'button', class: 'lispish-run', title: 'Ctrl+Enter or Cmd+Enter' }, 'Run');
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
