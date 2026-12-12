@@ -2,4 +2,5 @@
 index.md
 getting-started.md
 values.md
+functions.md
 repl.md
