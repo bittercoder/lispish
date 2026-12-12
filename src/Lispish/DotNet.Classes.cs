@@ -7,6 +7,7 @@ namespace Lispish;
 /// <summary>What <c>defclass</c> makes a class of: properties, and static methods that run Lispish functions.</summary>
 internal sealed record ClassSpec(
     string Name,
+    string? Namespace,
     IReadOnlyList<CustomAttributeBuilder> Attributes,
     IReadOnlyList<PropertySpec> Properties,
     IReadOnlyList<MethodSpec> Methods);
@@ -51,6 +52,7 @@ public static class DefinedMethods
 
 internal static partial class DotNet
 {
+    // The namespace of a class that is not defined in a module, and the start of the names of the assemblies of all.
     private const string ClassNamespace = "LispishDefined";
 
     private static readonly string ClassDirectory =
@@ -65,20 +67,22 @@ internal static partial class DotNet
     /// </summary>
     public static string DefineClass(ClassSpec spec)
     {
+        var space = spec.Namespace ?? ClassNamespace;
         string typeName;
         int number;
         lock (ClassNames)
         {
             number = ++_classes;
-            var times = ClassNames.GetValueOrDefault(spec.Name) + 1;
-            ClassNames[spec.Name] = times;
+            var full = $"{space}.{spec.Name}";
+            var times = ClassNames.GetValueOrDefault(full) + 1;
+            ClassNames[full] = times;
             typeName = times == 1 ? spec.Name : $"{spec.Name}_v{times}";
         }
 
         var assemblyName = $"{ClassNamespace}.{number}";
         var assembly = new PersistedAssemblyBuilder(new AssemblyName(assemblyName), typeof(object).Assembly);
         var module = assembly.DefineDynamicModule(assemblyName);
-        var builder = module.DefineType($"{ClassNamespace}.{typeName}", TypeAttributes.Public | TypeAttributes.Class,
+        var builder = module.DefineType($"{space}.{typeName}", TypeAttributes.Public | TypeAttributes.Class,
             typeof(object));
         foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
 
@@ -90,7 +94,7 @@ internal static partial class DotNet
         Directory.CreateDirectory(ClassDirectory);
         var path = Path.Combine(ClassDirectory, assemblyName + ".dll");
         assembly.Save(path);
-        var type = AssemblyLoadContext.Default.LoadFromAssemblyPath(path).GetType($"{ClassNamespace}.{typeName}")!;
+        var type = AssemblyLoadContext.Default.LoadFromAssemblyPath(path).GetType($"{space}.{typeName}")!;
 
         var key = $"{spec.Name}#{number}";
         Types[key] = type;

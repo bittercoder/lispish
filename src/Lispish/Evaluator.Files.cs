@@ -179,7 +179,7 @@ public sealed partial class Evaluator
             {
                 if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
                 header = ReadModuleHeader(first, path);
-                env = new Environment(_global);
+                env = new Environment(_global) { ModuleName = header.Name };
                 expressions = expressions.Skip(1).ToList();
             }
 

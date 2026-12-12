@@ -66,6 +66,27 @@ public sealed class Environment(Environment? parent = null)
         return found ?? [];
     }
 
+    /// <summary>The name of the module this scope is part of, or null if it is not part of one.</summary>
+    internal string? ModuleName
+    {
+        get
+        {
+            for (var scope = this; scope is not null; scope = scope.Parent)
+                if (scope._moduleName is not null) return scope._moduleName;
+            return null;
+        }
+        init => _moduleName = value;
+    }
+
+    private readonly string? _moduleName;
+
+    /// <summary>The .NET type that this scope itself, not one around it, gives a name to.</summary>
+    internal bool TryGetOwnAlias(string name, out string type)
+    {
+        type = null!;
+        return _aliases is not null && _aliases.TryGetValue(name, out type!);
+    }
+
     /// <summary>Makes <c>alias/name</c> the way to write the names a module exports, in this scope.</summary>
     internal void DefineModuleAlias(string alias, Module module) =>
         LazyInitializer.EnsureInitialized(ref _modules)[alias] = module;

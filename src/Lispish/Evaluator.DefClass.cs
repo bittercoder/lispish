@@ -64,7 +64,7 @@ public sealed partial class Evaluator
 
         try
         {
-            env.DefineAlias(name.Name, DotNet.DefineClass(new ClassSpec(name.Name, attributes, properties, methods)));
+            env.DefineAlias(name.Name, DotNet.DefineClass(new ClassSpec(name.Name, env.ModuleName, attributes, properties, methods)));
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {

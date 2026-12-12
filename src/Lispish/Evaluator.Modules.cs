@@ -35,10 +35,15 @@ public sealed partial class Evaluator
     private static Module MakeModule(ModuleHeader header, string path, Environment scope)
     {
         var exports = new Dictionary<string, Cell>(StringComparer.Ordinal);
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var name in header.Exports)
-            exports[name.Name] = scope.OwnCell(name.Name)
-                ?? throw new EvalException($"module {header.Name} exports {name.Name}, which it does not define", name.Position);
-        return new Module(header.Name, path, scope, exports);
+        {
+            if (scope.OwnCell(name.Name) is { } cell) exports[name.Name] = cell;
+            else if (scope.TryGetOwnAlias(name.Name, out var type)) types[name.Name] = type;
+            else throw new EvalException($"module {header.Name} exports {name.Name}, which it does not define", name.Position);
+        }
+
+        return new Module(header.Name, path, scope, exports, types);
     }
 
     // (require "path" [:as alias] [:refer (name...)] [:rename ((name other)...)]) evaluates a file the first time it
@@ -84,14 +89,16 @@ public sealed partial class Evaluator
         if (alias is not null)
         {
             foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position);
+            foreach (var (name, type) in module.Types) LinkType(env, $"{alias.Name}/{name}", type, form.Position);
             env.DefineModuleAlias(alias.Name, module);
         }
 
         foreach (var name in refer)
         {
-            if (!module.Exports.TryGetValue(name.Name, out var cell))
-                throw new EvalException($"require: {module.Name} does not export {name.Name}", name.Position);
-            LinkName(env, rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name, cell, name.Position);
+            var target = rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name;
+            if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position);
+            else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position);
+            else throw new EvalException($"require: {module.Name} does not export {name.Name}", name.Position);
         }
 
         return NilValue.Instance;
@@ -103,6 +110,13 @@ public sealed partial class Evaluator
         if (env.OwnCell(name) is { } existing && existing != cell)
             throw new EvalException($"require: {name} is already defined", at);
         env.Link(name, cell);
+    }
+
+    private static void LinkType(Environment env, string name, string type, SourcePosition at)
+    {
+        if (env.TryGetOwnAlias(name, out var existing) && existing != type)
+            throw new EvalException($"require: {name} is already defined", at);
+        env.DefineAlias(name, type);
     }
 
     // For a name written as alias/name, which is either not one a module has been given, or not one it exports.

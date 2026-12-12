@@ -147,4 +147,54 @@ public sealed class ModuleTests : IDisposable
         Module("outer.lsp", "outer", "w", "(require \"inner.lsp\" :as i) (define (w) (i/v))");
         Assert.Equal((0, "in", ""), Run("(require \"outer.lsp\" :as o) (say (o/w))"));
     }
+
+    private const string Todo = "(defclass Todo (property Id int))";
+
+    [Fact]
+    public void A_class_is_in_the_namespace_of_its_module()
+    {
+        Module("t.lsp", "acme.todos", "Todo", Todo);
+        Assert.Equal((0, "acme.todos", ""),
+            Run("(require \"t.lsp\" :as t) (say (.Namespace (.GetType (new t/Todo 1))))"));
+    }
+
+    [Fact]
+    public void Two_modules_may_define_a_class_of_the_same_name()
+    {
+        Module("a.lsp", "a", "Todo", Todo);
+        Module("b.lsp", "b", "Todo", Todo);
+        Assert.Equal((0, "a.Todo b.Todo", ""), Run(
+            "(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) " +
+            "(say (.FullName (.GetType (new a/Todo 1)))) (say \" \") (say (.FullName (.GetType (new b/Todo 1))))"));
+    }
+
+    [Fact]
+    public void A_class_of_a_file_that_is_not_a_module_keeps_the_default_namespace()
+    {
+        _folder.Write("t.lsp", Todo);
+        Assert.Equal((0, "LispishDefined", ""), Run("(require \"t.lsp\") (say (.Namespace (.GetType (new Todo 1))))"));
+    }
+
+    [Fact]
+    public void An_exported_class_can_be_referred_to_by_its_own_name()
+    {
+        Module("t.lsp", "m", "Todo", Todo);
+        Assert.Equal((0, "3", ""), Run("(require \"t.lsp\" :refer (Todo)) (say (.Id (new Todo 3)))"));
+    }
+
+    [Fact]
+    public void A_class_that_is_not_exported_is_private()
+    {
+        Module("t.lsp", "m", "", Todo);
+        var (code, _, errors) = Run("(require \"t.lsp\" :as t) (new t/Todo 1)");
+        Assert.Equal(1, code);
+        Assert.Contains("Todo", errors);
+    }
+
+    [Fact]
+    public void An_exported_class_has_static_methods_through_the_alias()
+    {
+        Module("t.lsp", "m", "Calc", "(defclass Calc (static Add ((a int) (b int)) int (+ a b)))");
+        Assert.Equal((0, "5", ""), Run("(require \"t.lsp\" :as t) (say (t/Calc:Add 2 3))"));
+    }
 }
