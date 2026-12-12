@@ -33,6 +33,12 @@ public class CompleterTests
     public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
         ["point", "point-x", "point?"], Complete("(poi", "(defrecord point (x))").Items);
 
+    [Theory]
+    [InlineData("(define-a", "define-async")]
+    [InlineData("(async-l", "async-lambda")]
+    [InlineData("(list (awa", "await")]
+    public void SuggestsTheAsyncForms(string source, string name) => Assert.Contains(name, Complete(source).Items);
+
     [Fact]
     public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area ((x big").Items);
 
