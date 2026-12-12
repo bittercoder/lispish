@@ -104,22 +104,34 @@ internal static partial class DotNet
         return wrap(value == typeof(void) ? NilValue.Instance : list[0]);
     }
 
-    // What the function gives is the value of a task, for a method that returns one, unless it is already a task.
+    // What a task or value task of this type has as its result, which is void if it has none, or null if it is neither.
+    private static Type? TaskValue(Type type)
+    {
+        if (type == typeof(Task) || type == typeof(ValueTask)) return typeof(void);
+        var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : null;
+        return definition == typeof(Task<>) || definition == typeof(ValueTask<>) ? type.GetGenericArguments()[0] : null;
+    }
+
+    // What the function gives is the value of a task, for a method that returns one, unless it is already a task. One
+    // whose result is of another type, as an async function's is, is turned into what is wanted when it finishes.
     private static (Type Value, Func<SExprBase, object?> Wrap) TaskResult(Type returns)
     {
-        var definition = returns.IsGenericType ? returns.GetGenericTypeDefinition() : null;
-        var value = returns == typeof(Task) || returns == typeof(ValueTask) ? typeof(void)
-            : definition == typeof(Task<>) || definition == typeof(ValueTask<>) ? returns.GetGenericArguments()[0]
-            : null;
+        var value = TaskValue(returns);
         if (value is null) return (returns, result => FromDelegate(result, returns));
 
+        var definition = returns.IsGenericType ? returns.GetGenericTypeDefinition() : null;
+        var evaluator = Evaluator.Current;
         return (value, result =>
         {
             if (result is DotNetObject { Value: var made } && returns.IsInstanceOfType(made)) return made;
-            if (result is DotNetObject { Value: Task task } && returns == typeof(ValueTask)) return new ValueTask(task);
-            if (result is DotNetObject { Value: var pending } && definition == typeof(ValueTask<>)
-                && typeof(Task<>).MakeGenericType(value).IsInstanceOfType(pending))
-                return Activator.CreateInstance(returns, pending);
+            var pending = Evaluator.TaskOf(result);
+            if (pending is not null && returns == typeof(ValueTask)) return new ValueTask(pending);
+            if (pending is not null && value != typeof(void) && !typeof(Task<>).MakeGenericType(value).IsInstanceOfType(pending))
+                pending = (Task)typeof(DotNet).GetMethod(nameof(ConvertResult), BindingFlags.NonPublic | BindingFlags.Static)!
+                    .MakeGenericMethod(value).Invoke(null, [pending, evaluator ?? Evaluator.Current])!;
+            if (pending is not null)
+                return definition == typeof(ValueTask<>) ? Activator.CreateInstance(returns, pending) : pending;
+
             var inner = FromDelegate(result, value);
             if (returns == typeof(Task)) return Task.CompletedTask;
             if (returns == typeof(ValueTask)) return default(ValueTask);
@@ -127,6 +139,27 @@ internal static partial class DotNet
                 ? Activator.CreateInstance(returns, inner)
                 : typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(value).Invoke(null, [inner]);
         });
+    }
+
+    private static async Task<T> ConvertResult<T>(Task task, Evaluator? evaluator)
+    {
+        await task.ConfigureAwait(false);
+        var result = Evaluator.ResultOf(task);
+        // Making a delegate of a function, say, needs to know which evaluator it is for.
+        var outer = Evaluator.Current;
+        Evaluator.Current = evaluator;
+        try
+        {
+            if (typeof(T) == typeof(bool)) return (T)(object)Evaluator.IsTruthy(result);
+            return TryConvert(result, typeof(T), out var converted)
+                ? (T)converted.Value!
+                : throw new EvalException(
+                    $"A task of {NameOf(typeof(T))} was expected, but its result was {result.ToSyntax()}", default);
+        }
+        finally
+        {
+            Evaluator.Current = outer;
+        }
     }
 
     internal static object?[] CallBaseArguments(MethodEntry entry, object?[] arguments, Type[] takes)

@@ -18,6 +18,13 @@ public sealed partial class Evaluator
 
     private sealed record Awaiting(bool Value, int Generation);
 
+    /// <summary>
+    /// What is told of an error in an async function given to a delegate that returns nothing, as there is no task for
+    /// it to be in. It is written to standard error unless this is set.
+    /// </summary>
+    public Action<Exception> UnhandledAsyncError { get; set; } =
+        error => Console.Error.WriteLine($"Unhandled error in an async function: {error.Message}");
+
     private SExprBase EvalAsyncLambda(List list, Environment env) =>
         AsyncFunction((ClosureValue)EvalLambda(list, env));
 
@@ -408,7 +415,7 @@ public sealed partial class Evaluator
         }
     }
 
-    private static Task? TaskOf(SExprBase value)
+    internal static Task? TaskOf(SExprBase value)
     {
         if (value is not DotNetObject { Value: var awaited }) return null;
         return awaited switch
@@ -423,7 +430,7 @@ public sealed partial class Evaluator
     }
 
     // A task with no result may still be a Task<T>, of a type that is private to .NET.
-    private static SExprBase ResultOf(Task task)
+    internal static SExprBase ResultOf(Task task)
     {
         for (var type = task.GetType(); type is not null; type = type.BaseType)
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))

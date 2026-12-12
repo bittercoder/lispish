@@ -22,14 +22,27 @@ internal static partial class DotNet
 
         var parameters = signature.GetParameters();
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
-        if (function is ClosureValue closure
+        var async = (function as BuiltinFunction)?.Async;
+        if ((function as ClosureValue ?? async) is { } closure
             && (closure.IsVariadic
                 ? parameters.Length < closure.Parameters.Length - 1
                 : parameters.Length != closure.Parameters.Length))
             return false;
 
+        // As in C#, an async function would rather be a delegate that gives a task with a result, then one that gives a
+        // task, then one that gives an object, and only then one that gives nothing.
+        var preference = 0;
+        if (async is not null)
+        {
+            var returns = signature.ReturnType;
+            if (TaskValue(returns) is { } value) preference = value == typeof(void) ? 1 : 0;
+            else if (returns == typeof(void)) preference = 3;
+            else if (returns.IsAssignableFrom(typeof(Task<object>))) preference = 2;
+            else return false;
+        }
+
         // A built-in may take any number of arguments, so the delegate with the fewest parameters is preferred.
-        converted = new(DelegateFor(function, target), 5 + parameters.Length);
+        converted = new(DelegateFor(function, target), 5 + parameters.Length + preference);
         return true;
     }
 
@@ -50,8 +63,16 @@ internal static partial class DotNet
         var evaluator = Evaluator.Current
             ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
 
+        var wrap = TaskResult(returns).Wrap;
         Func<object?[], object?> call = args =>
-            FromDelegate(evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray()), returns);
+        {
+            var result = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
+            if (returns == typeof(void) && function is BuiltinFunction { Async: not null })
+                Report(evaluator, Evaluator.TaskOf(result)!);
+            return TaskValue(returns) is not null && Evaluator.TaskOf(result) is not null
+                ? wrap(result)
+                : FromDelegate(result, returns);
+        };
 
         var parameters = signature.GetParameters().Select(p => Expression.Parameter(p.ParameterType)).ToArray();
         Expression body = Expression.Invoke(Expression.Constant(call),
@@ -59,6 +80,16 @@ internal static partial class DotNet
         body = returns == typeof(void) ? Expression.Block(typeof(void), body) : Expression.Convert(body, returns);
         return Expression.Lambda(type, body, parameters).Compile();
     }
+
+    // Nothing waits for an async function given to a delegate that returns nothing. C# would end the process if it
+    // failed, which is too much for a REPL or a server, so the error is reported instead, and never thrown to whoever
+    // called the delegate.
+    private static void Report(Evaluator evaluator, Task task) => task.ContinueWith(
+        failed => evaluator.UnhandledAsyncError(
+            failed.Exception?.InnerException ?? new TaskCanceledException(failed)),
+        CancellationToken.None,
+        TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
+        TaskScheduler.Default);
 
     // What a function returned, as the delegate's return type. A bool is whether the value counts as true.
     private static object? FromDelegate(SExprBase result, Type type)
