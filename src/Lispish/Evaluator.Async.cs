@@ -151,6 +151,14 @@ public sealed partial class Evaluator
                             return await EvalTryAsync(list, env);
                         case "using":
                             return await UsingAsync(UsingBindings(list), list.Rest.Rest, env);
+                        // These evaluate some of what they hold, once each and in order, so that can be done first.
+                        case "throw" when list.Count == 2:
+                        case "cast" or "as" when list.Count == 3:
+                            return Eval(await ResolveAsync(list, list.Count - 1, env), env);
+                        case "new" when list.Count >= 2:
+                            return Eval(await ResolveArgumentsAsync(list, 2, env), env);
+                        case "set!" or "add!" or "remove!" when list.Count == 3:
+                            return Eval(await ResolvePlaceAsync(list, env), env);
                         case "define" when list.Count == 3 && list[1] is Symbol { Package: null } defined:
                             RequireBindable(defined);
                             env.Define(defined.Name,
@@ -239,6 +247,61 @@ public sealed partial class Evaluator
         }
     }
 
+    // The form with one of its items evaluated, so that Eval can do the rest.
+    private async ValueTask<List> ResolveAsync(List form, int index, Environment env)
+    {
+        var items = form.ToArray();
+        items[index] = Literal(await EvalAsync(items[index], env, tail: false));
+        return Rebuild(items, form.Position);
+    }
+
+    // The same for the arguments of a .NET member, from the given item on.
+    private async ValueTask<List> ResolveArgumentsAsync(List form, int from, Environment env)
+    {
+        var items = form.ToArray();
+        for (var i = from; i < items.Length; i++) items[i] = Literal(await EvalArgumentAsync(items[i], env));
+        return Rebuild(items, form.Position);
+    }
+
+    // For (set! place value), add! and remove!, where the place may have arguments of its own, which come first.
+    private async ValueTask<List> ResolvePlaceAsync(List form, Environment env)
+    {
+        var items = form.ToArray();
+        if (items[1] is List { IsEmpty: false, First: Symbol { Package: null } head } place
+            && DotNet.IsMemberName(head.Name))
+        {
+            var resolved = await ResolveArgumentsAsync(place, 1, env);
+            // Eval can no longer see that the struct was read from a member.
+            if (form.First is Symbol { Name: "set!" }
+                && resolved.Count > 1 && resolved[1] is DotNetObject { Value: ValueType and not Enum }
+                    or TypedValue { Value: ValueType and not Enum } && IsMemberUse(place[1]))
+                throw CopyOfStruct(head.Name, form.Position);
+            items[1] = resolved;
+        }
+
+        items[2] = Literal(await EvalAsync(items[2], env, tail: false));
+        return Rebuild(items, form.Position);
+    }
+
+    // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.
+    private async ValueTask<SExprBase> EvalArgumentAsync(SExprBase argument, Environment env)
+    {
+        if (argument is not List list || !Awaits(list, env)) return EvalArgument(argument, env);
+
+        var code = ExpandWhole(argument, env);
+        return code is List { Count: 3 } cast && IsCast(cast)
+            ? EvalCast(await ResolveAsync(cast, 2, env), env)
+            : await EvalAsync(code, env, tail: false);
+    }
+
+    // Code that evaluates to the value.
+    private static SExprBase Literal(SExprBase value) => value is Symbol or List { IsEmpty: false }
+        ? new List(new Symbol("quote"), value)
+        : value;
+
+    private static List Rebuild(SExprBase[] items, SourcePosition at) =>
+        List.Cons(items[0], new List(items[1..]), at);
+
     // The function a call makes, with apply replaced by what it describes, and its arguments.
     private async ValueTask<(SExprBase Function, SExprBase[] Args)> Arguments(
         SExprBase callee, List call, Environment env)
@@ -250,8 +313,8 @@ public sealed partial class Evaluator
         var count = 0;
         var takesTypes = callee is BuiltinFunction { TakesTypes: true };
         foreach (var argument in call.Rest)
-            args[count++] = takesTypes && !(argument is List code && Awaits(code, env))
-                ? EvalArgument(argument, env)
+            args[count++] = takesTypes
+                ? await EvalArgumentAsync(argument, env)
                 : await EvalAsync(argument, env, tail: false);
 
         while ((object)callee == _apply)

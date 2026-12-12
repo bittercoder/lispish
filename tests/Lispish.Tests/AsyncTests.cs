@@ -21,6 +21,7 @@ public static class Awaitables
     public static async Task Nothing() => await Task.Yield();
     public static Task Fails() => Task.FromException(new InvalidOperationException("broken"));
     public static Task Cancelled() => Task.FromCanceled(new CancellationToken(true));
+    public static Task<object?> Ready(object? value) => Task.FromResult(value);
 }
 
 public partial class AsyncTests
@@ -170,8 +171,7 @@ public partial class AsyncTests
     [Theory]
     [InlineData("(define-async (f) (await 1)) (f)", "await expects a Task or ValueTask, got 1")]
     [InlineData("(define-async (f) (await)) (f)", "await expects (await task)")]
-    [InlineData("(define-async (f) (throw (await (A:Done)))) (f)", "await is not supported inside throw yet")]
-    [InlineData("(define-async (f) (new System.Uri (await (A:Done)))) (f)", "await is not supported inside new yet")]
+    [InlineData("(define-async (f) (names (await (A:Done)))) (f)", "await is not supported inside names yet")]
     public async Task Await_WhereItIsNotSupported_SaysSo(string source, string message)
     {
         var error = await Fails(source);
