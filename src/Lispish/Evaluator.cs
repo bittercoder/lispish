@@ -259,7 +259,12 @@ public sealed partial class Evaluator
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                    {
+                        // Out of stack inside calls, it is more likely that they are what has used it.
+                        if (expansions <= MaxExpansions && _depth > 0) throw StackFull(list.Position);
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
+                    }
+
                     expr = Expand(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
@@ -339,13 +344,17 @@ public sealed partial class Evaluator
         }
     }
 
-    // The stack check covers a host thread too small for the depth limit to be reached.
+    // The stack check covers a host thread too small for the depth limit to be reached, as a browser's is.
     private void EnterCall(SourcePosition at)
     {
-        if (_depth >= MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw StackFull(at);
         _depth++;
     }
+
+    private static EvalException StackFull(SourcePosition at) => new(
+        $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; " +
+        "a tail call can go on for ever", at);
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
