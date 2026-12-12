@@ -40,8 +40,9 @@ public sealed partial class Evaluator
     private DotNetObject StartAsync(ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at)
     {
         var scope = Bind(closure, [..args], at);
-        var outer = (Current, _evaluatingFile);
-        Current = this;
+        var outer = (Current, _evaluatingFile, _loader);
+        // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
+        (Current, _loader) = (this, Loading.CalledBy(_loader));
         try
         {
             // The depth is that of the thread's stack, so the call only counts until it first has to wait.
@@ -57,7 +58,7 @@ public sealed partial class Evaluator
         }
         finally
         {
-            (Current, _evaluatingFile) = outer;
+            (Current, _evaluatingFile, _loader) = outer;
         }
     }
 
@@ -394,7 +395,7 @@ public sealed partial class Evaluator
         new(task, new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait));
 
     private readonly record struct ThreadState(
-        Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, object? Loader, bool MustNotWait)
+        Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, Loading? Loader, bool MustNotWait)
     {
         public static ThreadState OfThread =>
             new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait);

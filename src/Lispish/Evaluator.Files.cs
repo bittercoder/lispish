@@ -6,18 +6,34 @@ public sealed partial class Evaluator
     // while a file is evaluated, as it may wait for another thread that requires something.
     private readonly object _gate = new();
     private readonly Dictionary<string, Requirement> _required = new(StringComparer.Ordinal);
-    private readonly Dictionary<object, Requirement> _awaited = [];
+    private readonly Dictionary<Loading, Requirement> _awaited = [];
 
     // The file that declared each module's name, so that two files cannot be the same module. Guarded by the gate.
     private readonly Dictionary<string, string> _moduleNames = new(StringComparer.Ordinal);
 
     private sealed class Requirement
     {
-        public object Owner { get; } = Loader;
+        public Loading Owner { get; }
         // What waits must not carry on inside Release, on the thread that loaded the file.
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Done { get; set; }
         public Module? Module { get; set; }
+
+        public Requirement()
+        {
+            Owner = Loader;
+            Owner.Owns = true;
+        }
+    }
+
+    // An evaluation that can load files. That of an async call has the one that called it as its caller, where that
+    // one has loaded anything, as a file cannot wait for what was called while it was being loaded.
+    private sealed class Loading(Loading? caller)
+    {
+        public Loading? Caller => caller;
+        public bool Owns { get; set; }
+
+        public static Loading CalledBy(Loading? caller) => new(caller is { Owns: true } ? caller : caller?.Caller);
     }
 
     // The file this thread is evaluating, for a path that is passed to load by code that has no file.
@@ -25,8 +41,8 @@ public sealed partial class Evaluator
 
     // Which evaluation this thread is running, for telling a file that requires itself from one that two require. An
     // evaluation that awaits takes it with it to whichever thread it carries on on.
-    [ThreadStatic] private static object? _loader;
-    private static object Loader => _loader ??= new object();
+    [ThreadStatic] private static Loading? _loader;
+    private static Loading Loader => _loader ??= new Loading(null);
 
     private BuiltinFunction _load = null!;
 
@@ -128,11 +144,12 @@ public sealed partial class Evaluator
     }
 
     // Whether waiting for a requirement would be waiting for the evaluation itself, directly or through others.
-    private bool WaitsFor(Requirement? requirement, object loader)
+    private bool WaitsFor(Requirement? requirement, Loading loader)
     {
         while (requirement is { Done: false })
         {
-            if (requirement.Owner == loader) return true;
+            for (var mine = loader; mine is not null; mine = mine.Caller)
+                if (requirement.Owner == mine) return true;
             requirement = _awaited.GetValueOrDefault(requirement.Owner);
         }
 

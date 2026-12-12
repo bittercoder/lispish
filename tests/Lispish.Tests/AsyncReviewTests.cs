@@ -37,6 +37,38 @@ public partial class AsyncTests
     }
 
     [Fact]
+    public async Task TwoAsyncCallsThatRequireAFile_AreNotACircle()
+    {
+        using var folder = new ScriptFolder();
+        var file = folder.Write("a.lsp", "(await (Lispish.Tests.Threads:Gate GATE))");
+        var gate = Guid.NewGuid().ToString();
+        folder.Write("a.lsp", $"(await (Lispish.Tests.Threads:Gate \"{gate}\"))");
+        var require = $"(require \"{file.Replace("\\", "\\\\")}\")";
+
+        var evaluator = new Evaluator();
+        var first = TaskFrom(evaluator, $"(define-async (f) {require} 1) (f)");
+        var second = TaskFrom(evaluator, $"(define-async (g) {require} 2) (g)");
+        Threads.Open(gate);
+
+        Assert.Equal(1L, Convert.ToInt64(await first));
+        Assert.Equal(2L, Convert.ToInt64(await second));
+    }
+
+    [Theory]
+    [InlineData("(define-async (h) (require \"a.lsp\")) (await (h))")]
+    [InlineData("(define-async (h) (require \"a.lsp\")) (define-async (i) (await (h))) (await (i))")]
+    [InlineData("(define-async (h) (await (Lispish.Tests.Awaitables:Nothing)) (require \"a.lsp\")) (await (h))")]
+    public async Task AFileThatRequiresItselfThroughAnAsyncFunction_IsACircle(string source)
+    {
+        using var folder = new ScriptFolder();
+        var file = folder.Write("a.lsp", source).Replace("\\", "\\\\");
+
+        var error = await Assert.ThrowsAsync<EvalException>(() =>
+            new Evaluator().EvalAllAsync($"(require \"{file}\")").WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Contains("circular reference", error.Detail);
+    }
+
+    [Fact]
     public async Task WhatWaitsForAFile_DoesNotCarryOnInsideTheLoadOfIt()
     {
         using var folder = new ScriptFolder();
