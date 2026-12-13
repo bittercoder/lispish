@@ -22,6 +22,15 @@ internal static partial class DotNet
 {
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
+    // The C# names for types, which can be written wherever a type is named.
+    private static readonly Dictionary<string, Type> Keywords = new()
+    {
+        ["string"] = typeof(string), ["int"] = typeof(int), ["long"] = typeof(long), ["bool"] = typeof(bool),
+        ["double"] = typeof(double), ["float"] = typeof(float), ["decimal"] = typeof(decimal),
+        ["byte"] = typeof(byte), ["char"] = typeof(char), ["short"] = typeof(short), ["object"] = typeof(object),
+        ["void"] = typeof(void), ["guid"] = typeof(Guid), ["datetime"] = typeof(DateTime)
+    };
+
     /// <summary>
     /// Finds a public type by its full name in the loaded assemblies. Any such type may be used; this is the one
     /// place to restrict that.
@@ -29,6 +38,7 @@ internal static partial class DotNet
     public static bool TryFindType(string name, out Type type)
     {
         if (Types.TryGetValue(name, out type!)) return true;
+        if (Keywords.TryGetValue(name, out type!)) return true;
 
         if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
             return TryMakeGeneric(definition, arguments, out type);

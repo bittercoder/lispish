@@ -445,7 +445,6 @@ public sealed partial class Evaluator
         private Type? Resolve(string name)
         {
             if (Names.TryGetValue(name, out var local)) return local;
-            if (BuiltinTypeNames.TryGetValue(name, out var builtin)) return builtin;
             if (DotNet.TryFindType(name, out var type)) return type;
             if (!TypeNames.TrySplitGeneric(name, out var definition, out var arguments)
                 || !DotNet.TryFindType(definition, out var open)) return null;
