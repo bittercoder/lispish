@@ -92,6 +92,7 @@ test('what was shown is replaced only when the new run has something to show', a
 
 test('stop is offered only for a run that goes on for two seconds', async () => {
     runner.run();
+    worker().say({ type: 'ready' });
     mock.timers.tick(1999);
     assert.equal(view.stop, false);
     mock.timers.tick(1);
@@ -147,13 +148,38 @@ test('stop can end what an earlier run left going, when it holds up the next', a
     assert.equal(view.status, 'Stopped');
 });
 
-test('reset forgets an edit that has not yet run', async () => {
+test('an example runs when it first appears, unless something has been done with it already', async () => {
+    runner.appeared();
+    runner.appeared();
+    assert.equal(worker().sent.length, 1);
+    assert.deepEqual(asked('RunAsync').args, ['(f)']);
+});
+
+test('appearing does not run over an edit that is waiting to run', async () => {
+    source = '(g';
+    runner.edited();
+    runner.appeared();
+    assert.equal(FakeWorker.all.length, 0);
+});
+
+test('reset runs the original again, and forgets an edit that has not yet run', async () => {
     source = '(g)';
     runner.edited();
+    source = '(f)'; // the page puts the original back
     runner.reset();
     mock.timers.tick(1000);
     await settle();
-    assert.equal(FakeWorker.all.length, 0);
+    assert.deepEqual(worker().sent.map(m => m.args[0]), ['(f)']);
+});
+
+test('the time the runtime takes to load does not count towards offering stop', () => {
+    runner.appeared();
+    mock.timers.tick(10_000);
+    assert.equal(view.stop, false);
+    assert.match(view.status, /Loading/);
+    worker().say({ type: 'ready' });
+    mock.timers.tick(2000);
+    assert.equal(view.stop, true);
 });
 
 test('a runtime that cannot be loaded is said, with what to do, and Run tries again', async () => {

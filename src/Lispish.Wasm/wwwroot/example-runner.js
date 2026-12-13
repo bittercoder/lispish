@@ -1,4 +1,4 @@
-// When an example runs: when asked to, and when its code has been edited and the typing pauses. The page is reached
+// When an example runs: when it appears or is reset, when asked to by the keyboard, and when its code has been edited and the typing pauses. The page is reached
 // only through the view, so that this can be tested without one:
 //   source()           the code as it is now
 //   status(text)       what to say beside the buttons
@@ -15,6 +15,7 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
     let busy = false;
     let waiting = null; // the pause after an edit
     let message = '';
+    let touched = false; // whether anything has been run or edited
 
     let isSlow = false;
     const offerStop = createSlowness(shown => {
@@ -32,7 +33,7 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
     function setBusy(next, said = '') {
         busy = next;
         message = said;
-        offerStop(busy);
+        offerStop(busy && state !== 'loading');
         say();
     }
 
@@ -71,7 +72,7 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
             else {
                 clearStale();
                 view.show('error', `Error: ${error.message}`);
-                if (state === 'failed') view.show('error', 'Check your connection and run again, or reload the page.');
+                if (state === 'failed') view.show('error', 'Check your connection and reload the page.');
                 setBusy(false);
             }
         }
@@ -99,38 +100,44 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
 
     runtime.subscribe(next => {
         state = next;
-        if (busy) say();
+        if (!busy) return;
+        offerStop(state !== 'loading');
+        say();
     });
 
+    function runNow() {
+        touched = true;
+        clearTimeout(waiting);
+        const source = view.source();
+        if (busy) {
+            if (source === ran) return;
+            halt();
+        }
+        start(source);
+    }
+
     return {
+        appeared() {
+            if (!touched) runNow();
+        },
         edited() {
+            touched = true;
             clearTimeout(waiting);
             waiting = setTimeout(runEdited, pause);
         },
-        run() {
-            clearTimeout(waiting);
-            const source = view.source();
-            if (busy) {
-                if (source === ran) return;
-                halt();
-            }
-            start(source);
-        },
+        run: runNow,
         stop() {
             clearTimeout(waiting);
             halt();
             setBusy(false, 'Stopped');
         },
+        /** For when the page has put the original code back. */
         reset() {
-            clearTimeout(waiting);
             if (busy) halt();
-            else {
-                generation++;
-                run?.dispose();
-            }
-            ran = null;
             view.clear();
             setBusy(false);
+            ran = null;
+            runNow();
         },
     };
 }

@@ -1,8 +1,8 @@
 # Browser limitations
 
 The examples and the [REPL](repl.md) run the real interpreter, compiled to WebAssembly, in your browser. Most things
-behave as they do on your own machine. This page lists what does not. Examples that only make sense to read have no
-**Run** button.
+behave as they do on your own machine. This page lists what does not. Examples that only make sense to read are not
+editors, and do not run.
 
 ## No packages or web servers
 

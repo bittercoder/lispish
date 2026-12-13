@@ -1,4 +1,4 @@
-// A runnable example: an editor, Run and Reset, and what the run shows. It runs again as it is edited, and Stop
+// A runnable example: an editor, Reset, and what a run shows. It runs when it comes near the screen and again as it is edited, and Stop
 // appears when a run takes a while. The page has only
 //   <div class="lispish-example"><pre><code>(+ 1 2)</code></pre></div>
 // which reads well without scripts, and mountExamples() makes each into an editor. All share one runtime, which is
@@ -20,7 +20,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const original = container.querySelector('code').textContent.replace(/\n$/, '');
     const editor = createEditor(runtime, 'Lispish code');
     const { input } = editor;
-    const runButton = create('button', { type: 'button', class: 'lispish-run', title: 'Ctrl+Enter or Cmd+Enter' }, 'Run');
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
     stopButton.hidden = true;
     const resetButton = create('button', { type: 'button', class: 'lispish-reset' }, 'Reset');
@@ -29,7 +28,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
 
     container.replaceChildren(
         editor.element,
-        create('div', { class: 'lispish-toolbar' }, runButton, stopButton, resetButton, status),
+        create('div', { class: 'lispish-toolbar' }, stopButton, resetButton, status),
         output);
     container.classList.add('lispish-mounted');
 
@@ -56,7 +55,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
         show,
     });
 
-    runButton.addEventListener('click', () => runner.run());
     stopButton.addEventListener('click', () => {
         runner.stop();
         input.focus(); // the button is about to be gone
@@ -80,5 +78,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
         if (!entries.some(entry => entry.isIntersecting)) return;
         observer.disconnect();
         editor.show();
+        runner.appeared();
     }, { rootMargin: '200px' }).observe(container);
 }
