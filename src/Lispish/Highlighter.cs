@@ -3,7 +3,7 @@ using System.Text;
 namespace Lispish;
 
 /// <summary>How a character of source is shown.</summary>
-public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3 }
+public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3, Name }
 
 /// <summary>
 /// Colours source text for a terminal. It does not use the parser, as it has to cope with text that is still being
@@ -17,7 +17,11 @@ public static class Highlighter
     /// The style of each character. A bracket and the one that closes it share a colour, which depends on how deeply
     /// they are nested. The name at the front of a list, usually of a function, stands out from its arguments.
     /// </summary>
-    public static Style[] Classify(string text)
+    /// <param name="text">The source.</param>
+    /// <param name="names">
+    /// Whether to tell apart the names that are not at the front of a list, such as variables, which are otherwise plain.
+    /// </param>
+    public static Style[] Classify(string text, bool names = false)
     {
         var styles = new Style[text.Length];
         var depth = 0;
@@ -76,6 +80,7 @@ public static class Highlighter
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
                 else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
+                else if (names && IsName(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Name, start, i - start);
                 namesNext = macroNameNext || atHead && text.AsSpan(start, i - start) is "let" or "using" or "lambda" or "async-lambda";
                 macroNameNext = atHead && text.AsSpan(start, i - start) is "defmacro";
                 atHead = false;
@@ -84,6 +89,12 @@ public static class Highlighter
 
         return styles;
     }
+
+    // Not a number, a keyword, a constant or the "&" before the rest of the parameters.
+    private static bool IsName(ReadOnlySpan<char> atom) =>
+        atom.Length > 0 && atom[0] is not (':' or '#' or '&') && !char.IsAsciiDigit(atom[0])
+        && !(atom.Length > 1 && atom[0] is '-' or '+' && char.IsAsciiDigit(atom[1]))
+        && atom is not ("nil" or "true" or "false");
 
     /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
     public static string Render(string text, int from = 0)

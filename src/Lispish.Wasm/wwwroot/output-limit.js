@@ -7,11 +7,11 @@ export function limitOutput(send, { characters = 100_000, messages = 5_000 } = {
     let full = false;
     let errors = 10;
     let errorCharacters = 10_000;
-    return (kind, text) => {
+    return (kind, text, spans) => {
         if (kind === 'error') {
             if (errors <= 0 || errorCharacters <= 0) return;
             errors--;
-            send(kind, text.slice(0, errorCharacters));
+            send(kind, text.slice(0, errorCharacters), spans);
             errorCharacters -= text.length;
             return;
         }

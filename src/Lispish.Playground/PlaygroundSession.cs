@@ -128,11 +128,15 @@ public sealed class PlaygroundSession
 
         public void Emit(OutputKind kind, string text) => Emit(new PlaygroundOutput(kind, text));
 
-        public void Fail(Exception error, string heading = "") => Emit(
-            new PlaygroundOutput(OutputKind.Error, heading + DiagnosticRenderer.Render(error))
+        public void Fail(Exception error, string heading = "")
+        {
+            var shown = DiagnosticRenderer.Style(error);
+            Emit(new PlaygroundOutput(OutputKind.Error, heading + shown.Text)
             {
-                Message = error.Message
+                Message = error.Message,
+                Spans = [..shown.Spans.Select(s => new HighlightSpan(heading.Length + s.Start, s.Length, s.Class))]
             });
+        }
 
         private void Emit(PlaygroundOutput output)
         {

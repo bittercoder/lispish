@@ -191,3 +191,32 @@ section + section {
         margin-top: 0;
     }
 }
+
+/* The frame of an error, drawn the whole height of the line, which a font's box characters do not reach. The character
+   is kept, unseen, so that it is still copied. */
+.lispish-rule {
+    display: inline-block;
+    position: relative;
+    width: 1ch;
+    height: 1.5em;
+    vertical-align: top;
+    -webkit-text-fill-color: transparent;
+}
+
+.lispish-rule::before {
+    content: "";
+    position: absolute;
+    box-sizing: border-box;
+    left: calc(50% - 0.05em);
+    right: 0;
+    top: calc(50% - 0.05em);
+    bottom: 0;
+    border: 0 solid currentColor;
+}
+
+.lispish-rule-v::before { top: 0; border-left-width: 0.1em; }
+.lispish-rule-h::before { left: 0; border-top-width: 0.1em; }
+.lispish-rule-tl::before,
+.lispish-rule-arc::before { border-width: 0.1em 0 0 0.1em; }
+.lispish-rule-arc::before { border-top-left-radius: 50%; }
+.lispish-rule-bl::before { top: 0; bottom: calc(50% - 0.05em); border-width: 0 0 0.1em 0.1em; border-bottom-left-radius: 50%; }

@@ -23,7 +23,7 @@ public sealed partial class Evaluator
     /// it to be in. It is written to standard error unless this is set.
     /// </summary>
     public Action<Exception> UnhandledAsyncError { get; set; } =
-        error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error)}");
+        error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
     private SExprBase EvalAsyncLambda(List list, Environment env) =>
         AsyncFunction((ClosureValue)EvalLambda(list, env));

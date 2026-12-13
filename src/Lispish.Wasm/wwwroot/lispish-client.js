@@ -35,7 +35,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         setState('loading');
     }
 
-    function receive({ type, id, kind, text, result, message }) {
+    function receive({ type, id, kind, text, spans, result, message }) {
         const request = requests.get(id);
         switch (type) {
             case 'ready':
@@ -48,7 +48,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
                 if (request) request.started = true;
                 break;
             case 'output':
-                listeners.get(id)?.(kind, text);
+                listeners.get(id)?.(kind, text, spans ? JSON.parse(spans) : undefined);
                 break;
             case 'done':
                 requests.delete(id);

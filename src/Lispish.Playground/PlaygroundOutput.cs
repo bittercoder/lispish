@@ -20,4 +20,7 @@ public sealed record PlaygroundOutput(OutputKind Kind, string Text)
 {
     /// <summary>For an error, the one line that is its exception's message.</summary>
     public string? Message { get; init; }
+
+    /// <summary>For an error, the parts of its text that are coloured.</summary>
+    public IReadOnlyList<HighlightSpan> Spans { get; init; } = [];
 }

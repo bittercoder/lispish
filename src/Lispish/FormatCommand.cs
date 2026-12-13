@@ -77,7 +77,7 @@ public static class FormatCommand
             {
                 failed = true;
                 e.Code = e.Code! with { Name = name };
-                errors.WriteLine(DiagnosticRenderer.Render(e));
+                errors.WriteLine(DiagnosticRenderer.Render(e, errors == Console.Error && DiagnosticRenderer.ColorsStandardError));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {

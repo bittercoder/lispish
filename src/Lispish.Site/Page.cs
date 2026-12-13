@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Net;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
@@ -142,6 +143,14 @@ public sealed record Page(
         return links;
     }
 
+    // The same names as highlight.js gives the characters that draw a frame.
+    private static string Ruled(string text) => Regex.Replace(WebUtility.HtmlEncode(text),
+        "[│─┌╭╰]", match =>
+        {
+            var name = match.Value switch { "│" => "v", "─" => "h", "┌" => "tl", "╭" => "arc", _ => "bl" };
+            return $"<span class=\"lispish-rule lispish-rule-{name}\">{match.Value}</span>";
+        });
+
     // A lisp fence is an example to run, unless it says no-run. Other code is left as Markdig writes it.
     private sealed class FenceRenderer(string path) : HtmlObjectRenderer<CodeBlock>
     {
@@ -151,6 +160,16 @@ public sealed record Page(
 
         protected override void Write(HtmlRenderer renderer, CodeBlock block)
         {
+            // A sample of an error has its frame drawn as the frame of one that is run is.
+            if (block is FencedCodeBlock { Info: "text" } sample && sample.Lines.ToString() is var text
+                && text.Contains('┌'))
+            {
+                renderer.EnsureLine();
+                renderer.Write("<pre><code class=\"language-text\">").Write(Ruled(text)).Write("\n</code></pre>");
+                renderer.WriteLine();
+                return;
+            }
+
             if (block is not FencedCodeBlock { Info: "lisp" } fence)
             {
                 _plain.Write(renderer, block);

@@ -70,6 +70,13 @@ const tests = {
         assert.match(text, /The stack is full after \d+ nested calls/);
         assert.deepEqual(await once('(+ 1 1)'), [['value', '2']]);
     },
+    async 'an error says how its parts are coloured'() {
+        const sent = [];
+        await lispish.RunAsync('(nope)', (...output) => sent.push(output));
+        const [, text, spans] = sent.at(-1);
+        const [first] = JSON.parse(spans);
+        assert.deepEqual([first.class, text.slice(first.start, first.start + first.length)], ['label', 'error']);
+    },
     async 'common libraries are found'() {
         const output = await once('(.ToString (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "a")))');
         assert.deepEqual(output, [['value', '"<a />"']]);

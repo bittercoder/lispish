@@ -1,6 +1,6 @@
 // The editor that examples and the REPL type into: a textarea lying over a coloured copy of its text. The copy is
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
-import { segments, shiftSpans } from './highlight.js';
+import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 
 export function create(tag, attributes = {}, ...children) {
@@ -13,6 +13,16 @@ export function create(tag, attributes = {}, ...children) {
 /** The text as nodes, coloured as the spans say. */
 export const coloured = (text, spans) => segments(text, spans).map(([part, cls]) =>
     cls ? create('span', { class: `lispish-${cls}` }, part) : part);
+
+const ruled = text => rules(text).map(([part, name]) =>
+    name ? create('span', { class: `lispish-rule lispish-rule-${name}` }, part) : part);
+
+/** What a run showed, of a kind. An error that says how its parts are coloured is shown that way. */
+export const outputLine = (kind, text, spans) => create('span',
+    { class: spans ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
+    ...spans ? segments(text, spans).map(([part, cls]) =>
+        cls ? create('span', { class: `lispish-${cls}` }, ...ruled(part)) : create('span', {}, ...ruled(part))) : [text],
+    '\n');
 
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 export function createEditor(runtime, label) {

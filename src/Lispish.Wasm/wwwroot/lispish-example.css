@@ -8,6 +8,7 @@
     --lispish-string: var(--teal);
     --lispish-comment: var(--muted);
     --lispish-error: var(--coral);
+    --lispish-variable: color-mix(in srgb, var(--iris) 55%, var(--ink));
     --lispish-bracket1: var(--iris);
     --lispish-bracket2: var(--amber);
     --lispish-bracket3: var(--teal);
@@ -128,3 +129,24 @@
 .lispish-value { color: var(--lispish-muted); }
 .lispish-error { color: var(--lispish-error); }
 .lispish-truncated { color: var(--lispish-muted); font-style: italic; }
+
+/* An error that says what its parts are: only they are coloured, and its code is coloured as code is. */
+.lispish-output .lispish-error.lispish-framed,
+.lispish-log .lispish-error.lispish-framed { color: var(--lispish-text); }
+.lispish-label { color: var(--lispish-error); font-weight: bold; }
+/* Colours that code is not shown in, so that what is said about it is not taken for part of it. */
+.lispish-primary { color: var(--lispish-mark); font-weight: bold; }
+.lispish-primary-note { color: var(--lispish-note); font-weight: bold; }
+.lispish-secondary { font-weight: bold; }
+.lispish-secondary-note { font-style: italic; }
+.lispish-title { font-weight: bold; }
+.lispish-border, .lispish-location { color: var(--lispish-muted); }
+.lispish-variable { color: var(--lispish-variable); }
+
+/* A yellow cannot be read on a light ground, so there it is an olive. The page's theme follows the reader's system,
+   unless one was chosen. */
+.lispish-example, .lispish-repl { --lispish-mark: #5c7000; --lispish-note: #b0136a; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
+}
+:root[data-theme="dark"] :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }

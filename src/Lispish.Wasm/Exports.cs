@@ -9,11 +9,11 @@ namespace Lispish.Wasm;
 
 /// <summary>
 /// The playground as JavaScript calls it. What there is to show is given to a function, as a kind (printed, value,
-/// error or clear) and a text, while the code runs and possibly after it has.
+/// error or clear), a text and, for an error, how its parts are coloured, while the code runs and possibly after it has.
 /// </summary>
 public static partial class Exports
 {
-    private static Action<string, string>? _replOutput;
+    private static Action<string, string, string>? _replOutput;
     private static readonly PlaygroundSession Repl;
 
     static Exports()
@@ -40,7 +40,7 @@ public static partial class Exports
     /// <summary>Runs an example on its own.</summary>
     [JSExport]
     public static Task RunAsync(
-        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Action<string, string> output) =>
+        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.String>>] Action<string, string, string> output) =>
         PlaygroundSession.RunOnceAsync(source, shown => Send(output, shown));
 
     /// <summary>
@@ -49,7 +49,7 @@ public static partial class Exports
     /// </summary>
     [JSExport]
     public static Task ReplRunAsync(
-        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String>>] Action<string, string> output)
+        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.String>>] Action<string, string, string> output)
     {
         _replOutput = output;
         return Repl.RunAsync(source);
@@ -74,6 +74,7 @@ public static partial class Exports
     public static string Highlight(string source) =>
         JsonSerializer.Serialize(Highlighting.Spans(source), JsonSerializerOptions.Web);
 
-    private static void Send(Action<string, string>? output, PlaygroundOutput shown) =>
-        output?.Invoke(shown.Kind.ToString().ToLowerInvariant(), shown.Text);
+    private static void Send(Action<string, string, string>? output, PlaygroundOutput shown) =>
+        output?.Invoke(shown.Kind.ToString().ToLowerInvariant(), shown.Text,
+            shown.Spans.Count == 0 ? "" : JsonSerializer.Serialize(shown.Spans, JsonSerializerOptions.Web));
 }

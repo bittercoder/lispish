@@ -46,6 +46,19 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
+    public void ASampleErrorHasItsFrameDrawnTheHeightOfTheLine()
+    {
+        Put("pages/nav.txt", "index.md");
+        Put("pages/index.md", "# Home\n\n```text\n  ┌─ a<b\n1 │ x\n```\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains(
+            "<span class=\"lispish-rule lispish-rule-tl\">┌</span><span class=\"lispish-rule lispish-rule-h\">─</span> a&lt;b",
+            Read("index.html"));
+        Assert.Contains("1 <span class=\"lispish-rule lispish-rule-v\">│</span> x", Read("index.html"));
+    }
+
+    [Fact]
     public void OnlyPagesWithExamples_LoadTheScript()
     {
         TwoPages();

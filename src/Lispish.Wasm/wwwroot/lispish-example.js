@@ -5,7 +5,7 @@
 // not loaded until an example comes near the screen or is used.
 import { createRuntime } from './lispish-client.js';
 import { createExampleRunner } from './example-runner.js';
-import { create, createEditor } from './lispish-editor.js';
+import { create, createEditor, outputLine } from './lispish-editor.js';
 
 let shared;
 
@@ -33,7 +33,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
         output);
     container.classList.add('lispish-mounted');
 
-    function show(kind, shown) {
+    function show(kind, shown, spans) {
         if (kind === 'clear') {
             output.replaceChildren();
         } else if (kind === 'printed') {
@@ -44,7 +44,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
         } else {
             const printed = output.lastChild?.className === 'lispish-printed' && output.lastChild.textContent;
             if (printed && !printed.endsWith('\n')) output.append('\n');
-            output.append(create('span', { class: `lispish-${kind}` }, shown + '\n'));
+            output.append(outputLine(kind, shown, spans));
         }
     }
 

@@ -105,7 +105,7 @@ public static class LispishWeb
             }
             catch (EvalException e)
             {
-                await (errors ?? Console.Error).WriteLineAsync(DiagnosticRenderer.Render(e));
+                await (errors ?? Console.Error).WriteLineAsync(DiagnosticRenderer.Render(e, errors is null && DiagnosticRenderer.ColorsStandardError));
                 throw;
             }
         });
