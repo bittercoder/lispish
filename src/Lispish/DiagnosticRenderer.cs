@@ -89,10 +89,14 @@ public static class DiagnosticRenderer
         var bracketed = spans.Any(s => s.EndLine > s.Line);
         var shownTo = 0;
 
+        // One for each line, so that its text and all the marks under it agree on where it starts.
+        (int From, int To) WindowOf(int number) =>
+            Window(lines[number - 1], [..spans.Where(s => s.Line == number)]);
+
         void Source(int number, string bracket)
         {
             var (text, _) = Display(lines[number - 1], 0);
-            var (from, to) = Window(lines[number - 1], spans.FirstOrDefault(s => s.Line == number));
+            var (from, to) = WindowOf(number);
             var gutter = number.ToString(CultureInfo.InvariantCulture).PadLeft(width);
             page.Line($"{page.Blue($"{gutter} │")} {bracket}{Cut(text, from, to)}".TrimEnd());
             shownTo = number;
@@ -110,9 +114,10 @@ public static class DiagnosticRenderer
                 var line = lines[span.Line - 1];
                 var start = Display(line, span.Start).Column;
                 var length = Math.Max(1, Display(line, span.End).Column - start);
-                var from = Window(line, span).From;
-                start -= from; // the ellipsis stands for the first of the columns cut
-                length = Math.Min(length, MaxWidth);
+                var from = WindowOf(span.Line).From;
+                // The ellipsis stands for the first of the columns cut. A mark too far off to be shown goes at the edge.
+                start = Math.Clamp(start - from, 0, MaxWidth - 1);
+                length = Math.Min(length, MaxWidth - start);
                 var marks = new string(span.Primary ? '^' : '-', length);
                 Under($"{indent}{new string(' ', start)}{page.Mark(marks, span.Primary)}{Note(page, span)}");
                 continue;
@@ -132,7 +137,7 @@ public static class DiagnosticRenderer
             }
 
             var last = lines[span.EndLine - 1];
-            var reach = Math.Max(0, Math.Min(Display(last, span.End).Column - 1, MaxWidth));
+            var reach = Math.Clamp(Display(last, span.End).Column - WindowOf(span.EndLine).From - 1, 0, MaxWidth);
             Under(page.Mark($"╰─{new string('─', reach)}{(span.Primary ? '^' : '-')}", span.Primary) + Note(page, span));
         }
     }
@@ -217,13 +222,25 @@ public static class DiagnosticRenderer
             : 1;
     }
 
-    // The columns of a long line that are shown: those around what is marked in it.
-    private static (int From, int To) Window(string line, Span? span)
+    // The columns of a long line that are shown: those around what is marked in it. Marks too far apart to be shown
+    // together give way to the primary one.
+    private static (int From, int To) Window(string line, IReadOnlyList<Span> marked)
     {
         var total = Display(line, line.Length).Column;
         if (total <= MaxWidth) return (0, total);
-        var start = span is null ? 0 : Display(line, span.Start).Column;
-        var from = Math.Max(0, Math.Min(start - MaxWidth / 3, total - MaxWidth));
+        if (marked.Count == 0) return (0, MaxWidth);
+
+        var start = marked.Min(s => Display(line, s.Start).Column);
+        var end = marked.Max(s => s.EndLine == s.Line ? Display(line, s.End).Column : Display(line, s.Start).Column + 1);
+        if (end - start >= MaxWidth)
+        {
+            var first = marked.FirstOrDefault(s => s.Primary) ?? marked[0];
+            (start, end) = (Display(line, first.Start).Column, 0);
+        }
+
+        // Some of what leads up to the first mark, or less if that would leave the last one out.
+        var from = Math.Max(start - MaxWidth / 3, Math.Min(end + 1 - MaxWidth, start - 1));
+        from = Math.Clamp(from, 0, total - MaxWidth);
         return (from, from + MaxWidth);
     }
 
