@@ -118,18 +118,20 @@ public static class Repl
             arguments = arguments[..Math.Max(space, 0)].Trim();
         }
 
+        string? file = null; // for an error to name
         try
         {
             var source = arguments switch
             {
                 "" => last.Length > 0 ? last : throw new IOException("Nothing to format yet"),
-                ['"', .. var path, '"'] => File.ReadAllText(path),
+                ['"', .. var path, '"'] => File.ReadAllText(file = path),
                 _ => throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
             };
             output.Write(Formatter.Format(source, width));
         }
         catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
         {
+            if (e is ParseException { Code: { } code } unread && file is not null) unread.Code = code with { Name = file };
             output.WriteLine(DiagnosticRenderer.Render(e, color));
         }
     }
