@@ -5,6 +5,7 @@ getting-started.md
 values.md
 functions.md
 sequences.md
+strings.md
 [Data and abstraction]
 macros.md
 records.md
