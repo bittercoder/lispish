@@ -75,9 +75,13 @@ public static class DiagnosticRenderer
 
     private static string CodeOf(string style) => style switch
     {
-        "label" or "primary" => "1;31",
+        "label" => "1;31",
+        // Colours that code is not shown in, so that what is said about it is not taken for part of it.
+        "primary" => "1;38;5;226",
+        "primary-note" => "1;38;5;211",
+        "secondary" => "1;97",
+        "secondary-note" => "3;97",
         "title" => "1",
-        "secondary" => "1;34",
         "border" or "location" => "90",
         "variable" => "38;5;152",
         "head" => "94",
@@ -242,7 +246,7 @@ public static class DiagnosticRenderer
     private static Part Mark(string text, bool primary) => new(text, primary ? "primary" : "secondary");
 
     private static Part[] Note(Span span) =>
-        span.Text is null ? [] : [new(" "), Mark(span.Text, span.Primary)];
+        span.Text is null ? [] : [new(" "), new(span.Text, span.Primary ? "primary-note" : "secondary-note")];
 
     // The end of an expression is not recorded, so the one at the position is read again to find it.
     private static Span? Locate(string? text, string[] lines, Label label, bool primary)

@@ -133,8 +133,20 @@
 /* An error that says what its parts are: only they are coloured, and its code is coloured as code is. */
 .lispish-output .lispish-error.lispish-framed,
 .lispish-log .lispish-error.lispish-framed { color: var(--lispish-text); }
-.lispish-label, .lispish-primary { color: var(--lispish-error); font-weight: bold; }
-.lispish-secondary { color: var(--lispish-bracket1); font-weight: bold; }
+.lispish-label { color: var(--lispish-error); font-weight: bold; }
+/* Colours that code is not shown in, so that what is said about it is not taken for part of it. */
+.lispish-primary { color: var(--lispish-mark); font-weight: bold; }
+.lispish-primary-note { color: var(--lispish-note); font-weight: bold; }
+.lispish-secondary { font-weight: bold; }
+.lispish-secondary-note { font-style: italic; }
 .lispish-title { font-weight: bold; }
 .lispish-border, .lispish-location { color: var(--lispish-muted); }
 .lispish-variable { color: var(--lispish-variable); }
+
+/* A yellow cannot be read on a light ground, so there it is an olive. The page's theme follows the reader's system,
+   unless one was chosen. */
+.lispish-example, .lispish-repl { --lispish-mark: #5c7000; --lispish-note: #b0136a; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
+}
+:root[data-theme="dark"] :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }

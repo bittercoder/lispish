@@ -42,6 +42,20 @@ public class DiagnosticColourTests
     }
 
     [Fact]
+    public void TheMessageUnderAMarkIsToldApartFromTheMarkAndFromCode()
+    {
+        var shown = DiagnosticRenderer.Style(Fail());
+
+        Assert.Equal(["1 argument given"], Of(shown, "primary-note"));
+        Assert.Equal(["area is defined here"], Of(shown, "secondary-note"));
+        Assert.DoesNotContain("1 argument given", Of(shown, "primary"));
+
+        var coloured = DiagnosticRenderer.Render(Fail(), color: true);
+        Assert.Contains("\u001b[1;38;5;226m^", coloured);
+        Assert.Contains("\u001b[1;38;5;211m1 argument given", coloured);
+    }
+
+    [Fact]
     public void CodeIsHighlightedInTheSnippetAndTheSignature()
     {
         var shown = DiagnosticRenderer.Style(Fail());
