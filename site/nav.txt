@@ -5,4 +5,5 @@ values.md
 functions.md
 sequences.md
 macros.md
+records.md
 repl.md
