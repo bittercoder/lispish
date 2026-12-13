@@ -33,12 +33,27 @@ public sealed class ReviewDiagnosticTests
         Assert.Contains("^", DiagnosticRenderer.Render(error), StringComparison.Ordinal);
     }
 
+    // Not enumerable, but with the members that put! and has? use.
+    public sealed class Slots
+    {
+        public int this[int index]
+        {
+            get => index;
+            set => throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        public bool Contains(int item) => throw new ArgumentOutOfRangeException(nameof(item));
+    }
+
     [Theory]
-    [InlineData("(put! (new System.Text.StringBuilder \"ab\") 10 #\\a)")]
-    [InlineData("(put! (new System.Text.StringBuilder \"ab\") -1 #\\a)")]
+    [InlineData("(put! slots 10 1)")]
+    [InlineData("(has? slots 10)")]
+    [InlineData("(get slots 10)")]
     public void A_dotnet_exception_can_still_be_caught_by_its_type(string call) =>
         Assert.Equal(":caught", new Evaluator()
-            .EvalAll($"(try {call} (catch System.ArgumentOutOfRangeException e :caught))").ToSyntax());
+            .EvalAll($"(define slots (new Lispish.Tests.ReviewDiagnosticTests+Slots))\n" +
+                     $"(try {call} (catch System.ArgumentOutOfRangeException e :caught))")
+            .ToSyntax());
 
     [Theory]
     [InlineData("(define (f x) (raise-error \"no\" :blame x))\n(f s)")]
