@@ -148,3 +148,15 @@ test('stopping while the runtime loads cancels the run and lets the loading go o
     assert.equal(worker().terminated, false);
     assert.deepEqual(worker().sent.at(-1), { cancel: id });
 });
+
+test('an error still arrives after output is cut off, up to a limit of its own', () => {
+    const shown = [];
+    const output = limitOutput((kind, text) => shown.push([kind, text]), { characters: 3, messages: 100 });
+    output('printed', 'abcdef');
+    output('error', 'Error: ' + 'x'.repeat(100_000));
+    for (let i = 0; i < 100; i++) output('error', 'again');
+    assert.deepEqual(shown.map(([kind]) => kind).slice(0, 3), ['printed', 'truncated', 'error']);
+    assert.ok(shown[2][1].startsWith('Error: xxx'));
+    assert.ok(shown.length < 20);
+    assert.ok(shown.reduce((total, [, text]) => total + text.length, 0) < 20_000);
+});
