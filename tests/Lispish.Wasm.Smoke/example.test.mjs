@@ -1,0 +1,166 @@
+// When an example runs, and when it offers to stop, with a fake worker and fake time.
+import assert from 'node:assert/strict';
+import { beforeEach, mock, test } from 'node:test';
+import { createRuntime } from '../../src/Lispish.Wasm/wwwroot/lispish-client.js';
+import { createExampleRunner } from '../../src/Lispish.Wasm/wwwroot/example-runner.js';
+
+class FakeWorker {
+    static all = [];
+    sent = [];
+    terminated = false;
+    constructor() { FakeWorker.all.push(this); }
+    postMessage(message) { this.sent.push(message); }
+    terminate() { this.terminated = true; }
+    say(data) { this.onmessage({ data }); }
+}
+const worker = () => FakeWorker.all.at(-1);
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+let source, view, runner;
+
+beforeEach(() => {
+    mock.timers.reset();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    FakeWorker.all = [];
+    source = '(f)';
+    view = { status: '', stop: false, output: [] };
+    runner = createExampleRunner(createRuntime({ createWorker: () => new FakeWorker() }), {
+        source: () => source,
+        status: text => view.status = text,
+        stoppable: shown => view.stop = shown,
+        clear: () => view.output = [],
+        show: (kind, text) => view.output.push([kind, text]),
+    });
+});
+
+/** The last request made of the worker for the method. */
+const asked = method => worker().sent.findLast(m => m.method === method);
+async function answer(method, result) {
+    const { id } = asked(method);
+    worker().say({ type: 'started', id });
+    worker().say({ type: 'done', id, result });
+    await settle();
+}
+async function edit(text) {
+    source = text;
+    runner.edited();
+    mock.timers.tick(500);
+    await settle();
+}
+
+test('typing runs the code once it pauses, not at each key', async () => {
+    source = '(f 1)';
+    runner.edited();
+    mock.timers.tick(400);
+    source = '(f 12)';
+    runner.edited();
+    mock.timers.tick(400);
+    assert.equal(FakeWorker.all.length, 0);
+    mock.timers.tick(100);
+    await settle();
+    await answer('IsIncomplete', false);
+    assert.deepEqual(asked('RunAsync').args, ['(f 12)']);
+});
+
+test('code that is not finished is not run, and what was shown stays', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'output', id: asked('RunAsync').id, kind: 'value', text: '1' });
+    await answer('RunAsync');
+    await edit('(f');
+    await answer('IsIncomplete', true);
+    assert.equal(worker().sent.filter(m => m.method === 'RunAsync').length, 1);
+    assert.equal(view.status, 'Unfinished');
+    assert.deepEqual(view.output, [['value', '1']]);
+});
+
+test('what was shown is replaced only when the new run has something to show', async () => {
+    runner.run();
+    worker().say({ type: 'output', id: asked('RunAsync').id, kind: 'value', text: '1' });
+    await answer('RunAsync');
+    await edit('(g)');
+    await answer('IsIncomplete', false);
+    assert.deepEqual(view.output, [['value', '1']]);
+    worker().say({ type: 'output', id: asked('RunAsync').id, kind: 'error', text: 'Error: no g' });
+    assert.deepEqual(view.output, [['error', 'Error: no g']]);
+    await answer('RunAsync');
+    await edit('(def x 1)');
+    await answer('IsIncomplete', false);
+    await answer('RunAsync');
+    assert.deepEqual(view.output, []);
+});
+
+test('stop is offered only for a run that goes on for two seconds', async () => {
+    runner.run();
+    mock.timers.tick(1999);
+    assert.equal(view.stop, false);
+    mock.timers.tick(1);
+    assert.equal(view.stop, true);
+    await answer('RunAsync');
+    assert.equal(view.stop, false);
+    runner.run();
+    mock.timers.tick(1000);
+    await answer('RunAsync');
+    mock.timers.tick(5000);
+    assert.equal(view.stop, false);
+});
+
+test('after stop the code can be run again, in a new worker', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'started', id: asked('RunAsync').id });
+    const first = worker();
+    mock.timers.tick(2000);
+    runner.stop();
+    await settle();
+    assert.equal(first.terminated, true);
+    assert.equal(view.status, 'Stopped');
+    assert.equal(view.stop, false);
+    runner.run();
+    assert.notEqual(worker(), first);
+    await answer('RunAsync');
+    assert.equal(view.status, '');
+});
+
+test('an edit ends a run that is still going, and runs the new code', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'started', id: asked('RunAsync').id });
+    const first = worker();
+    await edit('(g)');
+    assert.equal(first.terminated, true);
+    await answer('IsIncomplete', false);
+    assert.deepEqual(asked('RunAsync').args, ['(g)']);
+});
+
+test('stop can end what an earlier run left going, when it holds up the next', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    await answer('RunAsync');
+    const first = worker();
+    await edit('(g)'); // never answered: the worker is busy
+    mock.timers.tick(2000);
+    assert.equal(view.stop, true);
+    runner.stop();
+    await settle();
+    assert.equal(first.terminated, true);
+    assert.equal(view.status, 'Stopped');
+});
+
+test('reset forgets an edit that has not yet run', async () => {
+    source = '(g)';
+    runner.edited();
+    runner.reset();
+    mock.timers.tick(1000);
+    await settle();
+    assert.equal(FakeWorker.all.length, 0);
+});
+
+test('a runtime that cannot be loaded is said, with what to do, and Run tries again', async () => {
+    runner.run();
+    worker().onerror({});
+    await settle();
+    assert.match(view.output.map(([, text]) => text).join('\n'), /could not be loaded.*reload the page/is);
+    runner.run();
+    assert.equal(FakeWorker.all.length, 2);
+});

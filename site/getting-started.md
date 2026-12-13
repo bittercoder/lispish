@@ -3,8 +3,9 @@
 ## Running examples here
 
 Each example on these pages is an editor. **Run** (or **Ctrl+Enter**, **Cmd+Enter** on a Mac) evaluates it,
-**Stop** ends a run that does not finish, and **Reset** puts the original code back. The first run downloads the
-runtime, which is about 8 MB.
+and it runs again by itself when you edit it and pause, so that a mistake shows as you go. Code that is not finished,
+with a bracket still open, waits until it is. **Stop** appears when a run has gone on for two seconds, and **Reset**
+puts the original code back. The first run downloads the runtime, which is about 8 MB.
 
 Every example starts from nothing: definitions made in one are not seen by another. To build things up a step at a
 time, use the [REPL](repl.md).

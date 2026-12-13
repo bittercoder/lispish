@@ -1,0 +1,136 @@
+// When an example runs: when asked to, and when its code has been edited and the typing pauses. The page is reached
+// only through the view, so that this can be tested without one:
+//   source()           the code as it is now
+//   status(text)       what to say beside the buttons
+//   stoppable(shown)   whether to offer Stop, which is only once something has taken a while
+//   clear(), show(kind, text)  the output
+import { Stopped } from './lispish-client.js';
+import { createSlowness } from './slow.js';
+
+export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } = {}) {
+    let state;
+    let run = null; // the last run, kept so that what it left running is still heard from, and can be stopped
+    let ran = null; // the code that the output is of
+    let generation = 0; // goes up when what is being done is no longer wanted
+    let busy = false;
+    let waiting = null; // the pause after an edit
+    let message = '';
+
+    let isSlow = false;
+    const offerStop = createSlowness(shown => {
+        isSlow = shown;
+        view.stoppable(shown);
+        say();
+    }, slow);
+
+    function say() {
+        view.status(!busy ? message
+            : state === 'loading' ? 'Loading the runtime (about 8 MB)…'
+                : isSlow ? 'Running…' : '');
+    }
+
+    function setBusy(next, said = '') {
+        busy = next;
+        message = said;
+        offerStop(busy);
+        say();
+    }
+
+    // Ends what is being done, by ending the worker it is done in.
+    function halt() {
+        generation++;
+        ran = null;
+        run?.stop();
+    }
+
+    async function start(source) {
+        const mine = ++generation;
+        run?.dispose();
+        ran = source;
+        // What the last run showed stays until this one has something to show, so as not to flicker while typing.
+        let stale = true;
+        const clearStale = () => {
+            if (stale) view.clear();
+            stale = false;
+        };
+        const current = run = runtime.run(source, (kind, text) => {
+            if (run !== current) return;
+            clearStale();
+            view.show(kind, text);
+        });
+        setBusy(true);
+        try {
+            await current.done;
+            if (generation !== mine) return;
+            clearStale();
+            setBusy(false);
+        } catch (error) {
+            if (generation !== mine) return;
+            ran = null;
+            if (error instanceof Stopped) setBusy(false, 'Stopped');
+            else {
+                clearStale();
+                view.show('error', `Error: ${error.message}`);
+                if (state === 'failed') view.show('error', 'Check your connection and run again, or reload the page.');
+                setBusy(false);
+            }
+        }
+    }
+
+    // What an edit leads to: nothing while the code is unfinished, and otherwise a run of it.
+    async function runEdited() {
+        const source = view.source();
+        if (source === ran) return;
+        if (busy) halt();
+        const mine = ++generation;
+        // Busy while asking too: what an earlier run left going can hold up the answer, and Stop has to be offered.
+        setBusy(true);
+        let incomplete;
+        try {
+            incomplete = await runtime.isIncomplete(source);
+        } catch {
+            if (generation === mine) setBusy(false);
+            return;
+        }
+        if (generation !== mine || view.source() !== source) return;
+        if (incomplete) setBusy(false, 'Unfinished');
+        else start(source);
+    }
+
+    runtime.subscribe(next => {
+        state = next;
+        if (busy) say();
+    });
+
+    return {
+        edited() {
+            clearTimeout(waiting);
+            waiting = setTimeout(runEdited, pause);
+        },
+        run() {
+            clearTimeout(waiting);
+            const source = view.source();
+            if (busy) {
+                if (source === ran) return;
+                halt();
+            }
+            start(source);
+        },
+        stop() {
+            clearTimeout(waiting);
+            halt();
+            setBusy(false, 'Stopped');
+        },
+        reset() {
+            clearTimeout(waiting);
+            if (busy) halt();
+            else {
+                generation++;
+                run?.dispose();
+            }
+            ran = null;
+            view.clear();
+            setBusy(false);
+        },
+    };
+}
