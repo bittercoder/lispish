@@ -235,7 +235,8 @@ internal static partial class DotNet
         .ToList();
 
     private static Candidate Choose(
-        System.Collections.Generic.List<Candidate> candidates, IReadOnlyList<SExprBase> args, string name)
+        System.Collections.Generic.List<Candidate> candidates, IReadOnlyList<SExprBase> args, string name,
+        IEnumerable<MethodBase> methods)
     {
         var best = candidates.Where(c => !candidates.Any(other => other != c && IsBetter(other, c))).ToList();
         if (best.Count == 1) return best[0];
@@ -248,9 +249,8 @@ internal static partial class DotNet
         var hint = candidates.Count > 0 && args.Any(IsFunction)
             ? "; say which delegate a function is with (cast System.Func<...> function)"
             : "";
-        throw new EvalException(
-            candidates.Count == 0 ? $"No {name} method takes {given}" : $"{name} is ambiguous for {given}{hint}",
-            default);
+        if (candidates.Count == 0) throw NoneTakes($"No {name} method takes {given}", name, args, methods);
+        throw new EvalException($"{name} is ambiguous for {given}{hint}", default);
     }
 
     /// <summary>
@@ -259,7 +259,7 @@ internal static partial class DotNet
     private static SExprBase Invoke(
         IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name,
         Type[]? typeArguments = null) =>
-        Call(Choose(Applicable(methods, args, typeArguments), args, name), receiver, name);
+        Call(Choose(Applicable(methods, args, typeArguments), args, name, methods), receiver, name);
 
     private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
@@ -338,7 +338,7 @@ internal static partial class DotNet
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
             .ToArray<MethodBase>();
         var own = Applicable(methods, rest, typeArguments);
-        if (own.Count > 0) return Call(Choose(own, rest, dotted), receiver, dotted);
+        if (own.Count > 0) return Call(Choose(own, rest, dotted, methods), receiver, dotted);
 
         // As in C#, an extension method is used only if no member of the object's own can be.
         var extensions = IsExtensionTarget(args[0], receiver) ? Extensions(name, imports) : [];
@@ -346,16 +346,13 @@ internal static partial class DotNet
         {
             var (candidates, all) = ApplicableExtensions(extensions, args.ToArray(), typeArguments);
             if (candidates.Count > 0 || methods.Length == 0 && value is null)
-                return Call(Choose(candidates, all, dotted), null, dotted);
+                return Call(Choose(candidates, all, dotted, extensions), null, dotted);
         }
 
-        if (methods.Length > 0) Choose(own, rest, dotted); // which says why none of them will do
+        if (methods.Length > 0) Choose(own, rest, dotted, methods); // which says why none of them will do
         if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
-        throw new EvalException(
-            value is not null
-                ? $"{NameOf(type!)}.{name} is not a method"
-                : $"{NameOf(type!)} has no public instance member named {name}",
-            default);
+        if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
+        throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
     }
 
     // Lists, nil and .NET values can be the first argument of an extension method.
@@ -408,7 +405,8 @@ internal static partial class DotNet
         var member = type
             .GetMember(symbol.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
-            ?? throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", default);
+            ?? throw UnknownMember(type, symbol.Name, true, default,
+                $"{symbol.Package} has no public static member named {symbol.Name}");
         Write(member, null, [], value, symbol.ToSyntax());
     }
 
@@ -444,7 +442,7 @@ internal static partial class DotNet
 
         var member = InstanceMembersOf(type, name)
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
-            ?? throw new EvalException($"{NameOf(type)} has no public instance member named {name}", default);
+            ?? throw UnknownMember(type, name, false, default, $"{NameOf(type)} has no public instance member named {name}");
         Write(member, receiver, indices, value, dotted);
     }
 

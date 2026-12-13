@@ -185,4 +185,35 @@ public sealed class HintTests : IDisposable
     [InlineData("(defprotocol P (go (self))) (go 1)", "Use extend to give the type the protocol P.")]
     public void A_function_with_no_method_says_how_to_add_one(string source, string hint) =>
         Assert.Equal(hint, Explains(source).Hint);
+
+    [Theory]
+    [InlineData("(.Lenght \"abc\")", "System.String has no public instance member named Lenght.", "Did you mean Length?")]
+    [InlineData("System.Int32:MaxVal", "System.Int32 has no public static member named MaxVal.", "Did you mean MaxValue?")]
+    [InlineData("(System.Math:Sqr 4)", "System.Math has no public static member named Sqr.", "Did you mean Sqrt?")]
+    [InlineData("(set! (.Capactiy (new System.Text.StringBuilder)) 1)",
+        "System.Text.StringBuilder has no public instance member named Capactiy.", "Did you mean Capacity?")]
+    public void An_unknown_member_suggests_one_there_is(string source, string text, string hint)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal(("Unknown member", text, hint), (diagnostic.Title, diagnostic.Text, diagnostic.Hint));
+    }
+
+    [Fact]
+    public void A_member_like_no_other_lists_those_there_are()
+    {
+        var hint = Explains("(.Zzzzzzzz (new System.Object))").Hint;
+        Assert.Equal("Its members are Equals, GetHashCode, GetType and ToString.", hint);
+    }
+
+    [Theory]
+    [InlineData("(System.Math:Sqrt \"a\")", "(String)", "(Double)")]
+    [InlineData("(.IndexOf \"abc\" 1 2 3 4)", "(Integer Integer Integer Integer)", "(Character)")]
+    [InlineData("(new System.Version true)", "(Boolean)", "(String)")]
+    public void Arguments_that_no_method_takes_are_shown_with_what_would_do(string source, string given, string one)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("No method takes these arguments", diagnostic.Title);
+        Assert.Equal(given, diagnostic.Actual);
+        Assert.Contains(one, diagnostic.Expected!.Split('\n'));
+    }
 }

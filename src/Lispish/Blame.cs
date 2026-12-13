@@ -69,6 +69,7 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
     {
         _ when type.IsEnum => DotNet.NameOf(type),
         TypeCode.String => "String",
+        TypeCode.Char => "Character",
         TypeCode.Boolean => "Boolean",
         TypeCode.Int32 or TypeCode.Int64 => "Integer",
         TypeCode.Double => "Double",
