@@ -37,7 +37,18 @@ public static class DiagnosticRenderer
         Value(page, diagnostic.ExpectedIntro, diagnostic.Expected);
         Value(page, diagnostic.ActualIntro, diagnostic.Actual);
         Paragraph(page, diagnostic.Hint);
+        Value(page, "Called from:",
+            diagnostic.Calls.Count == 0 ? null : string.Join('\n', diagnostic.Calls.Select(Describe)));
         return page.ToString();
+    }
+
+    private static string Describe(CalledFrom call)
+    {
+        if (call.Function is null) return $"... {call.Times} more calls";
+        var name = SourceStore.Find(call.At)?.Name ?? call.At.File;
+        var times = call.Times > 1 ? $" ({call.Times} times)" : "";
+        var place = $"{(name is null ? "input" : Short(name))}:{call.At.Line}:{call.At.Column}";
+        return $"{place}, calling {call.Function}{times}";
     }
 
     private static void Paragraph(Page page, string? text)

@@ -39,8 +39,21 @@ public class EvalException(string message, SourcePosition position, Exception? c
             var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
             if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
                 diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(Position) };
             return _explained = diagnostic;
         }
+    }
+
+    private CallTrace? _trace;
+
+    // Called from an exception filter as the error leaves a function, so nothing is done until there is an error. It
+    // returns false, to catch nothing.
+    internal bool LeavingCall(string? function, SourcePosition at)
+    {
+        if (!at.IsKnown) return false; // a call inside core.lsp
+        (_trace ??= new CallTrace()).Add(function ?? "a function", at);
+        _explained = null;
+        return false;
     }
 
     /// <summary>The message without the position suffix.</summary>
@@ -54,7 +67,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
 
     /// <summary>The same error, about another of the arguments.</summary>
     internal EvalException Reblame(int argument) =>
-        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument } };
+        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
 
     /// <summary>The same error, saying which macro made the code that failed.</summary>
     internal EvalException InExpansionOf(string macro)
@@ -64,6 +77,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             InExpansion = true,
             Blame = Blame,
+            _trace = _trace,
             Details = Details is null ? null : Details with { Title = Details.Title + suffix },
             Explain = Explain is not { } explain ? null : at => explain(at) is var made
                 ? made with { Title = made.Title + suffix }
@@ -73,7 +87,14 @@ public class EvalException(string message, SourcePosition position, Exception? c
 
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
     internal EvalException At(SourcePosition at) => 
-        new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame };
+        new(Detail, at, InnerException)
+        {
+            InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, _trace = _trace
+        };
+
+    /// <summary>The same error, placed at a position and saying more.</summary>
+    internal EvalException Placed(SourcePosition at, Diagnostic details) =>
+        new(Detail, at, InnerException) { Details = details, _trace = _trace };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -200,7 +221,10 @@ public sealed partial class Evaluator
     // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.
     private SExprBase Eval(SExprBase expr, Environment env)
     {
-        var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
+        // The function this evaluation has entered, if any, and so whether it counts towards the depth, and where it
+        // was called from.
+        ClosureValue? entered = null;
+        SourcePosition enteredAt = default;
 
         var expansions = 0; // since a function was last called
         int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
@@ -385,10 +409,10 @@ public sealed partial class Evaluator
                 env = Bind(closure, args, list.Position);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
-                if (!inFunction)
+                if (entered is null)
                 {
                     EnterCall(list.Position);
-                    inFunction = true;
+                    (entered, enteredAt) = (closure, list.Position);
                 }
 
                 expandingOutside ??= _nestedExpansions;
@@ -401,6 +425,11 @@ public sealed partial class Evaluator
                 expr = closure.Body[^1];
             }
         }
+        // This one is first, to add to the error before any of those below copies it.
+        catch (EvalException e) when (entered is not null && e.LeavingCall(entered.Name, enteredAt))
+        {
+            throw; // not reached
+        }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
             throw e.InExpansionOf(m.Name);
@@ -411,7 +440,7 @@ public sealed partial class Evaluator
         }
         finally
         {
-            if (inFunction) _depth--;
+            if (entered is not null) _depth--;
             if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }
@@ -442,10 +471,7 @@ public sealed partial class Evaluator
         if (error.Blame is not { } blame) return error.At(at);
 
         var mapped = written is { Position.IsKnown: true } && written.Position != at;
-        return new EvalException(error.Detail, mapped ? written!.Position : at, error.InnerException)
-        {
-            Details = blame.Explain(mapped)
-        };
+        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped));
     }
 
     private static SExprBase CallBuiltin(

@@ -107,6 +107,10 @@ public class DiagnosticRendererTests
               ┌─ line 1, column 13
 
             Nothing is named nope.
+
+            Called from:
+
+                input:1:1, calling f
             """), Render("(f)", evaluator));
     }
 

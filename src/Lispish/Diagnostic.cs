@@ -28,6 +28,9 @@ public sealed record Diagnostic(string Title)
     public string ActualIntro { get; init; } = "But found:";
     public string? Hint { get; init; }
 
+    /// <summary>The calls that were waiting when the error was raised, innermost first. Tail calls are not among them.</summary>
+    public IReadOnlyList<CalledFrom> Calls { get; init; } = [];
+
     /// <summary>The text that places with no file or entry of their own are in, as for a parse error.</summary>
     public SourceText? Source { get; init; }
 }

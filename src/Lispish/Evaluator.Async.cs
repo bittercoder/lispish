@@ -391,11 +391,18 @@ public sealed partial class Evaluator
         {
             return Invoke(function, args, at, call);
         }
+        catch (EvalException e) when (e.LeavingCall(NameOf(function), at))
+        {
+            throw; // not reached
+        }
         finally
         {
             _depth--;
         }
     }
+
+    private static string? NameOf(SExprBase function) =>
+        function is GenericFunction generic ? generic.Name : (function as ClosureValue)?.Name;
 
     // Where Lispish waits for what it is given to await, and so where it carries on, maybe on another thread.
     private async ValueTask<SExprBase> AwaitValue(SExprBase value, SourcePosition at)
