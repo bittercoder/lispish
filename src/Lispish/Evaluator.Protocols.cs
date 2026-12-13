@@ -14,7 +14,8 @@ public sealed partial class Evaluator
             if (args.Count != 2) throw new EvalException("satisfies? takes exactly two arguments", default);
             return args[0] is ProtocolValue protocol
                 ? Boolean(Satisfies(protocol, args[1]))
-                : throw new EvalException($"satisfies?: expected a protocol, got {args[0].ToSyntax()}", default);
+                : throw EvalException.Blaming($"satisfies?: expected a protocol, got {args[0].ToSyntax()}",
+                    new Blame(0, "satisfies?", "Protocol", args[0]));
         });
     }
 

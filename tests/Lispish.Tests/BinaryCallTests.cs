@@ -17,9 +17,9 @@ public class BinaryCallTests
     [InlineData("(+ 1 \"a\")", "+: not a number: \"a\"", 1, 6)]
     [InlineData("\n  (- \"a\" 1)", "-: not a number: \"a\"", 2, 6)]
     [InlineData("(/ 1 0)", "Division by zero", 1, 1)]
-    [InlineData("(< 1 :a)", "<: cannot compare 1 with :a", 1, 1)]
+    [InlineData("(< 1 :a)", "<: cannot compare 1 with :a", 1, 6)]
     [InlineData("(+ 9223372036854775807 1.0 (/ 1 0))", "Division by zero", 1, 28)]
-    public void ErrorsInTwoArgumentCallsReportTheCall(string source, string message, int line, int column)
+    public void ErrorsInTwoArgumentCallsReportThePlace(string source, string message, int line, int column)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));
         Assert.StartsWith(message, error.Detail);

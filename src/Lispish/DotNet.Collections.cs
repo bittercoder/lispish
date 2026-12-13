@@ -14,12 +14,13 @@ internal static partial class DotNet
         RequireItemType(valueType, "dict");
         var type = typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
         var dictionary = (IDictionary)Activator.CreateInstance(type)!;
-        foreach (var (key, value) in entries)
+        for (var i = 0; i < entries.Count; i++)
         {
-            var converted = ItemAs(key, keyType, "dict") ?? throw new EvalException("dict: a key cannot be nil", default);
+            var (key, value) = entries[i];
+            var converted = ItemAs(key, keyType, "dict", 2 * i) ?? throw new EvalException("dict: a key cannot be nil", default);
             if (dictionary.Contains(converted))
                 throw new EvalException($"dict: the key {key.ToSyntax()} is given twice", default);
-            dictionary.Add(converted, ItemAs(value, valueType, "dict"));
+            dictionary.Add(converted, ItemAs(value, valueType, "dict", 2 * i + 1));
         }
 
         return new DotNetObject(dictionary);
@@ -30,7 +31,7 @@ internal static partial class DotNet
         type ??= SharedType(items);
         RequireItemType(type, "hash-set");
         var converted = Array.CreateInstance(type, items.Count);
-        for (var i = 0; i < items.Count; i++) converted.SetValue(ItemAs(items[i], type, "hash-set"), i);
+        for (var i = 0; i < items.Count; i++) converted.SetValue(ItemAs(items[i], type, "hash-set", i), i);
         return new DotNetObject(Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(type), converted)!);
     }
 
@@ -48,10 +49,12 @@ internal static partial class DotNet
         return type;
     }
 
-    private static object? ItemAs(SExprBase value, Type type, string form) =>
+    // The argument is which of the form's keys, values or items this is.
+    private static object? ItemAs(SExprBase value, Type type, string form, int argument) =>
         TryConvert(value, type, out var converted)
             ? converted.Value
-            : throw new EvalException($"{form}: {value.ToSyntax()} is not a {NameOf(type)}", default);
+            : throw EvalException.Blaming($"{form}: {value.ToSyntax()} is not a {NameOf(type)}",
+                new Blame(argument, form, Blame.TypeName(type), value) { Sort = "form" });
 
     // The .NET type that all the values have, or object. A nil fits any type that is not a value type, and a Lispish
     // value with no .NET equivalent, such as a keyword, is held as an object.

@@ -37,6 +37,16 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 
+    /// <summary>For a built-in's error about an argument, until the call it was in has been found.</summary>
+    internal Blame? Blame { get; init; }
+
+    /// <summary>An error about one of a built-in's arguments, for whatever called it to place.</summary>
+    internal static EvalException Blaming(string message, Blame blame) => new(message, default) { Blame = blame };
+
+    /// <summary>The same error, about another of the arguments.</summary>
+    internal EvalException Reblame(int argument) =>
+        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument } };
+
     /// <summary>The same error, saying which macro made the code that failed.</summary>
     internal EvalException InExpansionOf(string macro)
     {
@@ -44,12 +54,13 @@ public class EvalException(string message, SourcePosition position, Exception? c
         return new(Detail + suffix, Position, InnerException)
         {
             InExpansion = true,
+            Blame = Blame,
             Details = Details is null ? null : Details with { Title = Details.Title + suffix }
         };
     }
 
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details };
+    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details, Blame = Blame };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -320,7 +331,7 @@ public sealed partial class Evaluator
                 {
                     var left = Eval(list[1], env);
                     var right = Eval(list[2], env);
-                    return Result(CallBinary(binary, left, right, list.Position));
+                    return Result(CallBinary(binary, left, right, list));
                 }
 
                 var args = new SExprBase[list.Count - 1];
@@ -328,28 +339,30 @@ public sealed partial class Evaluator
                 var takesTypes = callee is BuiltinFunction { TakesTypes: true };
                 foreach (var argument in list.Rest)
                     args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
-                // apply is replaced by the call it describes.
+                // apply is replaced by the call it describes. Its arguments are then not the ones written.
+                var call = list;
                 while ((object)callee == _apply)
                 {
                     try
                     {
                         (callee, args) = Spread(args);
+                        call = null;
                     }
                     catch (EvalException error) when (!error.Position.IsKnown)
                     {
-                        throw error.At(list.Position);
+                        throw PlaceIn(error, call, list.Position);
                     }
                 }
 
                 // A generic function is replaced by the method it chooses, which is then called like any function.
                 if (callee is GenericFunction generic)
                 {
-                    var method = generic.Dispatch(args, list.Position);
+                    var method = generic.Dispatch(args, list.Position, call);
                     if (IsUserRestMethod(generic, method)) restMethod = method.Position;
                     callee = method.Body;
                 }
 
-                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position));
+                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position, call));
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;
@@ -401,7 +414,26 @@ public sealed partial class Evaluator
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
-    private static SExprBase CallBuiltin(BuiltinFunction builtin, SExprBase[] args, SourcePosition at)
+    // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
+    // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.
+    internal static EvalException PlaceIn(EvalException error, List? call, SourcePosition at) =>
+        PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
+            ? call[blame.Argument + 1]
+            : null, at);
+
+    private static EvalException PlaceOn(EvalException error, SExprBase? written, SourcePosition at)
+    {
+        if (error.Blame is not { } blame) return error.At(at);
+
+        var mapped = written is { Position.IsKnown: true } && written.Position != at;
+        return new EvalException(error.Detail, mapped ? written!.Position : at, error.InnerException)
+        {
+            Details = blame.Explain(mapped)
+        };
+    }
+
+    private static SExprBase CallBuiltin(
+        BuiltinFunction builtin, SExprBase[] args, SourcePosition at, List? call = null)
     {
         try
         {
@@ -409,7 +441,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(at); // builtins don't know where they were called from
+            throw PlaceIn(e, call, at); // builtins don't know where they were called from
         }
         catch (DivideByZeroException e)
         {
@@ -422,15 +454,16 @@ public sealed partial class Evaluator
     }
 
     private static SExprBase CallBinary(
-        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, SourcePosition at)
+        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, List call)
     {
+        var at = call.Position;
         try
         {
             return binary(left, right);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(at);
+            throw PlaceIn(e, call, at);
         }
         catch (DivideByZeroException e)
         {
@@ -656,7 +689,7 @@ public sealed partial class Evaluator
 
     private enum Op { Add, Subtract, Multiply, Divide }
 
-    private static Rank RankOf(SExprBase x, string name) => x switch
+    private static Rank RankOf(SExprBase x, string name, int argument = 0, bool every = false) => x switch
     {
         ByteValue => Rank.Byte,
         IntValue => Rank.Int,
@@ -665,7 +698,8 @@ public sealed partial class Evaluator
         RatioValue => Rank.Ratio,
         FloatValue => Rank.Float,
         DoubleValue => Rank.Double,
-        _ => throw new EvalException($"{name}: not a number: {x.ToSyntax()}", x.Position)
+        _ => throw EvalException.Blaming($"{name}: not a number: {x.ToSyntax()}",
+            new Blame(argument, name, "Number", x) { Every = every })
     };
 
     private static SExprBase Fold(IReadOnlyList<SExprBase> args, string name, long identity,
@@ -673,18 +707,38 @@ public sealed partial class Evaluator
     {
         if (args.Count == 0) return new IntValue(identity);
         var acc = args[0];
-        if (acc is not DotNetObject) RankOf(acc, name);
-        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
-        return acc;
+        if (acc is not DotNetObject) RankOf(acc, name, every: true);
+        return Accumulate(args, op);
     }
 
     private static SExprBase FoldWithInverse(IReadOnlyList<SExprBase> args, string name,
         Func<SExprBase, SExprBase, SExprBase> op, Func<SExprBase, SExprBase> unary)
     {
         if (args.Count == 0) throw new EvalException($"{name} needs at least one argument", default);
-        if (args.Count == 1) return unary(args[0]);
+        if (args.Count > 1) return Accumulate(args, op);
+        try
+        {
+            return unary(args[0]);
+        }
+        catch (EvalException e) when (e.Blame is not null)
+        {
+            throw e.Reblame(0); // the other operand is the 0 or 1 that was put there
+        }
+    }
+
+    private static SExprBase Accumulate(IReadOnlyList<SExprBase> args, Func<SExprBase, SExprBase, SExprBase> op)
+    {
         var acc = args[0];
-        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
+        var i = 1;
+        try
+        {
+            for (; i < args.Count; i++) acc = op(acc, args[i]);
+        }
+        catch (EvalException e) when (e.Blame is { Argument: 1 })
+        {
+            throw e.Reblame(i);
+        }
+
         return acc;
     }
 
@@ -752,7 +806,7 @@ public sealed partial class Evaluator
                 : throw new EvalException($"{name}: cannot use {a.ToSyntax()} with {b.ToSyntax()}", default);
         }
 
-        var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
+        var rank = (Rank)Math.Max((int)RankOf(a, name, 0, every: true), (int)RankOf(b, name, 1, every: true));
         if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
         switch (rank)
         {

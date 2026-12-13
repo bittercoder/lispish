@@ -24,21 +24,26 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(list.Position);
+            // The keys and values are counted alternately.
+            var written = e.Blame is { Argument: var index }
+                ? DictEntry(list[(types is null ? 1 : 2) + index / 2], list)[index % 2]
+                : null;
+            throw PlaceOn(e, written, list.Position);
         }
     }
 
     private SExprBase EvalHashSet(List list, Environment env)
     {
         var type = list.Rest.IsEmpty ? null : TypeWritten(list[1], env);
-        var items = (type is null ? list.Rest : list.Rest.Rest).Select(item => Eval(item, env)).ToArray();
+        var written = type is null ? list.Rest : list.Rest.Rest;
+        var items = written.Select(item => Eval(item, env)).ToArray();
         try
         {
             return DotNet.MakeHashSet(type, items);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(list.Position);
+            throw PlaceOn(e, e.Blame is { Argument: var index } ? written[index] : null, list.Position);
         }
     }
 
@@ -73,8 +78,8 @@ public sealed partial class Evaluator
             var entry = DictEntry(items[i], form);
             items[i] = Rebuild(
             [
-                Literal(await EvalAsync(entry.First, env, tail: false)),
-                Literal(await EvalAsync(entry.Rest.First, env, tail: false))
+                LiteralAt(await EvalAsync(entry.First, env, tail: false), entry.First),
+                LiteralAt(await EvalAsync(entry.Rest.First, env, tail: false), entry.Rest.First)
             ], entry.Position);
         }
 
@@ -85,7 +90,7 @@ public sealed partial class Evaluator
     {
         var items = form.ToArray();
         for (var i = items.Length > 1 && TypeWritten(items[1], env) is not null ? 2 : 1; i < items.Length; i++)
-            items[i] = Literal(await EvalAsync(items[i], env, tail: false));
+            items[i] = LiteralAt(await EvalAsync(items[i], env, tail: false), items[i]);
         return Rebuild(items, form.Position);
     }
 }

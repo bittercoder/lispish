@@ -115,7 +115,7 @@ public sealed partial class Evaluator
                             if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First))
                             {
                                 var function = await EvalAsync(call.First, env, tail: false);
-                                var (callee, args) = await Arguments(function, call, env);
+                                var (callee, args, written) = await Arguments(function, call, env);
                                 if (callee is BuiltinFunction { Async: { } next })
                                 {
                                     (expr, env) = await EnterAsync(next, args, call.Position);
@@ -124,7 +124,7 @@ public sealed partial class Evaluator
                                     continue;
                                 }
 
-                                return await AwaitValue(Apply(callee, args, call.Position), list.Position);
+                                return await AwaitValue(Apply(callee, args, call.Position, written), list.Position);
                             }
 
                             return await AwaitValue(await EvalAsync(operand, env, tail: false), list.Position);
@@ -216,10 +216,10 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                var (target, arguments) = await Arguments(evaluated, list, env);
+                var (target, arguments, passed) = await Arguments(evaluated, list, env);
                 return (object)target == _load
                     ? await LoadAsync(arguments, list.Position)
-                    : Apply(target, arguments, list.Position);
+                    : Apply(target, arguments, list.Position, passed);
             }
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
@@ -333,11 +333,16 @@ public sealed partial class Evaluator
         ? new List(new Symbol("quote"), value)
         : value;
 
+    // The same, placed where the expression it came from was, for an error that blames it.
+    private static List LiteralAt(SExprBase value, SExprBase written) =>
+        List.Cons(new Symbol("quote"), new List(value), written.Position);
+
     private static List Rebuild(SExprBase[] items, SourcePosition at) =>
         List.Cons(items[0], new List(items[1..]), at);
 
-    // The function a call makes, with apply replaced by what it describes, and its arguments.
-    private async ValueTask<(SExprBase Function, SExprBase[] Args)> Arguments(
+    // The function a call makes, with apply replaced by what it describes, and its arguments. Written is the call, if
+    // the arguments are still those written in it.
+    private async ValueTask<(SExprBase Function, SExprBase[] Args, List? Written)> Arguments(
         SExprBase callee, List call, Environment env)
     {
         if (!IsFunction(callee))
@@ -351,19 +356,21 @@ public sealed partial class Evaluator
                 ? await EvalArgumentAsync(argument, env)
                 : await EvalAsync(argument, env, tail: false);
 
+        var written = call;
         while ((object)callee == _apply)
         {
             try
             {
                 (callee, args) = Spread(args);
+                written = null;
             }
             catch (EvalException error) when (!error.Position.IsKnown)
             {
-                throw error.At(call.Position);
+                throw PlaceIn(error, written, call.Position);
             }
         }
 
-        return (callee, args);
+        return (callee, args, written);
     }
 
     // Carries on with the body of an async function, in place of the one that awaited the call of it.
@@ -375,14 +382,14 @@ public sealed partial class Evaluator
     }
 
     // Calls a function whose arguments have been evaluated.
-    private SExprBase Apply(SExprBase function, SExprBase[] args, SourcePosition at)
+    private SExprBase Apply(SExprBase function, SExprBase[] args, SourcePosition at, List? call)
     {
-        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
+        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
 
         EnterCall(at);
         try
         {
-            return Invoke(function, args, at);
+            return Invoke(function, args, at, call);
         }
         finally
         {

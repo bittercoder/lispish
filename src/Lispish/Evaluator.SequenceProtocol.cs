@@ -25,9 +25,9 @@ public sealed partial class Evaluator : ISequenceProtocol
         var generic = new GenericFunction(name, 1)
         {
             ArityError = $"{name} takes exactly one argument",
-            NoMethodError = args => $"{name}: expected a list, got {args[0].ToSyntax()}"
+            NoMethodError = args => NotAList(args[0], name, 0)
         };
-        var builtin = new BuiltinFunction(name, (args, _) => body(AsSequence(args[0], name)));
+        var builtin = new BuiltinFunction(name, (args, _) => body(AsSequence(args[0], name, 0)));
         foreach (var type in BuiltInSequenceTypes) generic.Add(new Method([type], builtin, default));
         _global.Define(name, generic);
         return generic;
@@ -45,7 +45,7 @@ public sealed partial class Evaluator : ISequenceProtocol
         }
 
         first = CallMethod(_first, record);
-        rest = AsSequence(CallMethod(_rest, record), "rest"); // InvokeMethod has checked that it is a sequence or nil
+        rest = AsSequence(CallMethod(_rest, record), "rest", -1); // InvokeMethod has checked that it is a sequence or nil
         return true;
     }
 
@@ -53,7 +53,7 @@ public sealed partial class Evaluator : ISequenceProtocol
     private SExprBase CallMethod(GenericFunction generic, RecordValue record)
     {
         SExprBase[] args = [record];
-        var method = generic.Dispatch(args, record.Position);
+        var method = generic.Dispatch(args, default);
         var outer = Current;
         Current = this;
         try

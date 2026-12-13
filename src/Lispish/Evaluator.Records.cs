@@ -63,8 +63,8 @@ public sealed partial class Evaluator
                 if (args.Count != 1) throw new EvalException($"{accessor} takes exactly one argument", default);
                 return args[0] is RecordValue record && record.Type == type
                     ? record.Values[index]
-                    : throw new EvalException(
-                        $"{accessor}: expected a {type.Name}, got {args[0].ToSyntax()}", default);
+                    : throw EvalException.Blaming($"{accessor}: expected a {type.Name}, got {args[0].ToSyntax()}",
+                        new Blame(0, accessor, type.Name, args[0]));
             });
         }
     }
