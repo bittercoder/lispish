@@ -27,14 +27,19 @@ public sealed class Feed : IDisposable
             """);
         Directory.CreateDirectory(System.IO.Path.Combine(Path, "feed"));
 
-        Pack(Words, "1.0.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "hello"; }""");
-        Pack(Words, "2.0.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "howdy"; }""");
-        // The same assembly version as 1.0.0, as many packages keep from one release to the next.
-        Pack(Words, "1.1.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "hiya"; }""",
-            properties: "<AssemblyVersion>1.0.0.0</AssemblyVersion>");
-        Pack(Greeter, "1.0.0",
-            $$"""namespace {{Id}}; public static class Greeter { public static string Greet(string name) => Words.Hello + " " + name; }""",
-            $"<PackageReference Include=\"{Words}\" Version=\"1.0.0\" />");
+        // Each pack is a run of the SDK, so they are made at once. Greeter needs Words 1.0.0 in the feed first.
+        Parallel.Invoke(
+            () =>
+            {
+                Pack(Words, "1.0.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "hello"; }""");
+                Pack(Greeter, "1.0.0",
+                    $$"""namespace {{Id}}; public static class Greeter { public static string Greet(string name) => Words.Hello + " " + name; }""",
+                    $"<PackageReference Include=\"{Words}\" Version=\"1.0.0\" />");
+            },
+            () => Pack(Words, "2.0.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "howdy"; }"""),
+            // The same assembly version as 1.0.0, as many packages keep from one release to the next.
+            () => Pack(Words, "1.1.0", $$"""namespace {{Id}}; public static class Words { public static string Hello => "hiya"; }""",
+                properties: "<AssemblyVersion>1.0.0.0</AssemblyVersion>"));
     }
 
     public void Pack(string id, string version, string source, string references = "", string properties = "")
