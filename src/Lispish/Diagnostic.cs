@@ -1,7 +1,11 @@
 namespace Lispish;
 
 /// <summary>A place in the source that a diagnostic points at, and what to say under it.</summary>
-public sealed record Label(SourcePosition At, string? Text = null);
+public sealed record Label(SourcePosition At, string? Text = null)
+{
+    /// <summary>How many characters to mark, or 0 to mark the expression that is read there.</summary>
+    public int Length { get; init; }
+}
 
 /// <summary>
 /// What an error has to say, in parts, for <see cref="DiagnosticRenderer"/> to lay out. The exception's Message stays

@@ -93,6 +93,7 @@ public class DiagnosticRendererTests
               │
             1 │ (+ 1
               │ ^ Unterminated list, missing ')'
+              │     - a ) is probably missing here
             """), Render("(+ 1"));
 
     [Fact]

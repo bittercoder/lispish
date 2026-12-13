@@ -93,7 +93,11 @@ public sealed class FormatCommandTests : IDisposable
         Assert.Equal("(a", File.ReadAllText(broken));
         Assert.Equal([(byte)'"', 0xFF, (byte)'"'], File.ReadAllBytes(binary));
         Assert.Equal("(a)\n", File.ReadAllText(fine));
-        Assert.Equal(3, _errors.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        // What does not parse is shown in place; the other two are a line each.
+        Assert.Contains($"┌─ {broken}:1:1", _errors.ToString());
+        Assert.Contains("1 │ (a", _errors.ToString());
+        Assert.Contains("binary.lsp: ", _errors.ToString());
+        Assert.Contains("missing.lsp: ", _errors.ToString());
     }
 
     [Theory]

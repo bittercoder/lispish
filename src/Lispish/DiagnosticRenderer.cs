@@ -135,6 +135,10 @@ public static class DiagnosticRenderer
         var (number, column) = (label.At.Line, label.At.Column);
         if (text is null || number > lines.Length || column > lines[number - 1].Length + 1) return null;
 
+        // A mark of a given length is on the one line, even where it is just past the end of it.
+        if (label.Length > 0)
+            return new Span(number, column - 1, number, column - 1 + label.Length, label.Text, primary);
+
         var offset = column - 1;
         for (var i = 0; i < number - 1; i++)
         {

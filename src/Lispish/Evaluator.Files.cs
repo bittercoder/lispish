@@ -308,10 +308,15 @@ public sealed partial class Evaluator
         }
         catch (ParseException e)
         {
-            var at = new SourcePosition(e.Line, e.Column).In(file);
+            e.Code = new SourceText(path, text);
+            var diagnostic = e.Diagnostic;
+            Label InFile(Label label) => label with { At = label.At.In(file) };
             throw new EvalException($"Parse error in {path}: {e.Message}", default, e)
             {
-                Details = e.Diagnostic with { Primary = new Label(at, e.Detail) }
+                Details = diagnostic with
+                {
+                    Primary = InFile(diagnostic.Primary!), Secondary = [..diagnostic.Secondary.Select(InFile)]
+                }
             };
         }
         ModuleHeader? header = null;

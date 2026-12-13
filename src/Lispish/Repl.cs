@@ -126,15 +126,7 @@ public static class Repl
                 ['"', .. var path, '"'] => File.ReadAllText(path),
                 _ => throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
             };
-            try
-            {
-                output.Write(Formatter.Format(source, width));
-            }
-            catch (ParseException e)
-            {
-                e.Code = new SourceText(null, source);
-                throw;
-            }
+            output.Write(Formatter.Format(source, width));
         }
         catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
         {

@@ -73,8 +73,13 @@ public static class FormatCommand
             {
                 action();
             }
-            catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException
-                                          or DecoderFallbackException)
+            catch (ParseException e)
+            {
+                failed = true;
+                e.Code = e.Code! with { Name = name };
+                errors.WriteLine(DiagnosticRenderer.Render(e));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
                 failed = true;
                 errors.WriteLine($"{name}: {e.Message.ReplaceLineEndings(" ")}");
