@@ -39,6 +39,8 @@ generics.md
 protocols.md
 [Errors and resources]
 errors.md
+error-messages.md
+raising-errors.md
 exceptions.md
 resources.md
 [Working with .NET]

@@ -23,14 +23,18 @@ public sealed partial class Evaluator
     /// it to be in. It is written to standard error unless this is set.
     /// </summary>
     public Action<Exception> UnhandledAsyncError { get; set; } =
-        error => Console.Error.WriteLine($"Unhandled error in an async function: {error.Message}");
+        error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error)}");
 
     private SExprBase EvalAsyncLambda(List list, Environment env) =>
         AsyncFunction((ClosureValue)EvalLambda(list, env));
 
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
     private BuiltinFunction AsyncFunction(ClosureValue closure, bool awaitsResult = false) =>
-        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, awaitsResult)) { Async = closure };
+        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, null, awaitsResult))
+        {
+            Async = closure,
+            Start = (args, at, call) => StartAsync(closure, args, at, call, awaitsResult)
+        };
 
     // A method that returns a task and has no await may still have to wait, to dispose of something or to load a file.
     // It is then run as an async function that awaits any task its body gives, so that it gives what it did before.
@@ -46,9 +50,9 @@ public sealed partial class Evaluator
 
     // Runs the function as far as its first wait, and gives the task for the rest.
     private DotNetObject StartAsync(
-        ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, bool awaitsResult)
+        ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
-        var scope = Bind(closure, [..args], at);
+        var scope = Bind(closure, [..args], at, call);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
         (Current, _loader) = (this, Loading.CalledBy(_loader));
@@ -78,7 +82,15 @@ public sealed partial class Evaluator
         var result = await EvalAsync(last, scope, tail: true);
         if (awaitsResult && TaskOf(result) is { } task)
         {
-            await Resuming(task);
+            try
+            {
+                await Resuming(task);
+            }
+            catch (EvalException e)
+            {
+                throw e.Again(default, keepCalls: true);
+            }
+
             result = ResultOf(task);
         }
 
@@ -115,16 +127,16 @@ public sealed partial class Evaluator
                             if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First))
                             {
                                 var function = await EvalAsync(call.First, env, tail: false);
-                                var (callee, args) = await Arguments(function, call, env);
+                                var (callee, args, written) = await Arguments(function, call, env);
                                 if (callee is BuiltinFunction { Async: { } next })
                                 {
-                                    (expr, env) = await EnterAsync(next, args, call.Position);
+                                    (expr, env) = await EnterAsync(next, args, call.Position, written);
                                     expanded = null;
                                     expansions = 0;
                                     continue;
                                 }
 
-                                return await AwaitValue(Apply(callee, args, call.Position), list.Position);
+                                return await AwaitValue(Apply(callee, args, call.Position, written), list.Position);
                             }
 
                             return await AwaitValue(await EvalAsync(operand, env, tail: false), list.Position);
@@ -216,20 +228,17 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                var (target, arguments) = await Arguments(evaluated, list, env);
+                var (target, arguments, passed) = await Arguments(evaluated, list, env);
                 return (object)target == _load
                     ? await LoadAsync(arguments, list.Position)
-                    : Apply(target, arguments, list.Position);
+                    : Apply(target, arguments, list.Position, passed);
             }
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
-            {
-                InExpansion = true
-            };
+            throw e.InExpansionOf(m.Name);
         }
-        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
+        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
             throw e.At(calledAt);
         }
@@ -271,8 +280,15 @@ public sealed partial class Evaluator
             {
                 if (!Matches(clause.Pattern, exception, env)) continue;
                 var scope = CatchScope(clause, exception, env);
-                if (clause.When is null || IsTruthy(await EvalAsync(clause.When, scope, tail: false)))
+                if (clause.When is not null && !IsTruthy(await EvalAsync(clause.When, scope, tail: false))) continue;
+                try
+                {
                     return await EvalBodyAsync(clause.Body, scope);
+                }
+                catch (EvalException again) when (again.LeavingCatch(exception))
+                {
+                    throw; // not reached
+                }
             }
 
             ExceptionDispatchInfo.Throw(error);
@@ -336,15 +352,20 @@ public sealed partial class Evaluator
         ? new List(new Symbol("quote"), value)
         : value;
 
+    // The same, placed where the expression it came from was, for an error that blames it.
+    private static List LiteralAt(SExprBase value, SExprBase written) =>
+        List.Cons(new Symbol("quote"), new List(value), written.Position);
+
     private static List Rebuild(SExprBase[] items, SourcePosition at) =>
         List.Cons(items[0], new List(items[1..]), at);
 
-    // The function a call makes, with apply replaced by what it describes, and its arguments.
-    private async ValueTask<(SExprBase Function, SExprBase[] Args)> Arguments(
+    // The function a call makes, with apply replaced by what it describes, and its arguments. Written is the call, if
+    // the arguments are still those written in it.
+    private async ValueTask<(SExprBase Function, SExprBase[] Args, List? Written)> Arguments(
         SExprBase callee, List call, Environment env)
     {
         if (!IsFunction(callee))
-            throw new EvalException($"Not a function: {call.First.ToSyntax()}", call.First.Position);
+            throw NotAFunction(call, callee);
 
         var args = new SExprBase[call.Count - 1];
         var count = 0;
@@ -354,44 +375,53 @@ public sealed partial class Evaluator
                 ? await EvalArgumentAsync(argument, env)
                 : await EvalAsync(argument, env, tail: false);
 
+        var written = call;
         while ((object)callee == _apply)
         {
             try
             {
                 (callee, args) = Spread(args);
+                written = null;
             }
             catch (EvalException error) when (!error.Position.IsKnown)
             {
-                throw error.At(call.Position);
+                throw PlaceIn(error, written, call.Position);
             }
         }
 
-        return (callee, args);
+        return (callee, args, written);
     }
 
     // Carries on with the body of an async function, in place of the one that awaited the call of it.
     private async ValueTask<(SExprBase Last, Environment Scope)> EnterAsync(
-        ClosureValue closure, SExprBase[] args, SourcePosition at)
+        ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
-        var scope = Bind(closure, args, at);
+        var scope = Bind(closure, args, at, call);
         return (await EvalAllButLastAsync(closure.Body, scope), scope);
     }
 
     // Calls a function whose arguments have been evaluated.
-    private SExprBase Apply(SExprBase function, SExprBase[] args, SourcePosition at)
+    private SExprBase Apply(SExprBase function, SExprBase[] args, SourcePosition at, List? call)
     {
-        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
+        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
 
         EnterCall(at);
         try
         {
-            return Invoke(function, args, at);
+            return Invoke(function, args, at, call);
+        }
+        catch (EvalException e) when (e.LeavingCall(NameOf(function), at))
+        {
+            throw; // not reached
         }
         finally
         {
             _depth--;
         }
     }
+
+    private static string? NameOf(SExprBase function) =>
+        function is GenericFunction generic ? generic.Name : (function as ClosureValue)?.Name;
 
     // Where Lispish waits for what it is given to await, and so where it carries on, maybe on another thread.
     private async ValueTask<SExprBase> AwaitValue(SExprBase value, SourcePosition at)
@@ -402,7 +432,12 @@ public sealed partial class Evaluator
         {
             await Resuming(task);
         }
-        catch (Exception e) when (e is not EvalException)
+        // The task keeps its exception, and gives the same one to whatever else awaits it.
+        catch (EvalException e)
+        {
+            throw e.Again(at, keepCalls: true);
+        }
+        catch (Exception e)
         {
             throw new EvalException($"await: {e.Message}", at, e);
         }

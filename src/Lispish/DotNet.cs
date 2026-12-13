@@ -139,7 +139,7 @@ internal static partial class DotNet
     public static void LoadFramework() => _ = Framework.Value;
 
     public static Type FindType(string name, SourcePosition at) =>
-        TryFindType(name, out var type) ? type : throw new EvalException($"Unknown .NET type: {name}", at);
+        TryFindType(name, out var type) ? type : throw UnknownType(name, at);
 
     private static readonly ConcurrentDictionary<(Type, string), BuiltinFunction> StaticMethods = new();
 
@@ -185,7 +185,7 @@ internal static partial class DotNet
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
             return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
 
-        throw new EvalException($"{symbol.Package} has no public static member named {symbol.Name}", at);
+        throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
     }
 
     private static BuiltinFunction MethodFunction(Symbol symbol, MemberInfo[] members, Type[]? typeArguments)

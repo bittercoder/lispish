@@ -97,12 +97,12 @@ public sealed partial class Evaluator
         || expression is List { IsEmpty: false, First: Symbol head } && DotNet.IsMemberName(head.Name);
 
     // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).
-    private static BuiltinFunction Specialise(Symbol symbol, Environment env)
+    private BuiltinFunction Specialise(Symbol symbol, Environment env)
     {
         var at = symbol.Position;
         if (!TypeNames.TrySplitGeneric(symbol.Name, out var definition, out var arguments)
             || definition[..definition.IndexOf('<')] is var name && !env.TryLookup(name, out var value))
-            throw new EvalException(UnboundMessage(symbol, env), at);
+            throw Unbound(symbol, env, at);
 
         if (value is not BuiltinFunction { Specialise: { } specialise })
             throw new EvalException($"{name} takes no type arguments", at);

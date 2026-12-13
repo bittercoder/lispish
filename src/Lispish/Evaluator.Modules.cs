@@ -131,11 +131,17 @@ public sealed partial class Evaluator
             var target = rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name;
             if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position, reload);
             else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position, reload);
-            else throw new EvalException($"require: {module.Name} does not export {name.Name}", name.Position);
+            else throw NotExported(module, name);
         }
 
         return NilValue.Instance;
     }
+
+    private static EvalException NotExported(Module module, Symbol name) =>
+        new($"require: {module.Name} does not export {name.Name}", name.Position)
+        {
+            Explain = _ => new Diagnostic("Not exported") { Hint = ExportHint(module, name.Name, "") }
+        };
 
     // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
     private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)

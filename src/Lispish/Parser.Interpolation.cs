@@ -91,8 +91,7 @@ public static partial class Parser
             catch (ParseException e)
             {
                 // The line and column would be ones within the expression, so they are left off.
-                var message = e.Message[..e.Message.LastIndexOf(" (line ", StringComparison.Ordinal)];
-                throw new FormatException($"in {Quoted()}: {message}", e);
+                throw new FormatException($"in {Quoted()}: {e.Detail}", e);
             }
         }
 

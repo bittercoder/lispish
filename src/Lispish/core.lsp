@@ -63,6 +63,13 @@
 (defmacro define-async ((name & parameters) & body)
   `(define ,name (async-lambda ,parameters ,@body)))
 
+; ---- errors
+
+; (check-arg parameter test expected option...) raises an error that blames the argument the caller wrote for the
+; parameter, unless the test is true. The options are those of raise-error.
+(defmacro check-arg (parameter test expected & options)
+  `(unless ,test (raise-error nil :blame ,parameter :expected ,expected ,@options)))
+
 ; ---- functions
 
 (define (not x) (if x false true))
@@ -131,13 +138,16 @@
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
         (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
         ; A set, or a dictionary such as OrderedDictionary.
-        :else (.Contains coll x)))
+        :else (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set"
+                              (.Contains coll x))))
 
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
-  (cond (has? dictionary key) (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
-                                  (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
-                                  (.Item dictionary key))
+  (cond (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+                        (has? dictionary key))
+        (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
+            (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
+            (.Item dictionary key))
         (empty? default) nil
         :else (first default)))
 
@@ -145,7 +155,8 @@
 (define (put! dictionary key value)
   (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
-      (set! (.Item dictionary key) value))
+      (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+                      (set! (.Item dictionary key) value)))
   value)
 
 ; ---- binding

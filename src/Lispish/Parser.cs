@@ -11,6 +11,14 @@ public class ParseException(string message, int line, int column)
 {
     public int Line { get; } = line;
     public int Column { get; } = column;
+
+    /// <summary>The message without the position suffix.</summary>
+    public string Detail { get; } = message;
+
+    /// <summary>The text that did not parse, when what threw this kept it.</summary>
+    internal SourceText? Code { get; set; }
+
+    public Diagnostic Diagnostic => ParseDiagnostics.Describe(this);
 }
 
 /// <summary>
@@ -59,12 +67,15 @@ public static partial class Parser
     }
 
     /// <summary>Parses zero or more top-level expressions.</summary>
-    public static IReadOnlyList<SExprBase> ParseAll(string text)
+    public static IReadOnlyList<SExprBase> ParseAll(string text) => ParseAll(text, 0, 0);
+
+    // The positions say which file or entry the text is, as SourceStore numbers them.
+    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry)
     {
         var stack = RentStack();
         try
         {
-            var reader = new Reader(text, stack);
+            var reader = new Reader(text, stack) { File = file, Entry = entry };
             var results = new List<SExprBase>();
             reader.SkipTrivia();
             while (!reader.AtEnd)
@@ -73,6 +84,29 @@ public static partial class Parser
                 reader.SkipTrivia();
             }
             return results;
+        }
+        finally
+        {
+            ReturnStack(stack);
+        }
+    }
+
+    /// <summary>
+    /// Where the expression starting at an index ends, or null if there is none to read there. The parser records only
+    /// where each starts.
+    /// </summary>
+    internal static int? EndOfExpression(string text, int start)
+    {
+        if (start >= text.Length || char.IsWhiteSpace(text[start])) return null;
+        var stack = RentStack();
+        try
+        {
+            var reader = new Reader(text, stack);
+            return reader.EndOfExpression(start);
+        }
+        catch (ParseException)
+        {
+            return null;
         }
         finally
         {
@@ -166,11 +200,14 @@ public static partial class Parser
         private int _line = 1;
         private int _column = 1;
 
+        public int File { private get; init; }
+        public int Entry { private get; init; }
+
         public readonly bool AtEnd => _pos >= _text.Length;
 
         public readonly int Offset => _pos;
 
-        private static SourcePosition Pos(int line, int column) => new(line, column);
+        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
         public readonly ParseException Error(string message) => new(message, _line, _column);
 
@@ -246,6 +283,14 @@ public static partial class Parser
             // The synthesized head takes the prefix's position.
             var symbol = new Symbol(InternName(head)) { Position = position };
             return List.Cons(symbol, List.Cons(inner, List.Empty), position);
+        }
+
+        // The reader is used only for where it gets to, so lines and columns are not right.
+        public int EndOfExpression(int start)
+        {
+            _pos = start;
+            ReadExpr();
+            return _pos;
         }
 
         public SExprBase ReadExpr()

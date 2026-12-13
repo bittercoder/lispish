@@ -1,0 +1,36 @@
+namespace Lispish;
+
+/// <summary>A place in the source that a diagnostic points at, and what to say under it.</summary>
+public sealed record Label(SourcePosition At, string? Text = null)
+{
+    /// <summary>How many characters to mark, or 0 to mark the expression that is read there.</summary>
+    public int Length { get; init; }
+}
+
+/// <summary>
+/// What an error has to say, in parts, for <see cref="DiagnosticRenderer"/> to lay out. The exception's Message stays
+/// the one line that code sees.
+/// </summary>
+public sealed record Diagnostic(string Title)
+{
+    /// <summary>Where the error is. Its position is the error's if it has none of its own.</summary>
+    public Label? Primary { get; init; }
+
+    /// <summary>Other places that help to explain it.</summary>
+    public IReadOnlyList<Label> Secondary { get; init; } = [];
+
+    /// <summary>A paragraph of explanation, shown below the source.</summary>
+    public string? Text { get; init; }
+
+    public string? Expected { get; init; }
+    public string ExpectedIntro { get; init; } = "Expected:";
+    public string? Actual { get; init; }
+    public string ActualIntro { get; init; } = "But found:";
+    public string? Hint { get; init; }
+
+    /// <summary>The calls that were waiting when the error was raised, innermost first. Tail calls are not among them.</summary>
+    public IReadOnlyList<CalledFrom> Calls { get; init; } = [];
+
+    /// <summary>The text that places with no file or entry of their own are in, as for a parse error.</summary>
+    public SourceText? Source { get; init; }
+}

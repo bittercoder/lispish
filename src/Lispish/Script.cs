@@ -4,7 +4,8 @@ namespace Lispish;
 public static class Script
 {
     /// <summary>Evaluates a file, with the arguments as <c>*args*</c>. Returns the exit code.</summary>
-    public static int Run(string path, IReadOnlyList<string> args, TextWriter errors, Evaluator? evaluator = null)
+    public static int Run(
+        string path, IReadOnlyList<string> args, TextWriter errors, Evaluator? evaluator = null, bool color = false)
     {
         evaluator ??= new Evaluator();
         evaluator.DefineArguments(args);
@@ -15,7 +16,7 @@ public static class Script
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {
-            errors.WriteLine($"Error: {e.Message}");
+            errors.WriteLine(DiagnosticRenderer.Render(e, color));
             return 1;
         }
     }

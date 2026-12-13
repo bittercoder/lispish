@@ -1,0 +1,247 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public sealed class HintTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose() => _folder.Dispose();
+
+    private static EvalException Fails(string source, Evaluator? evaluator = null) =>
+        Assert.Throws<EvalException>(() => (evaluator ?? new Evaluator()).EvalAll(source));
+
+    private static Diagnostic Explains(string source) => Fails(source).Diagnostic;
+
+    [Fact]
+    public void An_unbound_symbol_suggests_a_similar_name()
+    {
+        var error = Fails("(define total 1)\n(+ totl 1)");
+        Assert.Equal("Unbound symbol: totl (line 2, column 4)", error.Message);
+        Assert.Equal(
+            """
+            error: Unbound symbol
+              ┌─ input:2:4
+              │
+            2 │ (+ totl 1)
+              │    ^^^^ nothing is named totl
+
+            Did you mean total?
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("(frist (list))", "Did you mean first?")]
+    [InlineData("(let (count 1) cuont)", "Did you mean count?")]
+    [InlineData("(define Total 1) total", "Did you mean Total?")]
+    [InlineData("(flter first (list))", "Did you mean filter?")]
+    [InlineData("zzqqy", null)]
+    [InlineData("(q)", null)]
+    [InlineData("(map if (list))", "if is a special form, so it has no value of its own. Wrap it in a lambda.")]
+    [InlineData("(defrecord Order (id total)) (Order-totl (Order 1 2))",
+        "The record Order has no field totl. Its fields are id and total. Did you mean Order-total?")]
+    [InlineData("(defrecord Order (id total)) (Order-price (Order 1 2))",
+        "The record Order has no field price. Its fields are id and total.")]
+    public void An_unbound_symbol_has_a_hint_where_there_is_something_to_say(string source, string? hint) =>
+        Assert.Equal(hint, Explains(source).Hint);
+
+    [Fact]
+    public void An_unbound_symbol_with_no_position_still_says_its_name()
+    {
+        var error = Assert.Throws<EvalException>(() => new Evaluator().Eval(new Symbol("nope")));
+        Assert.Contains("nothing is named nope", DiagnosticRenderer.Render(error), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void The_suggestion_is_the_same_each_time_it_is_asked_for()
+    {
+        var error = Fails("lenght");
+        Assert.Same(error.Diagnostic, error.Diagnostic);
+    }
+
+    [Fact]
+    public void A_name_that_a_loaded_module_exports_says_how_to_require_it()
+    {
+        var evaluator = new Evaluator();
+        var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define (shout s) s)");
+        evaluator.EvalAll($"(require \"{path}\")");
+        var hint = Fails("(shout \"a\")", evaluator).Diagnostic.Hint;
+        Assert.Equal($"The module strings exports shout: (require \"{path}\" :refer (shout))", hint);
+        Assert.Equal($"The module strings exports shout: (require \"{path}\" :as strings)",
+            Fails("(strings/shout \"a\")", evaluator).Diagnostic.Hint);
+    }
+
+    [Theory]
+    [InlineData("(s/shut 1)", "Did you mean s/shout?")]
+    [InlineData("(s/zzz 1)", "The module strings exports shout.")]
+    public void A_name_a_module_does_not_export_lists_what_it_does(string use, string hint)
+    {
+        var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define (shout s) s)");
+        Assert.Equal(hint, Explains($"(require \"{path}\" :as s)\n{use}").Hint);
+    }
+
+    [Fact]
+    public void Referring_to_what_a_module_does_not_export_suggests_what_it_does()
+    {
+        var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define (shout s) s)");
+        Assert.Equal("Did you mean shout?", Explains($"(require \"{path}\" :refer (shot))").Hint);
+    }
+
+    [Fact]
+    public void An_unknown_dotnet_type_suggests_its_full_name() =>
+        Assert.Equal("Did you mean System.Text.StringBuilder?", Explains("(new StringBuilder)").Hint);
+
+    [Fact]
+    public void The_wrong_number_of_arguments_shows_the_signature_and_the_definition()
+    {
+        var error = Fails("(define (add a b)\n  (+ a b))\n(add 1)");
+        Assert.Equal("The function add takes 2 argument(s) but was given 1 (line 3, column 1)", error.Message);
+        Assert.Equal(
+            """
+            error: Wrong number of arguments
+              ┌─ input:3:1
+              │
+            1 │ (define (add a b)
+              │         --------- add is defined here
+              ⋮
+            3 │ (add 1)
+              │ ^^^^^^^ 1 argument given
+
+            The function add takes 2 arguments:
+
+                (add a b)
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("(define (f a & more) 1) (f)", "The function f takes at least 1 argument:", "(f a & more)")]
+    [InlineData("(define g (lambda (x) x)) (g 1 2)", "The function g takes 1 argument:", "(g x)")]
+    [InlineData("((lambda () 1) 2)", "This function takes no arguments:", "(lambda () ...)")]
+    [InlineData("(defmacro m (a b) a) (m 1)", "The macro m takes 2 arguments:", "(m a b)")]
+    [InlineData("(defgeneric area (shape)) (area 1 2)", "The function area takes 1 argument:", "(area shape)")]
+    [InlineData("(defprotocol P (go (self x))) (go 1)", "The function go takes 2 arguments:", "(go self x)")]
+    [InlineData("(defrecord Order (id total)) (Order 1)", "The record Order takes 2 arguments:", "(Order id total)")]
+    public void The_wrong_number_of_arguments_shows_what_is_taken(string source, string text, string signature)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("Wrong number of arguments", diagnostic.Title);
+        Assert.Equal((text, signature), (diagnostic.ExpectedIntro, diagnostic.Expected));
+        Assert.True(Assert.Single(diagnostic.Secondary).At.IsKnown);
+    }
+
+    [Fact]
+    public void An_async_call_with_the_wrong_number_of_arguments_is_explained_too() =>
+        Assert.Equal("Wrong number of arguments",
+            Explains("(define f (async-lambda (a) a)) (await (f))").Title);
+
+    [Fact]
+    public void Calling_what_is_not_a_function_says_what_it_is()
+    {
+        var error = Fails("(define x 5)\n(x 1)");
+        Assert.Equal("Not a function: x (line 2, column 2)", error.Message);
+        Assert.Equal(
+            """
+            error: Not a function
+              ┌─ input:2:2
+              │
+            2 │ (x 1)
+              │  ^ this is an Integer
+
+            Only a function can be called, and the first item of a list is what is called.
+
+            But this has the value:
+
+                5
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("(1 2 3)", "To write a list of values, use (list 1 2 3) or '(1 2 3).")]
+    [InlineData("(\"a\" \"b\")", "To write a list of values, use (list \"a\" \"b\") or '(\"a\" \"b\").")]
+    [InlineData("(:id 1)", "A keyword is not a function. To look an entry up, use (get collection :id).")]
+    [InlineData("(define x 5) (x)", null)]
+    [InlineData("(define f (async-lambda () (await (System.Threading.Tasks.Task:FromResult 1)) (1 2))) (await (f))",
+        "To write a list of values, use (list 1 2) or '(1 2).")]
+    public void Calling_what_is_not_a_function_may_have_a_hint(string source, string? hint)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal(("Not a function", hint), (diagnostic.Title, diagnostic.Hint));
+    }
+
+    [Fact]
+    public void A_generic_function_with_no_method_lists_those_it_has()
+    {
+        var error = Fails("(defgeneric area (s))\n(defmethod area ((s string)) 1)\n(defmethod area ((s list)) 2)\n(area 1)");
+        var diagnostic = error.Diagnostic;
+        Assert.Equal("No method", diagnostic.Title);
+        Assert.Equal("area has no method for (Integer)", diagnostic.Primary!.Text);
+        Assert.Equal(("It has methods for:", "(string)\n(list)"), (diagnostic.ExpectedIntro, diagnostic.Expected));
+    }
+
+    [Theory]
+    [InlineData("(defgeneric area (s)) (area 1)", "It has no methods yet. Add one with defmethod.")]
+    [InlineData("(defprotocol P (go (self))) (go 1)", "Use extend to give the type the protocol P.")]
+    public void A_function_with_no_method_says_how_to_add_one(string source, string hint) =>
+        Assert.Equal(hint, Explains(source).Hint);
+
+    [Theory]
+    [InlineData("(.Lenght \"abc\")", "System.String has no public instance member named Lenght.", "Did you mean Length?")]
+    [InlineData("System.Int32:MaxVal", "System.Int32 has no public static member named MaxVal.", "Did you mean MaxValue?")]
+    [InlineData("(System.Math:Sqr 4)", "System.Math has no public static member named Sqr.", "Did you mean Sqrt?")]
+    [InlineData("(set! (.Capactiy (new System.Text.StringBuilder)) 1)",
+        "System.Text.StringBuilder has no public instance member named Capactiy.", "Did you mean Capacity?")]
+    public void An_unknown_member_suggests_one_there_is(string source, string text, string hint)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal(("Unknown member", text, hint), (diagnostic.Title, diagnostic.Text, diagnostic.Hint));
+    }
+
+    [Fact]
+    public void A_member_like_no_other_lists_those_there_are()
+    {
+        var hint = Explains("(.Zzzzzzzz (new System.Object))").Hint;
+        Assert.Equal("Its members are Equals, GetHashCode, GetType and ToString.", hint);
+    }
+
+    [Theory]
+    [InlineData("(System.Math:Sqrt \"a\")", "(String)", "(Double)")]
+    [InlineData("(.IndexOf \"abc\" 1 2 3 4)", "(Integer Integer Integer Integer)", "(Character)")]
+    [InlineData("(new System.Version true)", "(Boolean)", "(String)")]
+    public void Arguments_that_no_method_takes_are_shown_with_what_would_do(string source, string given, string one)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("No method takes these arguments", diagnostic.Title);
+        Assert.Equal(given, diagnostic.Actual);
+        Assert.Contains(one, diagnostic.Expected!.Split('\n'));
+    }
+
+    [Theory]
+    [InlineData("(/ 1 0)", 6)]
+    [InlineData("(/ 10 2 (- 1 1))", 9)]
+    [InlineData("(/ 0)", 4)]
+    [InlineData("(/ 1.5M 0M)", 9)]
+    public void Division_by_zero_underlines_the_divisor(string source, int column)
+    {
+        var error = Fails(source);
+        Assert.Equal("Division by zero (line 1, column 1)", error.Message);
+        var diagnostic = error.Diagnostic;
+        Assert.Equal(("Division by zero", column, "this is zero"),
+            (diagnostic.Title, diagnostic.Primary!.At.Column, diagnostic.Primary.Text));
+    }
+
+    [Fact]
+    public void Division_by_zero_with_no_divisor_written_underlines_the_call() =>
+        Assert.Equal(1, Explains("(apply / (list 1 0))").Primary!.At.Column);
+
+    [Theory]
+    [InlineData("(dict (\"a\" 1) (nil 2))", "Nil key", 16, "this key is nil")]
+    [InlineData("(dict (\"a\" 1) (\"a\" 2))", "Duplicate key", 16, "this key is already in the dict")]
+    public void A_bad_key_of_a_dict_is_underlined(string source, string title, int column, string label)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal((title, column, label),
+            (diagnostic.Title, diagnostic.Primary!.At.Column, diagnostic.Primary.Text));
+    }
+}

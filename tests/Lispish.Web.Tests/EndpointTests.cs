@@ -137,3 +137,25 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
     public void ServicesCanBeConfiguredFromLispish() =>
         Assert.Equal("1", fixture.Evaluator.EvalAll("(.Count configured)").ToSyntax());
 }
+
+public class EndpointErrorTests
+{
+    [Fact]
+    public async Task AnErrorInAnEndpoint_IsShownWithItsSource()
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        evaluator.EvalAll("""
+            (defendpoints FailingEndpoints
+              (get "/fails" () string
+                (/ "one" 2)))
+            """);
+        var errors = new StringWriter();
+        await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+
+        var response = await client.GetAsync("/fails", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Contains("""3 │     (/ "one" 2)))""", errors.ToString());
+    }
+}

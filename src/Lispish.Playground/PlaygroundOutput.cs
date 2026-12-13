@@ -16,4 +16,8 @@ public enum OutputKind
 }
 
 /// <summary>Something for the page to show.</summary>
-public sealed record PlaygroundOutput(OutputKind Kind, string Text);
+public sealed record PlaygroundOutput(OutputKind Kind, string Text)
+{
+    /// <summary>For an error, the one line that is its exception's message.</summary>
+    public string? Message { get; init; }
+}

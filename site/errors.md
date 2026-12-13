@@ -4,23 +4,6 @@
 
 Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and define your own.
 
-## Error messages
-
-An error that nothing catches stops what is running and says what went wrong, followed by the line and column.
-
-```lisp
-(define (add-one x) (+ x 1))
-(add-one "a")
-;error> +: not a number: "a"
-```
-
-```lisp
-(.Substring "abc" 5)
-;error> .Substring failed
-```
-
-The message of a .NET exception comes from .NET, and .NET chooses its wording.
-
 ## Throwing
 
 `(throw exception)` takes a .NET exception object, made with `new`. It cannot throw a string or a number.

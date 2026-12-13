@@ -181,6 +181,12 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Whether this is the scope holding the arguments of a call, and of what.</summary>
     internal Frame Frame { get; init; }
 
+    // For the scope of a call of a function: the function, the call as it was written, which apply and calls from C#
+    // don't have, and where the call was. raise-error reads them to blame what the caller wrote for a parameter.
+    internal ClosureValue? Closure { get; init; }
+    internal List? Call { get; init; }
+    internal SourcePosition CalledAt { get; init; }
+
     /// <summary>
     /// The scope in which the function or macro being run here was defined, or this scope if none is being run. A
     /// lambda is part of what it is written in, so it is passed over, unless there is nothing around it.

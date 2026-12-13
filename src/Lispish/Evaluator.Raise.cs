@@ -1,0 +1,154 @@
+namespace Lispish;
+
+// (raise-error message option...) raises an error with the parts of a diagnostic. One that blames a parameter is shown
+// at what the caller wrote for that argument, which the function's scope remembers, so a call that succeeds does
+// nothing more for it. check-arg, in core.lsp, names the usual requirement.
+public sealed partial class Evaluator
+{
+    private const string RaiseUsage =
+        "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
+        "[:label text] [:hint text] [:exception exception])";
+
+    private SExprBase EvalRaiseError(List form, Environment env)
+    {
+        if (form.Count % 2 != 0) throw new EvalException(RaiseUsage, form.Position);
+
+        var raised = new Raised { Message = TextOf(Eval(form[1], env)) };
+        for (var i = 2; i < form.Count; i += 2)
+        {
+            var option = (form[i] as KeywordValue)?.Name;
+            if (option == "blame")
+            {
+                raised = Blamed(raised, form[i + 1], env);
+                continue;
+            }
+
+            var value = Eval(form[i + 1], env);
+            raised = option switch
+            {
+                "title" => raised with { Title = TextOf(value) },
+                "expected" => raised with { Expected = TextOf(value) },
+                "actual" => raised with { Actual = value },
+                "label" => raised with { Label = TextOf(value) },
+                "hint" => raised with { Hint = TextOf(value) },
+                "exception" => value is DotNetObject { Value: Exception exception }
+                    ? raised with { Exception = exception }
+                    : throw new EvalException(
+                        $"raise-error: :exception expects an exception, got {value.ToSyntax()}", form[i + 1].Position),
+                _ => throw new EvalException(RaiseUsage, form[i].Position)
+            };
+        }
+
+        throw raised.Error(form.Position);
+
+        static string? TextOf(SExprBase value) => value switch
+        {
+            NilValue => null,
+            StringValue text => text.Value,
+            _ => value.ToSyntax()
+        };
+    }
+
+    // The parameter is looked for in the functions around the code, so that an inner function can blame it too.
+    private static Raised Blamed(Raised raised, SExprBase written, Environment env)
+    {
+        if (written is Symbol { Package: null } name)
+            for (var scope = env; scope is not null; scope = scope.Parent)
+                if (scope.Closure is { } closure && closure.Parameters.Contains(name.Name)
+                    && scope.TryLookup(name.Name, out var value))
+                    return raised with { Scope = scope, Parameter = name.Name, Value = value };
+
+        throw new EvalException(
+            $"raise-error: :blame names a parameter of a function around it, and {written.ToSyntax()} is not one",
+            written.Position);
+    }
+
+    // (check-on-error parameter test expected expression) gives the expression's value. If that fails and the test is
+    // false, the argument is blamed instead, unless .NET threw an exception. The test is only evaluated after a
+    // failure, and try costs more than this where nothing fails.
+    private SExprBase EvalCheckOnError(List form, Environment env)
+    {
+        if (form.Count != 5)
+            throw new EvalException(
+                "check-on-error expects (check-on-error parameter test expected expression)", form.Position);
+        try
+        {
+            return Eval(form[4], env);
+        }
+        // An error that .NET threw is left as it is, to be caught by its type.
+        catch (EvalException e) when (e.InnerException is null)
+        {
+            if (IsTruthy(Eval(form[2], env))) throw;
+            var expected = Eval(form[3], env) is StringValue text ? text.Value : null;
+            throw Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position);
+        }
+    }
+}
+
+// What a raise-error was given.
+internal sealed record Raised
+{
+    public string? Message { get; init; }
+    public string? Title { get; init; }
+    public string? Expected { get; init; }
+    public SExprBase? Actual { get; init; }
+    public string? Label { get; init; }
+    public string? Hint { get; init; }
+    public Exception? Exception { get; init; }
+
+    /// <summary>The scope of the call whose argument is blamed.</summary>
+    public Environment? Scope { get; init; }
+
+    public string? Parameter { get; init; }
+    public SExprBase? Value { get; init; }
+
+    // Where the raise-error is, for an error that blames nothing.
+    public EvalException Error(SourcePosition raisedAt)
+    {
+        var (at, mapped) = (raisedAt, false);
+        if (Scope is not null) (at, mapped) = Written();
+
+        var function = Scope?.Closure!.Name;
+        var said = Message ?? Exception?.Message;
+        var detail = said ?? (function is null ? "" : $"{function}: ") + (this switch
+        {
+            { Expected: { } expected, Value: { } value } => $"expected {expected}, got {Blame.Shown(value)}",
+            { Expected: { } expected } => $"expected {expected}",
+            { Value: { } value } => $"bad argument {Parameter}: {Blame.Shown(value)}",
+            _ => "error"
+        });
+        var blames = Scope is not null;
+        var title = Title ?? (blames || Expected is not null ? "Bad argument" : detail);
+        var actual = Actual ?? Value;
+
+        return new EvalException(detail, at, Exception)
+        {
+            CallAt = Scope?.CalledAt ?? default,
+            Within = at.IsKnown ? null : Scope,
+            Explain = _ => new Diagnostic(title)
+            {
+                Primary = new Label(default, Label ?? (mapped ? $"this is {Blame.Describe(Value!)}" : null)),
+                Text = said is not null && said != title ? said : null,
+                Expected = Expected,
+                ExpectedIntro = !blames ? "Expected:"
+                    : $"{(function is null ? "This" : $"The {function}")} function expects this argument to be:",
+                Actual = actual is null ? null : Blame.Shown(actual),
+                ActualIntro = !blames ? "But found:"
+                    : mapped ? "But this argument has this value:" : "But it was given this value:",
+                Hint = Hint
+            }
+        };
+    }
+
+    // Where the argument for the blamed parameter was written, or else where the call was.
+    private (SourcePosition At, bool Mapped) Written()
+    {
+        var (closure, call, calledAt) = (Scope!.Closure!, Scope.Call, Scope.CalledAt);
+        var index = closure.Parameters.IndexOf(Parameter!);
+
+        // A rest parameter is one expression only if it took one argument.
+        var one = !(closure.IsVariadic && index == closure.Parameters.Length - 1) || call?.Count == index + 2;
+        var written = one && call is not null && index + 1 < call.Count ? call[index + 1].Position : default;
+        return written.IsKnown && written != calledAt ? (written, true) : (calledAt, false);
+    }
+}

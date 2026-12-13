@@ -13,7 +13,16 @@ public static class Formatter
     public static string Format(string text, int? width = null)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive");
-        Parser.ParseAll(text); // so that what follows can take the text to be well formed
+        try
+        {
+            Parser.ParseAll(text); // so that what follows can take the text to be well formed
+        }
+        catch (ParseException e)
+        {
+            e.Code = new SourceText(null, text);
+            throw;
+        }
+
         var nodes = SyntaxNode.Read(text);
         var writer = new Writer(FormStyles.Of(nodes), width ?? int.MaxValue);
         writer.WriteAll(nodes);

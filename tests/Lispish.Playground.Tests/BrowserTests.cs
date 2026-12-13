@@ -18,7 +18,7 @@ public class BrowserTests
     [InlineData("(configure-app (lambda (app) app))", "configure-app")]
     [InlineData("(defendpoints Todos (get \"/todos\" () System.String \"none\"))", "defendpoints")]
     public async Task WhatNeedsMoreThanABrowser_SaysSo(string source, string name) =>
-        Assert.StartsWith($"Error: {name} is not available in the browser", await Run(source));
+        Assert.StartsWith($"error: {name} is not available in the browser", await Run(source));
 
     [Fact]
     public async Task AssembliesCanBeLoadedAhead_SoThatTheirTypesAreFound()

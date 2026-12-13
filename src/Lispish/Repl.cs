@@ -50,19 +50,19 @@ public static class Repl
             if (command == "(in-module)" || command.StartsWith("(in-module ", StringComparison.Ordinal) && command.EndsWith(')'))
             {
                 var name = command == "(in-module)" ? null : command[11..^1].Trim();
-                Report(output, () => evaluator.EnterModule(name));
+                Report(output, color, () => evaluator.EnterModule(name));
                 continue;
             }
 
             if (command == "(more)")
             {
-                Report(output, pager.ShowMore);
+                Report(output, color, pager.ShowMore);
                 continue;
             }
 
             if (command == "(fmt)" || command.StartsWith("(fmt ", StringComparison.Ordinal) && command.EndsWith(')'))
             {
-                ShowFormatted(output, command[4..^1].Trim(), last);
+                ShowFormatted(output, color, command[4..^1].Trim(), last);
                 continue;
             }
 
@@ -75,7 +75,7 @@ public static class Repl
             IReadOnlyList<SExprBase> expressions;
             try
             {
-                expressions = Parser.ParseAll(text);
+                expressions = SourceStore.Parse(text);
             }
             catch (ParseException e) when (IsIncomplete(e))
             {
@@ -84,7 +84,7 @@ public static class Repl
             }
             catch (ParseException e)
             {
-                output.WriteLine($"Parse error: {e.Message}");
+                output.WriteLine(DiagnosticRenderer.Render(e, color));
                 pending = "";
                 continue;
             }
@@ -96,7 +96,7 @@ public static class Repl
                 // An expansion is code to be read, so it is laid out as code.
                 var isExpansion = expression is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
                     && head.Name.StartsWith("macroexpand", StringComparison.Ordinal);
-                if (!Report(output, () =>
+                if (!Report(output, color, () =>
                     {
                         var value = evaluator.Eval(expression);
                         if (isExpansion) pager.ShowCode(value);
@@ -108,7 +108,7 @@ public static class Repl
     }
 
     // (fmt), (fmt 60), (fmt "file.lsp") and (fmt "file.lsp" 60). Nothing is written to the file.
-    private static void ShowFormatted(TextWriter output, string arguments, string last)
+    private static void ShowFormatted(TextWriter output, bool color, string arguments, string last)
     {
         var width = 80;
         var space = arguments.LastIndexOf(' ');
@@ -118,24 +118,26 @@ public static class Repl
             arguments = arguments[..Math.Max(space, 0)].Trim();
         }
 
+        string? file = null; // for an error to name
         try
         {
             var source = arguments switch
             {
                 "" => last.Length > 0 ? last : throw new IOException("Nothing to format yet"),
-                ['"', .. var path, '"'] => File.ReadAllText(path),
+                ['"', .. var path, '"'] => File.ReadAllText(file = path),
                 _ => throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
             };
             output.Write(Formatter.Format(source, width));
         }
         catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
         {
-            output.WriteLine($"Error: {e.Message}");
+            if (e is ParseException { Code: { } code } unread && file is not null) unread.Code = code with { Name = file };
+            output.WriteLine(DiagnosticRenderer.Render(e, color));
         }
     }
 
     // Runs something that may fail to evaluate, which printing a lazy sequence can do too.
-    private static bool Report(TextWriter output, Action action)
+    private static bool Report(TextWriter output, bool color, Action action)
     {
         try
         {
@@ -144,7 +146,7 @@ public static class Repl
         }
         catch (EvalException e)
         {
-            output.WriteLine($"Error: {e.Message}");
+            output.WriteLine(DiagnosticRenderer.Render(e, color));
             return false;
         }
     }

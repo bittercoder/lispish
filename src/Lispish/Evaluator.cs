@@ -20,11 +20,124 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether the message already says which macro made the code that failed.</summary>
     internal bool InExpansion { get; init; }
 
+    /// <summary>What more there is to say than the message does, if anything.</summary>
+    public Diagnostic? Details { get; init; }
+
+    /// <summary>
+    /// Makes <see cref="Details"/> for an error whose parts take some working out, given where the error is.
+    /// </summary>
+    internal Func<SourcePosition, Diagnostic>? Explain { get; init; }
+
+    private Diagnostic? _explained;
+
+    /// <summary>The error in parts, for showing. It is made only when asked for.</summary>
+    public Diagnostic Diagnostic
+    {
+        get
+        {
+            if (_explained is not null) return _explained;
+            var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
+            if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
+                diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(CallAt.IsKnown ? CallAt : Position) };
+            return _explained = diagnostic;
+        }
+    }
+
+    private CallTrace? _trace;
+
+    /// <summary>For an error shown at an argument, the call that was written in, which the trace need not list.</summary>
+    internal SourcePosition CallAt { get; init; }
+
+    /// <summary>
+    /// For an error that blames a parameter of a function called from core.lsp, where there is nothing to show: the
+    /// function's scope. It is given a position only once it is out of that.
+    /// </summary>
+    internal Environment? Within { get; init; }
+
+    internal bool IsWithin(Environment env)
+    {
+        for (var scope = env; Within is not null && scope is not null; scope = scope.Parent)
+            if (scope == Within) return true;
+        return false;
+    }
+
+    // Called from an exception filter as the error leaves a function, so nothing is done until there is an error. It
+    // returns false, to catch nothing.
+    internal bool LeavingCall(string? function, SourcePosition at)
+    {
+        if (!at.IsKnown) return false; // a call inside core.lsp
+        (_trace ??= new CallTrace()).Add(function ?? "a function", at);
+        _explained = null;
+        return false;
+    }
+
+    private EvalException? _rethrown; // what this was thrown again from
+
+    /// <summary>
+    /// The same error, to be raised anew. The calls gathered from here on are its own: an error that has been caught can
+    /// be thrown or awaited again, maybe by several threads, and the first one's calls have nothing to do with it.
+    /// </summary>
+    internal EvalException Again(SourcePosition at, bool keepCalls = false)
+    {
+        var again = At(Position.IsKnown ? Position : at);
+        again._trace = keepCalls ? _trace?.Copy() : null;
+        again._rethrown = this;
+        return again;
+    }
+
+    // Called from an exception filter as an error leaves a catch clause. One that throws what was caught straight back
+    // carries on where it was, so it keeps the calls made up to there. It returns false, to catch nothing.
+    internal bool LeavingCatch(Exception caught)
+    {
+        if (_rethrown is null || _rethrown != caught) return false;
+        _trace = _rethrown._trace?.Copy();
+        _explained = null;
+        return false;
+    }
+
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 
+    /// <summary>For a built-in's error about an argument, until the call it was in has been found.</summary>
+    internal Blame? Blame { get; init; }
+
+    /// <summary>An error about one of a built-in's arguments, for whatever called it to place.</summary>
+    internal static EvalException Blaming(string message, Blame blame) => new(message, default) { Blame = blame };
+
+    /// <summary>The same error, about another of the arguments.</summary>
+    internal EvalException Reblame(int argument) =>
+        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
+
+    /// <summary>The same error, saying which macro made the code that failed.</summary>
+    internal EvalException InExpansionOf(string macro)
+    {
+        var suffix = $" (in expansion of {macro})";
+        return new(Detail + suffix, Position, InnerException)
+        {
+            InExpansion = true,
+            Blame = Blame,
+            CallAt = CallAt,
+            Within = Within,
+            _trace = _trace,
+            Details = Details is null ? null : Details with { Title = Details.Title + suffix },
+            Explain = Explain is not { } explain ? null : at => explain(at) is var made
+                ? made with { Title = made.Title + suffix }
+                : made
+        };
+    }
+
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion };
+    internal EvalException At(SourcePosition at) => 
+        new(Detail, at, InnerException)
+        {
+            InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
+            Within = Within, _trace = _trace
+        };
+
+    /// <summary>The same error, placed at a position and saying more.</summary>
+    internal EvalException Placed(SourcePosition at, Diagnostic details) =>
+        new(Detail, at, InnerException) { Details = details, _trace = _trace };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -45,6 +158,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>For an async function, which is called like a built-in, what it runs.</summary>
     internal ClosureValue? Async { get; init; }
 
+    /// <summary>For an async function, how it is started, given the call that was written.</summary>
+    internal Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase>? Start { get; init; }
+
     public override string ToSyntax() => Async is null ? $"#<builtin {Name}>" : Async.ToSyntax();
 }
 
@@ -57,6 +173,9 @@ public sealed record ClosureValue(
 
     /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
     internal bool IsLambda { get; init; }
+
+    /// <summary>Where its name and parameters, or those of a lambda, were written.</summary>
+    internal SourcePosition DefinedAt { get; init; }
 
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
@@ -148,7 +267,11 @@ public sealed partial class Evaluator
     // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.
     private SExprBase Eval(SExprBase expr, Environment env)
     {
-        var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
+        // The function this evaluation has entered, if any, and so whether it counts towards the depth, and where it
+        // was called from.
+        ClosureValue? entered = null;
+        SourcePosition enteredAt = default;
+        SourcePosition enteredFrom = default; // the last call written in the program that entered a function
 
         var expansions = 0; // since a function was last called
         int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
@@ -229,6 +352,8 @@ public sealed partial class Evaluator
                         case "remove!": return Result(EvalEvent(list, env, add: false));
                         case "try": return Result(EvalTry(list, env));
                         case "throw": return Result(EvalThrow(list, env));
+                        case "raise-error": return Result(EvalRaiseError(list, env));
+                        case "check-on-error": return Result(EvalCheckOnError(list, env));
                         case "using": return Result(EvalUsing(list, env));
                         case "import": return Result(EvalImport(list, env));
                         case "require": return Result(EvalRequire(list, env));
@@ -288,14 +413,14 @@ public sealed partial class Evaluator
                 }
 
                 if (!IsFunction(callee))
-                    throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
+                    throw NotAFunction(list, callee);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
                 if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary })
                 {
                     var left = Eval(list[1], env);
                     var right = Eval(list[2], env);
-                    return Result(CallBinary(binary, left, right, list.Position));
+                    return Result(CallBinary(binary, left, right, list));
                 }
 
                 var args = new SExprBase[list.Count - 1];
@@ -303,38 +428,41 @@ public sealed partial class Evaluator
                 var takesTypes = callee is BuiltinFunction { TakesTypes: true };
                 foreach (var argument in list.Rest)
                     args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
-                // apply is replaced by the call it describes.
+                // apply is replaced by the call it describes. Its arguments are then not the ones written.
+                var call = list;
                 while ((object)callee == _apply)
                 {
                     try
                     {
                         (callee, args) = Spread(args);
+                        call = null;
                     }
                     catch (EvalException error) when (!error.Position.IsKnown)
                     {
-                        throw error.At(list.Position);
+                        throw PlaceIn(error, call, list.Position);
                     }
                 }
 
                 // A generic function is replaced by the method it chooses, which is then called like any function.
                 if (callee is GenericFunction generic)
                 {
-                    var method = generic.Dispatch(args, list.Position);
+                    var method = generic.Dispatch(args, list.Position, call);
                     if (IsUserRestMethod(generic, method)) restMethod = method.Position;
                     callee = method.Body;
                 }
 
-                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position));
+                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position, call));
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;
-                env = Bind(closure, args, list.Position);
+                env = Bind(closure, args, list.Position, call);
+                if (list.Position.IsKnown) enteredFrom = list.Position;
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
-                if (!inFunction)
+                if (entered is null)
                 {
                     EnterCall(list.Position);
-                    inFunction = true;
+                    (entered, enteredAt) = (closure, list.Position);
                 }
 
                 expandingOutside ??= _nestedExpansions;
@@ -347,20 +475,28 @@ public sealed partial class Evaluator
                 expr = closure.Body[^1];
             }
         }
+        // This one is first, to add to the error before any of those below copies it.
+        catch (EvalException e) when (entered is not null && e.LeavingCall(entered.Name, enteredAt))
+        {
+            throw; // not reached
+        }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
-            {
-                InExpansion = true
-            };
+            throw e.InExpansionOf(m.Name);
         }
-        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
+        // A function that core tail called has no caller of its own to place a blame on it, so the call that led there
+        // is used, as nothing further out may be able to.
+        catch (EvalException e) when (!e.Position.IsKnown && enteredFrom.IsKnown && e.IsWithin(env))
+        {
+            throw e.At(enteredFrom);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
             throw e.At(calledAt);
         }
         finally
         {
-            if (inFunction) _depth--;
+            if (entered is not null) _depth--;
             if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }
@@ -379,19 +515,35 @@ public sealed partial class Evaluator
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
-    private static SExprBase CallBuiltin(BuiltinFunction builtin, SExprBase[] args, SourcePosition at)
+    // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
+    // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.
+    internal static EvalException PlaceIn(EvalException error, List? call, SourcePosition at) =>
+        PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
+            ? call[blame.Argument + 1]
+            : null, at);
+
+    private static EvalException PlaceOn(EvalException error, SExprBase? written, SourcePosition at)
+    {
+        if (error.Blame is not { } blame) return error.At(at);
+
+        var mapped = written is { Position.IsKnown: true } && written.Position != at;
+        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped));
+    }
+
+    private static SExprBase CallBuiltin(
+        BuiltinFunction builtin, SExprBase[] args, SourcePosition at, List? call = null)
     {
         try
         {
-            return builtin.Body(args, at);
+            return builtin.Start is { } start ? start(args, at, call) : builtin.Body(args, at);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(at); // builtins don't know where they were called from
+            throw PlaceIn(e, call, at); // builtins don't know where they were called from
         }
         catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at, e);
+            throw DividedByZero(e, args, call, at);
         }
         catch (OverflowException e)
         {
@@ -400,19 +552,20 @@ public sealed partial class Evaluator
     }
 
     private static SExprBase CallBinary(
-        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, SourcePosition at)
+        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, List call)
     {
+        var at = call.Position;
         try
         {
             return binary(left, right);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            throw e.At(at);
+            throw PlaceIn(e, call, at);
         }
         catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at, e);
+            throw DividedByZero(e, [left, right], call, at);
         }
         catch (OverflowException e)
         {
@@ -433,7 +586,8 @@ public sealed partial class Evaluator
             throw new EvalException($"{form} expects ({form} (parameter...) body...)", list.Position);
         }
 
-        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position) with { IsLambda = true };
+        var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        return closure with { IsLambda = true, DefinedAt = parameters.Position };
     }
 
     private static ClosureValue MakeClosure(
@@ -472,17 +626,16 @@ public sealed partial class Evaluator
         new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
-    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at)
+    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
     {
         var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
         if (closure.IsVariadic ? args.Length < required : args.Length != required)
-        {
-            var name = closure.Name is null ? "function" : $"function {closure.Name}";
-            throw new EvalException(
-                $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
-        }
+            throw WrongArity(closure, args.Length, at);
 
-        var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
+        var scope = new Environment(closure.Environment)
+        {
+            Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
+        };
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
         if (closure.IsVariadic) scope.Bind(closure.Parameters[^1], new List(args[required..]));
         return scope;
@@ -603,7 +756,8 @@ public sealed partial class Evaluator
                 throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
             RequireBindable(functionName);
             env.Define(functionName.Name,
-                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position));
+                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position)
+                    with { DefinedAt = signature.Position });
             return functionName;
         }
 
@@ -634,7 +788,7 @@ public sealed partial class Evaluator
 
     private enum Op { Add, Subtract, Multiply, Divide }
 
-    private static Rank RankOf(SExprBase x, string name) => x switch
+    private static Rank RankOf(SExprBase x, string name, int argument = 0, bool every = false) => x switch
     {
         ByteValue => Rank.Byte,
         IntValue => Rank.Int,
@@ -643,7 +797,8 @@ public sealed partial class Evaluator
         RatioValue => Rank.Ratio,
         FloatValue => Rank.Float,
         DoubleValue => Rank.Double,
-        _ => throw new EvalException($"{name}: not a number: {x.ToSyntax()}", x.Position)
+        _ => throw EvalException.Blaming($"{name}: not a number: {x.ToSyntax()}",
+            new Blame(argument, name, "Number", x) { Every = every })
     };
 
     private static SExprBase Fold(IReadOnlyList<SExprBase> args, string name, long identity,
@@ -651,18 +806,38 @@ public sealed partial class Evaluator
     {
         if (args.Count == 0) return new IntValue(identity);
         var acc = args[0];
-        if (acc is not DotNetObject) RankOf(acc, name);
-        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
-        return acc;
+        if (acc is not DotNetObject) RankOf(acc, name, every: true);
+        return Accumulate(args, op);
     }
 
     private static SExprBase FoldWithInverse(IReadOnlyList<SExprBase> args, string name,
         Func<SExprBase, SExprBase, SExprBase> op, Func<SExprBase, SExprBase> unary)
     {
         if (args.Count == 0) throw new EvalException($"{name} needs at least one argument", default);
-        if (args.Count == 1) return unary(args[0]);
+        if (args.Count > 1) return Accumulate(args, op);
+        try
+        {
+            return unary(args[0]);
+        }
+        catch (EvalException e) when (e.Blame is not null)
+        {
+            throw e.Reblame(0); // the other operand is the 0 or 1 that was put there
+        }
+    }
+
+    private static SExprBase Accumulate(IReadOnlyList<SExprBase> args, Func<SExprBase, SExprBase, SExprBase> op)
+    {
         var acc = args[0];
-        for (var i = 1; i < args.Count; i++) acc = op(acc, args[i]);
+        var i = 1;
+        try
+        {
+            for (; i < args.Count; i++) acc = op(acc, args[i]);
+        }
+        catch (EvalException e) when (e.Blame is { Argument: 1 })
+        {
+            throw e.Reblame(i);
+        }
+
         return acc;
     }
 
@@ -730,7 +905,7 @@ public sealed partial class Evaluator
                 : throw new EvalException($"{name}: cannot use {a.ToSyntax()} with {b.ToSyntax()}", default);
         }
 
-        var rank = (Rank)Math.Max((int)RankOf(a, name), (int)RankOf(b, name));
+        var rank = (Rank)Math.Max((int)RankOf(a, name, 0, every: true), (int)RankOf(b, name, 1, every: true));
         if (rank >= Rank.Float && TryDecimalKeepsFidelity(a, b, op, out var kept)) return kept;
         switch (rank)
         {
