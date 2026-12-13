@@ -302,7 +302,7 @@
 ; one that encloses others, such as ~{ ... ~}, as (opening clauses closing) once they have been matched up.
 (define (cl-directive token)
   (let (match (System.Text.RegularExpressions.Regex:Match
-                token "^~((?:'.|[-+]?\\d+|,)*)([:@]*)([\\s\\S])$")
+               token "^~((?:'.|[-+]?\\d+|,)*)([:@]*)([\\s\\S])$")
         group (lambda (n) (.Value (first (drop n (.Groups match))))))
     (unless (.Success match) (format-fail "cl-format: incomplete directive " token))
     (list (drop 0 (System.Text.RegularExpressions.Regex:Split (group 1) ",(?<!',)"))
@@ -422,7 +422,7 @@
   (unless (empty? items)
     (if each?
         (do (cl-run nodes (cached-seq (first items)) nil out)
-            (cl-repeat nodes (rest items) each? out))
+          (cl-repeat nodes (rest items) each? out))
         (let (state (cl-run nodes items nil out))
           (unless (nth 2 state)
             (cl-repeat nodes (first state) each? out))))))
@@ -437,7 +437,7 @@
       "{" (if at?
               (do (cl-repeat (first clauses) args colon? out) (list (list) previous))
               (do (cl-repeat (first clauses) (cached-seq (cl-need args)) colon? out)
-                  (list (rest args) previous)))
+                (list (rest args) previous)))
       "(" (let (inner (new System.Text.StringBuilder)
                 state (cl-run (first clauses) args previous inner)
                 text (.ToString inner))
@@ -450,14 +450,14 @@
                                :else (.ToLowerInvariant text)))
             state)
       "[" (cond
-            colon? (run (if (cl-need args) (second clauses) (first clauses)) (rest args))
-            at? (if (cl-need args) (run (first clauses) args) (list (rest args) previous))
-            :else (let (index (needs-integer "~[" (cl-need args))
-                        ; the last clause is the default if the one before it ended with ~:;
-                        chosen (if (and (>= index 0) (not (empty? (drop index clauses))))
-                                   (nth index clauses)
-                                   nil))
-                    (run (or chosen (cl-default clauses)) (rest args)))))))
+           colon? (run (if (cl-need args) (second clauses) (first clauses)) (rest args))
+           at? (if (cl-need args) (run (first clauses) args) (list (rest args) previous))
+           :else (let (index (needs-integer "~[" (cl-need args))
+                       ; the last clause is the default if the one before it ended with ~:;
+                       chosen (if (and (>= index 0) (not (empty? (drop index clauses))))
+                                  (nth index clauses)
+                                  nil))
+                   (run (or chosen (cl-default clauses)) (rest args)))))))
 
 (define (cl-default clauses) (if (empty? (rest (rest clauses))) (list) (last clauses)))
 
@@ -481,9 +481,54 @@
   (unless (or (equals destination nil) (equals destination true))
     (format-fail "cl-format: the destination must be nil or true"))
   (let (pieces (drop 0 (System.Text.RegularExpressions.Regex:Split
-                         control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])"))
+                        control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])"))
         out (new System.Text.StringBuilder))
     (cl-run (first (cl-read (cl-tokens pieces true) nil (list))) args nil out)
     (if destination
         (System.Console:Write (.ToString out))
         (.ToString out))))
+
+; ---- fstr: a string built from forms
+
+; (fstr part...) puts its parts together as str does. A list that starts with a keyword is a directive:
+;   (:fmt "N2" x)             x with a .NET format string
+;   (:pr x)                   x as it would be written
+;   (:left 8 part...)         the parts padded to a width; also :right and :center
+;   (:when test part...)      the parts, if test is true
+;   (:if test then else)      one part or the other
+;   (:each (x coll) part...)  the parts for each item; (x coll :sep ", ") puts something between
+;   (:lines part...)          the parts, each on its own line
+; Anything else is an expression, and its value is shown.
+
+(defgeneric keyword? (x))
+(defmethod keyword? (x) false)
+(defmethod keyword? ((x keyword)) true)
+
+(define (fstr-parts parts) (map fstr-part parts))
+
+(define (fstr-part part)
+  (if (and (list? part) (not (empty? part)) (keyword? (first part)))
+      (let (arguments (rest part))
+        (case (first part)
+          :fmt `(net-format ,(first arguments) ,(second arguments))
+          :pr `(pr-str ,(first arguments))
+          :left `(pad-right ,(first arguments) (str ,@(fstr-parts (rest arguments))))
+          :right `(pad-left ,(first arguments) (str ,@(fstr-parts (rest arguments))))
+          :center `(center ,(first arguments) (str ,@(fstr-parts (rest arguments))))
+          :if `(if ,(first arguments)
+                   ,(fstr-part (second arguments))
+                   ,(fstr-part (nth 2 arguments)))
+          :each (fstr-each (first arguments) (rest arguments))
+          :when `(if ,(first arguments) (str ,@(fstr-parts (rest arguments))) "")
+          :lines `(join "\n" (list ,@(fstr-parts arguments)))
+          (format-fail "fstr: unknown directive " (first part))))
+      part))
+
+(define (fstr-each binding parts)
+  (let (name (first binding)
+        coll (second binding)
+        options (rest (rest binding))
+        separator (if (empty? options) "" (second options)))
+    `(join ,separator (map (lambda (,name) (str ,@(fstr-parts parts))) (cached-seq ,coll)))))
+
+(defmacro fstr (& parts) `(str ,@(fstr-parts parts)))
