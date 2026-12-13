@@ -4,7 +4,19 @@ Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET 
 
 ## Error messages
 
-An error that nothing catches stops what is running and says what went wrong, followed by the line and column.
+An error that nothing catches stops what is running. It says what went wrong and shows the source, with the
+expression that failed underlined:
+
+```text
+error: Unbound symbol: totl
+  ┌─ input:1:4
+  │
+1 │ (+ totl 1)
+  │    ^^^^
+```
+
+The exception's message is one line, ending in the line and column. That is what `;error>` checks here and what a
+`catch` sees.
 
 ```lisp
 (define (add-one x) (+ x 1))

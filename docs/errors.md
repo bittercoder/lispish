@@ -1,0 +1,92 @@
+# Error messages
+
+## What they look like
+
+An error that nothing catches is shown with a title, the file, line and column, and the source with the expression that
+failed underlined.
+
+```text
+error: Unbound symbol: totl
+  ┌─ c.lsp:2:4
+  │
+2 │ (+ totl 1)
+  │    ^^^^
+```
+
+An expression that runs over several lines is bracketed in the margin, and the middle of a long one is left out.
+
+```text
+error: Division by zero
+  ┌─ input:1:1
+  │
+1 │ ╭ (/ 1
+2 │ │    0)
+  │ ╰─────^
+```
+
+A parse error says what is wrong under the place where it is.
+
+```text
+error: Parse error
+  ┌─ input:1:1
+  │
+1 │ (+ 1
+  │ ^ Unterminated list, missing ')'
+```
+
+The script runner, the REPL, the web playground and `lispish-web` all show errors this way. `lispish-web` also writes an
+error raised by an endpoint to standard error. The terminal uses colour unless `NO_COLOR` is set or the output is
+redirected.
+
+Text that was not read from a file, such as a REPL entry, is called `input`. Only the latest 500 such texts are kept. An
+error in a function from an older one gives its line and column with no source, never the source of something else.
+
+Columns in the header count UTF-16 code units. In the source shown, tabs are expanded to four columns, wide characters
+and emoji take two, and very long lines are cut down to the part around the error.
+
+## What code sees
+
+Showing an error does not change the exception. `.Message` is still one line, ending in the line and column, and
+`.Detail` leaves that off. So `catch` works on them as before.
+
+## In a .NET host
+
+`EvalException` and `ParseException` have a `Diagnostic`, and `DiagnosticRenderer` lays it out:
+
+```csharp
+try
+{
+    evaluator.EvalAll(source);
+}
+catch (Exception e) when (e is EvalException or ParseException)
+{
+    Console.Error.WriteLine(DiagnosticRenderer.Render(e, color: true));
+}
+```
+
+`EvalAll` and `EvalAllAsync` keep the source for this. A host that parses and evaluates one expression at a time should
+parse with `SourceStore.Parse(text, name)` rather than `Parser.ParseAll(text)`, or the source cannot be shown. The name
+is optional.
+
+A `Diagnostic` has these parts, all but the title optional:
+
+| Part | Shown as |
+| --- | --- |
+| `Title` | the first line |
+| `Primary` | a place in the source, underlined with `^`, with a label |
+| `Secondary` | other places, underlined with `-`, with labels |
+| `Text` | a paragraph below the source |
+| `ExpectedIntro`, `Expected` | a sentence, then an indented value |
+| `ActualIntro`, `Actual` | a sentence, then an indented value |
+| `Hint` | a last paragraph |
+
+A function written in C# gives more than a message by setting `Details`:
+
+```csharp
+throw new EvalException("order is closed", default)
+{
+    Details = new Diagnostic("Order is closed") { Hint = "Make a new order." }
+};
+```
+
+The evaluator fills in where the call was.

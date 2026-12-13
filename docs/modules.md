@@ -38,6 +38,11 @@ module's private helpers; they resolve in the module where the macro was written
 stay in `LispishDefined`. An importer gets the class as it was when the module loaded; redefining a class
 creates a new .NET type.
 
+## Errors
+
+An error in a module's code is shown with the module's file and source, however far away the call that led to it. See
+[error messages](errors.md).
+
 ## Tooling
 
 - `(modules)` lists the names of the loaded modules.
