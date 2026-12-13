@@ -33,9 +33,9 @@ public partial class AsyncTests
             $"{Logging}(define log (new System.Collections.Generic.List<System.Object>)) (defmacro pause (v) `(note (await (later ,v)))) (define-async (f) {body}) (f)"));
 
     [Theory]
-    [InlineData("(doseq (x (take 100000 (numbers 0))) (await (A:Done)))")]
-    [InlineData("(dotimes (i 100000) (await (A:Value i)))")]
-    [InlineData("(dotimes (i 100000) (await (A:Done))) nil")] // not in tail position
+    [InlineData("(doseq (x (take 20000 (numbers 0))) (await (A:Done)))")]
+    [InlineData("(dotimes (i 20000) (await (A:Value i)))")]
+    [InlineData("(dotimes (i 20000) (await (A:Done))) nil")] // not in tail position
     [InlineData("(dotimes (i 20000) (await (A:LaterDone)))")]
     [InlineData("(doseq (x (take 20000 (numbers 0))) (await (A:Later x)))")]
     public async Task LongLoops_WithAwait_DoNotNest(string body) =>

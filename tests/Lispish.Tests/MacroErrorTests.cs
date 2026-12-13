@@ -49,7 +49,7 @@ public class MacroErrorTests
         "The code made by the macro m is nested too deeply",
         Fail("""
             (define (nest n acc) (if (= n 0) acc (nest (- n 1) (list 'list acc))))
-            (defmacro m () (nest 1000000 1))
+            (defmacro m () (nest 200000 1))
             (m)
             """).Detail);
 

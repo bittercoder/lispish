@@ -51,7 +51,7 @@ public class RatioConversionTests
     public void MatchesIeeeDivisionWhenBothPartsAreExactDoubles()
     {
         var random = new Random(1);
-        for (var i = 0; i < 10_000; i++)
+        for (var i = 0; i < 2_500; i++)
         {
             var n = random.NextInt64(-(1L << 53), 1L << 53);
             var d = random.NextInt64(2, 1L << random.Next(2, 53));

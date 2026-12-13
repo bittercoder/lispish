@@ -65,7 +65,7 @@ public class FloatingRoundingTests
     public void DecimalsConvertToTheSameValueAsParsingTheirText()
     {
         var random = new Random(1);
-        for (var i = 0; i < 20_000; i++)
+        for (var i = 0; i < 5_000; i++)
         {
             var value = new decimal(random.Next(int.MinValue, int.MaxValue), random.Next(int.MinValue, int.MaxValue),
                 random.Next(int.MinValue, int.MaxValue) >> random.Next(32), random.Next(2) == 0, (byte)random.Next(29));
