@@ -6,11 +6,13 @@ An error that nothing catches is shown with a title, the file, line and column, 
 failed underlined.
 
 ```text
-error: Unbound symbol: totl
+error: Unbound symbol
   ┌─ c.lsp:2:4
   │
 2 │ (+ totl 1)
-  │    ^^^^
+  │    ^^^^ nothing is named totl
+
+Did you mean total?
 ```
 
 An expression that runs over several lines is bracketed in the margin, and the middle of a long one is left out.
@@ -19,9 +21,9 @@ An expression that runs over several lines is bracketed in the margin, and the m
 error: Division by zero
   ┌─ input:1:1
   │
-1 │ ╭ (/ 1
-2 │ │    0)
-  │ ╰─────^
+1 │ ╭ (apply / (list 1
+2 │ │    0))
+  │ ╰──────^
 ```
 
 A parse error says what is wrong under the place where it is.
@@ -70,6 +72,40 @@ the built-in itself, such as `second`. The whole call is underlined then, and th
 This covers arithmetic, numeric conversions, comparisons, the list and sequence functions, record accessors,
 `satisfies?`, and the items of `dict` and `hash-set`. The message is still the short one, such as
 `+: not a number: #<Order :id 1 :total 2>`, and its line and column are those of the argument.
+
+A nil or repeated key of a `dict` is underlined in the same way, and so is a zero that `/` was given to divide by.
+The line and column of a division by zero's message are still those of the call.
+
+## Hints
+
+Some errors say more, to help put them right:
+
+| Error | What is added |
+| --- | --- |
+| Unbound symbol | names that are spelt like it; the module to `require`; a record's fields |
+| A name a module does not export | the names it does export |
+| Wrong number of arguments | what the function, macro or record takes, and where it was defined |
+| Not a function | what the value is, and how to write a list |
+| No method | the types there are methods for, or how to add one |
+| Unknown .NET type or member | the full name of the type, or members there are |
+| No .NET method takes the arguments | what the methods can be given |
+
+```text
+error: Wrong number of arguments
+  ┌─ input:3:1
+  │
+1 │ (define (add a b)
+  │         --------- add is defined here
+  ⋮
+3 │ (add 1)
+  │ ^^^^^^^ 1 argument given
+
+The function add takes 2 arguments:
+
+    (add a b)
+```
+
+Hints are worked out only when an error is shown, so code that catches errors pays nothing for them.
 
 ## What code sees
 

@@ -8,12 +8,17 @@ An error that nothing catches stops what is running. It says what went wrong and
 expression that failed underlined:
 
 ```text
-error: Unbound symbol: totl
-  ┌─ input:1:4
+error: Unbound symbol
+  ┌─ input:2:4
   │
-1 │ (+ totl 1)
-  │    ^^^^
+2 │ (+ totl 1)
+  │    ^^^^ nothing is named totl
+
+Did you mean total?
 ```
+
+Errors like this one add a hint where they can: a name that is spelt much the same, the module to `require`, what a
+function takes when it was given too few or too many arguments, or the members a .NET type does have.
 
 When a function is given the wrong type of value, the argument is underlined, and the error says what was expected
 and what was given:
