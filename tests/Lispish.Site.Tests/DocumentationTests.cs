@@ -1,9 +1,22 @@
 namespace Lispish.Site.Tests;
 
 /// <summary>Every example that the site can run does what its page says. See <see cref="ExampleChecker"/>.</summary>
-public class DocumentationTests
+public sealed class DocumentationTests : IDisposable
 {
     private static readonly string Pages = FindPages();
+
+    // Examples write files by relative path, as they can in the browser's memory, so each is run in a folder of its own.
+    // No other test class may rely on the current folder, as it is the whole process's.
+    private readonly string _before = Directory.GetCurrentDirectory();
+    private readonly string _folder = Directory.CreateTempSubdirectory("lispish-example").FullName;
+
+    public DocumentationTests() => Directory.SetCurrentDirectory(_folder);
+
+    public void Dispose()
+    {
+        Directory.SetCurrentDirectory(_before);
+        Directory.Delete(_folder, recursive: true);
+    }
 
     public static TheoryData<string, int> Examples()
     {
