@@ -16,7 +16,7 @@ define the same name without conflict.
 ```lisp
 (require "strings.lsp" :as s)              ; s/shout
 (require "strings.lsp" :refer (shout))     ; shout
-(require "strings.lsp" :refer (shout) :rename (shout yell))
+(require "strings.lsp" :refer (shout) :rename ((shout yell)))
 ```
 
 - `/` qualifies a name with an alias. (`:` is already .NET `Type:Member`.)
