@@ -97,6 +97,38 @@ The function add takes 2 arguments:
 
 Hints are worked out only when an error is shown, so code that catches errors pays nothing for them.
 
+## Called from
+
+An error raised inside functions ends with the calls that were waiting for a result, innermost first:
+
+```text
+error: Type mismatch
+  ┌─ u.lsp:1:27
+  │
+1 │ (define (price item) (* 2 item))
+  │                           ^^^^ this is a String
+
+The * function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "a"
+
+Called from:
+
+    u.lsp:2:27, calling price
+    u.lsp:3:1, calling total
+```
+
+This is not a full stack trace. A call in tail position takes the place of the function that made it, so it leaves no
+line; calls made inside `core.lsp` or by C# code are not listed either, and nor is a call that the error is already
+shown at. A call that repeats, as in recursion, is listed once with how many times. A long list keeps the eight
+innermost and two outermost lines and says how many calls are left out between them.
+
+The lines are collected only while an error is on its way out, so calls that succeed pay nothing for them.
+
 ## Text that does not parse
 
 A list that is never closed is shown at its opening `(`. Lispish then reads the indentation to suggest where the `)`
@@ -164,7 +196,8 @@ A `Diagnostic` has these parts, all but the title optional:
 | `Text` | a paragraph below the source |
 | `ExpectedIntro`, `Expected` | a sentence, then an indented value |
 | `ActualIntro`, `Actual` | a sentence, then an indented value |
-| `Hint` | a last paragraph |
+| `Hint` | a paragraph after those |
+| `Calls` | the "Called from" lines, filled in by the evaluator |
 
 A `Label` underlines the expression that starts at its position, or `Length` characters if that is set.
 

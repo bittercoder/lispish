@@ -55,6 +55,18 @@ The exception's message is one line, ending in the line and column. That is what
 
 The message of a .NET exception comes from .NET, and .NET chooses its wording.
 
+An error raised inside functions also lists where they were called from, innermost first:
+
+```text
+Called from:
+
+    input:2:27, calling price
+    input:3:1, calling total
+```
+
+The list is partial. A call in [tail position](functions.md#loops-and-recursion) takes the place of the function that
+made it, so it leaves no line.
+
 Text that does not parse is shown the same way. A list that is never closed is marked at its `(`, and the
 indentation is used to suggest where the `)` was meant to go:
 
