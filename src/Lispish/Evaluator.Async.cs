@@ -224,10 +224,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
-            {
-                InExpansion = true
-            };
+            throw e.InExpansionOf(m.Name);
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
         {

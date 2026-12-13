@@ -11,6 +11,17 @@ public class ParseException(string message, int line, int column)
 {
     public int Line { get; } = line;
     public int Column { get; } = column;
+
+    /// <summary>The message without the position suffix.</summary>
+    public string Detail { get; } = message;
+
+    /// <summary>The text that did not parse, when what threw this kept it.</summary>
+    internal SourceText? Source { get; set; }
+
+    public Diagnostic Diagnostic => new("Parse error")
+    {
+        Primary = new Label(new SourcePosition(Line, Column), Detail), Source = Source
+    };
 }
 
 /// <summary>
@@ -59,12 +70,15 @@ public static class Parser
     }
 
     /// <summary>Parses zero or more top-level expressions.</summary>
-    public static IReadOnlyList<SExprBase> ParseAll(string text)
+    public static IReadOnlyList<SExprBase> ParseAll(string text) => ParseAll(text, 0, 0);
+
+    // The positions say which file or entry the text is, as SourceStore numbers them.
+    internal static IReadOnlyList<SExprBase> ParseAll(string text, int file, int entry)
     {
         var stack = RentStack();
         try
         {
-            var reader = new Reader(text, stack);
+            var reader = new Reader(text, stack) { File = file, Entry = entry };
             var results = new List<SExprBase>();
             reader.SkipTrivia();
             while (!reader.AtEnd)
@@ -166,9 +180,12 @@ public static class Parser
         private int _line = 1;
         private int _column = 1;
 
+        public int File { private get; init; }
+        public int Entry { private get; init; }
+
         public readonly bool AtEnd => _pos >= _text.Length;
 
-        private static SourcePosition Pos(int line, int column) => new(line, column);
+        private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 
         public readonly ParseException Error(string message) => new(message, _line, _column);
 

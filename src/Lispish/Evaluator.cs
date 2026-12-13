@@ -20,11 +20,36 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether the message already says which macro made the code that failed.</summary>
     internal bool InExpansion { get; init; }
 
+    /// <summary>What more there is to say than the message does, if anything.</summary>
+    public Diagnostic? Details { get; init; }
+
+    /// <summary>The error in parts, for showing. It is made only when asked for.</summary>
+    public Diagnostic Diagnostic
+    {
+        get
+        {
+            var diagnostic = Details ?? new Diagnostic(Detail);
+            if (diagnostic.Primary is { At.IsKnown: true } || !Position.IsKnown) return diagnostic;
+            return diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+        }
+    }
+
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 
+    /// <summary>The same error, saying which macro made the code that failed.</summary>
+    internal EvalException InExpansionOf(string macro)
+    {
+        var suffix = $" (in expansion of {macro})";
+        return new(Detail + suffix, Position, InnerException)
+        {
+            InExpansion = true,
+            Details = Details is null ? null : Details with { Title = Details.Title + suffix }
+        };
+    }
+
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion };
+    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
@@ -349,10 +374,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
-            throw new EvalException($"{e.Detail} (in expansion of {m.Name})", e.Position, e.InnerException)
-            {
-                InExpansion = true
-            };
+            throw e.InExpansionOf(m.Name);
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
         {

@@ -22,7 +22,7 @@ public sealed partial class Evaluator
     public Task<SExprBase> EvalAllAsync(string source) => Started(mustNotWait: true, async () =>
     {
         SExprBase result = NilValue.Instance;
-        foreach (var expression in Parser.ParseAll(source))
+        foreach (var expression in SourceStore.Parse(source))
             result = await EvalTopAsync(expression, _replScope ?? _global);
         return result;
     });
