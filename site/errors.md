@@ -17,8 +17,7 @@ An error that nothing catches stops what is running and says what went wrong, fo
 ;error> .Substring failed
 ```
 
-The message of a .NET exception comes from .NET. In the browser .NET leaves its messages out, so you see names such as
-`Arg_ParamName_Name` where your own machine would give a sentence.
+The message of a .NET exception comes from .NET, and .NET chooses its wording.
 
 ## Throwing
 

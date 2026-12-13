@@ -219,8 +219,6 @@ Lispish on your own machine.
 - **Async runs on the same thread.** `await` lets other work run while it waits, but nothing runs in parallel.
   A task you start and do not await carries on after the example has finished.
 - **HTTP follows the browser's rules.** A request to another site works only if that site allows it (CORS).
-- **.NET's error messages are missing.** An exception thrown by .NET shows the name of its message rather than the
-  text.
 - **Deep recursion fails sooner.** See [Errors and resources](errors.md#recursion-that-is-too-deep).
 
 [Browser limitations](browser.md) has more.

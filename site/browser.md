@@ -90,8 +90,3 @@ defined is lost. The examples on a page share one runtime, so stopping one stops
 
 Stop is only available while a run is going on. Work that was started and never awaited, and is still running after the
 run has ended, is ended by reloading the page.
-
-## Error messages
-
-.NET leaves the text of its own exception messages out, so you may see a name such as `Arg_PlatformNotSupported` where
-your own machine would give a sentence.

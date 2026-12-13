@@ -74,6 +74,11 @@ const tests = {
         const output = await once('(.ToString (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "a")))');
         assert.deepEqual(output, [['value', '"<a />"']]);
     },
+    async '.NET exception messages are sentences, not resource keys'() {
+        const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
+        assert.equal(kind, 'error');
+        assert.match(text, /startIndex cannot be larger than length of string/);
+    },
     async 'source is highlighted'() {
         assert.deepEqual(JSON.parse(lispish.Highlight('(f "a") ; c'))[0], { start: 0, length: 1, class: 'bracket1' });
     },
