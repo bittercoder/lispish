@@ -25,6 +25,25 @@ public sealed partial class Evaluator
         _ => $"To write a list of values, use {Written("list", call.Select(i => i.ToSyntax()))} or '{call.ToSyntax()}."
     };
 
+    // The divisor is the first zero after what is divided, or the only argument. It is underlined if it was written.
+    private static EvalException DividedByZero(
+        DivideByZeroException cause, IReadOnlyList<SExprBase> args, List? call, SourcePosition at)
+    {
+        var divisor = args.Count == 1 ? 0 : 1;
+        while (divisor < args.Count && !IsZero(args[divisor])) divisor++;
+        var written = call is not null && divisor + 1 < call.Count ? call[divisor + 1].Position : default;
+        return new EvalException("Division by zero", at, cause)
+        {
+            Details = written.IsKnown && divisor < args.Count
+                ? new Diagnostic("Division by zero") { Primary = new Label(written, "this is zero") }
+                : null
+        };
+    }
+
+    private static bool IsZero(SExprBase value) => value
+        is IntValue { Value: 0 } or ByteValue { Value: 0 } or DecimalValue { Value: 0 }
+        || value is BigIntValue big && big.Value.IsZero;
+
     internal static EvalException NoMethod(
         GenericFunction function, SExprBase[] args, string message, SourcePosition at) =>
         new(message, at)

@@ -17,14 +17,19 @@ internal static partial class DotNet
         for (var i = 0; i < entries.Count; i++)
         {
             var (key, value) = entries[i];
-            var converted = ItemAs(key, keyType, "dict", 2 * i) ?? throw new EvalException("dict: a key cannot be nil", default);
+            var converted = ItemAs(key, keyType, "dict", 2 * i) 
+                ?? throw BadKey("dict: a key cannot be nil", key, 2 * i, "Nil key", "this key is nil");
             if (dictionary.Contains(converted))
-                throw new EvalException($"dict: the key {key.ToSyntax()} is given twice", default);
+                throw BadKey($"dict: the key {key.ToSyntax()} is given twice", key, 2 * i,
+                    "Duplicate key", "this key is already in the dict");
             dictionary.Add(converted, ItemAs(value, valueType, "dict", 2 * i + 1));
         }
 
         return new DotNetObject(dictionary);
     }
+
+    private static EvalException BadKey(string message, SExprBase key, int argument, string title, string note) =>
+        EvalException.Blaming(message, new Blame(argument, "dict", "", key) { Fault = (title, note) });
 
     public static SExprBase MakeHashSet(Type? type, IReadOnlyList<SExprBase> items)
     {

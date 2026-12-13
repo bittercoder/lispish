@@ -55,7 +55,7 @@ public sealed class ScriptTests : IDisposable
         _folder.Write("main.lsp", "#!/usr/bin/env lispish\n(/ 1 0)");
         var (code, _, errors) = _folder.Run("main.lsp");
         Assert.Equal(1, code);
-        Assert.Contains("main.lsp:2:1", errors);
+        Assert.Contains("main.lsp:2:6", errors);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class ScriptTests : IDisposable
         var (code, log, errors) = Run("(say 1)\n(/ 1 0)\n(say 2)");
         Assert.Equal((1, "1"), (code, log));
         Assert.Contains("Division by zero", errors);
-        Assert.Contains("main.lsp:4:1", errors);
+        Assert.Contains("main.lsp:4:6", errors);
     }
 
     [Fact]

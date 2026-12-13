@@ -16,9 +16,15 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
 
     public string? Hint { get; init; }
 
+    /// <summary>For an argument that is wrong for another reason than its type: the title, and what to say under it.</summary>
+    public (string Title, string Note)? Fault { get; init; }
+
     /// <summary>The diagnostic. It is mapped if the argument's own expression can be underlined.</summary>
     public Diagnostic Explain(bool mapped)
     {
+        if (Fault is var (title, note))
+            return new Diagnostic(title) { Primary = mapped ? new Label(default, note) : null, Hint = Hint };
+
         var value = Shown(Actual);
         return new Diagnostic("Type mismatch")
         {

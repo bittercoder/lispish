@@ -38,9 +38,9 @@ public class DiagnosticRendererTests
             error: Division by zero
               ┌─ input:1:4
               │
-            1 │    (/ 1 (- 1 1)) ; no
-              │    ^^^^^^^^^^^^^
-            """), Render("   (/ 1 (- 1 1)) ; no"));
+            1 │    (apply / (list 1 0)) ; no
+              │    ^^^^^^^^^^^^^^^^^^^^
+            """), Render("   (apply / (list 1 0)) ; no"));
 
     [Fact]
     public void An_expression_of_several_lines_is_bracketed() =>
@@ -48,15 +48,15 @@ public class DiagnosticRendererTests
             error: Division by zero
               ┌─ input:1:1
               │
-            1 │ ╭ (/ 1
-            2 │ │    0)
-              │ ╰─────^
-            """), Render("(/ 1\n   0)"));
+            1 │ ╭ (apply / (list 1
+            2 │ │    0))
+              │ ╰──────^
+            """), Render("(apply / (list 1\n   0))"));
 
     [Fact]
     public void A_long_expression_has_its_middle_left_out()
     {
-        var shown = Render("(/ 1\n" + string.Concat(Enumerable.Repeat("1\n", 20)) + "0)");
+        var shown = Render("(apply / (list 1\n" + string.Concat(Enumerable.Repeat("1\n", 20)) + "0))");
         Assert.Contains("⋮", shown);
         Assert.Contains("22 │ │ 0)", shown);
         Assert.True(shown.Split('\n').Length < 14);

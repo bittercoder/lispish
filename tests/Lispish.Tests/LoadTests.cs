@@ -53,7 +53,7 @@ public sealed class LoadTests : IDisposable
         _folder.Write("bad.lsp", "(define (fail)\n  (/ 1 0))");
         var (code, _, errors) = Run("(require \"bad.lsp\")\n(fail)");
         Assert.Equal(1, code);
-        Assert.Contains("bad.lsp:2:3", errors);
+        Assert.Contains("bad.lsp:2:8", errors);
     }
 
     [Fact]

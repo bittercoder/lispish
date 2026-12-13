@@ -461,7 +461,7 @@ public sealed partial class Evaluator
         }
         catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at, e);
+            throw DividedByZero(e, args, call, at);
         }
         catch (OverflowException e)
         {
@@ -483,7 +483,7 @@ public sealed partial class Evaluator
         }
         catch (DivideByZeroException e)
         {
-            throw new EvalException("Division by zero", at, e);
+            throw DividedByZero(e, [left, right], call, at);
         }
         catch (OverflowException e)
         {
