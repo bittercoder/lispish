@@ -43,6 +43,9 @@ creates a new .NET type.
 An error in a module's code is shown with the module's file and source, however far away the call that led to it. See
 [error messages](errors.md).
 
+A function a module exports can check its arguments and point at the caller's code when they are wrong. See
+[raising your own errors](errors.md#raising-your-own).
+
 ## Tooling
 
 - `(modules)` lists the names of the loaded modules.

@@ -162,6 +162,75 @@ Other parse errors are helped in the same way:
 `Parse error in <path>: ...`. All of this is worked out from the source only when an error is shown. A `ParseException`
 from `Parser.Parse` or `Parser.ParseAll` has no source kept, so it gives the line and column alone.
 
+## Raising your own
+
+A library can report a bad argument the way the built-ins do. `check-arg` names a requirement of a parameter: the
+parameter, the test it has to pass, and what was expected.
+
+```lisp
+(module bank (export withdraw))
+
+(define (withdraw balance amount)
+  (check-arg amount (> amount 0) "a positive number")
+  (- balance amount))
+```
+
+A caller's mistake is underlined in the caller's file, not in the module:
+
+```text
+error: Bad argument
+  ┌─ main.lsp:2:20
+  │
+2 │ (bank/withdraw 100 (- 0 5))
+  │                    ^^^^^^^ this is an Integer
+
+The withdraw function expects this argument to be:
+
+    a positive number
+
+But this argument has this value:
+
+    -5
+```
+
+The message is `withdraw: expected a positive number, got -5`, followed by the file, line and column of the argument.
+
+`check-arg` is a macro over `(raise-error message option...)`, which raises an error whenever it is reached. The message
+may be `nil`, to have one made from the options. `check-arg` takes the same options after what was expected.
+
+| Option | What it does |
+| --- | --- |
+| `:title text` | the first line. It is `Bad argument` when a parameter is blamed or something was expected, else the message |
+| `:blame parameter` | underlines what the caller wrote for this parameter of a function around the code |
+| `:expected text` | what was expected |
+| `:actual value` | what was found instead; a blamed parameter's value if not given |
+| `:label text` | what to write under the underline; `this is a String`, and so on, if not given |
+| `:hint text` | a paragraph at the end |
+| `:exception exception` | a .NET exception to raise, so that `catch` can match its type |
+
+```lisp
+(defexception Overdrawn (By))
+
+(define (spend balance amount)
+  (check-arg amount (<= amount balance) "no more than the balance"
+    :title "Overdrawn" :hint "Pay something in first."
+    :exception (new Overdrawn "Not enough money" (- amount balance)))
+  (- balance amount))
+```
+
+`:blame` names the parameter itself, so it works from a function written inside the one that has it. Where there is no
+expression for the argument, the whole call is underlined and the value shown: with `apply`, a function passed to `map`,
+or one that `core.lsp` or .NET calls. A rest parameter is underlined when it took exactly one argument. A tail call is
+underlined like any other.
+
+The position is that of the argument from the moment the error is raised, so a `catch` inside the function sees it too,
+and so does a check in a `lazy-seq` that is read later. Without `:blame`, the check itself is underlined.
+
+`get`, `has?` and `put!` use `(check-on-error parameter test expected expression)`: it gives the expression's value,
+and blames the parameter only if that fails and the test is false. The test costs nothing until something fails.
+
+Calls that pass their checks pay only for the test.
+
 ## What code sees
 
 Showing an error does not change the exception. `.Message` is still one line, ending in the line and column, and
