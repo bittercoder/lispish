@@ -10,6 +10,8 @@ internal static partial class DotNet
     {
         keyType ??= SharedType(entries.Select(e => e.Key));
         valueType ??= SharedType(entries.Select(e => e.Value));
+        RequireItemType(keyType, "dict");
+        RequireItemType(valueType, "dict");
         var type = typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
         var dictionary = (IDictionary)Activator.CreateInstance(type)!;
         foreach (var (key, value) in entries)
@@ -26,9 +28,24 @@ internal static partial class DotNet
     public static SExprBase MakeHashSet(Type? type, IReadOnlyList<SExprBase> items)
     {
         type ??= SharedType(items);
+        RequireItemType(type, "hash-set");
         var converted = Array.CreateInstance(type, items.Count);
         for (var i = 0; i < items.Count; i++) converted.SetValue(ItemAs(items[i], type, "hash-set"), i);
         return new DotNetObject(Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(type), converted)!);
+    }
+
+    private static void RequireItemType(Type type, string form)
+    {
+        if (type == typeof(void) || type.IsByRefLike || type.IsPointer || type.ContainsGenericParameters)
+            throw new EvalException($"{form}: {NameOf(type)} cannot be the type of an item", default);
+    }
+
+    // The class of a value, or the nearest one above it that Lispish code could name.
+    private static Type VisibleType(object value)
+    {
+        var type = value.GetType();
+        while (!type.IsVisible) type = type.BaseType!;
+        return type;
     }
 
     private static object? ItemAs(SExprBase value, Type type, string form) =>
@@ -41,7 +58,7 @@ internal static partial class DotNet
     private static Type SharedType(IEnumerable<SExprBase> values)
     {
         var natural = values.Select(Natural).ToArray();
-        var types = natural.OfType<object>().Select(v => v.GetType()).Distinct().ToArray();
+        var types = natural.OfType<object>().Select(VisibleType).Distinct().ToArray();
         return types is [var only] && !typeof(SExprBase).IsAssignableFrom(only)
             && (!only.IsValueType || !natural.Contains(null))
                 ? only

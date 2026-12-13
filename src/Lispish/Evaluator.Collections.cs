@@ -4,6 +4,10 @@ namespace Lispish;
 // no types written, they are those all the keys, values or items share, or else object.
 public sealed partial class Evaluator
 {
+    // dict and hash-set are not reserved, so a program that has its own function of either name calls that.
+    private static bool IsRedefined(Symbol head, Environment env) =>
+        head.Name is "dict" or "hash-set" && (head.Home ?? env).TryLookup(head.Name, out _);
+
     private SExprBase EvalDict(List list, Environment env)
     {
         var types = DictTypes(list, env);
@@ -38,9 +42,11 @@ public sealed partial class Evaluator
         }
     }
 
-    // The type that a symbol names, or null if it names none, and so is an ordinary expression.
+    // The type that a symbol names, or null if it is an ordinary expression: one that names no type, or that the program
+    // has bound. The functions that convert numbers, such as int, leave their names meaning the types.
     private static Type? TypeWritten(SExprBase written, Environment env) =>
         written is Symbol { Package: null } name
+        && (!(name.Home ?? env).TryLookup(name.Name, out var bound) || bound is BuiltinFunction)
         && DotNet.TryFindType(ExpandAliases(name.Name, name.Home ?? env), out var type)
             ? type
             : null;
