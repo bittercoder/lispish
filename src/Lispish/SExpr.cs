@@ -335,7 +335,7 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
         return text.Append(')').ToString();
     }
 
-    private static string? QuotePrefix(string name) => name switch
+    internal static string? QuotePrefix(string name) => name switch
     {
         "quote" => "'",
         "quasiquote" => "`",

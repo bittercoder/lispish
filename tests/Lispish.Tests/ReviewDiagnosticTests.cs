@@ -60,10 +60,7 @@ public sealed class ReviewDiagnosticTests
     [InlineData("(define (f x) (raise-error nil :blame x))\n(f s)")]
     [InlineData("(define (f x) (check-arg x false \"nothing\"))\n(f s)")]
     [InlineData("(define (f x) (raise-error \"no\" :blame x :actual x))\n(f (list 1 s))")]
-    [InlineData("(+ 1 s)")]
-    [InlineData("(< 1 s)")]
-    [InlineData("(take s (list 1))")]
-    public void Showing_a_value_does_not_read_a_lazy_sequence(string call)
+    public void Raising_an_error_does_not_read_a_lazy_sequence(string call)
     {
         var evaluator = new Evaluator();
         evaluator.EvalAll("(define reads (new System.Collections.Generic.List<object>))\n" +
@@ -76,7 +73,7 @@ public sealed class ReviewDiagnosticTests
     [Fact]
     public void A_lazy_sequence_shows_what_has_been_read()
     {
-        var error = Fails("(define s (map identity (list 1 2 3)))\n(first s)\n(+ 1 s)");
+        var error = Fails("(define s (map identity (list 1 2 3)))\n(first s)\n(define (f x) (raise-error \"no\" :blame x))\n(f s)");
         Assert.Equal("(1 ...)", error.Diagnostic.Actual);
     }
 

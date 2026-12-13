@@ -125,7 +125,7 @@ internal sealed record Raised
         {
             CallAt = Scope?.CalledAt ?? default,
             Within = at.IsKnown ? null : Scope,
-            Details = new Diagnostic(title)
+            Explain = _ => new Diagnostic(title)
             {
                 Primary = new Label(default, Label ?? (mapped ? $"this is {Blame.Describe(Value!)}" : null)),
                 Text = said is not null && said != title ? said : null,

@@ -4,7 +4,7 @@ namespace Lispish;
 /// Which argument of a built-in was at fault, and what it should have been. A built-in knows no more than this: whatever
 /// made the call turns it into a diagnostic, underlining the expression that was written for the argument.
 /// </summary>
-internal sealed record Blame(int Argument, string Function, string Expected, SExprBase Actual)
+internal sealed partial record Blame(int Argument, string Function, string Expected, SExprBase Actual)
 {
     private const int MaxValue = 400; // characters of a value that are shown
 
@@ -37,14 +37,6 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
             Actual = value,
             Hint = Hint
         };
-    }
-
-    /// <summary>A value as it is shown, cut short if it is very long.</summary>
-    internal static string Shown(SExprBase value)
-    {
-        var written = value.ToSyntax();
-        if (written.Length <= MaxValue) return written;
-        return written[..(char.IsHighSurrogate(written[MaxValue - 1]) ? MaxValue - 1 : MaxValue)] + "…";
     }
 
     /// <summary>The Lispish name for the type of a value.</summary>
