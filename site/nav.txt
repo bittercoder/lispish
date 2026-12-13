@@ -9,4 +9,5 @@ records.md
 errors.md
 dotnet.md
 classes.md
+modules.md
 repl.md

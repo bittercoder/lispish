@@ -216,7 +216,7 @@ Frameworks that find things by attribute see these as they would in C#.
 
 The classes, interfaces and members you define are public; there is no way to make a member private. What can only be
 used from inside is `base` and `raise-event`, as above. To keep a helper function or a class to one file, put it in a
-module and leave it out of the exports.
+[module](modules.md) and leave it out of the exports.
 
 ## Async methods
 
