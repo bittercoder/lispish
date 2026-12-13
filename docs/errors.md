@@ -26,16 +26,6 @@ error: Division by zero
   │ ╰──────^
 ```
 
-A parse error says what is wrong under the place where it is.
-
-```text
-error: Parse error
-  ┌─ input:1:1
-  │
-1 │ (+ 1
-  │ ^ Unterminated list, missing ')'
-```
-
 The script runner, the REPL, the web playground and `lispish-web` all show errors this way. `lispish-web` also writes an
 error raised by an endpoint to standard error. The terminal uses colour unless `NO_COLOR` is set or the output is
 redirected.
@@ -107,6 +97,39 @@ The function add takes 2 arguments:
 
 Hints are worked out only when an error is shown, so code that catches errors pays nothing for them.
 
+## Text that does not parse
+
+A list that is never closed is shown at its opening `(`. Lispish then reads the indentation to suggest where the `)`
+belongs: a line that starts no further in than an open `(` was not meant to be inside it.
+
+```text
+error: Parse error
+  ┌─ b.lsp:1:1
+  │
+1 │ (define (f x)
+  │ ^ Unterminated list, missing ')'
+2 │   (+ x 1)
+  │          - a ) is probably missing here
+
+Line 4 is indented as if the list opened on line 1 had been closed.
+```
+
+Where the indentation says nothing, the suggestion is the end of the text. It is a guess, and only the parser's own
+message is certain.
+
+Other parse errors are helped in the same way:
+
+| Error | What is added |
+| --- | --- |
+| Unexpected `)` | the form that was already complete, or the `)` that the indentation says is one too many |
+| Unterminated string | an earlier string that runs over lines, whose closing quote may be missing; a final `\"` |
+| Unterminated block comment | that block comments nest |
+| A bad literal or escape | the whole token underlined, and what can be written instead |
+
+`lispish fmt` and the REPL's `(fmt)` show these too. A file read by `load` or `require` has them, with the message
+`Parse error in <path>: ...`. All of this is worked out from the source only when an error is shown. A `ParseException`
+from `Parser.Parse` or `Parser.ParseAll` has no source kept, so it gives the line and column alone.
+
 ## What code sees
 
 Showing an error does not change the exception. `.Message` is still one line, ending in the line and column, and
@@ -142,6 +165,8 @@ A `Diagnostic` has these parts, all but the title optional:
 | `ExpectedIntro`, `Expected` | a sentence, then an indented value |
 | `ActualIntro`, `Actual` | a sentence, then an indented value |
 | `Hint` | a last paragraph |
+
+A `Label` underlines the expression that starts at its position, or `Length` characters if that is set.
 
 A function written in C# gives more than a message by setting `Details`:
 

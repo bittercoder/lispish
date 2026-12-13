@@ -55,6 +55,21 @@ The exception's message is one line, ending in the line and column. That is what
 
 The message of a .NET exception comes from .NET, and .NET chooses its wording.
 
+Text that does not parse is shown the same way. A list that is never closed is marked at its `(`, and the
+indentation is used to suggest where the `)` was meant to go:
+
+```text
+error: Parse error
+  ┌─ input:1:1
+  │
+1 │ (define (f x)
+  │ ^ Unterminated list, missing ')'
+2 │   (+ x 1)
+  │          - a ) is probably missing here
+
+Line 4 is indented as if the list opened on line 1 had been closed.
+```
+
 ## Throwing
 
 `(throw exception)` takes a .NET exception object, made with `new`. It cannot throw a string or a number.
