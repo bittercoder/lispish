@@ -110,7 +110,8 @@ internal static partial class ExampleChecker
     private static void Compare(
         int line, List<PlaygroundOutput> output, List<Expectation> expectations, List<string> problems)
     {
-        var errors = output.Where(o => o.Kind == OutputKind.Error).Select(o => o.Text).ToList();
+        // What is shown, and the message, which is what code that catches the error sees.
+        var errors = output.Where(o => o.Kind == OutputKind.Error).Select(o => $"{o.Text}\n{o.Message}").ToList();
         var expectedErrors = expectations.Where(e => e.Kind == ";error>").ToList();
 
         foreach (var error in errors.Where(error => !expectedErrors.Any(e => error.Contains(e.Text))))

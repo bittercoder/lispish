@@ -46,6 +46,9 @@ public sealed record LazySeq : SExprBase, ISequence
 
     public bool TryUncons(out SExprBase first, out ISequence rest) => Realize().TryUncons(out first, out rest);
 
+    /// <summary>What it has produced so far, without producing anything: null if it is yet to run.</summary>
+    internal ISequence? Produced => _value;
+
     // A producer may return another lazy sequence, and that one another, for as long as it takes to reach an item
     // (when filtering, say). They are followed in a loop, so the stack doesn't grow, and the links passed over are
     // dropped so they can be collected.

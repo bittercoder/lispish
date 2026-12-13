@@ -29,11 +29,22 @@ public sealed record GenericFunction : AtomBase
     /// <summary>The number of arguments every method takes.</summary>
     public int Arity { get; }
 
+    /// <summary>The names of the parameters, if it was made by a program.</summary>
+    internal List? Parameters { get; init; }
+
+    internal SourcePosition DefinedAt { get; init; }
+
+    /// <summary>The protocol it is a function of, if a program's <c>defprotocol</c> made it.</summary>
+    internal string? ProtocolName { get; init; }
+
+    /// <summary>The types that each of its methods is for.</summary>
+    internal IEnumerable<ImmutableArray<LispType?>> Specialisers => _methods.Select(m => m.Specialisers);
+
     /// <summary>A message to use instead of the usual one when given the wrong number of arguments.</summary>
     internal string? ArityError { get; init; }
 
-    /// <summary>A message to use instead of the usual one when no method applies.</summary>
-    internal Func<SExprBase[], string>? NoMethodError { get; init; }
+    /// <summary>An error to use instead of the usual one when no method applies.</summary>
+    internal Func<SExprBase[], EvalException>? NoMethodError { get; init; }
 
     /// <summary>Adds a method, replacing any that has the same specialisers.</summary>
     internal void Add(Method method)
@@ -70,20 +81,20 @@ public sealed record GenericFunction : AtomBase
         Array.FindIndex(methods, m => m.Specialisers.SequenceEqual(specialisers));
 
     /// <summary>The most specific method that applies to the arguments.</summary>
-    internal Method Dispatch(SExprBase[] args, SourcePosition at)
+    internal Method Dispatch(SExprBase[] args, SourcePosition at, List? call = null)
     {
         if (args.Length != Arity)
-            throw new EvalException(
-                ArityError ?? $"{Name} takes {Arity} argument(s) but was given {args.Length}", at);
+            throw Evaluator.WrongArity(this, args.Length, at);
 
         Method? best = null;
         foreach (var method in _methods)
             if (Applies(method, args) && (best is null || IsMoreSpecific(method, best)))
                 best = method;
 
-        return best ?? throw new EvalException(
-            NoMethodError?.Invoke(args)
-            ?? $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
+        if (best is not null) return best;
+        if (NoMethodError is not null) throw Evaluator.PlaceIn(NoMethodError(args), call, at);
+        throw Evaluator.NoMethod(
+            this, args, $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
     }
 
     private static bool Applies(Method method, SExprBase[] args)

@@ -1,0 +1,67 @@
+namespace Lispish;
+
+/// <summary>A piece of source text, and what it is called: a file's path, or null for what was typed or given.</summary>
+public sealed record SourceText(string? Name, string Text);
+
+/// <summary>
+/// Keeps source text so that errors can show it. A file's text is kept with its number. Other text, such as each REPL
+/// entry, is numbered too, and only the latest are kept: a position in text that has been dropped finds nothing,
+/// never some other text.
+/// </summary>
+public static class SourceStore
+{
+    public const int MaxEntries = 500;
+    private const int MaxEntryChars = 4_000_000; // in all, though the latest is kept however long it is
+
+    private static readonly Dictionary<int, SourceText> Entries = [];
+    private static int _latest, _oldest = 1, _chars;
+
+    /// <summary>Keeps text that is in no file, giving the number to read it with, or 0 when numbers have run out.</summary>
+    public static int Add(string text, string? name)
+    {
+        lock (Entries)
+        {
+            if (_latest >= SourcePosition.MaxEntry) return 0;
+            Entries.Add(++_latest, new SourceText(name, text));
+            _chars += text.Length;
+            while (_oldest < _latest && (Entries.Count > MaxEntries || _chars > MaxEntryChars))
+                if (Entries.Remove(_oldest++, out var dropped)) _chars -= dropped.Text.Length;
+            return _latest;
+        }
+    }
+
+    /// <summary>The text a position is in, if it is still kept.</summary>
+    public static SourceText? Find(SourcePosition at)
+    {
+        if (at.Entry is var entry and > 0)
+            lock (Entries)
+                return Entries.GetValueOrDefault(entry);
+        return at.FileSource;
+    }
+
+    /// <summary>
+    /// Parses text that is in no file, keeping it. Text that does not parse goes with the exception instead, so that
+    /// the lines of an unfinished REPL entry do not push out older text.
+    /// </summary>
+    public static IReadOnlyList<SExprBase> Parse(string text, string? name = null)
+    {
+        // The number is wanted while parsing, so the text is kept first and dropped again if it does not parse.
+        var entry = Add(text, name);
+        try
+        {
+            return Parser.ParseAll(text, 0, entry);
+        }
+        catch (ParseException e)
+        {
+            Remove(entry);
+            e.Code = new SourceText(name, text);
+            throw;
+        }
+    }
+
+    private static void Remove(int entry)
+    {
+        lock (Entries)
+            if (Entries.Remove(entry, out var dropped)) _chars -= dropped.Text.Length;
+    }
+}

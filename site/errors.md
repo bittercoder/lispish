@@ -4,7 +4,43 @@ Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET 
 
 ## Error messages
 
-An error that nothing catches stops what is running and says what went wrong, followed by the line and column.
+An error that nothing catches stops what is running. It says what went wrong and shows the source, with the
+expression that failed underlined:
+
+```text
+error: Unbound symbol
+  ┌─ input:2:4
+  │
+2 │ (+ totl 1)
+  │    ^^^^ nothing is named totl
+
+Did you mean total?
+```
+
+Errors like this one add a hint where they can: a name that is spelt much the same, the module to `require`, what a
+function takes when it was given too few or too many arguments, or the members a .NET type does have.
+
+When a function is given the wrong type of value, the argument is underlined, and the error says what was expected
+and what was given:
+
+```text
+error: Type mismatch
+  ┌─ input:2:8
+  │
+2 │ (+ 100 name)
+  │        ^^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "Ada"
+```
+
+The exception's message is one line, ending in the line and column. That is what `;error>` checks here and what a
+`catch` sees.
 
 ```lisp
 (define (add-one x) (+ x 1))
@@ -18,6 +54,93 @@ An error that nothing catches stops what is running and says what went wrong, fo
 ```
 
 The message of a .NET exception comes from .NET, and .NET chooses its wording.
+
+An error raised inside functions also lists where they were called from, innermost first:
+
+```text
+Called from:
+
+    input:2:27, calling price
+    input:3:1, calling total
+```
+
+The list is partial. A call in [tail position](functions.md#loops-and-recursion) takes the place of the function that
+made it, so it leaves no line.
+
+Text that does not parse is shown the same way. A list that is never closed is marked at its `(`, and the
+indentation is used to suggest where the `)` was meant to go:
+
+```text
+error: Parse error
+  ┌─ input:1:1
+  │
+1 │ (define (f x)
+  │ ^ Unterminated list, missing ')'
+2 │   (+ x 1)
+  │          - a ) is probably missing here
+
+Line 4 is indented as if the list opened on line 1 had been closed.
+```
+
+## Raising your own
+
+`(check-arg parameter test expected)` states what a function needs of an argument. When the test fails, the error
+underlines what the caller wrote for it, even if the function is in another file.
+
+```lisp
+(define (withdraw balance amount)
+  (check-arg amount (> amount 0) "a positive number")
+  (- balance amount))
+
+(withdraw 100 30)
+;=> 70
+(withdraw 100 -5)
+;error> withdraw: expected a positive number, got -5
+```
+
+```text
+error: Bad argument
+  ┌─ input:1:15
+  │
+1 │ (withdraw 100 -5)
+  │               ^^ this is an Integer
+
+The withdraw function expects this argument to be:
+
+    a positive number
+
+But this argument has this value:
+
+    -5
+```
+
+`(raise-error message option...)` raises such an error wherever it is reached. It and `check-arg` take these options:
+`:title`, `:blame` (a parameter of the function), `:expected`, `:actual`, `:label`, `:hint` and `:exception`, for a
+.NET exception that `catch` can match by type.
+
+```lisp
+(define (area shape)
+  (case shape
+    :square 1
+    (raise-error "Unknown shape" :blame shape :hint "Try :square.")))
+
+(try (area :blob)
+  (catch System.Exception e (.Detail e)))
+;=> "Unknown shape"
+```
+
+```lisp
+(defexception OutOfRange (Limit))
+
+(define (roll sides)
+  (check-arg sides (< sides 100) "less than 100"
+    :exception (new OutOfRange "Too many sides" 100))
+  sides)
+
+(try (roll 200)
+  (catch OutOfRange e (.Limit e)))
+;=> 100
+```
 
 ## Throwing
 

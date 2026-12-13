@@ -17,7 +17,7 @@ public sealed partial class Evaluator
         _global.Define("apply", _apply);
 
         DefineBuiltin("cons", args => args.Count == 2
-            ? Cons(args[0], AsSequence(args[1], "cons"))
+            ? Cons(args[0], AsSequence(args[1], "cons", 1))
             : throw new EvalException("cons takes exactly two arguments", default));
 
         // A value as it would be written, which Lispish has no other way to find out.
@@ -118,7 +118,7 @@ public sealed partial class Evaluator
         {
             if (args.Count != 2) throw new EvalException($"{name} takes exactly two arguments", default);
             var leading = read(args[0], name); // checked first, so errors are reported in argument order
-            return body(leading, AsSequence(args[1], name), at);
+            return body(leading, AsSequence(args[1], name, 1), at);
         }));
 
     private LazySeq Take(long count, ISequence source, SourcePosition at) => Defer(
@@ -164,19 +164,20 @@ public sealed partial class Evaluator
 
         var spread = new System.Collections.Generic.List<SExprBase>();
         for (var i = 1; i < args.Count - 1; i++) spread.Add(args[i]);
-        for (var rest = AsSequence(args[^1], "apply"); rest.TryUncons(out var first, out var next); rest = next)
+        for (var rest = AsSequence(args[^1], "apply", args.Count - 1); rest.TryUncons(out var first, out var next); rest = next)
             spread.Add(first);
         return (function, [..spread]);
     }
 
     // Calls a Lispish function from C#.
-    private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at)
+    private SExprBase Invoke(SExprBase function, SExprBase[] args, SourcePosition at, List? call = null)
     {
-        if (function is GenericFunction generic) return InvokeMethod(generic, generic.Dispatch(args, at), args, at);
-        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at);
+        if (function is GenericFunction generic)
+            return InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
+        if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
 
         var closure = (ClosureValue)function;
-        var scope = Bind(closure, args, at);
+        var scope = Bind(closure, args, at, call);
         SExprBase result = NilValue.Instance;
         try
         {
@@ -190,15 +191,17 @@ public sealed partial class Evaluator
         return result;
     }
 
-    private SExprBase InvokeMethod(GenericFunction generic, Method method, SExprBase[] args, SourcePosition at)
+    private SExprBase InvokeMethod(
+        GenericFunction generic, Method method, SExprBase[] args, SourcePosition at, List? call = null)
     {
-        var result = Invoke(method.Body, args, at);
+        var result = Invoke(method.Body, args, at, call);
         return IsUserRestMethod(generic, method) ? CheckRest(result, method.Position) : result;
     }
 
     private static SExprBase Function(SExprBase value, string name) => IsFunction(value)
         ? value
-        : throw new EvalException($"{name}: expected a function, got {value.ToSyntax()}", default);
+        : throw EvalException.Blaming($"{name}: expected a function, got {value.ToSyntax()}",
+            new Blame(0, name, "Function", value));
 
     // Counts beyond long's range are as good as endless.
     private static long WholeNumber(SExprBase value, string name) => value switch
@@ -206,7 +209,8 @@ public sealed partial class Evaluator
         ByteValue b => b.Value,
         IntValue i => i.Value,
         BigIntValue b => b.Value.Sign < 0 ? 0 : long.MaxValue,
-        _ => throw new EvalException($"{name}: expected a whole number, got {value.ToSyntax()}", default)
+        _ => throw EvalException.Blaming($"{name}: expected a whole number, got {value.ToSyntax()}",
+            new Blame(0, name, "Integer", value))
     };
 
     private void Alias(string alias, string name)
@@ -215,11 +219,16 @@ public sealed partial class Evaluator
         _global.Define(alias, value);
     }
 
-    private static ISequence AsSequence(SExprBase value, string name) => value switch
+    // The argument is which of the function's this is, or -1 if it is none of them.
+    private static ISequence AsSequence(SExprBase value, string name, int argument) => value switch
     {
         ISequence sequence when Sequences.IsSequence(value) => sequence,
         NilValue => List.Empty,
         DotNetObject { Value: System.Collections.IEnumerable items } => Enumerate(items),
-        _ => throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default)
+        _ when argument < 0 => throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default),
+        _ => throw NotAList(value, name, argument)
     };
+
+    private static EvalException NotAList(SExprBase value, string name, int argument) => EvalException.Blaming(
+        $"{name}: expected a list, got {value.ToSyntax()}", new Blame(argument, name, "List", value));
 }

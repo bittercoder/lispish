@@ -15,7 +15,8 @@ public sealed partial class Evaluator
 
         RequireBindable(name);
         RequireParameterNames(parameters, "defgeneric");
-        env.Define(name.Name, new GenericFunction(name.Name, parameters.Count));
+        env.Define(name.Name, new GenericFunction(name.Name, parameters.Count)
+            { Parameters = parameters, DefinedAt = form.Position });
         return name;
     }
 

@@ -58,21 +58,21 @@ public class ListFunctionTests
     public void Evaluates(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(cons 1 2)", "cons: expected a list, got 2")]
-    [InlineData("(cons 1 \"ab\")", "cons: expected a list, got \"ab\"")]
-    [InlineData("(cons 1)", "cons takes exactly two arguments")]
-    [InlineData("(cons 1 '() '())", "cons takes exactly two arguments")]
-    [InlineData("(first 1)", "first: expected a list, got 1")]
-    [InlineData("(first)", "first takes exactly one argument")]
-    [InlineData("(rest :a)", "rest: expected a list, got :a")]
-    [InlineData("(rest '() '())", "rest takes exactly one argument")]
-    [InlineData("(empty? 0)", "empty?: expected a list, got 0")]
-    [InlineData("(empty? \"\")", "empty?: expected a list, got \"\"")]
-    [InlineData("(empty?)", "empty? takes exactly one argument")]
-    public void Rejects(string source, string message)
+    [InlineData("(cons 1 2)", "cons: expected a list, got 2", 9)]
+    [InlineData("(cons 1 \"ab\")", "cons: expected a list, got \"ab\"", 9)]
+    [InlineData("(cons 1)", "cons takes exactly two arguments", 1)]
+    [InlineData("(cons 1 '() '())", "cons takes exactly two arguments", 1)]
+    [InlineData("(first 1)", "first: expected a list, got 1", 8)]
+    [InlineData("(first)", "first takes exactly one argument", 1)]
+    [InlineData("(rest :a)", "rest: expected a list, got :a", 7)]
+    [InlineData("(rest '() '())", "rest takes exactly one argument", 1)]
+    [InlineData("(empty? 0)", "empty?: expected a list, got 0", 9)]
+    [InlineData("(empty? \"\")", "empty?: expected a list, got \"\"", 9)]
+    [InlineData("(empty?)", "empty? takes exactly one argument", 1)]
+    public void Rejects(string source, string message, int column)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));
         Assert.Equal(message, error.Detail);
-        Assert.Equal(new SourcePosition(1, 1), error.Position);
+        Assert.Equal(new SourcePosition(1, column), error.Position); // of the argument, where one is at fault
     }
 }

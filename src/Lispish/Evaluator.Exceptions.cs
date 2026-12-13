@@ -24,7 +24,15 @@ public sealed partial class Evaluator
             {
                 if (!Matches(clause.Pattern, exception, env)) continue;
                 var scope = CatchScope(clause, exception, env);
-                if (clause.When is null || IsTruthy(Eval(clause.When, scope))) return EvalBody(clause.Body, scope);
+                if (clause.When is not null && !IsTruthy(Eval(clause.When, scope))) continue;
+                try
+                {
+                    return EvalBody(clause.Body, scope);
+                }
+                catch (EvalException again) when (again.LeavingCatch(exception))
+                {
+                    throw; // not reached
+                }
             }
 
             ExceptionDispatchInfo.Throw(error);
@@ -139,7 +147,7 @@ public sealed partial class Evaluator
         throw value switch
         {
             // An error from Lispish that was caught goes on as it was.
-            DotNetObject { Value: EvalException error } => error.Position.IsKnown ? error : error.At(form.Position),
+            DotNetObject { Value: EvalException error } => error.Again(form.Position),
             DotNetObject { Value: Exception exception } =>
                 new EvalException(exception.Message, form.Position, exception),
             _ => new EvalException($"throw expects an exception, got {value.ToSyntax()}", form.Position)

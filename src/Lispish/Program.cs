@@ -7,7 +7,12 @@ var main = new Thread(() =>
     // lispish file.lsp args... runs a file; with no arguments it is a REPL.
     // lispish fmt formats files instead.
     if (args is ["fmt", ..]) status = FormatCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
-    else if (args.Length > 0) status = Script.Run(args[0], args[1..], Console.Error);
+    else if (args.Length > 0)
+    {
+        var color = !Console.IsErrorRedirected
+                    && string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
+        status = Script.Run(args[0], args[1..], Console.Error, color: color);
+    }
     else Run();
 }, maxStackSize: 256 * 1024 * 1024);
 main.Start();

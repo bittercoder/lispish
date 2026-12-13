@@ -71,7 +71,8 @@ public static class LispishWeb
     }
 
     /// <summary>Starts serving the endpoints that the evaluator has defined.</summary>
-    public static async Task<RunningServer> Start(Evaluator evaluator, string urls = "http://127.0.0.1:0")
+    public static async Task<RunningServer> Start(
+        Evaluator evaluator, string urls = "http://127.0.0.1:0", TextWriter? errors = null)
     {
         var state = States.TryGetValue(evaluator, out var found) ? found : new State();
         var assemblies = evaluator.CurrentAssemblies().ToArray();
@@ -95,6 +96,19 @@ public static class LispishWeb
         foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
 
         var app = builder.Build();
+        // An error from Lispish is shown with its source, for whoever is running the server, and then goes on as usual.
+        app.Use(async (context, next) =>
+        {
+            try
+            {
+                await next(context);
+            }
+            catch (EvalException e)
+            {
+                await (errors ?? Console.Error).WriteLineAsync(DiagnosticRenderer.Render(e));
+                throw;
+            }
+        });
         // What is asked of the container comes from the request's scope, so endpoints see what middleware did.
         app.MapWolverineEndpoints(http => http.ServiceProviderSource = ServiceProviderSource.FromHttpContextRequestServices);
         foreach (var hook in state.AppHooks) evaluator.Call(hook, Evaluator.FromDotNet(app));

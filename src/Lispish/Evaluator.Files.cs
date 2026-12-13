@@ -300,17 +300,25 @@ public sealed partial class Evaluator
         if (text.StartsWith("#!", StringComparison.Ordinal))
             text = text.IndexOf('\n') is >= 0 and var end ? text[end..] : "";
 
+        var file = SourcePosition.Intern(path, text);
         IReadOnlyList<SExprBase> expressions;
         try
         {
-            expressions = Parser.ParseAll(text);
+            expressions = Parser.ParseAll(text, file, 0);
         }
         catch (ParseException e)
         {
-            throw new EvalException($"Parse error in {path}: {e.Message}", default, e);
+            e.Code = new SourceText(path, text);
+            var diagnostic = e.Diagnostic;
+            Label InFile(Label label) => label with { At = label.At.In(file) };
+            throw new EvalException($"Parse error in {path}: {e.Message}", default, e)
+            {
+                Details = diagnostic with
+                {
+                    Primary = InFile(diagnostic.Primary!), Secondary = [..diagnostic.Secondary.Select(InFile)]
+                }
+            };
         }
-
-        var file = SourcePosition.Intern(path);
         ModuleHeader? header = null;
         if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
         {
@@ -319,6 +327,6 @@ public sealed partial class Evaluator
             expressions = expressions.Skip(1).ToList();
         }
 
-        return (expressions.Select(x => x.MapPositions(at => at.IsKnown ? at.In(file) : at)), header);
+        return (expressions, header);
     }
 }

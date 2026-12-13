@@ -335,7 +335,7 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
         return text.Append(')').ToString();
     }
 
-    private static string? QuotePrefix(string name) => name switch
+    internal static string? QuotePrefix(string name) => name switch
     {
         "quote" => "'",
         "quasiquote" => "`",
@@ -396,7 +396,15 @@ public readonly record struct SourcePosition
 {
     // The column and the file share an int, so that a position stays the size of two.
     private const int ColumnBits = 21;
-    private static readonly System.Collections.Generic.List<string> Files = [""];
+
+    // Text in no file, such as a REPL entry, has this as its file, and its number above the line.
+    private const int EntryFile = (1 << (32 - ColumnBits)) - 1;
+    private const int LineBits = 12;
+    internal const int MaxEntry = (1 << (31 - LineBits)) - 1;
+
+    // A file that has changed is another source, as positions in the old one still have the old text.
+    private static readonly System.Collections.Generic.List<SourceText> Files = [new("", "")];
+    private readonly int _line;
     private readonly int _columnAndFile;
 
     public SourcePosition(int line, int column) : this(line, column, 0)
@@ -405,38 +413,69 @@ public readonly record struct SourcePosition
 
     private SourcePosition(int line, int column, int file)
     {
-        Line = line;
+        _line = line;
         _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | file << ColumnBits;
     }
 
-    public int Line { get; }
+    private int FileId => _columnAndFile >>> ColumnBits;
+
+    public int Line => FileId == EntryFile ? _line & ((1 << LineBits) - 1) : _line;
     public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
 
-    /// <summary>The file the code was read from, if it was read from one.</summary>
-    public string? File => _columnAndFile >>> ColumnBits is > 0 and var file ? Named(file) : null;
+    /// <summary>The number of the text in no file that this is in, or 0.</summary>
+    internal int Entry => FileId == EntryFile ? _line >>> LineBits : 0;
 
-    /// <summary>Makes a file known to positions once, for <see cref="In(int)"/> to use for every node in it.</summary>
+    /// <summary>The file the code was read from, if it was read from one.</summary>
+    public string? File => FileSource?.Name;
+
+    internal SourceText? FileSource
+    {
+        get
+        {
+            var id = FileId;
+            if (id is 0 or EntryFile) return null;
+            lock (Files) return Files[id];
+        }
+    }
+
+    /// <summary>
+    /// A position in a file that <see cref="Intern"/> numbered, or in an entry of <see cref="SourceStore"/>. A line too
+    /// far down an entry to be recorded with its number is left without it.
+    /// </summary>
+    internal static SourcePosition At(int line, int column, int file, int entry) =>
+        entry > 0 && line < 1 << LineBits
+            ? new(entry << LineBits | line, column, EntryFile)
+            : new(line, column, file);
+
+    /// <summary>Makes a file's text known to positions once, for every node in it to use.</summary>
     /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>
-    internal static int Intern(string file)
+    internal static int Intern(string file, string text)
     {
         lock (Files)
         {
-            var id = Files.IndexOf(file);
-            if (id >= 0) return id;
-            // Beyond what there is room for, a position is left without its file.
-            if (Files.Count >= 1 << (32 - ColumnBits)) return 0;
-            Files.Add(file);
-            return Files.Count - 1;
+            var known = -1;
+            for (var i = Files.Count - 1; i > 0; i--)
+            {
+                if (Files[i].Name != file) continue;
+                if (Files[i].Text == text) return i;
+                known = i;
+            }
+
+            if (Files.Count < EntryFile)
+            {
+                Files.Add(new SourceText(file, text));
+                return Files.Count - 1;
+            }
+
+            // With no room for this text, the file is still named, but shows none rather than the wrong one.
+            if (known < 0) return 0;
+            Files[known] = new SourceText(file, "");
+            return known;
         }
     }
 
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
     internal SourcePosition In(int file) => new(Line, Column, file);
-
-    private static string Named(int id)
-    {
-        lock (Files) return Files[id];
-    }
 
     public bool IsKnown => Line > 0;
 

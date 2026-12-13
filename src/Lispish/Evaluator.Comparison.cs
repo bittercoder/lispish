@@ -39,7 +39,16 @@ public sealed partial class Evaluator
         // A single argument has nothing to be compared with, but ordering still requires it to have an order.
         if (args.Count == 1) compare(args[0], args[0], name);
         var result = true;
-        for (var i = 1; i < args.Count; i++) result &= test(compare(args[i - 1], args[i], name));
+        var i = 1;
+        try
+        {
+            for (; i < args.Count; i++) result &= test(compare(args[i - 1], args[i], name));
+        }
+        catch (EvalException e) when (e.Blame is { } blame)
+        {
+            throw e.Reblame(i - 1 + blame.Argument);
+        }
+
         return Boolean(result);
     }, (a, b) => Boolean(test(compare(a, b, name))));
 
@@ -50,7 +59,16 @@ public sealed partial class Evaluator
         var result = true;
         for (var i = 0; i < args.Count; i++)
             for (var j = i + 1; j < args.Count; j++)
-                result &= CompareForEquality(args[i], args[j], "/=") != 0;
+            {
+                try
+                {
+                    result &= CompareForEquality(args[i], args[j], "/=") != 0;
+                }
+                catch (EvalException e) when (e.Blame is { } blame)
+                {
+                    throw e.Reblame(blame.Argument == 0 ? i : j);
+                }
+            }
         return Boolean(result);
     }
 
@@ -133,6 +151,12 @@ public sealed partial class Evaluator
     {
         // Only a pair of numbers can be fixed with a cast.
         var hint = IsNumber(a) && IsNumber(b) ? "; convert one first, e.g. with (double x) or (decimal x)" : "";
-        return new EvalException($"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{hint}", default);
+        // It is the second that is at fault, unless the first is of a kind that the function cannot take at all.
+        var unordered = name is not ("=" or "/=") && !IsNumber(a) && a is not (CharacterValue or DotNetObject);
+        var blame = unordered
+            ? new Blame(0, name, "Number or Character", a) { Every = true }
+            : new Blame(1, name, IsNumber(a) && !IsNumber(b) ? "Number" : Blame.TypeName(a), b);
+        if (hint.Length > 0) blame = blame with { Hint = "Convert one first, e.g. with (double x) or (decimal x)." };
+        return EvalException.Blaming($"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{hint}", blame);
     }
 }
