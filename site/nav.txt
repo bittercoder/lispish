@@ -10,4 +10,5 @@ errors.md
 dotnet.md
 classes.md
 modules.md
+async.md
 repl.md
