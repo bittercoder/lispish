@@ -128,34 +128,57 @@ Walking a sequence with tail calls does not use up the stack, however long it is
 
 ## Sets and dictionaries
 
-There are no map or set literals. Use .NET's `Dictionary` and `HashSet`, giving the types of their items in `<>`.
-Unlike lists, these can be changed.
+`dict` makes a .NET `Dictionary`, and `hash-set` a `HashSet`. Unlike lists, these can be changed.
+
+### Dictionaries
+
+Give each entry as `(key value)`. Keys and values are expressions.
 
 ```lisp
-(define ages (new System.Collections.Generic.Dictionary<System.String,System.Int64>))
-(set! (.Item ages "Ada") 36)
-(set! (.Item ages "Alan") 41)
+(define ages (dict ("Ada" 36) ("Alan" 41)))
 
-(.Item ages "Ada")
+(get ages "Ada")
 ;=> 36
-(.ContainsKey ages "Grace")
+(get ages "Grace")
+;=> nil
+(get ages "Grace" 0)
+;=> 0
+(has? ages "Grace")
 ;=> false
+(put! ages "Grace" 45)
+;=> 45
 (.Count ages)
-;=> 2
+;=> 3
 (map (=> pair (.Key pair)) ages)
-;=> ("Ada" "Alan")
+;=> ("Ada" "Alan" "Grace")
 ```
 
-Asking `.Item` for a key that is not there is an error.
-
-A set holds each item once. Give it a list to start with.
+The types are those that all the keys share, and that all the values share, or else `object`. To choose them, write
+them first, which an empty dictionary usually needs.
 
 ```lisp
-(define tags (new System.Collections.Generic.HashSet<System.String> (list "a" "b" "a")))
+(define scores (dict (string int)))
+(put! scores "Ada" 10)
+
+(get scores "Ada")
+;=> 10
+scores
+;=> #<System.Collections.Generic.Dictionary<System.String,System.Int32>>
+```
+
+Giving a key twice in `dict` is an error. `put!` replaces the value of a key that is already there.
+
+### Sets
+
+A set holds each item once. As with `dict`, the type can be written first or left to the items.
+
+```lisp
+(define tags (hash-set "a" "b" "a"))
+(define sizes (hash-set int 1 2 3))
 
 (.Count tags)
 ;=> 2
-(.Contains tags "b")
+(has? tags "b")
 ;=> true
 (.Add tags "c")
 ;=> true
@@ -163,6 +186,21 @@ A set holds each item once. Give it a list to start with.
 ;=> false
 (map identity tags)
 ;=> ("a" "b" "c")
+```
+
+A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
+or a key like any other. In the same way, a program's own `dict` or `hash-set` is called instead of these.
+
+### Other .NET collections
+
+`dict` and `hash-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
+`new`, giving the types of their items in `<>`.
+
+```lisp
+(define queue (new System.Collections.Generic.Queue<string> (list "a" "b")))
+
+(.Dequeue queue)
+;=> "a"
 ```
 
 The sequence functions work on any .NET collection, and give lazy sequences rather than changing it. A string is not

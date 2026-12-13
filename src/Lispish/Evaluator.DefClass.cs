@@ -9,14 +9,6 @@ namespace Lispish;
 // call .NET, such as a framework that finds endpoints or handlers by their attributes.
 public sealed partial class Evaluator
 {
-    private static readonly Dictionary<string, Type> BuiltinTypeNames = new()
-    {
-        ["string"] = typeof(string), ["int"] = typeof(int), ["long"] = typeof(long), ["bool"] = typeof(bool),
-        ["double"] = typeof(double), ["float"] = typeof(float), ["decimal"] = typeof(decimal),
-        ["byte"] = typeof(byte), ["char"] = typeof(char), ["short"] = typeof(short), ["object"] = typeof(object),
-        ["void"] = typeof(void), ["guid"] = typeof(Guid), ["datetime"] = typeof(DateTime)
-    };
-
     private Symbol EvalDefclass(List form, Environment env)
     {
         const string usage = "defclass expects (defclass Name option... member...)";

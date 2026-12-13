@@ -222,6 +222,8 @@ public sealed partial class Evaluator
                         case "names": return Result(EvalNames(list, env));
                         case "modules": return Result(EvalModules(list));
                         case "new": return Result(EvalNew(list, env));
+                        case "dict" when !IsRedefined(special, env): return Result(EvalDict(list, env));
+                        case "hash-set" when !IsRedefined(special, env): return Result(EvalHashSet(list, env));
                         case "set!": return Result(EvalSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));
                         case "remove!": return Result(EvalEvent(list, env, add: false));

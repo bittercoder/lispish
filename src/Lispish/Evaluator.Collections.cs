@@ -1,0 +1,91 @@
+namespace Lispish;
+
+// (dict [(KeyType ValueType)] (key value)...) makes a .NET Dictionary, and (hash-set [Type] item...) a HashSet. With
+// no types written, they are those all the keys, values or items share, or else object.
+public sealed partial class Evaluator
+{
+    // dict and hash-set are not reserved, so a program that has its own function of either name calls that.
+    private static bool IsRedefined(Symbol head, Environment env) =>
+        head.Name is "dict" or "hash-set" && (head.Home ?? env).TryLookup(head.Name, out _);
+
+    private SExprBase EvalDict(List list, Environment env)
+    {
+        var types = DictTypes(list, env);
+        var entries = new System.Collections.Generic.List<(SExprBase Key, SExprBase Value)>();
+        for (var rest = types is null ? list.Rest : list.Rest.Rest; !rest.IsEmpty; rest = rest.Rest)
+        {
+            var entry = DictEntry(rest.First, list);
+            entries.Add((Eval(entry.First, env), Eval(entry.Rest.First, env)));
+        }
+
+        try
+        {
+            return DotNet.MakeDictionary(types?.Key, types?.Value, entries);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw e.At(list.Position);
+        }
+    }
+
+    private SExprBase EvalHashSet(List list, Environment env)
+    {
+        var type = list.Rest.IsEmpty ? null : TypeWritten(list[1], env);
+        var items = (type is null ? list.Rest : list.Rest.Rest).Select(item => Eval(item, env)).ToArray();
+        try
+        {
+            return DotNet.MakeHashSet(type, items);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw e.At(list.Position);
+        }
+    }
+
+    // The type that a symbol names, or null if it is an ordinary expression: one that names no type, or that the program
+    // has bound. The functions that convert numbers, such as int, leave their names meaning the types.
+    private static Type? TypeWritten(SExprBase written, Environment env) =>
+        written is Symbol { Package: null } name
+        && (!(name.Home ?? env).TryLookup(name.Name, out var bound) || bound is BuiltinFunction)
+        && DotNet.TryFindType(ExpandAliases(name.Name, name.Home ?? env), out var type)
+            ? type
+            : null;
+
+    // The first thing in a dict is its types if it is two names of types. Otherwise it is an entry.
+    private static (Type Key, Type Value)? DictTypes(List list, Environment env) =>
+        !list.Rest.IsEmpty && list[1] is List { Count: 2 } pair
+        && TypeWritten(pair.First, env) is { } key && TypeWritten(pair.Rest.First, env) is { } value
+            ? (key, value)
+            : null;
+
+    private static List DictEntry(SExprBase written, List form) =>
+        written is List { Count: 2 } entry
+            ? entry
+            : throw new EvalException($"dict entries are (key value), got {written.ToSyntax()}",
+                written.Position.IsKnown ? written.Position : form.Position);
+
+    // The dict with its keys and values evaluated, so that EvalDict can do the rest without waiting.
+    private async ValueTask<List> ResolveDictAsync(List form, Environment env)
+    {
+        var items = form.ToArray();
+        for (var i = DictTypes(form, env) is null ? 1 : 2; i < items.Length; i++)
+        {
+            var entry = DictEntry(items[i], form);
+            items[i] = Rebuild(
+            [
+                Literal(await EvalAsync(entry.First, env, tail: false)),
+                Literal(await EvalAsync(entry.Rest.First, env, tail: false))
+            ], entry.Position);
+        }
+
+        return Rebuild(items, form.Position);
+    }
+
+    private async ValueTask<List> ResolveHashSetAsync(List form, Environment env)
+    {
+        var items = form.ToArray();
+        for (var i = items.Length > 1 && TypeWritten(items[1], env) is not null ? 2 : 1; i < items.Length; i++)
+            items[i] = Literal(await EvalAsync(items[i], env, tail: false));
+        return Rebuild(items, form.Position);
+    }
+}
