@@ -134,4 +134,55 @@ public sealed class HintTests : IDisposable
     public void An_async_call_with_the_wrong_number_of_arguments_is_explained_too() =>
         Assert.Equal("Wrong number of arguments",
             Explains("(define f (async-lambda (a) a)) (await (f))").Title);
+
+    [Fact]
+    public void Calling_what_is_not_a_function_says_what_it_is()
+    {
+        var error = Fails("(define x 5)\n(x 1)");
+        Assert.Equal("Not a function: x (line 2, column 2)", error.Message);
+        Assert.Equal(
+            """
+            error: Not a function
+              ┌─ input:2:2
+              │
+            2 │ (x 1)
+              │  ^ this is an Integer
+
+            Only a function can be called, and the first item of a list is what is called.
+
+            But this has the value:
+
+                5
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("(1 2 3)", "To write a list of values, use (list 1 2 3) or '(1 2 3).")]
+    [InlineData("(\"a\" \"b\")", "To write a list of values, use (list \"a\" \"b\") or '(\"a\" \"b\").")]
+    [InlineData("(:id 1)", "A keyword is not a function. To look an entry up, use (get collection :id).")]
+    [InlineData("(define x 5) (x)", null)]
+    [InlineData("(define f (async-lambda () (await (System.Threading.Tasks.Task:FromResult 1)) (1 2))) (await (f))",
+        "To write a list of values, use (list 1 2) or '(1 2).")]
+    public void Calling_what_is_not_a_function_may_have_a_hint(string source, string? hint)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal(("Not a function", hint), (diagnostic.Title, diagnostic.Hint));
+    }
+
+    [Fact]
+    public void A_generic_function_with_no_method_lists_those_it_has()
+    {
+        var error = Fails("(defgeneric area (s))\n(defmethod area ((s string)) 1)\n(defmethod area ((s list)) 2)\n(area 1)");
+        var diagnostic = error.Diagnostic;
+        Assert.Equal("No method", diagnostic.Title);
+        Assert.Equal("area has no method for (Integer)", diagnostic.Primary!.Text);
+        Assert.Equal(("It has methods for:", "(string)\n(list)"), (diagnostic.ExpectedIntro, diagnostic.Expected));
+    }
+
+    [Theory]
+    [InlineData("(defgeneric area (s)) (area 1)", "It has no methods yet. Add one with defmethod.")]
+    [InlineData("(defprotocol P (go (self))) (go 1)", "Use extend to give the type the protocol P.")]
+    public void A_function_with_no_method_says_how_to_add_one(string source, string hint) =>
+        Assert.Equal(hint, Explains(source).Hint);
 }

@@ -34,6 +34,12 @@ public sealed record GenericFunction : AtomBase
 
     internal SourcePosition DefinedAt { get; init; }
 
+    /// <summary>The protocol it is a function of, if a program's <c>defprotocol</c> made it.</summary>
+    internal string? ProtocolName { get; init; }
+
+    /// <summary>The types that each of its methods is for.</summary>
+    internal IEnumerable<ImmutableArray<LispType?>> Specialisers => _methods.Select(m => m.Specialisers);
+
     /// <summary>A message to use instead of the usual one when given the wrong number of arguments.</summary>
     internal string? ArityError { get; init; }
 
@@ -87,8 +93,8 @@ public sealed record GenericFunction : AtomBase
 
         if (best is not null) return best;
         if (NoMethodError is not null) throw Evaluator.PlaceIn(NoMethodError(args), call, at);
-        throw new EvalException(
-            $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
+        throw Evaluator.NoMethod(
+            this, args, $"{Name}: no method for argument types ({string.Join(", ", args.Select(TypeName))})", at);
     }
 
     private static bool Applies(Method method, SExprBase[] args)

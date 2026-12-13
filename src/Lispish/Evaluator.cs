@@ -340,7 +340,7 @@ public sealed partial class Evaluator
                 }
 
                 if (!IsFunction(callee))
-                    throw new EvalException($"Not a function: {head.ToSyntax()}", head.Position);
+                    throw NotAFunction(list, callee);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
                 if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary })

@@ -64,7 +64,7 @@ public sealed partial class Evaluator
                 throw new EvalException(
                     $"defprotocol: {function.Name} is already a generic function", function.Position);
             functions.Add(new GenericFunction(function.Name, parameters.Count)
-                { Parameters = parameters, DefinedAt = parameters.Position });
+                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name });
         }
 
         var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable());

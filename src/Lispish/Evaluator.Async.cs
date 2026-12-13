@@ -346,7 +346,7 @@ public sealed partial class Evaluator
         SExprBase callee, List call, Environment env)
     {
         if (!IsFunction(callee))
-            throw new EvalException($"Not a function: {call.First.ToSyntax()}", call.First.Position);
+            throw NotAFunction(call, callee);
 
         var args = new SExprBase[call.Count - 1];
         var count = 0;

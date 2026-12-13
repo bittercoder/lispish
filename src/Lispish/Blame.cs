@@ -19,8 +19,7 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
     /// <summary>The diagnostic. It is mapped if the argument's own expression can be underlined.</summary>
     public Diagnostic Explain(bool mapped)
     {
-        var value = Actual.ToSyntax();
-        if (value.Length > MaxValue) value = value[..(char.IsHighSurrogate(value[MaxValue - 1]) ? MaxValue - 1 : MaxValue)] + "…";
+        var value = Shown(Actual);
         return new Diagnostic("Type mismatch")
         {
             Primary = mapped ? new Label(default, $"this is {Describe(Actual)}") : null,
@@ -32,6 +31,14 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
             Actual = value,
             Hint = Hint
         };
+    }
+
+    /// <summary>A value as it is shown, cut short if it is very long.</summary>
+    internal static string Shown(SExprBase value)
+    {
+        var written = value.ToSyntax();
+        if (written.Length <= MaxValue) return written;
+        return written[..(char.IsHighSurrogate(written[MaxValue - 1]) ? MaxValue - 1 : MaxValue)] + "…";
     }
 
     /// <summary>The Lispish name for the type of a value.</summary>
@@ -69,7 +76,7 @@ internal sealed record Blame(int Argument, string Function, string Expected, SEx
         _ => DotNet.NameOf(type)
     };
 
-    private static string Describe(SExprBase value)
+    internal static string Describe(SExprBase value)
     {
         var name = TypeName(value);
         return value is NilValue ? name : $"{("AEIOU".Contains(name[0]) ? "an" : "a")} {name}";
