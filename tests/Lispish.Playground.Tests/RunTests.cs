@@ -37,12 +37,27 @@ public class RunTests
         Assert.Equal([Printed("oops\n"), Value("nil")], await Run("(.WriteLine System.Console:Error \"oops\")"));
 
     [Fact]
-    public async Task AnError_IsShownAsTheTerminalShowsIt_AndStopsTheRest() =>
-        Assert.Equal([Value("1"), Error("Error: Unbound symbol: nope (line 1, column 3)")], await Run("1 nope 2"));
+    public async Task AnError_IsShownAsTheTerminalShowsIt_AndStopsTheRest()
+    {
+        var output = await Run("1 nope 2");
+        Assert.Equal(
+            [
+                Value("1"),
+                Error("error: Unbound symbol: nope\n  ┌─ input:1:3\n  │\n1 │ 1 nope 2\n  │   ^^^^") with
+                {
+                    Message = "Unbound symbol: nope (line 1, column 3)"
+                }
+            ],
+            output);
+    }
 
     [Fact]
-    public async Task AParseError_IsShownAsTheTerminalShowsIt() =>
-        Assert.StartsWith("Parse error: ", Assert.Single(await Run("(+ 1")).Text);
+    public async Task AParseError_IsShownAsTheTerminalShowsIt()
+    {
+        var shown = Assert.Single(await Run("(+ 1"));
+        Assert.StartsWith("error: Parse error\n", shown.Text);
+        Assert.Equal("Unterminated list, missing ')' (line 1, column 1)", shown.Message);
+    }
 
     [Fact]
     public async Task EachRunOnItsOwn_SharesNoDefinitions()

@@ -54,7 +54,7 @@ public static class SourceStore
         catch (ParseException e)
         {
             Remove(entry);
-            e.Source = new SourceText(name, text);
+            e.Code = new SourceText(name, text);
             throw;
         }
     }

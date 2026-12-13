@@ -407,8 +407,9 @@ public class ReplTests
     public void Errors_AreReportedAndTheLoopContinues()
     {
         var output = Run("(/ 1 0)\nfoo\n(+ 1 1)\n");
-        Assert.Contains("Error: Division by zero", output);
-        Assert.Contains("Error: Unbound symbol: foo", output);
+        Assert.Contains("error: Division by zero", output);
+        Assert.Contains("error: Unbound symbol: foo", output);
+        Assert.Contains("1 │ (/ 1 0)", output);
         Assert.Contains("lispish> 2\n", output);
     }
 
@@ -416,7 +417,8 @@ public class ReplTests
     public void ParseErrors_AreReportedAndTheLoopContinues()
     {
         var output = Run(")\n(+ 1 1)\n");
-        Assert.Contains("Parse error:", output);
+        Assert.Contains("error: Parse error", output);
+        Assert.Contains("^ Unexpected ')'", output);
         Assert.Contains("lispish> 2\n", output);
     }
 

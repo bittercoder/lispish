@@ -57,7 +57,7 @@ public class ReplPagingTests
     public void AnErrorWhileFetchingAPageIsReported()
     {
         var output = Run("(define (f n) (lazy-seq (if (= n 60) (/ 1 0) (cons n (f (+ n 1))))))\n(f 1)\n(more)\n(more)\n");
-        Assert.Contains("Error: Division by zero", output);
+        Assert.Contains("error: Division by zero", output);
         Assert.Contains("Nothing more to show.", output);
     }
 }

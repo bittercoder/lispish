@@ -132,7 +132,7 @@ public sealed class FormatCommandTests : IDisposable
     [Fact]
     public void TheReplSaysWhenThereIsNothingToFormat()
     {
-        Assert.Contains("Error: Nothing to format yet", Repl("(fmt)"));
-        Assert.Contains("Error: ", Repl("(fmt \"no-such-file.lsp\")"));
+        Assert.Contains("error: Nothing to format yet", Repl("(fmt)"));
+        Assert.Contains("error: ", Repl("(fmt \"no-such-file.lsp\")"));
     }
 }

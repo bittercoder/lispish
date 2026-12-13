@@ -55,7 +55,7 @@ public sealed class ScriptTests : IDisposable
         _folder.Write("main.lsp", "#!/usr/bin/env lispish\n(/ 1 0)");
         var (code, _, errors) = _folder.Run("main.lsp");
         Assert.Equal(1, code);
-        Assert.Contains("line 2, column 1", errors);
+        Assert.Contains("main.lsp:2:1", errors);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class ScriptTests : IDisposable
         var (code, log, errors) = Run("(say 1)\n(/ 1 0)\n(say 2)");
         Assert.Equal((1, "1"), (code, log));
         Assert.Contains("Division by zero", errors);
-        Assert.Contains("main.lsp, line 4, column 1", errors);
+        Assert.Contains("main.lsp:4:1", errors);
     }
 
     [Fact]
@@ -74,6 +74,24 @@ public sealed class ScriptTests : IDisposable
         Assert.Equal(1, code);
         Assert.Contains("main.lsp", errors);
         Assert.Contains("Unterminated", errors);
+    }
+
+    [Fact]
+    public void An_error_is_shown_with_its_source()
+    {
+        var (_, _, errors) = Run("(say (+ 1 nope))");
+        Assert.StartsWith("error: Unbound symbol: nope", errors);
+        Assert.Contains("main.lsp:3:11", errors);
+        Assert.Contains("3 │ (say (+ 1 nope))", errors);
+        Assert.Contains("  │           ^^^^", errors);
+    }
+
+    [Fact]
+    public void A_parse_error_is_shown_with_its_source()
+    {
+        var (_, _, errors) = Run("(say 1");
+        Assert.Contains("3 │ (say 1", errors);
+        Assert.Contains("^ Unterminated list", errors);
     }
 
     [Fact]

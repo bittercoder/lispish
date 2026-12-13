@@ -146,7 +146,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
             """);
         Assert.Equal((1, "caught hello"), (code, log));
         Assert.Contains("NU1101", errors);
-        Assert.Contains("line 5", errors);
+        Assert.Contains(":5:1", errors);
     }
 
     [Fact]
@@ -210,7 +210,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         var (_, output, errors) = Feed.Finish(feed.Start(
             $"(package \"{feed.Words}\" \"1.0.0\")", ("LISPISH_PACKAGE_CACHE", file)));
         Assert.Equal("", output);
-        Assert.StartsWith("Error: package: ", errors);
+        Assert.StartsWith("error: package: ", errors);
         Assert.Equal((0, "caught", ""), Feed.Finish(feed.Start(script, ("LISPISH_PACKAGE_CACHE", file))));
     }
 

@@ -22,11 +22,14 @@ void Run()
 
     try
     {
-        foreach (var file in files) evaluator.EvalAll(File.ReadAllText(file));
+        foreach (var file in files)
+        {
+            foreach (var expression in SourceStore.Parse(File.ReadAllText(file), file)) evaluator.Eval(expression);
+        }
     }
-    catch (EvalException e)
+    catch (Exception e) when (e is EvalException or ParseException or IOException)
     {
-        Console.Error.WriteLine(e.Message);
+        Console.Error.WriteLine(DiagnosticRenderer.Render(e));
         exitCode = 1;
     }
 }

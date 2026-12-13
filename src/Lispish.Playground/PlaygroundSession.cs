@@ -84,11 +84,11 @@ public sealed class PlaygroundSession
         IReadOnlyList<SExprBase> expressions;
         try
         {
-            expressions = Parser.ParseAll(source);
+            expressions = SourceStore.Parse(source);
         }
         catch (ParseException e)
         {
-            state.Emit(OutputKind.Error, $"Parse error: {e.Message}");
+            state.Fail(e);
             return;
         }
 
@@ -100,7 +100,7 @@ public sealed class PlaygroundSession
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing
             {
-                state.Emit(OutputKind.Error, $"Error: {e.Message}");
+                state.Fail(e);
                 return;
             }
         }
@@ -118,8 +118,7 @@ public sealed class PlaygroundSession
             _session = session;
             _evaluator = new Evaluator
             {
-                UnhandledAsyncError = error =>
-                    Emit(OutputKind.Error, $"Unhandled error in an async function: {error.Message}")
+                UnhandledAsyncError = error => Fail(error, "Unhandled error in an async function:\n")
             };
             Unavailable.In(_evaluator);
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false);
@@ -127,9 +126,17 @@ public sealed class PlaygroundSession
 
         public string? ModuleName { get; private set; }
 
-        public void Emit(OutputKind kind, string text)
+        public void Emit(OutputKind kind, string text) => Emit(new PlaygroundOutput(kind, text));
+
+        public void Fail(Exception error, string heading = "") => Emit(
+            new PlaygroundOutput(OutputKind.Error, heading + DiagnosticRenderer.Render(error))
+            {
+                Message = error.Message
+            });
+
+        private void Emit(PlaygroundOutput output)
         {
-            if (_session._state == this) _session._output(new PlaygroundOutput(kind, text));
+            if (_session._state == this) _session._output(output);
         }
 
         // The commands of the terminal REPL are recognised wherever they are a whole expression of their own, unless

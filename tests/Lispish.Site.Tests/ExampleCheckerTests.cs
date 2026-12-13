@@ -24,7 +24,7 @@ public class ExampleCheckerTests
     public Task AWrongValue_IsReportedWithItsLine() => Fails("line 11: expected ;=> 4, got 3", "(define x 2)", "(+ x 1) ;=> 4");
 
     [Fact]
-    public Task AnErrorThatWasNotExpected_Fails() => Fails("line 10: Error: Unbound symbol: nope", "(nope)");
+    public Task AnErrorThatWasNotExpected_Fails() => Fails("line 10: error: Unbound symbol: nope", "(nope)");
 
     [Fact]
     public Task AnExpectedError_IsMatchedByPartOfIt() => Passes("(nope) ;error> Unbound symbol: nope");

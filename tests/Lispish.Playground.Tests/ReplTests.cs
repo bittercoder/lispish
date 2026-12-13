@@ -68,7 +68,7 @@ public class ReplTests
     [Fact]
     public async Task InModule_OfOneThatIsNotLoaded_IsAnError()
     {
-        Assert.Equal(["Error: in-module: no module named nope has been loaded"], await Run("(in-module nope)"));
+        Assert.Equal(["error: in-module: no module named nope has been loaded"], await Run("(in-module nope)"));
         Assert.Null(_session.ModuleName);
     }
 
@@ -79,7 +79,7 @@ public class ReplTests
         _session.Reset();
 
         Assert.Equal(["Nothing more to show."], await Run("(more)"));
-        Assert.StartsWith("Error: Unbound symbol: x", Assert.Single(await Run("x")));
+        Assert.StartsWith("error: Unbound symbol: x", Assert.Single(await Run("x")));
     }
 
     [Fact]

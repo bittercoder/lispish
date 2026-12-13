@@ -16,11 +16,11 @@ public class ParseException(string message, int line, int column)
     public string Detail { get; } = message;
 
     /// <summary>The text that did not parse, when what threw this kept it.</summary>
-    internal SourceText? Source { get; set; }
+    internal SourceText? Code { get; set; }
 
     public Diagnostic Diagnostic => new("Parse error")
     {
-        Primary = new Label(new SourcePosition(Line, Column), Detail), Source = Source
+        Primary = new Label(new SourcePosition(Line, Column), Detail), Source = Code
     };
 }
 
