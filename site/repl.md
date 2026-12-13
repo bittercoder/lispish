@@ -11,7 +11,7 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - **Up** and **Down** recall earlier input, from the first and last lines of what you are typing.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
   shown.
-- **Stop** ends code that does not end by itself. The session is lost with it.
+- **Stop** appears when code has run for two seconds, and ends it. The session is lost with it.
 
 There are no packages, threads or web servers in the browser, and recursion that is not in tail position goes only
 about 180 calls deep.

@@ -89,7 +89,7 @@ tail position uses neither stack nor a chain of tasks, so it can go on for as lo
       :done
       (await (count-down (- n 1)))))
 
-(await (count-down 100000))
+(await (count-down 10000))
 ;=> :done
 ```
 

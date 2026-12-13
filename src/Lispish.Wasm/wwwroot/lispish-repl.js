@@ -4,6 +4,7 @@
 // Stop can only end what runs by ending the worker.
 import { createRuntime, Stopped } from './lispish-client.js';
 import { coloured, create, createEditor } from './lispish-editor.js';
+import { createSlowness } from './slow.js';
 import { createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
 
 const limits = { entries: 2000, characters: 200_000 };
@@ -23,6 +24,8 @@ export function mountRepl(container, runtime = createRuntime()) {
     const stopButton = button('Stop', 'Ends what is running. What has been defined is lost.');
     const resetButton = button('Reset', 'Start again, with nothing defined');
     const status = create('span', { class: 'lispish-status', role: 'status' });
+    stopButton.hidden = true;
+    const offerStop = createSlowness(shown => stopButton.hidden = !shown);
 
     container.replaceChildren(
         log,
@@ -36,14 +39,13 @@ export function mountRepl(container, runtime = createRuntime()) {
     let generation = 0; // goes up when the session is replaced, so that nothing more of the old one is shown
     let running = false;
     let deciding = false; // whether Enter is waiting to hear if the input is complete
-    let stoppable = false;
 
     function update() {
         promptText.textContent = prompt(module);
         evaluateButton.disabled = running || deciding;
-        stopButton.disabled = !(running || deciding || stoppable);
+        offerStop(running || deciding);
         status.textContent = state === 'loading' ? 'Loading the runtime (about 8 MB)…'
-            : state === 'failed' ? 'The runtime could not be loaded. Reload the page to try again.'
+            : state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
                 : running ? 'Running…' : '';
     }
 
@@ -107,7 +109,7 @@ export function mountRepl(container, runtime = createRuntime()) {
 
         const previous = run;
         const mine = generation;
-        running = stoppable = true;
+        running = true;
         const current = run = runtime.replRun(source, (kind, shown) => { if (generation === mine) show(kind, shown); });
         update();
         try {
@@ -123,7 +125,6 @@ export function mountRepl(container, runtime = createRuntime()) {
                 // The worker has been replaced, or could not be started.
                 generation++;
                 module = null;
-                stoppable = false;
                 show('error', `Error: ${error.message}`);
                 note('The session was lost: what you had defined is gone.');
             }
@@ -176,7 +177,6 @@ export function mountRepl(container, runtime = createRuntime()) {
         if (loading) note('Stopped before it ran.');
         else {
             module = null;
-            stoppable = false;
             note('Stopped. The session was lost: what you had defined is gone.');
         }
         update();
@@ -187,7 +187,7 @@ export function mountRepl(container, runtime = createRuntime()) {
         else {
             generation++;
             module = null;
-            if (run) runtime.replReset().catch(() => { });
+            run?.stop(); // ends anything that was started and never awaited, too
         }
         log.replaceChildren();
         note('A new session, with nothing defined.');
@@ -229,7 +229,7 @@ export function mountRepl(container, runtime = createRuntime()) {
         // Said here, as nothing may be running to hear of it. What was running is not heard from again.
         if (next === 'crashed') {
             generation++;
-            running = stoppable = false;
+            running = false;
             run = null;
             module = null;
             show('error', `Error: ${message}`);

@@ -3,7 +3,7 @@
 Lispish is a Lisp in the style of Clojure, running on .NET 10. It is an interpreter written in C#: you can use it from
 a REPL or run `.lsp` files with it, and call .NET libraries directly.
 
-The examples on these pages run in your browser. Press **Run**, change the code, and run it again.
+The examples on these pages run in your browser. Change the code and watch the result change.
 
 ```lisp
 (define (square x) (* x x))
