@@ -1,0 +1,21 @@
+{
+  "name": "lispish",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "dotnet build Lispish.slnx",
+    "clean": "dotnet clean Lispish.slnx && dotnet clean Lispish.slnx -c Release && node -e \"fs.rmSync('artifacts', { recursive: true, force: true })\"",
+    "test": "pnpm run test:dotnet && pnpm run test:js && pnpm run test:wasm",
+    "test:dotnet": "dotnet test",
+    "test:js": "node --test \"tests/Lispish.Wasm.Smoke/*.test.mjs\"",
+    "test:wasm": "dotnet publish src/Lispish.Wasm -c Release && node tests/Lispish.Wasm.Smoke/smoke.mjs",
+    "bench": "dotnet run -c Release --project benchmarks/Lispish.Benchmarks -- --filter \"*\"",
+    "repl": "dotnet run --project src/Lispish",
+    "repl:web": "pnpm run site:build && node scripts/serve.mjs --open repl.html",
+    "web": "dotnet run --project src/Lispish.Web -- examples/todo-api/todo.lsp",
+    "site": "pnpm run site:build && node scripts/serve.mjs --open",
+    "site:build": "dotnet run --project src/Lispish.Site",
+    "site:pages": "dotnet run --project src/Lispish.Site -- --no-runtime",
+    "site:serve": "node scripts/serve.mjs"
+  }
+}
