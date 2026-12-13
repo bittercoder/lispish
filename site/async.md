@@ -136,6 +136,8 @@ from having one thread:
 (System.Console:WriteLine "first")
 ```
 
+See [Browser limitations](browser.md) for the rest.
+
 ## Making requests
 
 .NET's `HttpClient` gives tasks, so it is used with `await`. In the browser, a request only succeeds if the site you

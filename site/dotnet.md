@@ -223,4 +223,6 @@ Lispish on your own machine.
   text.
 - **Deep recursion fails sooner.** See [Errors and resources](errors.md#recursion-that-is-too-deep).
 
+[Browser limitations](browser.md) has more.
+
 On your own machine, `(package "Name" "version")` adds a NuGet package.

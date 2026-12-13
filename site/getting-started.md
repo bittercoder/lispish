@@ -41,6 +41,7 @@ The interpreter here is the same one, compiled to WebAssembly, with some limits:
   tail position have no limit.
 
 Code that needs these is shown without a **Run** button. Run it on your own machine.
+[Browser limitations](browser.md) has the full list.
 
 ## Installing
 

@@ -11,4 +11,5 @@ dotnet.md
 classes.md
 modules.md
 async.md
+browser.md
 repl.md

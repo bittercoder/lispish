@@ -28,6 +28,7 @@ The examples on these pages run in your browser. Press **Run**, change the code,
 - [Classes and interfaces](classes.md): your own .NET types, with `defclass`, `definterface` and `reify`.
 - [Modules](modules.md): splitting a program into files with names of their own.
 - [Async](async.md): `await`, tasks and async functions.
+- [Browser limitations](browser.md): how running here differs from your own machine.
 - [REPL](repl.md): a prompt in the browser for trying things.
 
 ## If you know Clojure
