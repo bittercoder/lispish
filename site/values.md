@@ -164,6 +164,7 @@ numbers
 ```
 
 There are no vector, map or set literals. For those, use .NET's collections.
+[`dict` and `hash-set`](sequences.md#sets-and-dictionaries) make dictionaries and sets.
 
 ## Equality
 

@@ -117,6 +117,27 @@
           (pred (first items)) (every? pred (rest items))
           :else false)))
 
+; ---- dictionaries and sets
+
+; These work on the .NET collections that dict and hash-set make, and on others like them. nil counts as empty.
+
+; Whether a dictionary has the key, or a set the item.
+(define (has? coll x)
+  (cond (equals coll nil) false
+        (as System.Collections.IDictionary coll) (.ContainsKey coll x)
+        :else (.Contains coll x)))
+
+; The value for a key, or else the default, which is nil if none is given.
+(define (get dictionary key & default)
+  (cond (and (not (equals dictionary nil)) (.ContainsKey dictionary key)) (.Item dictionary key)
+        (empty? default) nil
+        :else (first default)))
+
+; Adds the key or replaces its value, and gives back the value.
+(define (put! dictionary key value)
+  (set! (.Item dictionary key) value)
+  value)
+
 ; ---- binding
 
 ; (if-let (name value) then else) binds name for then, if value is true.
