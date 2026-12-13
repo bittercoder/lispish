@@ -1,3 +1,5 @@
+# Throwing and catching
+
 # Errors and resources
 
 Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and define your own.
@@ -90,79 +92,3 @@ line and column, and `.Detail` leaves that off.
 ```
 
 `(throw e)` inside a handler throws the same exception again.
-
-## finally
-
-A `finally` clause comes last. It runs however the body is left, and does not change the value of the `try`.
-
-```lisp
-(define (work)
-  (try
-    (System.Console:WriteLine "working")
-    :result
-    (finally
-      (System.Console:WriteLine "tidying up"))))
-
-(work)
-;out> working
-;out> tidying up
-;=> :result
-```
-
-A call inside `try` or `using` is not a tail call, so do not put the recursive call of a long loop there.
-
-## Your own exceptions
-
-`(defexception Name (field...))` defines a .NET exception class. Make one with a message followed by the values of the
-fields, and read each field as a property.
-
-```lisp
-(defexception OutOfStock (Item))
-
-(try (throw (new OutOfStock "Sold out" "apples"))
-  (catch OutOfStock e
-    (list (.Message e) (.Item e))))
-;=> ("Sold out" "apples")
-```
-
-A field holds any value, unless you give it a type, as in `(Quantity System.Int32)`. `:base` derives from another
-exception class, so that a `catch` for the base catches both. The base's fields come first.
-
-```lisp
-(defexception OrderError (OrderId))
-(defexception PaymentDeclined :base OrderError ((Amount System.Decimal)))
-
-(try (throw (new PaymentDeclined "Card declined" 17 9.99M))
-  (catch OrderError e
-    (.OrderId e)))
-;=> 17
-```
-
-## using
-
-`(using (name value...) body...)` is like `let` for things that must be disposed of, such as files and streams. Each
-is disposed of when the body is left, last first, even if it throws.
-
-```lisp
-(using (reader (new System.IO.StringReader "first\nsecond"))
-  (.ReadLine reader))
-;=> "first"
-```
-
-## Recursion that is too deep
-
-A call that is not in [tail position](functions.md#loops-and-recursion) waits for the one inside it, and only so many
-can wait. On your own machine the limit is 10,000, and the error says `Call depth exceeded 10000`, or
-`The stack is full` if each call uses so much of the stack that it runs out first. In the browser the stack is much
-smaller: the limit is a couple of hundred, and the error says `The stack is full`. Both can be caught, but the fix is
-usually to carry a running total in a tail call, or to use a sequence function such as `reduce`.
-
-```lisp
-(define (length-of items so-far)
-  (if (empty? items)
-      so-far
-      (length-of (rest items) (+ so-far 1))))
-
-(length-of (apply list (System.Linq.Enumerable:Range 1 5000)) 0)
-;=> 5000
-```

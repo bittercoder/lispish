@@ -24,7 +24,7 @@ expect: `;=>` gives a value, `;out>` a printed line, and `;error>` part of an er
 ;=> 6
 ```
 
-There is no `print` function. Use .NET's `System.Console:WriteLine`. The value it returns is `nil`.
+To print, use `println`, or .NET's `System.Console:WriteLine`. Both give `nil`.
 
 An error stops the run, so nothing after it is evaluated.
 
@@ -96,4 +96,4 @@ is an error.
 
 ## Next
 
-[Values and literals](values.md) covers the things that programs are made of.
+[S-expressions](s-expressions.md) starts on the language itself.

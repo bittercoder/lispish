@@ -17,19 +17,14 @@ The examples on these pages run in your browser. Change the code and watch the r
 
 ## Where to start
 
-- [Getting started](getting-started.md): running the examples, and installing Lispish on your machine.
-- [Values and literals](values.md): numbers, strings, keywords, lists, and what counts as true.
-- [Functions and control flow](functions.md): defining functions, conditionals, loops and recursion.
-- [Sequences](sequences.md): lists, lazy sequences, LINQ, sets and dictionaries.
-- [Macros](macros.md): code that writes code, and new forms of your own.
-- [Records, generics and protocols](records.md): your own data types, and functions that choose by type.
-- [Errors and resources](errors.md): exceptions, your own exception types, and disposing of things.
-- [.NET interop](dotnet.md): calling .NET, and what the browser cannot do.
-- [Classes and interfaces](classes.md): your own .NET types, with `defclass`, `definterface` and `reify`.
-- [Modules](modules.md): splitting a program into files with names of their own.
-- [Async](async.md): `await`, tasks and async functions.
-- [Browser limitations](browser.md): how running here differs from your own machine.
-- [REPL](repl.md): a prompt in the browser for trying things.
+New to Lisp? Read these in order. They assume that you know C#, and nothing about Lisp.
+
+1. [S-expressions](s-expressions.md): the syntax, all of it.
+2. [Forms and evaluation](forms.md): how code is run.
+3. [Defining names](names.md), [Functions](functions.md) and [Quoting](quoting.md).
+
+After those, take whichever chapter you need from the list of pages. [Getting started](getting-started.md) says how to
+run the examples and install Lispish.
 
 ## If you know Clojure
 
@@ -50,7 +45,7 @@ Forms have Clojure's shapes, with parentheses where Clojure has square brackets:
 ;=> (2 3 4)
 ```
 
-## If you know C#
+## Coming from C#
 
 Code is written as lists, with the operator or function first: `(+ 1 2)` rather than `1 + 2`. A .NET static member is
 written `Type:Member`, and an instance member is written `.Member` with the object as its first argument.
@@ -62,3 +57,13 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 (.ToUpper "lispish")
 ;=> "LISPISH"
 ```
+
+| C# | Lispish |
+| --- | --- |
+| `Math.Max(a, b)` | `(System.Math:Max a b)` |
+| `text.ToUpper()` | `(.ToUpper text)` |
+| `new StringBuilder()` | `(new System.Text.StringBuilder)` |
+| `var x = 1;` | `(define x 1)` |
+| `x => x * 2` | `(=> x (* x 2))` |
+| `test ? a : b` | `(if test a b)` |
+| `$"Hello {name}"` | `($ "Hello {name}")` |
