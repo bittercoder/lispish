@@ -15,6 +15,25 @@ error: Unbound symbol: totl
   │    ^^^^
 ```
 
+When a function is given the wrong type of value, the argument is underlined, and the error says what was expected
+and what was given:
+
+```text
+error: Type mismatch
+  ┌─ input:2:8
+  │
+2 │ (+ 100 name)
+  │        ^^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "Ada"
+```
+
 The exception's message is one line, ending in the line and column. That is what `;error>` checks here and what a
 `catch` sees.
 

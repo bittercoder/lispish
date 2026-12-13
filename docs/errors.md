@@ -44,6 +44,33 @@ error in a function from an older one gives its line and column with no source, 
 Columns in the header count UTF-16 code units. In the source shown, tabs are expanded to four columns, wide characters
 and emoji take two, and very long lines are cut down to the part around the error.
 
+## Wrong arguments
+
+When a function is given the wrong type of value, the argument is underlined, where it was written in the call:
+
+```text
+error: Type mismatch
+  ┌─ a.lsp:4:10
+  │
+4 │   (+ 100 x))
+  │          ^ this is an Order
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    #<Order :id 1 :total 2>
+```
+
+Some calls have no expression for the argument, as with `apply`, a function passed to `map`, or a function that calls
+the built-in itself, such as `second`. The whole call is underlined then, and the value is shown.
+
+This covers arithmetic, numeric conversions, comparisons, the list and sequence functions, record accessors,
+`satisfies?`, and the items of `dict` and `hash-set`. The message is still the short one, such as
+`+: not a number: #<Order :id 1 :total 2>`, and its line and column are those of the argument.
+
 ## What code sees
 
 Showing an error does not change the exception. `.Message` is still one line, ending in the line and column, and
