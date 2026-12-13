@@ -63,7 +63,8 @@ public sealed partial class Evaluator
             if (env.TryLookup(function.Name, out var existing) && existing is GenericFunction)
                 throw new EvalException(
                     $"defprotocol: {function.Name} is already a generic function", function.Position);
-            functions.Add(new GenericFunction(function.Name, parameters.Count));
+            functions.Add(new GenericFunction(function.Name, parameters.Count)
+                { Parameters = parameters, DefinedAt = parameters.Position });
         }
 
         var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable());

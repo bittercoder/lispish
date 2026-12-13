@@ -107,6 +107,9 @@ public sealed record ClosureValue(
     /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
     internal bool IsLambda { get; init; }
 
+    /// <summary>Where its name and parameters, or those of a lambda, were written.</summary>
+    internal SourcePosition DefinedAt { get; init; }
+
     public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
 }
 
@@ -501,7 +504,8 @@ public sealed partial class Evaluator
             throw new EvalException($"{form} expects ({form} (parameter...) body...)", list.Position);
         }
 
-        return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position) with { IsLambda = true };
+        var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        return closure with { IsLambda = true, DefinedAt = parameters.Position };
     }
 
     private static ClosureValue MakeClosure(
@@ -544,11 +548,7 @@ public sealed partial class Evaluator
     {
         var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
         if (closure.IsVariadic ? args.Length < required : args.Length != required)
-        {
-            var name = closure.Name is null ? "function" : $"function {closure.Name}";
-            throw new EvalException(
-                $"The {name} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {args.Length}", at);
-        }
+            throw WrongArity(closure, args.Length, at);
 
         var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
@@ -671,7 +671,8 @@ public sealed partial class Evaluator
                 throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
             RequireBindable(functionName);
             env.Define(functionName.Name,
-                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position));
+                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position)
+                    with { DefinedAt = signature.Position });
             return functionName;
         }
 

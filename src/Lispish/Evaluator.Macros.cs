@@ -10,6 +10,9 @@ namespace Lispish;
 public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SExprBase> Body, Environment Environment)
     : AtomBase
 {
+    /// <summary>Where its parameters were written.</summary>
+    internal SourcePosition DefinedAt { get; init; }
+
     public override string ToSyntax() => $"#<macro {Name}>";
 }
 
@@ -43,7 +46,8 @@ public sealed partial class Evaluator
 
         RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
-        env.Define(name.Name, new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env));
+        env.Define(name.Name,
+            new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env) { DefinedAt = parameters.Position });
         Interlocked.Increment(ref _macroGeneration);
         return name;
     }
@@ -275,9 +279,10 @@ public sealed partial class Evaluator
         var variadic = pattern.Count >= 2 && IsRestMarker(pattern[pattern.Count - 2]);
         var required = pattern.Count - (variadic ? 2 : 0);
         if (variadic ? arguments.Count < required : arguments.Count != required)
-            throw new EvalException(
+            // Within a parameter that takes a list apart, it is that pattern which was not matched.
+            throw !nested ? WrongArity(macro, arguments.Count, at) : new EvalException(
                 $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s)"
-                + (nested ? $" for {pattern.ToSyntax()}" : "") + $" but was given {arguments.Count}", at);
+                + $" for {pattern.ToSyntax()} but was given {arguments.Count}", at);
 
         var parameters = pattern;
         for (var i = 0; i < required; i++, parameters = parameters.Rest, arguments = arguments.Rest)

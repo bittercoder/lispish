@@ -90,4 +90,48 @@ public sealed class HintTests : IDisposable
     [Fact]
     public void An_unknown_dotnet_type_suggests_its_full_name() =>
         Assert.Equal("Did you mean System.Text.StringBuilder?", Explains("(new StringBuilder)").Hint);
+
+    [Fact]
+    public void The_wrong_number_of_arguments_shows_the_signature_and_the_definition()
+    {
+        var error = Fails("(define (add a b)\n  (+ a b))\n(add 1)");
+        Assert.Equal("The function add takes 2 argument(s) but was given 1 (line 3, column 1)", error.Message);
+        Assert.Equal(
+            """
+            error: Wrong number of arguments
+              ┌─ input:3:1
+              │
+            1 │ (define (add a b)
+              │         --------- add is defined here
+              ⋮
+            3 │ (add 1)
+              │ ^^^^^^^ 1 argument given
+
+            The function add takes 2 arguments:
+
+                (add a b)
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData("(define (f a & more) 1) (f)", "The function f takes at least 1 argument:", "(f a & more)")]
+    [InlineData("(define g (lambda (x) x)) (g 1 2)", "The function g takes 1 argument:", "(g x)")]
+    [InlineData("((lambda () 1) 2)", "This function takes no arguments:", "(lambda () ...)")]
+    [InlineData("(defmacro m (a b) a) (m 1)", "The macro m takes 2 arguments:", "(m a b)")]
+    [InlineData("(defgeneric area (shape)) (area 1 2)", "The function area takes 1 argument:", "(area shape)")]
+    [InlineData("(defprotocol P (go (self x))) (go 1)", "The function go takes 2 arguments:", "(go self x)")]
+    [InlineData("(defrecord Order (id total)) (Order 1)", "The record Order takes 2 arguments:", "(Order id total)")]
+    public void The_wrong_number_of_arguments_shows_what_is_taken(string source, string text, string signature)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("Wrong number of arguments", diagnostic.Title);
+        Assert.Equal((text, signature), (diagnostic.ExpectedIntro, diagnostic.Expected));
+        Assert.True(Assert.Single(diagnostic.Secondary).At.IsKnown);
+    }
+
+    [Fact]
+    public void An_async_call_with_the_wrong_number_of_arguments_is_explained_too() =>
+        Assert.Equal("Wrong number of arguments",
+            Explains("(define f (async-lambda (a) a)) (await (f))").Title);
 }

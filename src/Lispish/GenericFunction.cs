@@ -29,6 +29,11 @@ public sealed record GenericFunction : AtomBase
     /// <summary>The number of arguments every method takes.</summary>
     public int Arity { get; }
 
+    /// <summary>The names of the parameters, if it was made by a program.</summary>
+    internal List? Parameters { get; init; }
+
+    internal SourcePosition DefinedAt { get; init; }
+
     /// <summary>A message to use instead of the usual one when given the wrong number of arguments.</summary>
     internal string? ArityError { get; init; }
 
@@ -73,8 +78,7 @@ public sealed record GenericFunction : AtomBase
     internal Method Dispatch(SExprBase[] args, SourcePosition at, List? call = null)
     {
         if (args.Length != Arity)
-            throw new EvalException(
-                ArityError ?? $"{Name} takes {Arity} argument(s) but was given {args.Length}", at);
+            throw Evaluator.WrongArity(this, args.Length, at);
 
         Method? best = null;
         foreach (var method in _methods)

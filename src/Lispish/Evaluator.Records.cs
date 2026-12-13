@@ -31,16 +31,15 @@ public sealed partial class Evaluator
 
         var type = new RecordType(name.Name, fields.MoveToImmutable(), this);
         env.DefineType(type);
-        DefineRecordFunctions(type, env);
+        DefineRecordFunctions(type, env, form.Position);
         return name;
     }
 
-    private static void DefineRecordFunctions(RecordType type, Environment env)
+    private static void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {
         env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
             ? new RecordValue(type, [..args]) { Position = at }
-            : throw new EvalException(
-                $"{type.Name} takes {type.Fields.Length} argument(s) but was given {args.Count}", default)));
+            : throw WrongArity(type, args.Count, definedAt)));
         DefineRecordPredicateAndAccessors(type, env);
     }
 
