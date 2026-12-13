@@ -160,3 +160,37 @@ test('an error still arrives after output is cut off, up to a limit of its own',
     assert.ok(shown.length < 20);
     assert.ok(shown.reduce((total, [, text]) => total + text.length, 0) < 20_000);
 });
+
+test('a worker that breaks after loading is a crash, not a failure to load', async () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe((state, message) => states.push([state, message]));
+    const run = lispish.run('(f)', () => { });
+    worker().say({ type: 'ready' });
+    const first = worker();
+    first.onerror({ message: 'boom' });
+    await assert.rejects(run.done, /stopped working: boom/);
+    assert.deepEqual(states.at(-1), ['crashed', 'The runtime stopped working: boom']);
+    assert.equal(first.terminated, true);
+    lispish.run('(f)', () => { });
+    assert.notEqual(worker(), first);
+});
+
+test('an idle runtime that crashes tells its subscribers', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.start();
+    worker().say({ type: 'ready' });
+    worker().onerror({});
+    assert.equal(states.at(-1), 'crashed');
+});
+
+test('a worker error while loading is a failure to load', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.start();
+    worker().onerror({});
+    assert.equal(states.at(-1), 'failed');
+});

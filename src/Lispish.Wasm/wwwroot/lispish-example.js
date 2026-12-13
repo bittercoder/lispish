@@ -119,8 +119,8 @@ export function mountExample(container, runtime = sharedRuntime()) {
     runtime.subscribe(next => {
         state = next;
         if (running) showStatus();
-        // A new runtime is loading, so nothing is left of what ran in the old one.
-        else if (next === 'loading' && stoppable) {
+        // The runtime has gone or is being replaced, so nothing is left of what ran in the old one.
+        else if ((next === 'loading' || next === 'crashed') && stoppable) {
             stoppable = false;
             setRunning(false);
         }

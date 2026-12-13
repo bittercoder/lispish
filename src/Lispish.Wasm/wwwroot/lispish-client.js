@@ -13,22 +13,25 @@ const newWorker = () => new Worker(new URL('./lispish-worker.js', import.meta.ur
 
 export function createRuntime({ createWorker = newWorker } = {}) {
     let worker = null;
-    let state = 'idle'; // then loading, and ready or failed
+    let state = 'idle'; // then loading, and ready or failed; crashed if it breaks once ready
     let lastId = 0;
     const requests = new Map(); // id to what was asked, until it is answered
     const listeners = new Map(); // id to what hears a run's output, until the run is disposed of
     const subscribers = new Set();
 
-    function setState(next) {
+    function setState(next, message) {
         state = next;
-        for (const subscriber of subscribers) subscriber(state);
+        for (const subscriber of subscribers) subscriber(state, message);
     }
 
     function start() {
         if (worker) return;
         worker = createWorker();
         worker.onmessage = ({ data }) => receive(data);
-        worker.onerror = event => fail(event.message || 'The runtime could not be loaded');
+        worker.onerror = event => {
+            if (state !== 'ready') fail(event.message || 'The runtime could not be loaded');
+            else fail(`The runtime stopped working${event.message ? `: ${event.message}` : ''}`, 'crashed');
+        };
         setState('loading');
     }
 
@@ -66,12 +69,13 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         listeners.forEach((_, id) => { if (!requests.has(id)) listeners.delete(id); });
     }
 
-    function fail(message) {
+    // The next thing that needs the runtime starts another.
+    function fail(message, next = 'failed') {
         discard();
         const waiting = [...requests.values()];
         requests.clear();
         listeners.clear();
-        setState('failed');
+        setState(next, message);
         for (const request of waiting) request.reject(new Error(message));
     }
 
@@ -126,7 +130,10 @@ export function createRuntime({ createWorker = newWorker } = {}) {
     return {
         /** Begins loading the runtime, if that has not begun. Anything that needs it does this too. */
         start,
-        /** Tells the function the state now, and each time it changes. Returns a function that ends that. */
+        /**
+         * Tells the function the state now, and each time it changes, with why if it has failed or crashed. Returns a
+         * function that ends that.
+         */
         subscribe(subscriber) {
             subscribers.add(subscriber);
             subscriber(state);

@@ -224,8 +224,17 @@ export function mountRepl(container, runtime = createRuntime()) {
     stopButton.addEventListener('click', () => { stop(); input.focus(); });
     resetButton.addEventListener('click', reset);
 
-    runtime.subscribe(next => {
+    runtime.subscribe((next, message) => {
         state = next;
+        // Said here, as nothing may be running to hear of it. What was running is not heard from again.
+        if (next === 'crashed') {
+            generation++;
+            running = stoppable = false;
+            run = null;
+            module = null;
+            show('error', `Error: ${message}`);
+            note('The session was lost: what you had defined is gone.');
+        }
         update();
     });
 
