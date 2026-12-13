@@ -72,6 +72,30 @@ public class EvalException(string message, SourcePosition position, Exception? c
         return false;
     }
 
+    private EvalException? _rethrown; // what this was thrown again from
+
+    /// <summary>
+    /// The same error, to be raised anew. The calls gathered from here on are its own: an error that has been caught can
+    /// be thrown or awaited again, maybe by several threads, and the first one's calls have nothing to do with it.
+    /// </summary>
+    internal EvalException Again(SourcePosition at, bool keepCalls = false)
+    {
+        var again = At(Position.IsKnown ? Position : at);
+        again._trace = keepCalls ? _trace?.Copy() : null;
+        again._rethrown = this;
+        return again;
+    }
+
+    // Called from an exception filter as an error leaves a catch clause. One that throws what was caught straight back
+    // carries on where it was, so it keeps the calls made up to there. It returns false, to catch nothing.
+    internal bool LeavingCatch(Exception caught)
+    {
+        if (_rethrown is null || _rethrown != caught) return false;
+        _trace = _rethrown._trace?.Copy();
+        _explained = null;
+        return false;
+    }
+
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 

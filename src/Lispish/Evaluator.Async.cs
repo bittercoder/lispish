@@ -82,7 +82,15 @@ public sealed partial class Evaluator
         var result = await EvalAsync(last, scope, tail: true);
         if (awaitsResult && TaskOf(result) is { } task)
         {
-            await Resuming(task);
+            try
+            {
+                await Resuming(task);
+            }
+            catch (EvalException e)
+            {
+                throw e.Again(default, keepCalls: true);
+            }
+
             result = ResultOf(task);
         }
 
@@ -272,8 +280,15 @@ public sealed partial class Evaluator
             {
                 if (!Matches(clause.Pattern, exception, env)) continue;
                 var scope = CatchScope(clause, exception, env);
-                if (clause.When is null || IsTruthy(await EvalAsync(clause.When, scope, tail: false)))
+                if (clause.When is not null && !IsTruthy(await EvalAsync(clause.When, scope, tail: false))) continue;
+                try
+                {
                     return await EvalBodyAsync(clause.Body, scope);
+                }
+                catch (EvalException again) when (again.LeavingCatch(exception))
+                {
+                    throw; // not reached
+                }
             }
 
             ExceptionDispatchInfo.Throw(error);
@@ -417,7 +432,12 @@ public sealed partial class Evaluator
         {
             await Resuming(task);
         }
-        catch (Exception e) when (e is not EvalException)
+        // The task keeps its exception, and gives the same one to whatever else awaits it.
+        catch (EvalException e)
+        {
+            throw e.Again(at, keepCalls: true);
+        }
+        catch (Exception e)
         {
             throw new EvalException($"await: {e.Message}", at, e);
         }

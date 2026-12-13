@@ -17,6 +17,14 @@ internal sealed class CallTrace
     private readonly List<CalledFrom> _outer = [];
     private int _leftOut;
 
+    public CallTrace Copy()
+    {
+        var copy = new CallTrace { _leftOut = _leftOut };
+        copy._inner.AddRange(_inner);
+        copy._outer.AddRange(_outer);
+        return copy;
+    }
+
     public void Add(string function, SourcePosition at)
     {
         var list = _outer.Count > 0 ? _outer : _inner;
