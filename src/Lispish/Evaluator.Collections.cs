@@ -78,8 +78,8 @@ public sealed partial class Evaluator
             var entry = DictEntry(items[i], form);
             items[i] = Rebuild(
             [
-                LiteralAt(await EvalAsync(entry.First, env, tail: false), entry.First),
-                LiteralAt(await EvalAsync(entry.Rest.First, env, tail: false), entry.Rest.First)
+                LiteralAt(await Carry(EvalAsync(entry.First, env, tail: false)), entry.First),
+                LiteralAt(await Carry(EvalAsync(entry.Rest.First, env, tail: false)), entry.Rest.First)
             ], entry.Position);
         }
 
@@ -90,7 +90,7 @@ public sealed partial class Evaluator
     {
         var items = form.ToArray();
         for (var i = items.Length > 1 && TypeWritten(items[1], env) is not null ? 2 : 1; i < items.Length; i++)
-            items[i] = LiteralAt(await EvalAsync(items[i], env, tail: false), items[i]);
+            items[i] = LiteralAt(await Carry(EvalAsync(items[i], env, tail: false)), items[i]);
         return Rebuild(items, form.Position);
     }
 }

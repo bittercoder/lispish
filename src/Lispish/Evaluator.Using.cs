@@ -40,11 +40,11 @@ public sealed partial class Evaluator
     // Using, in an async function, where what can be disposed of asynchronously is.
     private async ValueTask<SExprBase> UsingAsync(List bindings, List body, Environment env)
     {
-        if (bindings.IsEmpty) return await EvalBodyAsync(body, new Environment(env));
+        if (bindings.IsEmpty) return await Carry(EvalBodyAsync(body, new Environment(env)));
 
         var name = ResourceName(bindings);
         var scope = new Environment(env);
-        var value = await EvalAsync(bindings.Rest.First, scope, tail: false);
+        var value = await Carry(EvalAsync(bindings.Rest.First, scope, tail: false));
         var resource = value switch
         {
             DotNetObject { Value: IAsyncDisposable or IDisposable } disposable => disposable.Value,
@@ -54,11 +54,11 @@ public sealed partial class Evaluator
         scope.Define(name.Name, value);
         try
         {
-            return await UsingAsync(bindings.Rest.Rest, body, scope);
+            return await Carry(UsingAsync(bindings.Rest.Rest, body, scope));
         }
         finally
         {
-            if (resource is IAsyncDisposable asynchronous) await DisposeAsync(asynchronous, name);
+            if (resource is IAsyncDisposable asynchronous) await Carry(DisposeAsync(asynchronous, name));
             else Dispose((IDisposable?)resource, name);
         }
     }

@@ -1,21 +1,61 @@
 # The pages of the site, a line each, in the order of the navigation. A line in square brackets starts a chapter.
 index.md
-[The basics]
 getting-started.md
-values.md
+[Lisp for C# developers]
+s-expressions.md
+forms.md
+names.md
 functions.md
+quoting.md
+[Values]
+values.md
+numbers.md
+characters.md
+truth.md
+keywords.md
+lists.md
+[Functions and control flow]
+conditionals.md
+lambdas.md
+pipelines.md
+recursion.md
+[Sequences and collections]
 sequences.md
+lazy.md
+linq.md
+collections.md
+[Strings and formatting]
 strings.md
-[Data and abstraction]
+interpolation.md
+format.md
+fstr.md
+[Macros]
 macros.md
+templates.md
+macro-arguments.md
+[Records and dispatch]
 records.md
+generics.md
+protocols.md
+[Errors and resources]
 errors.md
+error-messages.md
+raising-errors.md
+exceptions.md
+resources.md
 [Working with .NET]
 dotnet.md
+dotnet-types.md
+delegates.md
+[Classes and interfaces]
 classes.md
+interfaces.md
+class-members.md
 [Larger programs]
 modules.md
+loading.md
 async.md
+async-dotnet.md
 [In the browser]
 browser.md
 repl.md

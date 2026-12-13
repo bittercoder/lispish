@@ -44,7 +44,7 @@ public class ParseException(string message, int line, int column)
 /// occurrence (each records its source position), one cell per list item and one string per string literal.
 /// Symbol and keyword names (and package names) are interned, so repeated names share one string.
 /// </remarks>
-public static class Parser
+public static partial class Parser
 {
     /// <summary>Parses exactly one expression; anything other than trailing whitespace/comments is an error.</summary>
     public static SExprBase Parse(string text)
@@ -204,6 +204,8 @@ public static class Parser
         public int Entry { private get; init; }
 
         public readonly bool AtEnd => _pos >= _text.Length;
+
+        public readonly int Offset => _pos;
 
         private readonly SourcePosition Pos(int line, int column) => SourcePosition.At(line, column, File, Entry);
 

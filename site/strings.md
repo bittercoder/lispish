@@ -1,7 +1,7 @@
-# Strings and formatting
+# Building strings
 
 Strings are .NET strings, so every method of `System.String` works on them. On top of those there are several ways to
-build one.
+build one: [`$`](interpolation.md), [`format`](format.md) and [`fstr`](fstr.md).
 
 ## str and join
 
@@ -30,94 +30,3 @@ build one.
 (str "Due: " (money 12))
 ;=> "Due: $12"
 ```
-
-## fstr: strings from forms
-
-`fstr` is `str` with directives, which are lists that start with a keyword. There is no syntax to learn inside a
-string: the parts are ordinary forms, so they nest, and your editor understands them.
-
-```lisp
-(define name "Ann")
-(define total 1234.5)
-
-(fstr name " owes " (:fmt "N2" total))
-;=> "Ann owes 1,234.50"
-(fstr "cart: " (:each (item (list "tea" "jam") :sep ", ") item))
-;=> "cart: tea, jam"
-(fstr "3 file" (:when (> 3 1) "s"))
-;=> "3 files"
-```
-
-| Directive | Gives |
-| --- | --- |
-| `(:fmt "N2" x)` | `x` with a .NET format string |
-| `(:pr x)` | `x` as it would be written |
-| `(:left 8 part...)` | the parts, padded to 8 characters; also `:right` and `:center` |
-| `(:when test part...)` | the parts, if the test is true |
-| `(:if test then else)` | one part or the other |
-| `(:each (x coll) part...)` | the parts for each item; `(x coll :sep ", ")` puts something between them |
-| `(:lines part...)` | the parts, each on its own line |
-
-Columns come from nesting them:
-
-```lisp
-(define stock (list (list "tea" 4) (list "coffee" 12)))
-
-(System.Console:WriteLine
-  (fstr (:each (row stock :sep "\n")
-          (:left 8 (first row)) (:right 3 (second row)))))
-;out> tea       4
-;out> coffee   12
-```
-
-## format
-
-`format` is .NET's `String.Format`, with the invariant culture: `{0}` is the first argument, `{1,8:N2}` the second,
-padded to 8 characters with two places.
-
-```lisp
-(format "{0} owes {1:N2}" "Ann" 1234.5)
-;=> "Ann owes 1,234.50"
-(format "{0,-6}|{1,6:N2}|" "tea" 2.5)
-;=> "tea   |  2.50|"
-```
-
-## cj-format
-
-`cj-format` works like Clojure's `format`, with the `%` directives of Java: `%s`, `%d`, `%f`, `%e`, `%x`, `%X`, `%o`,
-`%b` (true or false), `%c`, `%n` and `%%`. Flags `-`, `0`, `+` and `,` work, as do a width and a precision. `printf`
-writes the result.
-
-```lisp
-(cj-format "%-6s|%6.2f|" "tea" 2.5)
-;=> "tea   |  2.50|"
-(cj-format "%,d items, id %05d" 12000 42)
-;=> "12,000 items, id 00042"
-```
-
-## cl-format
-
-`cl-format` takes Common Lisp's `~` directives, and as in Clojure its first argument says where the text goes: `nil`
-to get it back, or `true` to write it.
-
-```lisp
-(cl-format nil "~a has ~d file~:p" "Ann" 3)
-;=> "Ann has 3 files"
-(cl-format nil "~{~a~^, ~}" (list 1 2 3))
-;=> "1, 2, 3"
-(cl-format nil "~[no~;one~:;many~] ~:[closed~;open~]" 5 true)
-;=> "many open"
-```
-
-| Directive | Gives |
-| --- | --- |
-| `~a` `~s` | a value, as shown or as written; `~10a` pads it, `~10@a` on the left |
-| `~d` `~x` `~o` `~b` | a whole number; `~:d` adds commas, `~@d` a sign, `~5,'0d` pads with zeros |
-| `~,2f` `~$` | a number to so many places |
-| `~%` `~~` | a new line, a `~` |
-| `~p` `~:p` `~@p` | a plural ending, `:` for the argument just used, `@` for `y` or `ies` |
-| `~{...~}` | the clause for each item of a list; `~:{` takes a list of lists, `~^` stops at the end |
-| `~[...~;...~]` | the clause picked by a number; `~:[` by true or false, `~@[` only if there is a value |
-| `~(...~)` | lower case; `~:(` capitalises words, `~@(` the first, `~:@(` upper case |
-
-Numbers are written the same way whatever the culture of the machine.

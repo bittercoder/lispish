@@ -129,6 +129,35 @@ public sealed class AsyncTopLevelTests : IDisposable
         Assert.Contains("circular", error.Message);
     }
 
+    // As on a UI thread, or under a test runner: what is posted runs elsewhere, on a thread that knows nothing of
+    // the code that was being loaded.
+    private sealed class PostsElsewhere : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => new Thread(() => d(state)) { IsBackground = true }.Start();
+    }
+
+    [Fact]
+    public void A_file_that_requires_itself_is_still_found_where_there_is_a_synchronization_context()
+    {
+        var file = FileNamed("a.lsp", $"{Gated}\n(require \"a.lsp\")");
+        var before = SynchronizationContext.Current;
+        Task<SExprBase> task;
+        SynchronizationContext.SetSynchronizationContext(new PostsElsewhere());
+        try
+        {
+            task = _evaluator.EvalAllAsync($"(require {file})");
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+
+        Threads.Open(_gate);
+        var finished = ((IAsyncResult)task).AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+        Assert.True(finished, "require waited for itself");
+        Assert.Contains("circular", task.Exception!.InnerException!.Message);
+    }
+
     [Theory]
     [InlineData("load")]
     [InlineData("require")]

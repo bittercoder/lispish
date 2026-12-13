@@ -78,8 +78,8 @@ public sealed partial class Evaluator
     // .NET code is given what it would be given as an object, and await turns that back.
     private async Task<object?> RunAsync(ClosureValue closure, Environment scope, bool awaitsResult)
     {
-        var last = await EvalAllButLastAsync(closure.Body, scope);
-        var result = await EvalAsync(last, scope, tail: true);
+        var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
+        var result = await Carry(EvalAsync(last, scope, tail: true));
         if (awaitsResult && TaskOf(result) is { } task)
         {
             try
@@ -126,30 +126,30 @@ public sealed partial class Evaluator
                             // A call of an async function needs no task: its body can be run here.
                             if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First))
                             {
-                                var function = await EvalAsync(call.First, env, tail: false);
-                                var (callee, args, written) = await Arguments(function, call, env);
+                                var function = await Carry(EvalAsync(call.First, env, tail: false));
+                                var (callee, args, written) = await Carry(Arguments(function, call, env));
                                 if (callee is BuiltinFunction { Async: { } next })
                                 {
-                                    (expr, env) = await EnterAsync(next, args, call.Position, written);
+                                    (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
                                     expanded = null;
                                     expansions = 0;
                                     continue;
                                 }
 
-                                return await AwaitValue(Apply(callee, args, call.Position, written), list.Position);
+                                return await Carry(AwaitValue(Apply(callee, args, call.Position, written), list.Position));
                             }
 
-                            return await AwaitValue(await EvalAsync(operand, env, tail: false), list.Position);
+                            return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list.Position));
                         case "if":
                             CheckIf(list);
-                            expr = Branch(list, await EvalAsync(list[1], env, tail: false));
+                            expr = Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
                             continue;
                         case "cond":
                             CheckCond(list);
                             expr = NilValue.Instance;
                             for (var clause = list.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
                             {
-                                if (!IsTruthy(await EvalAsync(clause.First, env, tail: false))) continue;
+                                if (!IsTruthy(await Carry(EvalAsync(clause.First, env, tail: false)))) continue;
                                 expr = clause.Rest.First;
                                 break;
                             }
@@ -162,14 +162,14 @@ public sealed partial class Evaluator
                             if (rest.IsEmpty) return stopWhen ? NilValue.Instance : Boolean(true);
                             for (; !rest.Rest.IsEmpty; rest = rest.Rest)
                             {
-                                var value = await EvalAsync(rest.First, env, tail: false);
+                                var value = await Carry(EvalAsync(rest.First, env, tail: false));
                                 if (IsTruthy(value) == stopWhen) return value;
                             }
 
                             expr = rest.First;
                             continue;
                         case "do":
-                            expr = await EvalAllButLastAsync(list.Rest, env);
+                            expr = await Carry(EvalAllButLastAsync(list.Rest, env));
                             continue;
                         case "let":
                             var bindings = LetBindings(list);
@@ -179,36 +179,36 @@ public sealed partial class Evaluator
                                 var name = LetName(pair);
                                 scope = new Environment(scope);
                                 scope.Bind(name.Name,
-                                    Named(await EvalAsync(pair.Rest.First, scope, tail: false), name.Name));
+                                    Named(await Carry(EvalAsync(pair.Rest.First, scope, tail: false)), name.Name));
                             }
 
                             env = bindings.IsEmpty ? new Environment(env) : scope;
-                            expr = await EvalAllButLastAsync(list.Rest.Rest, env);
+                            expr = await Carry(EvalAllButLastAsync(list.Rest.Rest, env));
                             continue;
                         case "try":
-                            return await EvalTryAsync(list, env);
+                            return await Carry(EvalTryAsync(list, env));
                         case "using":
-                            return await UsingAsync(UsingBindings(list), list.Rest.Rest, env);
+                            return await Carry(UsingAsync(UsingBindings(list), list.Rest.Rest, env));
                         // These evaluate some of what they hold, once each and in order, so that can be done first.
                         case "throw" when list.Count == 2:
                         case "cast" or "as" when list.Count == 3:
-                            return Eval(await ResolveAsync(list, list.Count - 1, env), env);
+                            return Eval(await Carry(ResolveAsync(list, list.Count - 1, env)), env);
                         case "dict":
-                            return Eval(await ResolveDictAsync(list, env), env);
+                            return Eval(await Carry(ResolveDictAsync(list, env)), env);
                         case "hash-set":
-                            return Eval(await ResolveHashSetAsync(list, env), env);
+                            return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
                         case "new" when list.Count >= 2:
                         case "base" when list.Count >= 3:
-                            return Eval(await ResolveArgumentsAsync(list, 2, env), env);
+                            return Eval(await Carry(ResolveArgumentsAsync(list, 2, env)), env);
                         case "set!" or "add!" or "remove!" when list.Count == 3:
-                            return Eval(await ResolvePlaceAsync(list, env), env);
+                            return Eval(await Carry(ResolvePlaceAsync(list, env)), env);
                         case "define" when list.Count == 3 && list[1] is Symbol { Package: null } defined:
                             RequireBindable(defined);
                             env.Define(defined.Name,
-                                Named(await EvalAsync(list[2], env, tail: false), defined.Name));
+                                Named(await Carry(EvalAsync(list[2], env, tail: false)), defined.Name));
                             return defined;
                         case "require":
-                            return await RequireAsync(list, env);
+                            return await Carry(RequireAsync(list, env));
                         default:
                             // It may only be here for what it loads, which it can do without waiting.
                             if (!MentionsAwaitExpanded(list, env, orUsing: false)) return Eval(list, env);
@@ -218,7 +218,7 @@ public sealed partial class Evaluator
 
                 if (list.Position.IsKnown) calledAt = list.Position;
 
-                var evaluated = await EvalAsync(head, env, tail: false);
+                var evaluated = await Carry(EvalAsync(head, env, tail: false));
                 if (evaluated is MacroValue macro)
                 {
                     if (++expansions > MaxExpansions)
@@ -228,9 +228,9 @@ public sealed partial class Evaluator
                     continue;
                 }
 
-                var (target, arguments, passed) = await Arguments(evaluated, list, env);
+                var (target, arguments, passed) = await Carry(Arguments(evaluated, list, env));
                 return (object)target == _load
-                    ? await LoadAsync(arguments, list.Position)
+                    ? await Carry(LoadAsync(arguments, list.Position))
                     : Apply(target, arguments, list.Position, passed);
             }
         }
@@ -250,7 +250,7 @@ public sealed partial class Evaluator
         SExprBase? last = null;
         foreach (var expression in body)
         {
-            if (last is not null) await EvalAsync(last, env, tail: false);
+            if (last is not null) await Carry(EvalAsync(last, env, tail: false));
             last = expression;
         }
 
@@ -258,7 +258,7 @@ public sealed partial class Evaluator
     }
 
     private async ValueTask<SExprBase> EvalBodyAsync(List body, Environment env) =>
-        await EvalAsync(await EvalAllButLastAsync(body, env), env, tail: false);
+        await Carry(EvalAsync(await Carry(EvalAllButLastAsync(body, env)), env, tail: false));
 
     // EvalTry, for one with an await in it. Nothing in it is in tail position, as the clauses have still to apply.
     private async ValueTask<SExprBase> EvalTryAsync(List form, Environment env)
@@ -271,7 +271,7 @@ public sealed partial class Evaluator
 
         try
         {
-            return await EvalBodyAsync(body, env);
+            return await Carry(EvalBodyAsync(body, env));
         }
         catch (Exception error)
         {
@@ -280,10 +280,10 @@ public sealed partial class Evaluator
             {
                 if (!Matches(clause.Pattern, exception, env)) continue;
                 var scope = CatchScope(clause, exception, env);
-                if (clause.When is not null && !IsTruthy(await EvalAsync(clause.When, scope, tail: false))) continue;
+                if (clause.When is not null && !IsTruthy(await Carry(EvalAsync(clause.When, scope, tail: false)))) continue;
                 try
                 {
-                    return await EvalBodyAsync(clause.Body, scope);
+                    return await Carry(EvalBodyAsync(clause.Body, scope));
                 }
                 catch (EvalException again) when (again.LeavingCatch(exception))
                 {
@@ -296,7 +296,7 @@ public sealed partial class Evaluator
         }
         finally
         {
-            await EvalBodyAsync(final, env);
+            await Carry(EvalBodyAsync(final, env));
         }
     }
 
@@ -304,7 +304,7 @@ public sealed partial class Evaluator
     private async ValueTask<List> ResolveAsync(List form, int index, Environment env)
     {
         var items = form.ToArray();
-        items[index] = Literal(await EvalAsync(items[index], env, tail: false));
+        items[index] = Literal(await Carry(EvalAsync(items[index], env, tail: false)));
         return Rebuild(items, form.Position);
     }
 
@@ -312,7 +312,7 @@ public sealed partial class Evaluator
     private async ValueTask<List> ResolveArgumentsAsync(List form, int from, Environment env)
     {
         var items = form.ToArray();
-        for (var i = from; i < items.Length; i++) items[i] = Literal(await EvalArgumentAsync(items[i], env));
+        for (var i = from; i < items.Length; i++) items[i] = Literal(await Carry(EvalArgumentAsync(items[i], env)));
         return Rebuild(items, form.Position);
     }
 
@@ -323,7 +323,7 @@ public sealed partial class Evaluator
         if (items[1] is List { IsEmpty: false, First: Symbol { Package: null } head } place
             && DotNet.IsMemberName(head.Name))
         {
-            var resolved = await ResolveArgumentsAsync(place, 1, env);
+            var resolved = await Carry(ResolveArgumentsAsync(place, 1, env));
             // Eval can no longer see that the struct was read from a member.
             if (form.First is Symbol { Name: "set!" }
                 && resolved.Count > 1 && resolved[1] is DotNetObject { Value: ValueType and not Enum }
@@ -332,7 +332,7 @@ public sealed partial class Evaluator
             items[1] = resolved;
         }
 
-        items[2] = Literal(await EvalAsync(items[2], env, tail: false));
+        items[2] = Literal(await Carry(EvalAsync(items[2], env, tail: false)));
         return Rebuild(items, form.Position);
     }
 
@@ -343,8 +343,8 @@ public sealed partial class Evaluator
 
         var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
-            ? EvalCast(await ResolveAsync(cast, 2, env), env)
-            : await EvalAsync(code, env, tail: false);
+            ? EvalCast(await Carry(ResolveAsync(cast, 2, env)), env)
+            : await Carry(EvalAsync(code, env, tail: false));
     }
 
     // Code that evaluates to the value.
@@ -372,8 +372,8 @@ public sealed partial class Evaluator
         var takesTypes = callee is BuiltinFunction { TakesTypes: true };
         foreach (var argument in call.Rest)
             args[count++] = takesTypes
-                ? await EvalArgumentAsync(argument, env)
-                : await EvalAsync(argument, env, tail: false);
+                ? await Carry(EvalArgumentAsync(argument, env))
+                : await Carry(EvalAsync(argument, env, tail: false));
 
         var written = call;
         while ((object)callee == _apply)
@@ -397,7 +397,7 @@ public sealed partial class Evaluator
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
         var scope = Bind(closure, args, at, call);
-        return (await EvalAllButLastAsync(closure.Body, scope), scope);
+        return (await Carry(EvalAllButLastAsync(closure.Body, scope)), scope);
     }
 
     // Calls a function whose arguments have been evaluated.
@@ -450,6 +450,14 @@ public sealed partial class Evaluator
     private Resumption Resuming(Task task) =>
         new(task, new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait));
 
+    // Every wait for Lispish's own work goes through this, for the same reason. Work that finishes just before it is
+    // awaited, or a host's SynchronizationContext, resumes what follows on a thread that knows nothing of the code.
+    private CarriedResult<T> Carry<T>(ValueTask<T> work) => new(work, ThisThread);
+
+    private CarriedWork Carry(ValueTask work) => new(work, ThisThread);
+
+    private ThreadState ThisThread => new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+
     private readonly record struct ThreadState(
         Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, Loading? Loader, bool MustNotWait)
     {
@@ -459,6 +467,26 @@ public sealed partial class Evaluator
         public void Restore() =>
             (Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait) =
             (Evaluator, File, ExpandingAt, Loader, MustNotWait);
+
+        // Runs what comes after as if on the thread that waited, then puts back what the thread it runs on had, which
+        // may be other Lispish code that completed the work.
+        public Action Carrying(Action next)
+        {
+            var mine = this;
+            return () =>
+            {
+                var outer = OfThread;
+                mine.Restore();
+                try
+                {
+                    next();
+                }
+                finally
+                {
+                    outer.Restore();
+                }
+            };
+        }
     }
 
     // Awaits the task, and runs what comes after as if on the thread that waited, then puts back what the thread it
@@ -471,23 +499,25 @@ public sealed partial class Evaluator
         public void OnCompleted(Action next) => task.GetAwaiter().OnCompleted(Carrying(next));
         public void UnsafeOnCompleted(Action next) => task.GetAwaiter().UnsafeOnCompleted(Carrying(next));
 
-        private Action Carrying(Action next)
-        {
-            var mine = state;
-            return () =>
-            {
-                var outer = ThreadState.OfThread;
-                mine.Restore();
-                try
-                {
-                    next();
-                }
-                finally
-                {
-                    outer.Restore();
-                }
-            };
-        }
+        private Action Carrying(Action next) => state.Carrying(next);
+    }
+
+    private readonly struct CarriedResult<T>(ValueTask<T> work, ThreadState state) : ICriticalNotifyCompletion
+    {
+        public CarriedResult<T> GetAwaiter() => this;
+        public bool IsCompleted => work.IsCompleted;
+        public T GetResult() => work.GetAwaiter().GetResult();
+        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(state.Carrying(next));
+        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(state.Carrying(next));
+    }
+
+    private readonly struct CarriedWork(ValueTask work, ThreadState state) : ICriticalNotifyCompletion
+    {
+        public CarriedWork GetAwaiter() => this;
+        public bool IsCompleted => work.IsCompleted;
+        public void GetResult() => work.GetAwaiter().GetResult();
+        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(state.Carrying(next));
+        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(state.Carrying(next));
     }
 
     internal static Task? TaskOf(SExprBase value)

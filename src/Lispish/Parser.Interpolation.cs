@@ -1,0 +1,129 @@
+using System.Text;
+
+namespace Lispish;
+
+public static partial class Parser
+{
+    /// <summary>
+    /// Splits the template of <c>$</c> into the control string for <c>String.Format</c> and the expressions that were
+    /// in its braces. A bare token ends at its first <c>:</c> or <c>,</c>, which starts a format or a width as in C#,
+    /// so <c>Type:Member</c> has to be inside parentheses there. Anything else is read as it would be in code.
+    /// </summary>
+    internal static (string Control, List<SExprBase> Expressions) ParseInterpolation(string template)
+    {
+        var control = new StringBuilder();
+        var expressions = new List<SExprBase>();
+        var i = 0;
+        while (i < template.Length)
+        {
+            var c = template[i];
+            if (c is '{' or '}' && i + 1 < template.Length && template[i + 1] == c)
+            {
+                control.Append(c).Append(c);
+                i += 2;
+                continue;
+            }
+            if (c == '}') throw Unmatched();
+            if (c != '{')
+            {
+                control.Append(c);
+                i++;
+                continue;
+            }
+
+            var opened = i;
+            i = SkipSpace(i + 1);
+            if (i == template.Length) throw Unmatched();
+            expressions.Add(ReadExpression(ref i));
+            var suffix = SkipSpace(i);
+            if (suffix == template.Length) throw Unmatched();
+            var close = suffix;
+            if (template[suffix] is ',' or ':')
+            {
+                close = template.IndexOfAny(['{', '}'], suffix);
+                if (close < 0 || template[close] != '}') throw Unmatched();
+            }
+            else if (template[suffix] != '}')
+            {
+                throw new FormatException(
+                    $"expected }}, a width or a format after {template[(opened + 1)..i].Trim()} in {Quoted()}");
+            }
+
+            control.Append('{').Append(expressions.Count - 1).Append(template, suffix, close - suffix + 1);
+            i = close + 1;
+        }
+        return (control.ToString(), expressions);
+
+        string Quoted() => new StringValue(template).ToSyntax();
+
+        FormatException Unmatched() => new($"unmatched brace in {Quoted()}");
+
+        int SkipSpace(int from)
+        {
+            while (from < template.Length && char.IsWhiteSpace(template[from])) from++;
+            return from;
+        }
+
+        SExprBase ReadExpression(ref int at)
+        {
+            try
+            {
+                // The reader takes } and : to be parts of names, so names and characters are cut out of the template here.
+                if (template[at] is '\'' or '`')
+                {
+                    var head = new Symbol(template[at] == '`' ? "quasiquote" : "quote");
+                    at = SkipSpace(at + 1);
+                    if (at == template.Length) throw Unmatched();
+                    return List.Cons(head, List.Cons(ReadExpression(ref at), List.Empty), default);
+                }
+                if (template[at] is '(' or '"') return ReadAt(template, ref at);
+
+                // The character after #\ is taken whatever it is, and a letter may start a name such as space.
+                var character = template.AsSpan(at).StartsWith("#\\");
+                var end = character ? Math.Min(at + 3, template.Length) : at;
+                if (!character || (end > at + 2 && char.IsLetter(template[end - 1])))
+                    while (end < template.Length && !EndsToken(end, end == at)) end++;
+                if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
+                var token = template[at..end];
+                at = end;
+                return WithoutPositions(Parse(token));
+            }
+            catch (ParseException e)
+            {
+                // The line and column would be ones within the expression, so they are left off.
+                throw new FormatException($"in {Quoted()}: {e.Detail}", e);
+            }
+        }
+
+        // A keyword starts with a colon, and the comma in List<int,string> is part of the name.
+        bool EndsToken(int at, bool first) => template[at] switch
+        {
+            ':' => !first,
+            ',' => !TypeNames.IsGenericComma(template, at),
+            var other => char.IsWhiteSpace(other) || other is '{' or '}' or '(' or ')' or '"' or ';'
+        };
+    }
+
+    // Reads the one expression that starts at the given index, and leaves the index after it.
+    private static SExprBase ReadAt(string text, ref int at)
+    {
+        var stack = RentStack();
+        try
+        {
+            var reader = new Reader(text[at..], stack);
+            var result = reader.ReadExpr();
+            at += reader.Offset;
+            return WithoutPositions(result);
+        }
+        finally
+        {
+            ReturnStack(stack);
+        }
+    }
+
+    // Positions within a template would point at the wrong lines, so an error is reported at the form that has it.
+    private static SExprBase WithoutPositions(SExprBase expression) =>
+        expression is List { IsEmpty: false } list
+            ? List.Cons(WithoutPositions(list.First), (List)WithoutPositions(list.Rest), default)
+            : expression with { Position = default };
+}

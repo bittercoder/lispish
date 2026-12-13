@@ -3,7 +3,31 @@ namespace Lispish;
 public partial class Evaluator
 {
     // (format-code text) and (format-code text :width columns)
-    private void DefineFormatting() => DefineBuiltin("format-code", args =>
+    private void DefineFormatting()
+    {
+        DefineFormatCode();
+        DefineReadInterpolation();
+    }
+
+    // (read-interpolation template) gives the control string for format, followed by the expressions for it.
+    private void DefineReadInterpolation() => DefineBuiltin("read-interpolation", args =>
+    {
+        if (args is not [StringValue template])
+            throw new EvalException("read-interpolation expects a string", default);
+        try
+        {
+            var (control, expressions) = Parser.ParseInterpolation(template.Value);
+            var result = List.Empty;
+            for (var i = expressions.Count - 1; i >= 0; i--) result = List.Cons(expressions[i], result);
+            return List.Cons(new StringValue(control), result, default);
+        }
+        catch (FormatException e)
+        {
+            throw new EvalException($"$: {e.Message}", default, e);
+        }
+    });
+
+    private void DefineFormatCode() => DefineBuiltin("format-code", args =>
     {
         var width = args switch
         {

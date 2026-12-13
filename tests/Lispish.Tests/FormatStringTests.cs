@@ -48,6 +48,12 @@ public class FormatStringTests
         Assert.Contains(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 
     [Theory]
+    [InlineData("(format (System.Globalization.CultureInfo:GetCultureInfo \"de-DE\") \"{0:N2} {1}\" 1234.5 \"a\")", "\"1.234,50 a\"")]
+    [InlineData("(format (System.Globalization.CultureInfo:GetCultureInfo \"de-DE\") \"{0}|{1}\" 1.5 nil)", "\"1,5|\"")]
+    [InlineData("(format System.Globalization.CultureInfo:InvariantCulture \"plain\")", "\"plain\"")]
+    public void FormatTakesACulture(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
     [InlineData("(format \"plain\")", "\"plain\"")]
     [InlineData("(format \"{0} is {1}\" \"Ann\" 41)", "\"Ann is 41\"")]
     [InlineData("(format \"{0,6:N2}|{1,-4}|{{}}\" 1234.5 \"ab\")", "\"1,234.50|ab  |{}\"")]
