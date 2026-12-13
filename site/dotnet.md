@@ -1,7 +1,5 @@
 # Calling .NET
 
-# .NET interop
-
 Lispish values are .NET values, and you can use .NET types directly: there is nothing to declare or wrap.
 
 ## Members

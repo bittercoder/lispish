@@ -1,7 +1,5 @@
 # Async
 
-# Async
-
 `await` waits for a .NET task without blocking the thread. `define-async` names a function that can use it, and
 `async-lambda` makes one without a name.
 

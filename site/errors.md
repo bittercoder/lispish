@@ -1,7 +1,5 @@
 # Throwing and catching
 
-# Errors and resources
-
 Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and define your own.
 
 ## Throwing

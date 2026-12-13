@@ -1,7 +1,5 @@
 # Classes
 
-# Classes and interfaces
-
 `defclass`, `definterface` and `reify` make real .NET types. Use them when you need state that changes, methods, or
 something that .NET code can call. For plain named data, [records](records.md) are simpler.
 

@@ -1,7 +1,5 @@
 # Modules
 
-# Modules
-
 A module is a file with names of its own. What it defines is private unless it is exported, so two modules can define
 the same name without conflict.
 

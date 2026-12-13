@@ -1,7 +1,5 @@
 # Writing macros
 
-# Macros
-
 A macro is a function that writes code. It is given its arguments as they are written, before anything is
 evaluated, and the code it returns is evaluated in its place. Use one when a function will not do: to add a form of
 your own that decides whether, when or how often its arguments run.

@@ -1,7 +1,5 @@
 # Building strings
 
-# Strings and formatting
-
 Strings are .NET strings, so every method of `System.String` works on them. On top of those there are several ways to
 build one: [`$`](interpolation.md), [`format`](format.md) and [`fstr`](fstr.md).
 

@@ -1,7 +1,5 @@
 # Values and literals
 
-# Values and literals
-
 A program is made of expressions, and each gives a value. Numbers, strings, characters, keywords, `true`, `false`,
 `nil` and the empty list evaluate to themselves. A symbol gives what it is bound to, and any other list is a call.
 

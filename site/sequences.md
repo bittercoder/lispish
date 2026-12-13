@@ -1,7 +1,5 @@
 # Sequences
 
-# Sequences
-
 A sequence is anything that can be read an item at a time: a list, a lazy sequence, a .NET collection, or `nil`,
 which counts as empty.
 
