@@ -64,8 +64,8 @@ public sealed partial class Evaluator
     }
 
     // (check-on-error parameter test expected expression) gives the expression's value. If that fails and the test is
-    // false, the argument is blamed instead. The test is only evaluated after a failure, and try costs more than this
-    // where nothing fails.
+    // false, the argument is blamed instead, unless .NET threw an exception. The test is only evaluated after a
+    // failure, and try costs more than this where nothing fails.
     private SExprBase EvalCheckOnError(List form, Environment env)
     {
         if (form.Count != 5)
@@ -75,7 +75,8 @@ public sealed partial class Evaluator
         {
             return Eval(form[4], env);
         }
-        catch (EvalException)
+        // An error that .NET threw is left as it is, to be caught by its type.
+        catch (EvalException e) when (e.InnerException is null)
         {
             if (IsTruthy(Eval(form[2], env))) throw;
             var expected = Eval(form[3], env) is StringValue text ? text.Value : null;
