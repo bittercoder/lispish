@@ -115,7 +115,11 @@ The culture is the invariant one unless `:culture` gives another.
 
 A colon or a comma after a name starts a format or a width, so put a static member in a form of its own, as
 `{(do System.Math:PI):N2}`. The template is an ordinary string, so quotes inside it are escaped, and it has to be
-written where `$` is, since it is read when the code is expanded.
+written where `$` is, since it is read when the code is expanded. The bindings can be used by the `:culture`
+expression too.
+
+In the template of a macro, the names in a `$` string are looked up where the macro is used, and `x#` names are not
+renamed. Use `str` or `format` there.
 
 ## cj-format
 

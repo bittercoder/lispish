@@ -68,11 +68,21 @@ public static partial class Parser
         {
             try
             {
-                if (template[at] is '(' or '"' or '\'' or '`' || template.AsSpan(at).StartsWith("#\\"))
-                    return ReadAt(template, ref at);
+                // The reader takes } and : to be parts of names, so names and characters are cut out of the template here.
+                if (template[at] is '\'' or '`')
+                {
+                    var head = new Symbol(template[at] == '`' ? "quasiquote" : "quote");
+                    at = SkipSpace(at + 1);
+                    if (at == template.Length) throw Unmatched();
+                    return List.Cons(head, List.Cons(ReadExpression(ref at), List.Empty), default);
+                }
+                if (template[at] is '(' or '"') return ReadAt(template, ref at);
 
-                var end = at;
-                while (end < template.Length && !EndsToken(end, end == at)) end++;
+                // The character after #\ is taken whatever it is, and a letter may start a name such as space.
+                var character = template.AsSpan(at).StartsWith("#\\");
+                var end = character ? Math.Min(at + 3, template.Length) : at;
+                if (!character || (end > at + 2 && char.IsLetter(template[end - 1])))
+                    while (end < template.Length && !EndsToken(end, end == at)) end++;
                 if (end == at) throw new FormatException($"expected an expression in {Quoted()}");
                 var token = template[at..end];
                 at = end;
@@ -80,7 +90,9 @@ public static partial class Parser
             }
             catch (ParseException e)
             {
-                throw new FormatException($"in {Quoted()}: {e.Message}", e);
+                // The line and column would be ones within the expression, so they are left off.
+                var message = e.Message[..e.Message.LastIndexOf(" (line ", StringComparison.Ordinal)];
+                throw new FormatException($"in {Quoted()}: {message}", e);
             }
         }
 

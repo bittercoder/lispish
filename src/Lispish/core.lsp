@@ -195,6 +195,11 @@
                        (loop# (rest items#)))))
          (loop# (cached-seq ,coll)))))
 
+(define (reverse coll)
+  (let (loop (lambda (items done)
+               (if (empty? items) done (loop (rest items) (cons (first items) done)))))
+    (loop (cached-seq coll) (list))))
+
 ; ---- strings
 
 ; How str shows a value. Add a method to say how one of your own types is shown:
@@ -360,6 +365,10 @@
 (defmethod symbol? (x) false)
 (defmethod symbol? ((x symbol)) true)
 
+(define (format-in culture control & args)
+  (unless (format-provider? culture) (format-fail "$: :culture needs a culture, got " (pr-str culture)))
+  (format-with culture control args))
+
 ; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
 (define (interpolation-options options bindings culture)
   (if (empty? options)
@@ -378,7 +387,9 @@
     (unless (string? template) (format-fail "$: the template must be a string, got " (pr-str template)))
     (let (options (interpolation-options (reverse (rest backwards)) (list) (list))
           read (read-interpolation template)
-          call `(format ,@(second options) ,@read))
+          call (if (empty? (second options))
+                   `(format ,@read)
+                   `(format-in ,@(second options) ,@read)))
       (if (empty? (first options)) call `(let ,(first options) ,call)))))
 
 ; ---- cl-format, with Common Lisp's ~ directives
@@ -438,11 +449,6 @@
     (if (equals (cl-character end) ";")
         (cl-read-clauses (nth 2 read) closing all)
         (list (reverse all) (nth 2 read)))))
-
-(define (reverse coll)
-  (let (loop (lambda (items done)
-               (if (empty? items) done (loop (rest items) (cons (first items) done)))))
-    (loop (cached-seq coll) (list))))
 
 (define (cl-need args)
   (if (empty? args) (format-fail "cl-format: not enough arguments") (first args)))

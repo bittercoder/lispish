@@ -31,6 +31,8 @@ public class InterpolationTests
     [InlineData("($ \"{#\\\\}}{#\\\\:}{'(a b)}\")", "\"}:(a b)\"")]
     [InlineData("($ (x 1) \"{($ \\\"<{x}>\\\")}\")", "\"<1>\"")]
     [InlineData("($ \"{(System.Math:Max 1 2)}\")", "\"2\"")]
+    [InlineData("($ \"{#\\\\a}{#\\\\space}{#\\\\x41:x}|\")", "\"a A|\"")]
+    [InlineData("($ \"{'x}{`y}{'z,3}|{'w:N2}\")", "\"xy  z|w\"")]
     public void Builds(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
@@ -50,6 +52,15 @@ public class InterpolationTests
     [InlineData("($ x \"a\")", "$: expected (name value) or :culture, got x")]
     [InlineData("($ (x) \"a\")", "$: expected (name value) or :culture, got (x)")]
     [InlineData("($ :culture \"a\")", "$: expected (name value) or :culture, got :culture")]
+    [InlineData("($ (x 1) :culture \"de-DE\" \"{x}\")", "$: :culture needs a culture, got \"de-DE\"")]
+    [InlineData("($ :culture nil \"a\")", "$: :culture needs a culture, got nil")]
     public void Fails(string source, string message) =>
         Assert.Contains(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
+
+    [Fact]
+    public void AParseErrorInBracesGivesNoMisleadingPosition()
+    {
+        var error = Assert.Throws<EvalException>(() => Eval("($ \"{(f}\")"));
+        Assert.DoesNotContain("column", error.Detail);
+    }
 }
