@@ -15,7 +15,7 @@ public sealed class DiagnosticTests : IDisposable
     {
         var error = Fails("(+ 1\n   nope)");
         Assert.Equal("Unbound symbol: nope (line 2, column 4)", error.Message);
-        Assert.Equal("Unbound symbol: nope", error.Diagnostic.Title);
+        Assert.Equal("Unbound symbol", error.Diagnostic.Title);
         Assert.Equal((2, 4), (error.Diagnostic.Primary!.At.Line, error.Diagnostic.Primary.At.Column));
     }
 

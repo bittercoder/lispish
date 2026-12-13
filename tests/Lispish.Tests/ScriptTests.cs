@@ -80,7 +80,7 @@ public sealed class ScriptTests : IDisposable
     public void An_error_is_shown_with_its_source()
     {
         var (_, _, errors) = Run("(say (+ 1 nope))");
-        Assert.StartsWith("error: Unbound symbol: nope", errors);
+        Assert.StartsWith("error: Unbound symbol", errors);
         Assert.Contains("main.lsp:3:11", errors);
         Assert.Contains("3 │ (say (+ 1 nope))", errors);
         Assert.Contains("  │           ^^^^", errors);

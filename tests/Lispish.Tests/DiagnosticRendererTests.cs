@@ -23,11 +23,13 @@ public class DiagnosticRendererTests
     [Fact]
     public void Shows_the_line_with_the_expression_underlined() =>
         Assert.Equal(Text("""
-            error: Unbound symbol: totl
+            error: Unbound symbol
               ┌─ input:2:4
               │
             2 │ (+ totl 1)
-              │    ^^^^
+              │    ^^^^ nothing is named totl
+
+            Did you mean total?
             """), Render("(define total 1)\n(+ totl 1)"));
 
     [Fact]
@@ -64,14 +66,14 @@ public class DiagnosticRendererTests
     public void Tabs_are_expanded_and_the_underline_keeps_step() =>
         Assert.EndsWith(Text("""
             1 │     (list   nope)
-              │             ^^^^
+              │             ^^^^ nothing is named nope
             """), Render("\t(list\tnope)"));
 
     [Fact]
     public void Wide_characters_take_two_columns() =>
         Assert.EndsWith(Text("""
             1 │ (list "日本😀" nope)
-              │                ^^^^
+              │                ^^^^ nothing is named nope
             """), Render("(list \"日本😀\" nope)"));
 
     [Fact]
@@ -100,8 +102,10 @@ public class DiagnosticRendererTests
         evaluator.EvalAll("(define (f) nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
         Assert.Equal(Text("""
-            error: Unbound symbol: nope
+            error: Unbound symbol
               ┌─ line 1, column 13
+
+            Nothing is named nope.
             """), Render("(f)", evaluator));
     }
 

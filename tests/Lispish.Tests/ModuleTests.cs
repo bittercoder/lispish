@@ -243,8 +243,8 @@ public sealed class ModuleTests : IDisposable
         Repl.Run(new StringReader("secret\n(in-module acme.m)\nsecret\n(define extra 7)\n(in-module)\nextra\n"), output, evaluator);
         var text = output.ToString();
         Assert.Contains("42", text);
-        Assert.Contains("Unbound symbol: extra", text);
-        Assert.Contains("Unbound symbol: secret", text);
+        Assert.Contains("nothing is named extra", text);
+        Assert.Contains("nothing is named secret", text);
     }
 
     [Fact]

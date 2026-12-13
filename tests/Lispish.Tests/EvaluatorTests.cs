@@ -408,7 +408,7 @@ public class ReplTests
     {
         var output = Run("(/ 1 0)\nfoo\n(+ 1 1)\n");
         Assert.Contains("error: Division by zero", output);
-        Assert.Contains("error: Unbound symbol: foo", output);
+        Assert.Contains("nothing is named foo", output);
         Assert.Contains("1 │ (/ 1 0)", output);
         Assert.Contains("lispish> 2\n", output);
     }

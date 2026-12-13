@@ -139,7 +139,7 @@ internal static partial class DotNet
     public static void LoadFramework() => _ = Framework.Value;
 
     public static Type FindType(string name, SourcePosition at) =>
-        TryFindType(name, out var type) ? type : throw new EvalException($"Unknown .NET type: {name}", at);
+        TryFindType(name, out var type) ? type : throw UnknownType(name, at);
 
     private static readonly ConcurrentDictionary<(Type, string), BuiltinFunction> StaticMethods = new();
 

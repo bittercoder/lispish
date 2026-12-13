@@ -43,7 +43,7 @@ public class RunTests
         Assert.Equal(
             [
                 Value("1"),
-                Error("error: Unbound symbol: nope\n  ┌─ input:1:3\n  │\n1 │ 1 nope 2\n  │   ^^^^") with
+                Error("error: Unbound symbol\n  ┌─ input:1:3\n  │\n1 │ 1 nope 2\n  │   ^^^^ nothing is named nope") with
                 {
                     Message = "Unbound symbol: nope (line 1, column 3)"
                 }

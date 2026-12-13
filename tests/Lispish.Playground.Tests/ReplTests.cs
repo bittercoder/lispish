@@ -79,7 +79,7 @@ public class ReplTests
         _session.Reset();
 
         Assert.Equal(["Nothing more to show."], await Run("(more)"));
-        Assert.StartsWith("error: Unbound symbol: x", Assert.Single(await Run("x")));
+        Assert.StartsWith("error: Unbound symbol", Assert.Single(await Run("x")));
     }
 
     [Fact]

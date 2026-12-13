@@ -23,14 +23,23 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>What more there is to say than the message does, if anything.</summary>
     public Diagnostic? Details { get; init; }
 
+    /// <summary>
+    /// Makes <see cref="Details"/> for an error whose parts take some working out, given where the error is.
+    /// </summary>
+    internal Func<SourcePosition, Diagnostic>? Explain { get; init; }
+
+    private Diagnostic? _explained;
+
     /// <summary>The error in parts, for showing. It is made only when asked for.</summary>
     public Diagnostic Diagnostic
     {
         get
         {
-            var diagnostic = Details ?? new Diagnostic(Detail);
-            if (diagnostic.Primary is { At.IsKnown: true } || !Position.IsKnown) return diagnostic;
-            return diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            if (_explained is not null) return _explained;
+            var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
+            if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
+                diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            return _explained = diagnostic;
         }
     }
 
@@ -55,12 +64,16 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             InExpansion = true,
             Blame = Blame,
-            Details = Details is null ? null : Details with { Title = Details.Title + suffix }
+            Details = Details is null ? null : Details with { Title = Details.Title + suffix },
+            Explain = Explain is not { } explain ? null : at => explain(at) is var made
+                ? made with { Title = made.Title + suffix }
+                : made
         };
     }
 
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details, Blame = Blame };
+    internal EvalException At(SourcePosition at) => 
+        new(Detail, at, InnerException) { InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame };
 }
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
