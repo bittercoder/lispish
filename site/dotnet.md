@@ -44,7 +44,8 @@ pass around.
 
 ## Generic types
 
-Type arguments go in angle brackets, with no spaces. An indexer is called `.Item`.
+Type arguments go in angle brackets, with no spaces. An indexer is called `.Item`. C#'s names for types, such as
+`string`, `int` and `long`, can be written wherever a type is named.
 
 ```lisp
 (define ages (new System.Collections.Generic.Dictionary<System.String,System.Int32>))
