@@ -38,6 +38,21 @@ public sealed class PlaygroundSession
         }
     }
 
+    /// <summary>
+    /// The code laid out to a width, without a final new line, as an editor holds it; null if it does not parse.
+    /// </summary>
+    public static string? Format(string source, int width)
+    {
+        try
+        {
+            return Formatter.Format(source, width).TrimEnd();
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Runs an example on its own.</summary>
     public static Task RunOnceAsync(string source, Action<PlaygroundOutput> output) =>
         new PlaygroundSession(output).RunAsync(source);

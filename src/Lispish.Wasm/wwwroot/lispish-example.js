@@ -23,12 +23,13 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
     stopButton.hidden = true;
     const resetButton = create('button', { type: 'button', class: 'lispish-reset' }, 'Reset');
+    const formatButton = create('button', { type: 'button', class: 'lispish-format' }, 'Format');
     const status = create('span', { class: 'lispish-status', role: 'status' });
     const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' });
 
     container.replaceChildren(
         editor.element,
-        create('div', { class: 'lispish-toolbar' }, stopButton, resetButton, status),
+        create('div', { class: 'lispish-toolbar' }, stopButton, formatButton, resetButton, status),
         output);
     container.classList.add('lispish-mounted');
 
@@ -59,6 +60,8 @@ export function mountExample(container, runtime = sharedRuntime()) {
         runner.stop();
         input.focus(); // the button is about to be gone
     });
+    // The code means the same afterwards, so there is no need to run it again.
+    formatButton.addEventListener('click', () => editor.format());
     resetButton.addEventListener('click', () => {
         editor.set(original);
         runner.reset();

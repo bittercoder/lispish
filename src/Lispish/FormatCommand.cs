@@ -1,0 +1,84 @@
+using System.Globalization;
+using System.Text;
+
+namespace Lispish;
+
+/// <summary><c>lispish fmt</c>: formats files in place, or standard input to standard output.</summary>
+public static class FormatCommand
+{
+    private const string Usage = "Usage: lispish fmt [--width columns] [--check] [file or folder ...]";
+
+    /// <returns>0; 1 if <c>--check</c> found a file that is not formatted; 2 if something could not be done.</returns>
+    public static int Run(IReadOnlyList<string> args, TextReader input, TextWriter output, TextWriter errors)
+    {
+        int? width = null;
+        var check = false;
+        var paths = new List<string>();
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (args[i] == "--check") check = true;
+            else if (args[i] == "--width" && i + 1 < args.Count
+                     && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out var columns)
+                     && columns > 0)
+            {
+                width = columns;
+                i++;
+            }
+            else if (args[i].StartsWith('-'))
+            {
+                errors.WriteLine(Usage);
+                return 2;
+            }
+            else paths.Add(args[i]);
+        }
+
+        var (untidy, failed) = (false, false);
+        if (paths.Count == 0) Try("<input>", () =>
+        {
+            var source = input.ReadToEnd();
+            var formatted = Formatter.Format(source, width);
+            if (!check) output.Write(formatted);
+            else untidy |= formatted != source;
+        });
+
+        foreach (var path in paths) Try(path, () =>
+        {
+            if (!Directory.Exists(path)) FormatFile(path);
+            else
+                foreach (var file in Directory.EnumerateFiles(path, "*.lsp", SearchOption.AllDirectories)
+                             .Order(StringComparer.Ordinal))
+                    Try(file, () => FormatFile(file));
+        });
+
+        return failed ? 2 : untidy && check ? 1 : 0;
+
+        void FormatFile(string path)
+        {
+            var bytes = File.ReadAllBytes(path);
+            var mark = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble);
+            // Strict, so that a file that is not UTF-8 is left alone rather than damaged.
+            var source = new UTF8Encoding(false, throwOnInvalidBytes: true)
+                .GetString(bytes.AsSpan(mark ? Encoding.UTF8.Preamble.Length : 0));
+            var formatted = Formatter.Format(source, width);
+            if (formatted == source) return;
+
+            untidy = true;
+            if (!check) File.WriteAllText(path, formatted, new UTF8Encoding(mark));
+            output.WriteLine(path);
+        }
+
+        void Try(string name, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException
+                                          or DecoderFallbackException)
+            {
+                failed = true;
+                errors.WriteLine($"{name}: {e.Message.ReplaceLineEndings(" ")}");
+            }
+        }
+    }
+}

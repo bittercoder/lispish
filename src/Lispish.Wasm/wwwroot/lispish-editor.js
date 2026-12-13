@@ -62,6 +62,28 @@ export function createEditor(runtime, label) {
         asking = false;
     }
 
+    // Narrow enough for the code to be seen without scrolling sideways.
+    const width = 60;
+
+    function set(value) {
+        input.value = value;
+        sync();
+    }
+
+    // Says whether the code could be formatted. What is typed while the runtime is asked is left as it is.
+    async function format() {
+        const source = input.value;
+        if (!source.trim()) return true;
+        let formatted;
+        try {
+            formatted = await runtime.format(source, width);
+        } catch {
+            return false; // the runtime says for itself why it failed or was stopped
+        }
+        if (input.value === source && formatted !== null && formatted !== source) set(formatted);
+        return formatted !== null;
+    }
+
     input.addEventListener('input', sync);
     runtime.subscribe(next => state = next);
     paint();
@@ -70,10 +92,8 @@ export function createEditor(runtime, label) {
         element,
         input,
         sync,
-        set(value) {
-            input.value = value;
-            sync();
-        },
+        set,
+        format,
         show() {
             visible = true;
             highlight();

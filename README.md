@@ -13,6 +13,7 @@ Needs the .NET 10 SDK, Node 22 or later, and pnpm. There is nothing to install.
 | Command | Does |
 | --- | --- |
 | `pnpm repl` | terminal REPL |
+| `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files (see [docs/formatter.md](docs/formatter.md)) |
 | `pnpm site` | build the documentation site, serve it at <http://127.0.0.1:8080/lispish/> and open it in Chrome |
 | `pnpm repl:web` | the same, opening the web REPL page |
 | `pnpm site:build` | build the site, runtime included, into `artifacts/site` |

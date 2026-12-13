@@ -145,6 +145,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
         isIncomplete: source => call('IsIncomplete', source),
+        format: (source, width) => call('Format', source, width),
         highlight: async source => JSON.parse(await call('Highlight', source)),
     };
 }

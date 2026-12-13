@@ -21,6 +21,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     const button = (label, title) => create('button', { type: 'button', title }, label);
     const evaluateButton = button('Evaluate', 'Ctrl+Enter or Cmd+Enter');
     const newLineButton = button('New line', 'Shift+Enter');
+    const formatButton = button('Format', 'Lays the input out');
     const stopButton = button('Stop', 'Ends what is running. What has been defined is lost.');
     const resetButton = button('Reset', 'Start again, with nothing defined');
     const status = create('span', { class: 'lispish-status', role: 'status' });
@@ -30,7 +31,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     container.replaceChildren(
         log,
         create('div', { class: 'lispish-entry' }, promptText, editor.element),
-        create('div', { class: 'lispish-toolbar' }, evaluateButton, newLineButton, stopButton, resetButton, status));
+        create('div', { class: 'lispish-toolbar' }, evaluateButton, newLineButton, formatButton, stopButton, resetButton, status));
 
     const history = createHistory();
     let state;
@@ -221,6 +222,10 @@ export function mountRepl(container, runtime = createRuntime()) {
     });
     evaluateButton.addEventListener('click', () => { evaluate(); input.focus(); });
     newLineButton.addEventListener('click', newLine);
+    formatButton.addEventListener('click', async () => {
+        input.focus();
+        if (!await editor.format()) note('Not formatted: the input is not complete, valid code.');
+    });
     stopButton.addEventListener('click', () => { stop(); input.focus(); });
     resetButton.addEventListener('click', reset);
 
