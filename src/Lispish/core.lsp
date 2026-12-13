@@ -207,7 +207,7 @@
         left (System.Convert:ToInt32 (System.Math:Floor (double (/ (+ width length) 2)))))
     (pad-right width (apply pad-left left text fill) (if (empty? fill) #\space (first fill)))))
 
-; ---- format, with Clojure's % directives
+; ---- cj-format, with Clojure's % directives
 
 (define (format-fail & parts) (throw (new System.FormatException (apply str parts))))
 
@@ -231,10 +231,10 @@
 (defmethod net-format (spec (x ratio)) (net-format spec (double x)))
 
 (define (needs-integer name x)
-  (if (integral? x) x (format-fail "format: " name " needs an integer, got " (pr-str x))))
+  (if (integral? x) x (format-fail "cj-format: " name " needs an integer, got " (pr-str x))))
 
 (define (needs-number name x)
-  (if (numeric? x) x (format-fail "format: " name " needs a number, got " (pr-str x))))
+  (if (numeric? x) x (format-fail "cj-format: " name " needs a number, got " (pr-str x))))
 
 ; What a directive makes of its argument, before it is padded.
 (define (format-value conversion commas precision x)
@@ -246,10 +246,10 @@
     "d" (net-format (if commas "N0" "D") (needs-integer "%d" x))
     ("x" "X") (net-format conversion (needs-integer (str "%" conversion) x))
     "o" (System.Convert:ToString (needs-integer "%o" x) 8)
-    "b" (System.Convert:ToString (needs-integer "%b" x) 2)
+    "b" (if x "true" "false")
     "f" (net-format (str (if commas "N" "F") (or precision 6)) (needs-number "%f" x))
     "e" (net-format (str "0." (.PadLeft "" (or precision 6) #\0) "e+00") (needs-number "%e" x))
-    (format-fail "format: unknown directive %" conversion)))
+    (format-fail "cj-format: unknown directive %" conversion)))
 
 ; A number padded with zeros keeps its sign in front of them.
 (define (zero-pad width text)
@@ -261,10 +261,10 @@
 (define (format-directive directive args control)
   (let (match (System.Text.RegularExpressions.Regex:Match directive "^%([-+0,]*)(\\d*)(?:\\.(\\d+))?([A-Za-z%])$")
         group (lambda (n) (.Value (first (drop n (.Groups match))))))
-    (cond (not (.Success match)) (format-fail "format: incomplete directive in " (pr-str control))
+    (cond (not (.Success match)) (format-fail "cj-format: incomplete directive in " (pr-str control))
           (equals (group 4) "%") (list "%" args)
           (equals (group 4) "n") (list "\n" args)
-          (empty? args) (format-fail "format: not enough arguments for " (pr-str control))
+          (empty? args) (format-fail "cj-format: not enough arguments for " (pr-str control))
           :else
           (let (flag? (lambda (flag) (.Contains (group 1) flag))
                 width (if (equals (group 2) "") 0 (System.Int32:Parse (group 2)))
@@ -279,7 +279,7 @@
 ; Splitting on the directives leaves them at the odd places, between the text to keep.
 (define (format-pieces pieces args out control)
   (let (text (first pieces))
-    (when (.Contains text "%") (format-fail "format: incomplete directive in " (pr-str control)))
+    (when (.Contains text "%") (format-fail "cj-format: incomplete directive in " (pr-str control)))
     (.Append out text)
     (if (empty? (rest pieces))
         (.ToString out)
@@ -287,14 +287,24 @@
           (.Append out (first done))
           (format-pieces (rest (rest pieces)) (second done) out control)))))
 
-; (format "%s is %d" name age)
-(define (format control & args)
+; (cj-format "%s is %d" name age)
+(define (cj-format control & args)
   (format-pieces (drop 0 (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])"))
                  args
                  (new System.Text.StringBuilder)
                  control))
 
-(define (printf control & args) (System.Console:Write (apply format control args)))
+(define (printf control & args) (System.Console:Write (apply cj-format control args)))
+
+; ---- format, which is .NET's String.Format
+
+; (format "{0} owes {1:N2}" name total). The culture is the invariant one, as for the other ways of formatting.
+(define (format control & args)
+  ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
+  (apply System.String:Format
+         System.Globalization.CultureInfo:InvariantCulture
+         control
+         (map (lambda (x) (if (equals x nil) "" x)) args)))
 
 ; ---- cl-format, with Common Lisp's ~ directives
 

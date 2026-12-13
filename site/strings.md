@@ -1,7 +1,7 @@
 # Strings and formatting
 
-Strings are .NET strings, so every method of `System.String` works on them. On top of those there are four ways to
-build one, from the simplest to the most precise.
+Strings are .NET strings, so every method of `System.String` works on them. On top of those there are several ways to
+build one.
 
 ## str and join
 
@@ -72,13 +72,26 @@ Columns come from nesting them:
 
 ## format
 
-`format` takes the `%` directives that Clojure's does: `%s`, `%d`, `%f`, `%e`, `%x`, `%X`, `%o`, `%b`, `%c`, `%n` and
-`%%`. Flags `-`, `0`, `+` and `,` work, as do a width and a precision. `printf` writes the result.
+`format` is .NET's `String.Format`, with the invariant culture: `{0}` is the first argument, `{1,8:N2}` the second,
+padded to 8 characters with two places.
 
 ```lisp
-(format "%-6s|%6.2f|" "tea" 2.5)
+(format "{0} owes {1:N2}" "Ann" 1234.5)
+;=> "Ann owes 1,234.50"
+(format "{0,-6}|{1,6:N2}|" "tea" 2.5)
 ;=> "tea   |  2.50|"
-(format "%,d items, id %05d" 12000 42)
+```
+
+## cj-format
+
+`cj-format` works like Clojure's `format`, with the `%` directives of Java: `%s`, `%d`, `%f`, `%e`, `%x`, `%X`, `%o`,
+`%b` (true or false), `%c`, `%n` and `%%`. Flags `-`, `0`, `+` and `,` work, as do a width and a precision. `printf`
+writes the result.
+
+```lisp
+(cj-format "%-6s|%6.2f|" "tea" 2.5)
+;=> "tea   |  2.50|"
+(cj-format "%,d items, id %05d" 12000 42)
 ;=> "12,000 items, id 00042"
 ```
 
