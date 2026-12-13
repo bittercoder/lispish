@@ -180,6 +180,10 @@ public sealed partial class Evaluator
                         case "throw" when list.Count == 2:
                         case "cast" or "as" when list.Count == 3:
                             return Eval(await ResolveAsync(list, list.Count - 1, env), env);
+                        case "dict":
+                            return Eval(await ResolveDictAsync(list, env), env);
+                        case "hash-set":
+                            return Eval(await ResolveHashSetAsync(list, env), env);
                         case "new" when list.Count >= 2:
                         case "base" when list.Count >= 3:
                             return Eval(await ResolveArgumentsAsync(list, 2, env), env);

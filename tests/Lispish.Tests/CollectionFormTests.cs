@@ -1,0 +1,75 @@
+using static Lispish.Tests.Interop;
+
+namespace Lispish.Tests;
+
+public class DictTests
+{
+    private const string StringLong = "#<System.Collections.Generic.Dictionary<System.String,System.Int64>>";
+    private const string StringInt = "#<System.Collections.Generic.Dictionary<System.String,System.Int32>>";
+
+    [Theory]
+    [InlineData("(dict (string long) (\"Ada\" 36))", StringLong)]
+    [InlineData("(dict (string int) (\"Ada\" 36))", StringInt)]
+    [InlineData("(dict (string long))", StringLong)]
+    [InlineData("(dict (\"Ada\" 36) (\"Alan\" 41))", StringLong)]
+    [InlineData("(dict)", "#<System.Collections.Generic.Dictionary<System.Object,System.Object>>")]
+    [InlineData("(dict (\"a\" 1) (\"b\" \"two\"))", "#<System.Collections.Generic.Dictionary<System.String,System.Object>>")]
+    [InlineData("(dict (\"a\" nil) (\"b\" \"two\"))", "#<System.Collections.Generic.Dictionary<System.String,System.String>>")]
+    [InlineData("(dict (\"a\" nil) (\"b\" 2))", "#<System.Collections.Generic.Dictionary<System.String,System.Object>>")]
+    [InlineData("(define k \"a\") (define v 1) (dict (k v))", StringLong)]
+    [InlineData("(.Item (dict (string int) (\"Ada\" (+ 30 6))) \"Ada\")", "36")]
+    [InlineData("(.Item (dict (:a 1)) :a)", "1")]
+    [InlineData("(.Count (dict (string long) (\"a\" 1) (\"b\" 2)))", "2")]
+    public void Makes(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("dict entries are (key value), got 1", "(dict (string long) 1)")]
+    [InlineData("dict entries are (key value), got (\"a\")", "(dict (\"a\"))")]
+    [InlineData("dict: \"x\" is not a System.Int64", "(dict (string long) (\"a\" \"x\"))")]
+    [InlineData("dict: the key \"a\" is given twice", "(dict (\"a\" 1) (\"a\" 2))")]
+    [InlineData("dict: a key cannot be nil", "(dict (nil 1))")]
+    public void Rejects(string message, string source) => Fails(message, source);
+}
+
+public class HashSetTests
+{
+    [Theory]
+    [InlineData("(hash-set string \"a\")", "#<System.Collections.Generic.HashSet<System.String>>")]
+    [InlineData("(hash-set int)", "#<System.Collections.Generic.HashSet<System.Int32>>")]
+    [InlineData("(hash-set \"a\" \"b\")", "#<System.Collections.Generic.HashSet<System.String>>")]
+    [InlineData("(hash-set 1 \"b\")", "#<System.Collections.Generic.HashSet<System.Object>>")]
+    [InlineData("(hash-set)", "#<System.Collections.Generic.HashSet<System.Object>>")]
+    [InlineData("(.Count (hash-set \"a\" \"b\" \"a\"))", "2")]
+    [InlineData("(define x 1) (.Count (hash-set x 2))", "2")]
+    public void Makes(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void RejectsAnItemOfTheWrongType() => Fails("hash-set: 1 is not a System.String", "(hash-set string 1)");
+}
+
+public class CollectionAccessTests
+{
+    private const string Ages = "(define ages (dict (\"Ada\" 36))) ";
+
+    [Theory]
+    [InlineData("(get ages \"Ada\")", "36")]
+    [InlineData("(get ages \"Grace\")", "nil")]
+    [InlineData("(get ages \"Grace\" 0)", "0")]
+    [InlineData("(get nil \"Grace\" 0)", "0")]
+    [InlineData("(has? ages \"Ada\")", "true")]
+    [InlineData("(has? ages \"Grace\")", "false")]
+    [InlineData("(has? (hash-set 1 2) 2)", "true")]
+    [InlineData("(has? nil 2)", "false")]
+    [InlineData("(put! ages \"Grace\" 45) (get ages \"Grace\")", "45")]
+    [InlineData("(put! ages \"Ada\" 37) (get ages \"Ada\")", "37")]
+    public void Works(string source, string expected) => Assert.Equal(expected, Eval(Ages + source));
+}
+
+public class AsyncCollectionFormTests
+{
+    [Theory]
+    [InlineData("(dict (string long) (\"a\" (await (System.Threading.Tasks.Task:FromResult<long> 1))))", "a")]
+    [InlineData("(hash-set (await (System.Threading.Tasks.Task:FromResult<string> \"a\")))", "a")]
+    public void CanAwait(string form, string key) => Assert.Equal(
+        "true", Eval($"(define-async (f) (has? {form} \"{key}\")) (await (f))"));
+}
