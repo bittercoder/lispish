@@ -73,6 +73,11 @@ public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
     [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
+
+    // How many evaluations nested since a function was last entered are of a macro's expansion. Recursion starts this
+    // again at every call, so when it is large it is the expanding that does not end.
+    [ThreadStatic] private static int _nestedExpansions;
+    private const int RunawayExpansions = 100;
     private ProtocolValue _sequenceProtocol = null!;
 
     /// <summary>
@@ -145,6 +150,7 @@ public sealed partial class Evaluator
         var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
 
         var expansions = 0; // since a function was last called
+        int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
 
         // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
         (string Name, SourcePosition At)? expanded = null;
@@ -256,12 +262,20 @@ public sealed partial class Evaluator
                 var callee = Eval(head, env);
                 if (callee is MacroValue macro)
                 {
+                    if (expansions == 0)
+                    {
+                        expandingOutside ??= _nestedExpansions;
+                        _nestedExpansions++;
+                    }
+
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
                     {
-                        // Out of stack inside calls, it is more likely that they are what has used it.
-                        if (expansions <= MaxExpansions && _depth > 0) throw StackFull(list.Position);
+                        // Out of stack inside calls, it is more likely that they are what has used it, unless expansions
+                        // have nested a long way since the last one.
+                        if (expansions <= MaxExpansions && _depth > 0 && _nestedExpansions <= RunawayExpansions)
+                            throw StackFull(list.Position);
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
                     }
 
@@ -320,6 +334,9 @@ public sealed partial class Evaluator
                     inFunction = true;
                 }
 
+                expandingOutside ??= _nestedExpansions;
+                _nestedExpansions = 0;
+
                 // Only now, as a call that fails to be made is part of the expansion it is written in.
                 expanded = null;
 
@@ -341,6 +358,7 @@ public sealed partial class Evaluator
         finally
         {
             if (inFunction) _depth--;
+            if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }
 

@@ -32,4 +32,10 @@ public class StackDepthTests
     public void MacroThatExpandsWithoutEnd_IsStillSaidNotToEnd() =>
         Assert.StartsWith("Macro expansion of forever does not end",
             ErrorOnSmallStack("(defmacro forever () `(+ 1 (forever))) (forever)"));
+
+    [Theory]
+    [InlineData("(defmacro forever () `(+ 1 (forever))) (define (f) (forever)) (f)")]
+    [InlineData("(defmacro forever () `(+ 1 (forever))) (define (f) (forever)) (define (g) (+ 1 (f))) (g)")]
+    public void MacroThatExpandsWithoutEndInAFunction_IsStillSaidNotToEnd(string source) =>
+        Assert.StartsWith("Macro expansion of forever does not end", ErrorOnSmallStack(source));
 }
