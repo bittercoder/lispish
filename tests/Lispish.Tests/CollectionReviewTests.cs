@@ -24,6 +24,8 @@ public class CollectionReviewTests
     [InlineData("(has? (hash-set \"a\" nil) nil)", "true")]
     [InlineData("(has? (dict (int int) (1 2)) 1)", "true")]
     [InlineData("(define d (new System.Collections.Specialized.OrderedDictionary)) (put! d \"a\" 1) (list (has? d \"a\") (get d \"a\") (get d \"b\" 2))", "(true 1 2)")]
+    // ExpandoObject is a dictionary only through its interface.
+    [InlineData("(define bag (new System.Dynamic.ExpandoObject)) (put! (as System.Collections.Generic.IDictionary<string,object> bag) \"a\" 1) (list (has? bag \"a\") (has? bag \"b\") (has? bag nil) (get bag \"a\") (get bag \"b\" 2))", "(true false false 1 2)")]
     // A program's own definition comes first.
     [InlineData("(define (dict x) x) (dict 1)", "1")]
     [InlineData("(let (hash-set (lambda (x y) y)) (hash-set 1 2))", "2")]

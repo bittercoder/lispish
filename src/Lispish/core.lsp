@@ -121,22 +121,31 @@
 
 ; These work on the .NET collections that dict and hash-set make, and on others like them. nil counts as empty.
 
+; Some dictionaries, such as ExpandoObject, have their members only through the interface, so they are read through it.
+; The cast has to be written where the member is used, as it does not last through a function's result.
+
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
 (define (has? coll x)
   (cond (equals coll nil) false
+        (as System.Collections.Generic.IDictionary<string,object> coll)
+        (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
         (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
         ; A set, or a dictionary such as OrderedDictionary.
         :else (.Contains coll x)))
 
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
-  (cond (has? dictionary key) (.Item dictionary key)
+  (cond (has? dictionary key) (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
+                                  (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
+                                  (.Item dictionary key))
         (empty? default) nil
         :else (first default)))
 
 ; Adds the key or replaces its value, and gives back the value.
 (define (put! dictionary key value)
-  (set! (.Item dictionary key) value)
+  (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
+      (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
+      (set! (.Item dictionary key) value))
   value)
 
 ; ---- binding
