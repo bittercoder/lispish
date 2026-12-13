@@ -37,3 +37,10 @@ export function shiftSpans(spans, before, after) {
         })
         .filter(span => span.length > 0);
 }
+
+// The characters that draw the frame of an error. A font's do not reach from one line to the next, so each is named for
+// the style sheet to draw it instead.
+const frame = { '│': 'v', '─': 'h', '┌': 'tl', '╭': 'arc', '╰': 'bl' };
+
+/** The text in order, as pairs of a part and the name of the line it draws, or null where it is text. */
+export const rules = text => text.split(/([│─┌╭╰])/).filter(part => part).map(part => [part, frame[part] ?? null]);

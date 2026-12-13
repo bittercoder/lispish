@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRuntime, Stopped } from '../../src/Lispish.Wasm/wwwroot/lispish-client.js';
 import { limitOutput } from '../../src/Lispish.Wasm/wwwroot/output-limit.js';
+import { rules } from '../../src/Lispish.Wasm/wwwroot/highlight.js';
 
 class FakeWorker {
     static all = [];
@@ -209,4 +210,10 @@ test('the colouring of an error goes with its text', () => {
     const output = limitOutput((...sent) => shown.push(sent));
     output('error', 'error: no', '[{"start":0,"length":5,"class":"label"}]');
     assert.deepEqual(shown, [['error', 'error: no', '[{"start":0,"length":5,"class":"label"}]']]);
+});
+
+test('the characters that draw a frame are told apart, to be drawn the height of the line', () => {
+    assert.deepEqual(rules('1 │ (a)'), [['1 ', null], ['│', 'v'], [' (a)', null]]);
+    assert.deepEqual(rules('┌─╭╰').map(([, name]) => name), ['tl', 'h', 'arc', 'bl']);
+    assert.deepEqual(rules(''), []);
 });
