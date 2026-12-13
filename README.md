@@ -1,6 +1,10 @@
-# Lispish
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+  <img src="brand/logo.svg" alt="Lispish" width="280">
+</picture>
 
-A Lisp for .NET with Clojure-style forms. See [docs/](docs/) for the language and `site/` for the documentation site.
+A Lisp for .NET with Clojure-style forms. See [docs/](docs/) for the language and `site/` for the documentation site,
+whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
 ## Common tasks
 
@@ -22,3 +26,37 @@ Needs the .NET 10 SDK, Node 22 or later, and pnpm. There is nothing to install.
 
 To change ports: `PORT=9000 pnpm site` (or `pnpm site:serve --port 9000`), and
 `LISPISH_URLS=http://localhost:5050 pnpm web`. macOS's AirPlay Receiver often holds port 5000.
+
+## The documentation site
+
+`pnpm site:build` writes a static site to `artifacts/site`: a page for each page of `site/`, a contents page, one with
+everything on it, and the runtime that the examples run on. All its addresses are relative, so it can be served from
+any folder. `pnpm site` builds it and serves it under `/lispish/`; it has to be served, as browsers will not load
+modules or WebAssembly from files.
+
+The builder is `src/Lispish.Site`, the runtime `src/Lispish.Wasm`, and the logo and colours are in `brand/`.
+
+### Writing pages
+
+A page is a Markdown file in `site/`, and must have a `# Title` heading. List each in `site/nav.txt`, in the order of
+the navigation; a line in square brackets there starts a chapter. Link to other pages by their `.md` file, with a
+relative address. A link to a page that is missing fails the build.
+
+A fence marked `lisp` becomes an example that can be run and edited, on its own: it sees nothing that another defined.
+Mark it `lisp no-run` if it is only to be read, as for what a browser cannot do. Where there is room, an example is
+set beside the text between it and the heading or example before it, so put what introduces it there.
+
+Comments in an example say what it does, and `pnpm test` checks them:
+
+```lisp
+(+ 1 2)
+;=> 3
+(System.Console:WriteLine "hi")
+;out> hi
+(no-such-function)
+;error> Unbound symbol
+```
+
+`;=>` is the value of the expression before it, `;out>` a line that was printed, and `;error>` part of the message of
+the error it fails with, after which nothing more may follow. The checks run on your machine rather than in a browser,
+so mark an example `no-run` if it depends on the browser.
