@@ -2,9 +2,9 @@ namespace Lispish;
 
 /// <summary>Where a list is, which decides what its head means.</summary>
 /// <remarks>
-/// <see cref="Binding"/> is a list of names, whose values are code; everything inside <see cref="Quoted"/> is data.
+/// <see cref="Binding"/> is a list of names, <see cref="Pairs"/> of names each with a value, which is code; everything inside <see cref="Quoted"/> is data.
 /// </remarks>
-internal enum Context { Code, Binding, Quoted, Member, Endpoint }
+internal enum Context { Code, Binding, Pairs, Quoted, Member, Endpoint }
 
 /// <summary>How one list is laid out.</summary>
 /// <param name="Head">The symbol or keyword it starts with, if it starts with one.</param>
@@ -13,16 +13,36 @@ internal enum Context { Code, Binding, Quoted, Member, Endpoint }
 /// </param>
 internal readonly record struct FormStyle(string? Head, int? Body, Context Context)
 {
-    public bool IsData => Context is Context.Binding or Context.Quoted || Head is null;
+    public bool IsData => Context is Context.Binding or Context.Pairs or Context.Quoted || Head is null;
+
+    /// <summary>Whether a line that is too long may be broken before the item at an index.</summary>
+    public bool CanBreakBefore(int index)
+    {
+        if (index == 0) return false;
+        if (Context == Context.Pairs) return index % 2 == 0;
+        if (IsData) return true;
+        if (Body is { } body) return index > body;
+        return Head switch
+        {
+            "cond" => index > 1 && index % 2 == 1,
+            _ => index > 1
+        };
+    }
+
+    /// <summary>
+    /// Whether a call's first argument may be put on the line after its head, when there is no room to line up there.
+    /// </summary>
+    public bool CanMoveFirstArgument => !IsData && Body is null && Head is not ("if" or "cond" or "and" or "or");
 
     /// <summary>The context of the item at an index.</summary>
     public Context ContextOf(int index)
     {
         if (Context == Context.Quoted) return Context.Quoted;
-        if (Context == Context.Binding) return Context.Code;
+        if (Context is Context.Binding or Context.Pairs) return Context.Code;
         return Head switch
         {
-            "define" or "define-async" or "defmacro" or "let" or "if-let" or "when-let" or "doseq" or "dotimes"
+            "let" or "if-let" or "when-let" when index == 1 => Context.Pairs,
+            "define" or "define-async" or "defmacro" or "doseq" or "dotimes"
                 or "lambda" or "async-lambda" or "=>" when index == 1 => Context.Binding,
             "defclass" or "definterface" or "reify" when index > 0 => Context.Member,
             ":implements" or ":extends" or "property" or "event" when index > 1 => Context.Member,
@@ -82,7 +102,7 @@ internal sealed class FormStyles
         var first = list.Children.FirstOrDefault(
             n => n.Type is not (SyntaxNode.Kind.LineComment or SyntaxNode.Kind.BlockComment));
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
-        if (head is null || context is Context.Binding or Context.Quoted) return new FormStyle(head, null, context);
+        if (head is null || context is Context.Binding or Context.Pairs or Context.Quoted) return new FormStyle(head, null, context);
 
         int? body = context switch
         {
