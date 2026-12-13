@@ -163,3 +163,32 @@
                        (let (,x (first items#)) ,@body)
                        (loop# (rest items#)))))
          (loop# (cached-seq ,coll)))))
+
+; ---- strings
+
+; How str shows a value. Add a method to say how one of your own types is shown:
+; (defmethod to-str ((p point)) ...)
+(defgeneric to-str (x))
+(defmethod to-str (x) (System.String:Concat "" x))
+(defmethod to-str ((x nil)) "")
+(defmethod to-str ((x boolean)) (if x "true" "false"))
+(defmethod to-str ((x list)) (pr-str x))
+(defmethod to-str ((x lazy-seq)) (pr-str x))
+; numbers are written the same way wherever the program runs
+(defmethod to-str ((x float)) (.ToString x System.Globalization.CultureInfo:InvariantCulture))
+(defmethod to-str ((x double)) (.ToString x System.Globalization.CultureInfo:InvariantCulture))
+(defmethod to-str ((x decimal)) (.ToString x System.Globalization.CultureInfo:InvariantCulture))
+
+; The values as text, one after another. nil adds nothing.
+(define (str & xs) (System.String:Join "" (map to-str xs)))
+
+; (join coll) or (join separator coll).
+(define (join x & more)
+  (if (empty? more)
+      (System.String:Join "" (map to-str x))
+      (System.String:Join (to-str x) (map to-str (first more)))))
+
+; print and println write their arguments with a space between each, and nil as nil.
+(define (spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
+(define (print & xs) (System.Console:Write (spaced xs)))
+(define (println & xs) (System.Console:WriteLine (spaced xs)))
