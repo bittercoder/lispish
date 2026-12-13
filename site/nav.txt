@@ -7,4 +7,5 @@ sequences.md
 macros.md
 records.md
 errors.md
+dotnet.md
 repl.md
