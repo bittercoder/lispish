@@ -25,6 +25,7 @@ The examples on these pages run in your browser. Press **Run**, change the code,
 - [Records, generics and protocols](records.md): your own data types, and functions that choose by type.
 - [Errors and resources](errors.md): exceptions, your own exception types, and disposing of things.
 - [.NET interop](dotnet.md): calling .NET, and what the browser cannot do.
+- [Classes and interfaces](classes.md): your own .NET types, with `defclass`, `definterface` and `reify`.
 - [REPL](repl.md): a prompt in the browser for trying things.
 
 ## If you know Clojure

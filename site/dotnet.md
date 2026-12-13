@@ -187,7 +187,7 @@ or `Type:Event` for a static one. To remove a handler, give the same function th
 (reflect System.Math :match "Sqrt")
 ```
 
-Only public types and members can be used. To define your own .NET types, see `defclass`, and for your own exception
+Only public types and members can be used. To define your own .NET types, see [Classes and interfaces](classes.md), and for your own exception
 types, [Errors and resources](errors.md#your-own-exceptions).
 
 ## Async

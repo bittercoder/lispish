@@ -8,4 +8,5 @@ macros.md
 records.md
 errors.md
 dotnet.md
+classes.md
 repl.md

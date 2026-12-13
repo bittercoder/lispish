@@ -51,7 +51,7 @@ Two records of the same type with equal fields are equal. Using a reader on the 
 ;error> point-x: expected a point
 ```
 
-For a type with mutable state, methods or .NET interfaces, use `defclass`.
+For a type with mutable state, methods or .NET interfaces, use [`defclass`](classes.md).
 
 ## Generic functions
 
@@ -169,4 +169,4 @@ be used wherever a [sequence](sequences.md) can.
 ;=> (4 3 2 1)
 ```
 
-A protocol is for Lispish code. For an interface that C# code can use, see `definterface`.
+A protocol is for Lispish code. For an interface that C# code can use, see [`definterface`](classes.md#interfaces).
