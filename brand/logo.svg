@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 120" role="img" aria-label="Lispish">
+<g fill="none" stroke-linecap="round" stroke-width="11">
+<path stroke="#5B4BDB" d="M38 14C14 36 14 84 38 106"/>
+<path stroke="#5B4BDB" d="M82 14c24 22 24 70 0 92"/>
+<path stroke="#F2705B" d="M41 66c5-12 13-12 19-6s14 6 19-6"/>
+</g><g transform="translate(130 0)"><g fill="none" stroke="#1C2340" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16v64 M27 40v40 M66 45c-6-7-23-7-22 5s23 7 23 19-18 15-25 6 M84 40v64 M84 60a19 20 0 1 0 38 0a19 20 0 1 0-38 0 M141 40v40 M180 45c-6-7-23-7-22 5s23 7 23 19-18 15-25 6 M198 16v64 M198 57c3-23 31-23 31 0v23"/></g><circle cx="27" cy="22" r="6" fill="#F2705B"/><circle cx="141" cy="22" r="6" fill="#F2705B"/></g>
+</svg>

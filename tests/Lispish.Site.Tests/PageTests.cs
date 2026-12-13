@@ -54,6 +54,17 @@ public class PageTests
     public void ALinkFromTheRoot_IsRefused_AsTheSiteIsInAFolder() =>
         Assert.Throws<SiteException>(() => Parse("# T\n\n[x](/a.md)\n"));
 
+    // So that the two can be put side by side where there is room.
+    [Fact]
+    public void AnExample_IsPairedWithTheProseSinceTheLastHeadingOrExample()
+    {
+        var body = Parse("# T\n\nintro\n\n## S\n\nbefore\n\n```lisp\n1\n```\n\nafter\n").Body;
+
+        Assert.Matches("(?s)</h2>\\s*<div class=\"pair\">\\s*<div class=\"prose\">\\s*<p>before</p>\\s*</div>\\s*" +
+            "<div class=\"lispish-example\">.*</div>\\s*</div>\\s*<p>after</p>", body);
+        Assert.DoesNotContain("<div class=\"prose\">\n<p>intro", body);
+    }
+
     [Fact]
     public void Headings_HaveAnchors() => Assert.Contains("id=\"two-words\"", Parse("# T\n\n## Two words\n").Body);
 }

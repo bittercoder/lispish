@@ -1,32 +1,16 @@
-/* Runnable examples. The colours are custom properties, for a site to change. */
+/* Runnable examples. The colours are those of the site's palette. */
 :root {
-    --lispish-background: #f6f8fa;
-    --lispish-border: #d0d7de;
-    --lispish-text: #1f2328;
-    --lispish-muted: #59636e;
-    --lispish-head: #6639ba;
-    --lispish-string: #0a6b2e;
-    --lispish-comment: #6e7781;
-    --lispish-error: #b3161f;
-    --lispish-bracket1: #0550ae;
-    --lispish-bracket2: #953800;
-    --lispish-bracket3: #8a1c7c;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --lispish-background: #161b22;
-        --lispish-border: #30363d;
-        --lispish-text: #e6edf3;
-        --lispish-muted: #9198a1;
-        --lispish-head: #d2a8ff;
-        --lispish-string: #7ee787;
-        --lispish-comment: #8b949e;
-        --lispish-error: #ff7b72;
-        --lispish-bracket1: #79c0ff;
-        --lispish-bracket2: #ffa657;
-        --lispish-bracket3: #f778ba;
-    }
+    --lispish-background: var(--surface);
+    --lispish-border: var(--line);
+    --lispish-text: var(--ink);
+    --lispish-muted: var(--muted);
+    --lispish-head: var(--coral);
+    --lispish-string: var(--teal);
+    --lispish-comment: var(--muted);
+    --lispish-error: var(--coral);
+    --lispish-bracket1: var(--iris);
+    --lispish-bracket2: var(--amber);
+    --lispish-bracket3: var(--teal);
 }
 
 .lispish-example {
