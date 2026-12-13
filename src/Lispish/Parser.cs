@@ -94,6 +94,29 @@ public static class Parser
         }
     }
 
+    /// <summary>
+    /// Where the expression starting at an index ends, or null if there is none to read there. The parser records only
+    /// where each starts.
+    /// </summary>
+    internal static int? EndOfExpression(string text, int start)
+    {
+        if (start >= text.Length || char.IsWhiteSpace(text[start])) return null;
+        var stack = RentStack();
+        try
+        {
+            var reader = new Reader(text, stack);
+            return reader.EndOfExpression(start);
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+        finally
+        {
+            ReturnStack(stack);
+        }
+    }
+
     // A per-thread scratch stack of in-progress list children, so building a list needs no temporary collection.
     [ThreadStatic] private static List<SExprBase>? t_stack;
 
@@ -261,6 +284,14 @@ public static class Parser
             // The synthesized head takes the prefix's position.
             var symbol = new Symbol(InternName(head)) { Position = position };
             return List.Cons(symbol, List.Cons(inner, List.Empty), position);
+        }
+
+        // The reader is used only for where it gets to, so lines and columns are not right.
+        public int EndOfExpression(int start)
+        {
+            _pos = start;
+            ReadExpr();
+            return _pos;
         }
 
         public SExprBase ReadExpr()
