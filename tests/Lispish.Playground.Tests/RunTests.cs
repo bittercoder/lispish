@@ -18,6 +18,13 @@ public class RunTests
         string.Concat(output.Where(o => o.Kind == OutputKind.Printed).Select(o => o.Text));
 
     [Fact]
+    public void Format_LaysCodeOutToTheWidth() =>
+        Assert.Equal("(when a\n  b)", PlaygroundSession.Format("(when a b)", 6));
+
+    [Fact]
+    public void Format_GivesNothingForCodeThatDoesNotParse() => Assert.Null(PlaygroundSession.Format("(a", 60));
+
+    [Fact]
     public async Task EveryExpression_GivesItsValueAsTheReplPrintsIt() =>
         Assert.Equal([Value("3"), Value("\"a\""), Value("(1 2)")], await Run("(+ 1 2) \"a\" (list 1 2)"));
 

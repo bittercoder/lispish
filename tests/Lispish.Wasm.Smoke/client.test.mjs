@@ -194,3 +194,12 @@ test('a worker error while loading is a failure to load', () => {
     worker().onerror({});
     assert.equal(states.at(-1), 'failed');
 });
+
+test('format asks the runtime to lay code out to a width', async () => {
+    const lispish = runtime();
+    const formatted = lispish.format('(a )', 60);
+    const { id, method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['Format', ['(a )', 60]]);
+    worker().say({ type: 'done', id, result: '(a)' });
+    assert.equal(await formatted, '(a)');
+});

@@ -79,6 +79,10 @@ const tests = {
         assert.equal(kind, 'error');
         assert.match(text, /startIndex cannot be larger than length of string/);
     },
+    async 'code is formatted'() {
+        assert.equal(lispish.Format('(when a b)', 6), '(when a\n  b)');
+        assert.equal(lispish.Format('(when', 60), null);
+    },
     async 'source is highlighted'() {
         assert.deepEqual(JSON.parse(lispish.Highlight('(f "a") ; c'))[0], { start: 0, length: 1, class: 'bracket1' });
     },
