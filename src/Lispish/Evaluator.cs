@@ -39,12 +39,28 @@ public class EvalException(string message, SourcePosition position, Exception? c
             var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
             if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
                 diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
-            if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(Position) };
+            if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(CallAt.IsKnown ? CallAt : Position) };
             return _explained = diagnostic;
         }
     }
 
     private CallTrace? _trace;
+
+    /// <summary>For an error shown at an argument, the call that was written in, which the trace need not list.</summary>
+    internal SourcePosition CallAt { get; init; }
+
+    /// <summary>
+    /// For an error that blames a parameter of a function called from core.lsp, where there is nothing to show: the
+    /// function's scope. It is given a position only once it is out of that.
+    /// </summary>
+    internal Environment? Within { get; init; }
+
+    internal bool IsWithin(Environment env)
+    {
+        for (var scope = env; Within is not null && scope is not null; scope = scope.Parent)
+            if (scope == Within) return true;
+        return false;
+    }
 
     // Called from an exception filter as the error leaves a function, so nothing is done until there is an error. It
     // returns false, to catch nothing.
@@ -77,6 +93,8 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             InExpansion = true,
             Blame = Blame,
+            CallAt = CallAt,
+            Within = Within,
             _trace = _trace,
             Details = Details is null ? null : Details with { Title = Details.Title + suffix },
             Explain = Explain is not { } explain ? null : at => explain(at) is var made
@@ -89,7 +107,8 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal EvalException At(SourcePosition at) => 
         new(Detail, at, InnerException)
         {
-            InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, _trace = _trace
+            InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
+            Within = Within, _trace = _trace
         };
 
     /// <summary>The same error, placed at a position and saying more.</summary>
@@ -114,6 +133,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 
     /// <summary>For an async function, which is called like a built-in, what it runs.</summary>
     internal ClosureValue? Async { get; init; }
+
+    /// <summary>For an async function, how it is started, given the call that was written.</summary>
+    internal Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase>? Start { get; init; }
 
     public override string ToSyntax() => Async is null ? $"#<builtin {Name}>" : Async.ToSyntax();
 }
@@ -305,6 +327,8 @@ public sealed partial class Evaluator
                         case "remove!": return Result(EvalEvent(list, env, add: false));
                         case "try": return Result(EvalTry(list, env));
                         case "throw": return Result(EvalThrow(list, env));
+                        case "raise-error": return Result(EvalRaiseError(list, env));
+                        case "check-on-error": return Result(EvalCheckOnError(list, env));
                         case "using": return Result(EvalUsing(list, env));
                         case "import": return Result(EvalImport(list, env));
                         case "require": return Result(EvalRequire(list, env));
@@ -406,7 +430,7 @@ public sealed partial class Evaluator
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;
-                env = Bind(closure, args, list.Position);
+                env = Bind(closure, args, list.Position, call);
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
                 if (entered is null)
@@ -434,7 +458,7 @@ public sealed partial class Evaluator
         {
             throw e.InExpansionOf(m.Name);
         }
-        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
+        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
             throw e.At(calledAt);
         }
@@ -479,7 +503,7 @@ public sealed partial class Evaluator
     {
         try
         {
-            return builtin.Body(args, at);
+            return builtin.Start is { } start ? start(args, at, call) : builtin.Body(args, at);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
@@ -570,13 +594,16 @@ public sealed partial class Evaluator
         new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
-    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at)
+    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
     {
         var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
         if (closure.IsVariadic ? args.Length < required : args.Length != required)
             throw WrongArity(closure, args.Length, at);
 
-        var scope = new Environment(closure.Environment) { Frame = closure.IsLambda ? Frame.Lambda : Frame.Call };
+        var scope = new Environment(closure.Environment)
+        {
+            Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
+        };
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
         if (closure.IsVariadic) scope.Bind(closure.Parameters[^1], new List(args[required..]));
         return scope;

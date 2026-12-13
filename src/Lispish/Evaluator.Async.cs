@@ -30,7 +30,11 @@ public sealed partial class Evaluator
 
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
     private BuiltinFunction AsyncFunction(ClosureValue closure, bool awaitsResult = false) =>
-        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, awaitsResult)) { Async = closure };
+        new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, null, awaitsResult))
+        {
+            Async = closure,
+            Start = (args, at, call) => StartAsync(closure, args, at, call, awaitsResult)
+        };
 
     // A method that returns a task and has no await may still have to wait, to dispose of something or to load a file.
     // It is then run as an async function that awaits any task its body gives, so that it gives what it did before.
@@ -46,9 +50,9 @@ public sealed partial class Evaluator
 
     // Runs the function as far as its first wait, and gives the task for the rest.
     private DotNetObject StartAsync(
-        ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, bool awaitsResult)
+        ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
     {
-        var scope = Bind(closure, [..args], at);
+        var scope = Bind(closure, [..args], at, call);
         var outer = (Current, _evaluatingFile, _loader);
         // Each call is an evaluation of its own, so that two that require a file are not taken for a circle.
         (Current, _loader) = (this, Loading.CalledBy(_loader));
@@ -118,7 +122,7 @@ public sealed partial class Evaluator
                                 var (callee, args, written) = await Arguments(function, call, env);
                                 if (callee is BuiltinFunction { Async: { } next })
                                 {
-                                    (expr, env) = await EnterAsync(next, args, call.Position);
+                                    (expr, env) = await EnterAsync(next, args, call.Position, written);
                                     expanded = null;
                                     expansions = 0;
                                     continue;
@@ -226,7 +230,7 @@ public sealed partial class Evaluator
         {
             throw e.InExpansionOf(m.Name);
         }
-        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown)
+        catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
             throw e.At(calledAt);
         }
@@ -375,9 +379,9 @@ public sealed partial class Evaluator
 
     // Carries on with the body of an async function, in place of the one that awaited the call of it.
     private async ValueTask<(SExprBase Last, Environment Scope)> EnterAsync(
-        ClosureValue closure, SExprBase[] args, SourcePosition at)
+        ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
-        var scope = Bind(closure, args, at);
+        var scope = Bind(closure, args, at, call);
         return (await EvalAllButLastAsync(closure.Body, scope), scope);
     }
 

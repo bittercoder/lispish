@@ -10,7 +10,7 @@ public sealed partial class Evaluator
         "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "async-lambda", "await",
         "reflect",
         "namespaces", "types", "names", "modules", "lazy-seq", "new", "dict", "hash-set", "set!", "add!", "remove!", "cast", "as", "try",
-        "throw", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
+        "throw", "raise-error", "check-on-error", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
     ];
 
     private static readonly string[] Kinds =

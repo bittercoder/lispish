@@ -177,7 +177,7 @@ public sealed partial class Evaluator
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
 
         var closure = (ClosureValue)function;
-        var scope = Bind(closure, args, at);
+        var scope = Bind(closure, args, at, call);
         SExprBase result = NilValue.Instance;
         try
         {
