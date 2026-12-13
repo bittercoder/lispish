@@ -88,5 +88,5 @@ times as long as it would on your own machine.
 **Stop** ends code that is running, by throwing away the runtime and starting another. In the REPL, what you had
 defined is lost. The examples on a page share one runtime, so stopping one stops the others too.
 
-Stop is only available while a run is going on. Work that was started and never awaited, and is still running after the
-run has ended, is ended by reloading the page.
+**Stop** stays available after a run has ended, as work that was started and never awaited may still be going on. It
+ends that too.

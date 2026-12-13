@@ -33,6 +33,9 @@ export function mountExample(container, runtime = sharedRuntime()) {
     let state;
     let run = null; // the last run, kept so that what it left running is still heard from
     let running = false;
+    // Whether Stop has anything to end. There is no telling when a run is over that nothing of it is still going on
+    // (what was not awaited can loop or print for ever), so this stays so until the runtime is replaced.
+    let stoppable = false;
 
     function showStatus(message) {
         status.textContent = running && state === 'loading' ? 'Loading the runtime (about 8 MB)…'
@@ -43,7 +46,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     function setRunning(next, message) {
         running = next;
         runButton.disabled = running;
-        stopButton.disabled = !running;
+        stopButton.disabled = !(running || stoppable);
         showStatus(message);
     }
 
@@ -67,30 +70,43 @@ export function mountExample(container, runtime = sharedRuntime()) {
         run?.dispose();
         output.replaceChildren();
         const mine = run = runtime.run(input.value, (kind, shown) => { if (run === mine) show(kind, shown); });
+        stoppable = true;
         setRunning(true);
         try {
             await mine.done;
             if (run === mine) setRunning(false);
         } catch (error) {
             if (run !== mine) return;
+            stoppable = false;
             setRunning(false, error instanceof Stopped ? 'Stopped' : '');
             if (!(error instanceof Stopped)) show('error', `Error: ${error.message}`);
         }
     }
 
     function reset() {
-        const last = run;
-        const wasRunning = running;
-        run = null;
-        if (wasRunning) last.stop();
-        else last?.dispose();
+        // A run that has returned is kept, unheard, so that Stop can still end what it left going.
+        if (running) {
+            const last = run;
+            run = null;
+            stoppable = false;
+            last.stop();
+        } else run?.dispose();
         editor.set(original);
         output.replaceChildren();
         setRunning(false);
     }
 
     runButton.addEventListener('click', start);
-    stopButton.addEventListener('click', () => run?.stop());
+    // A run that is going on says that it was stopped by failing. One that has returned cannot, so it is said here.
+    function stop() {
+        const returned = !running;
+        run?.stop();
+        if (!returned) return;
+        stoppable = false;
+        setRunning(false, 'Stopped');
+    }
+
+    stopButton.addEventListener('click', stop);
     resetButton.addEventListener('click', reset);
     input.addEventListener('focus', () => runtime.start());
     input.addEventListener('keydown', event => {
@@ -103,6 +119,11 @@ export function mountExample(container, runtime = sharedRuntime()) {
     runtime.subscribe(next => {
         state = next;
         if (running) showStatus();
+        // A new runtime is loading, so nothing is left of what ran in the old one.
+        else if (next === 'loading' && stoppable) {
+            stoppable = false;
+            setRunning(false);
+        }
     });
 
     setRunning(false);
