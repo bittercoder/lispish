@@ -46,7 +46,7 @@ internal static partial class DotNet
     ];
 
     // The .NET value a Lispish value is most like. One with no equivalent stays as it is.
-    private static object? Natural(SExprBase value) => value switch
+    internal static object? Natural(SExprBase value) => value switch
     {
         NilValue => null,
         BooleanValue b => b.Value,

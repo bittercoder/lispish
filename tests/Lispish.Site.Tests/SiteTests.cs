@@ -1,0 +1,242 @@
+namespace Lispish.Site.Tests;
+
+public sealed class SiteTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("lispish-site").FullName;
+
+    private string Source => Path.Combine(_root, "pages");
+    private string Output => Path.Combine(_root, "out");
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private void Put(string path, string text)
+    {
+        var full = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
+    }
+
+    private string Read(string path) => File.ReadAllText(Path.Combine(Output, path));
+
+    private void TwoPages()
+    {
+        Put("pages/nav.txt", "# The order of the pages\nindex.md\n\nguide/a.md\n");
+        Put("pages/index.md", "# Home\n\n[A](guide/a.md)\n");
+        Put("pages/guide/a.md", "# A & B\n\n```lisp\n1\n```\n");
+    }
+
+    [Fact]
+    public void Pages_AreLoadedInTheOrderTheNavigationGives()
+    {
+        TwoPages();
+        Assert.Equal(["index.md", "guide/a.md"], SiteBuilder.Load(Source).Select(page => page.Path));
+    }
+
+    [Fact]
+    public void EveryPage_HasTheNavigation_WithRelativeLinks()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("<a href=\"index.html\" aria-current=\"page\">Home</a>", Read("index.html"));
+        Assert.Contains("<a href=\"guide/a.html\">A &amp; B</a>", Read("index.html"));
+        Assert.Contains("<a href=\"../index.html\">Home</a>", Read("guide/a.html"));
+        Assert.Contains("href=\"../site.css\"", Read("guide/a.html"));
+        Assert.True(File.Exists(Path.Combine(Output, "site.css")));
+    }
+
+    [Fact]
+    public void OnlyPagesWithExamples_LoadTheScript()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        Assert.DoesNotContain("mountExamples", Read("index.html"));
+        Assert.Contains("from '../lispish-example.js'", Read("guide/a.html"));
+        Assert.Contains("href=\"../lispish-example.css\"", Read("guide/a.html"));
+    }
+
+    // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
+    [Fact]
+    public void APageAtTheTop_ImportsTheScriptByARelativeAddress()
+    {
+        TwoPages();
+        Put("pages/index.md", "# Home\n\n```lisp\n1\n```\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("from './lispish-example.js'", Read("index.html"));
+    }
+
+    [Fact]
+    public void APageWithTheRepl_LoadsItsScriptAndStyles()
+    {
+        TwoPages();
+        Put("pages/guide/a.md", "# A\n\n<div class=\"lispish-repl\"></div>\n");
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        Assert.Contains("<div class=\"lispish-repl\"></div>", page);
+        Assert.Contains("from '../lispish-repl.js'", page);
+        Assert.Contains("href=\"../lispish-example.css\"", page);
+        Assert.Contains("href=\"../lispish-repl.css\"", page);
+        Assert.DoesNotContain("lispish-example.js", page);
+    }
+
+    [Fact]
+    public void TheRuntime_IsCopiedBesideThePages_LessWhatIsNotServed()
+    {
+        TwoPages();
+        Put("runtime/_framework/dotnet.js", "js");
+        Put("runtime/_framework/dotnet.js.br", "br");
+        Put("runtime/lispish-example.js", "js");
+
+        SiteBuilder.Build(Source, Output, Path.Combine(_root, "runtime"));
+
+        Assert.Equal("js", Read("_framework/dotnet.js"));
+        Assert.Equal("js", Read("lispish-example.js"));
+        Assert.False(File.Exists(Path.Combine(Output, "_framework/dotnet.js.br")));
+    }
+
+    [Fact]
+    public void EveryPage_HasTheLogoForEachTheme_AndTheIcon()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        Assert.Contains("src=\"../logo.svg\"", page);
+        Assert.Contains("src=\"../logo-dark.svg\"", page);
+        Assert.Contains("<link rel=\"icon\" href=\"../favicon.svg\"", page);
+        foreach (var file in new[] { "logo.svg", "logo-dark.svg", "favicon.svg" })
+            Assert.True(File.Exists(Path.Combine(Output, file)), file);
+        Assert.Contains("--iris:", Read("site.css"));
+    }
+
+    // Before the styles are applied, so that a page is not first painted in the other theme.
+    [Fact]
+    public void TheChosenTheme_IsAppliedBeforeTheStyles_AndCanBeToggled()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        var applied = page.IndexOf("dataset.theme", StringComparison.Ordinal);
+        Assert.InRange(applied, 0, page.IndexOf("rel=\"stylesheet\"", StringComparison.Ordinal));
+        Assert.Contains("id=\"theme\"", page);
+        Assert.Contains("from '../theme.js'", page);
+        Assert.True(File.Exists(Path.Combine(Output, "theme.js")));
+    }
+
+    [Fact]
+    public void TheNavigation_IsGroupedIntoChapters()
+    {
+        TwoPages();
+        Put("pages/nav.txt", "index.md\n[Guides & more]\nguide/a.md\n");
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Equal(["", "Guides & more"], SiteBuilder.Load(Source).Select(page => page.Chapter));
+        Assert.Contains("<p class=\"chapter\">Guides &amp; more</p>", Read("index.html"));
+    }
+
+    [Fact]
+    public void EveryPage_EndsWithBackContentsAndNext()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("<a class=\"next\" rel=\"next\" href=\"guide/a.html\">", Read("index.html"));
+        Assert.DoesNotContain("rel=\"prev\"", Read("index.html"));
+        Assert.Contains("<a class=\"back\" rel=\"prev\" href=\"../index.html\">", Read("guide/a.html"));
+        Assert.DoesNotContain("rel=\"next\"", Read("guide/a.html"));
+        Assert.Contains("<a class=\"up\" href=\"../contents.html\">Contents</a>", Read("guide/a.html"));
+    }
+
+    [Fact]
+    public void TheContentsPage_ListsEachChaptersPagesAndSections()
+    {
+        TwoPages();
+        Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
+        Put("pages/guide/a.md", "# A\n\n## Part one\n");
+        SiteBuilder.Build(Source, Output);
+
+        var contents = Read("contents.html");
+        Assert.Contains("<h2>Guides</h2>", contents);
+        Assert.Contains("<a href=\"guide/a.html#part-one\">Part one</a>", contents);
+    }
+
+    [Fact]
+    public void OnePage_HasEveryPage_WithAnchorsThatStayApart()
+    {
+        TwoPages();
+        Put("pages/index.md", "# Home\n\n## Part\n\n[a](guide/a.md) [p](guide/a.md#part) [here](#part) [r](repl.md)\n");
+        Put("pages/guide/a.md", "# A\n\n## Part\n\n[back](../index.md)\n\n```lisp\n1\n```\n");
+        Put("pages/repl.md", "# REPL\n\n<div class=\"lispish-repl\"></div>\n");
+        Put("pages/nav.txt", "index.md\nguide/a.md\nrepl.md\n");
+        SiteBuilder.Build(Source, Output);
+
+        var all = Read("all.html");
+        Assert.Contains("<h2 id=\"guide-a\">A</h2>", all);
+        Assert.Contains("<h3 id=\"index--part\">", all);
+        Assert.Contains("<h3 id=\"guide-a--part\">", all);
+        Assert.Contains("href=\"#guide-a\">a</a>", all);
+        Assert.Contains("href=\"#guide-a--part\">p</a>", all);
+        Assert.Contains("href=\"#index--part\">here</a>", all);
+        Assert.Contains("href=\"#index\">back</a>", all);
+        Assert.Contains("href=\"repl.html\">r</a>", all);
+        Assert.DoesNotContain("class=\"lispish-repl\"", all);
+        Assert.Contains("class=\"lispish-example\"", all);
+        Assert.Contains("from './lispish-example.js'", all);
+    }
+
+    [Theory]
+    [InlineData("all.md")]
+    [InlineData("contents.md")]
+    public void APageThatWouldBeOverwritten_IsRefused(string name)
+    {
+        TwoPages();
+        Put($"pages/{name}", "# X\n");
+        Put("pages/nav.txt", $"index.md\nguide/a.md\n{name}\n");
+        Assert.Contains(name, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+    }
+
+    [Fact]
+    public void BuildingAgain_LeavesNothingFromBefore()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+        Put("out/old.html", "old");
+
+        SiteBuilder.Build(Source, Output);
+
+        Assert.False(File.Exists(Path.Combine(Output, "old.html")));
+    }
+
+    [Fact]
+    public void AFolderThatIsNotASite_IsNotEmptied()
+    {
+        TwoPages();
+        Put("out/keep.txt", "mine");
+
+        Assert.Throws<SiteException>(() => SiteBuilder.Build(Source, Output));
+        Assert.True(File.Exists(Path.Combine(Output, "keep.txt")));
+    }
+
+    [Theory]
+    [InlineData("index.md\n", "guide/a.md")]
+    [InlineData("index.md\nguide/a.md\ngone.md\n", "gone.md")]
+    [InlineData("index.md\nguide/a.md\nindex.md\n", "index.md")]
+    public void TheNavigation_ListsEachPageOnce(string nav, string named)
+    {
+        TwoPages();
+        Put("pages/nav.txt", nav);
+        Assert.Contains(named, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+    }
+
+    [Fact]
+    public void ALinkToAMissingPage_IsRefused()
+    {
+        TwoPages();
+        Put("pages/index.md", "# Home\n\n[x](nowhere.md)\n");
+        Assert.Contains("nowhere.md", Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+    }
+}

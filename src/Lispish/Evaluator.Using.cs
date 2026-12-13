@@ -3,32 +3,28 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // (using (name value...) body...) is let for things that must be disposed of, which happens to each, last first,
-    // however the body is left.
-    private SExprBase EvalUsing(List form, Environment env)
-    {
-        if (form.Count < 2 || form[1] is not List bindings)
-            throw new EvalException("using expects (using (name value...) body...)", form.Position);
+    // however the body is left. In an async function a using is always evaluated by UsingAsync, whether or not it
+    // awaits anything itself.
+    private SExprBase EvalUsing(List form, Environment env) => Using(UsingBindings(form), form.Rest.Rest, env);
 
-        return Using(bindings, form.Rest.Rest, env);
-    }
+    private static List UsingBindings(List form) => form.Count >= 2 && form[1] is List bindings
+        ? bindings
+        : throw new EvalException("using expects (using (name value...) body...)", form.Position);
 
     private SExprBase Using(List bindings, List body, Environment env)
     {
         if (bindings.IsEmpty) return EvalBody(body, new Environment(env));
 
-        if (bindings.First is not Symbol { Package: null } name)
-            throw new EvalException(
-                $"using: expected a name to bind, got {bindings.First.ToSyntax()}", bindings.First.Position);
-        RequireBindable(name);
-        if (bindings.Rest.IsEmpty) throw new EvalException($"using: {name.Name} has no value", name.Position);
-
+        var name = ResourceName(bindings);
         var scope = new Environment(env);
         var value = Eval(bindings.Rest.First, scope);
         var resource = value switch
         {
             DotNetObject { Value: IDisposable disposable } => disposable,
             NilValue => null,
-            _ => throw new EvalException($"using: {value.ToSyntax()} cannot be disposed", name.Position)
+            DotNetObject { Value: IAsyncDisposable } => throw new EvalException(
+                $"using: {name.Name} can only be disposed of in define-async or async-lambda", name.Position),
+            _ => throw CannotDispose(value, name)
         };
         scope.Define(name.Name, value);
         try
@@ -41,6 +37,60 @@ public sealed partial class Evaluator
         }
     }
 
+    // Using, in an async function, where what can be disposed of asynchronously is.
+    private async ValueTask<SExprBase> UsingAsync(List bindings, List body, Environment env)
+    {
+        if (bindings.IsEmpty) return await EvalBodyAsync(body, new Environment(env));
+
+        var name = ResourceName(bindings);
+        var scope = new Environment(env);
+        var value = await EvalAsync(bindings.Rest.First, scope, tail: false);
+        var resource = value switch
+        {
+            DotNetObject { Value: IAsyncDisposable or IDisposable } disposable => disposable.Value,
+            NilValue => null,
+            _ => throw CannotDispose(value, name)
+        };
+        scope.Define(name.Name, value);
+        try
+        {
+            return await UsingAsync(bindings.Rest.Rest, body, scope);
+        }
+        finally
+        {
+            if (resource is IAsyncDisposable asynchronous) await DisposeAsync(asynchronous, name);
+            else Dispose((IDisposable?)resource, name);
+        }
+    }
+
+    private static Symbol ResourceName(List bindings)
+    {
+        if (bindings.First is not Symbol { Package: null } name)
+            throw new EvalException(
+                $"using: expected a name to bind, got {bindings.First.ToSyntax()}", bindings.First.Position);
+        RequireBindable(name);
+        if (bindings.Rest.IsEmpty) throw new EvalException($"using: {name.Name} has no value", name.Position);
+        return name;
+    }
+
+    private static EvalException CannotDispose(SExprBase value, Symbol name) =>
+        new($"using: {value.ToSyntax()} cannot be disposed", name.Position);
+
+    private async ValueTask DisposeAsync(IAsyncDisposable resource, Symbol name)
+    {
+        try
+        {
+            await Resuming(resource.DisposeAsync().AsTask());
+        }
+        catch (Exception e) when (e is not EvalException)
+        {
+            throw DisposeFailed(e, name);
+        }
+    }
+
+    private static EvalException DisposeFailed(Exception e, Symbol name) =>
+        new($"using: disposing {name.Name} failed: {e.Message}", name.Position, e);
+
     private static void Dispose(IDisposable? resource, Symbol name)
     {
         try
@@ -49,7 +99,7 @@ public sealed partial class Evaluator
         }
         catch (Exception e) when (e is not EvalException)
         {
-            throw new EvalException($"using: disposing {name.Name} failed: {e.Message}", name.Position, e);
+            throw DisposeFailed(e, name);
         }
     }
 }

@@ -2,6 +2,8 @@
 ;
 ;   dotnet run --project src/Lispish.Web -- examples/todo-api/todo.lsp
 ;
+; Set LISPISH_URLS (for example to http://localhost:5050) to serve somewhere else.
+;
 ; then, from another terminal:
 ;
 ;   curl localhost:5000/todos
@@ -81,4 +83,4 @@
   (get "/teapot" () Microsoft.AspNetCore.Http.IResult
     (status 418)))
 
-(serve :urls "http://localhost:5000")
+(serve :urls (or (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))

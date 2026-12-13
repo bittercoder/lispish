@@ -39,14 +39,29 @@
               steps)
        ,target)))
 
+; A loop is a function that calls itself. await cannot be used in a function written inside an async one, so where the
+; body awaits, the loop is an async function instead. An await of a call in tail position carries on with its body, so
+; that uses neither stack nor a chain of tasks. awaits? looks at the body with its macros expanded.
+
 ; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1.
 (defmacro dotimes ((i n) & body)
-  `(let (limit# ,n
-         loop# (lambda (,i)
-                 (when (< ,i limit#)
-                   ,@body
-                   (loop# (+ ,i 1)))))
-     (loop# 0)))
+  (if (awaits? `(let (,i nil) ,@body))
+      `(let (limit# ,n
+             loop# (async-lambda (,i)
+                     (when (< ,i limit#)
+                       ,@body
+                       (await (loop# (+ ,i 1))))))
+         (await (loop# 0)))
+      `(let (limit# ,n
+             loop# (lambda (,i)
+                     (when (< ,i limit#)
+                       ,@body
+                       (loop# (+ ,i 1)))))
+         (loop# 0))))
+
+; (define-async (name parameter...) body...) defines a function that can await, and gives a task when called.
+(defmacro define-async ((name & parameters) & body)
+  `(define ,name (async-lambda ,parameters ,@body)))
 
 ; ---- functions
 
@@ -137,8 +152,14 @@
 
 ; (doseq (x coll) body...) evaluates the body for each item of coll in turn.
 (defmacro doseq ((x coll) & body)
-  `(let (loop# (lambda (items#)
-                 (unless (empty? items#)
-                   (let (,x (first items#)) ,@body)
-                   (loop# (rest items#)))))
-     (loop# (cached-seq ,coll))))
+  (if (awaits? `(let (,x nil) ,@body))
+      `(let (loop# (async-lambda (items#)
+                     (unless (empty? items#)
+                       (let (,x (first items#)) ,@body)
+                       (await (loop# (rest items#))))))
+         (await (loop# (cached-seq ,coll))))
+      `(let (loop# (lambda (items#)
+                     (unless (empty? items#)
+                       (let (,x (first items#)) ,@body)
+                       (loop# (rest items#)))))
+         (loop# (cached-seq ,coll)))))

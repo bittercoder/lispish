@@ -248,7 +248,7 @@ public class RecordSequenceTests
         thread.Start();
         thread.Join();
 
-        Assert.Equal("Call depth exceeded 1000000", error?.Detail);
+        Assert.StartsWith("The stack is full after ", error?.Detail);
     }
 
     [Theory]

@@ -1,0 +1,193 @@
+/* The colours are those of brand/palette.css, which the build puts before this. */
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+}
+
+a {
+    color: var(--iris);
+}
+
+header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em 1.2em;
+    padding: 0.6em 1em;
+    border-bottom: 1px solid var(--line);
+}
+
+.logo {
+    margin-right: auto;
+    line-height: 0;
+}
+
+.logo img {
+    height: 2.2em;
+}
+
+.logo-light {
+    display: var(--logo-light);
+}
+
+.logo-dark {
+    display: var(--logo-dark);
+}
+
+button {
+    font: inherit;
+}
+
+#theme {
+    min-width: 4.5em;
+    padding: 0.2em 0.8em;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface);
+    color: inherit;
+    cursor: pointer;
+}
+
+.layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 2em;
+    max-width: 88em;
+    margin: 0 auto;
+    padding: 1em;
+}
+
+nav {
+    flex: 0 0 13em;
+}
+
+nav ul {
+    margin: 0 0 1em;
+    padding: 0;
+    list-style: none;
+}
+
+nav .chapter {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8em;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+[aria-current] {
+    font-weight: bold;
+}
+
+main {
+    flex: 1;
+    min-width: 0;
+    max-width: 46em;
+}
+
+h1, h2, h3, h4 {
+    line-height: 1.25;
+}
+
+code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:not(pre) > code {
+    overflow-wrap: anywhere;
+}
+
+/* A table scrolls rather than break what is in it. */
+td code {
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+
+main > pre,
+section > pre,
+.prose > pre {
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font-size: 14px;
+}
+
+/* A table too wide for the page scrolls by itself. */
+table {
+    display: block;
+    overflow: auto;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 0.2em 0.8em;
+    border: 1px solid var(--line);
+}
+
+section + section {
+    margin-top: 3em;
+    border-top: 1px solid var(--line);
+}
+
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5em 1em;
+    margin-top: 3em;
+    padding-top: 1em;
+    border-top: 1px solid var(--line);
+}
+
+.pager .up {
+    margin: 0 auto;
+}
+
+/* Narrow screens have the contents page in place of the list at the side. */
+@media (max-width: 52em) {
+    nav {
+        display: none;
+    }
+
+    header {
+        gap: 0.5em 0.8em;
+        font-size: 0.9em;
+    }
+
+    .logo img {
+        height: 1.9em;
+    }
+}
+
+/* Where there is room, each example stands beside the prose that introduces it. */
+@media (min-width: 80em) {
+    main {
+        max-width: none;
+    }
+
+    main > :not(.pair, section),
+    section > :not(.pair) {
+        max-width: 46rem;
+    }
+
+    .pair {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        align-items: start;
+        column-gap: 2em;
+    }
+
+    .prose > :first-child {
+        margin-top: 0;
+    }
+
+    .pair > .lispish-example {
+        margin-top: 0;
+    }
+}

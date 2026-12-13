@@ -1,0 +1,15 @@
+/* Lispish palette */
+:root {
+  --paper: #f7f8fc; --surface: #ffffff; --ink: #1c2340; --muted: #586080; --line: #dde0ee;
+  --iris: #5b4bdb; --coral: #c2452f; --teal: #0b7a6c; --amber: #8f6200;
+  --logo-light: inline; --logo-dark: none; color-scheme: light dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #12162a; --surface: #1a1f38; --ink: #e8eaf6; --muted: #a4abca; --line: #2e3558;
+  --iris: #9c8fff; --coral: #ff8f7a; --teal: #3fd1bc; --amber: #f5c04e; --logo-light: none; --logo-dark: inline; color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --paper: #12162a; --surface: #1a1f38; --ink: #e8eaf6; --muted: #a4abca; --line: #2e3558;
+  --iris: #9c8fff; --coral: #ff8f7a; --teal: #3fd1bc; --amber: #f5c04e; --logo-light: none; --logo-dark: inline; color-scheme: dark;
+}

@@ -21,7 +21,7 @@ public class CompleterTests
     {
         var (replaced, items) = Complete("(def");
         Assert.Equal("def", replaced);
-        Assert.Equal(["defclass", "defexception", "defgeneric", "define", "definterface", "defmacro", "defmethod", "defprotocol", "defrecord"], items);
+        Assert.Equal(["defclass", "defexception", "defgeneric", "define", "define-async", "definterface", "defmacro", "defmethod", "defprotocol", "defrecord"], items);
     }
 
     [Fact]
@@ -32,6 +32,12 @@ public class CompleterTests
     [Fact]
     public void SuggestsRecordTypesOnceEvenWhenAFunctionSharesTheName() => Assert.Equal(
         ["point", "point-x", "point?"], Complete("(poi", "(defrecord point (x))").Items);
+
+    [Theory]
+    [InlineData("(define-a", "define-async")]
+    [InlineData("(async-l", "async-lambda")]
+    [InlineData("(list (awa", "await")]
+    public void SuggestsTheAsyncForms(string source, string name) => Assert.Contains(name, Complete(source).Items);
 
     [Fact]
     public void SuggestsBuiltInTypes() => Assert.Contains("bigint", Complete("(defmethod area ((x big").Items);

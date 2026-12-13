@@ -1,0 +1,196 @@
+// Tests the parts of the page's scripts that need neither a browser nor the runtime.
+//   node --test tests/Lispish.Wasm.Smoke/*.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createRuntime, Stopped } from '../../src/Lispish.Wasm/wwwroot/lispish-client.js';
+import { limitOutput } from '../../src/Lispish.Wasm/wwwroot/output-limit.js';
+
+class FakeWorker {
+    static all = [];
+    sent = [];
+    terminated = false;
+    constructor() { FakeWorker.all.push(this); }
+    postMessage(message) { this.sent.push(message); }
+    terminate() { this.terminated = true; }
+    say(data) { this.onmessage({ data }); }
+}
+
+function runtime() {
+    FakeWorker.all = [];
+    return createRuntime({ createWorker: () => new FakeWorker() });
+}
+const worker = () => FakeWorker.all.at(-1);
+
+test('no worker is started until there is something to do', () => {
+    const lispish = runtime();
+    assert.equal(FakeWorker.all.length, 0);
+    lispish.start();
+    lispish.start();
+    assert.equal(FakeWorker.all.length, 1);
+});
+
+test('the state says when the runtime is ready', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.start();
+    worker().say({ type: 'ready' });
+    assert.deepEqual(states, ['idle', 'loading', 'ready']);
+});
+
+test('a run streams its output, also after it is done', async () => {
+    const lispish = runtime();
+    const output = [];
+    const run = lispish.run('(f)', (kind, text) => output.push([kind, text]));
+    const { id, method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['RunAsync', ['(f)']]);
+    worker().say({ type: 'output', id, kind: 'printed', text: 'a' });
+    worker().say({ type: 'done', id });
+    await run.done;
+    worker().say({ type: 'output', id, kind: 'printed', text: 'late' });
+    assert.deepEqual(output, [['printed', 'a'], ['printed', 'late']]);
+    run.dispose();
+    worker().say({ type: 'output', id, kind: 'printed', text: 'unheard' });
+    assert.equal(output.length, 2);
+});
+
+test('a call resolves with its result', async () => {
+    const lispish = runtime();
+    const highlighted = lispish.highlight('(f)');
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '[{"start":0,"length":1,"class":"bracket1"}]' });
+    assert.deepEqual(await highlighted, [{ start: 0, length: 1, class: 'bracket1' }]);
+});
+
+test('stop kills the worker, and the next run has another', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(loop)', () => { });
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'started', id: worker().sent[0].id });
+    const first = worker();
+    run.stop();
+    await assert.rejects(run.done, Stopped);
+    assert.equal(first.terminated, true);
+    lispish.run('(f)', () => { });
+    assert.notEqual(worker(), first);
+    assert.equal(worker().sent.at(-1).args[0], '(f)');
+});
+
+test('stop sends the new worker what the old one had not started, except what was stopped', async () => {
+    const lispish = runtime();
+    const looping = lispish.run('(loop)', () => { });
+    const waiting = lispish.run('(waiting)', () => { });
+    const stopped = lispish.run('(stopped)', () => { });
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'started', id: worker().sent[0].id });
+    stopped.stop();
+    await assert.rejects(stopped.done, Stopped);
+    await assert.rejects(looping.done, Stopped);
+    assert.deepEqual(worker().sent.map(m => m.args[0]), ['(waiting)']);
+    worker().say({ type: 'done', id: worker().sent[0].id });
+    await waiting.done;
+});
+
+test('disposing of a run that has ended leaves the worker alone', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(f)', () => { });
+    worker().say({ type: 'done', id: worker().sent[0].id });
+    await run.done;
+    run.dispose();
+    assert.equal(worker().terminated, false);
+});
+
+test('a worker that cannot load fails what waits for it, and is replaced', async () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    const run = lispish.run('(f)', () => { });
+    worker().say({ type: 'failed', message: 'no network' });
+    await assert.rejects(run.done, /no network/);
+    assert.equal(states.at(-1), 'failed');
+    lispish.run('(f)', () => { });
+    assert.equal(FakeWorker.all.length, 2);
+});
+
+test('a runtime that breaks during a run is replaced', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(deep)', () => { });
+    const first = worker();
+    first.say({ type: 'error', id: first.sent[0].id, message: 'Maximum call stack size exceeded' });
+    await assert.rejects(run.done, /Maximum call stack/);
+    assert.equal(first.terminated, true);
+    assert.notEqual(worker(), first);
+});
+
+test('output is cut off after enough characters, saying so once', () => {
+    const shown = [];
+    const output = limitOutput((kind, text) => shown.push([kind, text]), { characters: 5, messages: 100 });
+    output('printed', 'abc');
+    output('printed', 'defg');
+    output('printed', 'h');
+    assert.deepEqual(shown.slice(0, 2), [['printed', 'abc'], ['printed', 'de']]);
+    assert.equal(shown.length, 3);
+    assert.equal(shown[2][0], 'truncated');
+});
+
+test('output is cut off after enough messages, clear included', () => {
+    const shown = [];
+    const output = limitOutput(kind => shown.push(kind), { characters: 1000, messages: 2 });
+    for (let i = 0; i < 100; i++) output('clear', '');
+    assert.deepEqual(shown, ['clear', 'clear', 'truncated']);
+});
+
+test('stopping while the runtime loads cancels the run and lets the loading go on', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(f)', () => { });
+    const { id } = worker().sent[0];
+    run.stop();
+    await assert.rejects(run.done, Stopped);
+    assert.equal(worker().terminated, false);
+    assert.deepEqual(worker().sent.at(-1), { cancel: id });
+});
+
+test('an error still arrives after output is cut off, up to a limit of its own', () => {
+    const shown = [];
+    const output = limitOutput((kind, text) => shown.push([kind, text]), { characters: 3, messages: 100 });
+    output('printed', 'abcdef');
+    output('error', 'Error: ' + 'x'.repeat(100_000));
+    for (let i = 0; i < 100; i++) output('error', 'again');
+    assert.deepEqual(shown.map(([kind]) => kind).slice(0, 3), ['printed', 'truncated', 'error']);
+    assert.ok(shown[2][1].startsWith('Error: xxx'));
+    assert.ok(shown.length < 20);
+    assert.ok(shown.reduce((total, [, text]) => total + text.length, 0) < 20_000);
+});
+
+test('a worker that breaks after loading is a crash, not a failure to load', async () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe((state, message) => states.push([state, message]));
+    const run = lispish.run('(f)', () => { });
+    worker().say({ type: 'ready' });
+    const first = worker();
+    first.onerror({ message: 'boom' });
+    await assert.rejects(run.done, /stopped working: boom/);
+    assert.deepEqual(states.at(-1), ['crashed', 'The runtime stopped working: boom']);
+    assert.equal(first.terminated, true);
+    lispish.run('(f)', () => { });
+    assert.notEqual(worker(), first);
+});
+
+test('an idle runtime that crashes tells its subscribers', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.start();
+    worker().say({ type: 'ready' });
+    worker().onerror({});
+    assert.equal(states.at(-1), 'crashed');
+});
+
+test('a worker error while loading is a failure to load', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.start();
+    worker().onerror({});
+    assert.equal(states.at(-1), 'failed');
+});

@@ -44,6 +44,23 @@
 - As in C#, both can only be used in the class's own methods (and functions written inside them), on an object of
   that class, and `raise-event` only on the class that declares the event.
 
+## Async
+
+See [async.md](async.md) for `define-async` and `await` in general.
+
+A method of `defclass`, `definterface` or `reify` that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` can use
+`await` in its body, and its errors are then in the task. In any other method, or one with `out` or `ref` parameters,
+`await` is an error.
+
+    (defclass Greeter
+      (method Greet (this (name string)) System.Threading.Tasks.Task<string>
+        (await (lookup name))))
+
+A function made by `define-async` or `async-lambda` gives a `Task<object>`. Given to a delegate or a method that returns
+some other kind of task, its result is converted, and one that can't be fails the task. A delegate that returns nothing,
+such as an event handler, can't be waited for, so an error in it is given to `Evaluator.UnhandledAsyncError`, which
+writes it to standard error unless a host sets it.
+
 ## `reify`
 
     (reify

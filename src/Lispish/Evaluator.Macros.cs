@@ -19,10 +19,19 @@ public sealed partial class Evaluator
     private const int MaxExpansions = 10_000;
 
     // What each call of a macro expanded to, so that a function's body is only expanded once. The macro is kept too:
-    // redefining it makes a new value, and calls are then expanded again.
+    // redefining it makes a new value, and calls are then expanded again. A macro that asked awaits? may give different
+    // code for a call that can be suspended, so that is kept too.
     private readonly ConditionalWeakTable<List, Expansion> _expansions = new();
 
-    private sealed record Expansion(MacroValue Macro, SExprBase Code);
+    // Generation is given where the macro asked awaits?, as a macro defined later may change the answer.
+    private sealed record Expansion(MacroValue Macro, SExprBase Code, int? Generation, bool? ForAsync);
+
+    // Where the macro being expanded was called, and whether it has asked awaits?.
+    [ThreadStatic] private static Environment? _expandingIn;
+    [ThreadStatic] private static bool _expansionAsked;
+
+    // Whether what is being expanded is for EvalAsync, which can wait for more than an await: a using or a load may too.
+    [ThreadStatic] private static bool _expandForAsync, _expandingForAsync;
 
     // (defmacro name (parameter...) body...) binds a macro in the current scope.
     private Symbol EvalDefmacro(List form, Environment env)
@@ -35,6 +44,7 @@ public sealed partial class Evaluator
         RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
         env.Define(name.Name, new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env));
+        Interlocked.Increment(ref _macroGeneration);
         return name;
     }
 
@@ -91,7 +101,7 @@ public sealed partial class Evaluator
             && !SpecialForms.Contains(head.Name)
             && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
         {
-            expansion = Expand(macro, call);
+            expansion = Expand(macro, call, env);
             return true;
         }
 
@@ -142,7 +152,7 @@ public sealed partial class Evaluator
                 for (var i = 1; i < pairs.Length; i += 2)
                 {
                     // As when it runs, only a function sees the name it is being bound to, to call itself.
-                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" } };
+                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" } };
                     if (isFunction) bound = bound.Union(NamesIn(pairs[i - 1]));
                     pairs[i] = Inner(pairs[i]);
                     bound = bound.Union(NamesIn(pairs[i - 1]));
@@ -179,7 +189,7 @@ public sealed partial class Evaluator
                 }
 
                 break;
-            case "lambda" or "define" when list.Count >= 2:
+            case "lambda" or "async-lambda" or "define" when list.Count >= 2:
                 Body(items, 2, items[1]);
                 break;
             case "defmethod" or "defmacro" when list.Count >= 3:
@@ -226,16 +236,23 @@ public sealed partial class Evaluator
     }
 
     // The code to evaluate in place of a call of a macro.
-    private SExprBase Expand(MacroValue macro, List call)
+    private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
-        if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro) return known.Code;
+        var generation = Volatile.Read(ref _macroGeneration);
+        var forAsync = _expandForAsync;
+        if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro
+            && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
+            return known.Code;
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call };
         Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
 
-        var outer = _expandingAt;
-        _expandingAt = call.Position;
+        var outer = (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync);
+        // The macro's own code is not for EvalAsync, though what it asks awaits? about is.
+        (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) =
+            (call.Position, env, false, false, forAsync);
         SExprBase code;
+        bool asked;
         try
         {
             SExprBase result = NilValue.Instance;
@@ -244,10 +261,11 @@ public sealed partial class Evaluator
         }
         finally
         {
-            _expandingAt = outer;
+            asked = _expansionAsked;
+            (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
         }
 
-        _expansions.AddOrUpdate(call, new Expansion(macro, code));
+        _expansions.AddOrUpdate(call, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));
         return code;
     }
 

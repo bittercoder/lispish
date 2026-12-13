@@ -64,6 +64,9 @@ attribute needed, even beside a JSON body. `(:attributes (FromServices))` is onl
 Results for `IResult` endpoints: `(ok x)`, `(created url x)`, `(no-content)`, `(not-found)`, `(bad-request)`,
 `(status code)`, `(text s)`.
 
+To `await` in an endpoint, return a task: `System.Threading.Tasks.Task<string>`, `Task<...IResult>` or, for no
+result, `Task` (see [async.md](async.md) and [classes.md](classes.md#async)).
+
 ## Running it
 
 - `(serve :urls "http://localhost:5000")` serves until Ctrl+C. Without `:urls` it uses port 5000.

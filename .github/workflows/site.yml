@@ -1,0 +1,55 @@
+# Tests and builds everything; a push to main also publishes the documentation site to GitHub Pages.
+# Pages must be set to deploy from GitHub Actions (Settings -> Pages -> Source).
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x # global.json names no SDK version
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: dotnet test
+      - run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs"
+      - run: dotnet publish src/Lispish.Wasm -c Release
+      - run: node tests/Lispish.Wasm.Smoke/smoke.mjs
+      - run: dotnet run --project src/Lispish.Site
+
+      - if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: artifacts/site
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    # One deployment at a time; one under way is left to finish.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

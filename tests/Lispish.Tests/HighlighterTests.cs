@@ -31,6 +31,9 @@ public class HighlighterTests
     [InlineData("'(a (b))", ".1..2h21")] // the first item of quoted data is not a method name
     [InlineData("( a)", "1.h1")]
     [InlineData("((f) x)", "12h2..1")]
+    [InlineData("(lambda (x) x)", "1hhhhhh.2.2..1")]
+    [InlineData("(async-lambda (x) x)", "1hhhhhhhhhhhh.2.2..1")] // parameters are not a call
+    [InlineData("(define-async (f x) (await x))", "1hhhhhhhhhhhh.2h..2.2hhhhh..21")]
     public void Classifies(string text, string expected) => Assert.Equal(expected, Styles(text));
 
     [Fact]

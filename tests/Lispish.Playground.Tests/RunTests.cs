@@ -1,0 +1,86 @@
+namespace Lispish.Playground.Tests;
+
+public class RunTests
+{
+    private static PlaygroundOutput Value(string text) => new(OutputKind.Value, text);
+    private static PlaygroundOutput Printed(string text) => new(OutputKind.Printed, text);
+    private static PlaygroundOutput Error(string text) => new(OutputKind.Error, text);
+
+    private static async Task<List<PlaygroundOutput>> Run(string source)
+    {
+        var output = new List<PlaygroundOutput>();
+        await PlaygroundSession.RunOnceAsync(source, output.Add);
+        return output;
+    }
+
+    // A number is written in two pieces, itself and the end of the line, so they are put together.
+    private static string PrintedBy(List<PlaygroundOutput> output) =>
+        string.Concat(output.Where(o => o.Kind == OutputKind.Printed).Select(o => o.Text));
+
+    [Fact]
+    public async Task EveryExpression_GivesItsValueAsTheReplPrintsIt() =>
+        Assert.Equal([Value("3"), Value("\"a\""), Value("(1 2)")], await Run("(+ 1 2) \"a\" (list 1 2)"));
+
+    [Fact]
+    public async Task WhatIsPrinted_ComesBeforeTheValue() =>
+        Assert.Equal([Printed("hi\n"), Value("nil")], await Run("(System.Console:WriteLine \"hi\")"));
+
+    [Fact]
+    public async Task StandardError_IsPrintedToo() =>
+        Assert.Equal([Printed("oops\n"), Value("nil")], await Run("(.WriteLine System.Console:Error \"oops\")"));
+
+    [Fact]
+    public async Task AnError_IsShownAsTheTerminalShowsIt_AndStopsTheRest() =>
+        Assert.Equal([Value("1"), Error("Error: Unbound symbol: nope (line 1, column 3)")], await Run("1 nope 2"));
+
+    [Fact]
+    public async Task AParseError_IsShownAsTheTerminalShowsIt() =>
+        Assert.StartsWith("Parse error: ", Assert.Single(await Run("(+ 1")).Text);
+
+    [Fact]
+    public async Task EachRunOnItsOwn_SharesNoDefinitions()
+    {
+        await Run("(define x 1)");
+        Assert.Equal(OutputKind.Error, Assert.Single(await Run("x")).Kind);
+    }
+
+    [Fact]
+    public async Task ALongSequence_IsShownAPageAtATime()
+    {
+        var output = await Run("(define (from n) (lazy-seq (cons n (from (+ n 1))))) (from 0)");
+        Assert.Equal(Value("; 50 shown, more to come. Type (more) for the next page."), output[^1]);
+    }
+
+    [Fact]
+    public async Task TopLevelAwait_IsWaitedForWithoutBlocking()
+    {
+        var output = await Run("(await (System.Threading.Tasks.Task:Delay 20)) (System.Console:WriteLine \"after\") 1");
+        Assert.Equal([Value("nil"), Printed("after\n"), Value("nil"), Value("1")], output);
+    }
+
+    [Fact]
+    public async Task WhatIsPrintedAfterARunHasEnded_StillArrives()
+    {
+        var printed = new TaskCompletionSource<string>();
+        await PlaygroundSession.RunOnceAsync(
+            """
+            (define-async (later)
+              (await (System.Threading.Tasks.Task:Delay 50))
+              (System.Console:WriteLine "late"))
+            (define task (later))
+            """,
+            output => { if (output.Kind == OutputKind.Printed) printed.TrySetResult(output.Text); });
+
+        Assert.False(printed.Task.IsCompleted); // the run did not wait for it
+        Assert.Equal("late\n", await printed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task SessionsRunningAtOnce_KeepTheirOutputApart()
+    {
+        const string source = "(await (System.Threading.Tasks.Task:Delay 20)) (System.Console:WriteLine {0})";
+        var runs = await Task.WhenAll(Run(source.Replace("{0}", "1")), Run(source.Replace("{0}", "2")));
+        Assert.Equal("1\n", PrintedBy(runs[0]));
+        Assert.Equal("2\n", PrintedBy(runs[1]));
+    }
+}

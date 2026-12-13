@@ -26,7 +26,7 @@ internal static class PrettyPrinter
         // How many arguments stay on the first line, with the head. The rest are the body.
         var kept = head.Name switch
         {
-            "let" or "lambda" or "define" or "defmacro" or "when" or "unless" => 1,
+            "let" or "lambda" or "async-lambda" or "define" or "define-async" or "defmacro" or "when" or "unless" => 1,
             _ => 0
         };
 

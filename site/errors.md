@@ -1,0 +1,168 @@
+# Errors and resources
+
+Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and define your own.
+
+## Error messages
+
+An error that nothing catches stops what is running and says what went wrong, followed by the line and column.
+
+```lisp
+(define (add-one x) (+ x 1))
+(add-one "a")
+;error> +: not a number: "a"
+```
+
+```lisp
+(.Substring "abc" 5)
+;error> .Substring failed
+```
+
+The message of a .NET exception comes from .NET, and .NET chooses its wording.
+
+## Throwing
+
+`(throw exception)` takes a .NET exception object, made with `new`. It cannot throw a string or a number.
+
+```lisp
+(define (withdraw balance amount)
+  (when (> amount balance)
+    (throw (new System.InvalidOperationException "Not enough money")))
+  (- balance amount))
+
+(withdraw 100 30)
+;=> 70
+(withdraw 100 130)
+;error> Not enough money
+```
+
+## Catching
+
+`(try body... (catch Type name handler...))` runs the body. If it throws an exception of that type, `name` is bound to
+the exception and the handler gives the value of the whole `try`.
+
+```lisp
+(define (parse-number text)
+  (try (System.Int32:Parse text)
+    (catch System.FormatException e
+      :not-a-number)))
+
+(parse-number "42")
+;=> 42
+(parse-number "forty")
+;=> :not-a-number
+```
+
+There can be several `catch` clauses. The first that matches wins, so put specific types before general ones. `or`
+matches any of several types.
+
+```lisp
+(define (attempt text)
+  (try (/ 100 (System.Int32:Parse text))
+    (catch System.DivideByZeroException e "zero")
+    (catch (or System.FormatException System.OverflowException) e "not a number")
+    (catch System.Exception e (.Message e))))
+
+(map attempt (list "5" "0" "x"))
+;=> (20 "zero" "not a number")
+```
+
+A pattern can also require values of the exception's properties, as `(Type :Property value...)`. `:when` adds any
+test you like. A clause that does not match is passed over.
+
+```lisp
+(define (check name)
+  (try (throw (new System.ArgumentException "Bad value" name))
+    (catch (System.ArgumentException :ParamName "age") e "check the age")
+    (catch System.ArgumentException e :when (= (.ParamName e) "name") "check the name")
+    (catch System.ArgumentException e "something else")))
+
+(map check (list "age" "name" "size"))
+;=> ("check the age" "check the name" "something else")
+```
+
+Errors from Lispish itself, such as an unknown name, are caught by `System.Exception`. Their `.Message` ends with the
+line and column, and `.Detail` leaves that off.
+
+```lisp
+(try (no-such-function)
+  (catch System.Exception e (.Detail e)))
+;=> "Unbound symbol: no-such-function"
+```
+
+`(throw e)` inside a handler throws the same exception again.
+
+## finally
+
+A `finally` clause comes last. It runs however the body is left, and does not change the value of the `try`.
+
+```lisp
+(define (work)
+  (try
+    (System.Console:WriteLine "working")
+    :result
+    (finally
+      (System.Console:WriteLine "tidying up"))))
+
+(work)
+;out> working
+;out> tidying up
+;=> :result
+```
+
+A call inside `try` or `using` is not a tail call, so do not put the recursive call of a long loop there.
+
+## Your own exceptions
+
+`(defexception Name (field...))` defines a .NET exception class. Make one with a message followed by the values of the
+fields, and read each field as a property.
+
+```lisp
+(defexception OutOfStock (Item))
+
+(try (throw (new OutOfStock "Sold out" "apples"))
+  (catch OutOfStock e
+    (list (.Message e) (.Item e))))
+;=> ("Sold out" "apples")
+```
+
+A field holds any value, unless you give it a type, as in `(Quantity System.Int32)`. `:base` derives from another
+exception class, so that a `catch` for the base catches both. The base's fields come first.
+
+```lisp
+(defexception OrderError (OrderId))
+(defexception PaymentDeclined :base OrderError ((Amount System.Decimal)))
+
+(try (throw (new PaymentDeclined "Card declined" 17 9.99M))
+  (catch OrderError e
+    (.OrderId e)))
+;=> 17
+```
+
+## using
+
+`(using (name value...) body...)` is like `let` for things that must be disposed of, such as files and streams. Each
+is disposed of when the body is left, last first, even if it throws.
+
+```lisp
+(using (reader (new System.IO.StringReader "first\nsecond"))
+  (.ReadLine reader))
+;=> "first"
+```
+
+## Recursion that is too deep
+
+A call that is not in [tail position](functions.md#loops-and-recursion) waits for the one inside it, and only so many
+can wait. On your own machine the limit is 10,000, and the error says `Call depth exceeded 10000`, or
+`The stack is full` if each call uses so much of the stack that it runs out first. In the browser the stack is much
+smaller: the limit is a couple of hundred, and the error says `The stack is full`. Both can be caught, but the fix is
+usually to carry a running total in a tail call, or to use a sequence function such as `reduce`.
+
+```lisp
+(define (length-of items so-far)
+  (if (empty? items)
+      so-far
+      (length-of (rest items) (+ so-far 1))))
+
+(length-of (apply list (System.Linq.Enumerable:Range 1 5000)) 0)
+;=> 5000
+```

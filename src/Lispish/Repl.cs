@@ -114,6 +114,6 @@ public static class Repl
         }
     }
 
-    private static bool IsIncomplete(ParseException e) =>
+    internal static bool IsIncomplete(ParseException e) =>
         e.Message.StartsWith("Unterminated", StringComparison.Ordinal);
 }

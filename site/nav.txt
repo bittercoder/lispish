@@ -1,0 +1,20 @@
+# The pages of the site, a line each, in the order of the navigation. A line in square brackets starts a chapter.
+index.md
+[The basics]
+getting-started.md
+values.md
+functions.md
+sequences.md
+[Data and abstraction]
+macros.md
+records.md
+errors.md
+[Working with .NET]
+dotnet.md
+classes.md
+[Larger programs]
+modules.md
+async.md
+[In the browser]
+browser.md
+repl.md

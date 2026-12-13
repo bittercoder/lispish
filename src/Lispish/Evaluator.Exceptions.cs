@@ -19,13 +19,11 @@ public sealed partial class Evaluator
         }
         catch (Exception error)
         {
-            // What .NET threw, if that is what happened, and otherwise the error from Lispish itself.
-            var exception = error is EvalException { InnerException: { } cause } ? cause : error;
+            var exception = Thrown(error);
             foreach (var clause in catches)
             {
                 if (!Matches(clause.Pattern, exception, env)) continue;
-                var scope = new Environment(env);
-                scope.Define(clause.Name.Name, new DotNetObject(exception));
+                var scope = CatchScope(clause, exception, env);
                 if (clause.When is null || IsTruthy(Eval(clause.When, scope))) return EvalBody(clause.Body, scope);
             }
 
@@ -36,6 +34,16 @@ public sealed partial class Evaluator
         {
             EvalBody(final, env);
         }
+    }
+
+    // What .NET threw, if that is what happened, and otherwise the error from Lispish itself.
+    private static Exception Thrown(Exception error) => error is EvalException { InnerException: { } cause } ? cause : error;
+
+    private static Environment CatchScope(Catch clause, Exception exception, Environment env)
+    {
+        var scope = new Environment(env);
+        scope.Define(clause.Name.Name, new DotNetObject(exception));
+        return scope;
     }
 
     private SExprBase EvalBody(List body, Environment env)

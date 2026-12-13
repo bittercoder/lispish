@@ -411,11 +411,13 @@ internal static partial class DotNet
             .Where(i => parameters[i].IsByRef && infos?[i] is not { IsIn: true, IsOut: false }).ToArray();
 
         var il = method.GetILGenerator();
-        EmitCall(il, () => bodies.Load(il, planned.Member.Function, entry => entry with
+        var member = planned.Member;
+        var calling = Calling(member.Name, returns, member.At, entry => entry with
         {
             Outputs = Enumerable.Range(0, parameters.Length).Where(i => outOnly[i]).ToArray(),
             Written = written
-        }), isStatic: false, parameters, outOnly, returns);
+        });
+        EmitCall(il, () => bodies.Load(il, member.Function, calling), isStatic: false, parameters, outOnly, returns);
     }
 
     // An accessor with no function of its own reads or writes a field.
@@ -609,7 +611,7 @@ internal static partial class DotNet
         var given = il.DeclareLocal(typeof(object[]));
         if (spec.BaseFunction >= 0)
         {
-            bodies.Load(il, spec.BaseFunction, e => e);
+            bodies.Load(il, spec.BaseFunction, Calling(null, typeof(void), spec.At));
             il.Emit(OpCodes.Ldloc, array);
             EmitTypes(il, parameters);
             il.Emit(OpCodes.Call, typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.BaseArguments))!);
@@ -628,7 +630,7 @@ internal static partial class DotNet
         il.Emit(OpCodes.Call, constructor);
         if (spec.Function >= 0)
         {
-            bodies.Load(il, spec.Function, e => e);
+            bodies.Load(il, spec.Function, Calling(null, typeof(void), spec.At));
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldloc, array);
             il.Emit(OpCodes.Ldtoken, typeof(void));

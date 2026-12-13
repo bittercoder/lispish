@@ -1,0 +1,57 @@
+// The parts of the REPL that need neither a page nor the runtime.
+
+/** Earlier input, stepped through as the terminal does: what was being typed is there again on the way back. */
+export function createHistory(size = 500) {
+    const entries = [];
+    let at = 0; // the entry shown; the number of entries means the new one
+    let draft = '';
+
+    function step(to, current) {
+        if (to < 0 || to > entries.length) return null;
+        if (at === entries.length) draft = current;
+        at = to;
+        return at === entries.length ? draft : entries[at];
+    }
+
+    return {
+        add(entry) {
+            entries.push(entry);
+            if (entries.length > size) entries.shift();
+            at = entries.length;
+        },
+        /** The entry before the one shown, or null if there is none. */
+        previous: current => step(at - 1, current),
+        next: current => step(at + 1, current),
+    };
+}
+
+/** Whether a key recalls history ('previous' or 'next'), or is left to move the cursor (null). */
+export function historyStep(key, text, selectionStart, selectionEnd) {
+    if (selectionStart !== selectionEnd) return null;
+    if (key === 'ArrowUp') return text.slice(0, selectionStart).includes('\n') ? null : 'previous';
+    if (key === 'ArrowDown') return text.includes('\n', selectionStart) ? null : 'next';
+    return null;
+}
+
+/** How many of the oldest entries to drop, given the length of each, oldest first. */
+export function overflow(lengths, { entries, characters }) {
+    let drop = Math.max(0, lengths.length - entries);
+    let total = 0;
+    for (let i = drop; i < lengths.length; i++) total += lengths[i];
+    while (total > characters && drop < lengths.length - 1) total -= lengths[drop++];
+    return drop;
+}
+
+export const prompt = module => `${module ?? 'lispish'}> `;
+
+/**
+ * Enter puts a new line at a position in the input before it is known whether the input is complete. This gives what
+ * has been typed at that new line since, or null if the input has been changed some other way.
+ */
+export function typedAfter(before, at, now) {
+    const head = `${before.slice(0, at)}\n`;
+    const tail = before.slice(at);
+    return now.length >= head.length + tail.length && now.startsWith(head) && now.endsWith(tail)
+        ? now.slice(head.length, now.length - tail.length)
+        : null;
+}

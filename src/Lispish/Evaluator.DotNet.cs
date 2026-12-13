@@ -42,9 +42,7 @@ public sealed partial class Evaluator
                     var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
                     if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
-                        throw new EvalException(
-                            $"{head.Name} cannot be set on a copy of a struct; "
-                            + "give the copy a name, change it, and set it back", default);
+                        throw CopyOfStruct(head.Name, default);
                     var value = Eval(list[2], env);
                     DotNet.WriteMember(head.Name, args, value);
                     return value;
@@ -58,6 +56,9 @@ public sealed partial class Evaluator
             throw e.At(list.Position);
         }
     }
+
+    private static EvalException CopyOfStruct(string member, SourcePosition at) => new(
+        $"{member} cannot be set on a copy of a struct; give the copy a name, change it, and set it back", at);
 
     // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
     private SExprBase EvalEvent(List list, Environment env, bool add)

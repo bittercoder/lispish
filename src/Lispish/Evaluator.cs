@@ -42,7 +42,10 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>Whether it is a .NET member, which a cast written as an argument tells the argument's type.</summary>
     internal bool TakesTypes { get; init; }
 
-    public override string ToSyntax() => $"#<builtin {Name}>";
+    /// <summary>For an async function, which is called like a built-in, what it runs.</summary>
+    internal ClosureValue? Async { get; init; }
+
+    public override string ToSyntax() => Async is null ? $"#<builtin {Name}>" : Async.ToSyntax();
 }
 
 /// <summary>A user-defined function: its parameters, body, and the environment it was created in.</summary>
@@ -62,7 +65,7 @@ public sealed record ClosureValue(
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
 /// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
 /// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
+/// <c>lazy-seq</c>, <c>async-lambda</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
 /// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
 /// as <c>.Length</c> that has no definition is an instance member of its first argument, or an extension method. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
 /// </summary>
@@ -70,6 +73,11 @@ public sealed partial class Evaluator
 {
     private readonly Environment _global = new();
     [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
+
+    // How many evaluations nested since a function was last entered are of a macro's expansion. Recursion starts this
+    // again at every call, so when it is large it is the expanding that does not end.
+    [ThreadStatic] private static int _nestedExpansions;
+    private const int RunawayExpansions = 100;
     private ProtocolValue _sequenceProtocol = null!;
 
     /// <summary>
@@ -80,6 +88,7 @@ public sealed partial class Evaluator
 
     public Evaluator()
     {
+        DefineBuiltin("awaits?", EvalAwaits);
         DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add);
         DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply);
         DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract);
@@ -109,6 +118,7 @@ public sealed partial class Evaluator
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;
+        _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
     }
 
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
@@ -125,7 +135,7 @@ public sealed partial class Evaluator
         Current = this;
         try
         {
-            return Eval(expr, env);
+            return EvalOrWait(expr, env);
         }
         finally
         {
@@ -140,6 +150,7 @@ public sealed partial class Evaluator
         var inFunction = false; // whether this evaluation has entered a function, and so counts towards the depth
 
         var expansions = 0; // since a function was last called
+        int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
 
         // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
         (string Name, SourcePosition At)? expanded = null;
@@ -202,6 +213,8 @@ public sealed partial class Evaluator
                         case "macroexpand-all":
                             return Result(EvalMacroexpand(list, env, special.Name));
                         case "lambda": return Result(EvalLambda(list, env));
+                        case "async-lambda": return Result(EvalAsyncLambda(list, env));
+                        case "await": throw AwaitOutsideAsync(list);
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
@@ -249,11 +262,24 @@ public sealed partial class Evaluator
                 var callee = Eval(head, env);
                 if (callee is MacroValue macro)
                 {
+                    if (expansions == 0)
+                    {
+                        expandingOutside ??= _nestedExpansions;
+                        _nestedExpansions++;
+                    }
+
                     // An expansion takes the place of the call, so it is in tail position if the call was. Counting them
                     // catches a macro that never stops expanding, whether it does so in tail position or by nesting.
                     if (++expansions > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                    {
+                        // Out of stack inside calls, it is more likely that they are what has used it, unless expansions
+                        // have nested a long way since the last one.
+                        if (expansions <= MaxExpansions && _depth > 0 && _nestedExpansions <= RunawayExpansions)
+                            throw StackFull(list.Position);
                         throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position);
-                    expr = Expand(macro, list);
+                    }
+
+                    expr = Expand(macro, list, env);
                     expanded ??= (macro.Name, list.Position);
                     continue;
                 }
@@ -308,6 +334,9 @@ public sealed partial class Evaluator
                     inFunction = true;
                 }
 
+                expandingOutside ??= _nestedExpansions;
+                _nestedExpansions = 0;
+
                 // Only now, as a call that fails to be made is part of the expansion it is written in.
                 expanded = null;
 
@@ -329,16 +358,21 @@ public sealed partial class Evaluator
         finally
         {
             if (inFunction) _depth--;
+            if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }
 
-    // The stack check covers a host thread too small for the depth limit to be reached.
+    // The stack check covers a host thread too small for the depth limit to be reached, as a browser's is.
     private void EnterCall(SourcePosition at)
     {
-        if (_depth >= MaxCallDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw StackFull(at);
         _depth++;
     }
+
+    private static EvalException StackFull(SourcePosition at) => new(
+        $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; " +
+        "a tail call can go on for ever", at);
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
@@ -391,7 +425,11 @@ public sealed partial class Evaluator
     private static SExprBase EvalLambda(List list, Environment env)
     {
         if (list.Count < 3 || list[1] is not List parameters)
-            throw new EvalException("lambda expects (lambda (parameter...) body...)", list.Position);
+        {
+            var form = ((Symbol)list.First).Name;
+            throw new EvalException($"{form} expects ({form} (parameter...) body...)", list.Position);
+        }
+
         return MakeClosure(null, parameters, list.Rest.Rest, env, list.Position) with { IsLambda = true };
     }
 
@@ -450,10 +488,19 @@ public sealed partial class Evaluator
     // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.
     private SExprBase SelectBranch(List list, Environment env)
     {
+        CheckIf(list);
+        return Branch(list, Eval(list[1], env));
+    }
+
+    private static void CheckIf(List list)
+    {
         if (list.Count is not (3 or 4))
             throw new EvalException("if expects (if test then) or (if test then else)", list.Position);
+    }
 
-        if (IsTruthy(Eval(list[1], env))) return list[2];
+    private static SExprBase Branch(List list, SExprBase test)
+    {
+        if (IsTruthy(test)) return list[2];
         return list.Count == 4 ? list[3] : NilValue.Instance;
     }
 
@@ -461,11 +508,15 @@ public sealed partial class Evaluator
     // evaluated in tail position. If none is true the answer is nil.
     private SExprBase SelectClause(List form, Environment env)
     {
-        if (form.Count % 2 == 0) throw new EvalException("cond expects pairs of a test and a result", form.Position);
-
+        CheckCond(form);
         for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
             if (IsTruthy(Eval(clause.First, env))) return clause.Rest.First;
         return NilValue.Instance;
+    }
+
+    private static void CheckCond(List form)
+    {
+        if (form.Count % 2 == 0) throw new EvalException("cond expects pairs of a test and a result", form.Position);
     }
 
     // (and expr...) and (or expr...) stop at the first value that decides the answer, which is false for "and" and
@@ -489,17 +540,11 @@ public sealed partial class Evaluator
     // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
     private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
     {
-        if (form.Count < 2 || form[1] is not List bindings)
-            throw new EvalException("let expects (let (name value...) body...)", form.Position);
-
+        var bindings = LetBindings(form);
         var scope = env;
         for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
         {
-            if (rest.First is not Symbol { Package: null } name)
-                throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
-            if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
-
-            RequireBindable(name);
+            var name = LetName(rest);
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
@@ -508,6 +553,21 @@ public sealed partial class Evaluator
 
         if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
         return (EvalAllButLast(form.Rest.Rest, scope), scope);
+    }
+
+    private static List LetBindings(List form) => form.Count >= 2 && form[1] is List bindings
+        ? bindings
+        : throw new EvalException("let expects (let (name value...) body...)", form.Position);
+
+    // The name at the front of what is left of a let's bindings, which has a value after it.
+    private static Symbol LetName(List rest)
+    {
+        if (rest.First is not Symbol { Package: null } name)
+            throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
+        if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
+
+        RequireBindable(name);
+        return name;
     }
 
     // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body
@@ -520,8 +580,12 @@ public sealed partial class Evaluator
     }
 
     // A function bound to a name is shown by that name.
-    private static SExprBase Named(SExprBase value, string name) =>
-        value is ClosureValue { Name: null } anonymous ? anonymous with { Name = name } : value;
+    private SExprBase Named(SExprBase value, string name) => value switch
+    {
+        ClosureValue { Name: null } anonymous => anonymous with { Name = name },
+        BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(anonymous with { Name = name }),
+        _ => value
+    };
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
