@@ -23,6 +23,7 @@ The examples on these pages run in your browser. Press **Run**, change the code,
 - [Sequences](sequences.md): lists, lazy sequences, LINQ, sets and dictionaries.
 - [Macros](macros.md): code that writes code, and new forms of your own.
 - [Records, generics and protocols](records.md): your own data types, and functions that choose by type.
+- [Errors and resources](errors.md): exceptions, your own exception types, and disposing of things.
 - [REPL](repl.md): a prompt in the browser for trying things.
 
 ## If you know Clojure

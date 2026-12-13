@@ -6,4 +6,5 @@ functions.md
 sequences.md
 macros.md
 records.md
+errors.md
 repl.md
