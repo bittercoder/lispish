@@ -247,6 +247,7 @@ public sealed partial class Evaluator
         // was called from.
         ClosureValue? entered = null;
         SourcePosition enteredAt = default;
+        SourcePosition enteredFrom = default; // the last call written in the program that entered a function
 
         var expansions = 0; // since a function was last called
         int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
@@ -431,6 +432,7 @@ public sealed partial class Evaluator
                 var closure = (ClosureValue)callee;
                 expansions = 0;
                 env = Bind(closure, args, list.Position, call);
+                if (list.Position.IsKnown) enteredFrom = list.Position;
 
                 // A tail call replaces the function being evaluated, so only the first call adds to the depth.
                 if (entered is null)
@@ -457,6 +459,12 @@ public sealed partial class Evaluator
         catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
         {
             throw e.InExpansionOf(m.Name);
+        }
+        // A function that core tail called has no caller of its own to place a blame on it, so the call that led there
+        // is used, as nothing further out may be able to.
+        catch (EvalException e) when (!e.Position.IsKnown && enteredFrom.IsKnown && e.IsWithin(env))
+        {
+            throw e.At(enteredFrom);
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
