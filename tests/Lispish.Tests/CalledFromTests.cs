@@ -2,6 +2,8 @@ using Lispish;
 
 namespace Lispish.Tests;
 
+// Runs alone: what it reads back is shared by the whole process.
+[TestClass(DisableParallelization = true)]
 public sealed class CalledFromTests
 {
     private static EvalException Fails(string source, Evaluator? evaluator = null) =>

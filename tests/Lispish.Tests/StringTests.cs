@@ -3,6 +3,8 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>str, join and the printing functions, which are written in Lispish in core.lsp.</summary>
+// Runs alone: what it reads back is shared by the whole process.
+[TestClass(DisableParallelization = true)]
 public class StringTests
 {
     private static string Eval(string source)

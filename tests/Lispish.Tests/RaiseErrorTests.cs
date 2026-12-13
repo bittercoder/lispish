@@ -2,6 +2,8 @@ using Lispish;
 
 namespace Lispish.Tests;
 
+// Runs alone: what it reads back is shared by the whole process.
+[TestClass(DisableParallelization = true)]
 public sealed class RaiseErrorTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;

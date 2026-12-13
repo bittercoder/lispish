@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Tests;
 
+// Runs alone: what it reads back is shared by the whole process.
+[TestClass(DisableParallelization = true)]
 public class DiagnosticColourTests
 {
     private const string Code = "(define (area width height)\n  (* width height))\n(area \"a(\")\n";
