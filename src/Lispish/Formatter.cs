@@ -63,7 +63,8 @@ public static class Formatter
             node.Type == SyntaxNode.Kind.LineComment && node.Gap.Length > 0 ? node.Gap : " ";
 
         // How much of a node would go on the current line if it were not broken further, and whether that is all of it.
-        private static (int Width, bool Whole) Measure(SyntaxNode node)
+        // Measuring stops once past the limit, so that a long line is not walked again and again.
+        private static (int Width, bool Whole) Measure(SyntaxNode node, int limit)
         {
             if (node.Type is not (SyntaxNode.Kind.List or SyntaxNode.Kind.Prefix))
             {
@@ -78,9 +79,9 @@ public static class Formatter
                 var child = node.Children[i];
                 if (i > 0 && child.Breaks > 0) return (total, false);
                 if (i > 0) total += SpaceBefore(child).Length;
-                var (size, whole) = Measure(child);
+                var (size, whole) = Measure(child, limit);
                 total += size;
-                if (!whole || child.Type == SyntaxNode.Kind.LineComment) return (total, false);
+                if (!whole || child.Type == SyntaxNode.Kind.LineComment || total > limit) return (total, false);
             }
 
             return (total + (isList ? 1 : 0), true);
@@ -89,12 +90,14 @@ public static class Formatter
         // Whether the items from one, up to the next line break in the source, go past the width from a column.
         private bool Overflows(List<SyntaxNode> items, int from, int column, int trailing)
         {
+            if (width == int.MaxValue) return false;
+
             for (var i = from; i < items.Count; i++)
             {
                 if (i > from && items[i].Breaks > 0) return column > width;
                 if (items[i].Type == SyntaxNode.Kind.LineComment) return column > width; // comments may overhang
                 if (i > from) column++;
-                var (size, whole) = Measure(items[i]);
+                var (size, whole) = Measure(items[i], width);
                 column += size;
                 if (!whole) return column > width;
             }
@@ -138,9 +141,9 @@ public static class Formatter
             var column = _column + 1;
             for (var i = first; i < items.Count; i++)
             {
-                var size = Measure(items[i]).Width;
+                var size = Measure(items[i], width).Width;
                 if (items[i] is { Type: SyntaxNode.Kind.Atom, Text: [':', ..] } && i + 1 < items.Count)
-                    size += 1 + Measure(items[++i]).Width;
+                    size += 1 + Measure(items[++i], width).Width;
                 if (column + size > width) return false;
             }
 

@@ -27,6 +27,7 @@ public static class Repl
 
         var pager = new ReplPager(output, color);
         var pending = "";
+        var last = ""; // what was entered last, which (fmt) formats
         while (true)
         {
             var line = readLine(pending.Length == 0 ? Prompt : ContinuationPrompt, pending);
@@ -59,6 +60,12 @@ public static class Repl
                 continue;
             }
 
+            if (command == "(fmt)" || command.StartsWith("(fmt ", StringComparison.Ordinal) && command.EndsWith(')'))
+            {
+                ShowFormatted(output, command[4..^1].Trim(), last);
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(text))
             {
                 pending = "";
@@ -83,6 +90,7 @@ public static class Repl
             }
 
             pending = "";
+            last = text;
             foreach (var expression in expressions)
             {
                 // An expansion is code to be read, so it is laid out as code.
@@ -96,6 +104,33 @@ public static class Repl
                     }))
                     break;
             }
+        }
+    }
+
+    // (fmt), (fmt 60), (fmt "file.lsp") and (fmt "file.lsp" 60). Nothing is written to the file.
+    private static void ShowFormatted(TextWriter output, string arguments, string last)
+    {
+        var width = 80;
+        var space = arguments.LastIndexOf(' ');
+        if (int.TryParse(arguments[(space + 1)..], out var columns) && columns > 0)
+        {
+            width = columns;
+            arguments = arguments[..Math.Max(space, 0)].Trim();
+        }
+
+        try
+        {
+            var source = arguments switch
+            {
+                "" => last.Length > 0 ? last : throw new IOException("Nothing to format yet"),
+                ['"', .. var path, '"'] => File.ReadAllText(path),
+                _ => throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
+            };
+            output.Write(Formatter.Format(source, width));
+        }
+        catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine($"Error: {e.Message}");
         }
     }
 
