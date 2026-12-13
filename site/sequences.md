@@ -188,8 +188,8 @@ A set holds each item once. As with `dict`, the type can be written first or lef
 ;=> ("a" "b" "c")
 ```
 
-A first item that names a type is read as the type. Among the names that do are `string`, `int` and `object`, so write
-the type as well if the first item is a variable called one of those.
+A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
+or a key like any other. In the same way, a program's own `dict` or `hash-set` is called instead of these.
 
 ### Other .NET collections
 

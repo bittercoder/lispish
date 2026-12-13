@@ -71,7 +71,7 @@ public class NamesTests
     [Fact]
     public void ListsEverySpecialFormTheEvaluatorHandles()
     {
-        var handled = Regex.Matches(File.ReadAllText(EvaluatorSource()), "case \"([^\"]+)\":")
+        var handled = Regex.Matches(File.ReadAllText(EvaluatorSource()), "case \"([^\"]+)\"(?: when [^:\n]+)?:")
             .Select(m => m.Groups[1].Value)
             .Order(StringComparer.Ordinal);
         Assert.Equal(handled, Evaluator.SpecialForms.Order(StringComparer.Ordinal));

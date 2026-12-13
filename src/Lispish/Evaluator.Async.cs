@@ -101,7 +101,8 @@ public sealed partial class Evaluator
                 if (expr is not List list || !Awaits(list, env)) return Eval(expr, env);
 
                 var head = list.First;
-                if (head is Symbol { Package: null } special && SpecialForms.Contains(special.Name))
+                if (head is Symbol { Package: null } special && SpecialForms.Contains(special.Name)
+                    && !IsRedefined(special, env))
                 {
                     switch (special.Name)
                     {
