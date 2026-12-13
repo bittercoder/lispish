@@ -344,6 +344,43 @@
       (format-with control (first args) (rest args))
       (format-with System.Globalization.CultureInfo:InvariantCulture control args)))
 
+; ---- $: format with expressions in the braces, as C#'s $"..." has
+
+;   ($ "{name} has {(+ n 1)} new")
+;   ($ (name "sam") (total 1234.5) "{name} owes {total,10:N2}")
+;   ($ :culture culture "{total:N2}")
+; The bindings are made in order, as by let. The template has to be written out, as the expressions in it are read
+; when the code is expanded. A name followed by a colon is a name and a format, so write (do Math:PI) for a member.
+
+(defgeneric string? (x))
+(defmethod string? (x) false)
+(defmethod string? ((x string)) true)
+
+(defgeneric symbol? (x))
+(defmethod symbol? (x) false)
+(defmethod symbol? ((x symbol)) true)
+
+; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
+(define (interpolation-options options bindings culture)
+  (if (empty? options)
+      (list bindings culture)
+      (let (option (first options))
+        (cond (and (equals option :culture) (not (empty? (rest options))))
+              (interpolation-options (rest (rest options)) bindings (list (second options)))
+              (and (list? option) (equals (.Count (drop 0 option)) 2) (symbol? (first option)))
+              (interpolation-options (rest options) `(,@bindings ,@option) culture)
+              :else (format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
+
+(defmacro $ (& parts)
+  (when (empty? parts) (format-fail "$ needs a template"))
+  (let (backwards (reverse parts)
+        template (first backwards))
+    (unless (string? template) (format-fail "$: the template must be a string, got " (pr-str template)))
+    (let (options (interpolation-options (reverse (rest backwards)) (list) (list))
+          read (read-interpolation template)
+          call `(format ,@(second options) ,@read))
+      (if (empty? (first options)) call `(let ,(first options) ,call)))))
+
 ; ---- cl-format, with Common Lisp's ~ directives
 
 ; A control string is split into text and directives. A directive is read as (parameters colon? at? character), and
