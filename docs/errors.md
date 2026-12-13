@@ -127,6 +127,9 @@ line; calls made inside `core.lsp` or by C# code are not listed either, and nor 
 shown at. A call that repeats, as in recursion, is listed once with how many times. A long list keeps the eight
 innermost and two outermost lines and says how many calls are left out between them.
 
+An error that is thrown or awaited again starts a list of its own. A `catch` clause that throws what it caught keeps the
+calls made up to there.
+
 The lines are collected only while an error is on its way out, so calls that succeed pay nothing for them.
 
 ## Text that does not parse
@@ -227,7 +230,11 @@ The position is that of the argument from the moment the error is raised, so a `
 and so does a check in a `lazy-seq` that is read later. Without `:blame`, the check itself is underlined.
 
 `get`, `has?` and `put!` use `(check-on-error parameter test expected expression)`: it gives the expression's value,
-and blames the parameter only if that fails and the test is false. The test costs nothing until something fails.
+and blames the parameter only if that fails and the test is false. An exception that .NET threw is left as it is, to be
+caught by its type. The test costs nothing until something fails.
+
+Raising an error does not read a lazy sequence in order to show it, as it may be endless: what has not been produced yet
+is shown as `...`.
 
 Calls that pass their checks pay only for the test.
 
