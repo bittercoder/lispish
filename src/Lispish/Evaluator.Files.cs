@@ -115,7 +115,7 @@ public sealed partial class Evaluator
 
         try
         {
-            mine.Module = (await LoadAsync(path, "require", at)).Module;
+            mine.Module = (await Carry(LoadAsync(path, "require", at))).Module;
             mine.Done = true;
             return mine.Module;
         }
@@ -211,7 +211,7 @@ public sealed partial class Evaluator
     }
 
     private async ValueTask<SExprBase> LoadAsync(SExprBase[] args, SourcePosition at) =>
-        (await LoadAsync(FileArgument("load", args, at), "load", at)).Result;
+        (await Carry(LoadAsync(FileArgument("load", args, at), "load", at))).Result;
 
     private ValueTask<(SExprBase Result, Module? Module)> LoadAsync(string path, string name, SourcePosition at)
     {
@@ -281,7 +281,7 @@ public sealed partial class Evaluator
         try
         {
             SExprBase result = NilValue.Instance;
-            foreach (var expression in expressions) result = await EvalTopAsync(expression, env);
+            foreach (var expression in expressions) result = await Carry(EvalTopAsync(expression, env));
             return (result, header is null ? null : MakeModule(header, path, env));
         }
         finally

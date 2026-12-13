@@ -58,7 +58,7 @@ public sealed partial class Evaluator
     private async ValueTask<SExprBase> RequireAsync(List form, Environment env)
     {
         var require = ReadRequire(form, env);
-        return Import(require, await RequireFileAsync(require.File, form.Position), form, env);
+        return Import(require, await Carry(RequireFileAsync(require.File, form.Position)), form, env);
     }
 
     private sealed record Require(string File, string Written, Symbol? Alias,

@@ -23,7 +23,7 @@ public sealed partial class Evaluator
     {
         SExprBase result = NilValue.Instance;
         foreach (var expression in SourceStore.Parse(source))
-            result = await EvalTopAsync(expression, _replScope ?? _global);
+            result = await Carry(EvalTopAsync(expression, _replScope ?? _global));
         return result;
     });
 
@@ -58,7 +58,7 @@ public sealed partial class Evaluator
 
     private async ValueTask<SExprBase> EvalTopAsync(SExprBase expr, Environment env) =>
         expr is List list && MightSuspend(list, env)
-            ? await EvalAsync(list, env, tail: false)
+            ? await Carry(EvalAsync(list, env, tail: false))
             : Eval(expr, env);
 
     // Eval at the top level. Code with an await in it is run as EvalAsync runs it, and waited for here.
