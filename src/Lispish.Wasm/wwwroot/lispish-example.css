@@ -8,6 +8,7 @@
     --lispish-string: var(--teal);
     --lispish-comment: var(--muted);
     --lispish-error: var(--coral);
+    --lispish-variable: color-mix(in srgb, var(--iris) 55%, var(--ink));
     --lispish-bracket1: var(--iris);
     --lispish-bracket2: var(--amber);
     --lispish-bracket3: var(--teal);
@@ -128,3 +129,12 @@
 .lispish-value { color: var(--lispish-muted); }
 .lispish-error { color: var(--lispish-error); }
 .lispish-truncated { color: var(--lispish-muted); font-style: italic; }
+
+/* An error that says what its parts are: only they are coloured, and its code is coloured as code is. */
+.lispish-output .lispish-error.lispish-framed,
+.lispish-log .lispish-error.lispish-framed { color: var(--lispish-text); }
+.lispish-label, .lispish-primary { color: var(--lispish-error); font-weight: bold; }
+.lispish-secondary { color: var(--lispish-bracket1); font-weight: bold; }
+.lispish-title { font-weight: bold; }
+.lispish-border, .lispish-location { color: var(--lispish-muted); }
+.lispish-variable { color: var(--lispish-variable); }

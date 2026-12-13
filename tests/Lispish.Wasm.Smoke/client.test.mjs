@@ -203,3 +203,10 @@ test('format asks the runtime to lay code out to a width', async () => {
     worker().say({ type: 'done', id, result: '(a)' });
     assert.equal(await formatted, '(a)');
 });
+
+test('the colouring of an error goes with its text', () => {
+    const shown = [];
+    const output = limitOutput((...sent) => shown.push(sent));
+    output('error', 'error: no', '[{"start":0,"length":5,"class":"label"}]');
+    assert.deepEqual(shown, [['error', 'error: no', '[{"start":0,"length":5,"class":"label"}]']]);
+});

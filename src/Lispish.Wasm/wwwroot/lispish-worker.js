@@ -41,7 +41,8 @@ addEventListener('message', async ({ data: { id, method, args, cancel } }) => {
     postMessage({ type: 'started', id });
     try {
         if (runs.has(method)) {
-            args = [...args, limitOutput((kind, text) => postMessage({ type: 'output', id, kind, text }))];
+            args = [...args, limitOutput(
+                (kind, text, spans) => postMessage({ type: 'output', id, kind, text, spans }))];
         }
         postMessage({ type: 'done', id, result: await lispish[method](...args) });
     } catch (error) {

@@ -54,10 +54,10 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
             if (stale) view.clear();
             stale = false;
         };
-        const current = run = runtime.run(source, (kind, text) => {
+        const current = run = runtime.run(source, (kind, text, spans) => {
             if (run !== current) return;
             clearStale();
-            view.show(kind, text);
+            view.show(kind, text, spans);
         });
         setBusy(true);
         try {

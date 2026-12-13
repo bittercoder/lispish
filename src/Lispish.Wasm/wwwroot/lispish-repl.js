@@ -3,7 +3,7 @@
 // and mountRepls() fills it. A REPL has a runtime, and so a worker, to itself: what is defined is kept there, and
 // Stop can only end what runs by ending the worker.
 import { createRuntime, Stopped } from './lispish-client.js';
-import { coloured, create, createEditor } from './lispish-editor.js';
+import { coloured, create, createEditor, outputLine } from './lispish-editor.js';
 import { createSlowness } from './slow.js';
 import { createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
 
@@ -61,7 +61,7 @@ export function mountRepl(container, runtime = createRuntime()) {
 
     const note = text => append(() => log.append(create('div', { class: 'lispish-note' }, text)));
 
-    function show(kind, shown) {
+    function show(kind, shown, spans) {
         if (kind === 'clear') {
             log.replaceChildren();
             return;
@@ -80,7 +80,7 @@ export function mountRepl(container, runtime = createRuntime()) {
             if (kind === 'printed') log.append(create('span', { class: 'lispish-printed' }, shown));
             else {
                 if (unended) printed.firstChild.appendData('\n');
-                log.append(create('span', { class: `lispish-${kind}` }, shown + '\n'));
+                log.append(outputLine(kind, shown, spans));
             }
         });
     }
@@ -111,7 +111,7 @@ export function mountRepl(container, runtime = createRuntime()) {
         const previous = run;
         const mine = generation;
         running = true;
-        const current = run = runtime.replRun(source, (kind, shown) => { if (generation === mine) show(kind, shown); });
+        const current = run = runtime.replRun(source, (kind, shown, spans) => { if (generation === mine) show(kind, shown, spans); });
         update();
         try {
             await current.done;

@@ -14,6 +14,11 @@ export function create(tag, attributes = {}, ...children) {
 export const coloured = (text, spans) => segments(text, spans).map(([part, cls]) =>
     cls ? create('span', { class: `lispish-${cls}` }, part) : part);
 
+/** What a run showed, of a kind. An error that says how its parts are coloured is shown that way. */
+export const outputLine = (kind, text, spans) => create('span',
+    { class: spans ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
+    ...spans ? coloured(text, spans) : [text], '\n');
+
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 export function createEditor(runtime, label) {
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });

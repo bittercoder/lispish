@@ -3,6 +3,12 @@ using System.Text;
 
 namespace Lispish;
 
+/// <summary>A run of a diagnostic that is shown one way, such as its border or a bracket of its code.</summary>
+public sealed record StyleSpan(int Start, int Length, string Class);
+
+/// <summary>A diagnostic laid out, with what each part of it is, for it to be coloured by.</summary>
+public sealed record StyledText(string Text, IReadOnlyList<StyleSpan> Spans);
+
 /// <summary>
 /// Lays out a diagnostic for a person to read: the title, the source with the place underlined, and what else it has to
 /// say. Lines are separated by '\n', with none at the end.
@@ -13,18 +19,29 @@ public static class DiagnosticRenderer
     private const int MaxWidth = 120; // of a line of source, in columns, before it is cut down
     private const int MaxSpan = 6;    // lines of one expression, before its middle is left out
 
-    /// <summary>Shows any exception; one of Lispish's own has its source.</summary>
-    public static string Render(Exception error, bool color = false) => error switch
-    {
-        EvalException e => Render(e.Diagnostic, color),
-        ParseException e => Render(e.Diagnostic, color),
-        _ => Render(new Diagnostic(error.Message), color)
-    };
+    /// <summary>Whether errors written to the standard error stream should be coloured: to a terminal that wants it.</summary>
+    public static bool ColorsStandardError => !OperatingSystem.IsBrowser() && !Console.IsErrorRedirected
+        && string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
 
-    public static string Render(Diagnostic diagnostic, bool color = false)
+    /// <summary>Shows any exception; one of Lispish's own has its source.</summary>
+    public static string Render(Exception error, bool color = false) =>
+        color ? Ansi(Style(error)) : Style(error).Text;
+
+    public static string Render(Diagnostic diagnostic, bool color = false) =>
+        color ? Ansi(Style(diagnostic)) : Style(diagnostic).Text;
+
+    /// <summary>The same text as <see cref="Render(Exception, bool)"/> gives without colour, and what its parts are.</summary>
+    public static StyledText Style(Exception error) => Style(error switch
     {
-        var page = new Page(color);
-        page.Line(page.Red("error") + page.Bold($": {diagnostic.Title}"));
+        EvalException e => e.Diagnostic,
+        ParseException e => e.Diagnostic,
+        _ => new Diagnostic(error.Message)
+    });
+
+    public static StyledText Style(Diagnostic diagnostic)
+    {
+        var page = new Page();
+        page.Line(new("error", "label"), new($": {diagnostic.Title}", "title"));
 
         var labels = new List<(Label Label, bool Primary)>();
         if (diagnostic.Primary is { At.IsKnown: true } primary) labels.Add((primary, true));
@@ -38,8 +55,67 @@ public static class DiagnosticRenderer
         Value(page, diagnostic.ActualIntro, diagnostic.Actual);
         Paragraph(page, diagnostic.Hint);
         Value(page, "Called from:",
-            diagnostic.Calls.Count == 0 ? null : string.Join('\n', diagnostic.Calls.Select(Describe)));
-        return page.ToString();
+            diagnostic.Calls.Count == 0 ? null : string.Join('\n', diagnostic.Calls.Select(Describe)), "location");
+        return page.ToStyledText();
+    }
+
+    private static string Ansi(StyledText shown)
+    {
+        var text = new StringBuilder();
+        var done = 0;
+        foreach (var span in shown.Spans)
+        {
+            text.Append(shown.Text, done, span.Start - done).Append("\u001b[").Append(CodeOf(span.Class)).Append('m')
+                .Append(shown.Text, span.Start, span.Length).Append("\u001b[0m");
+            done = span.Start + span.Length;
+        }
+
+        return text.Append(shown.Text, done, shown.Text.Length - done).ToString();
+    }
+
+    private static string CodeOf(string style) => style switch
+    {
+        "label" or "primary" => "1;31",
+        "title" => "1",
+        "secondary" => "1;34",
+        "border" or "location" => "90",
+        "variable" => "38;5;152",
+        "head" => "94",
+        "string" => "38;5;209",
+        "comment" => "32",
+        "unmatched" => "97;41",
+        "bracket1" => "33",
+        "bracket2" => "35",
+        "bracket3" => "36",
+        _ => "0"
+    };
+
+    private static string? ClassOf(Style style) => style switch
+    {
+        Lispish.Style.Plain => null,
+        Lispish.Style.Text => "string",
+        Lispish.Style.Name => "variable",
+        _ => style.ToString().ToLowerInvariant()
+    };
+
+    // Neighbouring characters that are shown alike, as one part.
+    private static IEnumerable<Part> Parts(IEnumerable<(string Text, string? Class)> characters)
+    {
+        var text = new StringBuilder();
+        string? style = null;
+        foreach (var character in characters)
+        {
+            if (character.Class != style && text.Length > 0)
+            {
+                yield return new Part(text.ToString(), style);
+                text.Clear();
+            }
+
+            style = character.Class;
+            text.Append(character.Text);
+        }
+
+        if (text.Length > 0) yield return new Part(text.ToString(), style);
     }
 
     private static string Describe(CalledFrom call)
@@ -54,16 +130,28 @@ public static class DiagnosticRenderer
     private static void Paragraph(Page page, string? text)
     {
         if (text is null) return;
-        page.Line("");
-        page.Line(text);
+        page.Line();
+        page.Line(new Part(text));
     }
 
-    private static void Value(Page page, string intro, string? value)
+    // A block set off from the text. One that reads as code, rather than as words, is coloured as code is.
+    private static void Value(Page page, string intro, string? value, string? style = null)
     {
         if (value is null) return;
         Paragraph(page, intro);
-        page.Line("");
-        foreach (var line in value.ReplaceLineEndings("\n").Split('\n')) page.Line("    " + line);
+        page.Line();
+        value = value.ReplaceLineEndings("\n");
+        var code = style is null && value.Length > 0 && (value[0] is '(' or '#' or '"' or ':' or '-' || char.IsAsciiDigit(value[0]));
+        var styles = code ? Highlighter.Classify(value, names: true) : null;
+        var start = 0;
+        foreach (var line in value.Split('\n'))
+        {
+            var from = start;
+            page.Line([new("    "), ..styles is null
+                ? [new Part(line, style)]
+                : Parts(line.Select((c, i) => (c.ToString(), ClassOf(styles[from + i]))))]);
+            start += line.Length + 1;
+        }
     }
 
     // The lines an expression covers, from its first character to just after its last.
@@ -82,10 +170,19 @@ public static class DiagnosticRenderer
         var place = name is not null ? $"{name}:{first.Line}:{first.Column}"
             : spans.Count > 0 ? $"input:{first.Line}:{first.Column}"
             : $"line {first.Line}, column {first.Column}";
-        page.Line($"{margin}{page.Blue("┌─")} {place}");
+        page.Line(new(margin), new("┌─", "border"), new(" "), new(place, "location"));
         if (spans.Count == 0) return;
 
-        page.Line($"{margin}{page.Blue("│")}");
+        page.Line(new(margin), new("│", "border"));
+        var styles = Highlighter.Classify(source!.Text, names: true);
+        var starts = new int[lines.Length];
+        for (int i = 0, at = 0; i < lines.Length; i++)
+        {
+            starts[i] = at;
+            var newline = source.Text.IndexOf('\n', at);
+            at = newline + 1;
+        }
+
         var bracketed = spans.Any(s => s.EndLine > s.Line);
         var shownTo = 0;
 
@@ -93,21 +190,21 @@ public static class DiagnosticRenderer
         (int From, int To) WindowOf(int number) =>
             Window(lines[number - 1], [..spans.Where(s => s.Line == number)]);
 
-        void Source(int number, string bracket)
+        void Source(int number, Part bracket)
         {
-            var (text, _) = Display(lines[number - 1], 0);
             var (from, to) = WindowOf(number);
             var gutter = number.ToString(CultureInfo.InvariantCulture).PadLeft(width);
-            page.Line($"{page.Blue($"{gutter} │")} {bracket}{Cut(text, from, to)}".TrimEnd());
+            page.Line([new($"{gutter} │", "border"), new(" "), bracket,
+                ..Code(lines[number - 1], styles.AsSpan(starts[number - 1]), from, to)]);
             shownTo = number;
         }
 
-        void Under(string text) => page.Line($"{margin}{page.Blue("│")} {text}".TrimEnd());
+        void Under(params Part[] parts) => page.Line([new(margin), new("│", "border"), new(" "), ..parts]);
 
         foreach (var span in spans)
         {
-            if (shownTo > 0 && span.Line > shownTo + 1) page.Line($"{margin}{page.Blue("⋮")}");
-            var indent = bracketed ? "  " : "";
+            if (shownTo > 0 && span.Line > shownTo + 1) page.Line(new(margin), new("⋮", "border"));
+            var indent = new Part(bracketed ? "  " : "");
             if (span.EndLine == span.Line)
             {
                 if (shownTo != span.Line) Source(span.Line, indent);
@@ -119,7 +216,7 @@ public static class DiagnosticRenderer
                 start = Math.Clamp(start - from, 0, MaxWidth - 1);
                 length = Math.Min(length, MaxWidth - start);
                 var marks = new string(span.Primary ? '^' : '-', length);
-                Under($"{indent}{new string(' ', start)}{page.Mark(marks, span.Primary)}{Note(page, span)}");
+                Under([indent, new(new string(' ', start)), Mark(marks, span.Primary), ..Note(span)]);
                 continue;
             }
 
@@ -128,22 +225,24 @@ public static class DiagnosticRenderer
             {
                 if (count > MaxSpan && number == span.Line + 3)
                 {
-                    page.Line($"{margin}{page.Blue("⋮")} {page.Mark("│", span.Primary)}");
+                    page.Line(new(margin), new("⋮", "border"), new(" "), Mark("│", span.Primary));
                     number = span.EndLine - 2;
                     continue;
                 }
 
-                Source(number, page.Mark(number == span.Line ? "╭" : "│", span.Primary) + " ");
+                Source(number, Mark(number == span.Line ? "╭ " : "│ ", span.Primary));
             }
 
             var last = lines[span.EndLine - 1];
             var reach = Math.Clamp(Display(last, span.End).Column - WindowOf(span.EndLine).From - 1, 0, MaxWidth);
-            Under(page.Mark($"╰─{new string('─', reach)}{(span.Primary ? '^' : '-')}", span.Primary) + Note(page, span));
+            Under([Mark($"╰─{new string('─', reach)}{(span.Primary ? '^' : '-')}", span.Primary), ..Note(span)]);
         }
     }
 
-    private static string Note(Page page, Span span) =>
-        span.Text is null ? "" : " " + page.Mark(span.Text, span.Primary);
+    private static Part Mark(string text, bool primary) => new(text, primary ? "primary" : "secondary");
+
+    private static Part[] Note(Span span) =>
+        span.Text is null ? [] : [new(" "), Mark(span.Text, span.Primary)];
 
     // The end of an expression is not recorded, so the one at the position is read again to find it.
     private static Span? Locate(string? text, string[] lines, Label label, bool primary)
@@ -244,19 +343,28 @@ public static class DiagnosticRenderer
         return (from, from + MaxWidth);
     }
 
-    private static string Cut(string text, int from, int to)
+    // The columns of a line from one to another, coloured, with tabs expanded and an ellipsis for what is cut.
+    private static IEnumerable<Part> Code(string line, ReadOnlySpan<Style> styles, int from, int to)
     {
-        var cut = new StringBuilder(from > 0 ? "…" : "");
-        var column = 0;
-        foreach (var rune in text.EnumerateRunes())
+        var shown = new List<(string, string?)>();
+        if (from > 0) shown.Add(("…", null));
+        var (column, i) = (0, 0);
+        foreach (var rune in line.EnumerateRunes())
         {
-            var width = WidthOf(rune);
-            if (column >= from + (from > 0 ? 1 : 0) && column + width <= to) cut.Append(rune.ToString());
-            column += width;
+            var style = ClassOf(styles[i]);
+            i += rune.Utf16SequenceLength;
+            var tab = rune.Value == '\t';
+            var text = tab || Rune.IsControl(rune) ? " " : rune.ToString();
+            var width = tab || Rune.IsControl(rune) ? 1 : WidthOf(rune);
+            for (var n = tab ? TabWidth - column % TabWidth : 1; n > 0; n--)
+            {
+                if (column >= from + (from > 0 ? 1 : 0) && column + width <= to) shown.Add((text, style));
+                column += width;
+            }
         }
 
-        if (column > to) cut.Append('…');
-        return cut.ToString();
+        if (column > to) shown.Add(("…", null));
+        return Parts(shown);
     }
 
     private static string Short(string path)
@@ -266,22 +374,34 @@ public static class DiagnosticRenderer
         return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
     }
 
-    private sealed class Page(bool color)
+    private readonly record struct Part(string Text, string? Class = null);
+
+    private sealed class Page
     {
         private readonly StringBuilder _text = new();
+        private readonly List<StyleSpan> _spans = [];
 
-        public void Line(string line)
+        // Spaces at the end of a line are left off.
+        public void Line(params Part[] parts)
         {
             if (_text.Length > 0) _text.Append('\n');
-            _text.Append(line);
+            var start = _text.Length;
+            foreach (var part in parts)
+            {
+                if (part.Class is not null && part.Text.Length > 0)
+                    _spans.Add(new StyleSpan(_text.Length, part.Text.Length, part.Class));
+                _text.Append(part.Text);
+            }
+
+            while (_text.Length > start && _text[^1] == ' ') _text.Length--;
+            while (_spans.Count > 0 && _spans[^1].Start + _spans[^1].Length > _text.Length)
+            {
+                var last = _spans[^1];
+                _spans.RemoveAt(_spans.Count - 1);
+                if (last.Start < _text.Length) _spans.Add(last with { Length = _text.Length - last.Start });
+            }
         }
 
-        private string Paint(string code, string text) => color ? $"\u001b[{code}m{text}\u001b[0m" : text;
-        public string Red(string text) => Paint("1;31", text);
-        public string Blue(string text) => Paint("34", text);
-        public string Bold(string text) => Paint("1", text);
-        public string Mark(string text, bool primary) => primary ? Paint("31", text) : Blue(text);
-
-        public override string ToString() => _text.ToString();
+        public StyledText ToStyledText() => new(_text.ToString(), _spans);
     }
 }

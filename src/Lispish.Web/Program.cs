@@ -29,7 +29,7 @@ void Run()
     }
     catch (Exception e) when (e is EvalException or ParseException or IOException)
     {
-        Console.Error.WriteLine(DiagnosticRenderer.Render(e));
+        Console.Error.WriteLine(DiagnosticRenderer.Render(e, DiagnosticRenderer.ColorsStandardError));
         exitCode = 1;
     }
 }

@@ -9,8 +9,7 @@ var main = new Thread(() =>
     if (args is ["fmt", ..]) status = FormatCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
     else if (args.Length > 0)
     {
-        var color = !Console.IsErrorRedirected
-                    && string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
+        var color = DiagnosticRenderer.ColorsStandardError;
         status = Script.Run(args[0], args[1..], Console.Error, color: color);
     }
     else Run();

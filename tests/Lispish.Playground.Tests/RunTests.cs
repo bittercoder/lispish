@@ -16,6 +16,14 @@ public class RunTests
     // A number is written in two pieces, itself and the end of the line, so they are put together.
     private static string PrintedBy(List<PlaygroundOutput> output) =>
         string.Concat(output.Where(o => o.Kind == OutputKind.Printed).Select(o => o.Text));
+    [Fact]
+    public async Task AnErrorSaysHowItsPartsAreColoured()
+    {
+        var error = Assert.Single(await Run("(nope)"));
+
+        Assert.Contains(error.Spans, s => s.Class == "label" && error.Text.Substring(s.Start, s.Length) == "error");
+    }
+
 
     [Fact]
     public void Format_LaysCodeOutToTheWidth() =>
@@ -48,7 +56,7 @@ public class RunTests
                     Message = "Unbound symbol: nope (line 1, column 3)"
                 }
             ],
-            output);
+            output.Select(shown => shown with { Spans = [] }));
     }
 
     [Fact]

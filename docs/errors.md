@@ -26,7 +26,8 @@ error: Division by zero
   │ ╰──────^
 ```
 
-The script runner, the REPL, the web playground and `lispish-web` all show errors this way. `lispish-web` also writes an
+The script runner, the REPL, the web playground and `lispish-web` all show errors this way. Where there is colour, the frame, the
+title and the underlines are told apart, and the code is highlighted as it is in the editor, names included. `lispish-web` also writes an
 error raised by an endpoint to standard error. The terminal uses colour unless `NO_COLOR` is set or the output is
 redirected.
 
