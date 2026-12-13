@@ -39,6 +39,16 @@ public class ReplTests
         Assert.Equal([new PlaygroundOutput(OutputKind.Clear, "")], _output);
     }
 
+    [Theory]
+    [InlineData("more")]
+    [InlineData("clear")]
+    [InlineData("in-module")]
+    public async Task AFunctionOfTheUsersNamedAsACommand_IsCalled(string name)
+    {
+        await Run($"(define ({name}) 42)");
+        Assert.Equal(["42"], await Run($"({name})"));
+    }
+
     [Fact]
     public async Task InModule_EntersAndLeavesAModule()
     {

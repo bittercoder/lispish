@@ -117,7 +117,8 @@ public sealed class PlaygroundSession
             if (_session._state == this) _session._output(new PlaygroundOutput(kind, text));
         }
 
-        // The commands of the terminal REPL are recognised wherever they are a whole expression of their own.
+        // The commands of the terminal REPL are recognised wherever they are a whole expression of their own, unless
+        // the name has been defined, when it is that which is meant.
         public async Task Run(SExprBase expression)
         {
             switch (CommandName(expression, out var call))
@@ -142,10 +143,12 @@ public sealed class PlaygroundSession
             }
         }
 
-        private static string? CommandName(SExprBase expression, out List call)
+        private string? CommandName(SExprBase expression, out List call)
         {
             call = expression as List ?? new List([]);
-            return call is { IsEmpty: false, First: Symbol { Package: null } head } ? head.Name : null;
+            return call is { IsEmpty: false, First: Symbol { Package: null } head } && !_evaluator.IsDefined(head.Name)
+                ? head.Name
+                : null;
         }
     }
 

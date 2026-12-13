@@ -186,6 +186,9 @@ public sealed partial class Evaluator
         _replScope = (found ?? throw new EvalException($"in-module: no module named {name} has been loaded", default)).Scope;
     }
 
+    /// <summary>Whether a name means something where the REPL's input is evaluated.</summary>
+    internal bool IsDefined(string name) => (_replScope ?? _global).TryLookup(name, out _);
+
     // Makes a file as if it had not been required, so that requiring it evaluates it again.
     private void Forget(string path)
     {
