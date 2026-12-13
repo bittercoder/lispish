@@ -73,13 +73,15 @@ Columns come from nesting them:
 ## format
 
 `format` is .NET's `String.Format`, with the invariant culture: `{0}` is the first argument, `{1,8:N2}` the second,
-padded to 8 characters with two places.
+padded to 8 characters with two places. To use another culture, put it first, as with `String.Format`.
 
 ```lisp
 (format "{0} owes {1:N2}" "Ann" 1234.5)
 ;=> "Ann owes 1,234.50"
 (format "{0,-6}|{1,6:N2}|" "tea" 2.5)
 ;=> "tea   |  2.50|"
+(format (System.Globalization.CultureInfo:GetCultureInfo "de-DE") "{0:N2}" 1234.5)
+;=> "1.234,50"
 ```
 
 ## cj-format

@@ -329,13 +329,20 @@
 
 ; ---- format, which is .NET's String.Format
 
-; (format "{0} owes {1:N2}" name total). The culture is the invariant one, as for the other ways of formatting.
-(define (format control & args)
+;   (format "{0} owes {1:N2}" name total)
+;   (format culture "{0} owes {1:N2}" name total)
+; The culture is the invariant one, as for the other ways of formatting, unless one comes first.
+
+(define (format-provider? x) (not (equals (as System.IFormatProvider x) nil)))
+
+(define (format-with culture control args)
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
-  (apply System.String:Format
-         System.Globalization.CultureInfo:InvariantCulture
-         control
-         (map (lambda (x) (if (equals x nil) "" x)) args)))
+  (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args)))
+
+(define (format control & args)
+  (if (format-provider? control)
+      (format-with control (first args) (rest args))
+      (format-with System.Globalization.CultureInfo:InvariantCulture control args)))
 
 ; ---- cl-format, with Common Lisp's ~ directives
 
