@@ -383,6 +383,8 @@ public class LambdaTests
     }
 }
 
+// Runs alone: what it reads back is shared by the whole process.
+[TestClass(DisableParallelization = true)]
 public class ReplTests
 {
     private static string Run(string input)
