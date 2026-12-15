@@ -8,7 +8,7 @@
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
-          dolist))
+          dolist defstruct))
 
 (define t true)
 
@@ -221,3 +221,16 @@
 ; Iteration. (dolist (x list result) body...) and (dotimes (i n result) body...) give the result form, or nil. dotimes is the language's own, which takes a result form.
 (defmacro dolist ((x coll & result) & body)
   `(do (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result)))
+
+; (defstruct dog name breed age) is a record dog, with make-dog taking its fields as keywords, and dog-p. A field written
+; (name default) has that default; any other is nil when left out. A record cannot be changed, so there is no setf of a field.
+(define (cl-field-name field) (if (list? field) (first field) field))
+
+(defmacro defstruct (name & fields)
+  (do
+    (define make (intern (str "make-" name)))
+    (define predicate (intern (str name "-p")))
+    `(do (defrecord ,name ,(map cl-field-name fields))
+         (define (,make &key ,@fields) (,name ,@(map cl-field-name fields)))
+         (define (,predicate x#) (,(intern (str name "?")) x#))
+         (quote ,name))))
