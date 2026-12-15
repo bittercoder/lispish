@@ -104,7 +104,13 @@ internal sealed partial class Server
     private static (string Name, List<string> Parameters)? ParametersOfDefinition(string text, Definition definition)
     {
         var form = Syntax.Of(text).Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
-        if (form is null || form.Children.Count < 2) return null;
+        return form is null ? null : ParametersOfForm(text, form, definition.Name);
+    }
+
+    // The parameters of a define, defmacro or similar form that is written as a list in the text.
+    private static (string Name, List<string> Parameters)? ParametersOfForm(string text, Node form, string name)
+    {
+        if (form.Children.Count < 2) return null;
         Node? list = null;
         if (form.Children[1].Kind == NodeKind.List) list = form.Children[1]; // (define (name params) ...)
         else if (form.Children.Count > 2 && form.Children[2] is { Kind: NodeKind.List } third)
@@ -120,6 +126,6 @@ internal sealed partial class Server
             return (words[0], Join(words.Skip(1)));
         }
 
-        return (definition.Name, Join(words));
+        return (name, Join(words));
     }
 }

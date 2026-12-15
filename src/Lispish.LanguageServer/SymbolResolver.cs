@@ -80,6 +80,12 @@ internal sealed class SymbolResolver
     public IEnumerable<Use> Uses =>
         _written.Select(w => new Use(w.Range, w.Name, w.Binding is not null, w.Binding is { IsParameter: true }, w.IsDeclaration));
 
+    /// <summary>Where each local that is declared and never used is, leaving out parameters.</summary>
+    public IEnumerable<(TextRange Range, string Name)> UnusedLocals() =>
+        _written.Where(w => w.IsDeclaration && w.Binding is { IsParameter: false } binding
+                && !_written.Any(o => o.Binding == binding && !o.IsDeclaration))
+            .Select(w => (w.Range, w.Name));
+
     /// <summary>Every place a name is written as a global, wherever no local of that name is in scope.</summary>
     public IReadOnlyList<Occurrence> Globals(string name) =>
         [.. _written.Where(w => w.Binding is null && w.Name == name).Select(w => new Occurrence(w.Range, w.IsDeclaration))];

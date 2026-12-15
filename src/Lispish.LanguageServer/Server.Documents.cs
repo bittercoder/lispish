@@ -58,6 +58,7 @@ internal sealed partial class Server
             _workspace.Close(uri);
             _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
+            RepublishDependents(uri);
         };
     }
 
@@ -82,7 +83,17 @@ internal sealed partial class Server
         _workspace.SetOpen(uri, text);
         _clientUris[Workspace.Canonical(uri)] = uri;
         if (Definitions.TryFind(text) is { } found) _definedNames[uri] = [.. found.Select(d => d.Name).Distinct()];
-        PublishDiagnostics(uri, Diagnostics.Of(text));
+        PublishDiagnostics(uri, Diagnose(uri, text));
+        RepublishDependents(uri);
+    }
+
+    // What an open file exports may have changed, and with it the diagnostics of the open files that import it.
+    private void RepublishDependents(string uri)
+    {
+        if (_workspace.Find(uri) is not { } file) return;
+        foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
+            if (DisplayUri(dependent.Uri) is var shown && _documents.TryGetValue(shown, out var text))
+                PublishDiagnostics(shown, Diagnose(shown, text));
     }
 
     private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",

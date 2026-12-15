@@ -7,7 +7,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 
 | Request | Behaviour |
 | --- | --- |
-| diagnostics | Parse errors, with the parser's hint, as the document changes |
+| diagnostics | Parse errors, with the parser's hint, as the document changes. When the text parses, also warnings for undefined names (`undefined-symbol`) and calls with the wrong number of arguments (`wrong-arity`), and hints tagged Unnecessary for unused locals and unused private definitions (`unused`) |
 | `textDocument/formatting` | The same layout as `lispish fmt` |
 | `textDocument/documentSymbol` | Top-level `define`, `defmacro`, `defrecord`, `defclass`, `definterface`, `defgeneric`, `defmethod`, `defprotocol` and `defexception` |
 | `textDocument/definition` | From a name to its binding (a parameter, `let`, `catch`, `using`, loop or inner `define` name) or its top-level definition in the same document |
@@ -16,7 +16,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/prepareRename`, `textDocument/rename` | Rename a local within its scope, or a global everywhere it is not shadowed, in the one document |
 | `workspace/symbol` | Definitions in every workspace file whose name contains the query's letters in order, ignoring case |
 | `textDocument/hover` | The definition's first line, or the kind and parameters of a built-in |
-| `textDocument/completion` | Built-in names, .NET types and members, and the document's own definitions |
+| `textDocument/completion`, `completionItem/resolve` | Built-in names, .NET types and members, and the document's own definitions; the detail and documentation of an item are filled in when resolved |
 | `textDocument/signatureHelp` | The parameters of the function being called, with the one under the cursor active; triggered by a space or `(` |
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
 | `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
@@ -44,6 +44,22 @@ methods, and the methods, constructors, static methods and property accessors of
 text is not code, so quoted names are not found, but what is unquoted in a quasiquote is. A name that no binding in the
 document introduces is a global, found wherever it is written outside the scope of a local of the same name.
 .NET members (`Type:Member`) are not followed.
+
+### Diagnostics beyond parse errors
+
+These are conservative, so a quiet document is not proof that every name is defined. A name is reported only if it is not
+a local, not defined in the document, not brought in by `require`, and not known to the language (built-ins, special
+forms, core macros). Never reported: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types),
+names inside quoted data, and anything inside class-like forms (`defclass`, `reify`, `extend`, `defmethod`, `defrecord`
+and so on), `case`, string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
+from a record or class name (`make-point`, `point-x`) count as defined. If a `require` cannot be found, or the document
+uses `import` or `load`, undefined names are not reported at all.
+
+Arity is checked for calls to a function defined once with `define` (in the document, imported, or an inner `define`)
+and written with its parameters. `& rest` makes the count open-ended. Calls with `,@` arguments, and lists that are
+clauses of `cond`, `case`, `->` and similar, are skipped. Unused locals exclude parameters; unused private definitions
+are only reported in a module with an export list, for names it does not export. A name beginning with `_` is exempt.
+When a file changes, the diagnostics of the open files that import it are published again.
 
 ## Workspace and modules
 
