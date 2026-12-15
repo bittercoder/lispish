@@ -10,7 +10,7 @@ internal sealed record Site(FileInfo File, TextRange Range, bool IsDeclaration, 
 internal sealed class CrossFile(Workspace workspace)
 {
     /// <summary>Where a name written in a file comes from, or null if the file does not define it or import it.</summary>
-    public Origin? OriginOf(FileInfo file, string name)
+    public Origin? OriginOf(FileInfo file, string name, int? at = null)
     {
         var slash = name.IndexOf('/');
         if (slash > 0 && name.Length > 1)
@@ -24,7 +24,7 @@ internal sealed class CrossFile(Workspace workspace)
 
         if (file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)) return new Origin(file, name);
         foreach (var require in file.Requires)
-            foreach (var referred in require.Refer.Where(r => r.Local == name || r.Name == name))
+            foreach (var referred in require.Refer.Where(r => r.Local == name || (r.Name == name && (at is null || InRequire(file, at.Value)))))
                 if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
                     return new Origin(target, referred.Name);
         // A require with neither an alias nor a :refer list brings in every export under its own name.
@@ -33,6 +33,10 @@ internal sealed class CrossFile(Workspace workspace)
                 return new Origin(target, name);
         return null;
     }
+
+    // Whether an offset is inside a top-level require form, where an imported name is written under its original name.
+    private static bool InRequire(FileInfo file, int offset) =>
+        Syntax.Of(file.Text).Top.Any(n => n.Start <= offset && offset <= n.End && file.Text.AsSpan(n.Start).StartsWith("(require"));
 
     /// <summary>Every writing of an origin: in its own file and in each file that imports it. Files that do not parse are left out.</summary>
     public List<Site> Sites(Origin origin)

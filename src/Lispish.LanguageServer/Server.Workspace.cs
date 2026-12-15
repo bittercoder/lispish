@@ -20,7 +20,7 @@ internal sealed partial class Server
     {
         if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is not { IsLocal: false } resolution)
             return null;
-        return _crossFile.OriginOf(file, resolution.Name);
+        return _crossFile.OriginOf(file, resolution.Name, offset);
     }
 
     private void RegisterWorkspaceHandlers()

@@ -17,6 +17,8 @@ internal sealed partial class Server
         // A name that other files write is renamed in all of them, so its writing is just the name after any alias.
         if (!resolution.IsLocal && AcrossFiles(parameters, offset) is { } origin)
         {
+            // Written unqualified, even under a local name from :rename, the writing is the name as it stands.
+            if (!resolution.Name.Contains('/')) return (resolution, at, index, text);
             var member = at.Range.Start + resolution.Name.Length - origin.Name.Length;
             return (resolution with { Name = origin.Name }, at with { Range = new TextRange(member, at.Range.End) }, index, text);
         }

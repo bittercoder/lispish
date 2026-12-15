@@ -319,3 +319,49 @@ public class BareRequireTests
         }
     }
 }
+
+public class RenamedImportTests
+{
+    private const string Module = "(module acme.strings (export foo))\n(define (foo s) s)\n";
+    private const string User = "(require acme.strings :refer (foo) :rename ((foo barbaz)))\n(foo 1)\n(barbaz 2)\n";
+
+    private static JsonObject At(TempWorkspace ws, int line, int character) => new()
+    {
+        ["textDocument"] = TestClient.Uri(ws.UriOf("user.lsp")),
+        ["position"] = TestClient.Position(line, character)
+    };
+
+    private static (TempWorkspace, TestClient) Start()
+    {
+        var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User));
+        var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("user.lsp"), User);
+        return (ws, client);
+    }
+
+    [Fact]
+    public void ABareOriginalNameOutsideTheRequireDoesNotResolveToTheOrigin()
+    {
+        var (ws, client) = Start();
+        using (ws) using (client)
+        {
+            Assert.Null(client.Request("textDocument/definition", At(ws, 1, 2))["result"]);
+            Assert.NotNull(client.Request("textDocument/definition", At(ws, 2, 2))["result"]);
+            Assert.NotNull(client.Request("textDocument/definition", At(ws, 0, 46))["result"]); // foo in the :rename list
+        }
+    }
+
+    [Fact]
+    public void PrepareRenameOfAnUnqualifiedRenamedImportCoversTheLocalName()
+    {
+        var (ws, client) = Start();
+        using (ws) using (client)
+        {
+            var r = client.Request("textDocument/prepareRename", At(ws, 2, 2))["result"]!;
+            Assert.Equal("barbaz", (string)r["placeholder"]!);
+            Assert.Equal(1, (int)r["range"]!["start"]!["character"]!);
+            Assert.Equal(7, (int)r["range"]!["end"]!["character"]!);
+        }
+    }
+}
