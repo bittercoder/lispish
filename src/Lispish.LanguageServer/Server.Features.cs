@@ -127,7 +127,7 @@ internal sealed partial class Server
             var range = index.Range(from, cursor);
             var own = _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
-            foreach (var name in completions.Items.Concat(own).Distinct())
+            foreach (var name in completions.Items.Concat(own).Concat(ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
@@ -137,6 +137,22 @@ internal sealed partial class Server
         }
 
         return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
+    }
+
+    // The names that a document's requires bring in: alias/name for each export once an alias and slash are typed, else the :refer names.
+    private IEnumerable<string> ImportedNames(string uri, string typed)
+    {
+        if (_workspace.Find(uri) is not { } file) return [];
+        var names = new List<string>();
+        foreach (var require in file.Requires)
+        {
+            if (require.Alias is { } alias && typed.StartsWith(alias + "/", StringComparison.Ordinal)
+                && _workspace.Resolve(file, require) is { } module)
+                names.AddRange(module.Exports.Select(e => $"{alias}/{e}"));
+            names.AddRange(require.Refer.Select(r => r.Local));
+        }
+
+        return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 
     private static int CursorOffset(TextIndex index, JsonNode? parameters) =>

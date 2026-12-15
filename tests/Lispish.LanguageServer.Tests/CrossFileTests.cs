@@ -185,3 +185,76 @@ public class CrossFileTests
         Assert.False(result.ContainsKey("broken.lsp"));
     }
 }
+
+public class CrossFileHoverAndCompletionTests
+{
+    private const string Module = "(module acme.strings (export shout yell))\n(define (excite s) s)\n(define (shout s) (excite s))\n(define (yell s) s)\n";
+
+    private static (TempWorkspace Ws, TestClient Client) Start(string user)
+    {
+        var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", user));
+        var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("user.lsp"), user);
+        return (ws, client);
+    }
+
+    private static JsonObject At(TempWorkspace ws, int line, int character) => new()
+    {
+        ["textDocument"] = TestClient.Uri(ws.UriOf("user.lsp")),
+        ["position"] = TestClient.Position(line, character)
+    };
+
+    private static string[] Labels(TestClient client, JsonObject at) =>
+        [.. client.Request("textDocument/completion", at)["result"]!["items"]!.AsArray().Select(i => (string)i!["label"]!)];
+
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(2, 2)]
+    public void HoverShowsTheImportedDefinition(int line, int character)
+    {
+        var (ws, client) = Start("(require acme.strings :as s :refer (shout))\n(s/shout 1)\n(shout 2)\n");
+        using (ws) using (client)
+        {
+            var text = (string?)client.Request("textDocument/hover", At(ws, line, character))["result"]?["contents"]?["value"];
+            Assert.Contains("(define (shout s)", text);
+            Assert.Contains("acme.strings", text);
+        }
+    }
+
+    [Fact]
+    public void CompletionAfterAnAliasOffersTheModulesExports()
+    {
+        var (ws, client) = Start("(require acme.strings :as s)\n(s/)\n");
+        using (ws) using (client)
+        {
+            var labels = Labels(client, At(ws, 1, 3));
+            Assert.Contains("s/shout", labels);
+            Assert.Contains("s/yell", labels);
+            Assert.DoesNotContain("s/excite", labels);
+        }
+    }
+
+    [Fact]
+    public void CompletionFiltersByWhatIsTypedAfterTheAlias()
+    {
+        var (ws, client) = Start("(require acme.strings :as s)\n(s/sh)\n");
+        using (ws) using (client)
+        {
+            var labels = Labels(client, At(ws, 1, 5));
+            Assert.Contains("s/shout", labels);
+            Assert.DoesNotContain("s/yell", labels);
+        }
+    }
+
+    [Fact]
+    public void CompletionOffersReferredNamesUnderTheirLocalNames()
+    {
+        var (ws, client) = Start("(require acme.strings :refer (shout yell) :rename ((yell cry)))\n(cr)\n(sh)\n");
+        using (ws) using (client)
+        {
+            Assert.Contains("cry", Labels(client, At(ws, 1, 3)));
+            Assert.Contains("shout", Labels(client, At(ws, 2, 3)));
+        }
+    }
+}
