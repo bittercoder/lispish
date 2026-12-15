@@ -64,6 +64,10 @@ public sealed partial class Evaluator
                 if (marked || index != pattern.Count - 2) throw BadRestMarker(parameter.Position);
                 marked = true;
             }
+            else if (parameter is Symbol { Package: null, Name: ['&', ..] } unknown)
+            {
+                throw UnknownMarker(unknown);
+            }
             else if (parameter is List nested)
             {
                 CheckPattern(nested, names);

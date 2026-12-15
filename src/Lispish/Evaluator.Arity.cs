@@ -6,7 +6,11 @@ public sealed partial class Evaluator
 {
     // What takes the arguments, as "The function add", and how, as "(add a b)".
     private sealed record Takes(
-        string Subject, string Written, int Required, bool Variadic, SourcePosition DefinedAt, string Name);
+        string Subject, string Written, int Required, bool Variadic, SourcePosition DefinedAt, string Name)
+    {
+        /// <summary>How many arguments more than the required ones are taken without a rest parameter.</summary>
+        public int Optional { get; init; }
+    }
 
     private static EvalException WrongArity(string message, SourcePosition at, Takes signature, int given) =>
         new(message, at) { Explain = _ => ExplainArity(signature, given) };
@@ -14,7 +18,9 @@ public sealed partial class Evaluator
     private static Diagnostic ExplainArity(Takes signature, int given)
     {
         var (subject, written, required, variadic, definedAt, name) = signature;
-        var count = required == 0 && !variadic ? "no arguments" : Arguments(required);
+        var count = required == 0 && !variadic && signature.Optional == 0 ? "no arguments"
+            : signature.Optional > 0 && !variadic ? $"{required} to {Arguments(required + signature.Optional)}"
+            : Arguments(required);
         return new Diagnostic("Wrong number of arguments")
         {
             Primary = new Label(default, $"{Arguments(given)} given"),
@@ -32,19 +38,20 @@ public sealed partial class Evaluator
 
     private static EvalException WrongArity(ClosureValue closure, int given, SourcePosition at)
     {
-        var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
+        var required = closure.Required;
+        var optional = closure.OptionalCount;
+        var more = closure.TakesMore;
         var subject = closure.Name is null ? "function" : $"function {closure.Name}";
-        var parameters = closure.IsVariadic
-            ? [.. closure.Parameters[..^1], "&", closure.Parameters[^1]]
-            : closure.Parameters.ToArray();
+        var parameters = closure.Written().ToArray();
         var written = closure.Name is null
             ? $"(lambda ({string.Join(' ', parameters)}) ...)"
             : Written(closure.Name, parameters);
+        var takes = more ? $"at least {required}" : optional > 0 ? $"{required} to {required + optional}" : $"{required}";
         return WrongArity(
-            $"The {subject} takes {(closure.IsVariadic ? "at least " : "")}{required} argument(s) but was given {given}",
+            $"The {subject} takes {takes} argument(s) but was given {given}",
             at,
             new Takes(closure.Name is null ? "This function" : $"The {subject}", written, required,
-                closure.IsVariadic, closure.DefinedAt, closure.Name ?? "the function"),
+                more, closure.DefinedAt, closure.Name ?? "the function") { Optional = more ? 0 : optional },
             given);
     }
 

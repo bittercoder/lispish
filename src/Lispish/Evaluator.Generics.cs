@@ -84,8 +84,12 @@ public sealed partial class Evaluator
     private static void RejectRestMarker(List parameters, string form)
     {
         foreach (var parameter in parameters)
+        {
             if (IsRestMarker(parameter))
                 throw new EvalException($"{form}: variadic parameters are not supported", parameter.Position);
+            if (parameter is Symbol { Package: null, Name: ['&', ..] and not "&" } unknown)
+                throw UnknownMarker(unknown);
+        }
     }
 
     private static void RequireArity(GenericFunction generic, List parameters, string form)
