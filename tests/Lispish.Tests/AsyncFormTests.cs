@@ -39,7 +39,7 @@ public partial class AsyncTests
     [InlineData("(set! (.X (.Where h)) (await (later 1)))", ".X cannot be set on a copy of a struct")]
     [InlineData("(throw (await (later 1)))", "throw expects an exception, got 1")]
     [InlineData("(new (await (later 1)))", "new expects (new Type argument...)")]
-    [InlineData("(set! h (await (later 1)))", "set! expects (set! place value)")]
+    [InlineData("(set! 5 (await (later 1)))", "set! expects (set! place value)")]
     [InlineData("`(1 ,(await (later 1)))", "await is not supported inside quasiquote")]
     [InlineData("(reflect (await (later 1)))", "await is not supported inside reflect")]
     public async Task Await_InFormsThatCannotTakeIt_SaysWhy(string body, string expected)
