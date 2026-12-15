@@ -107,7 +107,7 @@ public class CommonLispTests
     [InlineData("(expt 2 -1)", "1/2")]
     [InlineData("(expt 2 0.5)", "1.4142135623730951")]
     [InlineData("(list (> pi 3.14) (< pi 3.15))", "(true true)")]
-    [InlineData("(list (log 1) (log 8 2) (log 100 10))", "(0 3 2)")]
+    [InlineData("(list (log 1) (log 8 2) (log 100 10))", "(0.0 3.0 2.0)")]
     // together
     [InlineData("(defun fact (n) (cond ((= n 0) 1) (t (* n (fact (- n 1)))))) (fact 5)", "120")]
     [InlineData("(let ((a 1)) (cond ((> a 5) 'big) ((> a 0) 'small) (t 'negative)))", "small")]

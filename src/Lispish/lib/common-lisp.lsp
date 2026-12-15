@@ -1,8 +1,41 @@
 ; An opt-in Common Lisp layer: (require common-lisp :refer (defun setf ...)).
 ; Written without Lispish's let and cond, because the module defines Common Lisp's own.
-(module lispish.common-lisp (export t let let* cond))
+(module lispish.common-lisp
+  (export t let let* cond
+          defun defparameter defvar setf
+          mapcar funcall equal eql 1+ 1- evenp oddp
+          remove-if remove-if-not every butlast member union intersection set-difference adjoin
+          concatenate null length expt pi log))
 
 (define t true)
+
+; Definitions. (defun name (parameter...) body...) is define, with &rest for Lispish's &, and a docstring dropped.
+(define (cl-parameters parameters) (map (lambda (p) (if (equals p '&rest) '& p)) parameters))
+(define (cl-body body)
+  (if (and (string? (first body)) (not (empty? (rest body)))) (rest body) body))
+
+(defmacro defun (name parameters & body)
+  `(define (,name ,@(cl-parameters parameters)) ,@(cl-body body)))
+
+(defmacro defparameter (name value) `(define ,name ,value))
+
+; defvar leaves a name that already has a value alone, and a name given no value unbound.
+(defmacro defvar (name & value)
+  (if (empty? value)
+    `(quote ,name)
+    `(do (if (try ,name true (catch System.Exception e# false)) nil (define ,name ,(first value)))
+         (quote ,name))))
+
+; (setf place value ...), where a place is a name, or a member such as (.Capacity sb), as set! takes.
+(define (cl-assignments args)
+  (if (empty? args)
+    (list)
+    (cons `(set! ,(first args) ,(first (rest args))) (cl-assignments (rest (rest args))))))
+
+(defmacro setf (& args)
+  (if (odd? (count args))
+    (throw (new System.ArgumentException "setf expects pairs of a place and a value"))
+    `(do ,@(cl-assignments args))))
 
 ; (let ((a 1) (b 2)) body...), where a binding is (name value), (name) or name, and all values are made before any is bound.
 (define (cl-binding-name binding) (if (list? binding) (first binding) binding))
@@ -34,3 +67,57 @@
       `(if ,(first (first clauses)) (do ,@(rest (first clauses))) ,(cond-clauses (rest clauses))))))
 
 (defmacro cond (& clauses) (cond-clauses clauses))
+
+; Functions
+(define mapcar map)
+(define (funcall f & args) (apply f args))
+(define equal equals)
+(define (eql a b)
+  (if (or (list? a) (string? a)) (System.Object:ReferenceEquals a b) (equals a b)))
+(define 1+ inc)
+(define 1- dec)
+(define evenp even?)
+(define oddp odd?)
+(define (null x) (null? x))
+(define (length coll) (count coll))
+(define (remove-if-not pred coll) (filter pred coll))
+(define (remove-if pred coll) (filter (complement pred) coll))
+(define (every pred coll & more)
+  (if (empty? more) (every? pred coll) (every? identity (apply map pred coll more))))
+(define (butlast coll &optional (n 1)) (take (max 0 (- (count coll) n)) coll))
+
+; Sets, as lists. A :test other than equal says when two items are the same.
+(define (member item coll &key (test equal))
+  (if (empty? coll)
+    nil
+    (if (test item (first coll)) coll (member item (rest coll) :test test))))
+(define (adjoin item coll &key (test equal))
+  (if (member item coll :test test) coll (cons item coll)))
+(define (union a b &key (test equal))
+  (concat a (remove-if (lambda (x) (member x a :test test)) b)))
+(define (intersection a b &key (test equal))
+  (filter (lambda (x) (member x b :test test)) a))
+(define (set-difference a b &key (test equal))
+  (remove-if (lambda (x) (member x b :test test)) a))
+
+(define (concatenate type & sequences)
+  (if (equals type 'string)
+    (apply str sequences)
+    (if (equals type 'list)
+      (apply concat sequences)
+      (throw (new System.ArgumentException "concatenate expects the type string or list")))))
+
+; Numbers: integers stay exact, as (expt 2 100) does in Common Lisp, and a negative power gives a ratio.
+(define (integer-expt base power product)
+  (if (= power 0)
+    product
+    (if (odd? power)
+      (integer-expt base (- power 1) (* product base))
+      (integer-expt (* base base) (quot power 2) product))))
+(define (expt base power)
+  (if (and (integer? base) (integer? power))
+    (if (< power 0) (/ 1 (integer-expt base (- power) 1)) (integer-expt base power 1))
+    (System.Math:Pow base power)))
+(define pi System.Math:PI)
+(define (log x &optional base)
+  (if base (System.Math:Log x base) (System.Math:Log x)))
