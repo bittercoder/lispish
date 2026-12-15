@@ -194,4 +194,16 @@ public class CommonLispTests
     [InlineData("(dotimes (i 3) i)", "nil")]
     public void DolistAndDotimesTakeAResultForm(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Loops));
+
+    private const string Structs = Loops + " defstruct defparameter";
+
+    [Theory]
+    [InlineData("(defstruct dog name breed age) (dog-name (make-dog :name \"rover\" :breed \"collie\" :age 5))", "\"rover\"")]
+    [InlineData("(defstruct dog name breed age) (dog-age (make-dog :age 5 :name \"rover\"))", "5")]
+    [InlineData("(defstruct dog name breed age) (dog-breed (make-dog :name \"rover\"))", "nil")]
+    [InlineData("(defstruct dog name breed age) (list (dog-p (make-dog)) (dog-p 1))", "(true false)")]
+    [InlineData("(defstruct dog name (age 3)) (list (dog-age (make-dog)) (dog-age (make-dog :age 9)))", "(3 9)")]
+    [InlineData("(defstruct dog name) (defparameter *r* (make-dog :name \"r\")) (typep *r* 'dog)", "true")]
+    public void DefstructMakesARecordWithKeywordConstructor(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, Structs));
 }
