@@ -9,6 +9,7 @@ internal sealed class RpcException(int code, string message) : Exception(message
     public const int MethodNotFound = -32601;
     public const int InvalidParams = -32602;
     public const int InternalError = -32603;
+    public const int RequestFailed = -32803;
 
     public int Code { get; } = code;
 }
