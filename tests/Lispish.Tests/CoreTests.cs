@@ -37,6 +37,8 @@ public class CoreTests
     [InlineData("(doto 5 (+ 1))", "5")] // the steps are for their effect: the value itself comes back
     [InlineData("(let (s (new System.Text.StringBuilder)) (dotimes (i 3) (.Append s i)) (.ToString s))", "\"012\"")]
     [InlineData("(dotimes (i 3) i)", "nil")]
+    [InlineData("(dotimes (i 3 i))", "3")]
+    [InlineData("(let (s 0) (dotimes (i 4 (list s i)) (set! s (+ s i))))", "(6 4)")]
     [InlineData("(list? '(1))", "true")]
     [InlineData("(list? 1)", "false")]
     // a name used by the program does not upset a core macro
