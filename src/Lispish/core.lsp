@@ -59,6 +59,16 @@
                        (loop# (+ ,i 1)))))
          (loop# 0))))
 
+; (while test body...) evaluates the body again and again for as long as the test is true, and gives nil. The loop
+; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
+(defmacro while (test & body)
+  `(let (loop# (lambda ()
+                 (when ,test
+                   ,@body
+                   (loop#))))
+     (loop#)
+     nil))
+
 ; (define-async (name parameter...) body...) defines a function that can await, and gives a task when called.
 (defmacro define-async ((name & parameters) & body)
   `(define ,name (async-lambda ,parameters ,@body)))
