@@ -395,7 +395,7 @@ public sealed partial class Evaluator
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
-                        case "cond":
+                        case "cond" when !IsRedefined(special, env):
                             expr = SelectClause(list, env);
                             continue;
                         case "and":
@@ -407,7 +407,7 @@ public sealed partial class Evaluator
                         case "do":
                             expr = EvalAllButLast(list.Rest, env);
                             continue;
-                        case "let":
+                        case "let" when !IsRedefined(special, env):
                             (expr, env) = EnterLet(list, env);
                             continue;
                     }

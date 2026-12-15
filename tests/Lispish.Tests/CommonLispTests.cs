@@ -58,5 +58,5 @@ public class CommonLispTests
 
     [Fact]
     public void TheFormsOfOtherMacrosStayLispishs() =>
-        Assert.Equal("3", Cl("(defmacro two () `(let (a 1 b 2) (+ a b))) (two)", "let"));
+        Assert.Equal("3", Cl("(defmacro two () `(let (a# 1 b# 2) (+ a# b#))) (two)", "let"));
 }
