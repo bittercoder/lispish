@@ -14,6 +14,24 @@ internal static partial class DotNet
     private static readonly string ClassDirectory =
         Path.Combine(Path.GetTempPath(), $"lispish-{System.Environment.ProcessId}-{Guid.NewGuid():N}");
 
+    // The folder is made when the first class is saved, and removed when the process ends: nothing needs the files
+    // after that. A file that is still loaded cannot be deleted on Windows, and is left to the system's temp cleaning.
+    private static readonly Lazy<string> SavedClasses = new(() =>
+    {
+        Directory.CreateDirectory(ClassDirectory);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(ClassDirectory, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        };
+        return ClassDirectory;
+    });
+
     private static readonly Dictionary<string, int> ClassNames = new();
     private static int _classes;
 
@@ -54,8 +72,7 @@ internal static partial class DotNet
         public Type Load()
         {
             Builder.CreateType();
-            Directory.CreateDirectory(ClassDirectory);
-            var path = Path.Combine(ClassDirectory, _assemblyName + ".dll");
+            var path = Path.Combine(SavedClasses.Value, _assemblyName + ".dll");
             _assembly.Save(path);
             return AssemblyLoadContext.Default.LoadFromAssemblyPath(path).GetType(Builder.FullName!)!;
         }
