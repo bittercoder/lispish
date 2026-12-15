@@ -102,7 +102,9 @@ public sealed partial class Evaluator
         var full = Path.GetFullPath(path.Value, FolderOf(form.Position));
         // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
         if (byName && !File.Exists(full)) full = FindInFolders(path.Value, FolderOf(form.Position)) ?? full;
-        if (byName && !File.Exists(full))
+        // A library that ships with the language is the last place to look, so a file of the same name is used instead.
+        if (!File.Exists(full) && Libraries.PathOf(path.Value) is { } library) full = library;
+        if (!File.Exists(full) && !Libraries.IsLibrary(full) && byName)
             throw new EvalException($"require: no module file {path.Value} (looked in {Path.GetDirectoryName(full)})", form.Position);
         if (reload) Forget(full);
         return new Require(full, path.Value, alias, refer, rename, reload);

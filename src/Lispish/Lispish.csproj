@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="core.lsp" LogicalName="Lispish.core.lsp" />
+    <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
