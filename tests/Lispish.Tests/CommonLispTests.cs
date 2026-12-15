@@ -206,4 +206,44 @@ public class CommonLispTests
     [InlineData("(defstruct dog name) (defparameter *r* (make-dog :name \"r\")) (typep *r* 'dog)", "true")]
     public void DefstructMakesARecordWithKeywordConstructor(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Structs));
+
+    private const string LoopNames = Structs + " loop return evenp";
+
+    [Theory]
+    [InlineData("(loop for x in '(1 2 3) collect (* x x))", "(1 4 9)")]
+    [InlineData("(loop :for x :in '(1 2 3) :collect x)", "(1 2 3)")]
+    [InlineData("(loop :for x :across \"abc\" :collect x)", "(#\\a #\\b #\\c)")]
+    [InlineData("(loop for i from 1 to 5 sum i)", "15")]
+    [InlineData("(loop for i from 0 below 3 collect i)", "(0 1 2)")]
+    [InlineData("(loop for i from 0 to 10 by 5 collect i)", "(0 5 10)")]
+    [InlineData("(loop for i downfrom 3 to 1 collect i)", "(3 2 1)")]
+    [InlineData("(loop for i from 3 downto 1 collect i)", "(3 2 1)")]
+    [InlineData("(loop for x = 1 then (* x 2) repeat 5 collect x)", "(1 2 4 8 16)")]
+    [InlineData("(loop for x in '(1 2 3 4) count (evenp x))", "2")]
+    [InlineData("(loop for x in '(1 2) append (list x x))", "(1 1 2 2)")]
+    [InlineData("(loop for i from 1 while (< i 4) collect i)", "(1 2 3)")]
+    [InlineData("(loop for i from 1 until (> i 3) collect i)", "(1 2 3)")]
+    [InlineData("(define s 0) (loop for x in '(1 2 3) do (set! s (+ s x))) s", "6")]
+    [InlineData("(loop for x in '(1 2 3) sum x finally (return 99))", "99")]
+    [InlineData("(loop for x in '(1 2 3) do (when (> x 1) (return x)))", "2")]
+    [InlineData("(loop for x in '(1 2 3) when (> x 1) return x)", "2")]
+    [InlineData("(loop repeat 3 collect 1)", "(1 1 1)")]
+    [InlineData("(loop for x in '(1 2 3 4) when (evenp x) collect x)", "(2 4)")]
+    [InlineData("(loop for x in '(1 2 3 4) unless (evenp x) collect x)", "(1 3)")]
+    [InlineData("(loop for x in '(1 2 3) for y in '(a b) collect (list x y))", "((1 a) (2 b))")]
+    [InlineData("(loop with k = 10 for x in '(1 2) collect (+ x k))", "(11 12)")]
+    [InlineData("(loop for x in '(1 2))", "nil")]
+    [InlineData("(loop (return 5))", "5")]
+    [InlineData("(loop (return))", "nil")]
+    [InlineData("(define n 0) (loop (set! n (+ n 1)) (when (> n 3) (return n)))", "4")]
+    [InlineData("(loop for x in '(1 2) collect (loop for y in '(a b) do (return y)))", "(a a)")]
+    [InlineData("(loop for i from 1 to 3 do (when (= i 2) (return 'two)) finally (return 'none))", "two")]
+    [InlineData("(define out nil) (loop for i from 1 to 2 do (set! out (cons i out)) finally (set! out (cons 'end out))) out", "(end 2 1)")]
+    public void LoopCoversTheExtendedSyntax(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, LoopNames));
+
+    [Fact]
+    public void LoopRejectsAClauseItDoesNotKnow() =>
+        Assert.Contains("loop: unknown clause frobnicate",
+            Assert.Throws<EvalException>(() => Cl("(loop frobnicate 1)", LoopNames)).Message);
 }
