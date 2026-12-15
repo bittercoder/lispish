@@ -34,6 +34,8 @@ internal sealed partial class Server
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
         };
+        _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
+        _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
         _requests["textDocument/foldingRange"] = FoldingRanges;
         _requests["textDocument/selectionRange"] = SelectionRanges;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));

@@ -30,7 +30,11 @@ internal sealed class SymbolResolver
     {
         public string Name { get; } = name;
         public TextRange Declaration { get; } = declaration;
+        public bool IsParameter { get; set; }
     }
+
+    /// <summary>One writing of a name for tools that colour it: where, whether it is a local, a parameter, or a declaration.</summary>
+    internal readonly record struct Use(TextRange Range, string Name, bool IsLocal, bool IsParameter, bool IsDeclaration);
 
     private readonly record struct Written(TextRange Range, string Name, Binding? Binding, bool IsDeclaration);
 
@@ -71,6 +75,10 @@ internal sealed class SymbolResolver
         var occurrences = same.Select(w => new Occurrence(w.Range, w.IsDeclaration)).ToList();
         return new Resolution(target.Name, target.Binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
     }
+
+    /// <summary>Every name written as code, in the order written.</summary>
+    public IEnumerable<Use> Uses =>
+        _written.Select(w => new Use(w.Range, w.Name, w.Binding is not null, w.Binding is { IsParameter: true }, w.IsDeclaration));
 
     /// <summary>Every place a name is written as a global, wherever no local of that name is in scope.</summary>
     public IReadOnlyList<Occurrence> Globals(string name) =>
@@ -116,10 +124,10 @@ internal sealed class SymbolResolver
             written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false));
         }
 
-        private void Declare(SExprBase node, Scope scope)
+        private void Declare(SExprBase node, Scope scope, bool parameter = false)
         {
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
-            var binding = new Binding(symbol.Name, range);
+            var binding = new Binding(symbol.Name, range) { IsParameter = parameter };
             scope.Add(binding);
             written.Add(new Written(range, symbol.Name, binding, true));
         }
@@ -136,7 +144,7 @@ internal sealed class SymbolResolver
         {
             switch (parameters)
             {
-                case Symbol: Declare(parameters, scope); break;
+                case Symbol: Declare(parameters, scope, parameter: true); break;
                 case List list:
                     foreach (var item in list) DeclareAll(item, scope);
                     break;
@@ -151,10 +159,10 @@ internal sealed class SymbolResolver
             {
                 if (parameter is List { IsEmpty: false } pair)
                 {
-                    Declare(pair.First, scope);
+                    Declare(pair.First, scope, parameter: true);
                     foreach (var type in pair.Rest) Reference(type, outside);
                 }
-                else Declare(parameter, scope);
+                else Declare(parameter, scope, parameter: true);
             }
         }
 

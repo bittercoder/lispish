@@ -85,7 +85,7 @@ public class SignatureHelpTests
     [Fact]
     public void AMacroShowsItsParameters()
     {
-        var help = Help("(defmacro (twice form) form)\n(twice |)")!;
+        var help = Help("(defmacro twice (form) form)\n(twice |)")!;
         Assert.Equal("(twice form)", (string?)help["signatures"]![0]!["label"]);
     }
 
