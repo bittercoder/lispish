@@ -325,4 +325,65 @@ public class CommonLispTests
     [Fact]
     public void ADashedNameIsAValidClassName() =>
         Assert.Equal("\"HumanPowered\"", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
+
+    private const string MethodNames = ClassNames + " defmethod describe defvar";
+
+    private const string Shapes =
+        "(defclass shape () ((name :accessor shape-name :initarg :name :initform \"shape\"))) " +
+        "(defclass square (shape) ((side :accessor side :initarg :side))) " +
+        "(defclass cube (square) nil) ";
+
+    [Theory]
+    [InlineData("(defmethod area ((s square)) (* (side s) (side s))) (area (make-instance 'square :side 3))", "9")]
+    [InlineData("(defmethod area ((s square)) (* (side s) (side s))) (area (make-instance 'cube :side 4))", "16")]
+    [InlineData("(defmethod label ((s shape)) \"shape\") (defmethod label ((s square)) \"square\") (list (label (make-instance 'shape)) (label (make-instance 'cube)))", "(\"shape\" \"square\")")]
+    [InlineData("(defmethod label (x) \"any\") (defmethod label ((x integer)) \"int\") (defmethod label ((x shape)) \"shape\") (list (label 1) (label \"s\") (label (make-instance 'shape)))", "(\"int\" \"any\" \"shape\")")]
+    [InlineData("(defmethod joined ((a shape) (b integer)) \"si\") (defmethod joined ((a shape) b) \"s_\") (list (joined (make-instance 'shape) 1) (joined (make-instance 'shape) \"x\"))", "(\"si\" \"s_\")")]
+    [InlineData("(defmethod area ((s square)) 1) (defmethod area ((s square)) 2) (area (make-instance 'square))", "2")]
+    [InlineData("(defmethod scale ((s square) &rest more) (count more)) (scale (make-instance 'square) 1 2 3)", "3")]
+    public void AMethodMakesItsGenericAndIsChosenByClass(string source, string expected) =>
+        Assert.Equal(expected, Cl(Shapes + source, MethodNames));
+
+    [Fact]
+    public void NoApplicableMethodIsAnError() =>
+        Assert.Contains("no applicable method", Assert.Throws<EvalException>(() =>
+            Cl(Shapes + "(defmethod area ((s square)) 1) (area (make-instance 'shape))", MethodNames)).Message);
+
+    [Fact]
+    public void BeforeAndAfterMethodsRunAroundThePrimaryMethod() =>
+        Assert.Equal("(\"result\" (before-square before-shape primary after-shape after-square))", Cl(Shapes +
+            "(defvar log (list)) (defmethod go-on ((s shape)) (set! log (concat log (list 'primary))) \"result\") " +
+            "(defmethod go-on :before ((s shape)) (set! log (concat log (list 'before-shape)))) " +
+            "(defmethod go-on :before ((s square)) (set! log (concat log (list 'before-square)))) " +
+            "(defmethod go-on :after ((s shape)) (set! log (concat log (list 'after-shape)))) " +
+            "(defmethod go-on :after ((s square)) (set! log (concat log (list 'after-square)))) " +
+            "(list (go-on (make-instance 'square)) log)", MethodNames));
+
+    [Fact]
+    public void AnAfterMethodOfInitializeInstanceRunsAfterConstruction() =>
+        Assert.Equal("(4 2)", Cl(Shapes +
+            "(defclass boxed (shape) ((count :accessor boxed-count :initarg :count) (twice :accessor boxed-twice))) " +
+            "(defmethod initialize-instance :after ((b boxed) &rest args) (setf (boxed-twice b) (* 2 (boxed-count b)))) " +
+            "(defparameter b (make-instance 'boxed :count 2)) (list (boxed-twice b) (boxed-count b))", MethodNames));
+
+    [Fact]
+    public void InitializeInstanceMethodsApplyToSubclasses() =>
+        Assert.Equal("7", Cl(Shapes +
+            "(defmethod initialize-instance :after ((s shape) &rest args) (setf (shape-name s) 7)) " +
+            "(shape-name (make-instance 'cube))", MethodNames));
+
+    [Fact]
+    public void DescribePrintsAClassAndItsSlots()
+    {
+        var saved = Console.Out;
+        var output = new StringWriter();
+        Console.SetOut(output);
+        try { Cl(Shapes + "(describe 'cube) (describe (make-instance 'square :side 2))", MethodNames); }
+        finally { Console.SetOut(saved); }
+        var text = output.ToString();
+        Assert.Contains("cube", text);
+        Assert.Contains("square", text);
+        Assert.Contains("side", text);
+        Assert.Contains("name", text);
+    }
 }
