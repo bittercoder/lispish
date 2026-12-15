@@ -530,10 +530,16 @@
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
   (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args)))
 
+; A destination of nil or true in place of the control string, as in (format nil "~a" x), is cl-format: the text, or
+; written to the console with nil given back.
 (define (format control & args)
-  (if (format-provider? control)
-      (format-with control (first args) (rest args))
-      (format-with System.Globalization.CultureInfo:InvariantCulture control args)))
+  (if (or (equals control nil) (equals control true))
+      (if control
+          (do (apply cl-format control args) nil)
+          (apply cl-format control args))
+      (if (format-provider? control)
+          (format-with control (first args) (rest args))
+          (format-with System.Globalization.CultureInfo:InvariantCulture control args))))
 
 ; ---- $: format with expressions in the braces, as C#'s $"..." has
 
