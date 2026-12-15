@@ -98,19 +98,13 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
 
 ### 5. Classes (section 7)
 
-`defclass` fails at the first form: `human-powered-conveyance is not a valid C# name`. Lispish's `defclass` creates a
-real .NET class, so names must be valid identifiers, and its slot syntax differs (see [classes](../site/classes.md)).
-Everything after it cascades (`bicycle`, `canoe`, `defmethod circumference`).
-
-* *Cheap:* map `kebab-case` class and member names to PascalCase when emitting the .NET type, so
-  `human-powered-conveyance` becomes `HumanPoweredConveyance` and `wheel-size` a property `WheelSize`.
-* *Moderate:* accept the `(name :accessor a :initarg :k :documentation "...")` slot syntax, producing a property and
-  a constructor-argument mapping, and `make-instance 'canoe :number-of-rowers 15` over the existing `new`.
-* *Larger:* `(defmethod initialize-instance :after ...)` and other method qualifiers. Lispish's `defgeneric`/
-  `defmethod` has no `:before`/`:after`/`:around`, and that is a separate design question; `initialize-instance` can
-  be modelled as the constructor's post-hook.
-* `defmethod` on a class not made by `defgeneric` errors ("not a generic function"); CL creates the generic
-  implicitly. *Proposal:* do the same.
+(Done, in the module.) `defclass`, `make-instance`, `defmethod` (which makes its generic) and `describe` are in the
+`common-lisp` module; see [the guide](../site/common-lisp.md). The module can define `defclass` and `defmethod` as
+macros, as it does `let` and `cond`, with no other change to the core. A class is a real .NET class named in PascalCase
+with `object` properties, kept in a table in the module; the generic functions made by `defmethod` are the module's own
+(a table of methods chosen by class precedence, with `:before` and `:after`), not the core's `GenericFunction`, which
+dispatches on built-in and record types only. Not done: `:around`, `call-next-method`, `change-class`, `slot-value`,
+slot `:allocation`, `:default-initargs`, `defgeneric` with options, and `print-object`.
 
 ### 6. Macros (section 8)
 
@@ -138,7 +132,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 5. (Done, in the module) `loop` and `return`, `dolist`, `defstruct`, and `format` with a destination of `nil` or `t`.
 6. (Done) Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
 7. (Done) Vectors (immutable, `#(..)`) and `make-array`, `aref`, `elt`; the rest of the immutable collections is still to do.
-8. `defclass` name mapping and slot options.
+8. (Done, in the module) `defclass`, `make-instance`, `defmethod` and `describe`.
 
 ## How this was measured
 
@@ -152,7 +146,7 @@ fails, so the 103 failures overstate the number of distinct problems; the seven 
 module, and pins the indexes that still fail (`Fixtures/common-lisp-tutorial-forms.json`), so a regression or a new
 pass fails the test until the list is updated. Without the module 37 of the 140 pass; with the step-3 module 78; now
 87 with `values` and types; 90 with `&body` read by the macros; 108 of 140, with `&body`, `dolist`, `format` with a
-destination of `nil` or `t`, `defstruct` and `loop`; now 128 of 140, with the reader syntax (`#x`, `#b`, `#o`, `d0`/`s0`,
-`#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`. Still failing:
-`cons` of a non-list (53-55, blocked: `require` refuses to refer `cons`, `car` and `cdr`, which the language defines),
-`defclass` (129-133), `describe` (134) and `defmethod` creating a generic (135-137).
+destination of `nil` or `t`, `defstruct` and `loop`; 128 of 140, with the reader syntax (`#x`, `#b`, `#o`, `d0`/`s0`,
+`#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`; now 137 of 140,
+with `defclass`, `make-instance`, `defmethod`, `initialize-instance :after` and `describe`. Still failing: `cons` of a
+non-list (53-55, blocked: `require` refuses to refer `cons`, `car` and `cdr`, which the language defines).

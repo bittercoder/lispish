@@ -160,6 +160,68 @@ list, string or vector.
 ;=> #(1 2 3 4 5)
 ```
 
+## Classes
+
+`defclass`, `make-instance`, `defmethod` and `describe` are in the module. A class is a .NET class of the language's own
+`defclass`, named in PascalCase (`human-powered-conveyance` is `HumanPoweredConveyance`), with an `object` property for each
+slot, and a subclass has the slots of its superclass. A slot is a name, or a name with `:accessor`, `:reader`, `:writer`,
+`:initarg`, `:initform` and `:documentation`. `:accessor` gives a function, and `setf` of it. The `(:documentation ...)`
+option of the class is kept, for `describe`.
+
+```lisp
+(require common-lisp :refer (defclass make-instance defmethod describe setf defparameter))
+(defclass shape () ((name :accessor shape-name :initarg :name :initform "shape" :documentation "what it is")))
+;=> shape
+(defclass square (shape) ((side :accessor side :initarg :side :initform 1)))
+;=> square
+(defparameter s (make-instance 'square :side 3))
+(list (shape-name s) (side s))
+;=> ("shape" 3)
+(setf (side s) 4)
+;=> 4
+(side s)
+;=> 4
+```
+
+`defmethod` makes its generic function when there is none, and chooses a method by the class of every required argument:
+a class from `defclass` (a subclass counts as its superclass), a type name such as `integer` or `string`, or `t` or nothing
+for any. The most specific runs. `:before` methods run first, most specific first, and `:after` methods last, least
+specific first. Parameters after `&rest` are not specialised.
+
+```lisp
+(require common-lisp :refer (defclass make-instance defmethod defparameter))
+(defclass shape () ((name :initarg :name :initform "shape")))
+;=> shape
+(defclass square (shape) ((side :accessor side :initarg :side :initform 1)))
+;=> square
+(defparameter s (make-instance 'square :side 4))
+(defmethod area ((s square)) (* (side s) (side s)))
+;=> area
+(area s)
+;=> 16
+(defmethod describe-it (x) "something")
+(defmethod describe-it ((x integer)) "an integer")
+(defmethod describe-it ((x shape)) "a shape")
+(list (describe-it 1) (describe-it "a") (describe-it s))
+;=> ("an integer" "something" "a shape")
+```
+
+`make-instance` calls the `:after` methods of `initialize-instance` for the class and its superclasses, with the object and
+the keyword arguments, once the slots are set.
+
+```lisp
+(require common-lisp :refer (defclass make-instance defmethod setf))
+(defclass boxed () ((count :accessor boxed-count :initarg :count) (twice :accessor boxed-twice)))
+;=> boxed
+(defmethod initialize-instance :after ((b boxed) &rest args) (setf (boxed-twice b) (* 2 (boxed-count b))))
+;=> initialize-instance
+(boxed-twice (make-instance 'boxed :count 4))
+;=> 8
+```
+
+`(describe 'square)` prints the class, its superclasses, its documentation and its slots, and `(describe s)` an instance with
+the value of each slot. A class that is defined again gives new instances of the new class; old instances keep the old one.
+
 ## Where it differs from Common Lisp
 
 * `(values a b)` is a tuple that only `multiple-value-bind` takes apart; elsewhere it is an ordinary value, not its
@@ -191,4 +253,4 @@ list, string or vector.
   and all three are. Use `(pair a b)`, `pair-first` and `pair-second`.
 * `aref` and `elt` on a vector or list walk to the item, which is slow for a long one; an array from `make-array` is read directly. A fill pointer is not kept apart from the length,
   and an array with several dimensions has no `#2A(...)` form: it prints as a .NET object.
-* Not here yet: `defclass` slot options.
+* Classes are described under Classes above; `:around`, `call-next-method`, `slot-value`, `change-class` and `:default-initargs` are not here yet.
