@@ -14,7 +14,34 @@ internal sealed partial class Server
 
     private void RegisterDocumentHandlers()
     {
+        _notifications["textDocument/didOpen"] = parameters =>
+        {
+            var document = parameters!["textDocument"]!;
+            Update((string)document["uri"]!, (string)document["text"]!);
+        };
+        _notifications["textDocument/didChange"] = parameters =>
+        {
+            // The whole text is sent each time, so the last change is the document.
+            var changes = parameters!["contentChanges"]!.AsArray();
+            if (changes.Count > 0)
+                Update((string)parameters["textDocument"]!["uri"]!, (string)changes[^1]!["text"]!);
+        };
+        _notifications["textDocument/didClose"] = parameters =>
+        {
+            var uri = (string)parameters!["textDocument"]!["uri"]!;
+            _documents.Remove(uri);
+            PublishDiagnostics(uri, new JsonArray());
+        };
     }
+
+    private void Update(string uri, string text)
+    {
+        _documents[uri] = text;
+        PublishDiagnostics(uri, Diagnostics.Of(text));
+    }
+
+    private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",
+        new JsonObject { ["uri"] = uri, ["diagnostics"] = diagnostics });
 
     private void RegisterFeatures()
     {
