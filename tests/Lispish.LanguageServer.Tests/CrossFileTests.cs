@@ -258,3 +258,64 @@ public class CrossFileHoverAndCompletionTests
         }
     }
 }
+
+public class BareRequireTests
+{
+    private const string Module = "(module acme.strings (export shout))\n(define (shout s) s)\n";
+    private const string User = "(require acme.strings)\n(shout 1)\n";
+
+    private static (TempWorkspace Ws, TestClient Client) Start()
+    {
+        var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User));
+        var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        client.Open(ws.UriOf("user.lsp"), User);
+        return (ws, client);
+    }
+
+    private static JsonObject At(TempWorkspace ws) => new()
+    {
+        ["textDocument"] = TestClient.Uri(ws.UriOf("user.lsp")),
+        ["position"] = TestClient.Position(1, 2)
+    };
+
+    [Fact]
+    public void ReferencesFollowAnUnqualifiedImport()
+    {
+        var (ws, client) = Start();
+        using (ws) using (client)
+        {
+            var p = At(ws);
+            p["context"] = new JsonObject { ["includeDeclaration"] = true };
+            var found = client.Request("textDocument/references", p)["result"]!.AsArray().Select(l => Path.GetFileName((string)l!["uri"]!)).ToArray();
+            Assert.Contains("mod.lsp", found);
+            Assert.Contains("user.lsp", found);
+        }
+    }
+
+    [Fact]
+    public void RenameEditsTheImporter()
+    {
+        var (ws, client) = Start();
+        using (ws) using (client)
+        {
+            var p = At(ws);
+            p["newName"] = "bellow";
+            var changes = client.Request("textDocument/rename", p)["result"]!["changes"]!.AsObject();
+            Assert.Contains(changes, c => c.Key.EndsWith("user.lsp"));
+            Assert.Contains(changes, c => c.Key.EndsWith("mod.lsp"));
+        }
+    }
+
+    [Fact]
+    public void HoverAndDefinitionFollowAnUnqualifiedImport()
+    {
+        var (ws, client) = Start();
+        using (ws) using (client)
+        {
+            Assert.Contains("(define (shout s)", (string?)client.Request("textDocument/hover", At(ws))["result"]?["contents"]?["value"]);
+            var def = client.Request("textDocument/definition", At(ws))["result"]!;
+            Assert.EndsWith("mod.lsp", (string)def["uri"]!);
+        }
+    }
+}

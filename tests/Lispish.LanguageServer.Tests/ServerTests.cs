@@ -5,6 +5,16 @@ namespace Lispish.LanguageServer.Tests;
 public class ServerTests
 {
     [Fact]
+    public void InitializeAdvertisesWorkspaceFolderSupport()
+    {
+        using var client = new TestClient();
+        var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
+        var folders = response["result"]!["capabilities"]!["workspace"]!["workspaceFolders"]!;
+        Assert.True((bool)folders["supported"]!);
+        Assert.True((bool)folders["changeNotifications"]!);
+    }
+
+    [Fact]
     public void InitializeAnswersWithTheCapabilities()
     {
         using var client = new TestClient();
