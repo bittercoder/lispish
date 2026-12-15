@@ -550,23 +550,32 @@
             (if (nil? reader) (list) (list (cl-getter reader pascal)))
             (if (nil? writer) (list) (list (cl-setter writer pascal))))))
 
-(define (cl-slot-spec slot)
+; The slot of the same name that a superclass already has, as it was registered, or nil.
+(define (cl-inherited-slot super slot)
+  (if (nil? super)
+    nil
+    (first (filter (lambda (spec) (equals (first spec) (str (cl-slot-name slot))))
+                   (apply concat (map (lambda (info) (first (drop 3 info))) (cl-class-chain super)))))))
+
+(define (cl-slot-spec super slot)
   (do
     (define options (cl-slot-options slot))
     (define initarg (cl-option options "initarg"))
+    (define inherited (cl-inherited-slot super slot))
     `(list ,(str (cl-slot-name slot)) ,(cl-pascal (cl-slot-name slot))
-           ,(if (nil? initarg) nil (cl-word initarg))
+           ,(if (nil? initarg) (if (nil? inherited) nil (first (drop 2 inherited))) (cl-word initarg))
            ,(if (cl-has-option options "initform") `(lambda () ,(cl-option options "initform")) nil))))
 
 (defmacro defclass (name supers slots & options)
   (do
     (define pascal (cl-pascal name))
     (define super (if (empty? supers) nil (first supers)))
-    (define members (map (lambda (s) (list 'property (intern (cl-pascal (cl-slot-name s))) 'object)) slots))
+    (define members (map (lambda (s) (list 'property (intern (cl-pascal (cl-slot-name s))) 'object))
+                         (filter (lambda (s) (nil? (cl-inherited-slot super s))) slots)))
     (define documentation (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
     `(do (defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
          (cl-register-class! ,(str name) ,(if (nil? super) nil (str super)) ,pascal (lambda () (new ,(intern pascal)))
-                             (list ,@(map cl-slot-spec slots)) ,(if (nil? documentation) nil (first (rest documentation))))
+                             (list ,@(map (lambda (s) (cl-slot-spec super s)) slots)) ,(if (nil? documentation) nil (first (rest documentation))))
          ,@(apply concat (map cl-slot-functions slots))
          (quote ,name))))
 
