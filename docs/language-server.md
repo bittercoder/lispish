@@ -19,6 +19,8 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/completion`, `completionItem/resolve` | Built-in names, .NET types and members, and the document's own definitions; the detail and documentation of an item are filled in when resolved |
 | `textDocument/signatureHelp` | The parameters of the function being called, with the one under the cursor active; triggered by a space or `(` |
 | `textDocument/inlayHint` | The parameter name before each argument of a call to a known function (defined in the document, imported, an inner `define`, or a built-in written with its parameters); none where the argument is a symbol of the same name, for `& rest` parameters, or in the clauses of `cond`, `case` and `->` |
+| `textDocument/codeLens`, `codeLens/resolve` | A lens on each top-level definition, counted when the client resolves it: "N references" across the workspace (uses only, not the definition, export list or `require`); clicking runs `lispish.showReferences`, which the VS Code extension maps to the peek view |
+| `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | For functions defined with `define` in the workspace: who mentions it (grouped by the top-level definition they are in) and which workspace functions it mentions |
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
 | `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
 | `textDocument/rangeFormatting` | Formats the complete top-level forms the range touches, returning one minimal edit |

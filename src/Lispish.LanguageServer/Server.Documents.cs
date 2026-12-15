@@ -23,6 +23,8 @@ internal sealed partial class Server
         ["workspaceSymbolProvider"] = true,
         ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(" ", "(") },
         ["inlayHintProvider"] = true,
+        ["codeLensProvider"] = new JsonObject { ["resolveProvider"] = true },
+        ["callHierarchyProvider"] = true,
         ["foldingRangeProvider"] = true,
         ["selectionRangeProvider"] = true,
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":"), ["resolveProvider"] = true }
