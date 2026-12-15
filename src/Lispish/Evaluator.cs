@@ -684,7 +684,7 @@ public sealed partial class Evaluator
     private enum Section { Required, Optional, Key, Rest }
 
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
-    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" };
+    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
 
     // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
     private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };

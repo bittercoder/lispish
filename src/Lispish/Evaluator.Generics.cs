@@ -87,7 +87,7 @@ public sealed partial class Evaluator
         {
             if (IsRestMarker(parameter))
                 throw new EvalException($"{form}: variadic parameters are not supported", parameter.Position);
-            if (parameter is Symbol { Package: null, Name: ['&', ..] and not "&" } unknown)
+            if (parameter is Symbol { Package: null, Name: ['&', ..] and not ("&" or "&body") } unknown)
                 throw UnknownMarker(unknown);
         }
     }
