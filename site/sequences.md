@@ -50,21 +50,63 @@ gives the first true result of a function, and `every?` asks whether all items p
 ;=> 15
 ```
 
-`map` takes one sequence only.
-
-There is no built-in `reduce` or `range`. They are short to write:
+`map` can take several sequences, and calls the function with one item from each, stopping when the shortest ends.
 
 ```lisp
-(define (reduce f total items)
-  (if (empty? items)
-      total
-      (reduce f (f total (first items)) (rest items))))
+(map + (list 1 2 3) (list 10 20 30))
+;=> (11 22 33)
+(map list (list 1 2 3) (list "a" "b"))
+;=> ((1 "a") (2 "b"))
+```
 
-(define (range from to)
-  (lazy-seq
-    (when (< from to)
-      (cons from (range (+ from 1) to)))))
+## Folding, ranges and joining
 
+`reduce` folds a sequence into one value. The function is given the total so far and the next item. Give a starting
+value first, or leave it out to start with the first item. `range` counts: `(range end)`, `(range start end)` or
+`(range start end step)`, stopping before `end`. With no arguments it never stops, so take what you need.
+
+```lisp
+(reduce + 0 (list 1 2 3))
+;=> 6
+(reduce + (list 1 2 3))
+;=> 6
 (reduce + 0 (range 1 101))
 ;=> 5050
+(range 3)
+;=> (0 1 2)
+(range 10 0 -3)
+;=> (10 7 4 1)
+(take 3 (range))
+;=> (0 1 2)
+```
+
+`concat` (also called `append`) joins sequences into one lazy sequence. `count` says how many items there are, and
+works on strings and .NET collections too. `flatten` takes the items out of lists inside lists, and `sort` puts items
+in order, or in the order a function gives, such as `>` for largest first.
+
+```lisp
+(concat (list 1 2) (list 3) nil (list 4))
+;=> (1 2 3 4)
+(count (list "a" "b"))
+;=> 2
+(count "hello")
+;=> 5
+(flatten (list 1 (list 2 (list 3 4)) 5))
+;=> (1 2 3 4 5)
+(sort (list 3 1 2))
+;=> (1 2 3)
+(sort > (list 3 1 2))
+;=> (3 2 1)
+(sort (list "pear" "apple"))
+;=> ("apple" "pear")
+```
+
+`cadr`, `cddr`, `caddr` and the other combinations of `car` and `cdr` up to four deep are read from the right: `cadr`
+is the first of the rest, so `(cadr items)` is `(second items)`.
+
+```lisp
+(cadr (list 1 2 3))
+;=> 2
+(cddr (list 1 2 3))
+;=> (3)
 ```

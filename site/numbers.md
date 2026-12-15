@@ -54,3 +54,37 @@ Convert explicitly with `int`, `double`, `float`, `decimal` and `byte`. `int` dr
 (decimal 1/4)
 ;=> 0.25M
 ```
+
+## Arithmetic functions
+
+`inc` and `dec` add and subtract one, `abs` drops the sign, and `min` and `max` pick from one or more numbers.
+`zero?`, `pos?`, `neg?`, `even?` and `odd?` test a number, and `number?` and `integer?` say what kind of value it is.
+
+```lisp
+(inc 41)
+;=> 42
+(abs -3)
+;=> 3
+(max 3 9 4)
+;=> 9
+(even? 10)
+;=> true
+(number? 1/2)
+;=> true
+(integer? 1/2)
+;=> false
+```
+
+`quot` divides and drops the fraction, towards zero. `rem` is what is left over, with the sign of the first number,
+and `mod` is what is left over with the sign of the second, so `mod` is never negative for a positive divisor.
+
+```lisp
+(quot -7 2)
+;=> -3
+(rem -7 3)
+;=> -1
+(mod -7 3)
+;=> 2
+(mod 7.5 2)
+;=> 1.5
+```

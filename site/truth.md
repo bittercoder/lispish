@@ -93,3 +93,18 @@ or big integer with a float or double, for example.
 (= 0.5M 0.5)
 ;error> convert one first
 ```
+
+## not= and xor
+
+`not=` is true when its arguments are not all equal. `xor` is true when exactly one of its two arguments is true.
+
+```lisp
+(not= 1 2)
+;=> true
+(not= 1 1)
+;=> false
+(xor true false)
+;=> true
+(xor true true)
+;=> false
+```

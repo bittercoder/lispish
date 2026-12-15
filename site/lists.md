@@ -22,3 +22,26 @@ numbers
 
 There are no vector, map or set literals. For those, use .NET's collections.
 [`dict` and `hash-set`](collections.md) make dictionaries and sets.
+
+## Pairs
+
+A list never changes. When you need two values that can be replaced, use a pair. `pair` makes one, `pair-first` and
+`pair-second` read it, and `set-pair-first!` and `set-pair-second!` replace what it holds. A pair is only equal to
+itself, as a .NET object is, even if another pair holds the same values.
+
+```lisp
+(define p (pair 1 2))
+p
+;=> #<pair 1 2>
+(set-pair-first! p 10)
+(pair-first p)
+;=> 10
+(pair? p)
+;=> true
+(pair? (list 1 2))
+;=> false
+(= p (pair 10 2))
+;=> false
+```
+
+A pair can hold another pair, so pairs can be chained into structures that change.

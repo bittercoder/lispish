@@ -52,7 +52,7 @@ A call that is not in tail position waits for the one inside it, and only so man
 can wait. On your own machine the limit is 10,000, and the error says `Call depth exceeded 10000`, or
 `The stack is full` if each call uses so much of the stack that it runs out first. In the browser the stack is much
 smaller: the limit is a couple of hundred, and the error says `The stack is full`. Both can be caught, but the fix is
-usually to carry a running total in a tail call, or to use a sequence function such as `apply` or a [`reduce`](sequences.md#working-with-every-item) of your own.
+usually to carry a running total in a tail call, or to use a sequence function such as `apply` or [`reduce`](sequences.md#folding-ranges-and-joining).
 
 ```lisp
 (define (length-of items so-far)
