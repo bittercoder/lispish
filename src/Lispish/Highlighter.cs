@@ -3,7 +3,7 @@ using System.Text;
 namespace Lispish;
 
 /// <summary>How a character of source is shown.</summary>
-public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3, Name }
+public enum Style { Plain, Head, Text, Comment, Unmatched, Bracket1, Bracket2, Bracket3, Name, Constant, Number, Keyword }
 
 /// <summary>
 /// Colours source text for a terminal. It does not use the parser, as it has to cope with text that is still being
@@ -79,7 +79,11 @@ public static class Highlighter
                 if (character) i = Math.Min(i + 3, text.Length); // the character itself may be a bracket or quote
                 while (i < text.Length && !EndsName(text, i)) i++;
                 if (character) Array.Fill(styles, Style.Text, start, i - start);
+                else if (text.AsSpan(start, i - start) is "nil" or "true" or "false")
+                    Array.Fill(styles, Style.Constant, start, i - start);
                 else if (atHead && !char.IsAsciiDigit(c) && c != ':') Array.Fill(styles, Style.Head, start, i - start);
+                else if (IsNumber(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Number, start, i - start);
+                else if (c == ':' && i - start > 1) Array.Fill(styles, Style.Keyword, start, i - start);
                 else if (names && IsName(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Name, start, i - start);
                 namesNext = macroNameNext || atHead && text.AsSpan(start, i - start) is "let" or "using" or "lambda" or "async-lambda";
                 macroNameNext = atHead && text.AsSpan(start, i - start) is "defmacro";
@@ -89,6 +93,9 @@ public static class Highlighter
 
         return styles;
     }
+
+    private static bool IsNumber(ReadOnlySpan<char> atom) =>
+        atom.Length > 0 && (char.IsAsciiDigit(atom[0]) || atom.Length > 1 && atom[0] is '-' or '+' && char.IsAsciiDigit(atom[1]));
 
     // Not a number, a keyword, a constant or the "&" before the rest of the parameters.
     private static bool IsName(ReadOnlySpan<char> atom) =>
@@ -128,6 +135,9 @@ public static class Highlighter
         Style.Bracket1 => "\u001b[33m",      // yellow
         Style.Bracket2 => "\u001b[35m",      // magenta
         Style.Bracket3 => "\u001b[36m",      // cyan
+        Style.Constant => "\u001b[95m",      // bright magenta, so nil and true stand out from printed text
+        Style.Number => "\u001b[38;5;179m",  // gold
+        Style.Keyword => "\u001b[38;5;80m",  // aqua
         _ => Reset                           // the terminal's own colour
     };
 

@@ -14,6 +14,9 @@ public class HighlighterTests
         Style.Bracket1 => '1',
         Style.Bracket2 => '2',
         Style.Bracket3 => '3',
+        Style.Constant => 'k',
+        Style.Number => 'n',
+        Style.Keyword => 'w',
         _ => '.'
     }));
 
@@ -22,7 +25,9 @@ public class HighlighterTests
     [InlineData("(a (b (c (d))))", "1h.2h.3h.1h1321")] // colours repeat after three levels
     [InlineData("(define (f x", "1hhhhhh.2h..")] // unfinished input
     [InlineData("(a))", "1h1x")]
-    [InlineData("(p \"a (b)\" 1)", "1h.sssssss..1")]
+    [InlineData("(f 12 -3.5 :key a)", "1h.nn.nnnn.wwww..1")]
+    [InlineData("(f nil true false nilly)", "1h.kkk.kkkk.kkkkk......1")]
+    [InlineData("(p \"a (b)\" 1)", "1h.sssssss.n1")]
     [InlineData("(p \"a\\\" )", "1h.ssssss")] // an escaped quote doesn't end a string, which may be unfinished
     [InlineData("(a #\\( #\\))", "1h.sss.sss1")] // character literals are not brackets
     [InlineData("a ; (b\n(c)", "..cccc.1h1")]
