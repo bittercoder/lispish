@@ -169,4 +169,9 @@ public class CommonLispTests
     [InlineData("(list (intern \"aaa\") (equal (intern \"aaa\") 'aaa) (symbol? (intern \"x\")))", "(aaa true true)")]
     public void TypecaseAndTypepUseCommonLispTypeNames(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Types));
+
+    [Theory]
+    [InlineData("(defmacro m (a &body b) `(list ,a ,@b)) (m 1 2 3)", "(1 2 3)")]
+    [InlineData("(define (f a &body b) (list a b)) (f 1 2 3)", "(1 (2 3))")]
+    public void BodyIsASynonymForTheRestMarker(string source, string expected) => Assert.Equal(expected, Eval(source));
 }
