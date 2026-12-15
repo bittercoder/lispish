@@ -76,6 +76,10 @@
 
 (define (identity x) x)
 
+; nil? is true only of nil. null? is also true of the empty list, which is not nil, and of nothing else.
+(define (nil? x) (equals x nil))
+(define (null? x) (or (nil? x) (and (list? x) (empty? x))))
+
 ; A function that gives x whatever it is called with.
 (define (constantly x) (lambda (& ignored) x))
 
