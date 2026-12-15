@@ -114,4 +114,18 @@ public class CommonLispTests
     [InlineData("(defparameter *nums* '(1 2 3 4 5 6)) (mapcar (lambda (x) (* x x)) (remove-if-not #'evenp *nums*))", "(4 16 36)")]
     public void TheTutorialsFormsGiveWhatCommonLispGives(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Everything));
+
+    private const string Hashes = Everything + " make-hash-table gethash";
+
+    [Theory]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) 1) (gethash 'a *m*)", "1")]
+    [InlineData("(defparameter *m* (make-hash-table)) (gethash 'd *m*)", "nil")]
+    [InlineData("(defparameter *m* (make-hash-table)) (gethash 'd *m* :none)", ":none")]
+    [InlineData("(defparameter *m* (make-hash-table :test 'equal)) (setf (gethash \"k\" *m*) 2) (gethash \"k\" *m*)", "2")]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) 1) (setf (gethash 'a *m*) 5) (count *m*)", "1")]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) 1 (gethash 'b *m*) 2) (list (gethash 'a *m*) (gethash 'b *m*))", "(1 2)")]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) nil) (gethash 'a *m* :d)", "nil")]
+    [InlineData("(define sb (new System.Text.StringBuilder)) (setf (.Capacity sb) 100) (.Capacity sb)", "100")]
+    public void HashTablesAreDictionaries(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, Hashes));
 }
