@@ -11,6 +11,7 @@ internal sealed partial class Server
     {
         ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 }, // 1: the whole text each time
         ["documentFormattingProvider"] = true,
+        ["documentRangeFormattingProvider"] = true,
         ["documentSymbolProvider"] = true,
         ["definitionProvider"] = true,
         ["referencesProvider"] = true,
