@@ -246,4 +246,50 @@ public class CommonLispTests
     public void LoopRejectsAClauseItDoesNotKnow() =>
         Assert.Contains("loop: unknown clause frobnicate",
             Assert.Throws<EvalException>(() => Cl("(loop frobnicate 1)", LoopNames)).Message);
+
+    private const string ArrayNames = "elt aref make-array vector-push-extend concatenate setf defparameter length typep";
+
+    [Theory]
+    [InlineData("(elt '(a b c) 1)", "b")]
+    [InlineData("(elt \"Apple\" 0)", "#\\A")]
+    [InlineData("(elt #(1 2 3) 2)", "3")]
+    [InlineData("(elt (make-array 3 :initial-contents '(7 8 9)) 1)", "8")]
+    [InlineData("(aref #(1 2 3) 0)", "1")]
+    [InlineData("(aref (make-array '(2 2) :initial-element 5) 1 1)", "5")]
+    [InlineData("(aref (make-array (list 2 2 2)) 1 1 1)", "0")] // the default element is 0
+    [InlineData("(aref (make-array 3) 2)", "0")]
+    [InlineData("(aref (make-array '(2 2) :initial-contents '((1 2) (3 4))) 1 0)", "3")]
+    [InlineData("(aref (make-array '(2) :initial-element 'unset) 1)", "unset")]
+    [InlineData("(length (make-array 3))", "3")]
+    [InlineData("(length (make-array '(2 3)))", "6")]
+    [InlineData("(.Rank (make-array '(2 3 4)))", "3")]
+    public void ElementsAreReadByEltAndAref(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, ArrayNames));
+
+    [Theory]
+    [InlineData("(defparameter a (make-array '(2 2))) (setf (aref a 1 0) 9) (list (aref a 1 0) (aref a 0 0))", "(9 0)")]
+    [InlineData("(defparameter a (make-array 3)) (setf (elt a 1) 'x) (aref a 1)", "x")]
+    [InlineData("(defparameter a (make-array 3)) (setf (aref a 0) 1 (aref a 2) 3) (list (aref a 0) (aref a 1) (aref a 2))", "(1 0 3)")]
+    [InlineData("(defparameter v (make-array '(3) :initial-contents '(1 2 3) :adjustable t :fill-pointer t)) (setf (aref v 0) 5) (aref v 0)", "5")]
+    public void AnElementIsSetWithSetf(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));
+
+    [Theory]
+    [InlineData("(defparameter v (make-array '(3) :initial-contents '(1 2 3) :adjustable t :fill-pointer t)) (vector-push-extend 4 v) (list (length v) (aref v 3))", "(4 4)")]
+    [InlineData("(defparameter v (make-array 0 :adjustable t :fill-pointer t)) (vector-push-extend 'a v) (vector-push-extend 'b v) (length v)", "2")]
+    [InlineData("(defparameter v (make-array '(3) :initial-contents '(1 2 3) :adjustable t :fill-pointer t)) (vector-push-extend 4 v)", "3")] // the index it went to
+    [InlineData("(length (make-array 2 :adjustable t))", "2")]
+    [InlineData("(.GetType (make-array 2 :fill-pointer t))", "#<System.Collections.Generic.List<System.Object>>")]
+    public void AnAdjustableArrayIsAList(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));
+
+    [Theory]
+    [InlineData("(concatenate 'vector #(1 2 3) #(4 5 6))", "#(1 2 3 4 5 6)")]
+    [InlineData("(concatenate 'vector '(1 2) #(3))", "#(1 2 3)")]
+    [InlineData("(concatenate 'vector)", "#()")]
+    [InlineData("(typep #(1) 'vector)", "true")]
+    [InlineData("(typep #(1) 'sequence)", "true")]
+    public void ConcatenateMakesAVector(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));
+
+    [Fact]
+    public void AVectorCannotBeSet() =>
+        Assert.Contains("immutable", Assert.Throws<EvalException>(() => Cl("(setf (aref #(1 2) 0) 9)", ArrayNames)).Message);
 }
