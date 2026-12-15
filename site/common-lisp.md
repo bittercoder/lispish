@@ -243,8 +243,10 @@ the value of each slot. A class that is defined again gives new instances of the
 * `format` is the language's own, which now also takes `nil` or `t` where Common Lisp puts the destination, and then
   reads Common Lisp's `~` directives as `cl-format` does. Any other destination (a string or stream) is not supported:
   it is read as the control string, as it always was, so `~A` in it is not understood. `(format t ...)` gives `nil`.
-* `dotimes` is the language's own, which takes a result form. It is not exported by the module, as it would clash.
-* `loop` does not give `dolist`, `dotimes` or `do` a `(return)`: only a `loop` catches one. Of the extended clauses it does
+* `dotimes` is the language's own, which takes a result form (the counter is `n` there). It is not exported by the module, as it would clash.
+* `typep` reads `or`, `and`, `not`, `member` and `(integer lo hi)` (`*` for no bound); `satisfies` and other compound specifiers raise an error.
+* `dolist` and `loop` catch a `(return)`, but `dotimes` and `do` do not, as `dotimes` is the language's own and cannot
+  catch the module's `return` without C#: a `(return)` in one escapes it. Of the extended clauses it does
   not read `on`, `into`, `maximize`, `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining clauses.
 * A `defstruct` makes a record, which cannot be changed, so there is no `(setf (dog-name d) ...)`, and no `:include`
   or slot options. The accessors are those of the record, `dog-name`, and `dog-p` is `dog?`.
