@@ -33,7 +33,8 @@ public sealed partial class Evaluator
 
         DefineSequenceFunction("take", WholeNumber, Take);
         DefineSequenceFunction("drop", WholeNumber, Drop);
-        DefineSequenceFunction("map", Function, Map);
+        DefineMap();
+        DefinePairs();
         DefineSequenceFunction("filter", Function, Filter);
 
         // The traditional names are the very same functions.
@@ -137,6 +138,30 @@ public sealed partial class Evaluator
         }
 
         return source;
+    }, at);
+
+    // (map f items) or (map f items more...), where f is given one item from each, until the shortest runs out.
+    private void DefineMap() =>
+        _global.Define("map", new BuiltinFunction("map", (args, at) =>
+        {
+            if (args.Count < 2) throw new EvalException("map takes a function and at least one sequence", default);
+            var function = Function(args[0], "map");
+            if (args.Count == 2) return Map(function, AsSequence(args[1], "map", 1), at);
+            var sources = new ISequence[args.Count - 1];
+            for (var i = 0; i < sources.Length; i++) sources[i] = AsSequence(args[i + 1], "map", i + 1);
+            return MapAll(function, sources, at);
+        }));
+
+    private LazySeq MapAll(SExprBase function, ISequence[] sources, SourcePosition at) => Defer(() =>
+    {
+        var items = new SExprBase[sources.Length];
+        var rests = new ISequence[sources.Length];
+        for (var i = 0; i < sources.Length; i++)
+        {
+            if (!sources[i].TryUncons(out items[i], out rests[i]!)) return List.Empty;
+        }
+
+        return new ConsSequence(Invoke(function, items, at), MapAll(function, rests, at));
     }, at);
 
     private LazySeq Map(SExprBase function, ISequence source, SourcePosition at) => Defer(

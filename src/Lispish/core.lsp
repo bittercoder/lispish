@@ -98,6 +98,48 @@
 (define (partial f & given)
   (lambda (& args) (apply f `(,@given ,@args))))
 
+; ---- numbers
+
+; Whether a value is a number of any kind, or a whole one.
+(defgeneric number? (x))
+(defmethod number? (x) false)
+(defmethod number? ((x byte)) true)
+(defmethod number? ((x int)) true)
+(defmethod number? ((x bigint)) true)
+(defmethod number? ((x decimal)) true)
+(defmethod number? ((x ratio)) true)
+(defmethod number? ((x float)) true)
+(defmethod number? ((x double)) true)
+
+(defgeneric integer? (x))
+(defmethod integer? (x) false)
+(defmethod integer? ((x byte)) true)
+(defmethod integer? ((x int)) true)
+(defmethod integer? ((x bigint)) true)
+
+(define (inc x) (+ x 1))
+(define (dec x) (- x 1))
+(define (zero? x) (= x 0))
+(define (pos? x) (> x 0))
+(define (neg? x) (< x 0))
+(define (abs x) (if (neg? x) (- x) x))
+
+; Division that drops the fraction, towards zero.
+(define (quot a b)
+  (if (and (integer? a) (integer? b))
+      (System.Numerics.BigInteger:Divide a b)
+      (System.Math:Truncate (double (/ a b)))))
+
+; The remainder after quot, so it has the sign of a. Use mod for the sign of b.
+(define (rem a b) (- a (* b (quot a b))))
+
+(define (mod a b)
+  (let (r (rem a b))
+    (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r b) r)))
+
+(define (even? x) (zero? (rem x 2)))
+(define (odd? x) (not (even? x)))
+
 ; ---- sequences
 
 (define (second coll) (first (rest coll)))
@@ -127,6 +169,122 @@
     (cond (empty? items) true
           (pred (first items)) (every? pred (rest items))
           :else false)))
+
+; (reduce f items) or (reduce f initial items) folds the items into one value: f is given the total so far and the next
+; item. Without an initial value the first item is the start, and no items at all give nil.
+(define (reduce f x & more)
+  (let (loop (lambda (total items)
+               (if (empty? items) total (loop (f total (first items)) (rest items)))))
+    (if (empty? more)
+        (let (items (cached-seq x))
+          (if (empty? items) nil (loop (first items) (rest items))))
+        (loop x (cached-seq (first more))))))
+
+; (range), (range end), (range start end) or (range start end step): numbers counting up, or down for a negative
+; step, stopping before end. With no end it never stops, so take what is needed.
+(define (range & bounds)
+  (let (count (.Count bounds)
+        start (if (< count 2) 0 (first bounds))
+        end (cond (= count 0) nil
+                  (= count 1) (first bounds)
+                  :else (second bounds))
+        step (if (< count 3) 1 (first (rest (rest bounds))))
+        walk (lambda (n)
+               (lazy-seq
+                (when (or (equals end nil) (if (neg? step) (> n end) (< n end)))
+                  (cons n (walk (+ n step)))))))
+    (walk start)))
+
+; The items of each collection in turn. It is lazy, so the collections after the first are not read until they are
+; reached.
+(define (concat & colls)
+  (lazy-seq
+   (if (empty? colls)
+       nil
+       (let (items (cached-seq (first colls)))
+         (if (empty? items)
+             (apply concat (rest colls))
+             (cons (first items) (apply concat (cons (rest items) (rest colls)))))))))
+
+; The traditional name.
+(define append concat)
+
+; How many items: nil has none, and a string has its characters.
+(defgeneric count (x))
+(defmethod count (x) (System.Linq.Enumerable:Count x))
+(defmethod count ((x nil)) 0)
+(defmethod count ((x string)) (.Length x))
+(defmethod count ((x list)) (.Count x))
+(defmethod count ((x lazy-seq))
+  (let (loop (lambda (items n) (if (empty? items) n (loop (rest items) (+ n 1)))))
+    (loop x 0)))
+(defmethod count ((x enumerable)) (.Count x))
+
+; Whether flatten goes into a value: only lists and lazy sequences, not strings or .NET collections.
+(defgeneric nested? (x))
+(defmethod nested? (x) false)
+(defmethod nested? ((x list)) true)
+(defmethod nested? ((x lazy-seq)) true)
+
+; The items of the lists inside lists, at any depth, in order.
+(define (flatten coll)
+  (lazy-seq
+   (let (items (cached-seq coll))
+     (if (empty? items)
+         nil
+         (let (x (first items))
+           (if (nested? x)
+               (concat (flatten x) (flatten (rest items)))
+               (cons x (flatten (rest items)))))))))
+
+; Numbers go by value, and anything else by its own IComparable ordering, as strings do.
+(define (ordered? a b)
+  (if (and (number? a) (number? b)) (< a b) (< (.CompareTo a b) 0)))
+
+; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first
+; argument comes before its second, as > does for largest first. Equal items stay in their original order.
+(define (sort x & more)
+  (let (before? (if (empty? more) ordered? x)
+        items (if (empty? more) x (first more))
+        merge (lambda (a b done)
+                (cond (empty? a) (concat (reverse done) b)
+                      (empty? b) (concat (reverse done) a)
+                      (before? (first b) (first a)) (merge a (rest b) (cons (first b) done))
+                      :else (merge (rest a) b (cons (first a) done))))
+        split (lambda (xs)
+                (if (<= (count xs) 1)
+                    xs
+                    (let (half (/ (count xs) 2)
+                          middle (int half))
+                      (merge (split (take middle xs)) (split (drop middle xs)) (list))))))
+    (apply list (split (apply list (cached-seq items))))))
+
+; The smallest or largest of one or more numbers.
+(define (min x & more) (reduce (lambda (a b) (if (< b a) b a)) x more))
+(define (max x & more) (reduce (lambda (a b) (if (> b a) b a)) x more))
+
+; ---- logic
+
+(define (not= & args) (not (apply = args)))
+
+; Whether exactly one of the two is true.
+(define (xor a b) (if a (not b) (if b true false)))
+
+; ---- the traditional names for combinations of first and rest, read from the right: cadr is the first of the rest.
+(define (caar x) (first (first x)))
+(define (cadr x) (first (rest x)))
+(define (cdar x) (rest (first x)))
+(define (cddr x) (rest (rest x)))
+(define (caaar x) (first (caar x)))
+(define (caadr x) (first (cadr x)))
+(define (cadar x) (first (cdar x)))
+(define (caddr x) (first (cddr x)))
+(define (cdaar x) (rest (caar x)))
+(define (cdadr x) (rest (cadr x)))
+(define (cddar x) (rest (cdar x)))
+(define (cdddr x) (rest (cddr x)))
+(define (cadddr x) (first (cdddr x)))
+(define (cddddr x) (rest (cdddr x)))
 
 ; ---- dictionaries and sets
 

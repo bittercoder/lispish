@@ -46,6 +46,7 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
         ByteValue => "Byte",
         IntValue or BigIntValue => "Integer",
         RatioValue => "Ratio",
+        PairValue => "Pair",
         DecimalValue => "Decimal",
         FloatValue => "Float",
         DoubleValue => "Double",
