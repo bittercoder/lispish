@@ -8,7 +8,7 @@
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
-          dolist defstruct))
+          dolist defstruct loop return))
 
 (define t true)
 
@@ -234,3 +234,198 @@
          (define (,make &key ,@fields) (,name ,@(map cl-field-name fields)))
          (define (,predicate x#) (,(intern (str name "?")) x#))
          (quote ,name))))
+
+; loop. (return value) leaves the nearest loop with the value, by throwing, so that it works from any depth of code; a
+; loop catches it. (loop form...) repeats the forms until a return. The extended form reads clauses given as keywords or
+; bare words: for/as (in, across, on a number from/to/below/above/downfrom/downto/by, or = init then step), with,
+; repeat, while, until, do, collect, append, sum, count, return, when/if/unless followed by one clause, initially
+; and finally. Each clause runs in order on every pass; a for clause that runs out ends the loop. A loop gives its
+; collect, append, sum or count, or nil, unless a return clause or a (return) says otherwise.
+(defexception ClReturn (Value))
+
+(define (return & value) (throw (new ClReturn "return" (first value))))
+(define (cl-run-block thunk) (try (thunk) (catch ClReturn e (.Value e))))
+
+(define (cl-word x)
+  (if (or (symbol? x) (keyword? x)) (.ToLowerInvariant (.TrimStart (str x) ":")) nil))
+(define (cl-sequence x)
+  (if (string? x) (map identity (.ToCharArray x)) (if (or (list? x) (equals x nil)) x (map identity x))))
+(define (cl-forms tokens)
+  (if (and (not (empty? tokens)) (list? (first tokens))) (cons (first tokens) (cl-forms (rest tokens))) (list)))
+(define (cl-after-forms tokens)
+  (if (and (not (empty? tokens)) (list? (first tokens))) (cl-after-forms (rest tokens)) tokens))
+
+; A for clause with a number: the options are read into a dict, as from, to, by and so on.
+(define (cl-number-words) '("from" "upfrom" "downfrom" "to" "upto" "below" "downto" "above" "by"))
+(define (cl-read-options tokens options)
+  (if (and (not (empty? tokens)) (not (empty? (filter (lambda (w) (equals w (cl-word (first tokens)))) (cl-number-words)))))
+    (do (put! options (cl-word (first tokens)) (first (rest tokens)))
+        (cl-read-options (rest (rest tokens)) options))
+    tokens))
+(define (cl-for-number var tokens)
+  (do
+    (define options (dict))
+    (define remaining (cl-read-options tokens options))
+    (define down (or (has? options "downfrom") (has? options "downto") (has? options "above")))
+    (define start (if (has? options "from") (get options "from")
+                    (if (has? options "upfrom") (get options "upfrom")
+                      (if (has? options "downfrom") (get options "downfrom") 0))))
+    (define end-word (first (filter (lambda (w) (has? options w)) '("to" "upto" "below" "downto" "above"))))
+    (define exclusive (or (equals end-word "below") (equals end-word "above")))
+    (list (list "for-number" var start (if end-word (get options end-word) nil) (not (nil? end-word))
+                (if (has? options "by") (get options "by") 1) down exclusive)
+          remaining)))
+
+(define (cl-parse-for var tokens)
+  (do
+    (define word (cl-word (first tokens)))
+    (if (or (equals word "in") (equals word "across"))
+      (list (list "for-in" var (first (rest tokens))) (rest (rest tokens)))
+      (if (equals word "=")
+        (if (equals (cl-word (first (drop 2 tokens))) "then")
+          (list (list "for-then" var (first (rest tokens)) (first (drop 3 tokens))) (drop 4 tokens))
+          (list (list "for-eq" var (first (rest tokens))) (rest (rest tokens))))
+        (cl-for-number var tokens)))))
+
+(define (cl-parse-one tokens)
+  (do
+    (define word (cl-word (first tokens)))
+    (define more (rest tokens))
+    (define arg (first more))
+    (if (or (equals word "for") (equals word "as")) (cl-parse-for arg (rest more))
+    (if (equals word "with")
+      (if (equals (cl-word (first (rest more))) "=")
+        (list (list "with" arg (first (drop 2 more))) (drop 3 more))
+        (list (list "with" arg nil) (rest more)))
+    (if (equals word "repeat") (list (list "repeat" arg) (rest more))
+    (if (or (equals word "while") (equals word "until")) (list (list word arg) (rest more))
+    (if (or (equals word "do") (equals word "doing")) (list (list "do" (cl-forms more)) (cl-after-forms more))
+    (if (or (equals word "initially") (equals word "finally"))
+      (if (equals (cl-word arg) "return")
+        (list (list word (list (list 'return (first (rest more))))) (drop 2 more))
+        (list (list word (cl-forms more)) (cl-after-forms more)))
+    (if (equals word "return") (list (list "return" arg) (rest more))
+    (if (not (empty? (filter (lambda (w) (equals w word)) '("collect" "collecting" "append" "appending" "sum" "summing" "count" "counting"))))
+      (list (list (.Substring word 0 (if (.EndsWith word "ing") (- (.Length word) 3) (.Length word))) arg) (rest more))
+    (if (not (empty? (filter (lambda (w) (equals w word)) '("when" "if" "unless"))))
+      (do (define inner (cl-parse-one (rest more)))
+          (list (list (if (equals word "unless") "unless" "when") arg (first inner)) (first (rest inner))))
+      (throw (new System.ArgumentException (str "loop: unknown clause " (first tokens)))))))))))))))
+
+(define (cl-parse-clauses tokens)
+  (if (empty? tokens)
+    (list)
+    (do (define parsed (cl-parse-one tokens))
+        (cons (first parsed) (cl-parse-clauses (first (rest parsed)))))))
+
+; The kind of result is the first accumulating clause: a list for collect and append, a number for sum and count.
+(define (cl-accumulation entries)
+  (if (empty? entries)
+    nil
+    (do (define kind (first (first entries)))
+        (if (or (equals kind "collect") (equals kind "append")) "list"
+        (if (or (equals kind "sum") (equals kind "count")) "number"
+        (if (or (equals kind "when") (equals kind "unless"))
+          (or (cl-accumulation (list (first (drop 2 (first entries))))) (cl-accumulation (rest entries)))
+          (cl-accumulation (rest entries))))))))
+
+; An entry is made ready: a for clause or repeat gives the variables to bind, as a flat list of names and values, and the
+; form that moves it on, which is true while it has another value.
+(define (cl-ready-number entry)
+  (do
+    (define var (first (rest entry)))
+    (define start (first (drop 2 entry)))
+    (define end (first (drop 3 entry)))
+    (define has-end (first (drop 4 entry)))
+    (define by (first (drop 5 entry)))
+    (define down (first (drop 6 entry)))
+    (define exclusive (first (drop 7 entry)))
+    (define i (gensym))
+    (define e (gensym))
+    (define b (gensym))
+    (define compare (if down (if exclusive '> '>=) (if exclusive '< '<=)))
+    (list "advance" (list var nil i start e end b by)
+          `(if ,(if has-end `(,compare ,i ,e) true)
+             (do (set! ,var ,i) (set! ,i (,(if down '- '+) ,i ,b)) true)
+             false))))
+
+(define (cl-ready entry)
+  (do
+    (define kind (first entry))
+    (define state (gensym))
+    (if (equals kind "for-in")
+      (list "advance" (list (first (rest entry)) nil state `(cl-sequence ,(first (drop 2 entry))))
+            `(if (empty? ,state) false
+               (do (set! ,(first (rest entry)) (first ,state)) (set! ,state (rest ,state)) true)))
+    (if (equals kind "for-eq")
+      (list "advance" (list (first (rest entry)) nil) `(do (set! ,(first (rest entry)) ,(first (drop 2 entry))) true))
+    (if (equals kind "for-then")
+      (list "advance" (list (first (rest entry)) nil state true)
+            `(do (set! ,(first (rest entry)) (if ,state ,(first (drop 2 entry)) ,(first (drop 3 entry))))
+                 (set! ,state false) true))
+    (if (equals kind "repeat")
+      (list "advance" (list state (first (rest entry)))
+            `(if (> ,state 0) (do (set! ,state (- ,state 1)) true) false))
+    (if (equals kind "for-number")
+      (cl-ready-number entry)
+      entry)))))))
+
+; What an accumulating clause does to the accumulator.
+(define (cl-accumulate entry acc)
+  (do
+    (define kind (first entry))
+    (define e (first (rest entry)))
+    (if (equals kind "collect") `(set! ,acc (cons ,e ,acc))
+    (if (equals kind "append") `(set! ,acc (concat (reverse ,e) ,acc))
+    (if (equals kind "sum") `(set! ,acc (+ ,acc ,e))
+    (if (equals kind "count") `(if ,e (set! ,acc (+ ,acc 1)) nil)
+      (if (equals kind "do") `(do ,@e) nil)))))))
+
+; The body of one pass, each clause then the rest, ending in a call that goes round again, or in the finish.
+(define (cl-pass entries acc again finish)
+  (if (empty? entries)
+    again
+    (do
+      (define entry (first entries))
+      (define kind (first entry))
+      (define next (cl-pass (rest entries) acc again finish))
+      (if (equals kind "advance") `(if ,(first (drop 2 entry)) ,next ,finish)
+      (if (equals kind "while") `(if ,(first (rest entry)) ,next ,finish)
+      (if (equals kind "until") `(if ,(first (rest entry)) ,finish ,next)
+      (if (equals kind "return") (first (rest entry))
+      (if (or (equals kind "when") (equals kind "unless"))
+        (do (define inner (first (drop 2 entry)))
+            (define test (if (equals kind "when") (first (rest entry)) `(not ,(first (rest entry)))))
+            (if (equals (first inner) "return")
+              `(if ,test ,(first (rest inner)) ,next)
+              `(do (if ,test ,(cl-accumulate inner acc) nil) ,next)))
+        `(do ,(cl-accumulate entry acc) ,next)))))))))
+
+(define (cl-entries kind entries) (filter (lambda (e) (equals (first e) kind)) entries))
+(define (cl-all-forms kind entries) (apply concat (map (lambda (e) (first (rest e))) (cl-entries kind entries))))
+
+(define (cl-extended-loop tokens)
+  (do
+    (define entries (map cl-ready (cl-parse-clauses tokens)))
+    (define kinds (cl-accumulation entries))
+    (define acc (gensym))
+    (define again (gensym))
+    (define finish (gensym))
+    (define bindings
+      (concat (apply concat (map (lambda (e) (if (equals (first e) "advance") (first (rest e)) (list))) entries))
+              (apply concat (map (lambda (e) (list (first (rest e)) (first (drop 2 e)))) (cl-entries "with" entries)))
+              (list acc (if (equals kinds "number") 0 nil))))
+    (define steps (filter (lambda (e) (not (or (equals (first e) "with") (equals (first e) "initially") (equals (first e) "finally")))) entries))
+    `(cl-run-block
+      (lambda ()
+        (let ,bindings
+          ,@(cl-all-forms "initially" entries)
+          (let (,finish (lambda () ,@(cl-all-forms "finally" entries) ,(if (equals kinds "list") `(reverse ,acc) acc))
+                ,again (lambda () ,(cl-pass steps acc `(,again) `(,finish))))
+            (,again)))))))
+
+(defmacro loop (& tokens)
+  (if (or (empty? tokens) (list? (first tokens)))
+    (do (define again (gensym))
+        `(cl-run-block (lambda () (let (,again (lambda () ,@tokens (,again))) (,again)))))
+    (cl-extended-loop tokens)))
