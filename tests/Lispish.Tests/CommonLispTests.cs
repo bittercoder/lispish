@@ -128,4 +128,22 @@ public class CommonLispTests
     [InlineData("(define sb (new System.Text.StringBuilder)) (setf (.Capacity sb) 100) (.Capacity sb)", "100")]
     public void HashTablesAreDictionaries(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Hashes));
+
+    private const string Values = Hashes + " values multiple-value-bind";
+
+    [Theory]
+    [InlineData("(multiple-value-bind (x y) (values 1 2) (list y x))", "(2 1)")]
+    [InlineData("(multiple-value-bind (x y z) (values 1 2) (list x y z))", "(1 2 nil)")]
+    [InlineData("(multiple-value-bind (x) (values 1 2 3) x)", "1")]
+    [InlineData("(multiple-value-bind (x y) 5 (list x y))", "(5 nil)")]
+    [InlineData("(multiple-value-bind (x y) (values) (list x y))", "(nil nil)")]
+    [InlineData("(+ 1 (values 5))", "6")]
+    [InlineData("(multiple-value-bind (a) (values 1 2) (multiple-value-bind (b) (values 3 4) (list a b)))", "(1 3)")]
+    [InlineData("(defun two () (values 1 2)) (multiple-value-bind (a b) (two) (+ a b))", "3")]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) 1) (multiple-value-bind (v found) (gethash 'a *m*) (list v found))", "(1 true)")]
+    [InlineData("(defparameter *m* (make-hash-table)) (multiple-value-bind (v found) (gethash 'd *m*) (list v found))", "(nil false)")]
+    [InlineData("(defparameter *m* (make-hash-table)) (setf (gethash 'a *m*) nil) (multiple-value-bind (v found) (gethash 'a *m*) (list v found))", "(nil true)")]
+    [InlineData("(defparameter *m* (make-hash-table)) (multiple-value-bind (v found) (gethash 'd *m* 7) (list v found))", "(7 false)")]
+    public void ValuesAreBoundByMultipleValueBind(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, Values));
 }
