@@ -51,7 +51,8 @@ internal sealed class SyntaxNode
                 while (ReadNode(text, ref position) is { } item) list.Children.Add(item);
                 return list;
             case '\'' or '`' or ',':
-                position += text[position] == ',' && position + 1 < text.Length && text[position + 1] == '@' ? 2 : 1;
+            case '#' when position + 1 < text.Length && text[position + 1] == '\'': // #'f reads as f
+                position += text[position] is ',' && position + 1 < text.Length && text[position + 1] == '@' || text[position] == '#' ? 2 : 1;
                 var prefix = new SyntaxNode { Type = Kind.Prefix, Text = text[start..position], Breaks = breaks, Gap = gap };
                 while (ReadNode(text, ref position) is { } inner)
                 {
