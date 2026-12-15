@@ -17,6 +17,7 @@ internal sealed partial class Server
         _requests["textDocument/completion"] = Completion;
         _requests["completionItem/resolve"] = ResolveCompletionItem;
         _requests["textDocument/signatureHelp"] = SignatureHelp;
+        _requests["textDocument/inlayHint"] = InlayHints;
         _requests["textDocument/rangeFormatting"] = parameters =>
         {
             var text = TextOf(parameters);

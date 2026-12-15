@@ -22,6 +22,7 @@ internal sealed partial class Server
         ["hoverProvider"] = true,
         ["workspaceSymbolProvider"] = true,
         ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(" ", "(") },
+        ["inlayHintProvider"] = true,
         ["foldingRangeProvider"] = true,
         ["selectionRangeProvider"] = true,
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":"), ["resolveProvider"] = true }

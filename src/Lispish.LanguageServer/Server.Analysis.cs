@@ -120,45 +120,49 @@ internal sealed partial class Server
         name.Length == 0 || char.IsUpper(name[0]) || !(char.IsLetter(name[0]) || name[0] is '_' or '*' or '<' or '>' or '=' or '+' or '-' or '!' or '?' or '$' or '%')
         || name.IndexOfAny(['.', '/', ':', '@', '#', '[', ']']) >= 0 || name.StartsWith("->", StringComparison.Ordinal) && name.Length > 2;
 
+    // Every call to a name that is written as one, leaving out lists that are clauses, and what is in opaque forms.
+    private static IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(string text, Syntax syntax,
+        Dictionary<int, SymbolResolver.Use> byStart, List<TextRange> opaque)
+    {
+        IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
+        {
+            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            {
+                if (opaque.Any(o => o.Start == node.Start)) continue;
+                var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
+                if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                    && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && !HasSplice(text, node))
+                    yield return (node, use);
+                foreach (var inner in Visit(node.Children, head is null ? null : text[head.Start..head.End])) yield return inner;
+            }
+        }
+
+        return Visit(syntax.Top, null);
+    }
+
     private void WrongArity(FileInfo file, string text, Syntax syntax, Dictionary<int, SymbolResolver.Use> byStart,
         SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-
-        void Visit(List<Node> nodes, string? parentHead)
+        foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
         {
-            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
-            {
-                var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
-                var headText = head is null ? null : text[head.Start..head.End];
-                if (opaque.Any(o => o.Start == node.Start)) continue;
-                if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
-                    && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && Expected(file, text, use, resolver, syntaxOf) is { } expected
-                    && !HasSplice(text, node))
-                {
-                    var given = node.Children.Count - 1;
-                    var (min, max) = expected;
-                    if (given < min || given > max)
-                    {
-                        var wanted = max == int.MaxValue ? $"at least {min}" : min == max ? $"{min}" : $"{min} to {max}";
-                        add(new TextRange(node.Start, node.End),
-                            $"'{use.Name}' takes {wanted} argument{(wanted == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
-                    }
-                }
-
-                Visit(node.Children, headText);
-            }
+            if (ParametersOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } parameters) continue;
+            var fixedCount = parameters.Count(p => !p.StartsWith('&'));
+            var max = parameters.Any(p => p.StartsWith('&')) ? int.MaxValue : fixedCount;
+            var given = call.Children.Count - 1;
+            if (given >= fixedCount && given <= max) continue;
+            var wanted = max == int.MaxValue ? $"at least {fixedCount}" : $"{fixedCount}";
+            add(new TextRange(call.Start, call.End),
+                $"'{use.Name}' takes {wanted} argument{(wanted == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
         }
-
-        Visit(syntax.Top, null);
     }
 
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => c.Start >= 2 && text[c.Start - 1] == '@' && text[c.Start - 2] == ',' || c.Kind == NodeKind.Atom && text[c.Start] == '@');
 
-    // How many arguments a call to a name takes, if the name is one function that is known and written out with its parameters.
-    private (int Min, int Max)? Expected(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
-        Dictionary<string, Syntax> syntaxOf)
+    // The parameters of what a name calls, if it is one function that is known and written out with its parameters.
+    private List<string>? ParametersOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
+        Dictionary<string, Syntax> syntaxOf, bool builtIns)
     {
         List<string>? parameters = null;
         if (use.IsLocal)
@@ -180,9 +184,10 @@ internal sealed partial class Server
             parameters = form is null ? null : ParametersOfForm(origin.File.Text, form, definition.Name)?.Parameters;
         }
 
-        if (parameters is null) return null;
-        var fixedCount = parameters.Count(p => !p.StartsWith('&'));
-        return (fixedCount, parameters.Any(p => p.StartsWith('&')) ? int.MaxValue : fixedCount);
+        if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
+            && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
+            parameters = Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
+        return parameters;
     }
 
     private static void UnusedDefinitions(FileInfo file, SymbolResolver resolver, Report add)
@@ -194,5 +199,48 @@ internal sealed partial class Server
                 && !resolver.Globals(definition.Name).Any(o => !o.IsDeclaration))
                 add(new TextRange(definition.NameStart, definition.NameEnd), $"'{definition.Name}' is defined but never used",
                     Hint, "unused", unnecessary: true);
+    }
+}
+
+internal sealed partial class Server
+{
+    private JsonNode? InlayHints(JsonNode? parameters)
+    {
+        var text = TextOf(parameters);
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var result = new JsonArray();
+        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver) return result;
+        var index = new TextIndex(text);
+        var range = parameters["range"]!;
+        var from = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
+        var to = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
+        var syntax = Syntax.Of(text);
+        var byStart = resolver.Uses.GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
+        var opaque = new List<TextRange>();
+        FindOpaque(file, text, syntax.Top, opaque);
+        var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
+
+        foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
+        {
+            if (ParametersOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is not { } names) continue;
+            var arguments = call.Children.Skip(1).ToList();
+            for (var i = 0; i < arguments.Count && i < names.Count; i++)
+            {
+                var name = names[i];
+                var argument = arguments[i];
+                if (name.StartsWith('&') || name.StartsWith('(') || argument.Start < from || argument.Start > to) continue;
+                if (argument.Kind == NodeKind.Atom && text[argument.Start..argument.End] == name) continue;
+                var (line, character) = index.PositionOf(argument.Start);
+                result.Add(new JsonObject
+                {
+                    ["position"] = Diagnostics.Position(line, character),
+                    ["label"] = name + ":",
+                    ["kind"] = 2, // parameter
+                    ["paddingRight"] = true
+                });
+            }
+        }
+
+        return result;
     }
 }
