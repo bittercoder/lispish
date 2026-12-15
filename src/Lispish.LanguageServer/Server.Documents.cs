@@ -10,7 +10,9 @@ internal sealed partial class Server
     private static JsonObject Capabilities() => new()
     {
         ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 }, // 1: the whole text each time
-        ["documentFormattingProvider"] = true
+        ["documentFormattingProvider"] = true,
+        ["documentSymbolProvider"] = true,
+        ["definitionProvider"] = true
     };
 
     // The text of the document that a request is about.
@@ -52,6 +54,25 @@ internal sealed partial class Server
 
     private void RegisterFeatures()
     {
+        _requests["textDocument/documentSymbol"] = parameters => Definitions.Symbols(TextOf(parameters));
+        _requests["textDocument/definition"] = Definition;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
+    }
+
+    private JsonNode? Definition(JsonNode? parameters)
+    {
+        var text = TextOf(parameters);
+        var index = new TextIndex(text);
+        var position = parameters!["position"]!;
+        var offset = index.Offset((int)position["line"]!, (int)position["character"]!);
+        if (index.TokenAt(offset) is not var (start, end)) return null;
+        var name = text[start..end];
+        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is not { } definition)
+            return null;
+        return new JsonObject
+        {
+            ["uri"] = (string)parameters["textDocument"]!["uri"]!,
+            ["range"] = index.Range(definition.NameStart, definition.NameEnd)
+        };
     }
 }
