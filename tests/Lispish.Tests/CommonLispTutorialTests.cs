@@ -13,7 +13,7 @@ public class CommonLispTutorialTests
     // Indexes into common-lisp-tutorial-forms.json of the forms that error today.
     private static readonly int[] ExpectedFailures =
     [
-        53, 54, 55, 134, 135, 136, 137];
+        53, 54, 55, 134, 135, 136];
 
     // Every name the module exports, as a reader of the tutorial would refer them.
     private const string Names =
