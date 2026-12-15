@@ -302,6 +302,10 @@ public static partial class Parser
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
+                case '#' when _pos + 2 < _text.Length && _text[_pos + 1] == '\'':
+                    SkipTo(_pos + 2);
+                    return ReadExpr();
                 default: return ReadAtom();
             }
         }
