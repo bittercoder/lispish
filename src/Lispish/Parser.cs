@@ -302,6 +302,7 @@ public static partial class Parser
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
                     return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
@@ -310,6 +311,14 @@ public static partial class Parser
                     return ReadExpr();
                 default: return ReadAtom();
             }
+        }
+
+        // #(1 2 3) is a literal vector: its items are not evaluated.
+        private SExprBase ReadVector()
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 1);
+            return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
         }
 
         // #C(re im), a System.Numerics.Complex whose parts are any real numbers.
