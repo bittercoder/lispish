@@ -84,7 +84,11 @@ internal sealed partial class Server
 
             JsonObject? parent = null;
             foreach (var (start, end) in cleaned)
-                parent = new JsonObject { ["range"] = index.Range(start, end), ["parent"] = parent };
+            {
+                var next = new JsonObject { ["range"] = index.Range(start, end) };
+                if (parent is not null) next["parent"] = parent;
+                parent = next;
+            }
             result.Add(parent);
         }
 

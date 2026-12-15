@@ -41,6 +41,20 @@ public class FoldingAndSelectionTests
     }
 
     [Fact]
+    public void TheOutermostSelectionRangeHasNoParentKey()
+    {
+        using var client = Open("(a (b c))");
+        var result = client.Request("textDocument/selectionRange", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["positions"] = new JsonArray(TestClient.Position(0, 5))
+        })["result"]!.AsArray();
+        var outer = result[0]!;
+        while (outer["parent"] is { } up) outer = up;
+        Assert.False(outer.AsObject().ContainsKey("parent"));
+    }
+
+    [Fact]
     public void TheCapabilitiesAreAdvertised()
     {
         using var client = new TestClient();
