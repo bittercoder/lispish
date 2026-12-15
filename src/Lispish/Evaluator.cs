@@ -631,7 +631,7 @@ public sealed partial class Evaluator
         foreach (var parameter in parameters)
         {
             index++;
-            if (parameter is Symbol { Package: null, Name: ['&', ..] } marker)
+            if (IsMarker(parameter) && parameter is Symbol marker)
             {
                 if (IsRestMarker(parameter))
                 {
@@ -651,7 +651,7 @@ public sealed partial class Evaluator
                     "&key" => Section.Key,
                     _ => throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
                 };
-                if (next is null || next is Symbol { Package: null, Name: ['&', ..] })
+                if (next is null || IsMarker(next))
                     throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position);
                 continue;
             }
@@ -685,6 +685,9 @@ public sealed partial class Evaluator
 
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
     private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" };
+
+    // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
+    private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
 
     private static EvalException UnknownMarker(Symbol marker) =>
         new($"Unknown parameter marker: {marker.Name}", marker.Position);
