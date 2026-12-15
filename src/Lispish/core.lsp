@@ -46,21 +46,22 @@
 ; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1. (dotimes (i n result) body...) then
 ; gives the result form, as Common Lisp does.
 (defmacro dotimes ((i n & result) & body)
-  (let (counting
-        (if (awaits? `(let (,i nil) ,@body))
-            `(let (limit# ,n
-                   loop# (async-lambda (,i)
-                           (when (< ,i limit#)
+  (let (async? (awaits? `(let (,i nil) ,@body))
+        limit# (gensym "limit")
+        finish (if (empty? result) nil `((let (,i ,limit#) ,@result))))
+    `(let (,limit# ,n)
+       ,(if async?
+            `(let (loop# (async-lambda (,i)
+                           (when (< ,i ,limit#)
                              ,@body
                              (await (loop# (+ ,i 1))))))
                (await (loop# 0)))
-            `(let (limit# ,n
-                   loop# (lambda (,i)
-                           (when (< ,i limit#)
+            `(let (loop# (lambda (,i)
+                           (when (< ,i ,limit#)
                              ,@body
                              (loop# (+ ,i 1)))))
-               (loop# 0))))
-    (if (empty? result) counting `(do ,counting ,@result))))
+               (loop# 0)))
+       ,@finish)))
 
 ; (while test body...) evaluates the body again and again for as long as the test is true, and gives nil. The loop
 ; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
