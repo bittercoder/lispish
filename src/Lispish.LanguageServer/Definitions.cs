@@ -20,7 +20,10 @@ internal static class Definitions
     private const int Class = 5, Method = 6, Interface = 11, Function = 12, Variable = 13, Struct = 23;
 
     /// <summary>The definitions in the order written; none if the text does not parse.</summary>
-    public static IReadOnlyList<Definition> Find(string text)
+    public static IReadOnlyList<Definition> Find(string text) => TryFind(text) ?? [];
+
+    /// <summary>The definitions in the order written, or null if the text does not parse.</summary>
+    public static IReadOnlyList<Definition>? TryFind(string text)
     {
         IReadOnlyList<SExprBase> forms;
         try
@@ -29,7 +32,7 @@ internal static class Definitions
         }
         catch (ParseException)
         {
-            return [];
+            return null;
         }
 
         var index = new TextIndex(text);

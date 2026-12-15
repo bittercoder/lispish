@@ -44,6 +44,22 @@ public sealed partial class Evaluator
     /// <summary>The names that can be used at the top level.</summary>
     internal IEnumerable<string> GlobalNames() => NamesIn(_replScope ?? _global).Select(n => n.Name);
 
+    /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
+    internal (string Kind, string? Signature)? Describe(string name)
+    {
+        if (SpecialForms.Contains(name)) return ("special-form", null);
+        foreach (var (bound, value) in (_replScope ?? _global).Bindings())
+        {
+            if (bound != name) continue;
+            var parameters = value is ClosureValue closure
+                ? string.Join(" ", closure.Parameters.Select((p, i) => closure.IsVariadic && i == closure.Parameters.Length - 1 ? "& " + p : p))
+                : null;
+            return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
+        }
+
+        return null;
+    }
+
     private static IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
     [
         .. SpecialForms.Select(n => (n, "special-form")),

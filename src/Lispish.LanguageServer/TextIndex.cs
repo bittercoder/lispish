@@ -53,4 +53,13 @@ internal sealed class TextIndex
         var style = Highlighter.Classify(_text)[start];
         return style is Style.Comment or Style.Text ? null : (start, end);
     }
+
+    /// <summary>Where the name being typed at an offset begins, or null if it is in a comment or string, or is not a name.</summary>
+    public int? NameStart(int offset)
+    {
+        var start = offset;
+        while (start > 0 && !Highlighter.EndsName(_text, start - 1)) start--;
+        if (start == offset || _text[start] is ':' or '#' || char.IsAsciiDigit(_text[start])) return null;
+        return Highlighter.Classify(_text[..offset])[offset - 1] is Style.Comment or Style.Text ? null : start;
+    }
 }
