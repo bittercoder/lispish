@@ -456,6 +456,11 @@ public static partial class Parser
 
             if (token.Length > 1 && token[0] == '#' && token[1] == '#') return ReadSymbolicValue(token, position, line, column);
 
+            if (token.Length == 2 && token[0] == '#' && RadixOf(token[1]) > 0)
+                throw new ParseException($"Invalid number '{token}'", line, column);
+            if (token.Length > 2 && token[0] == '#' && RadixOf(token[1]) is > 0 and var marked)
+                return RadixInteger(token[2..], marked, (token.Length > 2 && token[2] is '+' or '-' ? 1 : 0), position, line, column);
+
             switch (Classify(token))
             {
                 case TokenKind.Integer:
@@ -478,6 +483,8 @@ public static partial class Parser
                 }
                 case TokenKind.Hex:
                     return RadixInteger(token, 16, (token[0] is '+' or '-' ? 1 : 0) + 2, position, line, column);
+                case TokenKind.Marked:
+                    return RadixInteger(token, RadixOf(token[(token[0] is '+' or '-' ? 1 : 0) + 1]), (token[0] is '+' or '-' ? 1 : 0) + 2, position, line, column);
                 case TokenKind.Radix:
                 {
                     var r = token.IndexOfAny('r', 'R');
@@ -591,7 +598,7 @@ public static partial class Parser
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
 
-        private enum TokenKind { Symbol, Integer, BigInt, Ratio, Hex, Radix, Decimal, Float, Double, Byte }
+        private enum TokenKind { Symbol, Integer, BigInt, Ratio, Hex, Marked, Radix, Decimal, Float, Double, Byte }
 
         // Equivalent to (digits are ASCII 0-9 only; anything that matches none of these is a symbol):
         //   integer  ^[+-]?\d+$                      big integer  ^[+-]?\d+N$
@@ -622,6 +629,8 @@ public static partial class Parser
                     while (j < token.Length && IsDigit(token[j])) j++;
                     return j == token.Length && j > i + 1 ? TokenKind.Ratio : TokenKind.Symbol;
                 }
+                if (c is 'b' or 'B' or 'o' or 'O' && intDigits == 1 && token[intStart] == '0' && !last
+                    && AllDigits(token[(i + 1)..], RadixOf(c))) return TokenKind.Marked;
                 if (c is 'x' or 'X' && intDigits == 1 && token[intStart] == '0' && !last) return TokenKind.Hex;
                 if (c is 'r' or 'R' && intDigits <= 2 && !last) return TokenKind.Radix;
             }
@@ -659,6 +668,22 @@ public static partial class Parser
                 'M' => TokenKind.Decimal,
                 _ => TokenKind.Symbol
             };
+        }
+
+        // The radix that #b, #o and #x (and 0b, 0o and 0x) stand for, or 0.
+        private static int RadixOf(char marker) => marker switch
+        {
+            'b' or 'B' => 2,
+            'o' or 'O' => 8,
+            'x' or 'X' => 16,
+            _ => 0
+        };
+
+        private static bool AllDigits(ReadOnlySpan<char> text, int radix)
+        {
+            foreach (var c in text)
+                if (DigitValue(c) is var digit && (digit < 0 || digit >= radix)) return false;
+            return true;
         }
 
         private static bool IsDigit(char c) => c is >= '0' and <= '9';
