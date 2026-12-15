@@ -79,4 +79,24 @@ public class SymbolTests
         Assert.Null(client.Request("textDocument/definition", At(0, 3))["result"]); // in a comment
         Assert.Null(client.Request("textDocument/definition", At(6, 3))["result"]); // the defrecord keyword
     }
+
+    [Fact]
+    public void GoesToTheBindingOfALocalName()
+    {
+        using var client = Open("(define x 1)\n(define (f x)\n  (let (y x)\n    (+ x y)))");
+        var parameter = client.Request("textDocument/definition", At(3, 7))["result"]!; // x in (+ x y), the parameter
+        Assert.Equal(1, (int?)parameter["range"]!["start"]!["line"]);
+        Assert.Equal(11, (int?)parameter["range"]!["start"]!["character"]);
+        var local = client.Request("textDocument/definition", At(3, 9))["result"]!; // y
+        Assert.Equal(2, (int?)local["range"]!["start"]!["line"]);
+        Assert.Equal(8, (int?)local["range"]!["start"]!["character"]);
+    }
+
+    [Fact]
+    public void ALocalNameThatShadowsAGlobalGoesToTheLocal()
+    {
+        using var client = Open("(define x 1)\n(define (f x) x)\nx");
+        Assert.Equal(1, (int?)client.Request("textDocument/definition", At(1, 15))["result"]!["range"]!["start"]!["line"]);
+        Assert.Equal(0, (int?)client.Request("textDocument/definition", At(2, 0))["result"]!["range"]!["start"]!["line"]);
+    }
 }

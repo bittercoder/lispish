@@ -24,12 +24,17 @@ internal sealed partial class Server
         var offset = index.Offset((int)position["line"]!, (int)position["character"]!);
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is not { } definition)
-            return null;
+        // A local name goes to its binding, which a global of the same name does not hide from the walk.
+        var (from, to) = SymbolResolver.TryCreate(text)?.Resolve(offset) is { Declaration: { } declaration }
+            ? (declaration.Range.Start, declaration.Range.End)
+            : Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
+                ? (definition.NameStart, definition.NameEnd)
+                : (-1, -1);
+        if (from < 0) return null;
         return new JsonObject
         {
             ["uri"] = (string)parameters["textDocument"]!["uri"]!,
-            ["range"] = index.Range(definition.NameStart, definition.NameEnd)
+            ["range"] = index.Range(from, to)
         };
     }
 

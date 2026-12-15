@@ -10,9 +10,20 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | diagnostics | Parse errors, with the parser's hint, as the document changes |
 | `textDocument/formatting` | The same layout as `lispish fmt` |
 | `textDocument/documentSymbol` | Top-level `define`, `defmacro`, `defrecord`, `defclass`, `definterface`, `defgeneric`, `defmethod`, `defprotocol` and `defexception` |
-| `textDocument/definition` | From a name to its top-level definition in the same document |
+| `textDocument/definition` | From a name to its binding (a parameter, `let`, `catch`, `using`, loop or inner `define` name) or its top-level definition in the same document |
+| `textDocument/references` | Every use of the name under the cursor that means the same binding, with or without its declaration |
+| `textDocument/documentHighlight` | The same places, with the declaration marked as a write |
 | `textDocument/hover` | The definition's first line, or the kind and parameters of a built-in |
 | `textDocument/completion` | Built-in names, .NET types and members, and the document's own definitions |
+
+References, highlights and definitions respect scope. The binding forms understood are `lambda`, `async-lambda`, `=>`,
+`define` and `define-async` (parameters, and inner definitions, which can be used before they are written), `defmacro`
+(parameters, seen inside unquotes), `defmethod` (parameters and their types), `let` (each name sees the ones before it,
+and a function bound to a name sees its own), `using`, `if-let`, `when-let`, `doseq`, `dotimes`, `catch`, `extend`
+methods, and the methods, constructors, static methods and property accessors of `defclass` and `reify`. Quoted
+text is not code, so quoted names are not found, but what is unquoted in a quasiquote is. A name that no binding in the
+document introduces is a global, found wherever it is written outside the scope of a local of the same name.
+Qualified names (`module/name`) and .NET members (`Type:Member`) are not followed.
 
 Documents are synchronised whole. While text does not parse, symbols and definitions are empty, but completion keeps
 offering the names the document defined when it last parsed.
