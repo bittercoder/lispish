@@ -35,13 +35,14 @@ Refer the names you want, or all of them:
 | `eql` | `equal` for numbers and symbols, but two lists or strings are the same only if they are one object |
 | `remove-if`, `remove-if-not`, `every` | `every` takes several lists, as `mapcar` does |
 | `butlast`, `member`, `adjoin`, `union`, `intersection`, `set-difference` | on lists. `member` gives the tail of the list that starts at the item, or `nil`. They take `:test`. |
-| `concatenate` | `'string` and `'list` |
+| `concatenate` | `'string`, `'list` and `'vector` |
 | `null`, `length` | `null?`, `count` |
 | `make-hash-table`, `gethash` | a dictionary; `(gethash key table default)` gives the default for a missing key. `(setf (gethash k table) v)` sets. |
 | `values`, `multiple-value-bind` | see below |
 | `typecase`, `typep`, `type-of` | on the Common Lisp type names (`integer`, `string`, `float`, `symbol`, `list`, `null`, `number`, ...) |
 | `intern` | a symbol of the name, as `(intern "aaa")` |
 | `expt`, `pi`, `log` | exact for integers (`(expt 2 100)` is a big integer, `(expt 2 -1)` is `1/2`); `(log x base)` |
+| `elt`, `aref`, `make-array`, `vector-push-extend` | arrays and vectors; see below |
 | `dolist`, `loop`, `return`, `defstruct` | Iteration, a loop with extended clauses, and a record with a keyword constructor; see below. |
 
 ```lisp
@@ -130,6 +131,35 @@ A clause may be a keyword (`:for`) or a bare word (`for`). `(return value)` leav
 works from any depth, and `(loop form...)` repeats its forms until one returns. A `return` clause, or a `finally` that
 returns, gives the value of the loop, and otherwise it is the `collect`, `append`, `sum` or `count`, or `nil`.
 
+## Vectors and arrays
+
+The reader takes Common Lisp's number, character and vector syntax with or without the module: `#x1F`, `#b101`,
+`3.5d0`, `#C(1 2)`, `#\u03BB` and `#(1 2 3)`. See [numbers](numbers.md) and [vectors](collections.md#vectors). A `#(...)`
+vector is immutable.
+
+`make-array` takes a size or a list of sizes. It gives a `System.Array` of that rank, with every element `0` unless
+`:initial-element` or `:initial-contents` (nested lists) say otherwise. With `:adjustable` or `:fill-pointer` it gives a
+`List<object>` instead, which `vector-push-extend` grows and gives the index of the new item; a fill pointer is the
+whole length, or the number it is given. `elt` takes a list, string, vector or array, and `aref` any of them with one
+index for each dimension. `(setf (aref a i j) v)` and `(setf (elt a i) v)` set an element of an array, but not of a
+list, string or vector.
+
+```lisp
+(require common-lisp :refer (aref elt make-array vector-push-extend setf defparameter concatenate t))
+
+(defparameter grid (make-array '(2 2) :initial-element 0))
+(setf (aref grid 1 0) 5)
+(list (aref grid 1 0) (aref grid 0 0))
+;=> (5 0)
+(defparameter items (make-array '(3) :initial-contents '(1 2 3) :adjustable t :fill-pointer t))
+(vector-push-extend 4 items)
+;=> 3
+(list (elt items 3) (elt "Apple" 0) (elt #(7 8 9) 1))
+;=> (4 #\A 8)
+(concatenate 'vector #(1 2 3) '(4 5))
+;=> #(1 2 3 4 5)
+```
+
 ## Where it differs from Common Lisp
 
 * `(values a b)` is a tuple that only `multiple-value-bind` takes apart; elsewhere it is an ordinary value, not its
@@ -156,4 +186,9 @@ returns, gives the value of the loop, and otherwise it is the `collect`, `append
   not read `on`, `into`, `maximize`, `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining clauses.
 * A `defstruct` makes a record, which cannot be changed, so there is no `(setf (dog-name d) ...)`, and no `:include`
   or slot options. The accessors are those of the record, `dog-name`, and `dog-p` is `dog?`.
-* Not here yet: `aref` and `make-array` (they need vectors), `defclass` slot options.
+* `(cons 'a 'b)` is an error, and so are `car` and `cdr` of a pair. The language has a `pair` type, and a module-level
+  `cons`, `car` and `cdr` over it would work, but `require` refuses to refer a name that the language already defines,
+  and all three are. Use `(pair a b)`, `pair-first` and `pair-second`.
+* `aref` and `elt` on a vector or list walk to the item, which is slow for a long one; an array from `make-array` is read directly. A fill pointer is not kept apart from the length,
+  and an array with several dimensions has no `#2A(...)` form: it prints as a .NET object.
+* Not here yet: `defclass` slot options.

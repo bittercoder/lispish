@@ -9,9 +9,29 @@
 | `1.5M` | decimal | `decimal` |
 | `1.5f` | float | `float` |
 | `255b` | byte | `byte` |
+| `3.5d0`, `2d3` | double | `double` |
+| `3.5s0`, `3.5f0` | float | `float` |
+| `#C(1 2)` | complex | `System.Numerics.Complex` |
 
 `0x` is hexadecimal, and `2r1010` is 1010 in base 2 (any base from 2 to 36). `##Inf`, `##-Inf` and `##NaN` are the
 special doubles.
+
+Common Lisp's spellings are read as well. `#x1F`, `#o17` and `#b101` are integers in base 16, 8 and 2, as are `0o17` and
+`0b101`. An exponent written with `d` is a double, and one with `s` or `f` is a float, so `3.5d0` is the double `3.5`
+and `1.5s2` is the float `150f`. `#C(re im)` is a complex number of two real numbers, which hold as doubles; `+`, `-`,
+`*` and `/` take complex numbers, alone or with a real one, and it is written back as `#C(7 -2)` when its parts are
+whole.
+
+```lisp
+(list #x1F #o17 #b101 0b11)
+;=> (31 15 5 3)
+(list 3.5d0 1.5s2)
+;=> (3.5 150f)
+(+ #C(1 2) #C(6 -4))
+;=> #C(7 -2)
+(* #C(1 2) #C(3 4))
+;=> #C(-5 10)
+```
 
 Integers never overflow: a result too big for a `long` becomes a big integer. Dividing integers is exact, giving a
 ratio when the answer is not whole.

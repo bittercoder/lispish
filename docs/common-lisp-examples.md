@@ -4,7 +4,7 @@ A survey of the 140 top-level forms in [Learn X in Y minutes: Common Lisp](https
 each fed verbatim to the Lispish REPL (comments stripped), in order, with each form run after the earlier ones that
 succeeded. "Works" means it evaluated without error, not that it printed what Common Lisp prints.
 
-**Result: 37 of 140 evaluate.** Most failures are one of a small number of causes, listed below by how much each one
+**Result: 37 of 140 evaluate** (before the work below; 128 now, see the end). Most failures are one of a small number of causes, listed below by how much each one
 would unlock. Lispish is Clojure-flavoured, so some of these are deliberate differences and are marked as such: the
 question for those is whether to add a Common Lisp spelling, not whether Lispish is wrong.
 
@@ -136,8 +136,8 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
 4. (Done, in the module) `values`/`multiple-value-bind`, `gethash`/`make-hash-table`/`setf gethash`, `typecase`, `typep`, `type-of`, `intern`.
 5. (Done, in the module) `loop` and `return`, `dolist`, `defstruct`, and `format` with a destination of `nil` or `t`.
-6. Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
-7. Vectors and `make-array`, after the immutable collections work.
+6. (Done) Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
+7. (Done) Vectors (immutable, `#(..)`) and `make-array`, `aref`, `elt`; the rest of the immutable collections is still to do.
 8. `defclass` name mapping and slot options.
 
 ## How this was measured
@@ -151,7 +151,8 @@ fails, so the 103 failures overstate the number of distinct problems; the seven 
 `tests/Lispish.Tests/CommonLispTutorialTests.cs` runs the 140 forms in order in one evaluator after requiring the
 module, and pins the indexes that still fail (`Fixtures/common-lisp-tutorial-forms.json`), so a regression or a new
 pass fails the test until the list is updated. Without the module 37 of the 140 pass; with the step-3 module 78; now
-87 with `values` and types; 90 with `&body` read by the macros; now 108 of 140, with `&body`, `dolist`, `format` with a
-destination of `nil` or `t`, `defstruct` and `loop`. Still failing: the number syntaxes and complex numbers (10-16, 29, 37),
-`elt` and vectors (41, 67-77), `cons` of a non-list (53-55), `defclass` (129-133), `describe` (134) and `defmethod`
-creating a generic (135-137).
+87 with `values` and types; 90 with `&body` read by the macros; 108 of 140, with `&body`, `dolist`, `format` with a
+destination of `nil` or `t`, `defstruct` and `loop`; now 128 of 140, with the reader syntax (`#x`, `#b`, `#o`, `d0`/`s0`,
+`#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`. Still failing:
+`cons` of a non-list (53-55, blocked: `require` refuses to refer `cons`, `car` and `cdr`, which the language defines),
+`defclass` (129-133), `describe` (134) and `defmethod` creating a generic (135-137).

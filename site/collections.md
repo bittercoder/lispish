@@ -63,6 +63,26 @@ A set holds each item once. As with `dict`, the type can be written first or lef
 A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
 or a key like any other. In the same way, a program's own `dict` or `hash-set` is called instead of these.
 
+## Vectors
+
+`#(1 2 3)` and `(vector 1 2 3)` are vectors: a fixed run of values that never changes. A literal `#(...)` is data, as
+`'(...)` is, so its items are not evaluated, while the items of `(vector ...)` are. A vector is a sequence, so `first`,
+`rest`, `nth`, `count`, `map`, `filter` and `concat` take it (and give lists), and it is `=` to a list of the same items.
+`vector?` tells one.
+
+```lisp
+#(1 2 3)
+;=> #(1 2 3)
+(vector 1 (+ 1 1) 3)
+;=> #(1 2 3)
+(map inc #(1 2 3))
+;=> (2 3 4)
+(list (count #(1 2 3)) (nth 1 #(1 2 3)) (vector? #(1)))
+;=> (3 2 true)
+#(1 (+ 1 1))
+;=> #(1 (+ 1 1))
+```
+
 ## Other .NET collections
 
 `dict` and `hash-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
