@@ -302,12 +302,28 @@ public static partial class Parser
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
+                    return ReadComplex();
                 // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
                 case '#' when _pos + 2 < _text.Length && _text[_pos + 1] == '\'':
                     SkipTo(_pos + 2);
                     return ReadExpr();
                 default: return ReadAtom();
             }
+        }
+
+        // #C(re im), a System.Numerics.Complex whose parts are any real numbers.
+        private SExprBase ReadComplex()
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 2);
+            var parts = ReadList() as List;
+            if (parts is not { Count: 2 } || !parts.All(p => p is IntValue or BigIntValue or RatioValue or FloatValue
+                    or DoubleValue or DecimalValue or ByteValue))
+                throw new ParseException("A complex number is written #C(real imaginary), with two real numbers", line, column);
+            var items = parts.ToArray();
+            return new DotNetObject(new System.Numerics.Complex(Evaluator.ToDouble(items[0]), Evaluator.ToDouble(items[1])))
+                { Position = Pos(line, column) };
         }
 
         private SExprBase ReadList()

@@ -10,11 +10,18 @@ public sealed record DotNetObject(object Value) : AtomBase
 {
     public override string ToSyntax()
     {
+        if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";
+
         // The object may be of a private class, so it is named by the nearest type that Lispish code could name.
         var type = Value.GetType();
         while (!type.IsVisible) type = type.BaseType!;
         return $"#<{DotNet.NameOf(type)}>";
     }
+
+    // A whole part is written without a point, as Common Lisp writes an integer part: #C(7 -2).
+    private static string Part(double value) => value % 1 == 0 && Math.Abs(value) < 1e15
+        ? ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture)
+        : new DoubleValue(value).ToSyntax();
 }
 
 /// <summary>Finds .NET types and members, and turns the values they give into Lispish values.</summary>
