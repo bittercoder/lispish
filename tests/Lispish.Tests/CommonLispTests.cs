@@ -415,11 +415,11 @@ public class CommonLispTests
         Assert.ThrowsAny<Exception>(() => Cl("(typep 1 '(satisfies evenp))", "typep"));
     }
 
-    [Fact]
-    public void ClassRedeclaringAnInheritedSlotDoesNotHideIt()
-    {
-        var text = Cl("(defclass a () ((x :initarg :x :accessor a-x))) (defclass b (a) ((x :initform 7))) (a-x (make-instance 'b))",
-            "defclass make-instance");
-        Assert.Equal("7", text);
-    }
+    [Theory]
+    [InlineData("(a-x (make-instance 'b))", "7")]
+    [InlineData("(a-x (make-instance 'b :x 3))", "3")]
+    [InlineData("(.Length (.GetProperties (.GetType (make-instance 'b))))", "2")]
+    public void ClassRedeclaringAnInheritedSlotDoesNotHideIt(string use, string expected) =>
+        Assert.Equal(expected, Cl("(defclass a () ((x :initarg :x :accessor a-x))) (defclass b (a) ((x :initform 7) (y))) " + use,
+            "defclass make-instance"));
 }
