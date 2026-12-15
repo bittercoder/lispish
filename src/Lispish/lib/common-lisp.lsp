@@ -7,7 +7,8 @@
           remove-if remove-if-not every butlast member union intersection set-difference adjoin
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
-          typecase typep type-of intern))
+          typecase typep type-of intern
+          dolist))
 
 (define t true)
 
@@ -216,3 +217,7 @@
     `(let (,v ,x) ,(typecase-clauses v clauses))))
 
 (define (intern name) (new Lispish.Symbol name))
+
+; Iteration. (dolist (x list result) body...) and (dotimes (i n result) body...) give the result form, or nil. dotimes is the language's own, which takes a result form.
+(defmacro dolist ((x coll & result) & body)
+  `(do (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result)))

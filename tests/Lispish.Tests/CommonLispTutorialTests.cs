@@ -20,7 +20,7 @@ public class CommonLispTutorialTests
     private const string Names =
         "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if " +
         "remove-if-not every butlast member union intersection set-difference adjoin concatenate null length expt pi log "
-        + "make-hash-table gethash values multiple-value-bind typecase typep type-of intern";
+        + "make-hash-table gethash values multiple-value-bind typecase typep type-of intern dolist";
 
     private static List<int> Failures(out int total, out Dictionary<int, string> reasons)
     {

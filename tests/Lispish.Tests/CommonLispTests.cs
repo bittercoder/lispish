@@ -182,7 +182,7 @@ public class CommonLispTests
     [InlineData("(count (list nil))", "1")]
     public void CountOfAListHoldingNilAndFalse(string source, string expected) => Assert.Equal(expected, Eval(source));
 
-    private const string Loops = Types + " dolist dotimes";
+    private const string Loops = Types + " dolist";
 
     [Theory]
     [InlineData("(define s 0) (dolist (x '(1 2 3)) (set! s (+ s x))) s", "6")]

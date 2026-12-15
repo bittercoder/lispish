@@ -43,21 +43,24 @@
 ; body awaits, the loop is an async function instead. An await of a call in tail position carries on with its body, so
 ; that uses neither stack nor a chain of tasks. awaits? looks at the body with its macros expanded.
 
-; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1.
-(defmacro dotimes ((i n) & body)
-  (if (awaits? `(let (,i nil) ,@body))
-      `(let (limit# ,n
-             loop# (async-lambda (,i)
-                     (when (< ,i limit#)
-                       ,@body
-                       (await (loop# (+ ,i 1))))))
-         (await (loop# 0)))
-      `(let (limit# ,n
-             loop# (lambda (,i)
-                     (when (< ,i limit#)
-                       ,@body
-                       (loop# (+ ,i 1)))))
-         (loop# 0))))
+; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1. (dotimes (i n result) body...) then
+; gives the result form, as Common Lisp does.
+(defmacro dotimes ((i n & result) & body)
+  (let (counting
+        (if (awaits? `(let (,i nil) ,@body))
+            `(let (limit# ,n
+                   loop# (async-lambda (,i)
+                           (when (< ,i limit#)
+                             ,@body
+                             (await (loop# (+ ,i 1))))))
+               (await (loop# 0)))
+            `(let (limit# ,n
+                   loop# (lambda (,i)
+                           (when (< ,i limit#)
+                             ,@body
+                             (loop# (+ ,i 1)))))
+               (loop# 0))))
+    (if (empty? result) counting `(do ,counting ,@result))))
 
 ; (while test body...) evaluates the body again and again for as long as the test is true, and gives nil. The loop
 ; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
