@@ -16,6 +16,8 @@ internal sealed partial class Server
         _requests["textDocument/hover"] = Hover;
         _requests["textDocument/completion"] = Completion;
         _requests["textDocument/signatureHelp"] = SignatureHelp;
+        _requests["textDocument/foldingRange"] = FoldingRanges;
+        _requests["textDocument/selectionRange"] = SelectionRanges;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
     }
 
