@@ -17,6 +17,24 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `workspace/symbol` | Definitions in every workspace file whose name contains the query's letters in order, ignoring case |
 | `textDocument/hover` | The definition's first line, or the kind and parameters of a built-in |
 | `textDocument/completion` | Built-in names, .NET types and members, and the document's own definitions |
+| `textDocument/signatureHelp` | The parameters of the function being called, with the one under the cursor active; triggered by a space or `(` |
+| `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
+| `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
+| `textDocument/rangeFormatting` | Formats the complete top-level forms the range touches, returning one minimal edit |
+| `textDocument/codeAction` | Quick fixes: insert a missing `)` (where the parser's indentation hint puts it, else at the end), remove a stray `)`, add a definition to a module's export list; and "Format this form" |
+| `textDocument/semanticTokens/full`, `/range` | Function, macro, variable, parameter, type, keyword, string, number, comment and property tokens |
+
+Signature help finds the callee as a definition in the document, an import from another workspace file, or a built-in
+(whatever hover can show parameters for). A name bound locally (a parameter or `let`) has none. The active parameter is
+the argument position, and stays on a `& rest` parameter. Folding, selection and signature help read the brackets
+directly, so they work while the text does not yet parse. Range formatting leaves alone a form that is not closed.
+
+Semantic tokens use the resolver: a local is a `variable` or, if bound by a parameter list, a `parameter`; a global is
+what it is defined as (a function, `macro`, `type` for records, classes and interfaces, or `variable`) in this document or
+an imported file, else what the language knows it as. Special forms are `keyword`, as are `nil`, `true` and `false`;
+`:keywords` are `property`. A name where it is defined carries the `declaration` modifier, and built-ins carry
+`defaultLibrary`. If the text does not parse, only the strings, numbers, comments and keywords are told, plus a guess at
+function names. `Type:Member` names are not tokenised. `onTypeFormatting` is not offered.
 
 References, highlights and definitions respect scope. The binding forms understood are `lambda`, `async-lambda`, `=>`,
 `define` and `define-async` (parameters, and inner definitions, which can be used before they are written), `defmacro`
