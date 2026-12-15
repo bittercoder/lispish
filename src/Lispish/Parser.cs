@@ -406,7 +406,7 @@ public static partial class Parser
             return new StringValue(value) { Position = Pos(line, column) };
         }
 
-        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)
+        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)  #\u03BB (4 hex digits)
         private SExprBase ReadCharacter()
         {
             var (line, column) = (_line, _column);
@@ -433,6 +433,10 @@ public static partial class Parser
                      int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code) &&
                      Rune.TryCreate(code, out var coded))
                 value = coded;
+            else if (name[0] == 'u' && name.Length == 5 &&
+                     int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var unit) &&
+                     Rune.TryCreate(unit, out var unicode))
+                value = unicode;
             else throw new ParseException($"Unknown character name '#\\{name}'", line, column);
 
             SkipTo(end);
