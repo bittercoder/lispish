@@ -6,7 +6,8 @@
           mapcar funcall equal eql 1+ 1- evenp oddp
           remove-if remove-if-not every butlast member union intersection set-difference adjoin
           concatenate null length expt pi log
-          make-hash-table gethash values multiple-value-bind))
+          make-hash-table gethash values multiple-value-bind
+          typecase typep type-of intern))
 
 (define t true)
 
@@ -159,3 +160,59 @@
     `(let (,tuple (cl-value-list ,(cl-values-form form)))
        (let ,(cl-positions tuple names 0)
          ,@body))))
+
+; Types. Each value has a chain of Common Lisp type names, most specific first, which typep, type-of and typecase read.
+(defgeneric cl-types (x))
+; A .NET object has its class's name. A record is not a .NET object, and shows as #<name :field value ...>.
+(define (cl-other-type-name x)
+  (try (intern (.Name (.GetType x)))
+       (catch System.Exception e
+         (intern (first (System.Text.RegularExpressions.Regex:Split (.Substring (pr-str x) 2) "[ >]"))))))
+(defmethod cl-types (x) (list (cl-other-type-name x)))
+(defmethod cl-types ((x byte)) '(integer rational real number))
+(defmethod cl-types ((x int)) '(integer rational real number))
+(defmethod cl-types ((x bigint)) '(integer rational real number))
+(defmethod cl-types ((x ratio)) '(ratio rational real number))
+(defmethod cl-types ((x float)) '(float real number))
+(defmethod cl-types ((x double)) '(float real number))
+(defmethod cl-types ((x decimal)) '(float real number))
+(defmethod cl-types ((x string)) '(string sequence))
+(defmethod cl-types ((x char)) '(character))
+(defmethod cl-types ((x symbol)) '(symbol))
+(defmethod cl-types ((x keyword)) '(keyword symbol))
+(defmethod cl-types ((x boolean)) '(boolean symbol))
+(defmethod cl-types ((x nil)) '(null list sequence symbol boolean))
+(defmethod cl-types ((x list)) (if (empty? x) '(null list sequence) '(list cons sequence)))
+(defmethod cl-types ((x lazy-seq)) '(list sequence))
+(defmethod cl-types ((x function)) '(function))
+
+(define (type-of x) (first (cl-types x)))
+
+(define (typep x type)
+  (if (list? type)
+    (cond-type x type)
+    (or (equals type 't) (not (empty? (member type (cl-types x)))))))
+(define (cond-type x type)
+  (if (equals (first type) 'or)
+    (not (empty? (filter (lambda (t2) (typep x t2)) (rest type))))
+    (if (equals (first type) 'and)
+      (every? (lambda (t2) (typep x t2)) (rest type))
+      (not (typep x (first (rest type)))))))
+
+; (typecase x (type result...) ... (t result...)), where the first clause whose type x has is the one that is run.
+(define (typecase-clauses v clauses)
+  (if (empty? clauses)
+    nil
+    (do
+      (define type (first (first clauses)))
+      (define body (rest (first clauses)))
+      (if (or (equals type 't) (equals type 'otherwise))
+        `(do ,@body)
+        `(if (typep ,v (quote ,type)) (do ,@body) ,(typecase-clauses v (rest clauses)))))))
+
+(defmacro typecase (x & clauses)
+  (do
+    (define v (gensym))
+    `(let (,v ,x) ,(typecase-clauses v clauses))))
+
+(define (intern name) (new Lispish.Symbol name))

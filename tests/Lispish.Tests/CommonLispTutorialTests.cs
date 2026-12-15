@@ -13,14 +13,14 @@ public class CommonLispTutorialTests
     // Indexes into common-lisp-tutorial-forms.json of the forms that error today.
     private static readonly int[] ExpectedFailures =
     [
-        7, 8, 10, 11, 12, 13, 14, 16, 29, 37, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 101, 103, 105, 106, 108, 109, 121, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139
+        10, 11, 12, 13, 14, 16, 29, 37, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 101, 103, 105, 106, 108, 109, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139
     ];
 
     // Every name the module exports, as a reader of the tutorial would refer them.
     private const string Names =
         "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if " +
         "remove-if-not every butlast member union intersection set-difference adjoin concatenate null length expt pi log "
-        + "make-hash-table gethash values multiple-value-bind";
+        + "make-hash-table gethash values multiple-value-bind typecase typep type-of intern";
 
     private static List<int> Failures(out int total, out Dictionary<int, string> reasons)
     {
