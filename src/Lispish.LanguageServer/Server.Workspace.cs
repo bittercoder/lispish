@@ -7,6 +7,21 @@ internal sealed partial class Server
 {
     private readonly Workspace _workspace = new();
     private bool _clientWatchesFiles;
+    private CrossFile? _crossFileCache;
+    private CrossFile _crossFile => _crossFileCache ??= new CrossFile(_workspace);
+
+    // The URI a client used for an open document, which may be written differently from the canonical one.
+    private readonly Dictionary<string, string> _clientUris = [];
+
+    private string DisplayUri(string canonical) => _clientUris.GetValueOrDefault(canonical, canonical);
+
+    // Where the global name at an offset of an open document comes from, if it is defined in or imported from a file of the workspace.
+    private Origin? OriginAt(string uri, int offset)
+    {
+        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is not { IsLocal: false } resolution)
+            return null;
+        return _crossFile.OriginOf(file, resolution.Name);
+    }
 
     private void RegisterWorkspaceHandlers()
     {

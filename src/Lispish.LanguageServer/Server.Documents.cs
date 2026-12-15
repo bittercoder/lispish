@@ -47,6 +47,7 @@ internal sealed partial class Server
             _documents.Remove(uri);
             _definedNames.Remove(uri);
             _workspace.Close(uri);
+            _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
         };
     }
@@ -58,6 +59,7 @@ internal sealed partial class Server
     {
         _documents[uri] = text;
         _workspace.SetOpen(uri, text);
+        _clientUris[Workspace.Canonical(uri)] = uri;
         if (Definitions.TryFind(text) is { } found) _definedNames[uri] = [.. found.Select(d => d.Name).Distinct()];
         PublishDiagnostics(uri, Diagnostics.Of(text));
     }

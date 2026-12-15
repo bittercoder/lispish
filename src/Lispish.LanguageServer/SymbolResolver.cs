@@ -72,6 +72,10 @@ internal sealed class SymbolResolver
         return new Resolution(target.Name, target.Binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
     }
 
+    /// <summary>Every place a name is written as a global, wherever no local of that name is in scope.</summary>
+    public IReadOnlyList<Occurrence> Globals(string name) =>
+        [.. _written.Where(w => w.Binding is null && w.Name == name).Select(w => new Occurrence(w.Range, w.IsDeclaration))];
+
     private sealed class Scope(Scope? parent)
     {
         private readonly Dictionary<string, Binding> _names = [];

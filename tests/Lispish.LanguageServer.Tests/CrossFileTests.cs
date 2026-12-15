@@ -1,0 +1,187 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class CrossFileTests
+{
+    private const string Module = "(module acme.strings (export shout))\n(define (excite s) s)\n(define (shout s) (excite s))\n";
+    private const string User = "(require acme.strings :as s :refer (shout))\n(s/shout \"a\")\n(shout \"b\")\n";
+    private const string Renamer = "(require \"mod.lsp\" :refer (shout) :rename ((shout yell)))\n(yell 1)\n";
+
+    private static TempWorkspace Files() =>
+        new(("mod.lsp", Module), ("user.lsp", User), ("renamer.lsp", Renamer), ("lib/other.lsp", "(define (shout x) x)"));
+
+    private static TestClient Start(TempWorkspace ws, params string[] open)
+    {
+        var client = new TestClient();
+        client.Initialize(ws.RootUri);
+        foreach (var file in open) client.Open(ws.UriOf(file), File.ReadAllText(Path.Combine(ws.Path, file)));
+        return client;
+    }
+
+    private static JsonObject At(TempWorkspace ws, string file, int line, int character) => new()
+    {
+        ["textDocument"] = TestClient.Uri(ws.UriOf(file)),
+        ["position"] = TestClient.Position(line, character)
+    };
+
+    private static string Where(TempWorkspace ws, JsonNode location) =>
+        $"{Path.GetFileName((string)location["uri"]!)}:{(int)location["range"]!["start"]!["line"]!}:{(int)location["range"]!["start"]!["character"]!}";
+
+    [Theory]
+    [InlineData("user.lsp", 1, 4)] // s/shout
+    [InlineData("user.lsp", 2, 2)] // shout, referred
+    [InlineData("user.lsp", 0, 38)] // shout in the :refer list
+    public void DefinitionGoesToTheModule(string file, int line, int character)
+    {
+        using var ws = Files();
+        using var client = Start(ws, file);
+        var response = client.Request("textDocument/definition", At(ws, file, line, character));
+        Assert.Equal("mod.lsp:2:9", Where(ws, response["result"]!));
+    }
+
+    [Fact]
+    public void DefinitionSeesRenamedImports()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "renamer.lsp");
+        var response = client.Request("textDocument/definition", At(ws, "renamer.lsp", 1, 2));
+        Assert.Equal("mod.lsp:2:9", Where(ws, response["result"]!));
+    }
+
+    [Fact]
+    public void DefinitionOfAnUnexportedNameIsNotFollowed()
+    {
+        using var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", "(require acme.strings :as s)\n(s/excite 1)\n"));
+        using var client = Start(ws, "user.lsp");
+        Assert.Null(client.Request("textDocument/definition", At(ws, "user.lsp", 1, 4))["result"]);
+    }
+
+    [Fact]
+    public void DefinitionUsesOpenTextOfTheModule()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "user.lsp");
+        client.Open(ws.UriOf("mod.lsp"), "\n\n\n(module acme.strings (export shout))\n(define (shout s) s)\n");
+        var response = client.Request("textDocument/definition", At(ws, "user.lsp", 2, 2));
+        Assert.Equal("mod.lsp:4:9", Where(ws, response["result"]!));
+    }
+
+    [Fact]
+    public void ReferencesSpanTheModuleAndItsImporters()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "user.lsp");
+        var p = At(ws, "user.lsp", 2, 2);
+        p["context"] = new JsonObject { ["includeDeclaration"] = true };
+        var found = client.Request("textDocument/references", p)["result"]!.AsArray().Select(l => Where(ws, l!)).Order().ToArray();
+        Assert.Equal(new[] { "mod.lsp:0:29", "mod.lsp:2:9", "renamer.lsp:0:27", "renamer.lsp:0:44", "renamer.lsp:0:50", "renamer.lsp:1:1",
+            "user.lsp:0:36", "user.lsp:1:3", "user.lsp:2:1" }.Order(), found);
+    }
+
+    [Fact]
+    public void ReferencesFromTheModuleReachImporters()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "mod.lsp");
+        var p = At(ws, "mod.lsp", 2, 10);
+        p["context"] = new JsonObject { ["includeDeclaration"] = false };
+        var found = client.Request("textDocument/references", p)["result"]!.AsArray().Select(l => Where(ws, l!)).ToArray();
+        Assert.Contains("user.lsp:1:3", found);
+        Assert.DoesNotContain("mod.lsp:2:9", found);
+        Assert.DoesNotContain(found, f => f.StartsWith("other.lsp"));
+    }
+
+    // Applies the multi-file edit to the files' texts.
+    private static Dictionary<string, string> Applied(TempWorkspace ws, JsonNode response)
+    {
+        Assert.Null(response["error"]);
+        var result = new Dictionary<string, string>();
+        foreach (var (uri, edits) in response["result"]!["changes"]!.AsObject())
+        {
+            var file = Path.GetFileName(uri);
+            var lines = File.ReadAllText(Path.Combine(ws.Path, file)).Split('\n');
+            var text = string.Join('\n', lines);
+            var starts = new int[lines.Length];
+            for (var i = 1; i < lines.Length; i++) starts[i] = starts[i - 1] + lines[i - 1].Length + 1;
+            int Offset(JsonNode p) => starts[(int)p["line"]!] + (int)p["character"]!;
+            foreach (var e in edits!.AsArray().OrderByDescending(e => Offset(e!["range"]!["start"]!)))
+                text = text[..Offset(e!["range"]!["start"]!)] + (string)e["newText"]! + text[Offset(e["range"]!["end"]!)..];
+            result[file] = text;
+        }
+
+        return result;
+    }
+
+    private static JsonNode Rename(TestClient client, JsonObject at, string name)
+    {
+        at["newName"] = name;
+        return client.Request("textDocument/rename", at);
+    }
+
+    [Fact]
+    public void RenameUpdatesDefinitionExportsAndEveryImporter()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "mod.lsp");
+        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 10), "yell-loud"));
+        Assert.Equal("(module acme.strings (export yell-loud))\n(define (excite s) s)\n(define (yell-loud s) (excite s))\n", result["mod.lsp"]);
+        Assert.Equal("(require acme.strings :as s :refer (yell-loud))\n(s/yell-loud \"a\")\n(yell-loud \"b\")\n", result["user.lsp"]);
+        Assert.Equal("(require \"mod.lsp\" :refer (yell-loud) :rename ((yell-loud yell)))\n(yell 1)\n", result["renamer.lsp"]);
+        Assert.False(result.ContainsKey("other.lsp"));
+    }
+
+    [Fact]
+    public void RenameFromAnImporterAtAQualifiedName()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "user.lsp");
+        var prepared = client.Request("textDocument/prepareRename", At(ws, "user.lsp", 1, 5));
+        Assert.Equal("shout", (string)prepared["result"]!["placeholder"]!);
+        Assert.Equal(3, (int)prepared["result"]!["range"]!["start"]!["character"]!);
+        var result = Applied(ws, Rename(client, At(ws, "user.lsp", 1, 5), "bellow"));
+        Assert.Contains("(export bellow)", result["mod.lsp"]);
+        Assert.Contains("(s/bellow \"a\")", result["user.lsp"]);
+    }
+
+    [Fact]
+    public void RenameUsesTheTextOfOpenImporters()
+    {
+        using var ws = Files();
+        using var client = Start(ws, "mod.lsp");
+        client.Open(ws.UriOf("user.lsp"), "\n(require acme.strings :refer (shout))\n(shout 1)\n");
+        var response = Rename(client, At(ws, "mod.lsp", 2, 10), "bellow");
+        var changes = response["result"]!["changes"]!.AsObject();
+        var edits = changes[ws.UriOf("user.lsp")]!.AsArray();
+        Assert.Equal([1, 2], edits.Select(e => (int)e!["range"]!["start"]!["line"]!).Order());
+    }
+
+    [Fact]
+    public void RenameRefusesAClashInAnImporter()
+    {
+        using var ws = new TempWorkspace(("mod.lsp", Module),
+            ("user.lsp", "(require acme.strings :refer (shout))\n(define (bellow) 1)\n(shout 1)\n"));
+        using var client = Start(ws, "mod.lsp");
+        var response = Rename(client, At(ws, "mod.lsp", 2, 10), "bellow");
+        Assert.NotNull(response["error"]);
+    }
+
+    [Fact]
+    public void RenameStillRefusesBuiltIns()
+    {
+        using var ws = new TempWorkspace(("user.lsp", "(require acme.strings :as s)\n(+ 1 2)\n(s/nothing 1)\n"));
+        using var client = Start(ws, "user.lsp");
+        Assert.NotNull(client.Request("textDocument/prepareRename", At(ws, "user.lsp", 1, 2))["error"]);
+        Assert.NotNull(client.Request("textDocument/prepareRename", At(ws, "user.lsp", 2, 6))["error"]);
+    }
+
+    [Fact]
+    public void UnparsableFilesAreSkipped()
+    {
+        using var ws = new TempWorkspace(("mod.lsp", Module), ("user.lsp", User), ("broken.lsp", "(require acme.strings :refer (shout)\n(shout"));
+        using var client = Start(ws, "mod.lsp");
+        var result = Applied(ws, Rename(client, At(ws, "mod.lsp", 2, 10), "bellow"));
+        Assert.True(result.ContainsKey("user.lsp"));
+        Assert.False(result.ContainsKey("broken.lsp"));
+    }
+}

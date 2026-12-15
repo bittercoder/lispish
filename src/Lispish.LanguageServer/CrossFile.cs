@@ -1,0 +1,64 @@
+namespace Lispish.LanguageServer;
+
+/// <summary>A name that a file defines and exports, which other files can write.</summary>
+internal sealed record Origin(FileInfo File, string Name);
+
+/// <summary>One writing of an <see cref="Origin"/>, in some file. A renamed import's own name is shown but not edited.</summary>
+internal sealed record Site(FileInfo File, TextRange Range, bool IsDeclaration, bool Editable);
+
+/// <summary>Follows names between files by the module system: exports, :refer, :rename and :as.</summary>
+internal sealed class CrossFile(Workspace workspace)
+{
+    /// <summary>Where a name written in a file comes from, or null if the file does not define it or import it.</summary>
+    public Origin? OriginOf(FileInfo file, string name)
+    {
+        var slash = name.IndexOf('/');
+        if (slash > 0 && name.Length > 1)
+        {
+            var (alias, member) = (name[..slash], name[(slash + 1)..]);
+            foreach (var require in file.Requires.Where(r => r.Alias == alias))
+                if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(member))
+                    return new Origin(target, member);
+            return null;
+        }
+
+        if (file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)) return new Origin(file, name);
+        foreach (var require in file.Requires)
+            foreach (var referred in require.Refer.Where(r => r.Local == name || r.Name == name))
+                if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
+                    return new Origin(target, referred.Name);
+        return null;
+    }
+
+    /// <summary>Every writing of an origin: in its own file and in each file that imports it. Files that do not parse are left out.</summary>
+    public List<Site> Sites(Origin origin)
+    {
+        var sites = new List<Site>();
+        var seen = new HashSet<(string, TextRange)>();
+
+        void Add(FileInfo file, TextRange range, bool declaration, bool editable)
+        {
+            if (seen.Add((file.Uri, range))) sites.Add(new Site(file, range, declaration, editable));
+        }
+
+        if (SymbolResolver.TryCreate(origin.File.Text) is { } own)
+            foreach (var o in own.Globals(origin.Name)) Add(origin.File, o.Range, o.IsDeclaration, true);
+
+        foreach (var (file, require) in workspace.Importers(origin.File))
+        {
+            if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
+            foreach (var referred in require.Refer.Where(r => r.Name == origin.Name))
+            {
+                foreach (var o in resolver.Globals(origin.Name)) Add(file, o.Range, false, true);
+                if (referred.Local != origin.Name)
+                    foreach (var o in resolver.Globals(referred.Local)) Add(file, o.Range, false, false);
+            }
+
+            if (require.Alias is { } alias)
+                foreach (var o in resolver.Globals($"{alias}/{origin.Name}"))
+                    Add(file, new TextRange(o.Range.Start + alias.Length + 1, o.Range.End), false, true);
+        }
+
+        return sites;
+    }
+}

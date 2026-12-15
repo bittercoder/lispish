@@ -14,6 +14,13 @@ internal sealed partial class Server
         var resolution = SymbolResolver.TryCreate(text)?.Resolve(offset)
             ?? throw new RpcException(RpcException.RequestFailed, "There is no name here to rename");
         var at = resolution.Occurrences.First(o => o.Range.Start <= offset && offset <= o.Range.End);
+        // A name that other files write is renamed in all of them, so its writing is just the name after any alias.
+        if (!resolution.IsLocal && AcrossFiles(parameters, offset) is { } origin)
+        {
+            var member = at.Range.Start + resolution.Name.Length - origin.Name.Length;
+            return (resolution with { Name = origin.Name }, at with { Range = new TextRange(member, at.Range.End) }, index, text);
+        }
+
         if (!resolution.IsLocal && resolution.Declaration is null)
             throw new RpcException(RpcException.RequestFailed,
                 $"'{resolution.Name}' is a built-in or is not defined in this document, so it cannot be renamed");
@@ -31,6 +38,8 @@ internal sealed partial class Server
         var (resolution, _, index, text) = RenameTarget(parameters);
         var newName = (string?)parameters!["newName"] ?? "";
         RequireSymbol(newName);
+        if (!resolution.IsLocal && AcrossFiles(parameters, CursorOffset(index, parameters)) is { } origin)
+            return RenameAcrossFiles(origin, newName);
 
         var places = resolution.Occurrences.Select(o => o.Range).ToList();
         if (newName != resolution.Name)
@@ -46,6 +55,45 @@ internal sealed partial class Server
         var uri = (string)parameters["textDocument"]!["uri"]!;
         return new JsonObject { ["changes"] = new JsonObject { [uri] = edits } };
     }
+
+    // The origin of the global under the cursor if renaming it changes more than the one document.
+    private Origin? AcrossFiles(JsonNode? parameters, int offset)
+    {
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        if (OriginAt(uri, offset) is not { } origin) return null;
+        var sites = _crossFile.Sites(origin);
+        return sites.All(s => s.File.Uri == Workspace.Canonical(uri)) ? null : origin;
+    }
+
+    private JsonNode? RenameAcrossFiles(Origin origin, string newName)
+    {
+        var edits = _crossFile.Sites(origin).Where(s => s.Editable).GroupBy(s => s.File).ToList();
+        if (newName != origin.Name)
+        {
+            if (Evaluator.Describe(newName) is not null)
+                throw new RpcException(RpcException.RequestFailed, $"'{newName}' is a built-in name and cannot be used here");
+            foreach (var group in edits)
+            {
+                var whole = group.Select(s => s.Range).Where(r => group.Key.Text[r.Start..r.End] == origin.Name && !IsQualified(group.Key.Text, r)).ToList();
+                if (whole.Count > 0) CheckMeaning(group.Key.Text, whole, origin.Name, newName);
+            }
+        }
+
+        var changes = new JsonObject();
+        foreach (var group in edits)
+        {
+            var index = new TextIndex(group.Key.Text);
+            var array = new JsonArray();
+            foreach (var site in group.OrderBy(s => s.Range.Start))
+                array.Add(new JsonObject { ["range"] = index.Range(site.Range.Start, site.Range.End), ["newText"] = newName });
+            changes[DisplayUri(group.Key.Uri)] = array;
+        }
+
+        return new JsonObject { ["changes"] = changes };
+    }
+
+    // Whether a name is written after an alias and a slash.
+    private static bool IsQualified(string text, TextRange range) => range.Start > 0 && text[range.Start - 1] == '/';
 
     // A name must read back as one plain symbol, by the language's own reader.
     private static void RequireSymbol(string name)

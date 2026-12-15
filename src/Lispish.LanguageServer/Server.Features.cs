@@ -32,12 +32,12 @@ internal sealed partial class Server
             : Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
                 ? (definition.NameStart, definition.NameEnd)
                 : (-1, -1);
-        if (from < 0) return null;
-        return new JsonObject
-        {
-            ["uri"] = (string)parameters["textDocument"]!["uri"]!,
-            ["range"] = index.Range(from, to)
-        };
+        var uri = (string)parameters["textDocument"]!["uri"]!;
+        if (from < 0)
+            return OriginAt(uri, offset) is { } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
+                ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
+                : null;
+        return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
     }
 
     // What the name under the cursor means, with the text index to turn its places into ranges.
@@ -56,6 +56,17 @@ internal sealed partial class Server
         if (ResolveAt(parameters) is not var (resolution, index)) return result;
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
+        if (!resolution.IsLocal && OriginAt(uri, CursorOffset(index, parameters)) is { } origin)
+        {
+            foreach (var site in _crossFile.Sites(origin).Where(s => includeDeclaration || !s.IsDeclaration))
+                result.Add(new JsonObject
+                {
+                    ["uri"] = DisplayUri(site.File.Uri),
+                    ["range"] = new TextIndex(site.File.Text).Range(site.Range.Start, site.Range.End)
+                });
+            return result;
+        }
+
         foreach (var occurrence in resolution.Occurrences.Where(o => includeDeclaration || !o.IsDeclaration))
             result.Add(new JsonObject { ["uri"] = uri, ["range"] = index.Range(occurrence.Range.Start, occurrence.Range.End) });
         return result;
@@ -88,6 +99,9 @@ internal sealed partial class Server
         string? markdown = null;
         if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
             markdown = $"```lispish\n{definition.Signature(text)}\n```\n{definition.Form}";
+        else if (OriginAt((string)parameters!["textDocument"]!["uri"]!, start) is { } origin
+            && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+            markdown = $"```lispish\n{imported.Signature(origin.File.Text)}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}";
         else if (Evaluator.Describe(name) is var (kind, signature))
             markdown = $"```lispish\n{signature ?? name}\n```\n{kind}";
         if (markdown is null) return null;
