@@ -55,14 +55,14 @@ change: read it as `f`, since Lispish is a Lisp-1.
 
 ### 3. Forms that need real evaluator work
 
-* **Local mutation.** `(let ((v 10)) (setf v 2))` and `(set! v 2)` fail: `set!` only assigns to `.Member` and
+* **Local mutation (done: `set!` takes a symbol; `setf` is still to do).** `(let ((v 10)) (setf v 2))` and `(set! v 2)` fail: `set!` only assigns to `.Member` and
   `Type:Member` places. Assigning a local or global is the most-used thing in the page's loops and counters, and it
   is also what a `while` macro would need. *Proposal:* let `set!` take a symbol, and add `setf` as `set!` plus
   `(setf (gethash k m) v)` places, expanded through a `defsetf`-style table in `core.lsp`.
 * **`let` binding syntax.** Common Lisp writes `(let ((a 1) (b 2)) ...)`; Lispish writes `(let (a 1 b 2) ...)` and
   reports `let: expected a name to bind`. *Proposal:* the `common-lisp` module's `let` accepts the nested form and
   expands to the flat one; `let*` becomes an alias for Lispish's `let`.
-* **`loop`.** Both `(loop :for ... :collect ...)` examples fail, and so does the `while` macro body. Lispish has
+* **`loop` (`while` is done, in `core.lsp`).** Both `(loop :for ... :collect ...)` examples fail, and so does the `while` macro body. Lispish has
   `dotimes`, `doseq` and tail calls but no `loop`/`while`. *Proposal:* write a `while` in `core.lsp` first (it is the
   smallest, and it unlocks the macros example); then a `loop` macro covering `for/from/to/in/across/then/collect/
   finally/return/while/do`, which is a self-contained macro in Lispish, not C#.
@@ -133,7 +133,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 
 ## Suggested order
 
-1. A `while` macro in `core.lsp`, and `set!` on locals. Unblocks loops and counters, the most common gap.
+1. (Done) A `while` macro in `core.lsp`, and `set!` on locals. Unblocks loops and counters, the most common gap.
 2. `&optional` and `&key`. Unblocks four function examples and the `defstruct` constructor.
 3. A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.

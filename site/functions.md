@@ -64,5 +64,5 @@ has since been redefined.
 ;=> "Hi"
 ```
 
-Local variables cannot be assigned to. `set!` is only for .NET fields, properties and indexers. To carry a changing
-value, pass it to the [next call](recursion.md).
+To change a variable, use `(set! name value)`, which assigns an existing local or global, or pass the changing value
+to the [next call](recursion.md). See [names](names.md#names-are-not-variables-you-reassign).

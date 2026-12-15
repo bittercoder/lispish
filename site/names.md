@@ -42,7 +42,19 @@ names before it.
 ## Names are not variables you reassign
 
 C# code often changes a local as it goes. In Lispish a local cannot be assigned to: make a new name, or pass the new
-value on to a [function](recursion.md). (`set!` exists, but only for .NET fields, properties and indexers.)
+value on to a [function](recursion.md). When a changing variable is really what you want, `set!` assigns an existing
+local or global (it is an error if the name is not bound), and `while` repeats its body as long as its test is true:
+
+```lisp
+(let (i 0 total 0)
+  (while (< i 5)
+    (set! total (+ total i))
+    (set! i (+ i 1)))
+  total)
+;=> 10
+```
+
+`while` gives `nil`. `set!` also assigns .NET fields, properties and indexers, as in [classes](classes.md).
 
 ```lisp
 (let (price 20
