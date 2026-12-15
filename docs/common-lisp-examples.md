@@ -17,7 +17,7 @@ quasiquote body (it *defines*; see below for why it cannot run).
 
 ## What fails, and why
 
-### 1. The names are different (cheap: aliases in `core.lsp`)
+### 1. The names are different (done: the `common-lisp` module; `gethash`/`aref`/`elt`/`format ~A` aside)
 
 | Common Lisp | Lispish today | Forms affected |
 | --- | --- | --- |
@@ -38,9 +38,9 @@ quasiquote body (it *defines*; see below for why it cannot run).
 | `format nil "~A"` | `format` takes .NET `{0}` templates; `~A` is not understood | 4 |
 
 *How:* none of these need evaluator work. A `common-lisp` module (see [modules](../site/modules.md)) that a program
-opts into with `(require "common-lisp.lsp" :refer (...))` would hold the aliases, so the core namespace stays Clojure-like. Where a name
+opts into with `(require common-lisp :refer (...))` holds the aliases (it ships in the assembly, as `src/Lispish/lib/common-lisp.lsp`), so the core namespace stays Clojure-like. Where a name
 already means something else (`remove`, `equal`) the module can define the Common Lisp meaning. `#'f` is a reader
-change: read it as `f`, since Lispish is a Lisp-1.
+change, done: it reads as `f`, since Lispish is a Lisp-1.
 
 ### 2. Reader syntax that is not read
 
@@ -59,7 +59,7 @@ change: read it as `f`, since Lispish is a Lisp-1.
   `Type:Member` places. Assigning a local or global is the most-used thing in the page's loops and counters, and it
   is also what a `while` macro would need. *Proposal:* let `set!` take a symbol, and add `setf` as `set!` plus
   `(setf (gethash k m) v)` places, expanded through a `defsetf`-style table in `core.lsp`.
-* **`let` binding syntax.** Common Lisp writes `(let ((a 1) (b 2)) ...)`; Lispish writes `(let (a 1 b 2) ...)` and
+* **`let` binding syntax (done in the module: `let`, `let*`, and `cond` clauses; a module may define `let`/`cond` macros, which apply only to code written outside templates and core.lsp).** Common Lisp writes `(let ((a 1) (b 2)) ...)`; Lispish writes `(let (a 1 b 2) ...)` and
   reports `let: expected a name to bind`. *Proposal:* the `common-lisp` module's `let` accepts the nested form and
   expands to the flat one; `let*` becomes an alias for Lispish's `let`.
 * **`loop` (`while` is done, in `core.lsp`).** Both `(loop :for ... :collect ...)` examples fail, and so does the `while` macro body. Lispish has
@@ -132,7 +132,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 
 1. (Done) A `while` macro in `core.lsp`, and `set!` on locals. Unblocks loops and counters, the most common gap.
 2. (Done) `&optional` and `&key`. Unblocks four function examples and the `defstruct` constructor.
-3. A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
+3. (Done: `site/common-lisp.md`; gaps listed there) A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
 4. `values`/`multiple-value-bind` and `gethash`.
 5. `loop` as a macro, `typecase`.

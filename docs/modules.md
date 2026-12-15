@@ -57,6 +57,10 @@ A function a module exports can check its arguments and point at the caller's co
 `(require acme.strings :as s)` finds `acme/strings.lsp`: beside the file that asks, then in each folder above
 it, then in the folder the program was started in. Give it an unquoted name; a string is still a path.
 
+Modules that ship with the language (`src/Lispish/lib/*.lsp`, embedded in the assembly) are found last, so
+`(require common-lisp)` works anywhere, and a file of the same name beside the program is used instead. See
+[Common Lisp names](../site/common-lisp.md).
+
 ## Reloading
 
 `(require "x.lsp" :as x :reload true)` evaluates the file again and points `x/` at the new definitions.
