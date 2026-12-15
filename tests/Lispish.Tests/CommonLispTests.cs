@@ -146,4 +146,27 @@ public class CommonLispTests
     [InlineData("(defparameter *m* (make-hash-table)) (multiple-value-bind (v found) (gethash 'd *m* 7) (list v found))", "(7 false)")]
     public void ValuesAreBoundByMultipleValueBind(string source, string expected) =>
         Assert.Equal(expected, Cl(source, Values));
+
+    private const string Types = Values + " typecase typep type-of intern";
+
+    [Theory]
+    [InlineData("(typecase 1 (string :string) (integer :int))", ":int")]
+    [InlineData("(typecase \"a\" (string :string) (integer :int))", ":string")]
+    [InlineData("(typecase 'a (string :string) (symbol :symbol))", ":symbol")]
+    [InlineData("(typecase 1.5 (integer :int) (float :float))", ":float")]
+    [InlineData("(typecase '(1) (null :null) (list :list))", ":list")]
+    [InlineData("(typecase nil (null :null) (list :list))", ":null")]
+    [InlineData("(typecase 1/2 (integer :int) (rational :ratio) (number :number))", ":ratio")]
+    [InlineData("(typecase 5 (string :string) (t :other))", ":other")]
+    [InlineData("(typecase 5 (string :string) (otherwise :other))", ":other")]
+    [InlineData("(typecase 5 (string :string))", "nil")]
+    [InlineData("(typecase 5 ((or string integer) :either))", ":either")]
+    [InlineData("(typecase 5 (integer 1 2 3))", "3")]
+    [InlineData("(list (typep 1 'integer) (typep 1 'number) (typep 1 'string) (typep \"a\" 'string) (typep nil 'null) (typep 'a 'symbol))", "(true true false true true true)")]
+    [InlineData("(typep 1 't)", "true")]
+    [InlineData("(list (type-of 1) (type-of \"a\") (type-of 'a) (type-of 1.5) (type-of nil) (type-of '(1)) (type-of :k))", "(integer string symbol float null list keyword)")]
+    [InlineData("(defrecord point (x y)) (list (typep (point 1 2) 'point) (typep 1 'point) (type-of (point 1 2)))", "(true false point)")]
+    [InlineData("(list (intern \"aaa\") (equal (intern \"aaa\") 'aaa) (symbol? (intern \"x\")))", "(aaa true true)")]
+    public void TypecaseAndTypepUseCommonLispTypeNames(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, Types));
 }
