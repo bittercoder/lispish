@@ -15,6 +15,7 @@ internal sealed partial class Server
         _requests["textDocument/rename"] = Rename;
         _requests["textDocument/hover"] = Hover;
         _requests["textDocument/completion"] = Completion;
+        _requests["completionItem/resolve"] = ResolveCompletionItem;
         _requests["textDocument/signatureHelp"] = SignatureHelp;
         _requests["textDocument/rangeFormatting"] = parameters =>
         {
@@ -119,14 +120,8 @@ internal sealed partial class Server
         if (index.TokenAt(CursorOffset(index, parameters)) is not var (start, end)) return null;
         var name = text[start..end];
 
-        string? markdown = null;
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
-            markdown = $"```lispish\n{definition.Signature(text)}\n```\n{definition.Form}";
-        else if (OriginAt((string)parameters!["textDocument"]!["uri"]!, start) is { } origin
-            && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
-            markdown = $"```lispish\n{imported.Signature(origin.File.Text)}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}";
-        else if (Evaluator.Describe(name) is var (kind, signature))
-            markdown = $"```lispish\n{signature ?? name}\n```\n{kind}";
+        var origin = OriginAt((string)parameters!["textDocument"]!["uri"]!, start);
+        var markdown = Describe(text, origin, name)?.Markdown;
         if (markdown is null) return null;
 
         return new JsonObject
@@ -134,6 +129,43 @@ internal sealed partial class Server
             ["contents"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown },
             ["range"] = index.Range(start, end)
         };
+    }
+
+    // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
+    private (string Detail, string Markdown)? Describe(string text, Origin? origin, string name)
+    {
+        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
+        {
+            var signature = definition.Signature(text);
+            return (signature, $"```lispish\n{signature}\n```\n{definition.Form}");
+        }
+
+        if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+        {
+            var signature = imported.Signature(origin.File.Text);
+            return (signature, $"```lispish\n{signature}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
+        }
+
+        if (Evaluator.Describe(name) is var (kind, builtIn))
+            return (builtIn ?? name, $"```lispish\n{builtIn ?? name}\n```\n{kind}");
+        return null;
+    }
+
+    private JsonNode? ResolveCompletionItem(JsonNode? item)
+    {
+        var resolved = item!.DeepClone();
+        var data = item["data"];
+        if (data?["uri"] is not { } uri || data["name"] is not { } name || !_documents.TryGetValue((string)uri!, out var text))
+            return resolved;
+        var label = (string)name!;
+        var origin = _workspace.Find((string)uri!) is { } file ? _crossFile.OriginOf(file, label) : null;
+        if (Describe(text, origin, label) is var (detail, markdown))
+        {
+            resolved["detail"] = detail;
+            resolved["documentation"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown };
+        }
+
+        return resolved;
     }
 
     private JsonNode? Completion(JsonNode? parameters)
@@ -155,6 +187,7 @@ internal sealed partial class Server
                 {
                     ["label"] = name,
                     ["kind"] = 3, // function: the commonest thing to call
+                    ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 });
         }

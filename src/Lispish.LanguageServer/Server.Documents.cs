@@ -24,7 +24,7 @@ internal sealed partial class Server
         ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(" ", "(") },
         ["foldingRangeProvider"] = true,
         ["selectionRangeProvider"] = true,
-        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":") }
+        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":"), ["resolveProvider"] = true }
     };
 
     // The text of the document that a request is about.
