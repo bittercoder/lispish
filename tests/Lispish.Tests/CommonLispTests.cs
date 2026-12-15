@@ -59,4 +59,59 @@ public class CommonLispTests
     [Fact]
     public void TheFormsOfOtherMacrosStayLispishs() =>
         Assert.Equal("3", Cl("(defmacro two () `(let (a# 1 b# 2) (+ a# b#))) (two)", "let"));
+
+    private const string Everything =
+        "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if remove-if-not every "
+        + "butlast member union intersection set-difference adjoin concatenate expt pi log null length";
+
+    [Theory]
+    // defun, defparameter, defvar, setf
+    [InlineData("(defun add (a b) (+ a b)) (add 1 2)", "3")]
+    [InlineData("(defun f (x) \"a docstring\" (* x 2)) (f 4)", "8")]
+    [InlineData("(defun g (a &optional (b 10)) (+ a b)) (list (g 1) (g 1 2))", "(11 3)")]
+    [InlineData("(defun h (&key name (age 3)) (list name age)) (h :name 1)", "(1 3)")]
+    [InlineData("(defun r (a &rest more) more) (r 1 2 3)", "(2 3)")]
+    [InlineData("(defparameter *x* 5) *x*", "5")]
+    [InlineData("(defparameter *x* 5) (defparameter *x* 6) *x*", "6")]
+    [InlineData("(defvar *y* 1) (defvar *y* 2) *y*", "1")]
+    [InlineData("(defvar *y*) (defvar *y* 2) *y*", "2")]
+    [InlineData("(defvar *z* 1) (setf *z* 9) *z*", "9")]
+    [InlineData("(defparameter *a* 1) (defparameter *b* 2) (setf *a* 10 *b* 20) (list *a* *b*)", "(10 20)")]
+    [InlineData("(let ((v 10)) (setf v 2) v)", "2")]
+    [InlineData("(define sb (new System.Text.StringBuilder)) (setf (.Capacity sb) 100) (.Capacity sb)", "100")]
+    // t, mapcar, funcall, equality, arithmetic helpers
+    [InlineData("(if t 1 2)", "1")]
+    [InlineData("(mapcar #'1+ '(1 2 3))", "(2 3 4)")]
+    [InlineData("(mapcar #'+ '(1 2) '(10 20))", "(11 22)")]
+    [InlineData("(funcall #'+ 1 2)", "3")]
+    [InlineData("(funcall (lambda (x) (* x x)) 3)", "9")]
+    [InlineData("(list (equal '(1 (2)) '(1 (2))) (eql 3 3.0) (eql 3 3) (equal \"a\" \"a\") (eql nil nil))", "(true false true true true)")]
+    [InlineData("(list (1+ 5) (1- 5))", "(6 4)")]
+    [InlineData("(list (evenp 2) (oddp 2))", "(true false)")]
+    // sequences and sets
+    [InlineData("(remove-if-not #'evenp '(1 2 3 4))", "(2 4)")]
+    [InlineData("(remove-if #'evenp '(1 2 3 4))", "(1 3)")]
+    [InlineData("(list (every #'evenp '(2 4)) (every #'evenp '(2 3)) (every #'< '(1 2) '(2 3)))", "(true false true)")]
+    [InlineData("(list (butlast '(1 2 3)) (butlast '(1 2 3) 2) (butlast '(1)))", "((1 2) (1) ())")]
+    [InlineData("(list (member 2 '(1 2 3)) (member 9 '(1 2)))", "((2 3) nil)")]
+    [InlineData("(union '(1 2 3) '(3 4))", "(1 2 3 4)")]
+    [InlineData("(intersection '(1 2 3) '(2 3 4))", "(2 3)")]
+    [InlineData("(set-difference '(1 2 3) '(2))", "(1 3)")]
+    [InlineData("(list (adjoin 1 '(2 3)) (adjoin 2 '(2 3)))", "((1 2 3) (2 3))")]
+    [InlineData("(concatenate 'string \"ab\" \"cd\")", "\"abcd\"")]
+    [InlineData("(concatenate 'list '(1) '(2 3))", "(1 2 3)")]
+    [InlineData("(list (length '(1 2 3)) (null nil) (null '(1)))", "(3 true false)")]
+    // numbers
+    [InlineData("(expt 2 10)", "1024")]
+    [InlineData("(expt 2 100)", "1267650600228229401496703205376N")]
+    [InlineData("(expt 2 -1)", "1/2")]
+    [InlineData("(expt 2 0.5)", "1.4142135623730951")]
+    [InlineData("(list (> pi 3.14) (< pi 3.15))", "(true true)")]
+    [InlineData("(list (log 1) (log 8 2) (log 100 10))", "(0 3 2)")]
+    // together
+    [InlineData("(defun fact (n) (cond ((= n 0) 1) (t (* n (fact (- n 1)))))) (fact 5)", "120")]
+    [InlineData("(let ((a 1)) (cond ((> a 5) 'big) ((> a 0) 'small) (t 'negative)))", "small")]
+    [InlineData("(defparameter *nums* '(1 2 3 4 5 6)) (mapcar (lambda (x) (* x x)) (remove-if-not #'evenp *nums*))", "(4 16 36)")]
+    public void TheTutorialsFormsGiveWhatCommonLispGives(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, Everything));
 }
