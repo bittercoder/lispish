@@ -8,7 +8,8 @@
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
-          dolist defstruct loop return))
+          dolist defstruct loop return
+          elt aref make-array vector-push-extend))
 
 (define t true)
 
@@ -33,7 +34,9 @@
 (define (cl-assignment place value)
   (if (and (list? place) (equals (first place) 'gethash))
     `(put! ,(first (rest (rest place))) ,(first (rest place)) ,value)
-    `(set! ,place ,value)))
+    (if (and (list? place) (or (equals (first place) 'aref) (equals (first place) 'elt)))
+      `(cl-aset! ,(first (rest place)) (list ,@(rest (rest place))) ,value)
+      `(set! ,place ,value))))
 
 (define (cl-assignments args)
   (if (empty? args)
@@ -87,7 +90,7 @@
 (define evenp even?)
 (define oddp odd?)
 (define (null x) (null? x))
-(define (length coll) (count coll))
+(define (length coll) (if (cl-array? coll) (.Length coll) (count coll)))
 (define (remove-if-not pred coll) (filter pred coll))
 (define (remove-if pred coll) (filter (complement pred) coll))
 (define (every pred coll & more)
@@ -113,7 +116,9 @@
     (apply str sequences)
     (if (equals type 'list)
       (apply concat sequences)
-      (throw (new System.ArgumentException "concatenate expects the type string or list")))))
+      (if (equals type 'vector)
+        (apply vector (apply concat sequences))
+        (throw (new System.ArgumentException "concatenate expects the type string, list or vector"))))))
 
 ; Numbers: integers stay exact, as (expt 2 100) does in Common Lisp, and a negative power gives a ratio.
 (define (integer-expt base power product)
@@ -183,6 +188,7 @@
 (defmethod cl-types ((x keyword)) '(keyword symbol))
 (defmethod cl-types ((x boolean)) '(boolean symbol))
 (defmethod cl-types ((x nil)) '(null list sequence symbol boolean))
+(defmethod cl-types ((x vector)) '(vector array sequence))
 (defmethod cl-types ((x list)) (if (empty? x) '(null list sequence) '(list cons sequence)))
 (defmethod cl-types ((x lazy-seq)) '(list sequence))
 (defmethod cl-types ((x function)) '(function))
@@ -429,3 +435,63 @@
     (do (define again (gensym))
         `(cl-run-block (lambda () (let (,again (lambda () ,@tokens (,again))) (,again)))))
     (cl-extended-loop tokens)))
+
+; Arrays. A vector (#(1 2 3)) is immutable, and a list is read by position as well. make-array gives a System.Array of
+; any rank, with every element 0 unless :initial-element or :initial-contents (nested lists) say otherwise; with
+; :adjustable or :fill-pointer it is a List<object> instead, which vector-push-extend grows. A fill pointer is always the
+; whole length, or the number it is given, taken from the front of the contents.
+(define (cl-array? x) (and (not (vector? x)) (not (list? x)) (not (string? x)) (.IsArray (.GetType x))))
+
+(define (aref array & indexes)
+  (if (or (vector? array) (list? array))
+    (nth (first indexes) array)
+    (if (cl-array? array)
+      (.GetValue array indexes)
+      (.Item array (first indexes)))))
+
+(define (elt sequence index)
+  (if (string? sequence) (.Chars sequence index) (aref sequence index)))
+
+; The assignment behind (setf (aref array i...) value) and (setf (elt sequence i) value), which gives the value.
+(define (cl-aset! array indexes value)
+  (if (or (vector? array) (list? array) (string? array))
+    (throw (new System.ArgumentException "setf: a list, string or vector is immutable"))
+    (do (if (cl-array? array)
+          (.SetValue array value indexes)
+          (set! (.Item array (first indexes)) value))
+        value)))
+
+(define (cl-all-indexes dimensions)
+  (if (empty? dimensions)
+    (list (list))
+    (apply concat
+           (map (lambda (i) (map (lambda (more) (cons i more)) (cl-all-indexes (rest dimensions))))
+                (range (first dimensions))))))
+
+(define (cl-nested contents indexes)
+  (if (empty? indexes) contents (cl-nested (nth (first indexes) contents) (rest indexes))))
+
+(define (cl-adjustable-array count element contents fill-pointer)
+  (do
+    (define items (new System.Collections.Generic.List<System.Object>))
+    (define all (if (nil? contents) (map (lambda (i) element) (range count)) contents))
+    (doseq (x (if (integer? fill-pointer) (take fill-pointer all) all)) (.Add items x))
+    items))
+
+(define (cl-fixed-array dimensions element contents)
+  (do
+    (define array (System.Array:CreateInstance (System.Type:GetType "System.Object") dimensions))
+    (doseq (index (cl-all-indexes dimensions))
+      (.SetValue array (if (nil? contents) element (cl-nested contents index)) index))
+    array))
+
+(define (make-array dimensions &key (initial-element 0) initial-contents adjustable fill-pointer)
+  (do
+    (define sizes (if (or (list? dimensions) (vector? dimensions)) (map identity dimensions) (list dimensions)))
+    (if (or adjustable fill-pointer)
+      (cl-adjustable-array (first sizes) initial-element initial-contents fill-pointer)
+      (cl-fixed-array sizes initial-element initial-contents))))
+
+; Adds the item to the end of an adjustable array, and gives the index it went to.
+(define (vector-push-extend item array &optional extension)
+  (do (.Add array item) (- (.Count array) 1)))

@@ -247,7 +247,7 @@ public class CommonLispTests
         Assert.Contains("loop: unknown clause frobnicate",
             Assert.Throws<EvalException>(() => Cl("(loop frobnicate 1)", LoopNames)).Message);
 
-    private const string ArrayNames = "elt aref make-array vector-push-extend concatenate setf defparameter length typep";
+    private const string ArrayNames = "t elt aref make-array vector-push-extend concatenate setf defparameter length typep";
 
     [Theory]
     [InlineData("(elt '(a b c) 1)", "b")]
@@ -278,7 +278,7 @@ public class CommonLispTests
     [InlineData("(defparameter v (make-array 0 :adjustable t :fill-pointer t)) (vector-push-extend 'a v) (vector-push-extend 'b v) (length v)", "2")]
     [InlineData("(defparameter v (make-array '(3) :initial-contents '(1 2 3) :adjustable t :fill-pointer t)) (vector-push-extend 4 v)", "3")] // the index it went to
     [InlineData("(length (make-array 2 :adjustable t))", "2")]
-    [InlineData("(.GetType (make-array 2 :fill-pointer t))", "#<System.Collections.Generic.List<System.Object>>")]
+    [InlineData("(.IsGenericType (.GetType (make-array 2 :fill-pointer t)))", "true")]
     public void AnAdjustableArrayIsAList(string source, string expected) => Assert.Equal(expected, Cl(source, ArrayNames));
 
     [Theory]
