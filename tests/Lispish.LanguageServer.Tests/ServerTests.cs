@@ -1,0 +1,55 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class ServerTests
+{
+    [Fact]
+    public void InitializeAnswersWithTheCapabilities()
+    {
+        using var client = new TestClient();
+        var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
+        var result = response["result"]!;
+        Assert.Equal("lispish", (string?)result["serverInfo"]?["name"]);
+        Assert.Equal(1, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // whole documents
+        Assert.Equal(true, (bool?)result["capabilities"]?["textDocumentSync"]?["openClose"]);
+    }
+
+    [Fact]
+    public void AnUnknownRequestIsAnError()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        var response = client.Request("lispish/nonsense");
+        Assert.Equal(-32601, (int?)response["error"]?["code"]);
+    }
+
+    [Fact]
+    public void ARequestBeforeInitializeIsAnError()
+    {
+        using var client = new TestClient();
+        var response = client.Request("textDocument/hover", new JsonObject());
+        Assert.Equal(-32002, (int?)response["error"]?["code"]);
+    }
+
+    [Fact]
+    public void ShutdownThenExitStopsWithSuccess()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        Assert.Null(client.Request("shutdown")["error"]);
+        client.Notify("exit");
+        client.WaitForExit();
+        Assert.Equal(0, client.ExitCode);
+    }
+
+    [Fact]
+    public void ExitWithoutShutdownStopsWithFailure()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Notify("exit");
+        client.WaitForExit();
+        Assert.Equal(1, client.ExitCode);
+    }
+}

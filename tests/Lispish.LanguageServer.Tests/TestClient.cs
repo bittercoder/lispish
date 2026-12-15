@@ -1,0 +1,95 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Lispish.LanguageServer;
+
+namespace Lispish.LanguageServer.Tests;
+
+/// <summary>A language client for tests, talking to a server running on another thread.</summary>
+internal sealed class TestClient : IDisposable
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    private readonly QueueStream _toServer = new();
+    private readonly QueueStream _fromServer = new();
+    private readonly JsonRpc _client;
+    private readonly BlockingCollection<JsonNode> _incoming = [];
+    private readonly List<JsonNode> _notifications = [];
+    private readonly Thread _server;
+    private int _nextId;
+
+    public TestClient()
+    {
+        _client = new JsonRpc(_fromServer, _toServer);
+        var server = new Server(new JsonRpc(_toServer, _fromServer));
+        _server = new Thread(() => ExitCode = server.Run()) { IsBackground = true };
+        _server.Start();
+        new Thread(() =>
+        {
+            try
+            {
+                while (_client.Read() is { } message) _incoming.Add(message);
+            }
+            finally
+            {
+                _incoming.CompleteAdding();
+            }
+        }) { IsBackground = true }.Start();
+    }
+
+    public int? ExitCode { get; private set; }
+
+    /// <summary>Sends a request and waits for its response, keeping any notifications that come first.</summary>
+    public JsonNode Request(string method, JsonNode? parameters = null)
+    {
+        var id = ++_nextId;
+        _client.Write(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters });
+        while (true)
+        {
+            var message = Next();
+            if ((int?)message["id"] == id && message["method"] is null) return message;
+            _notifications.Add(message);
+        }
+    }
+
+    public void Notify(string method, JsonNode? parameters = null) =>
+        _client.Write(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
+
+    /// <summary>The params of the next notification of a kind, waiting for it if it has not come.</summary>
+    public JsonNode Notification(string method)
+    {
+        while (true)
+        {
+            var found = _notifications.FindIndex(n => (string?)n["method"] == method);
+            if (found >= 0)
+            {
+                var message = _notifications[found];
+                _notifications.RemoveAt(found);
+                return message["params"]!;
+            }
+
+            _notifications.Add(Next());
+        }
+    }
+
+    public void WaitForExit() => Assert.True(_server.Join(Timeout), "The server did not stop");
+
+    private JsonNode Next() =>
+        _incoming.TryTake(out var message, Timeout) ? message : throw new TimeoutException("No message from the server");
+
+    public void Dispose()
+    {
+        _toServer.Complete();
+        _fromServer.Complete();
+    }
+
+    public static JsonObject Position(int line, int character) => new() { ["line"] = line, ["character"] = character };
+
+    public static JsonObject Uri(string uri) => new() { ["uri"] = uri };
+
+    public void Open(string uri, string text) => Notify("textDocument/didOpen", new JsonObject
+    {
+        ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = "lispish", ["version"] = 1, ["text"] = text }
+    });
+
+    public void Initialize() => Request("initialize", new JsonObject { ["processId"] = null, ["capabilities"] = new JsonObject() });
+}

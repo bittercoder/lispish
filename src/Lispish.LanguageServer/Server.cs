@@ -1,0 +1,114 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer;
+
+/// <summary>An error to send back to the client for a request.</summary>
+internal sealed class RpcException(int code, string message) : Exception(message)
+{
+    public const int ServerNotInitialized = -32002;
+    public const int MethodNotFound = -32601;
+    public const int InvalidParams = -32602;
+    public const int InternalError = -32603;
+
+    public int Code { get; } = code;
+}
+
+/// <summary>Reads requests and notifications from a client, one at a time, and answers them.</summary>
+internal sealed partial class Server
+{
+    private readonly JsonRpc _rpc;
+    private readonly Dictionary<string, Func<JsonNode?, JsonNode?>> _requests = [];
+    private readonly Dictionary<string, Action<JsonNode?>> _notifications = [];
+    private bool _initialized, _shutdown, _exit;
+
+    public Server(JsonRpc rpc)
+    {
+        _rpc = rpc;
+        _requests["initialize"] = Initialize;
+        _requests["shutdown"] = _ =>
+        {
+            _shutdown = true;
+            return null;
+        };
+        _notifications["initialized"] = _ => { };
+        _notifications["exit"] = _ => _exit = true;
+        RegisterDocumentHandlers();
+        RegisterFeatures();
+    }
+
+    /// <summary>Serves the client until it says to exit or goes away.</summary>
+    /// <returns>The process's exit code: 0 if the client shut the server down first, as the protocol asks.</returns>
+    public int Run()
+    {
+        while (!_exit && _rpc.Read() is { } message) Handle(message);
+        return _shutdown ? 0 : 1;
+    }
+
+    private void Handle(JsonNode message)
+    {
+        var method = (string?)message["method"];
+        var id = message["id"];
+        if (method is null) return; // a response to a request that this server never sends
+
+        if (id is null)
+        {
+            if (_notifications.TryGetValue(method, out var notify) && (_initialized || method == "exit"))
+            {
+                try
+                {
+                    notify(message["params"]);
+                }
+                catch (Exception e)
+                {
+                    Log($"{method} failed: {e}");
+                }
+            }
+
+            return;
+        }
+
+        try
+        {
+            if (!_initialized && method != "initialize")
+                throw new RpcException(RpcException.ServerNotInitialized, "The server has not been initialized");
+            if (!_requests.TryGetValue(method, out var handler))
+                throw new RpcException(RpcException.MethodNotFound, $"Unknown method {method}");
+            Respond(id, handler(message["params"]));
+        }
+        catch (RpcException e)
+        {
+            Fail(id, e.Code, e.Message);
+        }
+        catch (Exception e)
+        {
+            Log($"{method} failed: {e}");
+            Fail(id, RpcException.InternalError, e.Message);
+        }
+    }
+
+    private JsonNode? Initialize(JsonNode? parameters)
+    {
+        _initialized = true;
+        return new JsonObject
+        {
+            ["capabilities"] = Capabilities(),
+            ["serverInfo"] = new JsonObject { ["name"] = "lispish", ["version"] = "0.1.0" }
+        };
+    }
+
+    private void Respond(JsonNode id, JsonNode? result) =>
+        _rpc.Write(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id.DeepClone(), ["result"] = result });
+
+    private void Fail(JsonNode id, int code, string message) => _rpc.Write(new JsonObject
+    {
+        ["jsonrpc"] = "2.0",
+        ["id"] = id.DeepClone(),
+        ["error"] = new JsonObject { ["code"] = code, ["message"] = message }
+    });
+
+    private void Notify(string method, JsonNode parameters) =>
+        _rpc.Write(new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters });
+
+    // Standard output carries the protocol, so anything for people to read goes to standard error.
+    private static void Log(string message) => Console.Error.WriteLine(message);
+}
