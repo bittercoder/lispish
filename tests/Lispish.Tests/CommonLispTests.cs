@@ -174,4 +174,11 @@ public class CommonLispTests
     [InlineData("(defmacro m (a &body b) `(list ,a ,@b)) (m 1 2 3)", "(1 2 3)")]
     [InlineData("(define (f a &body b) (list a b)) (f 1 2 3)", "(1 (2 3))")]
     public void BodyIsASynonymForTheRestMarker(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(define (f & items) (count items)) (f nil false)", "2")]
+    [InlineData("(define (f & items) (count items)) (f nil)", "1")]
+    [InlineData("(count (list nil false))", "2")]
+    [InlineData("(count (list nil))", "1")]
+    public void CountOfAListHoldingNilAndFalse(string source, string expected) => Assert.Equal(expected, Eval(source));
 }
