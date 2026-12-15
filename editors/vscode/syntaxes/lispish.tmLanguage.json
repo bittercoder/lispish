@@ -1,0 +1,45 @@
+{
+  "scopeName": "source.lispish",
+  "name": "Lispish",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#character" },
+    { "include": "#keyword" },
+    { "include": "#number" },
+    { "include": "#constant" },
+    { "include": "#definition" },
+    { "include": "#special-form" },
+    { "include": "#quote" }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        { "name": "comment.line.semicolon.lispish", "match": ";.*$" },
+        { "name": "comment.block.lispish", "begin": "#\\|", "end": "\\|#", "patterns": [{ "include": "#comment" }] }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.lispish",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [{ "name": "constant.character.escape.lispish", "match": "\\\\(u\\{[0-9A-Fa-f]+\\}|u[0-9A-Fa-f]{4}|.)" }]
+    },
+    "character": { "name": "constant.character.lispish", "match": "#\\\\(?:[A-Za-z]+|.)" },
+    "keyword": { "name": "constant.other.keyword.lispish", "match": "(?<![^\\s()'`,])\\:[^\\s()\"';`,]+" },
+    "number": { "name": "constant.numeric.lispish", "match": "(?<![^\\s()'`,])[+-]?\\d[\\d_]*(?:\\.\\d+)?(?:/\\d+)?(?:[eE][+-]?\\d+)?[A-Za-z]?(?![^\\s()\"';`,])" },
+    "constant": { "name": "constant.language.lispish", "match": "(?<![^\\s()'`,])(?:true|false|nil)(?![^\\s()\"';`,])" },
+    "definition": {
+      "match": "(\\()(define|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol)\\s+\\(?([^\\s()\"';`,]+)",
+      "captures": {
+        "2": { "name": "keyword.control.lispish" },
+        "3": { "name": "entity.name.function.lispish" }
+      }
+    },
+    "special-form": {
+      "match": "(?<=\\()(?:quote|quasiquote|unquote|unquote-splicing|lambda|async-lambda|await|if|let|cond|and|or|do|try|throw|using|import|require|module|new|set!|cast|as|extend|reify|lazy-seq|raise-error)(?![^\\s()\"';`,])",
+      "name": "keyword.control.lispish"
+    },
+    "quote": { "name": "keyword.operator.quote.lispish", "match": ",@|['`,]" }
+  }
+}

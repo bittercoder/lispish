@@ -1,0 +1,66 @@
+{
+  "name": "lispish",
+  "displayName": "Lispish",
+  "description": "Language support for Lispish: diagnostics, formatting, symbols, hover, go to definition and completion.",
+  "version": "0.1.0",
+  "publisher": "bittercoder",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:lispish"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "lispish",
+        "aliases": [
+          "Lispish"
+        ],
+        "extensions": [
+          ".lsp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "lispish",
+        "scopeName": "source.lispish",
+        "path": "./syntaxes/lispish.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Lispish",
+      "properties": {
+        "lispish.server.command": {
+          "type": "string",
+          "default": "lispish-lsp",
+          "description": "The language server's executable. To run it from a source checkout use dotnet, with the project in lispish.server.args."
+        },
+        "lispish.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Arguments for the language server, such as [\"run\", \"--project\", \"src/Lispish.LanguageServer\", \"--no-launch-profile\"] for dotnet."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "lispish.restartServer",
+        "title": "Lispish: Restart Language Server"
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}
