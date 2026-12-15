@@ -9,8 +9,15 @@ internal sealed partial class Server
 
     private static JsonObject Capabilities() => new()
     {
-        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 } // 1: the whole text each time
+        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 }, // 1: the whole text each time
+        ["documentFormattingProvider"] = true
     };
+
+    // The text of the document that a request is about.
+    private string TextOf(JsonNode? parameters) =>
+        parameters?["textDocument"]?["uri"] is { } uri && _documents.TryGetValue((string)uri!, out var text)
+            ? text
+            : throw new RpcException(RpcException.InvalidParams, "The document is not open");
 
     private void RegisterDocumentHandlers()
     {
@@ -45,5 +52,6 @@ internal sealed partial class Server
 
     private void RegisterFeatures()
     {
+        _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
     }
 }
