@@ -386,4 +386,37 @@ public class CommonLispTests
         Assert.Contains("side", text);
         Assert.Contains("name", text);
     }
+
+    [Theory]
+    [InlineData("(dolist (x '(1 2 3)) (when (> x 1) (return x)))", "2")]
+    [InlineData("(dolist (x '(1 2 3) 'done) (when (> x 5) (return x)))", "done")]
+    [InlineData("(dolist (x '(1 2 3)) (return))", "nil")]
+    public void DolistEstablishesANilBlock(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, "dolist return"));
+
+    [Theory]
+    [InlineData("(typep 1 '(not string))", "true")]
+    [InlineData("(typep 1 '(not integer))", "false")]
+    [InlineData("(typep 2 '(member 1 2 3))", "true")]
+    [InlineData("(typep 5 '(member 1 2 3))", "false")]
+    [InlineData("(typep 5 '(integer 0 10))", "true")]
+    [InlineData("(typep 11 '(integer 0 10))", "false")]
+    [InlineData("(typep 11 '(integer 0 *))", "true")]
+    [InlineData("(typep -1 '(integer * 10))", "true")]
+    [InlineData("(typep \"a\" '(integer 0 10))", "false")]
+    [InlineData("(typep 4 '(satisfies evenp))", "true")]
+    public void TypepHandlesCompoundSpecifiers(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, "typep evenp t"));
+
+    [Fact]
+    public void TypepRejectsAnUnknownCompoundSpecifier() =>
+        Assert.ThrowsAny<Exception>(() => Cl("(typep 1 '(frobnicate 1))", "typep"));
+
+    [Fact]
+    public void ClassRedeclaringAnInheritedSlotDoesNotHideIt()
+    {
+        var text = Cl("(defclass a () ((x :initarg :x :accessor a-x))) (defclass b (a) ((x :initform 7))) (a-x (make-instance 'b))",
+            "defclass make-instance");
+        Assert.Equal("7", text);
+    }
 }

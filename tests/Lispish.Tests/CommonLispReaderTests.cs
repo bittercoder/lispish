@@ -74,6 +74,7 @@ public class CommonLispReaderTests
     [InlineData("#C(1 2)", "#C(1 2)")]
     [InlineData("#c(1.5 -2)", "#C(1.5 -2)")]
     [InlineData("#C(1/2 0)", "#C(0.5 0)")]
+    [InlineData("#C(1 -0.0)", "#C(1 -0.0)")]
     [InlineData("(+ #C(1 2) #C(6 -4))", "#C(7 -2)")]
     [InlineData("(- #C(1 2) #C(6 -4))", "#C(-5 6)")]
     [InlineData("(* #C(1 2) #C(3 4))", "#C(-5 10)")]
