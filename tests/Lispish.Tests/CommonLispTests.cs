@@ -324,5 +324,5 @@ public class CommonLispTests
 
     [Fact]
     public void ADashedNameIsAValidClassName() =>
-        Assert.Equal("HumanPowered", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
+        Assert.Equal("\"HumanPowered\"", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
 }

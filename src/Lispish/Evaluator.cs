@@ -350,13 +350,13 @@ public sealed partial class Evaluator
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defexception": return Result(EvalDefexception(list, env));
-                        case "defclass": return Result(EvalDefclass(list, env));
+                        case "defclass" when !IsRedefined(special, env): return Result(EvalDefclass(list, env));
                         case "definterface": return Result(EvalDefinterface(list, env));
                         case "reify": return Result(EvalReify(list, env));
                         case "base": return Result(EvalBase(list, env));
                         case "raise-event": return Result(EvalRaiseEvent(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
-                        case "defmethod": return Result(EvalDefmethod(list, env));
+                        case "defmethod" when !IsRedefined(special, env): return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
                         case "defmacro": return Result(EvalDefmacro(list, env));

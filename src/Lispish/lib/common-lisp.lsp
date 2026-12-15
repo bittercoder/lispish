@@ -9,7 +9,8 @@
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
           dolist defstruct loop return
-          elt aref make-array vector-push-extend))
+          elt aref make-array vector-push-extend
+          defclass make-instance))
 
 (define t true)
 
@@ -31,12 +32,19 @@
          (quote ,name))))
 
 ; (setf place value ...), where a place is a name, or a member such as (.Capacity sb), as set! takes, or (gethash key table).
+;   or (accessor object), where defclass gave accessor a setter.
+(define (cl-accessor-place? place)
+  (and (list? place) (symbol? (first place))
+       (not (.StartsWith (str (first place)) "."))
+       (not (.Contains (str (first place)) ":"))))
 (define (cl-assignment place value)
   (if (and (list? place) (equals (first place) 'gethash))
     `(put! ,(first (rest (rest place))) ,(first (rest place)) ,value)
     (if (and (list? place) (or (equals (first place) 'aref) (equals (first place) 'elt)))
       `(cl-aset! ,(first (rest place)) (list ,@(rest (rest place))) ,value)
-      `(set! ,place ,value))))
+      (if (cl-accessor-place? place)
+        `(,(intern (str "cl-setf-" (first place))) ,@(rest place) ,value)
+        `(set! ,place ,value)))))
 
 (define (cl-assignments args)
   (if (empty? args)
@@ -495,3 +503,94 @@
 ; Adds the item to the end of an adjustable array, and gives the index it went to.
 (define (vector-push-extend item array &optional extension)
   (do (.Add array item) (- (.Count array) 1)))
+
+; Classes. (defclass name (superclass) (slot...) option...) is a .NET class of the language's own defclass, named in
+; PascalCase (human-powered-conveyance is HumanPoweredConveyance), with one object property for each slot and those of
+; the superclass inherited. A slot is a name or (name :accessor f :reader f :writer f :initarg :k :initform expr :documentation "..."),
+; where :accessor gives a function f and its setf. make-instance makes one, giving each slot its :initarg or its :initform.
+(define cl-classes (dict))
+
+(define (cl-pascal name)
+  (join (map (lambda (w) (if (equals w "") w (str (.ToUpperInvariant (.Substring w 0 1)) (.Substring w 1))))
+             (.Split (str name) "-"))))
+
+(define (cl-option options word)
+  (if (or (empty? options) (empty? (rest options)))
+    nil
+    (if (equals (cl-word (first options)) word) (first (rest options)) (cl-option (rest (rest options)) word))))
+(define (cl-has-option options word)
+  (if (or (empty? options) (empty? (rest options)))
+    false
+    (if (equals (cl-word (first options)) word) true (cl-has-option (rest (rest options)) word))))
+
+(define (cl-slot-name slot) (if (list? slot) (first slot) slot))
+(define (cl-slot-options slot) (if (list? slot) (rest slot) (list)))
+
+(define (cl-getter name pascal)
+  `(define (,name object#) (,(intern (str "." pascal)) object#)))
+(define (cl-setter name pascal)
+  `(define (,(intern (str "cl-setf-" name)) object# value#) (set! (,(intern (str "." pascal)) object#) value#) value#))
+
+(define (cl-slot-functions slot)
+  (do
+    (define pascal (cl-pascal (cl-slot-name slot)))
+    (define options (cl-slot-options slot))
+    (define accessor (cl-option options "accessor"))
+    (define reader (cl-option options "reader"))
+    (define writer (cl-option options "writer"))
+    (concat (if (nil? accessor) (list) (list (cl-getter accessor pascal) (cl-setter accessor pascal)))
+            (if (nil? reader) (list) (list (cl-getter reader pascal)))
+            (if (nil? writer) (list) (list (cl-setter writer pascal))))))
+
+(define (cl-slot-spec slot)
+  (do
+    (define options (cl-slot-options slot))
+    (define initarg (cl-option options "initarg"))
+    `(list ,(str (cl-slot-name slot)) ,(cl-pascal (cl-slot-name slot))
+           ,(if (nil? initarg) nil (cl-word initarg))
+           ,(if (cl-has-option options "initform") `(lambda () ,(cl-option options "initform")) nil))))
+
+(defmacro defclass (name supers slots & options)
+  (do
+    (define pascal (cl-pascal name))
+    (define super (if (empty? supers) nil (first supers)))
+    (define members (map (lambda (s) (list 'property (intern (cl-pascal (cl-slot-name s))) 'object)) slots))
+    (define documentation (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
+    `(do (defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
+         (cl-register-class! ,(str name) ,(if (nil? super) nil (str super)) ,pascal (lambda () (new ,(intern pascal)))
+                             (list ,@(map cl-slot-spec slots)) ,(if (nil? documentation) nil (first (rest documentation))))
+         ,@(apply concat (map cl-slot-functions slots))
+         (quote ,name))))
+
+; A class is (name superclass-name constructor slots documentation), and a slot (name property initarg initform-function).
+(define (cl-register-class! name super pascal constructor slots documentation)
+  (put! cl-classes name (list name super constructor slots documentation pascal)))
+
+(define (cl-class-info name)
+  (if (has? cl-classes (str name))
+    (get cl-classes (str name))
+    (throw (new System.ArgumentException (str "no class named " name)))))
+(define (cl-class-super info) (first (rest info)))
+(define (cl-class-chain name)
+  (do
+    (define info (cl-class-info name))
+    (if (nil? (cl-class-super info)) (list info) (concat (cl-class-chain (cl-class-super info)) (list info)))))
+
+(define (cl-initarg initargs word)
+  (if (or (nil? word) (empty? initargs) (empty? (rest initargs)))
+    (list)
+    (if (equals (cl-word (first initargs)) word) (list (first (rest initargs))) (cl-initarg (rest (rest initargs)) word))))
+
+(define (cl-set-slot! object slot initargs)
+  (do
+    (define given (cl-initarg initargs (first (drop 2 slot))))
+    (define thunk (first (drop 3 slot)))
+    (define set (lambda (v) (.SetValue (.GetProperty (.GetType object) (first (rest slot))) object v)))
+    (if (not (empty? given)) (set (first given)) (if (nil? thunk) nil (set (thunk))))))
+
+(define (make-instance class & initargs)
+  (do
+    (define chain (cl-class-chain class))
+    (define object ((first (drop 2 (last chain)))))
+    (doseq (info chain) (doseq (slot (first (drop 3 info))) (cl-set-slot! object slot initargs)))
+    object))
