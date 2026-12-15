@@ -6,7 +6,7 @@
           mapcar funcall equal eql 1+ 1- evenp oddp
           remove-if remove-if-not every butlast member union intersection set-difference adjoin
           concatenate null length expt pi log
-          make-hash-table gethash))
+          make-hash-table gethash values multiple-value-bind))
 
 (define t true)
 
@@ -132,3 +132,30 @@
 (define (make-hash-table &key test size) (dict))
 (define (gethash key table &optional default)
   (if (has? table key) (get table key) default))
+
+; Multiple values. (values a b) is a tuple, and a tuple of one value is that value. Only multiple-value-bind takes a
+; tuple apart, and it reads a plain value as a tuple of one, so a function that returns a value needs no change.
+; Elsewhere a tuple is an ordinary value, not its first. A direct (gethash ...) in multiple-value-bind also gives
+; whether the key was found.
+(defrecord cl-values (items))
+
+(define (values & items)
+  (if (and (not (empty? items)) (empty? (rest items))) (first items) (cl-values items)))
+
+(define (cl-value-list x) (if (cl-values? x) (cl-values-items x) (list x)))
+(define (cl-gethash-values key table &optional default)
+  (values (gethash key table default) (has? table key)))
+(define (cl-values-form form)
+  (if (and (list? form) (equals (first form) 'gethash)) `(cl-gethash-values ,@(rest form)) form))
+(define (cl-nth n coll) (first (drop n coll)))
+(define (cl-positions tuple names i)
+  (if (empty? names)
+    (list)
+    (concat (list (first names) `(cl-nth ,i ,tuple)) (cl-positions tuple (rest names) (+ i 1)))))
+
+(defmacro multiple-value-bind (names form & body)
+  (do
+    (define tuple (gensym))
+    `(let (,tuple (cl-value-list ,(cl-values-form form)))
+       (let ,(cl-positions tuple names 0)
+         ,@body))))
