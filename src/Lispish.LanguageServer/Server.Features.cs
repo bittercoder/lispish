@@ -9,6 +9,8 @@ internal sealed partial class Server
     {
         _requests["textDocument/documentSymbol"] = parameters => Definitions.Symbols(TextOf(parameters));
         _requests["textDocument/definition"] = Definition;
+        _requests["textDocument/references"] = References;
+        _requests["textDocument/documentHighlight"] = DocumentHighlight;
         _requests["textDocument/hover"] = Hover;
         _requests["textDocument/completion"] = Completion;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
@@ -29,6 +31,40 @@ internal sealed partial class Server
             ["uri"] = (string)parameters["textDocument"]!["uri"]!,
             ["range"] = index.Range(definition.NameStart, definition.NameEnd)
         };
+    }
+
+    // What the name under the cursor means, with the text index to turn its places into ranges.
+    private (Resolution Resolution, TextIndex Index)? ResolveAt(JsonNode? parameters)
+    {
+        var text = TextOf(parameters);
+        var index = new TextIndex(text);
+        return SymbolResolver.TryCreate(text)?.Resolve(CursorOffset(index, parameters)) is { } resolution
+            ? (resolution, index)
+            : null;
+    }
+
+    private JsonNode? References(JsonNode? parameters)
+    {
+        var result = new JsonArray();
+        if (ResolveAt(parameters) is not var (resolution, index)) return result;
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
+        foreach (var occurrence in resolution.Occurrences.Where(o => includeDeclaration || !o.IsDeclaration))
+            result.Add(new JsonObject { ["uri"] = uri, ["range"] = index.Range(occurrence.Range.Start, occurrence.Range.End) });
+        return result;
+    }
+
+    private JsonNode? DocumentHighlight(JsonNode? parameters)
+    {
+        var result = new JsonArray();
+        if (ResolveAt(parameters) is not var (resolution, index)) return result;
+        foreach (var occurrence in resolution.Occurrences)
+            result.Add(new JsonObject
+            {
+                ["range"] = index.Range(occurrence.Range.Start, occurrence.Range.End),
+                ["kind"] = occurrence.IsDeclaration ? 3 : 2 // write, read
+            });
+        return result;
     }
 
     // The language's own names are known to an evaluator, which is made when first needed as it takes a moment.

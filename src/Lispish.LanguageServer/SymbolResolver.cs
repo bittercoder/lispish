@@ -1,0 +1,406 @@
+namespace Lispish.LanguageServer;
+
+/// <summary>A stretch of text, as offsets: Start is the first character and End is just after the last.</summary>
+internal readonly record struct TextRange(int Start, int End);
+
+/// <summary>One writing of a name, and whether it is the writing that introduces the name.</summary>
+internal sealed record Occurrence(TextRange Range, bool IsDeclaration);
+
+/// <summary>
+/// Everything that a name under the cursor means: all the places it is written, and where it comes from. A local name
+/// (a parameter or a let, catch, using or inner define name) is only the places that its own scope sees; a global one
+/// is every place written where no local of that name is in scope.
+/// </summary>
+/// <param name="Name">The name as written.</param>
+/// <param name="IsLocal">Whether the name is a local one.</param>
+/// <param name="Declaration">
+/// Where the name is introduced: the binding of a local, or the first top-level definition of a global. Null for a name that
+/// nothing in the document defines, such as a built-in.
+/// </param>
+/// <param name="Occurrences">Every writing, in the order written, with the declaration among them.</param>
+internal sealed record Resolution(string Name, bool IsLocal, Occurrence? Declaration, IReadOnlyList<Occurrence> Occurrences);
+
+/// <summary>
+/// Works out which writing of a name means which binding, by walking a parsed document with the scopes that each form
+/// makes. Parse a document once with <see cref="TryCreate"/>, then ask about any number of offsets.
+/// </summary>
+internal sealed class SymbolResolver
+{
+    private sealed class Binding(string name, TextRange declaration)
+    {
+        public string Name { get; } = name;
+        public TextRange Declaration { get; } = declaration;
+    }
+
+    private readonly record struct Written(TextRange Range, string Name, Binding? Binding, bool IsDeclaration);
+
+    private readonly List<Written> _written = [];
+
+    private SymbolResolver()
+    {
+    }
+
+    /// <summary>A resolver for a document, or null if the text does not parse.</summary>
+    public static SymbolResolver? TryCreate(string text)
+    {
+        IReadOnlyList<SExprBase> forms;
+        try
+        {
+            forms = Parser.ParseAll(text);
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+
+        var resolver = new SymbolResolver();
+        new Walker(text, new TextIndex(text), resolver._written).WalkTopLevel(forms);
+        resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
+        return resolver;
+    }
+
+    /// <summary>What the name at an offset (or ending there) means, or null if there is no name.</summary>
+    public Resolution? Resolve(int offset)
+    {
+        var at = _written.FindIndex(w => w.Range.Start <= offset && offset <= w.Range.End);
+        if (at < 0) return null;
+        var target = _written[at];
+        var same = target.Binding is { } binding
+            ? _written.Where(w => w.Binding == binding)
+            : _written.Where(w => w.Binding is null && w.Name == target.Name);
+        var occurrences = same.Select(w => new Occurrence(w.Range, w.IsDeclaration)).ToList();
+        return new Resolution(target.Name, target.Binding is not null, occurrences.FirstOrDefault(o => o.IsDeclaration), occurrences);
+    }
+
+    private sealed class Scope(Scope? parent)
+    {
+        private readonly Dictionary<string, Binding> _names = [];
+
+        public void Add(Binding binding) => _names[binding.Name] = binding;
+
+        public Binding? Find(string name) => _names.TryGetValue(name, out var found) ? found : parent?.Find(name);
+    }
+
+    private sealed class Walker(string text, TextIndex index, List<Written> written)
+    {
+        // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
+        private readonly HashSet<int> _hoisted = [];
+
+        public void WalkTopLevel(IEnumerable<SExprBase> forms)
+        {
+            var scope = new Scope(null);
+            foreach (var form in forms) Walk(form, scope, top: true);
+        }
+
+        // ---- names
+
+        private TextRange? RangeOf(Symbol symbol)
+        {
+            if (symbol.Package is not null || symbol.Name.Contains(':') || symbol.Name == "&" || !symbol.Position.IsKnown)
+                return null;
+            var start = index.Offset(symbol.Position);
+            var end = start;
+            while (end < text.Length && !Highlighter.EndsName(text, end)) end++;
+            return end - start == symbol.Name.Length && string.CompareOrdinal(text, start, symbol.Name, 0, end - start) == 0
+                ? new TextRange(start, end)
+                : null;
+        }
+
+        private void Reference(SExprBase node, Scope scope)
+        {
+            if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
+            written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false));
+        }
+
+        private void Declare(SExprBase node, Scope scope)
+        {
+            if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
+            var binding = new Binding(symbol.Name, range);
+            scope.Add(binding);
+            written.Add(new Written(range, symbol.Name, binding, true));
+        }
+
+        // A name that a top-level form defines for the whole document.
+        private void DeclareGlobal(SExprBase node, bool declaration)
+        {
+            if (node is Symbol symbol && RangeOf(symbol) is { } range)
+                written.Add(new Written(range, symbol.Name, null, declaration));
+        }
+
+        // Parameters, which are all the names in them: (a b), a, or (a (b c) & more) for a macro.
+        private void DeclareAll(SExprBase parameters, Scope scope)
+        {
+            switch (parameters)
+            {
+                case Symbol: Declare(parameters, scope); break;
+                case List list:
+                    foreach (var item in list) DeclareAll(item, scope);
+                    break;
+            }
+        }
+
+        // Typed parameters, where each is a name or (name Type), with the types as references from outside.
+        private void DeclareTyped(SExprBase parameters, Scope scope, Scope outside)
+        {
+            if (parameters is not List list) return;
+            foreach (var parameter in list)
+            {
+                if (parameter is List { IsEmpty: false } pair)
+                {
+                    Declare(pair.First, scope);
+                    foreach (var type in pair.Rest) Reference(type, outside);
+                }
+                else Declare(parameter, scope);
+            }
+        }
+
+        // ---- walking
+
+        private void WalkAll(IEnumerable<SExprBase> forms, Scope scope)
+        {
+            foreach (var form in forms) Walk(form, scope, top: false);
+        }
+
+        // Forms that share a scope, in which a define can be used from anywhere.
+        private void WalkBody(SExprBase[] items, int from, Scope scope)
+        {
+            for (var i = from; i < items.Length; i++)
+                if (items[i] is List { Count: >= 2 } list && list.First is Symbol { Name: "define" or "define-async", Package: null }
+                    && (list.ElementAt(1) is List { IsEmpty: false } signature ? signature.First : list.ElementAt(1)) is Symbol name
+                    && RangeOf(name) is not null)
+                {
+                    Declare(name, scope);
+                    _hoisted.Add(index.Offset(name.Position));
+                }
+
+            for (var i = from; i < items.Length; i++) Walk(items[i], scope, top: false);
+        }
+
+        private void Walk(SExprBase node, Scope scope, bool top)
+        {
+            switch (node)
+            {
+                case Symbol: Reference(node, scope); return;
+                case List { IsEmpty: false } list:
+                    var items = list.ToArray();
+                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null
+                        && Special(head.Name, items, scope, top))
+                        return;
+                    WalkAll(items, scope);
+                    return;
+            }
+        }
+
+        // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
+        private bool Special(string head, SExprBase[] items, Scope scope, bool top)
+        {
+            var count = items.Length;
+            switch (head)
+            {
+                case "quote":
+                    Reference(items[0], scope);
+                    return true;
+                case "quasiquote":
+                    Reference(items[0], scope);
+                    foreach (var item in items.Skip(1)) Unquoted(item, scope);
+                    return true;
+                case "lambda" or "async-lambda" when count >= 2:
+                    Reference(items[0], scope);
+                    Function(items[1], items, 2, scope);
+                    return true;
+                case "=>" when count >= 2:
+                    Reference(items[0], scope);
+                    Function(items[1], items, 2, scope);
+                    return true;
+                case "define" or "define-async" when count >= 2:
+                    Reference(items[0], scope);
+                    Define(items, scope, top);
+                    return true;
+                case "defmacro" when count >= 3:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    Function(items[2], items, 3, scope);
+                    return true;
+                case "defmethod" when count >= 3:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: false);
+                    var inner = new Scope(scope);
+                    DeclareTyped(items[2], inner, scope);
+                    WalkBody(items, 3, inner);
+                    return true;
+                case "defgeneric" or "defrecord" or "defexception" or "definterface" or "defprotocol" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    return true;
+                case "defclass" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    Members(items.Skip(2), scope);
+                    return true;
+                case "reify":
+                    Reference(items[0], scope);
+                    Members(items.Skip(1), scope);
+                    return true;
+                case "let" or "using" when count >= 2 && items[1] is List bindings:
+                    Reference(items[0], scope);
+                    var body = Pairs(bindings, scope, selfCalling: head == "let");
+                    WalkBody(items, 2, body);
+                    return true;
+                case "if-let" or "when-let" when count >= 2 && items[1] is List { Count: 2 } pair:
+                    Reference(items[0], scope);
+                    Walk(pair.ElementAt(1), scope, top: false);
+                    var named = new Scope(scope);
+                    Declare(pair.First, named);
+                    if (head == "when-let") WalkBody(items, 2, named);
+                    else
+                    {
+                        if (count > 2) Walk(items[2], named, top: false);
+                        WalkAll(items.Skip(3), scope);
+                    }
+
+                    return true;
+                case "doseq" or "dotimes" when count >= 2 && items[1] is List { Count: 2 } loop:
+                    Reference(items[0], scope);
+                    Walk(loop.ElementAt(1), scope, top: false);
+                    var each = new Scope(scope);
+                    Declare(loop.First, each);
+                    WalkBody(items, 2, each);
+                    return true;
+                case "try":
+                    Reference(items[0], scope);
+                    foreach (var item in items.Skip(1)) Clause(item, scope);
+                    return true;
+                case "extend" when count >= 3:
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    Walk(items[2], scope, top: false);
+                    foreach (var item in items.Skip(3))
+                    {
+                        if (item is List { Count: >= 2 } method) MethodBody(method.ToArray(), 0, 1, 2, scope);
+                    }
+
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void Function(SExprBase parameters, SExprBase[] items, int body, Scope scope)
+        {
+            var inner = new Scope(scope);
+            DeclareAll(parameters, inner);
+            WalkBody(items, body, inner);
+        }
+
+        private void Define(SExprBase[] items, Scope scope, bool top)
+        {
+            var target = items[1] is List { IsEmpty: false } signature ? signature.First : items[1];
+            if (top) DeclareGlobal(target, declaration: true);
+            else if (!(target is Symbol name && RangeOf(name) is { } range && _hoisted.Contains(range.Start)))
+                Declare(target, scope);
+
+            if (items[1] is List { IsEmpty: false } function)
+            {
+                var inner = new Scope(scope);
+                foreach (var parameter in function.Rest) DeclareAll(parameter, inner);
+                WalkBody(items, 2, inner);
+            }
+            else WalkAll(items.Skip(2), scope);
+        }
+
+        // (name value ...), each name bound for what follows. A function sees its own name, to call itself.
+        private Scope Pairs(List bindings, Scope scope, bool selfCalling)
+        {
+            var items = bindings.ToArray();
+            for (var i = 0; i + 1 < items.Length; i += 2)
+            {
+                var isFunction = selfCalling && items[i + 1] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" } };
+                var next = new Scope(scope);
+                if (isFunction)
+                {
+                    Declare(items[i], next);
+                    Walk(items[i + 1], next, top: false);
+                }
+                else
+                {
+                    Walk(items[i + 1], scope, top: false);
+                    Declare(items[i], next);
+                }
+
+                scope = next;
+            }
+
+            return items.Length == 0 ? new Scope(scope) : scope;
+        }
+
+        private void Clause(SExprBase item, Scope scope)
+        {
+            if (item is List { Count: >= 3, First: Symbol { Name: "catch", Package: null } } clause && scope.Find("catch") is null)
+            {
+                var parts = clause.ToArray();
+                Reference(parts[0], scope);
+                Walk(parts[1], scope, top: false);
+                var inner = new Scope(scope);
+                Declare(parts[2], inner);
+                WalkBody(parts, 3, inner);
+            }
+            else Walk(item, scope, top: false);
+        }
+
+        // Inside a quasiquote only what is unquoted is code.
+        private void Unquoted(SExprBase template, Scope scope)
+        {
+            if (template is not List { IsEmpty: false } list) return;
+            if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing", Package: null } })
+                Walk(list.ElementAt(1), scope, top: false);
+            else
+                foreach (var item in list) Unquoted(item, scope);
+        }
+
+        // ---- the members of a class or reify
+
+        private void Members(IEnumerable<SExprBase> members, Scope scope)
+        {
+            foreach (var member in members)
+            {
+                if (member is not List { IsEmpty: false } list) continue;
+                var items = list.ToArray();
+                switch ((items[0] as Symbol)?.Name)
+                {
+                    // (method Name (this (name Type)...) ReturnType body...)
+                    case "method" when items.Length >= 3:
+                        MethodBody(items, 0, 2, 4, scope, typeAt: 3);
+                        break;
+                    // (constructor (this (name Type)...) body...)
+                    case "constructor" when items.Length >= 2:
+                        MethodBody(items, 0, 1, 2, scope);
+                        break;
+                    // (static Name ((name Type)...) ReturnType body...)
+                    case "static" when items.Length >= 3:
+                        MethodBody(items, 0, 2, 4, scope, typeAt: 3);
+                        break;
+                    case "property" or "event":
+                        foreach (var accessor in items.Skip(2))
+                            if (accessor is List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" or "add" or "remove" } } a)
+                                MethodBody(a.ToArray(), 0, 1, 2, scope);
+                        break;
+                    default:
+                        // :implements and :extends hold more members; any other list is a method written as (Name (this ...) body...).
+                        if (items[0] is KeywordValue) Members(items.Skip(1), scope);
+                        else if (items.Length >= 2 && items[1] is List) MethodBody(items, 0, 1, 2, scope);
+                        break;
+                }
+            }
+        }
+
+        private void MethodBody(SExprBase[] items, int head, int parameters, int body, Scope scope, int typeAt = -1)
+        {
+            Reference(items[head], scope);
+            if (parameters >= items.Length) return;
+            var inner = new Scope(scope);
+            DeclareTyped(items[parameters], inner, scope);
+            if (typeAt >= 0 && typeAt < items.Length) Reference(items[typeAt], scope);
+            WalkBody(items, body, inner);
+        }
+    }
+}

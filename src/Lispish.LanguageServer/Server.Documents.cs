@@ -13,6 +13,8 @@ internal sealed partial class Server
         ["documentFormattingProvider"] = true,
         ["documentSymbolProvider"] = true,
         ["definitionProvider"] = true,
+        ["referencesProvider"] = true,
+        ["documentHighlightProvider"] = true,
         ["hoverProvider"] = true,
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":") }
     };
