@@ -135,7 +135,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 3. (Done: `site/common-lisp.md`; gaps listed there) A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
 4. (Done, in the module) `values`/`multiple-value-bind`, `gethash`/`make-hash-table`/`setf gethash`, `typecase`, `typep`, `type-of`, `intern`.
-5. `loop` as a macro.
+5. (Done, in the module) `loop` and `return`, `dolist`, `defstruct`, and `format` with a destination of `nil` or `t`.
 6. Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
 7. Vectors and `make-array`, after the immutable collections work.
 8. `defclass` name mapping and slot options.
@@ -151,6 +151,7 @@ fails, so the 103 failures overstate the number of distinct problems; the seven 
 `tests/Lispish.Tests/CommonLispTutorialTests.cs` runs the 140 forms in order in one evaluator after requiring the
 module, and pins the indexes that still fail (`Fixtures/common-lisp-tutorial-forms.json`), so a regression or a new
 pass fails the test until the list is updated. Without the module 37 of the 140 pass; with the step-3 module 78; now
-90. Still failing: the number syntaxes and complex numbers (10-16, 29, 37), `elt` and vectors (41, 67-77), `format t`
-with `~A` (42, 43, 101-109), `defstruct` (48-55), `loop` and `dolist` (125-127), `defclass` (129-133), `describe` (134),
-`defgeneric` creation by `defmethod` (135-137) and `&body` (138, 139).
+87 with `values` and types; 90 with `&body` read by the macros; now 108 of 140, with `&body`, `dolist`, `format` with a
+destination of `nil` or `t`, `defstruct` and `loop`. Still failing: the number syntaxes and complex numbers (10-16, 29, 37),
+`elt` and vectors (41, 67-77), `cons` of a non-list (53-55), `defclass` (129-133), `describe` (134) and `defmethod`
+creating a generic (135-137).

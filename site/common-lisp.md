@@ -42,6 +42,7 @@ Refer the names you want, or all of them:
 | `typecase`, `typep`, `type-of` | on the Common Lisp type names (`integer`, `string`, `float`, `symbol`, `list`, `null`, `number`, ...) |
 | `intern` | a symbol of the name, as `(intern "aaa")` |
 | `expt`, `pi`, `log` | exact for integers (`(expt 2 100)` is a big integer, `(expt 2 -1)` is `1/2`); `(log x base)` |
+| `dolist`, `loop`, `return`, `defstruct` | Iteration, a loop with extended clauses, and a record with a keyword constructor; see below. |
 
 ```lisp
 (require common-lisp :refer (let cond t defun))
@@ -98,6 +99,37 @@ Refer the names you want, or all of them:
 ;=> :other
 ```
 
+## Loops, formatting and structures
+
+```lisp
+(require common-lisp :refer (defparameter defstruct dolist loop return evenp))
+
+(dolist (x '(1 2 3) 'done) (println x))
+;=> done
+(dotimes (i 3 :finished) i)
+;=> :finished
+(loop for x in '(1 2 3 4) when (evenp x) collect (* x x))
+;=> (4 16)
+(loop for i from 1 to 5 sum i)
+;=> 15
+(loop :for x = 1 :then (* x 2) :repeat 5 :collect x)
+;=> (1 2 4 8 16)
+(loop for x in '(1 2 3) do (when (> x 1) (return x)))
+;=> 2
+(loop for x in '(1 2 3) sum x finally (return 99))
+;=> 99
+(format nil "~A scored ~D~%" "Ann" 7)
+;=> "Ann scored 7\n"
+(defstruct dog name breed (age 1))
+(defparameter *rover* (make-dog :name "rover" :age 5))
+(list (dog-name *rover*) (dog-age (make-dog)) (dog-p *rover*) (dog-p 1))
+;=> ("rover" 1 true false)
+```
+
+A clause may be a keyword (`:for`) or a bare word (`for`). `(return value)` leaves the nearest `loop` by throwing, so it
+works from any depth, and `(loop form...)` repeats its forms until one returns. A `return` clause, or a `finally` that
+returns, gives the value of the loop, and otherwise it is the `collect`, `append`, `sum` or `count`, or `nil`.
+
 ## Where it differs from Common Lisp
 
 * `(values a b)` is a tuple that only `multiple-value-bind` takes apart; elsewhere it is an ordinary value, not its
@@ -115,5 +147,13 @@ Refer the names you want, or all of them:
 * Case is kept: `'Foo` and `'foo` are different symbols.
 * `eql` is only exact for numbers, symbols, and lists and strings by identity; `(member "a" '("a"))` finds it, since
   `member` uses `equal`.
-* Not here yet: `aref` and `make-array` (they need vectors), `loop`, `format` with `~A`
-  (use `cl-format`), `defstruct`, `defclass` slot options.
+* `&body` is read as `&` in any parameter list, with or without the module.
+* `format` is the language's own, which now also takes `nil` or `t` where Common Lisp puts the destination, and then
+  reads Common Lisp's `~` directives as `cl-format` does. Any other destination (a string or stream) is not supported:
+  it is read as the control string, as it always was, so `~A` in it is not understood. `(format t ...)` gives `nil`.
+* `dotimes` is the language's own, which takes a result form. It is not exported by the module, as it would clash.
+* `loop` does not give `dolist`, `dotimes` or `do` a `(return)`: only a `loop` catches one. Of the extended clauses it does
+  not read `on`, `into`, `maximize`, `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining clauses.
+* A `defstruct` makes a record, which cannot be changed, so there is no `(setf (dog-name d) ...)`, and no `:include`
+  or slot options. The accessors are those of the record, `dog-name`, and `dog-p` is `dog?`.
+* Not here yet: `aref` and `make-array` (they need vectors), `defclass` slot options.
