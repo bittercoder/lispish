@@ -5,6 +5,8 @@ public partial class AsyncTests
     [Theory]
     [InlineData("(doseq (x '(1 2 3)) (note (await (later x)))) " + Logged, "(1 2 3)")]
     [InlineData("(dotimes (i 3) (note (await (later i)))) " + Logged, "(0 1 2)")]
+    [InlineData("(define n 0) (while (< n 3) (note (await (later n))) (set! n (+ n 1))) " + Logged, "(0 1 2)")]
+    [InlineData("(define n 0) (while (< n 2) (pause n) (set! n (+ n 1))) " + Logged, "(0 1)")]
     [InlineData("(doseq (x '(1)) (await (A:Done)))", "nil")]
     [InlineData("(dotimes (i 2) (await (A:Done)))", "nil")]
     [InlineData("(doseq (x nil) (await (undefined)))", "nil")]
