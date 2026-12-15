@@ -43,4 +43,22 @@ public class CommonLispReaderTests
     [InlineData("d0")]
     [InlineData("1ds")]
     public void ANumberWithoutAnExponentIsNotAFloat(string text) => Assert.IsType<Symbol>(Parser.Parse(text));
+
+    [Theory]
+    [InlineData(@"#\u03BB", 0x3bb)]
+    [InlineData(@"#\u03bb", 0x3bb)]
+    [InlineData(@"#\x3bb", 0x3bb)]
+    [InlineData(@"#\u0041", 0x41)]
+    public void ACharacterIsReadFromFourHexDigits(string text, int codePoint) =>
+        Assert.Equal(new CharacterValue(new System.Text.Rune(codePoint)), Parser.Parse(text));
+
+    [Theory]
+    [InlineData(@"#\u03B")]
+    [InlineData(@"#\u03BX")]
+    [InlineData(@"#\uD800")]
+    public void ABadUnicodeCharacterIsAParseError(string text) => Assert.Throws<ParseException>(() => Parser.Parse(text));
+
+    [Fact]
+    public void AnUnnamedLetterUStillReadsAsTheLetter() =>
+        Assert.Equal(new CharacterValue(new System.Text.Rune('u')), Parser.Parse(@"#\u"));
 }
