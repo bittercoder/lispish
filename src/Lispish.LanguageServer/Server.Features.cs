@@ -25,6 +25,15 @@ internal sealed partial class Server
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
         };
+        _requests["textDocument/codeAction"] = parameters =>
+        {
+            var text = TextOf(parameters);
+            var index = new TextIndex(text);
+            var range = parameters!["range"]!;
+            return CodeActions.For((string)parameters["textDocument"]!["uri"]!, text,
+                index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
+                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
+        };
         _requests["textDocument/foldingRange"] = FoldingRanges;
         _requests["textDocument/selectionRange"] = SelectionRanges;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
