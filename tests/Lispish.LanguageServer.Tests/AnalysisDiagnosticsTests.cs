@@ -188,6 +188,25 @@ public class AnalysisDiagnosticsTests
     }
 
     [Fact]
+    public void ChangingOnlyABodyDoesNotRepublishImporters()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("main.lsp"), "(require lib :refer (twice))\n(twice 1)");
+        client.Notification("textDocument/publishDiagnostics");
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x) (* 2 x))");
+        var first = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics") };
+        Assert.Contains(first, n => (string?)n["uri"] == ws.UriOf("main.lsp"));
+        // Only the body changes: the next thing published is lib's own, and a later signature change republishes main.
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x) (* x 2))");
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x y) (* x y))");
+        var after = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics"),
+            client.Notification("textDocument/publishDiagnostics") };
+        Assert.Equal([ws.UriOf("lib.lsp"), ws.UriOf("lib.lsp"), ws.UriOf("main.lsp")], after.Select(n => (string?)n["uri"]));
+    }
+
+    [Fact]
     public void ParseErrorsAreNotJoinedByTheOthers()
     {
         using var client = new TestClient();

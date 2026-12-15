@@ -62,6 +62,7 @@ internal sealed partial class Server
             var uri = (string)parameters!["textDocument"]!["uri"]!;
             _documents.Remove(uri);
             _definedNames.Remove(uri);
+            _dependencyShape.Remove(uri);
             _workspace.Close(uri);
             _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
@@ -71,6 +72,9 @@ internal sealed partial class Server
 
     // The names a document defined when it last parsed, as text being typed often does not.
     private readonly Dictionary<string, string[]> _definedNames = [];
+
+    // What importers depend on in each document, as of when they were last told.
+    private readonly Dictionary<string, string> _dependencyShape = [];
 
     private static string ApplyChange(string text, JsonNode change)
     {
@@ -98,9 +102,21 @@ internal sealed partial class Server
     private void RepublishDependents(string uri)
     {
         if (_workspace.Find(uri) is not { } file) return;
+        // Importers only depend on what the file exports and on how each definition is declared, not on its body.
+        var seen = string.Join('\n', [file.ModuleName ?? "", .. file.Exports.Order(), .. file.Definitions.Select(d => $"{d.Name}|{d.Form}|{DeclaredAs(file.Text, d)}")]);
+        if (_dependencyShape.TryGetValue(uri, out var before) && before == seen) return;
+        _dependencyShape[uri] = seen;
         foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
             if (DisplayUri(dependent.Uri) is var shown && _documents.TryGetValue(shown, out var text))
                 PublishDiagnostics(shown, Diagnose(shown, text));
+    }
+
+    // How a definition is declared: its head, such as the name and parameters. A macro is its whole text, as its body is what callers see.
+    private static string DeclaredAs(string text, Definition d)
+    {
+        if (d.Form.Contains("macro")) return text[d.Start..d.End];
+        var form = Syntax.Of(text[d.Start..d.End]).Top.FirstOrDefault();
+        return form is { Children.Count: > 1 } ? text.Substring(d.Start + form.Children[1].Start, form.Children[1].End - form.Children[1].Start) : d.Signature(text);
     }
 
     private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",
