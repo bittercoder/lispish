@@ -234,7 +234,7 @@
 
 ; Iteration. (dolist (x list result) body...) and (dotimes (i n result) body...) give the result form, or nil. dotimes is the language's own, which takes a result form.
 (defmacro dolist ((x coll & result) & body)
-  `(do (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result)))
+  `(cl-run-block (lambda () (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result))))
 
 ; (defstruct dog name breed age) is a record dog, with make-dog taking its fields as keywords, and dog-p. A field written
 ; (name default) has that default; any other is nil when left out. A record cannot be changed, so there is no setf of a field.
