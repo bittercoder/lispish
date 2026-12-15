@@ -404,13 +404,16 @@ public class CommonLispTests
     [InlineData("(typep 11 '(integer 0 *))", "true")]
     [InlineData("(typep -1 '(integer * 10))", "true")]
     [InlineData("(typep \"a\" '(integer 0 10))", "false")]
-    [InlineData("(typep 4 '(satisfies evenp))", "true")]
     public void TypepHandlesCompoundSpecifiers(string source, string expected) =>
         Assert.Equal(expected, Cl(source, "typep evenp t"));
 
     [Fact]
-    public void TypepRejectsAnUnknownCompoundSpecifier() =>
-        Assert.ThrowsAny<Exception>(() => Cl("(typep 1 '(frobnicate 1))", "typep"));
+    public void TypepRejectsAnUnknownCompoundSpecifier()
+    {
+        var e = Assert.ThrowsAny<Exception>(() => Cl("(typep 1 '(frobnicate 1))", "typep"));
+        Assert.Contains("frobnicate", e.Message);
+        Assert.ThrowsAny<Exception>(() => Cl("(typep 1 '(satisfies evenp))", "typep"));
+    }
 
     [Fact]
     public void ClassRedeclaringAnInheritedSlotDoesNotHideIt()
