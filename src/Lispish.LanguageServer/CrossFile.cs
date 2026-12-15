@@ -27,6 +27,10 @@ internal sealed class CrossFile(Workspace workspace)
             foreach (var referred in require.Refer.Where(r => r.Local == name || r.Name == name))
                 if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(referred.Name))
                     return new Origin(target, referred.Name);
+        // A require with neither an alias nor a :refer list brings in every export under its own name.
+        foreach (var require in file.Requires.Where(r => r.Alias is null && r.Refer.Count == 0))
+            if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(name))
+                return new Origin(target, name);
         return null;
     }
 
@@ -53,6 +57,9 @@ internal sealed class CrossFile(Workspace workspace)
                 if (referred.Local != origin.Name)
                     foreach (var o in resolver.Globals(referred.Local)) Add(file, o.Range, false, false);
             }
+
+            if (require.Alias is null && require.Refer.Count == 0 && !file.Definitions.Any(d => d.Name == origin.Name && d.SymbolKind != 6))
+                foreach (var o in resolver.Globals(origin.Name)) Add(file, o.Range, false, true);
 
             if (require.Alias is { } alias)
                 foreach (var o in resolver.Globals($"{alias}/{origin.Name}"))

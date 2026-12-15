@@ -10,6 +10,10 @@ internal sealed partial class Server
     private static JsonObject Capabilities() => new()
     {
         ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 2 }, // 2: incremental
+        ["workspace"] = new JsonObject
+        {
+            ["workspaceFolders"] = new JsonObject { ["supported"] = true, ["changeNotifications"] = true }
+        },
         ["documentFormattingProvider"] = true,
         ["documentRangeFormattingProvider"] = true,
         ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
