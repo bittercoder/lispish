@@ -292,4 +292,37 @@ public class CommonLispTests
     [Fact]
     public void AVectorCannotBeSet() =>
         Assert.Contains("immutable", Assert.Throws<EvalException>(() => Cl("(setf (aref #(1 2) 0) 9)", ArrayNames)).Message);
+
+    private const string ClassNames = "defclass make-instance setf defparameter t";
+
+    private const string Point =
+        "(defclass point () ((x :accessor point-x :initarg :x :initform 0 :documentation \"the x\") " +
+        "(y :accessor point-y :initarg :y :initform 5)) (:documentation \"a point\")) ";
+
+    [Theory]
+    [InlineData("(point-x (make-instance 'point :x 3))", "3")]
+    [InlineData("(point-y (make-instance 'point :x 3))", "5")]
+    [InlineData("(point-x (make-instance 'point))", "0")]
+    [InlineData("(defparameter p (make-instance 'point)) (setf (point-x p) 9) (list (point-x p) (point-y p))", "(9 5)")]
+    [InlineData("(defparameter p (make-instance 'point)) (setf (point-x p) 9)", "9")]
+    public void ASlotIsReadAndSetThroughItsAccessor(string source, string expected) =>
+        Assert.Equal(expected, Cl(Point + source, ClassNames));
+
+    [Fact]
+    public void ASubclassHasTheSlotsOfItsSuperclass() =>
+        Assert.Equal("(1 2)", Cl(Point + "(defclass point3 (point) ((z :accessor point-z :initarg :z))) " +
+            "(defparameter p (make-instance 'point3 :x 1 :z 2)) (list (point-x p) (point-z p))", ClassNames));
+
+    [Fact]
+    public void AClassWithNoSlotsIsMade() =>
+        Assert.Equal("true", Cl("(defclass empty () nil) (not (nil? (make-instance 'empty)))", ClassNames));
+
+    [Fact]
+    public void AnInitformIsEvaluatedForEachInstance() =>
+        Assert.Equal("(2 1)", Cl("(defparameter n 0) (defclass counter () ((id :accessor id :initform (do (set! n (+ n 1)) n)))) " +
+            "(defparameter a (make-instance 'counter)) (defparameter b (make-instance 'counter)) (list (id b) (id a))", ClassNames));
+
+    [Fact]
+    public void ADashedNameIsAValidClassName() =>
+        Assert.Equal("HumanPowered", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
 }
