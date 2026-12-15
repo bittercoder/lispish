@@ -134,8 +134,8 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 2. (Done) `&optional` and `&key`. Unblocks four function examples and the `defstruct` constructor.
 3. (Done: `site/common-lisp.md`; gaps listed there) A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
-4. `values`/`multiple-value-bind` and `gethash`.
-5. `loop` as a macro, `typecase`.
+4. (Done, in the module) `values`/`multiple-value-bind`, `gethash`/`make-hash-table`/`setf gethash`, `typecase`, `typep`, `type-of`, `intern`.
+5. `loop` as a macro.
 6. Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
 7. Vectors and `make-array`, after the immutable collections work.
 8. `defclass` name mapping and slot options.
@@ -145,3 +145,12 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 The page's code block was split into top-level forms (comments stripped), and each was run in a fresh REPL
 process, preceded by every earlier form that had succeeded. A form that depends on an earlier failure therefore also
 fails, so the 103 failures overstate the number of distinct problems; the seven groups above are the distinct causes.
+
+## Measured with the module
+
+`tests/Lispish.Tests/CommonLispTutorialTests.cs` runs the 140 forms in order in one evaluator after requiring the
+module, and pins the indexes that still fail (`Fixtures/common-lisp-tutorial-forms.json`), so a regression or a new
+pass fails the test until the list is updated. Without the module 37 of the 140 pass; with the step-3 module 78; now
+90. Still failing: the number syntaxes and complex numbers (10-16, 29, 37), `elt` and vectors (41, 67-77), `format t`
+with `~A` (42, 43, 101-109), `defstruct` (48-55), `loop` and `dolist` (125-127), `defclass` (129-133), `describe` (134),
+`defgeneric` creation by `defmethod` (135-137) and `&body` (138, 139).

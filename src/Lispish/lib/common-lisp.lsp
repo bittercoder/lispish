@@ -190,9 +190,9 @@
 
 (define (typep x type)
   (if (list? type)
-    (cond-type x type)
+    (cl-compound-type x type)
     (or (equals type 't) (not (empty? (member type (cl-types x)))))))
-(define (cond-type x type)
+(define (cl-compound-type x type)
   (if (equals (first type) 'or)
     (not (empty? (filter (lambda (t2) (typep x t2)) (rest type))))
     (if (equals (first type) 'and)

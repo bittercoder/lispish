@@ -37,6 +37,10 @@ Refer the names you want, or all of them:
 | `butlast`, `member`, `adjoin`, `union`, `intersection`, `set-difference` | on lists. `member` gives the tail of the list that starts at the item, or `nil`. They take `:test`. |
 | `concatenate` | `'string` and `'list` |
 | `null`, `length` | `null?`, `count` |
+| `make-hash-table`, `gethash` | a dictionary; `(gethash key table default)` gives the default for a missing key. `(setf (gethash k table) v)` sets. |
+| `values`, `multiple-value-bind` | see below |
+| `typecase`, `typep`, `type-of` | on the Common Lisp type names (`integer`, `string`, `float`, `symbol`, `list`, `null`, `number`, ...) |
+| `intern` | a symbol of the name, as `(intern "aaa")` |
 | `expt`, `pi`, `log` | exact for integers (`(expt 2 100)` is a big integer, `(expt 2 -1)` is `1/2`); `(log x base)` |
 
 ```lisp
@@ -77,7 +81,31 @@ Refer the names you want, or all of them:
 ;=> (1024 1/2 3.0)
 ```
 
+```lisp
+(require common-lisp :refer (defparameter make-hash-table gethash setf values multiple-value-bind typecase typep type-of t let))
+
+(defparameter *m* (make-hash-table))
+(setf (gethash 'a *m*) 1)
+(list (gethash 'a *m*) (gethash 'd *m* :none))
+;=> (1 :none)
+(multiple-value-bind (value found) (gethash 'd *m*) (list value found))
+;=> (nil false)
+(multiple-value-bind (q r) (values 7 2) (list r q))
+;=> (2 7)
+(list (type-of 1) (typep "a" 'string) (typep 1 'number))
+;=> (integer true true)
+(typecase 1.5 (string :string) (integer :int) (t :other))
+;=> :other
+```
+
 ## Where it differs from Common Lisp
+
+* `(values a b)` is a tuple that only `multiple-value-bind` takes apart; elsewhere it is an ordinary value, not its
+  first value as in Common Lisp. `(values a)` is `a`, and a plain value is read as one value, so ordinary functions work
+  in `multiple-value-bind`. `gethash` gives one value, but `multiple-value-bind` written directly around a `(gethash ...)`
+  form also gets whether the key was found; a `gethash` hidden behind your own function does not.
+* `typep` and `typecase` know the types of the numbers, strings, symbols, keywords, lists and `nil`, plus `or`, `and`,
+  `not`, and `t`; any other value has the name of its record or .NET class. `(type-of 1)` is `integer`, not a range.
 
 * `let` and `cond` are Lispish's own forms until you refer the module's. The module's apply in the code you write, and
   not in what a macro's template or the language's own library writes, so `(require common-lisp :refer (let))` does
@@ -87,5 +115,5 @@ Refer the names you want, or all of them:
 * Case is kept: `'Foo` and `'foo` are different symbols.
 * `eql` is only exact for numbers, symbols, and lists and strings by identity; `(member "a" '("a"))` finds it, since
   `member` uses `equal`.
-* Not here yet: `gethash`, `aref` and `setf` of them (they need arrays and multiple values), `loop`, `format` with `~A`
+* Not here yet: `aref` and `make-array` (they need vectors), `loop`, `format` with `~A`
   (use `cl-format`), `defstruct`, `defclass` slot options.
