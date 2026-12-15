@@ -73,13 +73,10 @@ change: read it as `f`, since Lispish is a Lisp-1.
 * **Dotted pairs.** `(cons 'a 'b)` is a type error because `cons` requires a list as its second argument. There is a
   separate `pair` type. *Proposal:* leave `cons` alone (it is deliberate) and offer the pair under `cons` in the
   `common-lisp` module only.
-* **`&optional` and `&key`.** Lispish has `&` for rest arguments only; the docs say "there are no optional or named
-  parameters". Worse, `(define (h name &key from) ...)` is accepted and treats `&key` as a positional parameter
-  named `&key`: `(h "a" :from 1)` binds `from` to `1` by accident, and `(h "a")` fails with "takes 3 arguments". The
-  same happens with `&optional`. Four examples use them, and optional defaults `(from "x")` are common in real code.
-  *Proposal, first step:* make `define` reject a parameter that starts with `&` and is not `&`, so the mistake is
-  reported rather than silently misparsed. *Proposal:* add `&optional` with defaults and `&key` to `define`
-  and `fn`; named arguments bind from `:keyword value` pairs at the call, which fits Lispish's keyword literals.
+* **`&optional` and `&key` (done).** `define` and `lambda` take `&optional name`, `&optional (name default)`,
+  `&key name` and `&key (name default)`; defaults are evaluated at the call and see earlier parameters, keywords bind
+  from `:keyword value` pairs, and an unknown keyword, odd pair list or unknown `&` marker is an error. `&key` cannot be
+  combined with `&`. Macros, generics and methods still take plain parameters only, and reject any `&` marker.
 * **`typecase`.** `case` matches values, not types. *Proposal:* `typecase` clauses reuse the type names `defmethod`
   dispatch already understands (`(defmethod describe ((x int)) ...)`).
 * **`cond`.** Takes flat `test result` pairs with `:else`; Common Lisp's `((test) result)` clauses and `(t ...)` fail
@@ -134,7 +131,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 ## Suggested order
 
 1. (Done) A `while` macro in `core.lsp`, and `set!` on locals. Unblocks loops and counters, the most common gap.
-2. `&optional` and `&key`. Unblocks four function examples and the `defstruct` constructor.
+2. (Done) `&optional` and `&key`. Unblocks four function examples and the `defstruct` constructor.
 3. A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
 4. `values`/`multiple-value-bind` and `gethash`.
