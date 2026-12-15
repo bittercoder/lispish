@@ -16,6 +16,23 @@ public static class Repl
     public static void Run(TextReader input, TextWriter output, Evaluator? evaluator = null,
         Func<string, string, string?>? readLine = null, bool color = false)
     {
+        // print writes to the console without a newline; watch for that so a result can start on a fresh line.
+        LineStartWriter? tracker = null;
+        var console = Console.Out;
+        if (ReferenceEquals(output, console)) Console.SetOut(tracker = new LineStartWriter(console));
+        try
+        {
+            Loop(input, output, evaluator, readLine, color, tracker);
+        }
+        finally
+        {
+            if (tracker is not null) Console.SetOut(console);
+        }
+    }
+
+    private static void Loop(TextReader input, TextWriter output, Evaluator? evaluator,
+        Func<string, string, string?>? readLine, bool color, LineStartWriter? tracker)
+    {
         readLine ??= (prompt, _) =>
         {
             output.Write(prompt);
@@ -96,9 +113,12 @@ public static class Repl
                 // An expansion is code to be read, so it is laid out as code.
                 var isExpansion = expression is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
                     && head.Name.StartsWith("macroexpand", StringComparison.Ordinal);
+                if (tracker is not null) tracker.AtLineStart = true;
                 if (!Report(output, color, () =>
                     {
                         var value = evaluator.Eval(expression);
+                        // What print wrote has no newline, so the result would run on from it.
+                        if (tracker is { AtLineStart: false }) output.WriteLine();
                         if (isExpansion) pager.ShowCode(value);
                         else pager.Show(value);
                     }))
