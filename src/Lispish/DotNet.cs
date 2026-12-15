@@ -18,8 +18,8 @@ public sealed record DotNetObject(object Value) : AtomBase
         return $"#<{DotNet.NameOf(type)}>";
     }
 
-    // A whole part is written without a point, as Common Lisp writes an integer part: #C(7 -2).
-    private static string Part(double value) => value % 1 == 0 && Math.Abs(value) < 1e15
+    // A whole part is written without a point, as Common Lisp writes an integer part: #C(7 -2). Negative zero keeps its sign.
+    private static string Part(double value) => value % 1 == 0 && Math.Abs(value) < 1e15 && !(value == 0 && double.IsNegative(value))
         ? ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture)
         : new DoubleValue(value).ToSyntax();
 }
