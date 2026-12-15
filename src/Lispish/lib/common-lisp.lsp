@@ -5,7 +5,8 @@
           defun defparameter defvar setf
           mapcar funcall equal eql 1+ 1- evenp oddp
           remove-if remove-if-not every butlast member union intersection set-difference adjoin
-          concatenate null length expt pi log))
+          concatenate null length expt pi log
+          make-hash-table gethash))
 
 (define t true)
 
@@ -26,11 +27,16 @@
     `(do (if (try ,name true (catch System.Exception e# false)) nil (define ,name ,(first value)))
          (quote ,name))))
 
-; (setf place value ...), where a place is a name, or a member such as (.Capacity sb), as set! takes.
+; (setf place value ...), where a place is a name, or a member such as (.Capacity sb), as set! takes, or (gethash key table).
+(define (cl-assignment place value)
+  (if (and (list? place) (equals (first place) 'gethash))
+    `(put! ,(first (rest (rest place))) ,(first (rest place)) ,value)
+    `(set! ,place ,value)))
+
 (define (cl-assignments args)
   (if (empty? args)
     (list)
-    (cons `(set! ,(first args) ,(first (rest args))) (cl-assignments (rest (rest args))))))
+    (cons (cl-assignment (first args) (first (rest args))) (cl-assignments (rest (rest args))))))
 
 (defmacro setf (& args)
   (if (odd? (count args))
@@ -121,3 +127,8 @@
 (define pi System.Math:PI)
 (define (log x &optional base)
   (if base (System.Math:Log x base) (System.Math:Log x)))
+
+; Hash tables are dictionaries. gethash gives the value, or the default (nil) when the key is missing.
+(define (make-hash-table &key test size) (dict))
+(define (gethash key table &optional default)
+  (if (has? table key) (get table key) default))
