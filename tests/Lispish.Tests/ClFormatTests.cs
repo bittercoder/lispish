@@ -50,4 +50,22 @@ public class ClFormatTests
     [InlineData("(cl-format \"~a\" 1)", "cl-format: the destination must be nil or true")]
     public void Failures(string source, string message) =>
         Assert.Contains(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
+
+    [Theory]
+    [InlineData("(format nil \"~A, ~A!\" \"Hello\" \"world\")", "\"Hello, world!\"")]
+    [InlineData("(format nil \"~S ~D~%~~\" \"a\" 5)", "\"\\\"a\\\" 5\\n~\"")]
+    [InlineData("(format \"{0} owes {1}\" \"Ann\" 5)", "\"Ann owes 5\"")]
+    public void FormatWithADestinationOfNilGivesTheText(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void FormatWithADestinationOfTrueWritesAndGivesNil()
+    {
+        var saved = Console.Out;
+        var written = new StringWriter();
+        Console.SetOut(written);
+        try { Assert.Equal("nil", Eval("(format true \"~A-~A\" 1 2)")); }
+        finally { Console.SetOut(saved); }
+        Assert.Equal("1-2", written.ToString());
+    }
 }
