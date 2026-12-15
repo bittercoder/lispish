@@ -11,7 +11,7 @@ public class ServerTests
         var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
         var result = response["result"]!;
         Assert.Equal("lispish", (string?)result["serverInfo"]?["name"]);
-        Assert.Equal(1, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // whole documents
+        Assert.Equal(2, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // incremental
         Assert.Equal(true, (bool?)result["capabilities"]?["textDocumentSync"]?["openClose"]);
     }
 

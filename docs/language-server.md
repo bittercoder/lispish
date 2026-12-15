@@ -71,7 +71,7 @@ built-in. The edit is tried on a copy and read again, and it is refused if any p
 different: a name already bound in the scope, a new name that would capture a use of another binding, or one that
 would be captured by a local between a use and its binding. Edits are returned as `changes`, one entry for each file that changes.
 
-Documents are synchronised whole. While text does not parse, symbols and definitions are empty, but completion keeps
+Documents are synchronised incrementally (ranges in UTF-16 code units, several changes per notification applied in order; a change with no range replaces the whole text). While text does not parse, symbols and definitions are empty, but completion keeps
 offering the names the document defined when it last parsed.
 
 ## Running it

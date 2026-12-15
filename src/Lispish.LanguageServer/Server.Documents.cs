@@ -9,7 +9,7 @@ internal sealed partial class Server
 
     private static JsonObject Capabilities() => new()
     {
-        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 }, // 1: the whole text each time
+        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 2 }, // 2: incremental
         ["documentFormattingProvider"] = true,
         ["documentRangeFormattingProvider"] = true,
         ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
@@ -42,10 +42,13 @@ internal sealed partial class Server
         };
         _notifications["textDocument/didChange"] = parameters =>
         {
-            // The whole text is sent each time, so the last change is the document.
-            var changes = parameters!["contentChanges"]!.AsArray();
-            if (changes.Count > 0)
-                Update((string)parameters["textDocument"]!["uri"]!, (string)changes[^1]!["text"]!);
+            var uri = (string)parameters!["textDocument"]!["uri"]!;
+            if (!_documents.TryGetValue(uri, out var text)) return;
+            var changes = parameters["contentChanges"]!.AsArray();
+            if (changes.Count == 0) return;
+            // Each change is made to the text that the one before it left.
+            foreach (var change in changes) text = ApplyChange(text, change!);
+            Update(uri, text);
         };
         _notifications["textDocument/didClose"] = parameters =>
         {
@@ -60,6 +63,18 @@ internal sealed partial class Server
 
     // The names a document defined when it last parsed, as text being typed often does not.
     private readonly Dictionary<string, string[]> _definedNames = [];
+
+    private static string ApplyChange(string text, JsonNode change)
+    {
+        var replacement = (string)change["text"]!;
+        if (change["range"] is not { } range) return replacement; // no range: the whole text
+        // Characters are UTF-16 code units, which is what a .NET string is made of.
+        var index = new TextIndex(text);
+        var start = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
+        var end = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
+        if (end < start) (start, end) = (end, start);
+        return string.Concat(text.AsSpan(0, start), replacement, text.AsSpan(end));
+    }
 
     private void Update(string uri, string text)
     {
