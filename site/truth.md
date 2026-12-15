@@ -23,6 +23,47 @@ although the sequence functions treat it as empty.
 ;=> true
 ```
 
+## nil? and null?
+
+`nil?` asks whether a value is `nil`, and nothing else is. In particular the empty list is not.
+
+```lisp
+(nil? nil)
+;=> true
+(nil? ())
+;=> false
+(nil? 0)
+;=> false
+```
+
+`null?` asks whether there is nothing there: it is true of `nil` and of the empty list, and false of every other
+value, including `0` and `""`. Unlike `empty?`, it does not fail when given something that is not a sequence.
+
+```lisp
+(null? ())
+;=> true
+(null? nil)
+;=> true
+(null? (list 1 2))
+;=> false
+(null? "")
+;=> false
+(empty? 5)
+;error> mismatch
+```
+
+It is the usual test for the end of a list in a recursive function.
+
+```lisp
+(define (length-of items)
+  (if (null? items)
+    0
+    (+ 1 (length-of (rest items)))))
+
+(length-of (list 1 2 3))
+;=> 3
+```
+
 ## Equality
 
 `equals` is true when two values have the same type and value. It never fails.
