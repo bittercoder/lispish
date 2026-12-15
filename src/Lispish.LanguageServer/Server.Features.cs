@@ -15,6 +15,7 @@ internal sealed partial class Server
         _requests["textDocument/rename"] = Rename;
         _requests["textDocument/hover"] = Hover;
         _requests["textDocument/completion"] = Completion;
+        _requests["textDocument/signatureHelp"] = SignatureHelp;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
     }
 

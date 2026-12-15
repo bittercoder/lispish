@@ -18,6 +18,7 @@ internal sealed partial class Server
         ["renameProvider"] = new JsonObject { ["prepareProvider"] = true },
         ["hoverProvider"] = true,
         ["workspaceSymbolProvider"] = true,
+        ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(" ", "(") },
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":") }
     };
 
