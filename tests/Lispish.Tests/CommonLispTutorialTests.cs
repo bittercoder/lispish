@@ -1,0 +1,63 @@
+using System.Text.Json;
+using Lispish;
+
+namespace Lispish.Tests;
+
+/// <summary>
+/// The forms of a Common Lisp tutorial page, run in order in one evaluator after requiring the common-lisp module.
+/// The indexes that still fail are listed, so progress is ratcheted: a form that was expected to pass must keep
+/// passing, and a form that now passes must be taken off the list.
+/// </summary>
+public class CommonLispTutorialTests
+{
+    // Indexes into common-lisp-tutorial-forms.json of the forms that error today.
+    private static readonly int[] ExpectedFailures =
+    [
+        7, 8, 10, 11, 12, 13, 14, 16, 29, 37, 41, 42, 43, 48, 49, 50, 51, 52, 53, 54, 55, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 82, 83, 84, 85, 86, 87, 88, 89, 90, 101, 103, 105, 106, 108, 109, 121, 125, 126, 127, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139
+    ];
+
+    // Every name the module exports, as a reader of the tutorial would refer them.
+    private const string Names =
+        "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if " +
+        "remove-if-not every butlast member union intersection set-difference adjoin concatenate null length expt pi log";
+
+    private static List<int> Failures(out int total, out Dictionary<int, string> reasons)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "common-lisp-tutorial-forms.json");
+        var forms = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path))!;
+        total = forms.Length;
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(expression);
+        var failed = new List<int>();
+        reasons = new Dictionary<int, string>();
+        var saved = Console.Out;
+        Console.SetOut(TextWriter.Null);
+        try
+        {
+            for (var i = 0; i < forms.Length; i++)
+            {
+                try
+                {
+                    foreach (var expression in Parser.ParseAll(forms[i])) evaluator.Eval(expression);
+                }
+                catch (Exception e)
+                {
+                    failed.Add(i);
+                    reasons[i] = e.Message.Split('\n')[0];
+                }
+            }
+        }
+        finally { Console.SetOut(saved); }
+        return failed;
+    }
+
+    [Fact]
+    public void TheFormsThatPassArePinned()
+    {
+        var failed = Failures(out var total, out var reasons);
+        Console.Error.WriteLine($"common-lisp tutorial: {total - failed.Count}/{total} pass");
+        var detail = string.Join("\n", failed.Select(i => $"  {i}: {reasons[i]}"));
+        Assert.True(ExpectedFailures.SequenceEqual(failed),
+            $"{total - failed.Count}/{total} pass. Failing indexes: [{string.Join(", ", failed)}]\n{detail}");
+    }
+}
