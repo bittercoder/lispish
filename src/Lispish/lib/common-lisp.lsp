@@ -10,7 +10,7 @@
           typecase typep type-of intern
           dolist defstruct loop return
           elt aref make-array vector-push-extend
-          defclass make-instance))
+          defclass make-instance defmethod describe))
 
 (define t true)
 
@@ -593,4 +593,109 @@
     (define chain (cl-class-chain class))
     (define object ((first (drop 2 (last chain)))))
     (doseq (info chain) (doseq (slot (first (drop 3 info))) (cl-set-slot! object slot initargs)))
+    (cl-dispatch "initialize-instance" (cons object initargs) false)
     object))
+
+; Methods. (defmethod name [:before|:after] ((object class) other &rest more) body...) adds to a generic function of its own,
+; made on the first defmethod, that is chosen by the classes of all its required arguments: a class defined by defclass
+; (a subclass counts as its superclass), a type name such as integer or string, or t or no class for any. The most
+; specific method runs, preceded by every :before method, most specific first, and followed by every :after method,
+; least specific first. call-next-method and :around are not supported.
+(define cl-methods (dict))
+
+(define (cl-param-name p) (if (list? p) (first p) p))
+(define (cl-marker? p) (and (symbol? p) (.StartsWith (str p) "&")))
+(define (cl-required parameters)
+  (if (or (empty? parameters) (cl-marker? (first parameters))) (list) (cons (first parameters) (cl-required (rest parameters)))))
+(define (cl-specialiser p)
+  (if (and (list? p) (not (equals (str (first (rest p))) "t"))) (str (first (rest p))) nil))
+
+(defmacro defmethod (name & more)
+  (do
+    (define qualifier (if (keyword? (first more)) (cl-word (first more)) ""))
+    (define rest-of (if (keyword? (first more)) (rest more) more))
+    (define parameters (first rest-of))
+    (define body (rest rest-of))
+    (if (equals qualifier "around") (throw (new System.ArgumentException "defmethod: :around methods are not supported")) nil)
+    `(do (cl-add-method! ,(str name) ,qualifier (list ,@(map cl-specialiser (cl-required parameters)))
+                         (lambda ,(cl-parameters (map cl-param-name parameters)) ,@(cl-body body)))
+         (define ,name (cl-generic ,(str name)))
+         (quote ,name))))
+
+(define (cl-add-method! name qualifier specialisers fn)
+  (do
+    (define others (filter (lambda (m) (not (and (equals (first m) qualifier) (equals (str (first (rest m))) (str specialisers)))))
+                           (get cl-methods name (list))))
+    (put! cl-methods name (concat others (list (list qualifier specialisers fn))))))
+
+(define (cl-generic name) (lambda (& args) (cl-dispatch name args true)))
+
+; The class names of a value, most specific first, ending in t.
+(define (cl-class-names name)
+  (do
+    (define info (cl-class-info name))
+    (if (nil? (cl-class-super info)) (list name) (cons name (cl-class-names (cl-class-super info))))))
+;  A class that is defined again has a new .NET type, whose name ends in _v and a number.
+(define (cl-registered-class type-name)
+  (do
+    (define pascal (System.Text.RegularExpressions.Regex:Replace (str type-name) "_v[0-9]+$" ""))
+    (first (filter (lambda (info) (equals (first (drop 5 info)) pascal)) (.Values cl-classes)))))
+(define (cl-cpl x)
+  (do
+    (define names (map str (cl-types x)))
+    (define info (cl-registered-class (first names)))
+    (concat (if (nil? info) names (cl-class-names (first info))) (list "t"))))
+
+(define (cl-index item items position)
+  (if (empty? items) 1000 (if (equals (first items) item) position (cl-index item (rest items) (+ position 1)))))
+(define (cl-rank method cpls)
+  (map (lambda (cpl i)
+         (do (define spec (first (drop i (first (rest method)))))
+             (if (nil? spec) 1000 (cl-index spec cpl 0))))
+       cpls (range (count cpls))))
+(define (cl-applies? method cpls)
+  (and (<= (count (first (rest method))) (count cpls))
+       (every (lambda (spec cpl) (or (nil? spec) (not (equals (cl-index spec cpl 0) 1000))))
+              (first (rest method)) (take (count (first (rest method))) cpls))))
+(define (cl-rank-before? a b)
+  (if (empty? a) false
+    (if (< (first a) (first b)) true
+      (if (> (first a) (first b)) false (cl-rank-before? (rest a) (rest b))))))
+
+(define (cl-dispatch name args primary-required)
+  (do
+    (define cpls (map cl-cpl args))
+    (define applicable
+      (sort (lambda (a b) (cl-rank-before? (cl-rank a cpls) (cl-rank b cpls)))
+            (filter (lambda (m) (cl-applies? m cpls)) (get cl-methods name (list)))))
+    (define (of qualifier) (map (lambda (m) (first (drop 2 m))) (filter (lambda (m) (equals (first m) qualifier)) applicable)))
+    (define primary (of ""))
+    (if (and primary-required (empty? primary))
+      (throw (new System.ArgumentException (str "no applicable method for " name " with arguments " (join " " (map pr-str args)))))
+      nil)
+    (doseq (f (of "before")) (apply f args))
+    (define result (if (empty? primary) nil (apply (first primary) args)))
+    (doseq (f (reverse (of "after"))) (apply f args))
+    result))
+
+; (describe 'class) or (describe object) prints what is known of a class defined by defclass, or an instance of one.
+(define (describe x)
+  (do
+    (define by-name (and (or (symbol? x) (string? x)) (has? cl-classes (str x))))
+    (define info (if by-name (cl-class-info x) (cl-registered-class (first (map str (cl-types x))))))
+    (if (nil? info)
+      (println (pr-str x) "is a" (first (cl-types x)))
+      (do
+        (define chain (cl-class-chain (first info)))
+        (println (if by-name (str (first info) " is a class") (str (pr-str x) " is an instance of " (first info)))
+                 (str "(.NET " (first (drop 5 info)) ")"))
+        (if (nil? (first (drop 4 info))) nil (println (str "  Documentation: " (first (drop 4 info)))))
+        (if (nil? (cl-class-super info)) nil (println (str "  Superclasses: " (join " " (rest (cl-class-names (first info)))))))
+        (println "  Slots:")
+        (doseq (c chain)
+          (doseq (slot (first (drop 3 c)))
+            (println (str "    " (first slot)
+                          (if (nil? (first (drop 2 slot))) "" (str "  :initarg :" (first (drop 2 slot))))
+                          (if (nil? (first (drop 3 slot))) "" "  with an :initform")
+                          (if by-name "" (str "  = " (pr-str (.GetValue (.GetProperty (.GetType x) (first (rest slot))) x))))))))))
+    nil))
