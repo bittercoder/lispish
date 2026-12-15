@@ -61,4 +61,37 @@ public class CommonLispReaderTests
     [Fact]
     public void AnUnnamedLetterUStillReadsAsTheLetter() =>
         Assert.Equal(new CharacterValue(new System.Text.Rune('u')), Parser.Parse(@"#\u"));
+
+    private static string Eval(string source)
+    {
+        var evaluator = new Evaluator();
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
+        return result.ToSyntax();
+    }
+
+    [Theory]
+    [InlineData("#C(1 2)", "#C(1 2)")]
+    [InlineData("#c(1.5 -2)", "#C(1.5 -2)")]
+    [InlineData("#C(1/2 0)", "#C(0.5 0)")]
+    [InlineData("(+ #C(1 2) #C(6 -4))", "#C(7 -2)")]
+    [InlineData("(- #C(1 2) #C(6 -4))", "#C(-5 6)")]
+    [InlineData("(* #C(1 2) #C(3 4))", "#C(-5 10)")]
+    [InlineData("(/ #C(1 2) #C(1 2))", "#C(1 0)")]
+    [InlineData("(+ #C(1 2) 1)", "#C(2 2)")]
+    [InlineData("(* 2 #C(1 2))", "#C(2 4)")]
+    [InlineData("(+ 1.5 #C(1 2))", "#C(2.5 2)")]
+    [InlineData("(+ #C(1 2) #C(3 4) #C(5 6))", "#C(9 12)")]
+    [InlineData("(= #C(1 2) #C(1 2))", "true")]
+    [InlineData("(= #C(1 2) #C(1 3))", "false")]
+    [InlineData("(.Real #C(1 2))", "1.0")]
+    public void ComplexNumbersAreReadAndDoArithmetic(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("#C(1)")]
+    [InlineData("#C(1 2 3)")]
+    [InlineData("#C(a 2)")]
+    [InlineData("#C 1")]
+    public void ABadComplexIsAParseError(string text) => Assert.Throws<ParseException>(() => Parser.Parse(text));
 }
