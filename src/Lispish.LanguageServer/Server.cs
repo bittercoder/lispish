@@ -31,10 +31,10 @@ internal sealed partial class Server
             _shutdown = true;
             return null;
         };
-        _notifications["initialized"] = _ => { };
         _notifications["exit"] = _ => _exit = true;
         RegisterDocumentHandlers();
         RegisterFeatures();
+        RegisterWorkspaceHandlers();
     }
 
     /// <summary>Serves the client until it says to exit or goes away.</summary>
@@ -90,6 +90,7 @@ internal sealed partial class Server
     private JsonNode? Initialize(JsonNode? parameters)
     {
         _initialized = true;
+        StartWorkspace(parameters);
         return new JsonObject
         {
             ["capabilities"] = Capabilities(),

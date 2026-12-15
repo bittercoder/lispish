@@ -17,6 +17,7 @@ internal sealed partial class Server
         ["documentHighlightProvider"] = true,
         ["renameProvider"] = new JsonObject { ["prepareProvider"] = true },
         ["hoverProvider"] = true,
+        ["workspaceSymbolProvider"] = true,
         ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":") }
     };
 
@@ -45,6 +46,7 @@ internal sealed partial class Server
             var uri = (string)parameters!["textDocument"]!["uri"]!;
             _documents.Remove(uri);
             _definedNames.Remove(uri);
+            _workspace.Close(uri);
             PublishDiagnostics(uri, new JsonArray());
         };
     }
@@ -55,6 +57,7 @@ internal sealed partial class Server
     private void Update(string uri, string text)
     {
         _documents[uri] = text;
+        _workspace.SetOpen(uri, text);
         if (Definitions.TryFind(text) is { } found) _definedNames[uri] = [.. found.Select(d => d.Name).Distinct()];
         PublishDiagnostics(uri, Diagnostics.Of(text));
     }
