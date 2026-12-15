@@ -507,6 +507,19 @@ public static partial class Parser
                            && double.IsFinite(dbl)
                         ? new DoubleValue(dbl) { Position = position }
                         : throw new ParseException($"Double '{token}' is out of range", line, column);
+                case TokenKind.MarkedDouble:
+                case TokenKind.MarkedFloat:
+                {
+                    var exponent = token.IndexOfAny("dDsSfF");
+                    var text = string.Concat(token[..exponent], "e", token[(exponent + 1)..]);
+                    return Classify(token) == TokenKind.MarkedDouble
+                        ? double.TryParse(text, FloatingStyles, CultureInfo.InvariantCulture, out var md) && double.IsFinite(md)
+                            ? new DoubleValue(md) { Position = position }
+                            : throw new ParseException($"Double '{token}' is out of range", line, column)
+                        : float.TryParse(text, FloatingStyles, CultureInfo.InvariantCulture, out var mf) && float.IsFinite(mf)
+                            ? new FloatValue(mf) { Position = position }
+                            : throw new ParseException($"Float '{token}' is out of range", line, column);
+                }
                 case TokenKind.Byte:
                     return byte.TryParse(token[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var b)
                         ? new ByteValue(b) { Position = position }
@@ -598,7 +611,7 @@ public static partial class Parser
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
 
-        private enum TokenKind { Symbol, Integer, BigInt, Ratio, Hex, Marked, Radix, Decimal, Float, Double, Byte }
+        private enum TokenKind { MarkedDouble, MarkedFloat, Symbol, Integer, BigInt, Ratio, Hex, Marked, Radix, Decimal, Float, Double, Byte }
 
         // Equivalent to (digits are ASCII 0-9 only; anything that matches none of these is a symbol):
         //   integer  ^[+-]?\d+$                      big integer  ^[+-]?\d+N$
@@ -649,17 +662,22 @@ public static partial class Parser
             if (intDigits + fracDigits == 0) return TokenKind.Symbol;
 
             var hasExponent = false;
-            if (i < token.Length && token[i] is 'e' or 'E')
+            var marker = i < token.Length ? token[i] : ' ';
+            if (marker is 'e' or 'E' or 'd' or 'D' or 's' or 'S' or 'f' or 'F')
             {
                 var j = i + 1;
                 if (j < token.Length && token[j] is '+' or '-') j++;
                 var expStart = j;
                 while (j < token.Length && IsDigit(token[j])) j++;
-                if (j == expStart) return TokenKind.Symbol;
+                if (j == expStart && marker is 'e' or 'E') return TokenKind.Symbol;
+                if (j == expStart) goto afterExponent; // 1.5f is a float, and 1.5M a decimal
                 hasExponent = true;
                 i = j;
+                // d0 is a double and s0 and f0 are floats, as in Common Lisp.
+                if (i == token.Length && marker is not ('e' or 'E')) return marker is 'd' or 'D' ? TokenKind.MarkedDouble : TokenKind.MarkedFloat;
             }
 
+            afterExponent:
             if (i == token.Length) return hasPoint || hasExponent ? TokenKind.Double : TokenKind.Symbol;
             if (i != token.Length - 1) return TokenKind.Symbol;
             return token[i] switch

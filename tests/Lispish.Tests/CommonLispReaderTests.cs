@@ -23,4 +23,24 @@ public class CommonLispReaderTests
     [InlineData("#x")]
     [InlineData("#o8")]
     public void ABadRadixIntegerIsAParseError(string text) => Assert.Throws<ParseException>(() => Parser.Parse(text));
+
+    [Theory]
+    [InlineData("3.14159d0", 3.14159)]
+    [InlineData("1d3", 1000.0)]
+    [InlineData("-2.5D-1", -0.25)]
+    public void DoubleExponentMarkersReadAsDoubles(string text, double expected) =>
+        Assert.Equal(new DoubleValue(expected), Parser.Parse(text));
+
+    [Theory]
+    [InlineData("3.5s0", 3.5f)]
+    [InlineData("1f2", 100f)]
+    [InlineData("2.5S1", 25f)]
+    public void SingleExponentMarkersReadAsFloats(string text, float expected) =>
+        Assert.Equal(new FloatValue(expected), Parser.Parse(text));
+
+    [Theory]
+    [InlineData("1d")]
+    [InlineData("d0")]
+    [InlineData("1ds")]
+    public void ANumberWithoutAnExponentIsNotAFloat(string text) => Assert.IsType<Symbol>(Parser.Parse(text));
 }

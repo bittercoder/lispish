@@ -274,7 +274,6 @@ public class ParserTests
     [InlineData("1.5b")]
     [InlineData("1.5N")]
     [InlineData("1d")]
-    [InlineData("1d5")]
     [InlineData("1.5d")]
     [InlineData("1x")]
     [InlineData("12r")]
