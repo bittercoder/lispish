@@ -1,0 +1,218 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class AnalysisDiagnosticsTests
+{
+    private const string Uri = "file:///a.lsp";
+
+    private static List<JsonNode> Of(string text, string code)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        return Select(client.Notification("textDocument/publishDiagnostics"), code);
+    }
+
+    private static List<JsonNode> Select(JsonNode published, string code) =>
+        [.. published["diagnostics"]!.AsArray().Select(d => d!).Where(d => (string?)d["code"] == code)];
+
+    // ---- undefined symbols
+
+    [Fact]
+    public void AnUndefinedNameIsAWarningOnTheName()
+    {
+        var found = Assert.Single(Of("(define x 1)\n(foo-bar 1)", "undefined-symbol"));
+        Assert.Equal(2, (int?)found["severity"]);
+        Assert.Contains("foo-bar", (string?)found["message"]);
+        Assert.Equal(1, (int?)found["range"]!["start"]!["line"]);
+        Assert.Equal(1, (int?)found["range"]!["start"]!["character"]);
+        Assert.Equal(8, (int?)found["range"]!["end"]!["character"]);
+    }
+
+    [Theory]
+    [InlineData("(map inc (list 1 2))")]
+    [InlineData("(if true 1 2)")]
+    [InlineData("(define (f x) (g x))\n(define (g x) x)")]
+    [InlineData("(define x '(a b c))\n(define y (quote (d e)))")]
+    [InlineData("(Math:Abs -1)")]
+    [InlineData("(Console:WriteLine \"x\")")]
+    [InlineData("(System.Math:Abs -1)")]
+    [InlineData("(let (x 1 y 2) (+ x y))")]
+    [InlineData("(defmacro swap (a b) `(list ,b ,a))\n(swap 1 2)")]
+    [InlineData("(defmacro my-let1 (n v & body) `(let (,n ,v) ,@body))\n(my-let1 q 1 (+ q 1))")]
+    [InlineData("(defrecord point (x y))\n(define p (make-point 1 2))\n(point-x p)\n(point? p)")]
+    [InlineData("(define (f) (define (g) 1) (g))")]
+    [InlineData("(try (raise-error \"x\") (catch Exception e (str e)))")]
+    [InlineData("(doseq (i (list 1 2)) (println i))")]
+    [InlineData("(define-async (f) (await (Task:Delay 1)))")]
+    [InlineData("(defclass counter (field count 0) (method (bump) (set! count (+ count 1))))")]
+    [InlineData("(cond (= 1 2) 3 :else 4)")]
+    public void KnownNamesAreNotFlagged(string text)
+    {
+        var found = Of(text, "undefined-symbol");
+        Assert.True(found.Count == 0, string.Join(", ", found.Select(f => (string?)f["message"])));
+    }
+
+    [Fact]
+    public void NamesImportedByReferAndAliasAreKnown()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice thrice))\n(define (twice x) (* 2 x))\n(define (thrice x) (* 3 x))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open("file:///main.lsp", "(require lib :refer (twice) :as l)\n(twice 1)\n(l/thrice 2)\n(l/missing 3)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+        Assert.Empty(found.Where(d => ((string?)d["message"])!.Contains("twice") || ((string?)d["message"])!.Contains("thrice")));
+    }
+
+    [Fact]
+    public void AnUnresolvableRequireTurnsTheCheckOff()
+    {
+        Assert.Empty(Of("(require nowhere)\n(something-from-nowhere 1)", "undefined-symbol"));
+    }
+
+    [Fact]
+    public void TheRepositorysOwnSourcesHaveNoFalsePositives()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Lispish.slnx"))) root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        var files = new[] { "src/Lispish/core.lsp", "src/Lispish.Web/web.lsp", "examples/todo-api/todo.lsp" };
+        foreach (var file in files)
+        {
+            using var client = new TestClient();
+            client.Initialize();
+            client.Open("file:///" + file, File.ReadAllText(Path.Combine(root!, file)));
+            var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+            Assert.True(found.Count == 0, file + ": " + string.Join(", ", found.Select(f => (string?)f["message"])));
+        }
+    }
+
+    // ---- arity
+
+    [Fact]
+    public void TooFewArgumentsToAKnownFunctionIsAWarning()
+    {
+        var found = Assert.Single(Of("(define (add a b) (+ a b))\n(add 1)", "wrong-arity"));
+        Assert.Equal(2, (int?)found["severity"]);
+        Assert.Contains("add", (string?)found["message"]);
+        Assert.Contains("2", (string?)found["message"]);
+        Assert.Equal(1, (int?)found["range"]!["start"]!["line"]);
+    }
+
+    [Fact]
+    public void TooManyArgumentsIsAWarning() =>
+        Assert.Single(Of("(define (add a b) (+ a b))\n(add 1 2 3)", "wrong-arity"));
+
+    [Theory]
+    [InlineData("(define (add a b) (+ a b))\n(add 1 2)")]
+    [InlineData("(define (f a & rest) a)\n(f 1)\n(f 1 2 3)")]
+    [InlineData("(define (thunk) 1)\n(thunk)")]
+    [InlineData("(define (add a b) (+ a b))\n(apply add (list 1 2))")]
+    [InlineData("(define (add a b) (+ a b))\n(define g (lambda (add) (add 1)))")]
+    [InlineData("(define (add a b) (+ a b))\n'(add 1)")]
+    [InlineData("(define (f a) a)\n(define (f a b) b)\n(f 1 2)")] // defined twice: unknown which
+    [InlineData("(define (add a b) (+ a b))\n(cond (add 1) 2 :else 3)")]
+    [InlineData("(define (add a b) (+ a b))\n(define (g xs) (add ,@xs))")]
+    public void CorrectOrUnknowableCallsAreNotFlagged(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    [Fact]
+    public void ALocalFunctionsArityIsChecked()
+    {
+        Assert.Single(Of("(define (outer) (define (inner a b) a) (inner 1))", "wrong-arity"));
+        Assert.Empty(Of("(define (outer) (define (inner a b) a) (inner 1 2))", "wrong-arity"));
+    }
+
+    [Fact]
+    public void AnImportedFunctionsArityIsChecked()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open("file:///main.lsp", "(require lib :refer (twice) :as l)\n(twice 1 2)\n(l/twice)\n(twice 1)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "wrong-arity");
+        Assert.True(found.Count > 0, client.ToString());
+        Assert.Equal([1, 2], found.Select(d => (int)d["range"]!["start"]!["line"]!).Order());
+    }
+
+    // ---- unused
+
+    [Fact]
+    public void AnUnusedLocalIsAnUnnecessaryHint()
+    {
+        var found = Assert.Single(Of("(define (f) (let (x 1) 2))", "unused"));
+        Assert.Equal(4, (int?)found["severity"]);
+        Assert.Equal(1, (int?)found["tags"]![0]);
+        Assert.Contains("x", (string?)found["message"]);
+        Assert.Equal(18, (int?)found["range"]!["start"]!["character"]);
+    }
+
+    [Theory]
+    [InlineData("(define (f) (let (_x 1) 2))")]
+    [InlineData("(define (f) (let (x 1) x))")]
+    [InlineData("(define (f unused-param) 1)")] // parameters are the caller's business
+    [InlineData("(define (f) (let (x 1) (lambda () x)))")]
+    public void UsedOrExemptLocalsAreNotFlagged(string text) => Assert.Empty(Of(text, "unused"));
+
+    [Fact]
+    public void AnUnusedPrivateTopLevelDefinitionIsAHintOnlyInAModuleThatDoesNotExportIt()
+    {
+        var text = "(module m (export pub))\n(define (pub) (used))\n(define (used) 1)\n(define (helper) 2)\n(define (_ignored) 3)";
+        var found = Assert.Single(Of(text, "unused"));
+        Assert.Contains("helper", (string?)found["message"]);
+        Assert.Equal(1, (int?)found["tags"]![0]);
+        // With no module every definition is public.
+        Assert.Empty(Of("(define (helper) 2)", "unused"));
+    }
+
+    // ---- other files
+
+    [Fact]
+    public void ChangingAFileRepublishesTheDiagnosticsOfOpenFilesThatImportIt()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("main.lsp"), "(require lib :refer (twice))\n(twice 1)");
+        Assert.Empty(Select(client.Notification("textDocument/publishDiagnostics"), "wrong-arity"));
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x y) (* x y))");
+        // lib's own diagnostics, then main's again, now with the call wrong.
+        var seen = new List<(string?, int)>();
+        for (var i = 0; i < 2; i++)
+        {
+            var published = client.Notification("textDocument/publishDiagnostics");
+            seen.Add(((string?)published["uri"], Select(published, "wrong-arity").Count));
+        }
+
+        Assert.Contains(seen, s => s.Item1 == ws.UriOf("main.lsp") && s.Item2 == 1);
+    }
+
+    [Fact]
+    public void ChangingOnlyABodyDoesNotRepublishImporters()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export twice))\n(define (twice x) (* 2 x))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("main.lsp"), "(require lib :refer (twice))\n(twice 1)");
+        client.Notification("textDocument/publishDiagnostics");
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x) (* 2 x))");
+        var first = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics") };
+        Assert.Contains(first, n => (string?)n["uri"] == ws.UriOf("main.lsp"));
+        // Only the body changes: the next thing published is lib's own, and a later signature change republishes main.
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x) (* x 2))");
+        client.Open(ws.UriOf("lib.lsp"), "(module lib (export twice))\n(define (twice x y) (* x y))");
+        var after = new[] { client.Notification("textDocument/publishDiagnostics"), client.Notification("textDocument/publishDiagnostics"),
+            client.Notification("textDocument/publishDiagnostics") };
+        Assert.Equal([ws.UriOf("lib.lsp"), ws.UriOf("lib.lsp"), ws.UriOf("main.lsp")], after.Select(n => (string?)n["uri"]));
+    }
+
+    [Fact]
+    public void ParseErrorsAreNotJoinedByTheOthers()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(foo-bar 1");
+        var all = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
+        Assert.Single(all);
+    }
+}

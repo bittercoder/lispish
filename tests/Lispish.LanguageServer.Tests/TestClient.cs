@@ -91,5 +91,23 @@ internal sealed class TestClient : IDisposable
         ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = "lispish", ["version"] = 1, ["text"] = text }
     });
 
+    /// <summary>Initializes with a root folder and workspace folders, and optionally dynamic file watching, then says initialized.</summary>
+    public void Initialize(string? rootUri, string[]? folders = null, bool watching = false)
+    {
+        var workspace = new JsonObject();
+        if (watching)
+            workspace["didChangeWatchedFiles"] = new JsonObject { ["dynamicRegistration"] = true };
+        var p = new JsonObject
+        {
+            ["processId"] = null,
+            ["rootUri"] = rootUri,
+            ["capabilities"] = new JsonObject { ["workspace"] = workspace }
+        };
+        if (folders is not null)
+            p["workspaceFolders"] = new JsonArray([.. folders.Select(f => (JsonNode)new JsonObject { ["uri"] = f, ["name"] = f })]);
+        Request("initialize", p);
+        Notify("initialized", new JsonObject());
+    }
+
     public void Initialize() => Request("initialize", new JsonObject { ["processId"] = null, ["capabilities"] = new JsonObject() });
 }

@@ -1,0 +1,149 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer;
+
+/// <summary>
+/// Semantic tokens. Strings, numbers, comments and keywords come from reading the text, which works while it is being
+/// typed; names come from the resolver, so a local, a parameter, a definition and a use are told apart, and from what a
+/// name stands for (a special form, a macro, a function, a type or a value).
+/// </summary>
+internal sealed partial class Server
+{
+    private static readonly string[] TokenTypes =
+        ["function", "macro", "variable", "parameter", "type", "keyword", "string", "number", "comment", "property"];
+
+    private static readonly string[] TokenModifiers = ["declaration", "defaultLibrary"];
+
+    private static JsonObject SemanticTokensCapability() => new()
+    {
+        ["legend"] = new JsonObject
+        {
+            ["tokenTypes"] = new JsonArray([.. TokenTypes.Select(t => (JsonNode)t)]),
+            ["tokenModifiers"] = new JsonArray([.. TokenModifiers.Select(t => (JsonNode)t)])
+        },
+        ["full"] = true,
+        ["range"] = true
+    };
+
+    private readonly record struct Token(int Start, int End, string Type, int Modifiers);
+
+    private const int Declaration = 1, DefaultLibrary = 2;
+
+    private JsonNode? SemanticTokens(JsonNode? parameters, bool range)
+    {
+        var text = TextOf(parameters);
+        var index = new TextIndex(text);
+        var tokens = TokensOf((string)parameters!["textDocument"]!["uri"]!, text);
+        if (range)
+        {
+            var r = parameters["range"]!;
+            var (from, to) = (index.Offset((int)r["start"]!["line"]!, (int)r["start"]!["character"]!),
+                index.Offset((int)r["end"]!["line"]!, (int)r["end"]!["character"]!));
+            tokens = [.. tokens.Where(t => t.End > from && t.Start < to)];
+        }
+
+        var data = new JsonArray();
+        var (previousLine, previousCharacter) = (0, 0);
+        foreach (var token in tokens)
+        {
+            // A token that runs over lines is one for each line.
+            for (var start = token.Start; start < token.End;)
+            {
+                var (line, character) = index.PositionOf(start);
+                var newline = text.IndexOf('\n', start);
+                var lineEnd = newline < 0 ? text.Length : newline;
+                var end = Math.Min(token.End, lineEnd);
+                if (end > start && text[end - 1] == '\r') end--;
+                if (end > start)
+                {
+                    data.Add(line - previousLine);
+                    data.Add(line == previousLine ? character - previousCharacter : character);
+                    data.Add(end - start);
+                    data.Add(Array.IndexOf(TokenTypes, token.Type));
+                    data.Add(token.Modifiers);
+                    (previousLine, previousCharacter) = (line, character);
+                }
+
+                start = lineEnd + 1;
+            }
+        }
+
+        return new JsonObject { ["data"] = data };
+    }
+
+    private List<Token> TokensOf(string uri, string text)
+    {
+        var tokens = new List<Token>();
+        var styles = Highlighter.Classify(text);
+        var resolver = SymbolResolver.TryCreate(text);
+        var covered = new HashSet<int>();
+        if (resolver is not null)
+        {
+            var definitions = Definitions.Find(text);
+            var file = _workspace.Find(uri);
+            foreach (var use in resolver.Uses)
+            {
+                var isCall = IsHead(text, use.Range.Start);
+                string type;
+                var modifiers = use.IsDeclaration ? Declaration : 0;
+                if (use.IsLocal) type = use.IsParameter ? "parameter" : isCall && !use.IsDeclaration ? "function" : "variable";
+                else (type, modifiers) = KindOfGlobal(text, definitions, file, use.Name, isCall, modifiers);
+                tokens.Add(new Token(use.Range.Start, use.Range.End, type, modifiers));
+                covered.Add(use.Range.Start);
+            }
+        }
+
+        for (var i = 0; i < text.Length;)
+        {
+            var style = styles[i];
+            var end = i + 1;
+            while (end < text.Length && styles[end] == style && !(style is Style.Constant or Style.Number or Style.Keyword && char.IsWhiteSpace(text[end]))) end++;
+            var type = style switch
+            {
+                Style.Comment => "comment",
+                Style.Text => "string",
+                Style.Number => "number",
+                Style.Keyword => "property",
+                Style.Constant => "keyword",
+                Style.Head when resolver is null => "function", // no resolver while text does not parse, so guess
+                _ => null
+            };
+            if (type is not null && !covered.Contains(i)) tokens.Add(new Token(i, end, type, 0));
+            i = end;
+        }
+
+        tokens.Sort((a, b) => a.Start.CompareTo(b.Start));
+        return tokens;
+    }
+
+    // Whether a name is at the front of a list, so is being called.
+    private static bool IsHead(string text, int start)
+    {
+        var i = start - 1;
+        while (i >= 0 && char.IsWhiteSpace(text[i])) i--;
+        return i >= 0 && text[i] == '(';
+    }
+
+    private (string Type, int Modifiers) KindOfGlobal(string text, IReadOnlyList<Definition> definitions, FileInfo? file, string name, bool isCall, int modifiers)
+    {
+        if (definitions.FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } own) return (TypeOf(own), modifiers);
+        if (file is not null && _crossFile.OriginOf(file, name) is { } origin
+            && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+            return (TypeOf(imported), modifiers);
+        if (Evaluator.Describe(name) is var (kind, _))
+            return kind switch
+            {
+                "special-form" => ("keyword", modifiers),
+                "macro" => ("macro", modifiers | DefaultLibrary),
+                "function" or "generic" => ("function", modifiers | DefaultLibrary),
+                "protocol" or "record-type" or "type-alias" or "built-in-type" => ("type", modifiers | DefaultLibrary),
+                _ => ("variable", modifiers | DefaultLibrary)
+            };
+        if (BuiltinType.Names.Contains(name)) return ("type", modifiers | DefaultLibrary);
+        return (isCall ? "function" : "variable", modifiers);
+    }
+
+    private static string TypeOf(Definition definition) => definition.Form == "defmacro"
+        ? "macro"
+        : definition.SymbolKind switch { 5 or 11 or 23 => "type", 13 => "variable", _ => "function" };
+}

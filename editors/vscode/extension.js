@@ -22,6 +22,17 @@ async function activate(context) {
       await start();
     })
   );
+  // The reference-count code lenses ask for their references to be shown in the peek view.
+  context.subscriptions.push(
+    vscode.commands.registerCommand("lispish.showReferences", (uri, position, locations) =>
+      vscode.commands.executeCommand(
+        "editor.action.showReferences",
+        vscode.Uri.parse(uri),
+        client.protocol2CodeConverter.asPosition(position),
+        locations.map((l) => client.protocol2CodeConverter.asLocation(l))
+      )
+    )
+  );
   await start();
 }
 

@@ -9,12 +9,29 @@ internal sealed partial class Server
 
     private static JsonObject Capabilities() => new()
     {
-        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 1 }, // 1: the whole text each time
+        ["textDocumentSync"] = new JsonObject { ["openClose"] = true, ["change"] = 2 }, // 2: incremental
+        ["workspace"] = new JsonObject
+        {
+            ["workspaceFolders"] = new JsonObject { ["supported"] = true, ["changeNotifications"] = true }
+        },
         ["documentFormattingProvider"] = true,
+        ["documentRangeFormattingProvider"] = true,
+        ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
+        ["semanticTokensProvider"] = SemanticTokensCapability(),
         ["documentSymbolProvider"] = true,
         ["definitionProvider"] = true,
+        ["referencesProvider"] = true,
+        ["documentHighlightProvider"] = true,
+        ["renameProvider"] = new JsonObject { ["prepareProvider"] = true },
         ["hoverProvider"] = true,
-        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":") }
+        ["workspaceSymbolProvider"] = true,
+        ["signatureHelpProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray(" ", "(") },
+        ["inlayHintProvider"] = true,
+        ["codeLensProvider"] = new JsonObject { ["resolveProvider"] = true },
+        ["callHierarchyProvider"] = true,
+        ["foldingRangeProvider"] = true,
+        ["selectionRangeProvider"] = true,
+        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":"), ["resolveProvider"] = true }
     };
 
     // The text of the document that a request is about.
@@ -32,28 +49,74 @@ internal sealed partial class Server
         };
         _notifications["textDocument/didChange"] = parameters =>
         {
-            // The whole text is sent each time, so the last change is the document.
-            var changes = parameters!["contentChanges"]!.AsArray();
-            if (changes.Count > 0)
-                Update((string)parameters["textDocument"]!["uri"]!, (string)changes[^1]!["text"]!);
+            var uri = (string)parameters!["textDocument"]!["uri"]!;
+            if (!_documents.TryGetValue(uri, out var text)) return;
+            var changes = parameters["contentChanges"]!.AsArray();
+            if (changes.Count == 0) return;
+            // Each change is made to the text that the one before it left.
+            foreach (var change in changes) text = ApplyChange(text, change!);
+            Update(uri, text);
         };
         _notifications["textDocument/didClose"] = parameters =>
         {
             var uri = (string)parameters!["textDocument"]!["uri"]!;
             _documents.Remove(uri);
             _definedNames.Remove(uri);
+            _dependencyShape.Remove(uri);
+            _workspace.Close(uri);
+            _clientUris.Remove(Workspace.Canonical(uri));
             PublishDiagnostics(uri, new JsonArray());
+            RepublishDependents(uri);
         };
     }
 
     // The names a document defined when it last parsed, as text being typed often does not.
     private readonly Dictionary<string, string[]> _definedNames = [];
 
+    // What importers depend on in each document, as of when they were last told.
+    private readonly Dictionary<string, string> _dependencyShape = [];
+
+    private static string ApplyChange(string text, JsonNode change)
+    {
+        var replacement = (string)change["text"]!;
+        if (change["range"] is not { } range) return replacement; // no range: the whole text
+        // Characters are UTF-16 code units, which is what a .NET string is made of.
+        var index = new TextIndex(text);
+        var start = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
+        var end = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
+        if (end < start) (start, end) = (end, start);
+        return string.Concat(text.AsSpan(0, start), replacement, text.AsSpan(end));
+    }
+
     private void Update(string uri, string text)
     {
         _documents[uri] = text;
+        _workspace.SetOpen(uri, text);
+        _clientUris[Workspace.Canonical(uri)] = uri;
         if (Definitions.TryFind(text) is { } found) _definedNames[uri] = [.. found.Select(d => d.Name).Distinct()];
-        PublishDiagnostics(uri, Diagnostics.Of(text));
+        PublishDiagnostics(uri, Diagnose(uri, text));
+        RepublishDependents(uri);
+    }
+
+    // What an open file exports may have changed, and with it the diagnostics of the open files that import it.
+    private void RepublishDependents(string uri)
+    {
+        if (_workspace.Find(uri) is not { } file) return;
+        // Importers only depend on what the file exports and on how each definition is declared, not on its body.
+        var seen = string.Join('\n', [file.ModuleName ?? "", .. file.Exports.Order(), .. file.Definitions.Select(d => $"{d.Name}|{d.Form}|{DeclaredAs(file.Text, d)}")]);
+        if (_dependencyShape.TryGetValue(uri, out var before) && before == seen) return;
+        _dependencyShape[uri] = seen;
+        foreach (var dependent in _workspace.Importers(file).Select(i => i.File).Where(f => f.IsOpen).DistinctBy(f => f.Uri))
+            if (DisplayUri(dependent.Uri) is var shown && _documents.TryGetValue(shown, out var text))
+                PublishDiagnostics(shown, Diagnose(shown, text));
+    }
+
+    // How a definition is declared: its head, such as the name and parameters. A macro is its whole text, as its body is what callers see.
+    private static string DeclaredAs(string text, Definition d)
+    {
+        if (d.Form.Contains("macro")) return text[d.Start..d.End];
+        var form = Syntax.Of(text[d.Start..d.End]).Top.FirstOrDefault();
+        return form is { Children.Count: > 1 } ? text.Substring(d.Start + form.Children[1].Start, form.Children[1].End - form.Children[1].Start) : d.Signature(text);
     }
 
     private void PublishDiagnostics(string uri, JsonArray diagnostics) => Notify("textDocument/publishDiagnostics",

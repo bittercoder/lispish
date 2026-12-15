@@ -1,0 +1,249 @@
+namespace Lispish.LanguageServer;
+
+/// <summary>One name a require brings in with :refer, as it is written in the module and as the requirer calls it.</summary>
+internal sealed record Referred(string Name, string Local);
+
+/// <summary>A top-level require: what it asks for and the names it brings in.</summary>
+internal sealed record RequireInfo(string Target, bool ByName, string? Alias, IReadOnlyList<Referred> Refer);
+
+/// <summary>What the workspace knows of one file: its text, whether a client has it open, and what it defines and requires.</summary>
+internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? ModuleName,
+    IReadOnlyList<Definition> Definitions, IReadOnlyList<RequireInfo> Requires)
+{
+    /// <summary>The names that other files can use: a module's export list, or every definition of a file with none.</summary>
+    public IEnumerable<string> Exports
+    {
+        get
+        {
+            if (ModuleName is null) return Definitions.Where(d => d.SymbolKind != 6).Select(d => d.Name).Distinct();
+            return ExportList;
+        }
+    }
+
+    public IReadOnlyList<string> ExportList { get; init; } = [];
+}
+
+/// <summary>
+/// The *.lsp files of the workspace folders and the documents that are open, with an index of what each defines and
+/// requires. Text that a client has open is used in place of what is on disk.
+/// </summary>
+internal sealed class Workspace
+{
+    private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git"];
+
+    private readonly Dictionary<string, FileInfo> _files = [];
+    private readonly List<string> _roots = [];
+
+    public IEnumerable<FileInfo> Files => _files.Values;
+
+    public IReadOnlyList<string> Roots => _roots;
+
+    /// <summary>The form of a URI that files are known by, so that two writings of one place are the same.</summary>
+    public static string Canonical(string uri)
+    {
+        try
+        {
+            return new Uri(uri).AbsoluteUri;
+        }
+        catch (UriFormatException)
+        {
+            return uri;
+        }
+    }
+
+    public FileInfo? Find(string uri) => _files.GetValueOrDefault(Canonical(uri));
+
+    // ---- keeping the index
+
+    public void AddFolder(string uri)
+    {
+        var root = Canonical(uri).TrimEnd('/');
+        if (_roots.Contains(root)) return;
+        _roots.Add(root);
+        if (!Uri.TryCreate(root, UriKind.Absolute, out var parsed) || !parsed.IsFile || !Directory.Exists(parsed.LocalPath)) return;
+        foreach (var path in Scan(parsed.LocalPath)) LoadFromDisk(new Uri(path).AbsoluteUri);
+    }
+
+    public void RemoveFolder(string uri)
+    {
+        var root = Canonical(uri).TrimEnd('/');
+        if (!_roots.Remove(root)) return;
+        foreach (var file in _files.Values.Where(f => !f.IsOpen && f.Uri.StartsWith(root + "/", StringComparison.Ordinal)).ToList())
+            if (!_roots.Any(r => file.Uri.StartsWith(r + "/", StringComparison.Ordinal)))
+                _files.Remove(file.Uri);
+    }
+
+    private static IEnumerable<string> Scan(string folder)
+    {
+        IEnumerable<string> files, folders;
+        try
+        {
+            files = Directory.GetFiles(folder, "*.lsp");
+            folders = Directory.GetDirectories(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            yield break;
+        }
+
+        foreach (var file in files) yield return file;
+        foreach (var sub in folders.Where(f => !Skipped.Contains(System.IO.Path.GetFileName(f), StringComparer.Ordinal)))
+            foreach (var file in Scan(sub))
+                yield return file;
+    }
+
+    public void SetOpen(string uri, string text) => Set(Canonical(uri), text, open: true);
+
+    /// <summary>A client closed a document: what is on disk is the file again, or nothing if it is not there.</summary>
+    public void Close(string uri)
+    {
+        var key = Canonical(uri);
+        if (!LoadFromDisk(key) || !InWorkspace(key)) _files.Remove(key);
+    }
+
+    /// <summary>A file changed on disk; open documents are not affected.</summary>
+    public void DiskChanged(string uri)
+    {
+        var key = Canonical(uri);
+        if (_files.TryGetValue(key, out var existing) && existing.IsOpen) return;
+        if (!LoadFromDisk(key)) _files.Remove(key);
+    }
+
+    private bool InWorkspace(string key) => _roots.Any(r => key.StartsWith(r + "/", StringComparison.Ordinal));
+
+    private bool LoadFromDisk(string key)
+    {
+        if (!key.EndsWith(".lsp", StringComparison.OrdinalIgnoreCase) || !Uri.TryCreate(key, UriKind.Absolute, out var parsed)
+            || !parsed.IsFile)
+            return false;
+        try
+        {
+            if (!File.Exists(parsed.LocalPath)) return false;
+            Set(key, File.ReadAllText(parsed.LocalPath), open: false);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private void Set(string key, string text, bool open)
+    {
+        var info = Index(key, text, open);
+        // Text being typed often does not parse; what the file last defined is kept for an open document, and nothing for one on disk.
+        if (info is null)
+        {
+            if (!open || !_files.TryGetValue(key, out var previous)) info = new FileInfo(key, text, open, null, [], []);
+            else info = previous with { Text = text, IsOpen = true };
+        }
+
+        _files[key] = info;
+    }
+
+    private static FileInfo? Index(string uri, string text, bool open)
+    {
+        IReadOnlyList<SExprBase> forms;
+        try
+        {
+            forms = Parser.ParseAll(text);
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+
+        string? module = null;
+        var exports = new List<string>();
+        var requires = new List<RequireInfo>();
+        for (var i = 0; i < forms.Count; i++)
+        {
+            if (forms[i] is not List { Count: >= 2, First: Symbol { Package: null } head } list) continue;
+            if (head.Name == "module" && i == 0 && list[1] is Symbol { Package: null } name)
+            {
+                module = name.Name;
+                if (list.Count == 3 && list[2] is List { IsEmpty: false } export)
+                    exports.AddRange(export.Rest.OfType<Symbol>().Where(s => s.Package is null).Select(s => s.Name));
+            }
+            else if (head.Name == "require" && ReadRequire(list) is { } require) requires.Add(require);
+        }
+
+        return new FileInfo(uri, text, open, module, Definitions.Find(text), requires) { ExportList = exports };
+    }
+
+    private static RequireInfo? ReadRequire(List form)
+    {
+        var (target, byName) = form[1] switch
+        {
+            Symbol { Package: null } named => (named.Name.Replace('.', '/') + ".lsp", true),
+            StringValue text => (text.Value, false),
+            _ => (null, false)
+        };
+        if (target is null) return null;
+
+        string? alias = null;
+        var refer = new List<Referred>();
+        var rename = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var i = 2; i + 1 < form.Count; i += 2)
+        {
+            switch (form[i], form[i + 1])
+            {
+                case (KeywordValue { Name: "as" }, Symbol { Package: null } a):
+                    alias = a.Name;
+                    break;
+                case (KeywordValue { Name: "refer" }, List names):
+                    refer.AddRange(names.OfType<Symbol>().Select(n => new Referred(n.Name, n.Name)));
+                    break;
+                case (KeywordValue { Name: "rename" }, List pairs):
+                    foreach (var pair in pairs.OfType<List>().Where(p => p is { Count: 2 } && p[0] is Symbol && p[1] is Symbol))
+                        rename[((Symbol)pair[0]).Name] = ((Symbol)pair[1]).Name;
+                    break;
+            }
+        }
+
+        return new RequireInfo(target, byName, alias,
+            [.. refer.Select(r => rename.TryGetValue(r.Name, out var other) ? r with { Local = other } : r)]);
+    }
+
+    // ---- finding files
+
+    /// <summary>The file that a require in a file asks for: the path beside it, or for a name, in each folder above it, or the module of that name.</summary>
+    public FileInfo? Resolve(FileInfo from, RequireInfo require)
+    {
+        var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
+        while (folder.Length > 0)
+        {
+            if (Uri.TryCreate(new Uri(folder), Uri.EscapeUriString(require.Target), out var candidate)
+                && _files.TryGetValue(candidate.AbsoluteUri, out var found))
+                return found;
+            if (!require.ByName) break;
+            var parent = folder.TrimEnd('/');
+            var cut = parent.LastIndexOf('/');
+            if (cut < 0 || folder.EndsWith("://", StringComparison.Ordinal) || cut <= parent.IndexOf("://", StringComparison.Ordinal) + 2) break;
+            folder = parent[..(cut + 1)];
+        }
+
+        if (!require.ByName) return null;
+        var module = require.Target[..^4].Replace('/', '.');
+        return _files.Values.FirstOrDefault(f => f.ModuleName == module);
+    }
+
+    /// <summary>Every file that requires a file, with the require.</summary>
+    public IEnumerable<(FileInfo File, RequireInfo Require)> Importers(FileInfo target) =>
+        _files.Values.SelectMany(f => f.Requires.Select(r => (File: f, Require: r)))
+            .Where(x => x.File != target && Resolve(x.File, x.Require)?.Uri == target.Uri);
+
+    /// <summary>The definitions of the workspace whose names contain the query's letters in order, ignoring case.</summary>
+    public IEnumerable<(FileInfo File, Definition Definition)> Symbols(string query) =>
+        _files.Values.OrderBy(f => f.Uri, StringComparer.Ordinal)
+            .SelectMany(f => f.Definitions.Select(d => (File: f, Definition: d)))
+            .Where(x => IsSubsequence(query, x.Definition.Name));
+
+    private static bool IsSubsequence(string query, string name)
+    {
+        var at = 0;
+        foreach (var c in name)
+            if (at < query.Length && char.ToLowerInvariant(c) == char.ToLowerInvariant(query[at])) at++;
+        return at == query.Length;
+    }
+}

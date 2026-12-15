@@ -5,13 +5,23 @@ namespace Lispish.LanguageServer.Tests;
 public class ServerTests
 {
     [Fact]
+    public void InitializeAdvertisesWorkspaceFolderSupport()
+    {
+        using var client = new TestClient();
+        var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
+        var folders = response["result"]!["capabilities"]!["workspace"]!["workspaceFolders"]!;
+        Assert.True((bool)folders["supported"]!);
+        Assert.True((bool)folders["changeNotifications"]!);
+    }
+
+    [Fact]
     public void InitializeAnswersWithTheCapabilities()
     {
         using var client = new TestClient();
         var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
         var result = response["result"]!;
         Assert.Equal("lispish", (string?)result["serverInfo"]?["name"]);
-        Assert.Equal(1, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // whole documents
+        Assert.Equal(2, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // incremental
         Assert.Equal(true, (bool?)result["capabilities"]?["textDocumentSync"]?["openClose"]);
     }
 

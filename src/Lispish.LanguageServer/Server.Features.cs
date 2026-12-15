@@ -9,8 +9,37 @@ internal sealed partial class Server
     {
         _requests["textDocument/documentSymbol"] = parameters => Definitions.Symbols(TextOf(parameters));
         _requests["textDocument/definition"] = Definition;
+        _requests["textDocument/references"] = References;
+        _requests["textDocument/documentHighlight"] = DocumentHighlight;
+        _requests["textDocument/prepareRename"] = PrepareRename;
+        _requests["textDocument/rename"] = Rename;
         _requests["textDocument/hover"] = Hover;
         _requests["textDocument/completion"] = Completion;
+        _requests["completionItem/resolve"] = ResolveCompletionItem;
+        _requests["textDocument/signatureHelp"] = SignatureHelp;
+        _requests["textDocument/inlayHint"] = InlayHints;
+        _requests["textDocument/rangeFormatting"] = parameters =>
+        {
+            var text = TextOf(parameters);
+            var index = new TextIndex(text);
+            var range = parameters!["range"]!;
+            return Formatting.RangeEdits(text,
+                index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
+                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
+        };
+        _requests["textDocument/codeAction"] = parameters =>
+        {
+            var text = TextOf(parameters);
+            var index = new TextIndex(text);
+            var range = parameters!["range"]!;
+            return CodeActions.For((string)parameters["textDocument"]!["uri"]!, text,
+                index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
+                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
+        };
+        _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
+        _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
+        _requests["textDocument/foldingRange"] = FoldingRanges;
+        _requests["textDocument/selectionRange"] = SelectionRanges;
         _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
     }
 
@@ -22,13 +51,63 @@ internal sealed partial class Server
         var offset = index.Offset((int)position["line"]!, (int)position["character"]!);
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is not { } definition)
-            return null;
-        return new JsonObject
+        // A local name goes to its binding, which a global of the same name does not hide from the walk.
+        var (from, to) = SymbolResolver.TryCreate(text)?.Resolve(offset) is { Declaration: { } declaration }
+            ? (declaration.Range.Start, declaration.Range.End)
+            : Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
+                ? (definition.NameStart, definition.NameEnd)
+                : (-1, -1);
+        var uri = (string)parameters["textDocument"]!["uri"]!;
+        if (from < 0)
+            return OriginAt(uri, offset) is { } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
+                ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
+                : null;
+        return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
+    }
+
+    // What the name under the cursor means, with the text index to turn its places into ranges.
+    private (Resolution Resolution, TextIndex Index)? ResolveAt(JsonNode? parameters)
+    {
+        var text = TextOf(parameters);
+        var index = new TextIndex(text);
+        return SymbolResolver.TryCreate(text)?.Resolve(CursorOffset(index, parameters)) is { } resolution
+            ? (resolution, index)
+            : null;
+    }
+
+    private JsonNode? References(JsonNode? parameters)
+    {
+        var result = new JsonArray();
+        if (ResolveAt(parameters) is not var (resolution, index)) return result;
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
+        var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
+        if (!resolution.IsLocal && OriginAt(uri, CursorOffset(index, parameters)) is { } origin)
         {
-            ["uri"] = (string)parameters["textDocument"]!["uri"]!,
-            ["range"] = index.Range(definition.NameStart, definition.NameEnd)
-        };
+            foreach (var site in _crossFile.Sites(origin).Where(s => includeDeclaration || !s.IsDeclaration))
+                result.Add(new JsonObject
+                {
+                    ["uri"] = DisplayUri(site.File.Uri),
+                    ["range"] = new TextIndex(site.File.Text).Range(site.Range.Start, site.Range.End)
+                });
+            return result;
+        }
+
+        foreach (var occurrence in resolution.Occurrences.Where(o => includeDeclaration || !o.IsDeclaration))
+            result.Add(new JsonObject { ["uri"] = uri, ["range"] = index.Range(occurrence.Range.Start, occurrence.Range.End) });
+        return result;
+    }
+
+    private JsonNode? DocumentHighlight(JsonNode? parameters)
+    {
+        var result = new JsonArray();
+        if (ResolveAt(parameters) is not var (resolution, index)) return result;
+        foreach (var occurrence in resolution.Occurrences)
+            result.Add(new JsonObject
+            {
+                ["range"] = index.Range(occurrence.Range.Start, occurrence.Range.End),
+                ["kind"] = occurrence.IsDeclaration ? 3 : 2 // write, read
+            });
+        return result;
     }
 
     // The language's own names are known to an evaluator, which is made when first needed as it takes a moment.
@@ -42,11 +121,8 @@ internal sealed partial class Server
         if (index.TokenAt(CursorOffset(index, parameters)) is not var (start, end)) return null;
         var name = text[start..end];
 
-        string? markdown = null;
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
-            markdown = $"```lispish\n{definition.Signature(text)}\n```\n{definition.Form}";
-        else if (Evaluator.Describe(name) is var (kind, signature))
-            markdown = $"```lispish\n{signature ?? name}\n```\n{kind}";
+        var origin = OriginAt((string)parameters!["textDocument"]!["uri"]!, start);
+        var markdown = Describe(text, origin, name)?.Markdown;
         if (markdown is null) return null;
 
         return new JsonObject
@@ -54,6 +130,43 @@ internal sealed partial class Server
             ["contents"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown },
             ["range"] = index.Range(start, end)
         };
+    }
+
+    // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
+    private (string Detail, string Markdown)? Describe(string text, Origin? origin, string name)
+    {
+        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
+        {
+            var signature = definition.Signature(text);
+            return (signature, $"```lispish\n{signature}\n```\n{definition.Form}");
+        }
+
+        if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
+        {
+            var signature = imported.Signature(origin.File.Text);
+            return (signature, $"```lispish\n{signature}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
+        }
+
+        if (Evaluator.Describe(name) is var (kind, builtIn))
+            return (builtIn ?? name, $"```lispish\n{builtIn ?? name}\n```\n{kind}");
+        return null;
+    }
+
+    private JsonNode? ResolveCompletionItem(JsonNode? item)
+    {
+        var resolved = item!.DeepClone();
+        var data = item["data"];
+        if (data?["uri"] is not { } uri || data["name"] is not { } name || !_documents.TryGetValue((string)uri!, out var text))
+            return resolved;
+        var label = (string)name!;
+        var origin = _workspace.Find((string)uri!) is { } file ? _crossFile.OriginOf(file, label) : null;
+        if (Describe(text, origin, label) is var (detail, markdown))
+        {
+            resolved["detail"] = detail;
+            resolved["documentation"] = new JsonObject { ["kind"] = "markdown", ["value"] = markdown };
+        }
+
+        return resolved;
     }
 
     private JsonNode? Completion(JsonNode? parameters)
@@ -70,16 +183,33 @@ internal sealed partial class Server
             var range = index.Range(from, cursor);
             var own = _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
-            foreach (var name in completions.Items.Concat(own).Distinct())
+            foreach (var name in completions.Items.Concat(own).Concat(ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
                     ["kind"] = 3, // function: the commonest thing to call
+                    ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 });
         }
 
         return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
+    }
+
+    // The names that a document's requires bring in: alias/name for each export once an alias and slash are typed, else the :refer names.
+    private IEnumerable<string> ImportedNames(string uri, string typed)
+    {
+        if (_workspace.Find(uri) is not { } file) return [];
+        var names = new List<string>();
+        foreach (var require in file.Requires)
+        {
+            if (require.Alias is { } alias && typed.StartsWith(alias + "/", StringComparison.Ordinal)
+                && _workspace.Resolve(file, require) is { } module)
+                names.AddRange(module.Exports.Select(e => $"{alias}/{e}"));
+            names.AddRange(require.Refer.Select(r => r.Local));
+        }
+
+        return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 
     private static int CursorOffset(TextIndex index, JsonNode? parameters) =>

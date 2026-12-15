@@ -19,6 +19,7 @@ internal sealed class TextIndex
         if (line < 0) return 0;
         if (line >= _lineStarts.Count) return _text.Length;
         var end = line + 1 < _lineStarts.Count ? _lineStarts[line + 1] - 1 : _text.Length;
+        if (line + 1 < _lineStarts.Count && end > _lineStarts[line] && _text[end - 1] == '\r') end--; // \r\n is one break
         return Math.Min(_lineStarts[line] + Math.Max(character, 0), end);
     }
 

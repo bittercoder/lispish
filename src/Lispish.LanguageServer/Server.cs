@@ -9,6 +9,7 @@ internal sealed class RpcException(int code, string message) : Exception(message
     public const int MethodNotFound = -32601;
     public const int InvalidParams = -32602;
     public const int InternalError = -32603;
+    public const int RequestFailed = -32803;
 
     public int Code { get; } = code;
 }
@@ -30,10 +31,11 @@ internal sealed partial class Server
             _shutdown = true;
             return null;
         };
-        _notifications["initialized"] = _ => { };
         _notifications["exit"] = _ => _exit = true;
         RegisterDocumentHandlers();
         RegisterFeatures();
+        RegisterWorkspaceHandlers();
+        RegisterLensHandlers();
     }
 
     /// <summary>Serves the client until it says to exit or goes away.</summary>
@@ -89,6 +91,7 @@ internal sealed partial class Server
     private JsonNode? Initialize(JsonNode? parameters)
     {
         _initialized = true;
+        StartWorkspace(parameters);
         return new JsonObject
         {
             ["capabilities"] = Capabilities(),
