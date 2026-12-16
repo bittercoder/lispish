@@ -43,13 +43,10 @@ public class CommonLispReviewTests
     public void ARedefinedCoreNameIsNotReplacedByRequire() =>
         Assert.Throws<EvalException>(() => Cl("(define (cdr x) 1)\n(require common-lisp :refer (cdr))", "t"));
 
+    // typep is a macro, so it cannot be a value; cl-typep is the function it expands to.
     [Fact]
-    public void TypepStaysUsableAsAValue() =>
-        Assert.Equal("(true false)", Cl("(map (lambda (x) (typep x 'integer)) '(1 \"a\"))", "typep"));
-
-    [Fact]
-    public void TypepWorksThroughApply() =>
-        Assert.Equal("true", Cl("(apply typep (list 1 'integer))", "typep"));
+    public void ClTypepIsAFunctionUsableAsAValue() =>
+        Assert.Equal("(true false)", Cl("(list (apply cl-typep (list 1 'integer)) (first (map (lambda (x) (cl-typep x 'string)) '(1))))", "cl-typep"));
 
     [Fact]
     public void DefmethodReferredByNameStillExtendsACoreGeneric() =>
