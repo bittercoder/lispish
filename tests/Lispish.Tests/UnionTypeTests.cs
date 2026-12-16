@@ -117,6 +117,15 @@ public class UnionMatchTests
     public void ANilClauseIsForAUnionThatHoldsNothing(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
 
     [Fact]
+    public void ATypeUnionTakesTheNamesOfAnEarlierUnionOfRecords() =>
+        Assert.Equal("1", Eval("(defunion U (long n)) (defunion U long string) (match 5 (long n) 1 :else 0)"));
+
+    [Fact]
+    public void ABareNameAmongRecordCasesIsAskedAboutNotTakenForAType() =>
+        Assert.Contains("write (dot) for a case with no fields", Assert.Throws<EvalException>(() =>
+            Eval("(defunion shape (circle r) dot)")).Detail);
+
+    [Fact]
     public void NothingHeldMatchesNoTypeClause() =>
         Assert.Contains("match: no clause matches", Assert.Throws<EvalException>(() =>
             Eval(Text + "(match " + Null + " (long n) n (string s) 1)")).Detail);
@@ -128,6 +137,11 @@ public class UnionMatchTests
     [InlineData("(match 1.5 (long n) 1 :else 9)", "9")]
     [InlineData("(match true (bool b) b :else false)", "true")]
     [InlineData("(match false (bool b) b :else true)", "false")] // false is a value, not nothing
+    [InlineData("(match 5 (double d) \"double\" (long n) \"long\")", "\"long\"")] // a type, not what a value converts to
+    [InlineData("(match 5 (int n) \"int\" (long n) \"long\")", "\"long\"")]
+    [InlineData("(match 1.5 (double d) \"double\" :else \"other\")", "\"double\"")]
+    [InlineData("(match '(1 2) (System.Int32[] a) 1 :else 0)", "0")] // a list is not an array
+    [InlineData("(match (new IntOrText 5) (int n) \"int\" (long n) \"long\" (string s) \"string\")", "\"long\"")]
     public void AnyValueCanBeMatchedByItsType(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -137,7 +151,9 @@ public class UnionMatchTests
 
     [Theory]
     [InlineData("(defunion shape (circle r)) (match (circle 1) (circle r) 1 (long n) 2)",
-        "match: cannot mix cases of a union with .NET types")]
+        "match: long is not a case of shape")]
+    [InlineData("(defunion shape (circle r) (rect w h)) (match (circle 1) (circle r) 1 (sqare w) 2 :else 0)",
+        "match: sqare is not a case of shape")]
     [InlineData("(match 1 (long) 1 :else 0)", "match: a type pattern is (Type name), got (long)")]
     [InlineData("(match 1 (long a b) 1 :else 0)", "match: a type pattern is (Type name), got (long a b)")]
     [InlineData("(match 1 (long 5) 1 :else 0)", "match: a type pattern is (Type name), got (long 5)")]
