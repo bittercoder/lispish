@@ -25,9 +25,9 @@
       "end": "\"",
       "patterns": [{ "name": "constant.character.escape.lispish", "match": "\\\\(u\\{[0-9A-Fa-f]+\\}|u[0-9A-Fa-f]{4}|.)" }]
     },
-    "character": { "name": "constant.character.lispish", "match": "#\\\\(?:[A-Za-z]+|.)" },
+    "character": { "name": "constant.character.lispish", "match": "#\\\\(?:[A-Za-z][A-Za-z0-9]*|.)" },
     "keyword": { "name": "constant.other.keyword.lispish", "match": "(?<![^\\s()'`,])\\:[^\\s()\"';`,]+" },
-    "number": { "name": "constant.numeric.lispish", "match": "(?<![^\\s()'`,])[+-]?\\d[\\d_]*(?:\\.\\d+)?(?:/\\d+)?(?:[eE][+-]?\\d+)?[A-Za-z]?(?![^\\s()\"';`,])" },
+    "number": { "name": "constant.numeric.lispish", "match": "(?<![^\\s()'`,])(?:#[bBoOxX][+-]?[0-9A-Fa-f]+|[+-]?\\d[\\d_]*(?:\\.\\d+)?(?:/\\d+)?(?:[eEdDsSfF][+-]?\\d+)?[A-Za-z]?)(?![^\\s()\"';`,])" },
     "constant": { "name": "constant.language.lispish", "match": "(?<![^\\s()'`,])(?:true|false|nil)(?![^\\s()\"';`,])" },
     "definition": {
       "match": "(\\()(define|defmacro|defrecord|defexception|defclass|definterface|defgeneric|defmethod|defprotocol)\\s+\\(?([^\\s()\"';`,]+)",

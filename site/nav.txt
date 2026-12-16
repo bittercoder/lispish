@@ -54,6 +54,7 @@ class-members.md
 [Larger programs]
 modules.md
 loading.md
+common-lisp.md
 async.md
 async-dotnet.md
 [In the browser]

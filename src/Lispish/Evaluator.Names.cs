@@ -52,7 +52,7 @@ public sealed partial class Evaluator
         {
             if (bound != name) continue;
             var parameters = value is ClosureValue closure
-                ? string.Join(" ", closure.Parameters.Select((p, i) => closure.IsVariadic && i == closure.Parameters.Length - 1 ? "& " + p : p))
+                ? string.Join(" ", closure.Written())
                 : value is BuiltinFunction ? BuiltinParameters(name) : null;
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }

@@ -49,8 +49,9 @@ public static class Highlighter
             }
             else if (c == '(')
             {
+                var literal = i > 0 && (text[i - 1] == '#' || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c'); // #(..) and #C(..)
                 styles[i] = Bracket(depth++);
-                atHead = !namesNext && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
+                atHead = !namesNext && !literal && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
                 namesNext = false;
                 i++;
             }
@@ -95,6 +96,7 @@ public static class Highlighter
     }
 
     private static bool IsNumber(ReadOnlySpan<char> atom) =>
+        atom.Length > 2 && atom[0] == '#' && atom[1] is 'b' or 'B' or 'o' or 'O' or 'x' or 'X' ||
         atom.Length > 0 && (char.IsAsciiDigit(atom[0]) || atom.Length > 1 && atom[0] is '-' or '+' && char.IsAsciiDigit(atom[1]));
 
     // Not a number, a keyword, a constant or the "&" before the rest of the parameters.

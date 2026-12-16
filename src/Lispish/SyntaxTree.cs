@@ -51,7 +51,12 @@ internal sealed class SyntaxNode
                 while (ReadNode(text, ref position) is { } item) list.Children.Add(item);
                 return list;
             case '\'' or '`' or ',':
-                position += text[position] == ',' && position + 1 < text.Length && text[position + 1] == '@' ? 2 : 1;
+            case '#' when position + 1 < text.Length && text[position + 1] == '\'': // #'f reads as f
+            case '#' when position + 1 < text.Length && text[position + 1] == '(': // #(1 2) is a vector
+            case '#' when position + 2 < text.Length && text[position + 1] is 'C' or 'c' && text[position + 2] == '(': // #C(1 2)
+                position += text[position] is ',' && position + 1 < text.Length && text[position + 1] == '@' ? 2
+                    : text[position] == '#' ? (text[position + 1] == '(' ? 1 : 2) // #, or #' and #C
+                    : 1;
                 var prefix = new SyntaxNode { Type = Kind.Prefix, Text = text[start..position], Breaks = breaks, Gap = gap };
                 while (ReadNode(text, ref position) is { } inner)
                 {

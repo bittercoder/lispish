@@ -35,6 +35,7 @@ public sealed partial class Evaluator
         DefineSequenceFunction("drop", WholeNumber, Drop);
         DefineMap();
         DefinePairs();
+        DefineVectors();
         DefineSequenceFunction("filter", Function, Filter);
 
         // The traditional names are the very same functions.

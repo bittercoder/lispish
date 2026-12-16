@@ -24,9 +24,9 @@ internal static partial class DotNet
         if (parameters.Any(p => p.ParameterType.IsByRef || p.ParameterType.IsByRefLike)) return false;
         var async = (function as BuiltinFunction)?.Async;
         if ((function as ClosureValue ?? async) is { } closure
-            && (closure.IsVariadic
-                ? parameters.Length < closure.Parameters.Length - 1
-                : parameters.Length != closure.Parameters.Length))
+            && (closure.TakesMore
+                ? parameters.Length < closure.Required
+                : parameters.Length < closure.Required || parameters.Length > closure.Required + closure.OptionalCount))
             return false;
 
         // As in C#, an async function would rather be a delegate that gives a task with a result, then one that gives a

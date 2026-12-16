@@ -147,7 +147,8 @@ internal sealed record Raised
         var index = closure.Parameters.IndexOf(Parameter!);
 
         // A rest parameter is one expression only if it took one argument.
-        var one = !(closure.IsVariadic && index == closure.Parameters.Length - 1) || call?.Count == index + 2;
+        var one = index < closure.Required + closure.OptionalCount
+            || (closure.IsVariadic && index == closure.Parameters.Length - 1 && call?.Count == index + 2);
         var written = one && call is not null && index + 1 < call.Count ? call[index + 1].Position : default;
         return written.IsKnown && written != calledAt ? (written, true) : (calledAt, false);
     }

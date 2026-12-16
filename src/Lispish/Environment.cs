@@ -11,6 +11,9 @@ internal sealed class Cell(Environment owner, SExprBase value)
     public readonly Environment Owner = owner;
     public SExprBase Value = value;
 
+    /// <summary>Set for a name the language itself defines, which a module may be referred to take over.</summary>
+    public bool Core;
+
     public void S()
     {
         
@@ -143,6 +146,16 @@ public sealed class Environment(Environment? parent = null)
         {
             EnsureDictionary();
             _bindings![name] = cell;
+        }
+    }
+
+    /// <summary>Marks every name bound here so far as the language's own, which <c>require :refer</c> may shadow.</summary>
+    internal void MarkCore()
+    {
+        lock (this)
+        {
+            EnsureDictionary();
+            foreach (var cell in _bindings!.Values) cell.Core = true;
         }
     }
 
@@ -377,6 +390,30 @@ public sealed class Environment(Environment? parent = null)
         }
 
         value = null!;
+        return false;
+    }
+
+    /// <summary>Gives a new value to the nearest binding of a name, in this scope or one around it. False if there is none.</summary>
+    internal bool Assign(string name, SExprBase value)
+    {
+        for (var scope = this; scope is not null; scope = scope.Parent)
+        {
+            lock (scope)
+            {
+                if (scope._bindings is not null)
+                {
+                    if (!scope._bindings.TryGetValue(name, out var cell)) continue;
+                    cell.Value = value;
+                    return true;
+                }
+
+                var index = scope.IndexOf(name);
+                if (index < 0) continue;
+                scope._values![index] = value;
+                return true;
+            }
+        }
+
         return false;
     }
 

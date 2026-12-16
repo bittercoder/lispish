@@ -21,6 +21,12 @@ public class FormatterTests
         Lines("(define (sum-to n)", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
 
     [Theory]
+    [InlineData("(f  #(1   2)  #C(1 2)  #c(3 4))", "(f #(1 2) #C(1 2) #c(3 4))\n")]
+    [InlineData("(f #x1F #b101 0b11 3d0 #\\u03BB)", "(f #x1F #b101 0b11 3d0 #\\u03BB)\n")]
+    [InlineData("#(  1\n2 )", "#(1\n  2)\n")]
+    public void TheCommonLispReaderSyntaxIsKept(string source, string expected) => Formats(source, expected);
+
+    [Theory]
     [InlineData("  (  +   1\t2  )  ", "(+ 1 2)\n")]
     [InlineData("(list 0xFF 1.50 #\\( \"a  ;b\" ##NaN)", "(list 0xFF 1.50 #\\( \"a  ;b\" ##NaN)\n")]
     [InlineData("' (a ,@ b `c)", "'(a ,@b `c)\n")]

@@ -35,6 +35,10 @@ public class HighlighterTests
     [InlineData("#| (a", "ccccc")]
     [InlineData("'(a (b))", ".1..2h21")] // the first item of quoted data is not a method name
     [InlineData("( a)", "1.h1")]
+    [InlineData("(f #(a b))", "1h..2...21")] // a vector's first item is not a method name
+    [InlineData("(f #x1F #b101 #o7)", "1h.nnnn.nnnnn.nnn1")]
+    [InlineData("(f 3.5d0 #\\u03BB)", "1h.nnnnn.sssssss1")]
+    [InlineData("(f #C(1 2))", "1h...2n.n21")]
     [InlineData("((f) x)", "12h2..1")]
     [InlineData("(lambda (x) x)", "1hhhhhh.2.2..1")]
     [InlineData("(async-lambda (x) x)", "1hhhhhhhhhhhh.2.2..1")] // parameters are not a call

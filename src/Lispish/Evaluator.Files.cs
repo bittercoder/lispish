@@ -233,6 +233,7 @@ public sealed partial class Evaluator
     // Only reading the file is the load's own failure; what the file does when it runs is reported as it is.
     private static string ReadSource(string path, string name, SourcePosition at)
     {
+        if (Libraries.IsLibrary(path)) return Libraries.Read(path);
         if (!File.Exists(path)) throw new EvalException($"{name}: file not found: {path}", at);
         try
         {

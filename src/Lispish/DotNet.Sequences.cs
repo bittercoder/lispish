@@ -5,7 +5,7 @@ namespace Lispish;
 // A list or lazy sequence given to a parameter that takes a collection is converted element by element, to an array.
 internal static partial class DotNet
 {
-    private static bool IsList(SExprBase value) => value is List or LazySeq or ConsSequence;
+    private static bool IsList(SExprBase value) => value is List or LazySeq or ConsSequence or VectorValue;
 
     private static System.Collections.Generic.List<SExprBase> Items(SExprBase list)
     {
@@ -77,11 +77,14 @@ internal static partial class DotNet
     // The array type that a list's elements suggest, for working out type arguments. Null if it has none.
     private static Type? ArrayTypeOf(SExprBase list)
     {
-        var types = Items(list).Select(i => Natural(i)?.GetType()).OfType<Type>().Distinct().ToList();
+        var items = Items(list);
+        var types = items.Select(i => Natural(i)?.GetType()).OfType<Type>().Distinct().ToList();
+        // A nil is a null, which only an element type that allows null can hold.
+        var hasNull = items.Any(i => Natural(i) is null);
         return types switch
         {
-            [] => null,
-            [var only] when !typeof(SExprBase).IsAssignableFrom(only) => only.MakeArrayType(),
+            [] => items.Count == 0 ? null : typeof(object[]),
+            [var only] when !typeof(SExprBase).IsAssignableFrom(only) && !(hasNull && only.IsValueType) => only.MakeArrayType(),
             _ => typeof(object[])
         };
     }

@@ -302,8 +302,37 @@ public static partial class Parser
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '(': return ReadVector();
+                case '#' when _pos + 2 < _text.Length && _text[_pos + 1] is 'C' or 'c' && _text[_pos + 2] == '(':
+                    return ReadComplex();
+                // #'f is f: Lispish is a Lisp-1, so a function is named by its symbol, as it is in Common Lisp's #'.
+                case '#' when _pos + 2 < _text.Length && _text[_pos + 1] == '\'':
+                    SkipTo(_pos + 2);
+                    return ReadExpr();
                 default: return ReadAtom();
             }
+        }
+
+        // #(1 2 3) is a literal vector: its items are not evaluated.
+        private SExprBase ReadVector()
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 1);
+            return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
+        }
+
+        // #C(re im), a System.Numerics.Complex whose parts are any real numbers.
+        private SExprBase ReadComplex()
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 2);
+            var parts = ReadList() as List;
+            if (parts is not { Count: 2 } || !parts.All(p => p is IntValue or BigIntValue or RatioValue or FloatValue
+                    or DoubleValue or DecimalValue or ByteValue))
+                throw new ParseException("A complex number is written #C(real imaginary), with two real numbers", line, column);
+            var items = parts.ToArray();
+            return new DotNetObject(new System.Numerics.Complex(Evaluator.ToDouble(items[0]), Evaluator.ToDouble(items[1])))
+                { Position = Pos(line, column) };
         }
 
         private SExprBase ReadList()
@@ -402,7 +431,7 @@ public static partial class Parser
             return new StringValue(value) { Position = Pos(line, column) };
         }
 
-        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)
+        // #\a  #\(  #\😀  #\space  #\newline  #\tab  #\return  #\nul  #\x41 (1-6 hex digits, a code point)  #\u03BB (4 hex digits)
         private SExprBase ReadCharacter()
         {
             var (line, column) = (_line, _column);
@@ -429,6 +458,10 @@ public static partial class Parser
                      int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code) &&
                      Rune.TryCreate(code, out var coded))
                 value = coded;
+            else if (name[0] == 'u' && name.Length == 5 &&
+                     int.TryParse(name[1..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var unit) &&
+                     Rune.TryCreate(unit, out var unicode))
+                value = unicode;
             else throw new ParseException($"Unknown character name '#\\{name}'", line, column);
 
             SkipTo(end);
@@ -452,6 +485,11 @@ public static partial class Parser
 
             if (token.Length > 1 && token[0] == '#' && token[1] == '#') return ReadSymbolicValue(token, position, line, column);
 
+            if (token.Length == 2 && token[0] == '#' && RadixOf(token[1]) > 0)
+                throw new ParseException($"Invalid number '{token}'", line, column);
+            if (token.Length > 2 && token[0] == '#' && RadixOf(token[1]) is > 0 and var marked)
+                return RadixInteger(token[2..], marked, (token.Length > 2 && token[2] is '+' or '-' ? 1 : 0), position, line, column);
+
             switch (Classify(token))
             {
                 case TokenKind.Integer:
@@ -474,6 +512,8 @@ public static partial class Parser
                 }
                 case TokenKind.Hex:
                     return RadixInteger(token, 16, (token[0] is '+' or '-' ? 1 : 0) + 2, position, line, column);
+                case TokenKind.Marked:
+                    return RadixInteger(token, RadixOf(token[(token[0] is '+' or '-' ? 1 : 0) + 1]), (token[0] is '+' or '-' ? 1 : 0) + 2, position, line, column);
                 case TokenKind.Radix:
                 {
                     var r = token.IndexOfAny('r', 'R');
@@ -496,6 +536,19 @@ public static partial class Parser
                            && double.IsFinite(dbl)
                         ? new DoubleValue(dbl) { Position = position }
                         : throw new ParseException($"Double '{token}' is out of range", line, column);
+                case TokenKind.MarkedDouble:
+                case TokenKind.MarkedFloat:
+                {
+                    var exponent = token.IndexOfAny("dDsSfF");
+                    var text = string.Concat(token[..exponent], "e", token[(exponent + 1)..]);
+                    return Classify(token) == TokenKind.MarkedDouble
+                        ? double.TryParse(text, FloatingStyles, CultureInfo.InvariantCulture, out var md) && double.IsFinite(md)
+                            ? new DoubleValue(md) { Position = position }
+                            : throw new ParseException($"Double '{token}' is out of range", line, column)
+                        : float.TryParse(text, FloatingStyles, CultureInfo.InvariantCulture, out var mf) && float.IsFinite(mf)
+                            ? new FloatValue(mf) { Position = position }
+                            : throw new ParseException($"Float '{token}' is out of range", line, column);
+                }
                 case TokenKind.Byte:
                     return byte.TryParse(token[..^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var b)
                         ? new ByteValue(b) { Position = position }
@@ -587,7 +640,7 @@ public static partial class Parser
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
 
-        private enum TokenKind { Symbol, Integer, BigInt, Ratio, Hex, Radix, Decimal, Float, Double, Byte }
+        private enum TokenKind { MarkedDouble, MarkedFloat, Symbol, Integer, BigInt, Ratio, Hex, Marked, Radix, Decimal, Float, Double, Byte }
 
         // Equivalent to (digits are ASCII 0-9 only; anything that matches none of these is a symbol):
         //   integer  ^[+-]?\d+$                      big integer  ^[+-]?\d+N$
@@ -618,6 +671,8 @@ public static partial class Parser
                     while (j < token.Length && IsDigit(token[j])) j++;
                     return j == token.Length && j > i + 1 ? TokenKind.Ratio : TokenKind.Symbol;
                 }
+                if (c is 'b' or 'B' or 'o' or 'O' && intDigits == 1 && token[intStart] == '0' && !last
+                    && AllDigits(token[(i + 1)..], RadixOf(c))) return TokenKind.Marked;
                 if (c is 'x' or 'X' && intDigits == 1 && token[intStart] == '0' && !last) return TokenKind.Hex;
                 if (c is 'r' or 'R' && intDigits <= 2 && !last) return TokenKind.Radix;
             }
@@ -636,17 +691,22 @@ public static partial class Parser
             if (intDigits + fracDigits == 0) return TokenKind.Symbol;
 
             var hasExponent = false;
-            if (i < token.Length && token[i] is 'e' or 'E')
+            var marker = i < token.Length ? token[i] : ' ';
+            if (marker is 'e' or 'E' or 'd' or 'D' or 's' or 'S' or 'f' or 'F')
             {
                 var j = i + 1;
                 if (j < token.Length && token[j] is '+' or '-') j++;
                 var expStart = j;
                 while (j < token.Length && IsDigit(token[j])) j++;
-                if (j == expStart) return TokenKind.Symbol;
+                if (j == expStart && marker is 'e' or 'E') return TokenKind.Symbol;
+                if (j == expStart) goto afterExponent; // 1.5f is a float, and 1.5M a decimal
                 hasExponent = true;
                 i = j;
+                // d0 is a double and s0 and f0 are floats, as in Common Lisp.
+                if (i == token.Length && marker is not ('e' or 'E')) return marker is 'd' or 'D' ? TokenKind.MarkedDouble : TokenKind.MarkedFloat;
             }
 
+            afterExponent:
             if (i == token.Length) return hasPoint || hasExponent ? TokenKind.Double : TokenKind.Symbol;
             if (i != token.Length - 1) return TokenKind.Symbol;
             return token[i] switch
@@ -655,6 +715,22 @@ public static partial class Parser
                 'M' => TokenKind.Decimal,
                 _ => TokenKind.Symbol
             };
+        }
+
+        // The radix that #b, #o and #x (and 0b, 0o and 0x) stand for, or 0.
+        private static int RadixOf(char marker) => marker switch
+        {
+            'b' or 'B' => 2,
+            'o' or 'O' => 8,
+            'x' or 'X' => 16,
+            _ => 0
+        };
+
+        private static bool AllDigits(ReadOnlySpan<char> text, int radix)
+        {
+            foreach (var c in text)
+                if (DigitValue(c) is var digit && (digit < 0 || digit >= radix)) return false;
+            return true;
         }
 
         private static bool IsDigit(char c) => c is >= '0' and <= '9';

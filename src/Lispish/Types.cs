@@ -26,6 +26,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType Nil = Add("nil");
     public static readonly BuiltinType List = Add("list");
     public static readonly BuiltinType LazySeq = Add("lazy-seq");
+    public static readonly BuiltinType Vector = Add("vector");
     public static readonly BuiltinType Function = Add("function");
     public static readonly BuiltinType Enumerable = Add("enumerable");
 
@@ -62,6 +63,7 @@ public sealed class BuiltinType : LispType
         Lispish.List => List,
         // cons in front of a lazy sequence gives another sequence that is produced on demand
         Lispish.LazySeq or ConsSequence => LazySeq,
+        VectorValue or VectorTail => Vector,
         BuiltinFunction or ClosureValue or GenericFunction => Function,
         _ => null // protocols and other .NET objects
     };

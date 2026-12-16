@@ -171,6 +171,34 @@ public sealed record ClosureValue(
     /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
     public bool IsVariadic { get; init; }
 
+    /// <summary>How many parameters after the required ones are <c>&amp;optional</c>.</summary>
+    public int OptionalCount { get; init; }
+
+    /// <summary>How many parameters, the last ones, are <c>&amp;key</c>.</summary>
+    public int KeyCount { get; init; }
+
+    /// <summary>The default expression of each parameter that has one, in step with <see cref="Parameters"/>.</summary>
+    public ImmutableArray<SExprBase?> Defaults { get; init; } = [];
+
+    /// <summary>How many arguments must be given.</summary>
+    public int Required => Parameters.Length - OptionalCount - KeyCount - (IsVariadic ? 1 : 0);
+
+    /// <summary>Whether any number of arguments beyond the optional ones is accepted.</summary>
+    public bool TakesMore => IsVariadic || KeyCount > 0;
+
+    /// <summary>The parameters as they were written, with their markers and defaults.</summary>
+    public IEnumerable<string> Written()
+    {
+        for (var i = 0; i < Parameters.Length; i++)
+        {
+            if (i == Required && OptionalCount > 0) yield return "&optional";
+            if (i == Required + OptionalCount && IsVariadic) yield return "&";
+            if (i == Required + OptionalCount && KeyCount > 0) yield return "&key";
+            var fallback = Defaults.IsDefaultOrEmpty ? null : Defaults[i];
+            yield return fallback is null ? Parameters[i] : $"({Parameters[i]} {fallback.ToSyntax()})";
+        }
+    }
+
     /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
     internal bool IsLambda { get; init; }
 
@@ -238,6 +266,7 @@ public sealed partial class Evaluator
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;
+        _global.MarkCore();
         _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
     }
 
@@ -322,13 +351,13 @@ public sealed partial class Evaluator
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defexception": return Result(EvalDefexception(list, env));
-                        case "defclass": return Result(EvalDefclass(list, env));
+                        case "defclass" when !IsRedefined(special, env): return Result(EvalDefclass(list, env));
                         case "definterface": return Result(EvalDefinterface(list, env));
                         case "reify": return Result(EvalReify(list, env));
                         case "base": return Result(EvalBase(list, env));
                         case "raise-event": return Result(EvalRaiseEvent(list, env));
                         case "defgeneric": return Result(EvalDefgeneric(list, env));
-                        case "defmethod": return Result(EvalDefmethod(list, env));
+                        case "defmethod" when !IsRedefined(special, env): return Result(EvalDefmethod(list, env));
                         case "defprotocol": return Result(EvalDefprotocol(list, env));
                         case "extend": return Result(EvalExtend(list, env));
                         case "defmacro": return Result(EvalDefmacro(list, env));
@@ -367,7 +396,7 @@ public sealed partial class Evaluator
                         case "if":
                             expr = SelectBranch(list, env);
                             continue;
-                        case "cond":
+                        case "cond" when !IsRedefined(special, env):
                             expr = SelectClause(list, env);
                             continue;
                         case "and":
@@ -379,7 +408,7 @@ public sealed partial class Evaluator
                         case "do":
                             expr = EvalAllButLast(list.Rest, env);
                             continue;
-                        case "let":
+                        case "let" when !IsRedefined(special, env):
                             (expr, env) = EnterLet(list, env);
                             continue;
                     }
@@ -596,40 +625,83 @@ public sealed partial class Evaluator
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
-        var marker = -1; // where "&" was
+        var defaults = ImmutableArray.CreateBuilder<SExprBase?>(parameters.Count);
+        var (optional, keys, rest) = (0, 0, false);
+        var section = Section.Required;
         var index = -1;
         foreach (var parameter in parameters)
         {
             index++;
-            if (IsRestMarker(parameter))
+            if (IsMarker(parameter) && parameter is Symbol marker)
             {
-                if (marker >= 0 || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
-                marker = index;
+                if (IsRestMarker(parameter))
+                {
+                    if (section == Section.Key) throw new EvalException("& and &key cannot be combined", marker.Position);
+                    if (rest || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
+                    (rest, section) = (true, Section.Rest);
+                    continue;
+                }
+
+                var next = index + 1 < parameters.Count ? parameters[index + 1] : null;
+                section = marker.Name switch
+                {
+                    "&optional" when section == Section.Optional => throw new EvalException("Duplicate &optional", marker.Position),
+                    "&optional" when section != Section.Required => throw new EvalException("&optional must come before & and &key", marker.Position),
+                    "&optional" => Section.Optional,
+                    "&key" when section == Section.Key => throw new EvalException("Duplicate &key", marker.Position),
+                    "&key" => Section.Key,
+                    _ => throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
+                };
+                if (next is null || IsMarker(next))
+                    throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position);
                 continue;
             }
 
-            if (parameter is not Symbol { Package: null } symbol)
+            SExprBase? fallback = null;
+            var written = parameter;
+            if (section is Section.Optional or Section.Key && parameter is List pair)
+            {
+                if (pair.Count != 2) throw new EvalException("A parameter with a default must be (name default)", pair.Position);
+                (written, fallback) = (pair[0], pair[1]);
+            }
+
+            if (written is not Symbol { Package: null } symbol)
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
                 throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
             RequireBindable(symbol);
             names.Add(symbol.Name);
+            defaults.Add(fallback);
+            if (section == Section.Optional) optional++;
+            else if (section == Section.Key) keys++;
         }
 
-        return new ClosureValue(name, names.DrainToImmutable(), [..body], env) { IsVariadic = marker >= 0 };
+        return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
+        {
+            IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable()
+        };
     }
 
+    private enum Section { Required, Optional, Key, Rest }
+
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
-    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" };
+    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
+
+    // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
+    private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
+
+    private static EvalException UnknownMarker(Symbol marker) =>
+        new($"Unknown parameter marker: {marker.Name}", marker.Position);
 
     private static EvalException BadRestMarker(SourcePosition at) =>
         new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
-    private static Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
+    private Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
     {
-        var required = closure.Parameters.Length - (closure.IsVariadic ? 1 : 0);
-        if (closure.IsVariadic ? args.Length < required : args.Length != required)
+        var required = closure.Required;
+        var positional = required + closure.OptionalCount;
+        if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at);
 
         var scope = new Environment(closure.Environment)
@@ -637,8 +709,41 @@ public sealed partial class Evaluator
             Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
         };
         for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
-        if (closure.IsVariadic) scope.Bind(closure.Parameters[^1], new List(args[required..]));
+        for (var i = required; i < positional; i++)
+            scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));
+        if (closure.IsVariadic)
+            scope.Bind(closure.Parameters[^1], new List(args.Length > positional ? args[positional..] : []));
+        if (closure.KeyCount > 0) BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at);
         return scope;
+    }
+
+    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope) =>
+        closure.Defaults[index] is { } expression ? Eval(expression, scope) : NilValue.Instance;
+
+    // The arguments after the positional ones are :name value pairs.
+    private void BindKeys(ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at)
+    {
+        var name = closure.Name ?? "the function";
+        var first = closure.Parameters.Length - closure.KeyCount;
+        var known = closure.Parameters[first..];
+        if (pairs.Length % 2 != 0)
+            throw new EvalException($"{name}: keyword arguments must come in :name value pairs", at);
+
+        var given = new Dictionary<string, SExprBase>();
+        for (var i = 0; i < pairs.Length; i += 2)
+        {
+            if (pairs[i] is not KeywordValue keyword)
+                throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at);
+            if (!known.Contains(keyword.Name))
+                throw new EvalException(
+                    $"{name}: unknown keyword {keyword.ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}", at);
+            if (!given.TryAdd(keyword.Name, pairs[i + 1]))
+                throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at);
+        }
+
+        for (var i = first; i < closure.Parameters.Length; i++)
+            scope.Bind(closure.Parameters[i],
+                given.TryGetValue(closure.Parameters[i], out var value) ? value : DefaultOf(closure, i, scope));
     }
 
     // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.

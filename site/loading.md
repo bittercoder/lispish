@@ -31,6 +31,8 @@ the file that asks, then in each folder above it, then in the folder the program
 (s/shout "hello")
 ```
 
+A module that ships with the language is looked for last, so a file of the same name is used instead. The one there is [`common-lisp`](common-lisp.md).
+
 Module names are unique across a program: a second file that declares the same name is an error.
 
 ## Looking around

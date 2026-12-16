@@ -168,8 +168,8 @@ public class DotNetSetTests
     public void Sets(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("set! expects (set! place value), where a place is Type:Member or (.Member object)", "(set! x 1)")]
-    [InlineData("set! expects (set! place value), where a place is Type:Member or (.Member object)",
+    [InlineData("set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)", "(set! 5 1)")]
+    [InlineData("set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)",
         "(set! System.Math:PI)")]
     [InlineData("System.Math:PI cannot be set", "(set! System.Math:PI 3)")]
     [InlineData(".Length cannot be set", "(set! (.Length \"abc\") 1)")]

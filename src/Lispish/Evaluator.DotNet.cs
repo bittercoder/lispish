@@ -23,13 +23,19 @@ public sealed partial class Evaluator
     // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
     private SExprBase EvalSet(List list, Environment env)
     {
-        const string usage = "set! expects (set! place value), where a place is Type:Member or (.Member object)";
+        const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
         if (list.Count != 3) throw new EvalException(usage, list.Position);
 
         try
         {
             switch (list[1])
             {
+                case Symbol { Package: null } variable:
+                {
+                    var value = Eval(list[2], env);
+                    if (!env.Assign(variable.Name, value)) throw Unbound(variable, env, variable.Position.IsKnown ? variable.Position : list.Position);
+                    return value;
+                }
                 case Symbol { Package: not null } member:
                 {
                     var value = Eval(list[2], env);

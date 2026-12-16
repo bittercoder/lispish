@@ -16,7 +16,7 @@ there is no `return`.
 `define` also gives a name to any other value: `(define name expression)`. The names of predicates usually end in
 `?`.
 
-A parameter after `&` collects the remaining arguments into a list. There are no optional or named parameters.
+A parameter after `&` collects the remaining arguments into a list.
 
 ```lisp
 (define (report title & items)
@@ -27,6 +27,41 @@ A parameter after `&` collects the remaining arguments into a list. There are no
 (report "Nothing")
 ;=> ("Nothing" ())
 ```
+
+After the required parameters, `&optional` starts parameters that may be left out. An optional parameter is `nil` when
+it is left out, or `(name default)` gives it the value of an expression. The default is worked out when the function is
+called, and can use the parameters before it.
+
+```lisp
+(define (greet name &optional (greeting "Hello") punctuation)
+  (list greeting name punctuation))
+
+(greet "Ada")
+;=> ("Hello" "Ada" nil)
+(greet "Ada" "Hi" "!")
+;=> ("Hi" "Ada" "!")
+(define (span from &optional (to (+ from 10)))
+  (list from to))
+(span 1)
+;=> (1 11)
+```
+
+`&key` starts named parameters, which are given as `:name value` pairs in any order. They can have defaults in the same
+way. A keyword that is not one of the names, a keyword given twice, or a name without a value is an error. `&key` can
+follow `&optional`, but it cannot be combined with `&`, and a `&` word that is not one of these markers is an error.
+
+```lisp
+(define (connect host &key (port 80) secure)
+  (list host port secure))
+
+(connect "example.org")
+;=> ("example.org" 80 nil)
+(connect "example.org" :secure true :port 443)
+;=> ("example.org" 443 true)
+(connect "example.org" :prot 1)
+;error> connect: unknown keyword :prot; it takes :port, :secure
+```
+
 
 ## Scope
 
@@ -64,5 +99,5 @@ has since been redefined.
 ;=> "Hi"
 ```
 
-Local variables cannot be assigned to. `set!` is only for .NET fields, properties and indexers. To carry a changing
-value, pass it to the [next call](recursion.md).
+To change a variable, use `(set! name value)`, which assigns an existing local or global, or pass the changing value
+to the [next call](recursion.md). See [names](names.md#names-are-not-variables-you-reassign).

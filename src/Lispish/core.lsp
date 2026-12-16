@@ -43,21 +43,42 @@
 ; body awaits, the loop is an async function instead. An await of a call in tail position carries on with its body, so
 ; that uses neither stack nor a chain of tasks. awaits? looks at the body with its macros expanded.
 
-; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1.
-(defmacro dotimes ((i n) & body)
-  (if (awaits? `(let (,i nil) ,@body))
-      `(let (limit# ,n
-             loop# (async-lambda (,i)
-                     (when (< ,i limit#)
+; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1. (dotimes (i n result) body...) then
+; gives the result form, as Common Lisp does.
+(defmacro dotimes ((i n & result) & body)
+  (let (async? (awaits? `(let (,i nil) ,@body))
+        limit# (gensym "limit")
+        finish (if (empty? result) nil `((let (,i ,limit#) ,@result))))
+    `(let (,limit# ,n)
+       ,(if async?
+            `(let (loop# (async-lambda (,i)
+                           (when (< ,i ,limit#)
+                             ,@body
+                             (await (loop# (+ ,i 1))))))
+               (await (loop# 0)))
+            `(let (loop# (lambda (,i)
+                           (when (< ,i ,limit#)
+                             ,@body
+                             (loop# (+ ,i 1)))))
+               (loop# 0)))
+       ,@finish)))
+
+; (while test body...) evaluates the body again and again for as long as the test is true, and gives nil. The loop
+; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
+(defmacro while (test & body)
+  (if (awaits? `(do ,test ,@body))
+      `(let (loop# (async-lambda ()
+                     (when ,test
                        ,@body
-                       (await (loop# (+ ,i 1))))))
-         (await (loop# 0)))
-      `(let (limit# ,n
-             loop# (lambda (,i)
-                     (when (< ,i limit#)
+                       (await (loop#)))))
+         (await (loop#))
+         nil)
+      `(let (loop# (lambda ()
+                     (when ,test
                        ,@body
-                       (loop# (+ ,i 1)))))
-         (loop# 0))))
+                       (loop#))))
+         (loop#)
+         nil)))
 
 ; (define-async (name parameter...) body...) defines a function that can await, and gives a task when called.
 (defmacro define-async ((name & parameters) & body)
@@ -517,10 +538,16 @@
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
   (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args)))
 
+; A destination of nil or true in place of the control string, as in (format nil "~a" x), is cl-format: the text, or
+; written to the console with nil given back.
 (define (format control & args)
-  (if (format-provider? control)
-      (format-with control (first args) (rest args))
-      (format-with System.Globalization.CultureInfo:InvariantCulture control args)))
+  (if (or (equals control nil) (equals control true))
+      (if control
+          (do (apply cl-format control args) nil)
+          (apply cl-format control args))
+      (if (format-provider? control)
+          (format-with control (first args) (rest args))
+          (format-with System.Globalization.CultureInfo:InvariantCulture control args))))
 
 ; ---- $: format with expressions in the braces, as C#'s $"..." has
 

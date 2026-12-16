@@ -102,7 +102,9 @@ public sealed partial class Evaluator
         var full = Path.GetFullPath(path.Value, FolderOf(form.Position));
         // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
         if (byName && !File.Exists(full)) full = FindInFolders(path.Value, FolderOf(form.Position)) ?? full;
-        if (byName && !File.Exists(full))
+        // A library that ships with the language is the last place to look, so a file of the same name is used instead.
+        if (!File.Exists(full) && Libraries.PathOf(path.Value) is { } library) full = library;
+        if (!File.Exists(full) && !Libraries.IsLibrary(full) && byName)
             throw new EvalException($"require: no module file {path.Value} (looked in {Path.GetDirectoryName(full)})", form.Position);
         if (reload) Forget(full);
         return new Require(full, path.Value, alias, refer, rename, reload);
@@ -143,10 +145,11 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Not exported") { Hint = ExportHint(module, name.Name, "") }
         };
 
-    // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
+    // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it. A name the
+    // language defines may be shadowed by one a module exports, when it is referred by name.
     private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)
     {
-        if (env.OwnCell(name) is { } existing && existing != cell && !replace)
+        if (env.OwnCell(name) is { Core: false } existing && existing != cell && !replace)
             throw new EvalException($"require: {name} is already defined", at);
         env.Link(name, cell);
     }
