@@ -43,7 +43,7 @@ public sealed partial class Evaluator
                         _spec.Closed = true;
                         break;
                     case List { First: KeywordValue { Name: "closed" } } clause:
-                        throw Fail("a closed class is written (:closed)", clause);
+                        throw Fail(what == "defclass" ? "a closed class is written (:closed)" : "only defclass can be closed", clause);
                     case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
                         ReadProperty(property, null, inInterface: false);
                         break;

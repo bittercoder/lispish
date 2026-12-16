@@ -901,6 +901,8 @@
         cases (filter (lambda (c) (not (members? c))) rest-written))
     (when (empty? cases)
       (union-fail "defunion" (str name " needs at least one case")))
+    (when (some keyword? cases)
+      (union-fail "defunion" ":struct is written first, straight after the name"))
     (when (> (count members) 1)
       (union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)

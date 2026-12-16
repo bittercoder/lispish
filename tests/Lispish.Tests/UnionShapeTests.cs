@@ -97,6 +97,11 @@ public class UnionShapeTests
     }
 
     [Fact]
+    public void AStrayStructIsSaidToGoFirst() =>
+        Assert.Contains(":struct is written first",
+            Assert.Throws<EvalException>(() => Eval("(defunion U System.Int64 :struct System.String)")).Detail);
+
+    [Fact]
     public void OnlyAUnionOfTypesTakesAShape() =>
         Assert.Contains("only a union of .NET types",
             Assert.Throws<EvalException>(() => Eval("(defunion S :struct (circle r) (dot))")).Detail);
@@ -149,6 +154,11 @@ public class UnionBodyTests
     public void AUnionHasNoFieldsOrConstructorsOfItsOwn(string member, string message) =>
         Assert.Contains(message,
             Assert.Throws<EvalException>(() => Eval($"(defunion U System.Int64 (:members {member}))")).Detail);
+
+    [Fact]
+    public void OnlyDefclassCanBeClosed() =>
+        Assert.Contains("only defclass can be closed",
+            Assert.Throws<EvalException>(() => Eval("(defunion U System.Int64 (:members (:closed)))")).Detail);
 
     [Fact]
     public void MembersGoInOneClause() =>

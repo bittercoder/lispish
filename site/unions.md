@@ -246,6 +246,8 @@ the forms that `defclass` takes. A method's `this` is the union itself, so it ca
 ;=> "4 whole"
 ```
 
+A method of a struct union is given a copy of it, which is no loss, as a union has no fields to change.
+
 As in C#, a union has no fields and no constructors of its own, so a property needs a body, and the cases are its
 constructors. A `(:implements Interface ...)` clause is allowed. A union of records has no body, as each case is a record,
 which can be given what a record can.
