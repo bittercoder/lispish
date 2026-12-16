@@ -275,6 +275,32 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     return true;
+                case "defunion" when count >= 2:
+                    // The union and each of its cases are defined for the whole document; their fields are data.
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    foreach (var item in items.Skip(2))
+                        if (item is List { IsEmpty: false } union)
+                            DeclareGlobal(union.First, declaration: top);
+                    return true;
+                case "match" when count >= 2:
+                    // Each clause's pattern names a case, and binds the names of its fields for the result.
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    for (var i = 2; i < count; i += 2)
+                    {
+                        var clause = new Scope(scope);
+                        if (items[i] is List { IsEmpty: false } pattern)
+                        {
+                            Reference(pattern.First, scope);
+                            foreach (var field in pattern.Rest) Declare(field, clause);
+                        }
+                        else Walk(items[i], scope, top: false);
+
+                        if (i + 1 < count) Walk(items[i + 1], clause, top: false);
+                    }
+
+                    return true;
                 case "defclass" when count >= 2:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);

@@ -104,6 +104,21 @@ public class ReferencesTests
         => Found("(define (§^square x) (* x x))\n(§square 4)\n(map §square xs)", dropsDeclaration: true);
 
     [Fact]
+    public void AMatchPatternBindsItsFieldsForItsResultOnly()
+        => Found("(define §^r 10)\n(defunion shape (circle r))\n(match s (circle r) (* r r) :else §r)");
+
+    [Fact]
+    public void AMatchPatternsNamesAreLocalToTheirClause()
+    {
+        Found("(defunion shape (circle r) (rect w h))\n(match s (circle §^r) (* §r §r) (rect r h) (+ r h))");
+        Found("(defunion shape (circle r) (rect w h))\n(match s (circle r) (* r r) (rect §^r h) (+ §r h))");
+    }
+
+    [Fact]
+    public void ACaseIsFoundWhereItIsDefinedMatchedAndMade()
+        => Found("(defunion shape (§^circle r) (rect w h))\n(match s (§circle r) r (rect w h) w)\n(§circle 1)");
+
+    [Fact]
     public void ALocalNameThatShadowsAGlobalIsNotThatGlobal()
         => Found("(define §^x 1)\n(define (f x) x)\n§x");
 
