@@ -14,9 +14,9 @@
 
 (define t true)
 
-; Dotted pairs. cons onto a list, vector or nil is core's; onto anything else it makes a pair, which car and cdr read like a list.
+; Dotted pairs. cons onto anything core's cons accepts is core's; onto anything else it makes a pair, which car and cdr read like a list.
 (define core-cons cons)
-(define (cons head tail) (if (and (cl-typep tail 'sequence) (not (cl-typep tail 'string))) (core-cons head tail) (pair head tail)))
+(define (cons head tail) (try (core-cons head tail) (catch System.Exception e (pair head tail))))
 (define (car x) (if (pair? x) (pair-first x) (first x)))
 (define (cdr x) (if (pair? x) (pair-second x) (rest x)))
 
