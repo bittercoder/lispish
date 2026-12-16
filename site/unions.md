@@ -116,6 +116,49 @@ A value that is none of the cases fits no clause, and throws `NoMatchingClause`:
 A pattern has to name a case, with as many names as the case has fields. The cases of one `match` have to be of one
 union, and each can be written once.
 
+## Guards, alternatives and nesting
+
+`:when` after a pattern adds a test, which sees the names of the pattern. If it is false, the next clause is tried:
+
+```lisp
+(defunion shape (circle radius) (rect width height) (dot))
+
+(match (rect 3 3)
+  (rect w h) :when (= w h) :square
+  (rect _ _) :rect
+  :else :other)
+;=> :square
+```
+
+`(or pattern...)` shares one result between patterns, which all have to bind the same names:
+
+```lisp
+(defunion shape (circle radius) (rect width height) (dot))
+
+(match 2.5
+  (or (long n) (double n)) n
+  :else 0)
+;=> 2.5
+```
+
+A field of a case, or the name of a type, can be a pattern itself, and a number, string or keyword fits what equals it:
+
+```lisp
+(defunion shape (circle radius) (rect width height) (dot))
+(defunion wrapper (boxed inner) (nothing))
+
+(match (boxed (rect 0 4))
+  (boxed (circle r)) r
+  (boxed (rect 0 h)) h
+  (boxed _) -1
+  (nothing) 0)
+;=> 4
+```
+
+A bare name matches anything and binds it. A clause with a `:when`, or one that looks inside a case, does not count towards
+every case being there, as in C#: `(match (nothing) (boxed (circle r)) r (nothing) 0)` is an error that says `boxed` is
+missing, until a `(boxed _)` follows.
+
 ## Unions of .NET types
 
 A union can also be made of types that already exist, as C# 15's `union` does. Write the types in place of the cases, with

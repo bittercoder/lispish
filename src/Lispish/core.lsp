@@ -940,20 +940,42 @@
 ;
 ; _ binds nothing. A value that fits no clause throws NoMatchingClause.
 
-; The clauses as (pattern result) lists.
+; The clauses as (pattern result guards) lists, where guards is empty or holds the one expression that follows :when.
 (define (match-clauses clauses)
   (cond (empty? clauses) '()
         (empty? (rest clauses)) (union-fail "match" (str (pr-str (first clauses)) " has no result"))
-        :else (cons (list (first clauses) (second clauses)) (match-clauses (rest (rest clauses))))))
+        (equals (second clauses) :when)
+        (cond (equals (first clauses) :else) (union-fail "match" ":else cannot have a :when")
+              (< (count clauses) 4) (union-fail "match" (str (pr-str (first clauses)) " has no result"))
+              :else (cons (list (first clauses) (nth 3 clauses) (list (nth 2 clauses)))
+                          (match-clauses (drop 4 clauses))))
+        :else (cons (list (first clauses) (second clauses) '()) (match-clauses (rest (rest clauses))))))
 
 (define (match-else? clause) (equals (first clause) :else))
 
 (define (match-nil? clause) (equals (first clause) nil))
 
+(define (match-guarded? clause) (not (empty? (nth 2 clause))))
+
 ; Whether a pattern is a case that defunion recorded, which a type is not.
 (define (match-record? pattern)
   (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern))
        (get case-unions (str (first pattern))) true))
+
+; (or pattern...) fits what any of the patterns does.
+(define (match-or? pattern)
+  (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)) (equals (str (first pattern)) "or")
+       (not (match-record? pattern))))
+
+; A pattern that is not a name, a case, an or or a type is a constant, which fits what equals it.
+(define (match-constant? pattern) (not (or (symbol? pattern) (list? pattern))))
+
+(define (match-type? pattern)
+  (and (list? pattern) (not (empty? pattern)) (not (match-record? pattern)) (not (match-or? pattern))))
+
+; The patterns that an or stands for, or the one pattern if it is not an or.
+(define (match-alternatives pattern)
+  (if (match-or? pattern) (apply concat (map match-alternatives (rest pattern))) (list pattern)))
 
 ; What defunion recorded of the case a pattern names: the name of its union, then its fields.
 (define (match-case pattern)
@@ -961,74 +983,157 @@
     (unless (= (count (rest info)) (count (rest pattern)))
       (union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
                                (count (rest pattern)))))
-    (doseq (field (rest pattern))
-      (unless (symbol? field)
-        (union-fail "match" (str "field names must be symbols, got " (pr-str field)))))
-    (when-let (twice (union-first-duplicate (filter (lambda (n) (not (equals n "_"))) (map str (rest pattern)))))
-      (union-fail "match" (str "duplicate field name: " twice)))
     info))
 
-; A type pattern is (Type name), which is checked here as far as can be before the type is looked for.
-(define (match-type-pattern pattern)
-  (unless (and (list? pattern) (= (count pattern) 2) (symbol? (first pattern)) (symbol? (second pattern)))
-    (union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern))))
-  pattern)
+; The names that a pattern binds, as strings. It checks the pattern as far as can be before the types are looked for.
+(define (match-names pattern)
+  (cond (symbol? pattern) (if (equals (str pattern) "_") '() (list (str pattern)))
+        (match-constant? pattern) '()
+        (match-or? pattern)
+        (let (alternatives (map match-names (rest pattern)))
+          (when (empty? alternatives) (union-fail "match" "or needs a pattern to try"))
+          (doseq (names (rest alternatives))
+            (unless (equals (sort names) (sort (first alternatives)))
+              (union-fail "match" (str "the alternatives of " (pr-str pattern) " have to bind the same names"))))
+          (first alternatives))
+        (match-record? pattern)
+        (do (match-case pattern)
+          (match-distinct (apply concat (map match-names (rest pattern)))))
+        (and (match-type? pattern) (= (count pattern) 2) (symbol? (first pattern)))
+        (match-names (second pattern))
+        :else (union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
+
+(define (match-distinct names)
+  (when-let (twice (union-first-duplicate names))
+    (union-fail "match" (str "duplicate field name: " twice)))
+  names)
+
+; Whether a pattern says nothing of what it fits beyond its top level: a case or a type with only names inside.
+(define (match-shallow? pattern)
+  (cond (match-record? pattern) (every? symbol? (rest pattern))
+        (match-type? pattern) (symbol? (second pattern))
+        :else true))
+
+; The patterns of a clause that fit every value of the case or type that they name, which are the ones that count towards
+; a match being exhaustive. A guarded clause does not, as in C#, and nor does one that looks inside a case.
+(define (match-covering clause)
+  (if (or (match-else? clause) (match-guarded? clause))
+      '()
+      (filter match-shallow? (match-alternatives (first clause)))))
+
+; Whether a clause fits anything at all that gets to it.
+(define (match-catch-all? clause)
+  (or (match-else? clause)
+      (and (not (match-guarded? clause)) (some symbol? (match-alternatives (first clause))))))
 
 ; The cases of a union that is made of records, checked against what defunion recorded.
-(define (match-check-records patterns else?)
-  (let (infos (map match-case patterns)
+(define (match-check-records records covering catch-all?)
+  (let (infos (map match-case records)
         union (first (first infos)))
-    (doseq (pair (map list patterns infos))
+    (doseq (pair (map list records infos))
       (unless (equals (first (second pair)) union)
-        (union-fail "match" (str (first (first patterns)) " is a case of " union ", but "
+        (union-fail "match" (str (first (first records)) " is a case of " union ", but "
                                  (first (first pair)) " is a case of " (first (second pair))))))
-    (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) patterns)))
+    (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) covering)))
       (union-fail "match" (str twice " is matched twice")))
-    (let (missing (filter (lambda (name) (not (some (lambda (p) (equals (str (first p)) name)) patterns)))
+    (let (missing (filter (lambda (name) (not (some (lambda (p) (equals (str (first p)) name)) covering)))
                           (map first (get union-cases union))))
-      (when (and (not else?) (not (empty? missing)))
+      (when (and (not catch-all?) (not (empty? missing)))
         (union-fail "match" (str "not exhaustive, missing " (union-names missing)))))))
 
 ; Checks the clauses, against the unions that defunion has made where their patterns are of those.
 (define (match-check clauses)
-  (let (else? (some match-else? clauses)
-        patterns (map first (filter (lambda (c) (not (or (match-else? c) (match-nil? c)))) clauses)))
-    (when (and else? (not (match-else? (last clauses))))
-      (union-fail "match" ":else must be the last clause"))
-    (let (records (filter match-record? patterns)
-          types (filter (lambda (p) (not (match-record? p))) patterns))
-      (when (and (not (empty? records)) (or (not (empty? types)) (some match-nil? clauses)))
-        (union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
-                                 (first (get case-unions (str (first (first records))))))))
-      (doseq (pattern types) (match-type-pattern pattern))
-      (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) types)))
-        (union-fail "match" (str twice " is matched twice")))
-      (unless (empty? records) (match-check-records records else?)))))
+  (when (and (some match-else? clauses) (not (match-else? (last clauses))))
+    (union-fail "match" ":else must be the last clause"))
+  (let (patterns (filter (lambda (p) (not (equals p :else))) (map first clauses)))
+    (doseq (pattern patterns) (match-names pattern))
+    (let (alternatives (apply concat (map match-alternatives patterns))
+          covering (apply concat (map match-covering clauses))
+          catch-all? (some match-catch-all? clauses))
+      (let (records (filter match-record? alternatives)
+            types (filter match-type? alternatives))
+        (when (and (not (empty? records)) (or (not (empty? types)) (some (lambda (p) (equals p nil)) alternatives)))
+          (union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
+                                   (first (get case-unions (str (first (first records))))))))
+        (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) (filter match-type? covering))))
+          (union-fail "match" (str twice " is matched twice")))
+        (unless (empty? records)
+          (match-check-records records (filter match-record? covering) catch-all?))))))
 
-; The parameters of a clause's result: the names its pattern gives the fields, with a name of its own for each _.
-(define (match-parameters names)
-  (map (lambda (n) (if (equals (str n) "_") (gensym "_") n)) names))
+; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
+; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
+; names are bound at the end, so that a name cannot hide a function that a later test of the pattern calls.
+(define (match-test pattern v bound k fail)
+  (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) bound)))
+        (equals pattern nil) `(if (nil? (union-value ,v)) ,(k bound) ,fail)
+        (match-constant? pattern) `(if (equals ,v ,pattern) ,(k bound) ,fail)
+        (match-or? pattern) (match-test-or pattern v bound k fail)
+        (match-record? pattern)
+        (let (info (get case-unions (str (first pattern)))
+              parts (map (lambda (_) (gensym "part")) (rest pattern)))
+          `(if (,(symbol (str (first pattern) "?")) ,v)
+               (let (,@(apply concat (map (lambda (part field) (list part `(,(symbol (str (first pattern) "-" field)) ,v)))
+                                          parts (rest info))))
+                 ,(match-test-all (rest pattern) parts bound k fail))
+               ,fail))
+        :else (let (held (gensym "held"))
+                `(if (instance? (typeof ,(first pattern)) (union-value ,v))
+                     (let (,held (as ,(first pattern) (union-value ,v)))
+                       ,(match-test (second pattern) held bound k fail))
+                     ,fail))))
 
-; Code that evaluates to the clauses' choice. The inner value is what a union holds, for the patterns that are types.
-(define (match-build value inner clauses)
+(define (match-test-all patterns vs bound k fail)
+  (if (empty? patterns)
+      (k bound)
+      (match-test (first patterns) (first vs) bound
+                  (lambda (b) (match-test-all (rest patterns) (rest vs) b k fail))
+                  fail)))
+
+; The alternatives of an or each go to one function of the names that they bind, which holds the code that follows.
+(define (match-test-or pattern v bound k fail)
+  (let (names (match-names pattern)
+        params (map (lambda (n) (gensym "alt")) names)
+        done (gensym "done")
+        attempt (lambda (alternatives)
+                  (let (alternative (first alternatives)
+                        rest-alternatives (rest alternatives)
+                        pass (lambda (b)
+                               `(,done ,@(map (lambda (n) (second (first (filter (lambda (pair) (equals (str (first pair)) n)) b))))
+                                              names))))
+                    (if (empty? rest-alternatives)
+                        (match-test alternative v '() pass fail)
+                        (let (next (gensym "next"))
+                          `(let (,next (lambda () ,(attempt rest-alternatives)))
+                             ,(match-test alternative v '() pass `(,next))))))))
+    `(let (,done (lambda (,@params) ,(k (append (map (lambda (n p) (list (symbol n) p)) names params) bound))))
+       ,(attempt (rest pattern)))))
+
+; The code of a clause, which falls to the code of the clauses after it where its pattern or its guard does not fit.
+(define (match-clause-code clause v after)
+  (let (flat? (and (not (match-guarded? clause)) (not (match-or? (first clause))) (match-shallow? (first clause)))
+        fail (gensym "fail")
+        code (lambda (fail-code)
+               (match-test (first clause) v '()
+                           (lambda (bound)
+                             (let (result `((lambda (,@(map first bound)) ,(second clause)) ,@(map second bound)))
+                               (if (match-guarded? clause)
+                                   `(if ((lambda (,@(map first bound)) ,(first (nth 2 clause))) ,@(map second bound))
+                                        ,result
+                                        ,fail-code)
+                                   result)))
+                           fail-code)))
+    (if flat?
+        (code after)
+        `(let (,fail (lambda () ,after)) ,(code `(,fail))))))
+
+; Code that evaluates to the clauses' choice.
+(define (match-build value clauses)
   (if (empty? clauses)
       `(throw (new NoMatchingClause (str "match: no clause matches " (pr-str ,value)) ,value))
-      (let (clause (first clauses)
-            pattern (first (first clauses)))
-        (cond (match-else? clause) (second clause)
-              (match-nil? clause) `(if (nil? ,inner) ,(second clause) ,(match-build value inner (rest clauses)))
-              (match-record? pattern)
-              (let (info (get case-unions (str (first pattern))))
-                ; The fields are all read before any name is bound, so a name cannot hide an accessor from the next.
-                `(if (,(symbol (str (first pattern) "?")) ,value)
-                     ((lambda (,@(match-parameters (rest pattern))) ,(second clause))
-                      ,@(map (lambda (field) `(,(symbol (str (first pattern) "-" field)) ,value)) (rest info)))
-                     ,(match-build value inner (rest clauses))))
-              :else (let (held (gensym "held"))
-                      `(let (,held (as ,(first pattern) ,inner))
-                         (if (not (instance? (typeof ,(first pattern)) ,inner))
-                             ,(match-build value inner (rest clauses))
-                             ((lambda (,@(match-parameters (rest pattern))) ,(second clause)) ,held))))))))
+      (let (clause (first clauses))
+        (if (match-else? clause)
+            (second clause)
+            (match-clause-code clause value (match-build value (rest clauses)))))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
 (define (match-covered value types)
@@ -1041,12 +1146,7 @@
   (let (parsed (match-clauses clauses))
     (match-check parsed)
     (let (value (gensym "match")
-          inner (gensym "inner")
-          types (filter (lambda (p) (and (list? p) (not (match-record? p))))
-                        (map first (filter (lambda (c) (not (match-else? c))) parsed)))
-          held? (some (lambda (c) (or (match-nil? c) (and (not (match-else? c)) (not (match-record? (first c))))))
-                      parsed))
-      `(let (,value ,x
-             ,inner ,(if held? `(union-value ,value) nil))
-         ,@(if (and (not (empty? types)) (not (some match-else? parsed))) (list (match-covered value types)) '())
-         ,(match-build value inner parsed)))))
+          types (filter match-type? (apply concat (map match-covering parsed))))
+      `(let (,value ,x)
+         ,@(if (and (not (empty? types)) (not (some match-catch-all? parsed))) (list (match-covered value types)) '())
+         ,(match-build value parsed)))))

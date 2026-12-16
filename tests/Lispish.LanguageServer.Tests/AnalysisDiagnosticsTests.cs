@@ -45,6 +45,8 @@ public class AnalysisDiagnosticsTests
     [InlineData("(defunion shape (circle r) (rect w h))\n(define c (circle 1))\n(circle-r c)\n(rect? c)\n(shape? c)")]
     [InlineData("(defunion shape (circle r) (rect w h))\n(match (circle 1) (circle r) r (rect w h) w)")]
     [InlineData("(defunion IntOrText long string)\n(match (new IntOrText 1) (long n) n (string s) 0)")]
+    [InlineData("(defunion shape (circle r) (rect w h))\n(defunion box (boxed v) (none))\n(match (boxed (circle 1)) (boxed (circle r)) :when (> r 0) r (boxed _) 0 (none) 0)")]
+    [InlineData("(match 1 (or (long n) (double n)) :when (> n 0) n :else 0)")]
     [InlineData("(defunion Num :struct long string (:members (method Twice (this (by long)) long (* by 2)) (static Of ((n long)) Num (new Num n))))\n(.Twice (new Num 1) 2)")]
     [InlineData("(defclass Shape (:closed))\n(defclass Circle (:extends Shape))\n(match (new Circle) (Circle c) 1)")]
     [InlineData("(define (f) (define (g) 1) (g))")]

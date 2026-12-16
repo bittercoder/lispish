@@ -150,6 +150,21 @@ internal sealed class SymbolResolver
             written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
         }
 
+        // A match pattern: a name binds, (or pattern...) tries each, (case pattern...) or (Type pattern) names a case or a
+        // type, and anything else, such as a number or :else, is a value.
+        private void Pattern(SExprBase node, Scope scope, Scope clause)
+        {
+            switch (node)
+            {
+                case Symbol: Declare(node, clause); break;
+                case List { IsEmpty: false } list:
+                    Reference(list.First, scope);
+                    foreach (var part in list.Rest) Pattern(part, scope, clause);
+                    break;
+                default: Walk(node, scope, top: false); break;
+            }
+        }
+
         private void Declare(SExprBase node, Scope scope, bool parameter = false)
         {
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
@@ -290,20 +305,18 @@ internal sealed class SymbolResolver
 
                     return true;
                 case "match" when count >= 2:
-                    // Each clause's pattern names a case, and binds the names of its fields for the result.
+                    // Each clause's pattern names a case or a type, and binds names for the guard and the result.
                     Reference(items[0], scope);
                     Walk(items[1], scope, top: false);
-                    for (var i = 2; i < count; i += 2)
+                    for (var i = 2; i < count;)
                     {
                         var clause = new Scope(scope);
-                        if (items[i] is List { IsEmpty: false } pattern)
-                        {
-                            Reference(pattern.First, scope);
-                            foreach (var field in pattern.Rest) Declare(field, clause);
-                        }
-                        else Walk(items[i], scope, top: false);
-
-                        if (i + 1 < count) Walk(items[i + 1], clause, top: false);
+                        Pattern(items[i], scope, clause);
+                        var guarded = i + 3 < count && items[i + 1] is KeywordValue { Name: "when" };
+                        if (guarded) Walk(items[i + 2], clause, top: false);
+                        var result = guarded ? i + 3 : i + 1;
+                        if (result < count) Walk(items[result], clause, top: false);
+                        i = result + 1;
                     }
 
                     return true;
