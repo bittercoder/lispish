@@ -93,6 +93,7 @@ internal sealed partial class Server
             }
         }
 
+        AddMemberTokens(text, Syntax.Of(text).Top, tokens, covered);
         for (var i = 0; i < text.Length;)
         {
             var style = styles[i];
@@ -114,6 +115,22 @@ internal sealed partial class Server
 
         tokens.Sort((a, b) => a.Start.CompareTo(b.Start));
         return tokens;
+    }
+
+    // A .NET name written Type:Member is a type and then a member: a function if it is called, else a property.
+    private static void AddMemberTokens(string text, List<Node> nodes, List<Token> tokens, HashSet<int> covered)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Kind == NodeKind.List) AddMemberTokens(text, node.Children, tokens, covered);
+            if (node.Kind != NodeKind.Atom) continue;
+            var colon = text.IndexOf(':', node.Start, node.End - node.Start);
+            if (colon <= node.Start || colon >= node.End - 1 || !char.IsLetter(text[node.Start]) || covered.Contains(node.Start)) continue;
+            tokens.Add(new Token(node.Start, colon, "type", 0));
+            tokens.Add(new Token(colon + 1, node.End, IsHead(text, node.Start) ? "function" : "property", 0));
+            covered.Add(node.Start);
+            covered.Add(colon + 1);
+        }
     }
 
     // Whether a name is at the front of a list, so is being called.

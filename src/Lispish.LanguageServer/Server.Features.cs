@@ -27,6 +27,18 @@ internal sealed partial class Server
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
         };
+        _requests["textDocument/onTypeFormatting"] = parameters =>
+        {
+            var text = TextOf(parameters);
+            var offset = CursorOffset(new TextIndex(text), parameters);
+            return (string?)parameters!["ch"] switch
+            {
+                "\n" => Formatting.IndentEdits(text, offset),
+                // Closing the outermost bracket of a top-level form formats that form.
+                ")" => Formatting.ClosingEdits(text, offset),
+                _ => []
+            };
+        };
         _requests["textDocument/codeAction"] = parameters =>
         {
             var text = TextOf(parameters);
@@ -81,7 +93,7 @@ internal sealed partial class Server
         if (ResolveAt(parameters) is not var (resolution, index)) return result;
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
-        if (!resolution.IsLocal && OriginAt(uri, CursorOffset(index, parameters)) is { } origin)
+        if (!resolution.IsLocal && NameOriginAt(uri, CursorOffset(index, parameters)) is { } origin)
         {
             foreach (var site in _crossFile.Sites(origin).Where(s => includeDeclaration || !s.IsDeclaration))
                 result.Add(new JsonObject
@@ -209,6 +221,7 @@ internal sealed partial class Server
             names.AddRange(require.Refer.Select(r => r.Local));
         }
 
+        if (_crossFile.LoadedNames(file) is { } loaded) names.AddRange(loaded);
         return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 

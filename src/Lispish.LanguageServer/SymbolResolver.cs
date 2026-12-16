@@ -3,6 +3,9 @@ namespace Lispish.LanguageServer;
 /// <summary>A stretch of text, as offsets: Start is the first character and End is just after the last.</summary>
 internal readonly record struct TextRange(int Start, int End);
 
+/// <summary>What a written name stands for: a name in code, the name of a member of a class, or a type.</summary>
+internal enum UseKind { Code, Member, Type }
+
 /// <summary>One writing of a name, and whether it is the writing that introduces the name.</summary>
 internal sealed record Occurrence(TextRange Range, bool IsDeclaration);
 
@@ -34,11 +37,18 @@ internal sealed class SymbolResolver
     }
 
     /// <summary>One writing of a name for tools that colour it: where, whether it is a local, a parameter, or a declaration.</summary>
-    internal readonly record struct Use(TextRange Range, string Name, bool IsLocal, bool IsParameter, bool IsDeclaration);
+    internal readonly record struct Use(TextRange Range, string Name, bool IsLocal, bool IsParameter, bool IsDeclaration, UseKind Kind = UseKind.Code);
 
-    private readonly record struct Written(TextRange Range, string Name, Binding? Binding, bool IsDeclaration);
+    private readonly record struct Written(TextRange Range, string Name, Binding? Binding, bool IsDeclaration, UseKind Kind = UseKind.Code);
+
+    /// <summary>A written <c>Type:Member</c>, which is not a binding: where it is, and the two parts of it.</summary>
+    internal readonly record struct Qualified(TextRange Range, string Type, string Member);
 
     private readonly List<Written> _written = [];
+    private readonly List<Qualified> _qualified = [];
+
+    /// <summary>Every <c>Type:Member</c> written as code, in the order written.</summary>
+    public IReadOnlyList<Qualified> QualifiedNames => _qualified;
 
     private SymbolResolver()
     {
@@ -58,7 +68,8 @@ internal sealed class SymbolResolver
         }
 
         var resolver = new SymbolResolver();
-        new Walker(text, new TextIndex(text), resolver._written).WalkTopLevel(forms);
+        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified).WalkTopLevel(forms);
+        resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
     }
@@ -78,7 +89,7 @@ internal sealed class SymbolResolver
 
     /// <summary>Every name written as code, in the order written.</summary>
     public IEnumerable<Use> Uses =>
-        _written.Select(w => new Use(w.Range, w.Name, w.Binding is not null, w.Binding is { IsParameter: true }, w.IsDeclaration));
+        _written.Select(w => new Use(w.Range, w.Name, w.Binding is not null, w.Binding is { IsParameter: true }, w.IsDeclaration, w.Kind));
 
     /// <summary>Where each local that is declared and never used is, leaving out parameters.</summary>
     public IEnumerable<(TextRange Range, string Name)> UnusedLocals() =>
@@ -99,7 +110,7 @@ internal sealed class SymbolResolver
         public Binding? Find(string name) => _names.TryGetValue(name, out var found) ? found : parent?.Find(name);
     }
 
-    private sealed class Walker(string text, TextIndex index, List<Written> written)
+    private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -124,10 +135,19 @@ internal sealed class SymbolResolver
                 : null;
         }
 
-        private void Reference(SExprBase node, Scope scope)
+        private void Reference(SExprBase node, Scope scope, UseKind kind = UseKind.Code)
         {
+            if (node is Symbol { Package: not null } member && member.Position.IsKnown)
+            {
+                var start = index.Offset(member.Position);
+                var length = member.Package!.Length + 1 + member.Name.Length;
+                if (start + length <= text.Length && string.CompareOrdinal(text, start, member.Package + ":" + member.Name, 0, length) == 0)
+                    qualified.Add(new Qualified(new TextRange(start, start + length), member.Package, member.Name));
+                return;
+            }
+
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
-            written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false));
+            written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
         }
 
         private void Declare(SExprBase node, Scope scope, bool parameter = false)
@@ -166,7 +186,7 @@ internal sealed class SymbolResolver
                 if (parameter is List { IsEmpty: false } pair)
                 {
                     Declare(pair.First, scope, parameter: true);
-                    foreach (var type in pair.Rest) Reference(type, outside);
+                    foreach (var type in pair.Rest) Reference(type, outside, UseKind.Type);
                 }
                 else Declare(parameter, scope, parameter: true);
             }
@@ -246,7 +266,12 @@ internal sealed class SymbolResolver
                     DeclareTyped(items[2], inner, scope);
                     WalkBody(items, 3, inner);
                     return true;
-                case "defgeneric" or "defrecord" or "defexception" or "definterface" or "defprotocol" when count >= 2:
+                case "definterface" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    InterfaceMembers(items.Skip(2), scope);
+                    return true;
+                case "defgeneric" or "defrecord" or "defexception" or "defprotocol" when count >= 2:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     return true;
@@ -284,6 +309,24 @@ internal sealed class SymbolResolver
                     Declare(loop.First, each);
                     WalkBody(items, 2, each);
                     return true;
+                case "case" when count >= 2:
+                    // (case x value result... default): the values are data, never evaluated.
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    for (var i = 2; i < count; i += 2)
+                    {
+                        if (i + 1 < count) Walk(items[i + 1], scope, top: false);
+                        else Walk(items[i], scope, top: false);
+                    }
+
+                    return true;
+                case "raise-event" when count >= 3:
+                    // (raise-event object Event argument...): the event is a member, not a name in scope.
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    Reference(items[2], scope, UseKind.Member);
+                    WalkAll(items.Skip(3), scope);
+                    return true;
                 case "try":
                     Reference(items[0], scope);
                     foreach (var item in items.Skip(1)) Clause(item, scope);
@@ -294,7 +337,7 @@ internal sealed class SymbolResolver
                     Walk(items[2], scope, top: false);
                     foreach (var item in items.Skip(3))
                     {
-                        if (item is List { Count: >= 2 } method) MethodBody(method.ToArray(), 0, 1, 2, scope);
+                        if (item is List { Count: >= 2 } method) MethodBody(method.ToArray(), 0, 1, 2, scope, headKind: UseKind.Code);
                     }
 
                     return true;
@@ -404,20 +447,47 @@ internal sealed class SymbolResolver
                         break;
                     default:
                         // :implements and :extends hold more members; any other list is a method written as (Name (this ...) body...).
-                        if (items[0] is KeywordValue) Members(items.Skip(1), scope);
+                        if (items[0] is KeywordValue { Name: "args" }) WalkAll(items.Skip(1), scope);
+                        else if (items[0] is KeywordValue) Members(items.Skip(1), scope);
                         else if (items.Length >= 2 && items[1] is List) MethodBody(items, 0, 1, 2, scope);
                         break;
                 }
             }
         }
 
-        private void MethodBody(SExprBase[] items, int head, int parameters, int body, Scope scope, int typeAt = -1)
+        // The members of a definterface: (Name (this (name Type)...) ReturnType body...) as well as property, event and static.
+        private void InterfaceMembers(IEnumerable<SExprBase> members, Scope scope)
         {
-            Reference(items[head], scope);
+            foreach (var member in members)
+            {
+                if (member is not List { IsEmpty: false } list) continue;
+                var items = list.ToArray();
+                switch ((items[0] as Symbol)?.Name)
+                {
+                    case "static" when items.Length >= 3:
+                        MethodBody(items, 0, 2, 4, scope, typeAt: 3);
+                        break;
+                    case "property" or "event":
+                        foreach (var accessor in items.Skip(2))
+                            if (accessor is List { Count: >= 2, First: Symbol { Name: "get" or "set" or "init" or "add" or "remove" } } a)
+                                MethodBody(a.ToArray(), 0, 1, 2, scope);
+                        break;
+                    default:
+                        if (items[0] is KeywordValue) break;
+                        if (items.Length >= 3 && items[1] is List) MethodBody(items, 0, 1, 3, scope, typeAt: 2);
+                        break;
+                }
+            }
+        }
+
+        private void MethodBody(SExprBase[] items, int head, int parameters, int body, Scope scope, int typeAt = -1,
+            UseKind headKind = UseKind.Member)
+        {
+            Reference(items[head], scope, headKind);
             if (parameters >= items.Length) return;
             var inner = new Scope(scope);
             DeclareTyped(items[parameters], inner, scope);
-            if (typeAt >= 0 && typeAt < items.Length) Reference(items[typeAt], scope);
+            if (typeAt >= 0 && typeAt < items.Length) Reference(items[typeAt], scope, UseKind.Type);
             WalkBody(items, body, inner);
         }
     }

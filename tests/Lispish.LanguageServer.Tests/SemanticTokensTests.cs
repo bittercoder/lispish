@@ -49,6 +49,20 @@ public class SemanticTokensTests
     }
 
     [Fact]
+    public void ATypeAndItsMemberAreToldApart() =>
+        Assert.Equal(
+            ["0:1:11 type", "0:13:3 function", "0:17:11 type", "0:29:2 property"],
+            Tokens("(System.Math:Abs System.Math:PI)"));
+
+    [Fact]
+    public void AShortTypeNameIsAType() =>
+        Assert.Equal(["0:1:4 type", "0:6:3 function"], Tokens("(Math:Max 1 2)").Take(2));
+
+    [Fact]
+    public void AMemberTypeAndMemberAreTokensWhileTheTextDoesNotParse() =>
+        Assert.Contains("0:1:4 type", Tokens("(Math:Max 1"));
+
+    [Fact]
     public void ADefinitionsParametersAndUsesAreTold() =>
         Assert.Equal(
             [

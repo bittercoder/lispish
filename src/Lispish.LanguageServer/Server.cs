@@ -36,6 +36,7 @@ internal sealed partial class Server
         RegisterFeatures();
         RegisterWorkspaceHandlers();
         RegisterLensHandlers();
+        RegisterSettingsHandlers();
     }
 
     /// <summary>Serves the client until it says to exit or goes away.</summary>
@@ -50,7 +51,12 @@ internal sealed partial class Server
     {
         var method = (string?)message["method"];
         var id = message["id"];
-        if (method is null) return; // a response to a request that this server never sends
+        if (method is null)
+        {
+            Answered(message); // a response to a request of the server's
+            return;
+        }
+
 
         if (id is null)
         {
@@ -91,6 +97,7 @@ internal sealed partial class Server
     private JsonNode? Initialize(JsonNode? parameters)
     {
         _initialized = true;
+        ReadClientSettings(parameters);
         StartWorkspace(parameters);
         return new JsonObject
         {

@@ -58,7 +58,7 @@ public class CompletionResolveTests
         var item = Assert.Single(Complete(client, "(filt", 0, 5), i => (string?)i!["label"] == "filter")!;
         var resolved = client.Request("completionItem/resolve", item.DeepClone())["result"]!;
         Assert.Contains("function", (string?)resolved["documentation"]!["value"]);
-        Assert.Equal("filter", (string?)resolved["detail"]);
+        Assert.Equal("(filter pred coll)", (string?)resolved["detail"]);
     }
 
     [Fact]

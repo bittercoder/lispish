@@ -74,7 +74,10 @@ internal sealed partial class Server
             return ranges.Any(r => r.Start <= site.Range.Start && site.Range.End <= r.End);
         }
 
-        return [.. sites.Where(s => !s.IsDeclaration && !InHeader(s))];
+        // The name that a defmethod is written with is not a use of the generic function.
+        bool IsMethodName(Site site) => site.File.Definitions.Any(d => d.SymbolKind == 6 && d.NameStart == site.Range.Start);
+
+        return [.. sites.Where(s => !s.IsDeclaration && !InHeader(s) && !IsMethodName(s))];
     }
 
     // ---- call hierarchy
@@ -90,12 +93,13 @@ internal sealed partial class Server
             ["uri"] = uri,
             ["range"] = index.Range(d.Start, d.End),
             ["selectionRange"] = index.Range(d.NameStart, d.NameEnd),
-            ["data"] = new JsonObject { ["uri"] = uri, ["name"] = d.Name }
+            ["data"] = new JsonObject { ["uri"] = uri, ["name"] = d.Name, ["start"] = d.Start }
         };
     }
 
+    // What a call can name: a function or macro, or a record's constructor.
     private static Definition? FunctionNamed(FileInfo file, string name) =>
-        file.Definitions.FirstOrDefault(d => d.Name == name && d.SymbolKind == 12);
+        file.Definitions.FirstOrDefault(d => d.Name == name && d.SymbolKind is 12 or 23);
 
     private JsonNode? PrepareCallHierarchy(JsonNode? parameters)
     {
@@ -111,7 +115,8 @@ internal sealed partial class Server
 
     private (FileInfo File, Definition Definition)? ItemTarget(JsonNode? parameters) =>
         parameters?["item"]?["data"] is { } data && _workspace.Find((string)data["uri"]!) is { } file
-            && FunctionNamed(file, (string)data["name"]!) is { } definition
+            && file.Definitions.FirstOrDefault(d => d.Name == (string)data["name"]! && d.Start == (int?)data["start"])
+                is { } definition
             ? (file, definition)
             : null;
 
@@ -122,7 +127,7 @@ internal sealed partial class Server
         var callers = new List<(FileInfo File, Definition Caller, JsonArray Ranges)>();
         foreach (var site in Usages(_crossFile.Sites(new Origin(file, definition.Name))))
         {
-            var caller = site.File.Definitions.FirstOrDefault(d => d.SymbolKind != 6 && d.Start <= site.Range.Start && site.Range.End <= d.End);
+            var caller = site.File.Definitions.FirstOrDefault(d => d.Start <= site.Range.Start && site.Range.End <= d.End);
             if (caller is null) continue;
             var entry = callers.FirstOrDefault(c => c.File.Uri == site.File.Uri && c.Caller.Start == caller.Start);
             if (entry.Ranges is null) callers.Add(entry = (site.File, caller, []));
@@ -140,7 +145,8 @@ internal sealed partial class Server
         if (ItemTarget(parameters) is not var (file, definition) || SymbolResolver.TryCreate(file.Text) is not { } resolver) return result;
         var index = new TextIndex(file.Text);
         var callees = new List<(FileInfo File, Definition Callee, JsonArray Ranges)>();
-        foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && definition.Start <= u.Range.Start && u.Range.End <= definition.End))
+        foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && definition.Start <= u.Range.Start && u.Range.End <= definition.End
+                && !(definition.SymbolKind == 6 && u.Range.Start == definition.NameStart)))
         {
             if (_crossFile.OriginOf(file, use.Name) is not { } origin || FunctionNamed(origin.File, origin.Name) is not { } callee) continue;
             var entry = callees.FirstOrDefault(c => c.File.Uri == origin.File.Uri && c.Callee.Start == callee.Start);

@@ -46,7 +46,7 @@ public class AnalysisDiagnosticsTests
     [InlineData("(try (raise-error \"x\") (catch Exception e (str e)))")]
     [InlineData("(doseq (i (list 1 2)) (println i))")]
     [InlineData("(define-async (f) (await (Task:Delay 1)))")]
-    [InlineData("(defclass counter (field count 0) (method (bump) (set! count (+ count 1))))")]
+    [InlineData("(defclass counter (property count int) (method bump (this) void (set! (.count this) (+ (.count this) 1))))")]
     [InlineData("(cond (= 1 2) 3 :else 4)")]
     public void KnownNamesAreNotFlagged(string text)
     {
@@ -63,6 +63,38 @@ public class AnalysisDiagnosticsTests
         client.Open("file:///main.lsp", "(require lib :refer (twice) :as l)\n(twice 1)\n(l/thrice 2)\n(l/missing 3)");
         var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
         Assert.Empty(found.Where(d => ((string?)d["message"])!.Contains("twice") || ((string?)d["message"])!.Contains("thrice")));
+    }
+
+    [Fact]
+    public void ANameExportedWithoutADefinitionIsNotTakenForAMacro()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export ghost))\n(define (other) 1)"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open("file:///main.lsp", "(require lib :refer (ghost))\n(ghost 1)\n(nope-here 2)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+        Assert.Contains(found, d => ((string?)d["message"])!.Contains("nope-here"));
+    }
+
+    [Fact]
+    public void AFileWithNoMacroInTheWorkspaceDoesNoExpansionWork()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(define (f x) (+ x 1))\n(f 1)\n(nope 2)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+        Assert.Single(found);
+        Assert.Equal(0, client.Server.ExpansionRuns);
+    }
+
+    [Fact]
+    public void AFileWithAMacroDoesExpansionWork()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(defmacro swap (a b) `(list ,b ,a))\n(swap 1 2)");
+        client.Notification("textDocument/publishDiagnostics");
+        Assert.True(client.Server.ExpansionRuns > 0);
     }
 
     [Fact]
@@ -83,8 +115,9 @@ public class AnalysisDiagnosticsTests
             using var client = new TestClient();
             client.Initialize();
             client.Open("file:///" + file, File.ReadAllText(Path.Combine(root!, file)));
-            var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
-            Assert.True(found.Count == 0, file + ": " + string.Join(", ", found.Select(f => (string?)f["message"])));
+            var found = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+                .Where(d => (int?)d!["severity"] == 2).ToList();
+            Assert.True(found.Count == 0, file + ": " + string.Join(", ", found.Select(f => (string?)f!["message"])));
         }
     }
 

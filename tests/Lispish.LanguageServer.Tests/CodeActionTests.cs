@@ -45,6 +45,28 @@ public class CodeActionTests
     }
 
     [Fact]
+    public void AnUnterminatedStringCanBeClosedAtTheEndOfItsLine()
+    {
+        const string text = "(print \"hello)\n(print 2)";
+        var fix = Titled(Actions(text, 0, 7), "Close the string")!;
+        Assert.Equal("quickfix", (string?)fix["kind"]);
+        Assert.Equal("(print \"hello)\"\n(print 2)", Apply(text, fix));
+    }
+
+    [Fact]
+    public void AnUnterminatedStringIsNotOfferedAwayFromIt() =>
+        Assert.Null(Titled(Actions("(print 1)\n(print \"hello)\n(print 2)", 0, 2), "Close the string"));
+
+    [Fact]
+    public void AnUnterminatedBlockCommentCanBeClosedAtTheEnd()
+    {
+        const string text = "(define x 1)\n#| a note\n(define y 2)";
+        var fix = Titled(Actions(text, 1, 1), "Close the block comment")!;
+        Assert.Equal("quickfix", (string?)fix["kind"]);
+        Assert.Equal("(define x 1)\n#| a note\n(define y 2) |#", Apply(text, fix));
+    }
+
+    [Fact]
     public void AMissingCloseBracketAtTheEndCanBeAdded()
     {
         const string text = "(define x (+ 1 2)";

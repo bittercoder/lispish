@@ -119,6 +119,27 @@ public class SignatureHelpTests
     }
 
     [Theory]
+    [InlineData("(map |", "(map f coll & colls)")]
+    [InlineData("(filter even? |", "(filter pred coll)")]
+    [InlineData("(take |", "(take n coll)")]
+    [InlineData("(cons 1 |", "(cons x coll)")]
+    [InlineData("(+ 1 |", "(+ & numbers)")]
+    [InlineData("(- 1 |", "(- x & more)")]
+    [InlineData("(< 1 |", "(< x & more)")]
+    [InlineData("(apply + |", "(apply f & args)")]
+    [InlineData("(pair 1 |", "(pair first second)")]
+    [InlineData("(int |", "(int x)")]
+    public void ACSharpBuiltInShowsParametersFromCoreLsp(string text, string label)
+    {
+        var help = Help(text)!;
+        Assert.Equal(label, (string?)help["signatures"]![0]!["label"]);
+    }
+
+    [Fact]
+    public void ARestParameterOfACSharpBuiltInStaysActive() =>
+        Assert.Equal(1, (int?)Help("(- 1 2 3 4 |")!["activeParameter"]);
+
+    [Theory]
     [InlineData("(define x 1)\n|")]
     [InlineData("(unknown-thing 1 |)")]
     [InlineData("(define (f a) 1)\n(f| 1)")] // on the name itself

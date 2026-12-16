@@ -3,8 +3,11 @@ namespace Lispish.LanguageServer;
 /// <summary>One name a require brings in with :refer, as it is written in the module and as the requirer calls it.</summary>
 internal sealed record Referred(string Name, string Local);
 
-/// <summary>A top-level require: what it asks for and the names it brings in.</summary>
-internal sealed record RequireInfo(string Target, bool ByName, string? Alias, IReadOnlyList<Referred> Refer);
+/// <summary>
+/// A require: what it asks for and the names it brings in. A <c>(load "path")</c> is kept as one with nothing named
+/// and IsLoad set: it evaluates a file that is not a module, whose definitions all become global.
+/// </summary>
+internal sealed record RequireInfo(string Target, bool ByName, string? Alias, IReadOnlyList<Referred> Refer, bool IsLoad = false);
 
 /// <summary>What the workspace knows of one file: its text, whether a client has it open, and what it defines and requires.</summary>
 internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? ModuleName,
@@ -21,6 +24,20 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     }
 
     public IReadOnlyList<string> ExportList { get; init; } = [];
+
+    /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
+    public bool UnfollowedLoad { get; init; }
+
+    private bool? _usesWebHost;
+
+    /// <summary>Whether the file uses the lispish-web host: it has a <c>defendpoints</c> form or requires or loads web.lsp.</summary>
+    public bool UsesWebHost => _usesWebHost ??= Requires.Any(r => r.Target == "web.lsp" || r.Target.EndsWith("/web.lsp", StringComparison.Ordinal))
+        || Text.Contains("(defendpoints", StringComparison.Ordinal);
+
+    private bool? _definesMacro;
+
+    /// <summary>Whether the file defines a macro with <c>defmacro</c>.</summary>
+    public bool DefinesMacro => _definesMacro ??= Definitions.Any(d => d.Form == "defmacro");
 }
 
 /// <summary>
@@ -165,11 +182,37 @@ internal sealed class Workspace
                 if (list.Count == 3 && list[2] is List { IsEmpty: false } export)
                     exports.AddRange(export.Rest.OfType<Symbol>().Where(s => s.Package is null).Select(s => s.Name));
             }
-            else if (head.Name == "require" && ReadRequire(list) is { } require) requires.Add(require);
+            else CollectRequires(list, requires);
         }
 
-        return new FileInfo(uri, text, open, module, Definitions.Find(text), requires) { ExportList = exports };
+        var loads = requires.Count(r => r.IsLoad);
+        return new FileInfo(uri, text, open, module, Definitions.Find(text), requires)
+        {
+            ExportList = exports,
+            UnfollowedLoad = forms.Sum(CountLoads) > loads
+        };
     }
+
+    // Forms that run their parts in the scope they are in, so a require inside one brings its names into that scope.
+    private static readonly HashSet<string> Transparent = ["do", "if", "when", "unless", "and", "or"];
+
+    // A require is followed where the evaluator links its names into the file's own scope: at the top level, or inside
+    // forms that do not make a scope. Inside a function, let and the like the names belong to that scope only.
+    private static void CollectRequires(List form, List<RequireInfo> requires)
+    {
+        if (form is not { IsEmpty: false, First: Symbol { Package: null } head }) return;
+        if (head.Name == "require") { if (ReadRequire(form) is { } require) requires.Add(require); }
+        // load is a function of a path relative to the file, and what it defines is global wherever it runs; it is only
+        // followed where it surely runs, and from a literal path.
+        else if (head.Name == "load" && form is { Count: 2 } && form[1] is StringValue path)
+            requires.Add(new RequireInfo(path.Value, false, null, [], IsLoad: true));
+        else if (Transparent.Contains(head.Name))
+            foreach (var part in form.Rest.OfType<List>()) CollectRequires(part, requires);
+    }
+
+    // How many forms in the tree have load at their head.
+    private static int CountLoads(SExprBase form) =>
+        form is List list ? (list is { IsEmpty: false, First: Symbol { Package: null, Name: "load" } } ? 1 : 0) + list.Sum(CountLoads) : 0;
 
     private static RequireInfo? ReadRequire(List form)
     {

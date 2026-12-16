@@ -65,6 +65,76 @@ internal static class Formatting
         return result;
     }
 
+    /// <summary>
+    /// The edit that indents the line the cursor is on, just after a newline was typed, as the formatter would lay it out:
+    /// the form around the cursor is completed with a placeholder where the next thing goes, closed if it is still open, and
+    /// formatted, and the placeholder's indentation is used. None inside a string or comment.
+    /// </summary>
+    public static JsonArray IndentEdits(string text, int offset)
+    {
+        var syntax = Syntax.Of(text);
+        var lineStart = text.LastIndexOf('\n', Math.Max(offset - 1, 0)) + 1;
+        if (offset == 0 || offset < lineStart) lineStart = 0;
+        var blank = lineStart;
+        while (blank < offset && text[blank] is ' ' or '\t') blank++;
+        if (blank != offset) return []; // the cursor is not at the start of a line's text
+        if (syntax.Comments.Any(c => c.Start < offset && offset < c.End) || StringContains(syntax.Top, offset)) return [];
+
+        var form = syntax.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start < offset && (offset < n.End || !n.Closed));
+        var indent = "";
+        if (form is not null)
+        {
+            // The form up to the cursor, a placeholder, the rest of the form, and brackets for what is left open.
+            const string marker = "lispish-cursor-marker";
+            var after = text[offset..form.End];
+            var snippet = text[form.Start..offset] + marker + (after.Length > 0 && !char.IsWhiteSpace(after[0]) && after[0] != ')' ? " " : "") + after;
+            if (!form.Closed) snippet += new string(')', OpenLists(Syntax.Of(snippet)));
+            string formatted;
+            try
+            {
+                formatted = Formatter.Format(snippet);
+            }
+            catch (ParseException)
+            {
+                return [];
+            }
+
+            var line = formatted.Split('\n').FirstOrDefault(l => l.Contains(marker));
+            if (line is null) return [];
+            var formColumn = form.Start - (form.Start == 0 ? 0 : text.LastIndexOf('\n', form.Start - 1) + 1);
+            indent = new string(' ', line.IndexOf(marker, StringComparison.Ordinal) + formColumn);
+        }
+
+        if (text[lineStart..offset] == indent) return [];
+        return
+        [
+            new JsonObject
+            {
+                ["range"] = new TextIndex(text).Range(lineStart, offset),
+                ["newText"] = indent
+            }
+        ];
+    }
+
+    /// <summary>The edit that formats a top-level form whose closing bracket was just typed at the offset, else none.</summary>
+    public static JsonArray ClosingEdits(string text, int offset) =>
+        offset > 0 && text[offset - 1] == ')' && Syntax.Of(text).Top.Any(n => n.Kind == NodeKind.List && n.Closed && n.End == offset)
+            ? RangeEdits(text, offset - 1, offset - 1)
+            : [];
+
+    private static bool StringContains(List<Node> nodes, int offset) =>
+        nodes.Any(n => n.Kind == NodeKind.String ? n.Start < offset && offset < n.End
+            : n.Kind == NodeKind.List && n.Start < offset && offset <= n.End && StringContains(n.Children, offset));
+
+    // How many lists are still open at the end of the text.
+    private static int OpenLists(Syntax syntax)
+    {
+        var count = 0;
+        for (var level = syntax.Top; level.LastOrDefault(n => n.Kind == NodeKind.List) is { Closed: false } open; level = open.Children)
+            count++;
+        return count;
+    }
+
     private static JsonObject EndOf(string text)
     {
         var line = 0;

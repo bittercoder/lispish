@@ -1,0 +1,58 @@
+using System.Reflection;
+
+namespace Lispish.LanguageServer;
+
+/// <summary>
+/// Checks of .NET type and member names written as code. A type is judged only where that needs no code of the user's
+/// to be loaded: a type of the <c>System</c> namespaces, which the runtime has, and a class that the workspace defines.
+/// Any other name might be a type of an assembly that the host loads, or an alias it defines, so it is left alone.
+/// </summary>
+internal sealed partial class Server
+{
+    private const BindingFlags StaticMembers = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+
+    private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, List<TextRange> opaque, Report add)
+    {
+        bool Hidden(TextRange range) => opaque.Any(o => o.Start <= range.Start && range.End <= o.End);
+
+        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
+            if (!Hidden(use.Range) && !DefinedHere(file, use.Name) && !FrameworkType(use.Name, out _))
+                add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type");
+
+        foreach (var qualified in resolver.QualifiedNames)
+        {
+            if (Hidden(qualified.Range)) continue;
+            var member = qualified.Member.Contains('<') ? qualified.Member[..qualified.Member.IndexOf('<')] : qualified.Member;
+            if (IsSystemType(qualified.Type) && !DefinedHere(file, qualified.Type))
+            {
+                if (!FrameworkType(qualified.Type, out var type))
+                    add(qualified.Range, $"'{qualified.Type}' is not a .NET type", Warning, "unknown-type");
+                else if (!type.ContainsGenericParameters && type.GetMember(member, StaticMembers).Length == 0)
+                    add(qualified.Range, $"'{qualified.Type}' has no public static member '{member}'", Warning, "unknown-member");
+            }
+            else if (ClassOf(file, qualified.Type) is { } statics && !statics.Contains(member)
+                     && typeof(object).GetMember(member, StaticMembers).Length == 0)
+                add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member");
+        }
+    }
+
+    // A written type of the System namespaces, which the runtime itself provides.
+    private static bool IsSystemType(string name) =>
+        (name.StartsWith("System.", StringComparison.Ordinal)) && !name.Contains('<') && !name.Contains(':') && name.Length > 7;
+
+    // An attribute may be written without Attribute on the end.
+    private static bool FrameworkType(string name, out Type type) =>
+        DotNet.TryFindType(name, out type) || DotNet.TryFindType(name + "Attribute", out type);
+
+    // Whether a document defines something of that name, which would stand in the way of a framework type of it.
+    private bool DefinedHere(FileInfo file, string name) =>
+        file.Definitions.Any(d => d.Name == name) || _crossFile.OriginOf(file, name) is not null;
+
+    // The static members of a class that a name means, if it is one defclass without a base class that could add more.
+    private HashSet<string>? ClassOf(FileInfo file, string name)
+    {
+        var syntaxOf = new Dictionary<string, Syntax>();
+        if (ClassForm(file, name, syntaxOf) is not { } owner || Extends(owner.Text, owner.Form)) return null;
+        return [.. ClassMembers(owner.Text, owner.Form, "static").Where(s => s.Children.Count > 1).Select(s => Word(owner.Text, s.Children[1]))];
+    }
+}

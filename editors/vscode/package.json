@@ -50,6 +50,79 @@
           },
           "default": [],
           "description": "Arguments for the language server, such as [\"run\", \"--project\", \"src/Lispish.LanguageServer\", \"--no-launch-profile\"] for dotnet."
+        },
+        "lispish.inlayHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the parameter name before each argument of a call to a known function."
+        },
+        "lispish.diagnostics.severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {},
+          "description": "How serious each kind of diagnostic is, or \"off\" to hide it. Parse errors are always errors.",
+          "properties": {
+            "undefined-symbol": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A name that is not defined."
+            },
+            "wrong-arity": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A call with the wrong number of arguments."
+            },
+            "unknown-type": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A .NET type that does not exist."
+            },
+            "unknown-member": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A .NET static member that does not exist."
+            },
+            "unused": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "hint",
+              "description": "An unused local or unused private definition."
+            }
+          }
         }
       }
     },

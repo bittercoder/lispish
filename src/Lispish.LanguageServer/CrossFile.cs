@@ -10,7 +10,17 @@ internal sealed record Site(FileInfo File, TextRange Range, bool IsDeclaration, 
 internal sealed class CrossFile(Workspace workspace)
 {
     /// <summary>Where a name written in a file comes from, or null if the file does not define it or import it.</summary>
-    public Origin? OriginOf(FileInfo file, string name, int? at = null)
+    public Origin? OriginOf(FileInfo file, string name, int? at = null) =>
+        Direct(file, name, at, 0) is { } found ? Follow(found, 0) : null;
+
+    // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
+    private Origin Follow(Origin origin, int depth)
+    {
+        if (depth > 16 || origin.File.Definitions.Any(d => d.Name == origin.Name && d.SymbolKind != 6)) return origin;
+        return Direct(origin.File, origin.Name, null, 0) is { } next && next != origin ? Follow(next, depth + 1) : origin;
+    }
+
+    private Origin? Direct(FileInfo file, string name, int? at, int depth)
     {
         var slash = name.IndexOf('/');
         if (slash > 0 && name.Length > 1)
@@ -29,47 +39,102 @@ internal sealed class CrossFile(Workspace workspace)
                     return new Origin(target, referred.Name);
         // A require with neither an alias nor a :refer list brings in every export under its own name.
         foreach (var require in file.Requires.Where(r => r.Alias is null && r.Refer.Count == 0))
-            if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(name))
-                return new Origin(target, name);
+        {
+            if (workspace.Resolve(file, require) is not { } target) continue;
+            if (require.IsLoad && target.ModuleName is not null) continue;
+            if (target.Exports.Contains(name)) return new Origin(target, name);
+            // Whatever a loaded file loads is global as well.
+            if (require.IsLoad && depth < 16 && Direct(target, name, null, depth + 1) is { } deeper) return deeper;
+        }
+
         return null;
     }
 
-    // Whether an offset is inside a top-level require form, where an imported name is written under its original name.
-    private static bool InRequire(FileInfo file, int offset) =>
-        Syntax.Of(file.Text).Top.Any(n => n.Start <= offset && offset <= n.End && file.Text.AsSpan(n.Start).StartsWith("(require"));
+    /// <summary>
+    /// For a name that a file imports under a :rename, the file's own name for it: it is renamed and looked up where it is
+    /// written in that file, apart from the original, and only goes further if the file exports it again.
+    /// </summary>
+    public Origin? LocalNameOf(FileInfo file, string name) =>
+        !name.Contains('/') && file.Requires.Any(r => r.Refer.Any(x => x.Local == name && x.Name != name))
+        && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)
+            ? new Origin(file, name)
+            : null;
 
-    /// <summary>Every writing of an origin: in its own file and in each file that imports it. Files that do not parse are left out.</summary>
+    // Whether an offset is inside a require form, where an imported name is written under its original name.
+    private static bool InRequire(FileInfo file, int offset) =>
+        InRequire(file.Text, Syntax.Of(file.Text).Top, offset);
+
+    private static bool InRequire(string text, List<Node> nodes, int offset) =>
+        nodes.Any(n => n.Kind == NodeKind.List && n.Start <= offset && offset <= n.End
+            && (text.AsSpan(n.Start).StartsWith("(require") || InRequire(text, n.Children, offset)));
+
+    /// <summary>Every writing of an origin: in its own file and in each file that imports it, also through modules that re-export it. Files that do not parse are left out.</summary>
     public List<Site> Sites(Origin origin)
     {
         var sites = new List<Site>();
         var seen = new HashSet<(string, TextRange)>();
+        var visited = new HashSet<(string, string)>();
 
         void Add(FileInfo file, TextRange range, bool declaration, bool editable)
         {
             if (seen.Add((file.Uri, range))) sites.Add(new Site(file, range, declaration, editable));
         }
 
-        if (SymbolResolver.TryCreate(origin.File.Text) is { } own)
-            foreach (var o in own.Globals(origin.Name)) Add(origin.File, o.Range, o.IsDeclaration, true);
-
-        foreach (var (file, require) in workspace.Importers(origin.File))
+        // Past a :rename on the way, the name is the importer's own and is not changed by renaming the original.
+        void Visit(FileInfo exporter, string name, bool editable)
         {
-            if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
-            foreach (var referred in require.Refer.Where(r => r.Name == origin.Name))
+            if (!visited.Add((exporter.Uri, name))) return;
+            foreach (var (file, require) in workspace.Importers(exporter))
             {
-                foreach (var o in resolver.Globals(origin.Name)) Add(file, o.Range, false, true);
-                if (referred.Local != origin.Name)
-                    foreach (var o in resolver.Globals(referred.Local)) Add(file, o.Range, false, false);
+                if (require.IsLoad && exporter.ModuleName is not null) continue;
+                if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
+                foreach (var referred in require.Refer.Where(r => r.Name == name))
+                {
+                    // Under a :rename the original name is only written in the require; elsewhere the name means something else.
+                    foreach (var o in resolver.Globals(name).Where(o => referred.Local == name || InRequire(file, o.Range.Start)))
+                        Add(file, o.Range, false, editable);
+                    if (referred.Local != name)
+                        foreach (var o in resolver.Globals(referred.Local)) Add(file, o.Range, false, false);
+                    // What the file exports under its local name is that name for whoever imports it.
+                    if (file.ExportList.Contains(referred.Local)) Visit(file, referred.Local, editable && referred.Local == name);
+                }
+
+                if (require.Alias is null && require.Refer.Count == 0 && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6))
+                    foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
+
+                // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.
+                if (require.IsLoad) Visit(file, name, editable);
+
+                if (require.Alias is { } alias)
+                    foreach (var o in resolver.Globals($"{alias}/{name}"))
+                        Add(file, new TextRange(o.Range.Start + alias.Length + 1, o.Range.End), false, editable);
             }
-
-            if (require.Alias is null && require.Refer.Count == 0 && !file.Definitions.Any(d => d.Name == origin.Name && d.SymbolKind != 6))
-                foreach (var o in resolver.Globals(origin.Name)) Add(file, o.Range, false, true);
-
-            if (require.Alias is { } alias)
-                foreach (var o in resolver.Globals($"{alias}/{origin.Name}"))
-                    Add(file, new TextRange(o.Range.Start + alias.Length + 1, o.Range.End), false, true);
         }
 
+        if (SymbolResolver.TryCreate(origin.File.Text) is { } own)
+            foreach (var o in own.Globals(origin.Name)) Add(origin.File, o.Range, o.IsDeclaration, true);
+        Visit(origin.File, origin.Name, true);
         return sites;
+    }
+
+    /// <summary>The names that a file brings in by <c>load</c>, however far the loads go, or null if some load cannot be followed.</summary>
+    public HashSet<string>? LoadedNames(FileInfo file)
+    {
+        var names = new HashSet<string>();
+        return Gather(file, names, [file.Uri]) ? names : null;
+    }
+
+    private bool Gather(FileInfo file, HashSet<string> names, HashSet<string> visited)
+    {
+        if (file.UnfollowedLoad) return false;
+        foreach (var load in file.Requires.Where(r => r.IsLoad))
+        {
+            if (workspace.Resolve(file, load) is not { } target) return false;
+            if (target.ModuleName is not null || !visited.Add(target.Uri)) continue;
+            names.UnionWith(target.Exports);
+            if (!Gather(target, names, visited)) return false;
+        }
+
+        return true;
     }
 }

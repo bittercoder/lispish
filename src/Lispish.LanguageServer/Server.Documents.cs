@@ -16,6 +16,7 @@ internal sealed partial class Server
         },
         ["documentFormattingProvider"] = true,
         ["documentRangeFormattingProvider"] = true,
+        ["documentOnTypeFormattingProvider"] = new JsonObject { ["firstTriggerCharacter"] = "\n", ["moreTriggerCharacter"] = new JsonArray(")") },
         ["codeActionProvider"] = new JsonObject { ["codeActionKinds"] = new JsonArray("quickfix", "refactor.rewrite") },
         ["semanticTokensProvider"] = SemanticTokensCapability(),
         ["documentSymbolProvider"] = true,
