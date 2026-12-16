@@ -10,7 +10,15 @@ function start() {
     "lispish",
     "Lispish",
     { run: server, debug: server },
-    { documentSelector: [{ language: "lispish" }] }
+    {
+      documentSelector: [{ language: "lispish" }],
+      // The server reads these at start, and again, as a "lispish" section, when they change.
+      initializationOptions: {
+        inlayHints: vscode.workspace.getConfiguration("lispish").get("inlayHints"),
+        diagnostics: vscode.workspace.getConfiguration("lispish").get("diagnostics"),
+      },
+      synchronize: { configurationSection: "lispish" },
+    }
   );
   return client.start();
 }

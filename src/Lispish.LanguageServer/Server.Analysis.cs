@@ -55,7 +55,8 @@ internal sealed partial class Server
         var seen = new HashSet<(TextRange, string, string)>();
         void Add(TextRange range, string message, int severity, string code, bool unnecessary = false)
         {
-            if (!seen.Add((range, message, code))) return;
+            if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
+            severity = shown;
             var diagnostic = new JsonObject
             {
                 ["range"] = index.Range(range.Start, range.End),
@@ -363,7 +364,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var result = new JsonArray();
-        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver) return result;
+        if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver) return result;
         var index = new TextIndex(text);
         var range = parameters["range"]!;
         var from = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);

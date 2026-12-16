@@ -153,6 +153,26 @@ would be captured by a local between a use and its binding. Edits are returned a
 Documents are synchronised incrementally (ranges in UTF-16 code units, several changes per notification applied in order; a change with no range replaces the whole text). While text does not parse, symbols and definitions are empty, but completion keeps
 offering the names the document defined when it last parsed.
 
+## Settings
+
+Two things can be set: whether there are inlay hints, and how serious each kind of diagnostic is. The server takes them
+as `initializationOptions`, in a `workspace/didChangeConfiguration` notification (as `settings.lispish`, or with no
+settings, in which case a client that supports `workspace/configuration` is asked for its `lispish` section), and by
+asking the client for that section after `initialized`. All have the same shape, and what is missing or not understood
+keeps its default:
+
+```json
+{
+  "inlayHints": { "enabled": true },
+  "diagnostics": { "severity": { "wrong-arity": "error", "unused": "off" } }
+}
+```
+
+A severity is `error`, `warning`, `information`, `hint` or `off`, for the codes `undefined-symbol`, `wrong-arity`,
+`unknown-type`, `unknown-member` and `unused`. Parse errors are always errors. When settings change, the open documents'
+diagnostics are published again, and a client that supports `workspace/inlayHint/refresh` is asked to refresh its hints.
+The VS Code extension has the settings `lispish.inlayHints.enabled` and `lispish.diagnostics.severity`, and passes them on.
+
 ## Running it
 
 ```sh

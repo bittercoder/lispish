@@ -35,7 +35,11 @@ internal sealed partial class Server
     private void RegisterWorkspaceHandlers()
     {
         _requests["workspace/symbol"] = WorkspaceSymbol;
-        _notifications["initialized"] = _ => RegisterFileWatching();
+        _notifications["initialized"] = _ =>
+        {
+            RegisterFileWatching();
+            PullConfiguration();
+        };
         _notifications["workspace/didChangeWatchedFiles"] = parameters =>
         {
             foreach (var change in parameters!["changes"]!.AsArray())

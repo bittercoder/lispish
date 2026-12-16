@@ -71,6 +71,27 @@ internal sealed class TestClient : IDisposable
         }
     }
 
+    /// <summary>The next request that the server sent, waiting for it if it has not come.</summary>
+    public JsonNode ServerRequest(string method)
+    {
+        while (true)
+        {
+            var found = _notifications.FindIndex(n => (string?)n["method"] == method && n["id"] is not null);
+            if (found >= 0)
+            {
+                var message = _notifications[found];
+                _notifications.RemoveAt(found);
+                return message;
+            }
+
+            _notifications.Add(Next());
+        }
+    }
+
+    /// <summary>Answers a request that the server sent.</summary>
+    public void Respond(JsonNode request, JsonNode? result) =>
+        _client.Write(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = request["id"]!.DeepClone(), ["result"] = result });
+
     public void WaitForExit() => Assert.True(_server.Join(Timeout), "The server did not stop");
 
     private JsonNode Next() =>
@@ -107,6 +128,22 @@ internal sealed class TestClient : IDisposable
             p["workspaceFolders"] = new JsonArray([.. folders.Select(f => (JsonNode)new JsonObject { ["uri"] = f, ["name"] = f })]);
         Request("initialize", p);
         Notify("initialized", new JsonObject());
+    }
+
+    /// <summary>Initializes with options, and optionally says that the client can be asked for its configuration.</summary>
+    public JsonNode Initialize(JsonNode? options, bool pull = false, bool refresh = false)
+    {
+        var workspace = new JsonObject();
+        if (pull) workspace["configuration"] = true;
+        if (refresh) workspace["inlayHint"] = new JsonObject { ["refreshSupport"] = true };
+        var result = Request("initialize", new JsonObject
+        {
+            ["processId"] = null,
+            ["initializationOptions"] = options,
+            ["capabilities"] = new JsonObject { ["workspace"] = workspace }
+        });
+        Notify("initialized", new JsonObject());
+        return result;
     }
 
     public void Initialize() => Request("initialize", new JsonObject { ["processId"] = null, ["capabilities"] = new JsonObject() });
