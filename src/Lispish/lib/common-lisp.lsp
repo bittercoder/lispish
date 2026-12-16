@@ -46,11 +46,13 @@
 (define (cl-assignment place value)
   (if (and (list? place) (equals (first place) 'gethash))
     `(put! ,(first (rest (rest place))) ,(first (rest place)) ,value)
+    (if (and (list? place) (equals (first place) 'slot-value))
+      `(cl-set-slot-value! ,@(rest place) ,value)
     (if (and (list? place) (or (equals (first place) 'aref) (equals (first place) 'elt)))
       `(cl-aset! ,(first (rest place)) (list ,@(rest (rest place))) ,value)
       (if (cl-accessor-place? place)
         `(,(intern (str "cl-setf-" (first place))) ,@(rest place) ,value)
-        `(set! ,place ,value)))))
+        `(set! ,place ,value))))))
 
 (define (cl-assignments args)
   (if (empty? args)
@@ -624,7 +626,7 @@
     (define property (.GetProperty (.GetType object) (cl-pascal slot)))
     (if (nil? property) (throw (new System.ArgumentException (str "no slot " slot " in " (pr-str object)))) property)))
 (define (slot-value object slot) (.GetValue (cl-slot-property object slot) object))
-(define (cl-setf-slot-value object slot value) (do (.SetValue (cl-slot-property object slot) object value) value))
+(define (cl-set-slot-value! object slot value) (do (.SetValue (cl-slot-property object slot) object value) value))
 
 (define (make-instance class & initargs)
   (do
