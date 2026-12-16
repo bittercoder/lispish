@@ -23,7 +23,7 @@ internal sealed partial class Server
             return (resolution with { Name = origin.Name }, at with { Range = new TextRange(member, at.Range.End) }, index, text);
         }
 
-        if (!resolution.IsLocal && resolution.Declaration is null)
+        if (!resolution.IsLocal && resolution.Declaration is null && NameOriginAt((string)parameters!["textDocument"]!["uri"]!, offset) is null)
             throw new RpcException(RpcException.RequestFailed,
                 $"'{resolution.Name}' is a built-in or is not defined in this document, so it cannot be renamed");
         return (resolution, at, index, text);
@@ -62,7 +62,7 @@ internal sealed partial class Server
     private Origin? AcrossFiles(JsonNode? parameters, int offset)
     {
         var uri = (string)parameters!["textDocument"]!["uri"]!;
-        if (OriginAt(uri, offset) is not { } origin) return null;
+        if (NameOriginAt(uri, offset) is not { } origin) return null;
         var sites = _crossFile.Sites(origin);
         return sites.All(s => s.File.Uri == Workspace.Canonical(uri)) ? null : origin;
     }

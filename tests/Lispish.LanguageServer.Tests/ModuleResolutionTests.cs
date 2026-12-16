@@ -272,3 +272,55 @@ public class LoadTests
         Assert.Empty(Undefined(ws, "main.lsp", "(define (go) (load \"util.lsp\"))\n(nowhere 2)\n"));
     }
 }
+
+public class RenamedImportLocalTests
+{
+    private const string Mod = "(module acme.strings (export foo))\n(define (foo s) s)\n";
+    private const string User = "(require acme.strings :refer (foo) :rename ((foo barbaz)))\n(foo 1)\n(barbaz 2)\n(barbaz 3)\n";
+
+    private static TempWorkspace Files() => new(("mod.lsp", Mod), ("user.lsp", User), ("other.lsp", "(require acme.strings :refer (foo))\n(foo 1)\n"));
+
+    [Theory]
+    [InlineData(2, 2)] // a use
+    [InlineData(0, 52)] // the local name where :rename writes it
+    public void RenamingTheLocalNameChangesItsUsesAndNotTheOriginal(int line, int character)
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "mod.lsp", "user.lsp", "other.lsp");
+        var result = Ws.Rename(client, ws, "user.lsp", line, character, "qux");
+        Assert.Equal(["user.lsp"], result.Keys);
+        Assert.Equal("(require acme.strings :refer (foo) :rename ((foo qux)))\n(foo 1)\n(qux 2)\n(qux 3)\n", result["user.lsp"]);
+    }
+
+    [Fact]
+    public void ReferencesOfTheLocalNameAreItsWritings()
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "mod.lsp", "user.lsp", "other.lsp");
+        Assert.Equal(["user.lsp:0:49", "user.lsp:2:1", "user.lsp:3:1"], Ws.Refs(client, ws, "user.lsp", 2, 2));
+    }
+
+    [Fact]
+    public void ReferencesOfTheOriginalIncludeTheLocalUsesButRenameLeavesThem()
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "mod.lsp", "user.lsp", "other.lsp");
+        var found = Ws.Refs(client, ws, "mod.lsp", 1, 10);
+        Assert.Contains("user.lsp:2:1", found);
+        Assert.Contains("user.lsp:3:1", found);
+        var result = Ws.Rename(client, ws, "mod.lsp", 1, 10, "bar");
+        Assert.Equal("(require acme.strings :refer (bar) :rename ((bar barbaz)))\n(foo 1)\n(barbaz 2)\n(barbaz 3)\n", result["user.lsp"]);
+    }
+
+    [Fact]
+    public void ALocalNameThatTheModuleExportsAgainIsRenamedForItsImporters()
+    {
+        const string mid = "(module a.mid (export barbaz))\n(require acme.strings :refer (foo) :rename ((foo barbaz)))\n(barbaz 1)\n";
+        using var ws = new TempWorkspace(("mod.lsp", Mod), ("mid.lsp", mid), ("top.lsp", "(require a.mid :refer (barbaz))\n(barbaz 2)\n"));
+        using var client = Ws.Start(ws, "mod.lsp", "mid.lsp", "top.lsp");
+        var result = Ws.Rename(client, ws, "mid.lsp", 2, 2, "qux");
+        Assert.Equal("(module a.mid (export qux))\n(require acme.strings :refer (foo) :rename ((foo qux)))\n(qux 1)\n", result["mid.lsp"]);
+        Assert.Equal("(require a.mid :refer (qux))\n(qux 2)\n", result["top.lsp"]);
+        Assert.False(result.ContainsKey("mod.lsp"));
+    }
+}

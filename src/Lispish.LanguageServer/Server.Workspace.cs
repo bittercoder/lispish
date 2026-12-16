@@ -23,6 +23,15 @@ internal sealed partial class Server
         return _crossFile.OriginOf(file, resolution.Name, offset);
     }
 
+    // As OriginAt, but a name imported under :rename is its own origin in the file that renamed it.
+    private Origin? NameOriginAt(string uri, int offset)
+    {
+        if (_workspace.Find(uri) is { } file && SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is { IsLocal: false } resolution
+            && _crossFile.LocalNameOf(file, resolution.Name) is { } local)
+            return local;
+        return OriginAt(uri, offset);
+    }
+
     private void RegisterWorkspaceHandlers()
     {
         _requests["workspace/symbol"] = WorkspaceSymbol;

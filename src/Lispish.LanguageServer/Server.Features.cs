@@ -81,7 +81,7 @@ internal sealed partial class Server
         if (ResolveAt(parameters) is not var (resolution, index)) return result;
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var includeDeclaration = (bool?)parameters["context"]?["includeDeclaration"] ?? true;
-        if (!resolution.IsLocal && OriginAt(uri, CursorOffset(index, parameters)) is { } origin)
+        if (!resolution.IsLocal && NameOriginAt(uri, CursorOffset(index, parameters)) is { } origin)
         {
             foreach (var site in _crossFile.Sites(origin).Where(s => includeDeclaration || !s.IsDeclaration))
                 result.Add(new JsonObject

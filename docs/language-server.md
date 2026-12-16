@@ -78,7 +78,9 @@ Names are followed between files as the module system uses them. A module's expo
 a path. References from a module include the files that import the name. Rename edits the definition, the export list,
 the `:refer` and `:rename` lists and every use in importing files (`alias/name` has only the name part changed) and
 returns edits for all of those files. A name that a file imports under a `:rename` is edited where it is written in the
-`require`, and its local name is left alone. Completion offers `alias/` followed by the module's exports, and the
+`require` (the original name is not looked for elsewhere in the file), and its local name is left alone. The local name is
+the importer's own: references and rename on it find its writings in that file (the `:rename` pair and every use) and change
+only those, or also the files that import it if the file exports it again. Completion offers `alias/` followed by the module's exports, and the
 referred names. Rename is checked in each file as it is for one, and refused if it would clash.
 
 A `require` is also read inside `do`, `if`, `when`, `unless`, `and` and `or`, which keep the scope they are in. One inside

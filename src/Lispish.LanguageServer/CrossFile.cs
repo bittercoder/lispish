@@ -50,6 +50,16 @@ internal sealed class CrossFile(Workspace workspace)
         return null;
     }
 
+    /// <summary>
+    /// For a name that a file imports under a :rename, the file's own name for it: it is renamed and looked up where it is
+    /// written in that file, apart from the original, and only goes further if the file exports it again.
+    /// </summary>
+    public Origin? LocalNameOf(FileInfo file, string name) =>
+        !name.Contains('/') && file.Requires.Any(r => r.Refer.Any(x => x.Local == name && x.Name != name))
+        && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6)
+            ? new Origin(file, name)
+            : null;
+
     // Whether an offset is inside a require form, where an imported name is written under its original name.
     private static bool InRequire(FileInfo file, int offset) =>
         InRequire(file.Text, Syntax.Of(file.Text).Top, offset);
@@ -80,7 +90,9 @@ internal sealed class CrossFile(Workspace workspace)
                 if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
                 foreach (var referred in require.Refer.Where(r => r.Name == name))
                 {
-                    foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
+                    // Under a :rename the original name is only written in the require; elsewhere the name means something else.
+                    foreach (var o in resolver.Globals(name).Where(o => referred.Local == name || InRequire(file, o.Range.Start)))
+                        Add(file, o.Range, false, editable);
                     if (referred.Local != name)
                         foreach (var o in resolver.Globals(referred.Local)) Add(file, o.Range, false, false);
                     // What the file exports under its local name is that name for whoever imports it.
