@@ -114,7 +114,8 @@ appears in the pattern as `(Type name)`:
 ```
 
 As with the unions of records, each case type has to be there, unless `:else` is. The case types are read from the union
-itself, so this is checked for any .NET union, even one that C# made. A type that is a base class of the case types, or an
+itself, so this is checked for any .NET union, even one that C# made. That is done for the union that the `match` is
+given, each time it runs, as the code can't know before then which union that will be. A type that is a base class of the case types, or an
 interface they implement, covers them:
 
 ```lisp

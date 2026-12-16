@@ -6,7 +6,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dirname, '../..');
-const published = process.argv[2] ?? `${root}/src/Lispish.Wasm/bin/Release/net10.0/publish/wwwroot`;
+const framework = process.env.LISPISH_FRAMEWORK ?? 'net11.0';
+const published = process.argv[2] ?? `${root}/src/Lispish.Wasm/bin/Release/${framework}/publish/wwwroot`;
 const { dotnet } = await import(pathToFileURL(`${published}/_framework/dotnet.js`));
 const { getAssemblyExports, getConfig } = await dotnet.create();
 const lispish = (await getAssemblyExports(getConfig().mainAssemblyName)).Lispish.Wasm.Exports;

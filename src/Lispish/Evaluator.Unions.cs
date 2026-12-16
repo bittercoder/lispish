@@ -22,6 +22,15 @@ public sealed partial class Evaluator
         _ => throw new EvalException("union-value expects (union-value x)", default)
     });
 
+    // (instance? type x) is whether x, as the .NET value it stands for, is of the type or of one derived from it or implementing
+    // it. Unlike as, it does not convert: a long is not a double or an int, and a list is not an array.
+    private void DefineInstanceOf() => DefineBuiltin("instance?", args => args switch
+    {
+        [DotNetObject { Value: Type type }, var value] =>
+            Boolean(DotNet.Natural(value) is { } natural && type.IsInstanceOfType(natural)),
+        _ => throw new EvalException("instance? expects (instance? type x), where type is from (typeof Type)", default)
+    });
+
     // (union-missing x types) is the names of the case types of the union x that none of the types covers: each case type
     // that is not one of them, or derived from or implementing one. It is empty for anything that is not a union.
     private void DefineUnionMissing() => DefineBuiltin("union-missing", args =>

@@ -847,6 +847,12 @@
 (define union-cases (dict))   ; the name of a union -> its cases, each a list of the case's name and fields
 (define case-unions (dict))   ; the name of a case -> a list of its union's name and the case's fields
 
+; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
+(define (union-forget name)
+  (doseq (c (get union-cases (str name)))
+    (.Remove case-unions (first c)))
+  (.Remove union-cases (str name)))
+
 (define (union-fail who message) (raise-error (str who ": " message)))
 
 ; "a", "a and b", "a, b and c"
@@ -890,15 +896,16 @@
     (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   (when (empty? cases)
     (union-fail "defunion" (str name " needs at least one case")))
-  (cond (every? symbol? cases) `(defunion-types ,name ,@cases)
-        (some symbol? cases) (union-fail "defunion" "cannot mix cases with fields and .NET types")
+  (cond (every? symbol? cases) (do (union-forget name) `(defunion-types ,name ,@cases))
+        (some symbol? cases)
+        (union-fail "defunion"
+                    (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
+                         ") for a case with no fields"))
         :else (union-define-records name cases)))
 
 (define (union-define-records name cases)
   (union-check-cases name cases '())
-  ; Forget the cases of an earlier union of this name, then record these.
-  (doseq (c (get union-cases (str name)))
-    (.Remove case-unions (first c)))
+  (union-forget name)
   (put! union-cases (str name) (map (lambda (c) (map str c)) cases))
   (doseq (c cases)
     (put! case-unions (str (first c)) (cons (str name) (map str (rest c)))))
@@ -978,7 +985,8 @@
     (let (records (filter match-record? patterns)
           types (filter (lambda (p) (not (match-record? p))) patterns))
       (when (and (not (empty? records)) (or (not (empty? types)) (some match-nil? clauses)))
-        (union-fail "match" "cannot mix cases of a union with .NET types"))
+        (union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
+                                 (first (get case-unions (str (first (first records))))))))
       (doseq (pattern types) (match-type-pattern pattern))
       (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) types)))
         (union-fail "match" (str twice " is matched twice")))
@@ -1005,7 +1013,7 @@
                      ,(match-build value inner (rest clauses))))
               :else (let (held (gensym "held"))
                       `(let (,held (as ,(first pattern) ,inner))
-                         (if (nil? ,held)
+                         (if (not (instance? (typeof ,(first pattern)) ,inner))
                              ,(match-build value inner (rest clauses))
                              ((lambda (,@(match-parameters (rest pattern))) ,(second clause)) ,held))))))))
 
