@@ -58,6 +58,7 @@ internal sealed record TypeSpec
     public List<PropertySpec> Properties { get; } = [];
     public List<PropertySpec> Events { get; } = [];
     public List<ConstructorSpec> Constructors { get; } = [];
+    public bool Closed { get; set; }
 }
 
 /// <summary>Where a method finds the function it runs.</summary>

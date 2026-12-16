@@ -41,9 +41,15 @@ public sealed partial class Evaluator
         for (var rest = AsSequence(written, "union-missing", 1); rest.TryUncons(out var item, out rest!);)
             if (item is DotNetObject { Value: Type type }) covering.Add(type);
 
-        var missing = value is DotNetObject { Value: { } held } && DotNet.IsUnion(held.GetType())
-            ? DotNet.UnionCases(held.GetType()).Where(c => !covering.Any(t => t.IsAssignableFrom(c))).Select(c => c.Name)
-            : [];
+        IEnumerable<string> missing = [];
+        if (value is DotNetObject { Value: { } held })
+        {
+            if (DotNet.IsUnion(held.GetType()))
+                missing = DotNet.UnionCases(held.GetType()).Where(c => !covering.Any(t => t.IsAssignableFrom(c))).Select(c => c.Name);
+            else if (DotNet.ClosedRoot(held.GetType()) is { } root)
+                missing = DotNet.ClosedMissing(root, covering);
+        }
+
         return missing.Reverse().Aggregate(List.Empty, (list, name) => List.Cons(new StringValue(name), list));
     });
 

@@ -261,13 +261,16 @@ internal static partial class DotNet
     /// mention, and <paramref name="bodies"/> says how its methods find their functions.
     /// </summary>
     public static (string Key, Type Type) DefineClass(string what, string? space, string name, Func<Type, TypeSpec> describe,
-        Func<TypeBuilder, IMethodBodies> bodies)
+        Func<TypeBuilder, IMethodBodies> bodies, bool closed = false)
     {
-        var assembly = new NewAssembly(space, name, TypeAttributes.Public | TypeAttributes.Class);
+        var assembly = new NewAssembly(space, name,
+            TypeAttributes.Public | TypeAttributes.Class | (closed ? TypeAttributes.Abstract : 0));
         var builder = assembly.Builder;
         var spec = describe(builder);
         var baseType = spec.Base ?? typeof(object);
+        CheckExtends(what, baseType, space ?? ClassNamespace);
         builder.SetParent(baseType);
+        if (closed) builder.SetCustomAttribute(ClosedMarker());
         foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
         foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
             builder.AddInterfaceImplementation(implemented);
@@ -280,6 +283,7 @@ internal static partial class DotNet
         foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
 
         var type = assembly.Load();
+        RememberClosed(type, baseType, space ?? ClassNamespace, closed);
         return (assembly.Publish(type), type);
     }
 

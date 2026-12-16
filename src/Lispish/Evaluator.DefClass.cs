@@ -17,6 +17,9 @@ public sealed partial class Evaluator
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defclass");
 
         var reader = new TypeReader(this, env, "defclass");
+        var closed = form.Rest.Rest.Any(m => m is List { IsEmpty: false, First: KeywordValue { Name: "closed" } });
+        if (closed && !DotNet.HasClosedTypes)
+            throw new EvalException("defclass: closed classes need .NET 11 or later", form.Position);
         Define(form, "defclass", () =>
         {
             var scope = new ClassScope();
@@ -26,7 +29,7 @@ public sealed partial class Evaluator
                     reader.Names[name.Name] = builder;
                     return reader.ReadClass(form.Rest.Rest);
                 },
-                _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+                _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)), closed);
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", scope.Type.Assembly);
             env.DefineAlias(name.Name, key);

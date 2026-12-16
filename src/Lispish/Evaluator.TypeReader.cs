@@ -39,6 +39,11 @@ public sealed partial class Evaluator
                     case List { Count: >= 2, First: KeywordValue { Name: "implements" } } clause:
                         ReadClause(clause, extends: false, clause.Rest.Rest);
                         break;
+                    case List { Count: 1, First: KeywordValue { Name: "closed" } } when what == "defclass":
+                        _spec.Closed = true;
+                        break;
+                    case List { First: KeywordValue { Name: "closed" } } clause:
+                        throw Fail("a closed class is written (:closed)", clause);
                     case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
                         ReadProperty(property, null, inInterface: false);
                         break;
