@@ -77,4 +77,73 @@ public class UnionTypeTests
     public void AnUnknownCaseTypeIsAnError() =>
         Assert.Contains("NoSuchType", Assert.Throws<EvalException>(() => Eval("(defunion U NoSuchType)")).Detail);
 }
+
+/// <summary><c>match</c> over .NET unions, such as C# 15's and those <c>defunion</c> makes of types, and over plain values.</summary>
+public class UnionMatchTests
+{
+    private const string Text = "(defunion IntOrText long string) ";
+    private const string Null = "(new IntOrText (cast System.String nil))";
+
+    [Theory]
+    [InlineData("(match (new IntOrText 5) (long n) (+ n 1) (string s) (count s))", "6")]
+    [InlineData("(match (new IntOrText \"abc\") (long n) (+ n 1) (string s) (count s))", "3")]
+    [InlineData("(match (new IntOrText \"abc\") (long n) n :else 0)", "0")]
+    [InlineData("(match (new IntOrText 5) (long _) 1 (string _) 2)", "1")]
+    [InlineData("(match (new IntOrText 5) (string s) s (long n) n)", "5")] // in any order
+    public void MatchPicksTheClauseOfTheCaseType(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
+
+    [Theory]
+    [InlineData("(import Lispish.Tests) (match (new Pet (new Dog \"Rex\")) (Cat c) (.Name c) (Dog d) (.Name d))", "\"Rex\"")]
+    [InlineData("(import Lispish.Tests) (match (new Pet (new Cat \"Tom\")) (Cat c) (.Name c) (Dog d) (.Name d))", "\"Tom\"")]
+    public void ItWorksOnAUnionMadeInCSharp(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void ACaseThatIsMissingIsAnErrorAndNoClauseRuns() =>
+        Assert.Contains("match: not exhaustive, missing String", Assert.Throws<EvalException>(() =>
+            Eval(Text + "(match (new IntOrText 5) (long n) n)")).Detail);
+
+    [Fact]
+    public void ACaseOfACSharpUnionThatIsMissingIsAnError() =>
+        Assert.Contains("match: not exhaustive, missing Dog", Assert.Throws<EvalException>(() =>
+            Eval("(import Lispish.Tests) (match (new Pet (new Cat \"Tom\")) (Cat c) 1)")).Detail);
+
+    [Fact]
+    public void ABaseTypeOrInterfaceCoversTheCasesItHolds() =>
+        Assert.Equal("3", Eval("(defunion Both int string) (match (new Both (cast System.Int32 3)) (System.IComparable x) x)"));
+
+    [Theory]
+    [InlineData("(match " + Null + " (long n) n (string s) 1 nil 2)", "2")]
+    [InlineData("(match (new IntOrText 4) (long n) n (string s) 1 nil 2)", "4")]
+    public void ANilClauseIsForAUnionThatHoldsNothing(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
+
+    [Fact]
+    public void NothingHeldMatchesNoTypeClause() =>
+        Assert.Contains("match: no clause matches", Assert.Throws<EvalException>(() =>
+            Eval(Text + "(match " + Null + " (long n) n (string s) 1)")).Detail);
+
+    [Theory]
+    [InlineData("(match 5 (long n) (+ n 1) :else 0)", "6")]
+    [InlineData("(match \"a\" (long n) 1 (string s) 2)", "2")] // not a union, so nothing is said to be missing
+    [InlineData("(match nil (long n) 1 nil 2)", "2")]
+    [InlineData("(match 1.5 (long n) 1 :else 9)", "9")]
+    [InlineData("(match true (bool b) b :else false)", "true")]
+    [InlineData("(match false (bool b) b :else true)", "false")] // false is a value, not nothing
+    public void AnyValueCanBeMatchedByItsType(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void AValueOfNoClauseIsAnError() =>
+        Assert.Contains("match: no clause matches 1.5", Assert.Throws<EvalException>(() =>
+            Eval("(match 1.5 (long n) 1 (string s) 2)")).Detail);
+
+    [Theory]
+    [InlineData("(defunion shape (circle r)) (match (circle 1) (circle r) 1 (long n) 2)",
+        "match: cannot mix cases of a union with .NET types")]
+    [InlineData("(match 1 (long) 1 :else 0)", "match: a type pattern is (Type name), got (long)")]
+    [InlineData("(match 1 (long a b) 1 :else 0)", "match: a type pattern is (Type name), got (long a b)")]
+    [InlineData("(match 1 (long 5) 1 :else 0)", "match: a type pattern is (Type name), got (long 5)")]
+    [InlineData("(match 1 (long n) 1 (long m) 2 :else 0)", "match: long is matched twice")]
+    [InlineData("(match 1 (NoSuchType x) 1 :else 0)", "NoSuchType")]
+    public void ChecksTypePatterns(string source, string message) =>
+        Assert.Contains(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
+}
 #endif

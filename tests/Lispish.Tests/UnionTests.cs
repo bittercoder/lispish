@@ -89,7 +89,7 @@ public class UnionTests
 
     [Fact]
     public void ACaseThatIsNotInAUnionIsAnError() =>
-        Fails("match: nothing is a case named point",
+        Fails("match: a type pattern is (Type name), got (point x y)",
             "(defrecord point (x y)) (match (point 1 2) (point x y) x :else 0)");
 
     [Fact]
