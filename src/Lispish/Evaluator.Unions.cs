@@ -1,0 +1,55 @@
+namespace Lispish;
+
+// The parts of defunion and match that are not Lispish: naming a type, reading what a .NET union holds, and making a
+// union of existing types. The rest is in core.lsp.
+public sealed partial class Evaluator
+{
+    // (typeof Type) is the System.Type that the name stands for in the current scope.
+    private SExprBase EvalTypeof(List form, Environment env)
+    {
+        if (form.Count != 2 || form[1] is not Symbol { Package: null } name)
+            throw new EvalException("typeof expects (typeof Type)", form.Position);
+        return new DotNetObject(DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position));
+    }
+
+    // (union-value x) is what a .NET union, such as one that C# 15's union makes, holds, or nil if it holds nothing. Anything
+    // else is its own value, so it can be used on a value that may or may not be a union.
+    private void DefineUnionValue() => DefineBuiltin("union-value", args => args switch
+    {
+        [DotNetObject { Value: { } value } wrapped] when DotNet.IsUnion(value.GetType()) =>
+            DotNet.UnionContents(value) is { } contents ? DotNet.ToLispish(contents) : NilValue.Instance,
+        [var other] => other,
+        _ => throw new EvalException("union-value expects (union-value x)", default)
+    });
+
+    // (defunion-types Name Type...) makes a union type of existing types, with the name for the current scope. What
+    // defunion expands to, where its cases are types.
+    private Symbol EvalDefunionTypes(List form, Environment env)
+    {
+        if (form.Count < 3 || form[1] is not Symbol { Package: null } name)
+            throw new EvalException("defunion-types expects (defunion-types Name Type...)", form.Position);
+        RequireBindable(name);
+        foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defunion");
+        if (!DotNet.HasUnionTypes)
+            throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);
+
+        var cases = new System.Collections.Generic.List<Type>();
+        foreach (var written in form.Rest.Rest)
+        {
+            if (written is not Symbol { Package: null } caseName)
+                throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position);
+            var type = DotNet.FindType(ExpandAliases(caseName.Name, caseName.Home ?? env), caseName.Position);
+            if (cases.Contains(type))
+                throw new EvalException($"defunion: duplicate case type: {caseName.Name}", caseName.Position);
+            cases.Add(type);
+        }
+
+        Define(form, "defunion", () =>
+        {
+            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases);
+            Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
+            env.DefineAlias(name.Name, key);
+        });
+        return name;
+    }
+}

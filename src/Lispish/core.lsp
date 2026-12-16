@@ -890,6 +890,11 @@
     (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   (when (empty? cases)
     (union-fail "defunion" (str name " needs at least one case")))
+  (cond (every? symbol? cases) `(defunion-types ,name ,@cases)
+        (some symbol? cases) (union-fail "defunion" "cannot mix cases with fields and .NET types")
+        :else (union-define-records name cases)))
+
+(define (union-define-records name cases)
   (union-check-cases name cases '())
   ; Forget the cases of an earlier union of this name, then record these.
   (doseq (c (get union-cases (str name)))

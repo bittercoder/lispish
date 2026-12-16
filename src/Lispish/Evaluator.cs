@@ -259,6 +259,7 @@ public sealed partial class Evaluator
         DefineNamespaces();
         DefineNames();
         DefineGensym();
+        DefineUnionValue();
         DefineSymbol();
         DefineFormatting();
         DefineArguments([]);
@@ -393,6 +394,8 @@ public sealed partial class Evaluator
                         case "as":
                             var typed = EvalCast(list, env);
                             return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
+                        case "typeof": return Result(EvalTypeof(list, env));
+                        case "defunion-types": return Result(EvalDefunionTypes(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "if":
                             expr = SelectBranch(list, env);
