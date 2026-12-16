@@ -259,6 +259,7 @@ public sealed partial class Evaluator
         DefineNamespaces();
         DefineNames();
         DefineGensym();
+        DefineSymbol();
         DefineFormatting();
         DefineArguments([]);
         DefineFiles();

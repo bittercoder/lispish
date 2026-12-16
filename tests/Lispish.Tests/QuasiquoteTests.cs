@@ -46,6 +46,20 @@ public class QuasiquoteTests
     }
 
     [Theory]
+    [InlineData("(symbol \"abc\")", "abc")]
+    [InlineData("(= (symbol \"abc\") 'abc)", "true")]
+    [InlineData("(symbol? (symbol \"a-b?\"))", "true")]
+    [InlineData("(defmacro m (x) (symbol (str x \"-twice\"))) (define (b-twice) 2) (m b)", "#<function b-twice>")]
+    public void SymbolMakesANameFromText(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    [InlineData("(symbol 1)", "symbol: expected a string, got 1")]
+    [InlineData("(symbol)", "symbol expects (symbol \"name\")")]
+    [InlineData("(symbol \"\")", "symbol: a name cannot be empty")]
+    public void SymbolNeedsAName(string source, string message) =>
+        Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
+
+    [Theory]
     [InlineData(",x", "unquote (,) can only be used inside a quasiquote (`)")]
     [InlineData(",@x", "unquote-splicing (,@) can only be used inside a quasiquote (`)")]
     [InlineData("`,@(list 1)", "unquote-splicing (,@) needs a list to splice into")]

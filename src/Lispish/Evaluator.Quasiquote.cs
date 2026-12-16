@@ -12,6 +12,16 @@ public sealed partial class Evaluator
         _ => throw new EvalException("gensym expects (gensym) or (gensym \"prefix\")", default)
     });
 
+    // (symbol "name") is the symbol with that name, which means what that name means where it is used. It is how a macro
+    // makes a name from parts, such as point-x from point and x.
+    private void DefineSymbol() => DefineBuiltin("symbol", args => args switch
+    {
+        [StringValue { Value.Length: > 0 } name] => new Symbol(name.Value),
+        [StringValue] => throw new EvalException("symbol: a name cannot be empty", default),
+        [var other] => throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default),
+        _ => throw new EvalException("symbol expects (symbol \"name\")", default)
+    });
+
     // A name that no one has written, as far as can be arranged.
     private Symbol Gensym(string prefix) => new($"{prefix}__{Interlocked.Increment(ref _gensyms)}");
 
