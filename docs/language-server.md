@@ -24,6 +24,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
 | `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
 | `textDocument/rangeFormatting` | Formats the complete top-level forms the range touches, returning one minimal edit |
+| `textDocument/onTypeFormatting` | After a newline, indents the new line as the formatter would lay out the form around it (completed with a placeholder, and closed if open); after the `)` that closes a top-level form, formats that form. Nothing inside a string or comment, where the cursor is not at the start of the line's text, or where the form does not parse once completed |
 | `textDocument/codeAction` | Quick fixes: insert a missing `)` (where the parser's indentation hint puts it, else at the end), remove a stray `)`, close an unterminated string (with a `"` at the end of the line it opens on, as a string may run over lines, so this is a guess) or block comment (with `|#` at the end), add a definition to a module's export list; and "Format this form" |
 | `textDocument/semanticTokens/full`, `/range` | Function, macro, variable, parameter, type, keyword, string, number, comment and property tokens |
 
@@ -37,7 +38,7 @@ what it is defined as (a function, `macro`, `type` for records, classes and inte
 an imported file, else what the language knows it as. Special forms are `keyword`, as are `nil`, `true` and `false`;
 `:keywords` are `property`. A name where it is defined carries the `declaration` modifier, and built-ins carry
 `defaultLibrary`. If the text does not parse, only the strings, numbers, comments and keywords are told, plus a guess at
-function names. A `Type:Member` name is a `type` token and a member token, a `function` if the name is called, else a `property`; this is read from the text, so it works while it does not parse, and does not check that the member exists. `onTypeFormatting` is not offered.
+function names. A `Type:Member` name is a `type` token and a member token, a `function` if the name is called, else a `property`; this is read from the text, so it works while it does not parse, and does not check that the member exists.
 
 References, highlights and definitions respect scope. The binding forms understood are `lambda`, `async-lambda`, `=>`,
 `define` and `define-async` (parameters, and inner definitions, which can be used before they are written), `defmacro`

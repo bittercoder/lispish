@@ -27,6 +27,18 @@ internal sealed partial class Server
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
         };
+        _requests["textDocument/onTypeFormatting"] = parameters =>
+        {
+            var text = TextOf(parameters);
+            var offset = CursorOffset(new TextIndex(text), parameters);
+            return (string?)parameters!["ch"] switch
+            {
+                "\n" => Formatting.IndentEdits(text, offset),
+                // Closing the outermost bracket of a top-level form formats that form.
+                ")" => Formatting.ClosingEdits(text, offset),
+                _ => []
+            };
+        };
         _requests["textDocument/codeAction"] = parameters =>
         {
             var text = TextOf(parameters);
