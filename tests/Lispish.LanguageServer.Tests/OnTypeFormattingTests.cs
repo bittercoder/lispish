@@ -59,4 +59,8 @@ public class OnTypeFormattingTests
     [Fact]
     public void ClosingAnInnerBracketChangesNothing() =>
         Assert.Equal("(define (f x)\n      (+ x 1)", Type("(define (f x)\n      (+ x 1)|", ")"));
+
+    [Fact]
+    public void ClosingAFormOnALineWithAnotherLeavesTheOtherAlone() =>
+        Assert.Equal("(a   b)(c d)", Type("(a   b)(c   d)|", ")"));
 }
