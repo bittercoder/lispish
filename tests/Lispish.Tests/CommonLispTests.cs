@@ -326,7 +326,7 @@ public class CommonLispTests
     public void ADashedNameIsAValidClassName() =>
         Assert.Equal("\"HumanPowered\"", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
 
-    private const string MethodNames = ClassNames + " defmethod describe defvar call-next-method next-method-p";
+    private const string MethodNames = ClassNames + " defmethod describe defvar let";
 
     [Fact]
     public void ADefmethodOnACoreGenericAddsToIt() =>
@@ -396,7 +396,7 @@ public class CommonLispTests
 
     [Fact]
     public void AnAroundMethodMayReplaceTheResultOrSkipTheRest() =>
-        Assert.Equal("(20 skipped)", Cl(Shapes +
+        Assert.Equal("(20 \"skipped\")", Cl(Shapes +
             "(defmethod size ((s shape)) 10) (defmethod size :around ((s shape)) (* 2 (call-next-method))) " +
             "(defmethod skip ((s shape)) \"no\") (defmethod skip :around ((s shape)) \"skipped\") " +
             "(list (size (make-instance 'shape)) (skip (make-instance 'shape)))", MethodNames));

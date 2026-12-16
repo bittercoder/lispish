@@ -630,7 +630,8 @@
 ; made on the first defmethod, that is chosen by the classes of all its required arguments: a class defined by defclass
 ; (a subclass counts as its superclass), a type name such as integer or string, or t or no class for any. The most
 ; specific method runs, preceded by every :before method, most specific first, and followed by every :after method,
-; least specific first. call-next-method and :around are not supported.
+; least specific first. An :around method wraps all of those, and call-next-method (with the same arguments, or
+; new ones) in an around or primary method goes on to the next one; next-method-p says whether there is one.
 (define cl-methods (dict))
 
 (define (cl-param-name p) (if (list? p) (first p) p))
@@ -646,10 +647,9 @@
     (define rest-of (if (keyword? (first more)) (rest more) more))
     (define parameters (first rest-of))
     (define body (rest rest-of))
-    (if (equals qualifier "around") (throw (new System.ArgumentException "defmethod: :around methods are not supported")) nil)
     (define own
       `(do (cl-add-method! ,(str name) ,qualifier (list ,@(map cl-specialiser (cl-required parameters)))
-                           (lambda ,(cl-parameters (map cl-param-name parameters)) ,@(cl-body body)))
+                           (lambda (,(intern "call-next-method") ,(intern "next-method-p") ,@(cl-parameters (map cl-param-name parameters))) ,@(cl-body body)))
            (define ,name (cl-generic ,(str name)))))
     ; A name that is already a core generic is extended with a core method, whose parameters are specialised on core types.
     `(do (if (some (lambda (n#) (equals (str (lispish-name-name n#)) ,(str name))) (names :generic))
@@ -720,6 +720,19 @@
     (if (< (first a) (first b)) true
       (if (> (first a) (first b)) false (cl-rank-before? (rest a) (rest b))))))
 
+; A chain of methods as one function of an argument list: each method gets call-next-method, which with no arguments
+; passes on those it was given, and next-method-p. After the last method, last-step runs, or it is an error.
+(define (cl-chain name fns last-step reaches)
+  (lambda (args)
+    (if (empty? fns)
+      (last-step args)
+      (do
+        (define next (cl-chain name (rest fns) last-step reaches))
+        (apply (first fns)
+               (lambda (& new) (next (if (empty? new) args new)))
+               (lambda () (or (not (empty? (rest fns))) reaches))
+               args)))))
+
 (define (cl-dispatch name args primary-required)
   (do
     (define cpls (map cl-cpl args))
@@ -731,10 +744,15 @@
     (if (and primary-required (empty? primary))
       (throw (new System.ArgumentException (str "no applicable method for " name " with arguments " (join " " (map pr-str args)))))
       nil)
-    (doseq (f (of "before")) (apply f args))
-    (define result (if (empty? primary) nil (apply (first primary) args)))
-    (doseq (f (reverse (of "after"))) (apply f args))
-    result))
+    (define no-next (lambda (a) (throw (new System.ArgumentException (str "call-next-method: no next method for " name)))))
+    (define inner
+      (lambda (a)
+        (do
+          (doseq (f (of "before")) (apply f nil nil a))
+          (define result (if (empty? primary) nil ((cl-chain name primary no-next false) a)))
+          (doseq (f (reverse (of "after"))) (apply f nil nil a))
+          result)))
+    ((cl-chain name (of "around") inner true) args)))
 
 ; (describe 'class) or (describe object) prints what is known of a class defined by defclass, or an instance of one.
 (define (describe x)
