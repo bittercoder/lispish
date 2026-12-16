@@ -14,7 +14,7 @@ internal sealed partial class Server
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =
     [
-        "defclass", "reify", "definterface", "defprotocol", "extend", "defmethod", "defrecord", "defexception", "defgeneric",
+        "defclass", "reify",
         "defendpoints", "service", "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
     ];
 
@@ -23,7 +23,7 @@ internal sealed partial class Server
         ["when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq"];
 
     // Forms whose list arguments are clauses or steps, not calls as written.
-    private static readonly HashSet<string> ClauseHeads = ["cond", "condp", "match", "->", "->>", "doto", "try", "catch"];
+    private static readonly HashSet<string> ClauseHeads = ["cond", "condp", "extend", "match", "->", "->>", "doto", "try", "catch"];
 
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
@@ -49,7 +49,7 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var syntax = Syntax.Of(text);
         var uses = resolver.Uses.ToList();
-        var byStart = uses.GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
+        var byStart = uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
         var opaque = new List<TextRange>();
         FindOpaque(file, text, syntax.Top, opaque);
 
@@ -126,14 +126,35 @@ internal sealed partial class Server
         known.UnionWith(loaded);
 
         known.UnionWith(ImportedNames(text, syntax.Top));
+        known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
 
-        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration))
+        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
             if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol");
         }
+    }
+
+    // The functions that (defprotocol name (function (parameter...))...) defines, with the names of their parameters.
+    private static Dictionary<string, List<string>> ProtocolFunctions(string text, List<Node> nodes)
+    {
+        var found = new Dictionary<string, List<string>>();
+        void Visit(List<Node> level)
+        {
+            foreach (var node in level.Where(n => n.Kind == NodeKind.List))
+            {
+                if (node.Children is [{ Kind: NodeKind.Atom } head, _, ..] && Word(text, head) == "defprotocol")
+                    foreach (var signature in node.Children.Skip(2))
+                        if (signature.Children is [{ Kind: NodeKind.Atom } name, { Kind: NodeKind.List } parameters] && signature.Kind == NodeKind.List)
+                            found[Word(text, name)] = ParameterNames(text, parameters, 0);
+                Visit(node.Children);
+            }
+        }
+
+        Visit(nodes);
+        return found;
     }
 
     // The names that (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.
@@ -256,6 +277,9 @@ internal sealed partial class Server
         }
         else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
             return [["(record)"]];
+        else if (_crossFile.OriginOf(file, use.Name) is null && file.Definitions.All(d => d.Name != use.Name)
+                 && ProtocolFunctions(text, syntaxOf[file.Uri].Top).TryGetValue(use.Name, out var protocol))
+            return [protocol];
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
@@ -312,7 +336,7 @@ internal sealed partial class Server
         var from = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);
         var to = index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!);
         var syntax = Syntax.Of(text);
-        var byStart = resolver.Uses.GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
+        var byStart = resolver.Uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
         var opaque = new List<TextRange>();
         FindOpaque(file, text, syntax.Top, opaque);
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };

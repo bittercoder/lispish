@@ -108,4 +108,58 @@ public class DiagnosticsCoverageTests
         foreach (var name in names)
             Assert.Empty(Of($"(define (caller) ({name}))", "undefined-symbol"));
     }
+
+    // ---- protocols, generic functions, exceptions, interfaces
+
+    private const string Shapes = "(defrecord sq (s))\n(defprotocol shape (area (x)) (scale (x f)))\n";
+
+    [Fact]
+    public void ProtocolFunctionsAreKnownAndExtendBodiesAreChecked()
+    {
+        var text = Shapes + "(extend sq shape (area (x) (sq-s x)) (scale (x f) (nope x f)))\n(area (sq 1))";
+        var found = Assert.Single(Of(text, "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
+
+    [Fact]
+    public void ProtocolFunctionsAreCheckedForArity()
+    {
+        Assert.Single(Of(Shapes + "(area 1 2)", "wrong-arity"));
+        Assert.Empty(Of(Shapes + "(area 1)\n(scale 1 2)", "wrong-arity"));
+    }
+
+    [Fact]
+    public void ExtendClausesAreNotTakenForCalls()
+    {
+        var text = Shapes + "(extend sq shape (area (x) (sq-s x)) (scale (x f) (sq (* f (sq-s x)))))";
+        Assert.Empty(Of(text, "wrong-arity"));
+        Assert.Empty(Of(text, "undefined-symbol"));
+    }
+
+    [Fact]
+    public void DefmethodBodiesAreChecked()
+    {
+        var text = "(defgeneric f (x))\n(defmethod f ((x int)) (nope x))\n(defmethod f (x) x)\n(defmethod f ((x nil)) 0)";
+        var found = Assert.Single(Of(text, "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
+
+    [Theory]
+    [InlineData("(defexception MyErr :base System.ArgumentException (code))\n(define (f) (throw (new MyErr \"x\" 1)))")]
+    [InlineData("(defexception my-err (code (detail string)))\n(define (f) (throw (new my-err 1 \"d\")))")]
+    [InlineData("(defrecord point (x y))\n(define (f p) (point-x p))")]
+    [InlineData("(definterface IShape (:extends System.IDisposable) (Area (this) double) (property Name string get set) (property Kind string (get (this) \"shape\")) (event Changed System.EventHandler) (static Origin () int 0) (Describe (this) string \"a shape\"))")]
+    [InlineData("(definterface IBox<T> (Scale<U> (this (by U)) T) (Put (this (value T)) void (println value)))")]
+    public void ValidExceptionRecordAndInterfaceFormsAreNotFlagged(string text)
+    {
+        Assert.Empty(Of(text, "undefined-symbol"));
+        Assert.Empty(Of(text, "wrong-arity"));
+    }
+
+    [Fact]
+    public void AnInterfaceDefaultBodyIsChecked()
+    {
+        var found = Assert.Single(Of("(definterface IShape (Area (this) double) (Describe (this) string (nope this)))", "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
 }
