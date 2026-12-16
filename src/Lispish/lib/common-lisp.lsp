@@ -588,15 +588,17 @@
     (define members (map (lambda (s) (list 'property (intern (cl-pascal (cl-slot-name s))) 'object))
                          (filter (lambda (s) (nil? (cl-inherited-slot super s))) slots)))
     (define documentation (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
+    (define defaults (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "default-initargs"))) options)))
     `(do (defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
          (cl-register-class! ,(str name) ,(if (nil? super) nil (str super)) ,pascal (lambda () (new ,(intern pascal)))
-                             (list ,@(map (lambda (s) (cl-slot-spec super s)) slots)) ,(if (nil? documentation) nil (first (rest documentation))))
+                             (list ,@(map (lambda (s) (cl-slot-spec super s)) slots)) ,(if (nil? documentation) nil (first (rest documentation)))
+                             ,(if (nil? defaults) nil `(lambda () (list ,@(rest defaults)))))
          ,@(apply concat (map cl-slot-functions slots))
          (quote ,name))))
 
 ; A class is (name superclass-name constructor slots documentation), and a slot (name property initarg initform-function).
-(define (cl-register-class! name super pascal constructor slots documentation)
-  (put! cl-classes name (list name super constructor slots documentation pascal)))
+(define (cl-register-class! name super pascal constructor slots documentation & defaults)
+  (put! cl-classes name (list name super constructor slots documentation pascal (if (empty? defaults) nil (first defaults)))))
 
 (define (cl-class-info name)
   (if (has? cl-classes (str name))
@@ -628,9 +630,24 @@
 (define (slot-value object slot) (.GetValue (cl-slot-property object slot) object))
 (define (cl-set-slot-value! object slot value) (do (.SetValue (cl-slot-property object slot) object value) value))
 
-(define (make-instance class & initargs)
+; The initargs given, then each :default-initargs key they leave out, the most specific class first.
+(define (cl-with-defaults chain initargs)
+  (if (empty? chain)
+    initargs
+    (do
+      (define thunk (first (drop 6 (last chain))))
+      (define defaults (if (nil? thunk) (list) (thunk)))
+      (define (add given rest-of)
+        (if (or (empty? rest-of) (empty? (rest rest-of)))
+          given
+          (add (if (empty? (cl-initarg given (cl-word (first rest-of)))) (concat given (list (first rest-of) (first (rest rest-of)))) given)
+               (rest (rest rest-of)))))
+      (cl-with-defaults (take (- (count chain) 1) chain) (add initargs defaults)))))
+
+(define (make-instance class & given)
   (do
     (define chain (cl-class-chain class))
+    (define initargs (cl-with-defaults chain given))
     (define object ((first (drop 2 (last chain)))))
     (doseq (info chain) (doseq (slot (first (drop 3 info))) (cl-set-slot! object slot initargs)))
     (cl-dispatch "initialize-instance" (cons object initargs) false)
