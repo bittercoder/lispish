@@ -28,7 +28,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/semanticTokens/full`, `/range` | Function, macro, variable, parameter, type, keyword, string, number, comment and property tokens |
 
 Signature help finds the callee as a definition in the document, an import from another workspace file, or a built-in
-(whatever hover can show parameters for). A name bound locally (a parameter or `let`) has none. The active parameter is
+(whatever hover can show parameters for). The built-ins that C# defines take their parameters from the `builtin-signatures` list at the end of `core.lsp`; one missing from that list has no signature help. A name bound locally (a parameter or `let`) has none. The active parameter is
 the argument position, and stays on a `& rest` parameter. Folding, selection and signature help read the brackets
 directly, so they work while the text does not yet parse. Range formatting leaves alone a form that is not closed.
 
