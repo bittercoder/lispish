@@ -262,4 +262,87 @@ public class DiagnosticsCoverageTests
         Assert.Empty(Of(text, "unknown-type"));
         Assert.Empty(Of(text, "unknown-member"));
     }
+
+    // ---- macros
+
+    private const string Unless = "(defmacro my-unless (c & body) `(if ,c nil (do ,@body)))\n";
+    private const string LetOne = "(defmacro my-let1 (n v & body) `(let (,n ,v) ,@body))\n";
+
+    [Fact]
+    public void WhatIsInsideAKnownMacrosArgumentsIsChecked()
+    {
+        var found = Assert.Single(Of(Unless + "(define (f x) (my-unless x (nope x)))", "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+        Assert.Equal(1, (int?)found["range"]!["start"]!["line"]);
+        Assert.Equal(28, (int?)found["range"]!["start"]!["character"]);
+    }
+
+    [Fact]
+    public void AMacroThatBindsANameLetsItsBodySeeIt()
+    {
+        Assert.Empty(Of(LetOne + "(define (f) (my-let1 q 1 (+ q 1)))", "undefined-symbol"));
+        var found = Assert.Single(Of(LetOne + "(define (f) (my-let1 q 1 (+ q zz)))", "undefined-symbol"));
+        Assert.Contains("zz", (string?)found["message"]);
+        // Outside the macro the name is not bound.
+        found = Assert.Single(Of(LetOne + "(define (f) (my-let1 q 1 q) q)", "undefined-symbol"));
+        Assert.Contains("'q'", (string?)found["message"]);
+    }
+
+    [Fact]
+    public void ACallInsideAMacroArgumentIsCheckedForArity()
+    {
+        var found = Assert.Single(Of("(define (g a b) a)\n" + Unless + "(define (f x) (my-unless x (g 1)))", "wrong-arity"));
+        Assert.Contains("'g'", (string?)found["message"]);
+    }
+
+    [Fact]
+    public void AMacroThatDefinesANameMakesItKnown()
+    {
+        var define = "(defmacro defconst (n v) `(define ,n ,v))\n(defconst answer 42)\n";
+        Assert.Empty(Of(define + "(define (f) answer)", "undefined-symbol"));
+        Assert.Single(Of(define + "(define (f) (nope))", "undefined-symbol"));
+    }
+
+    [Fact]
+    public void MacrosThatExpandToMacrosAreFollowed()
+    {
+        var text = "(defmacro a (x) `(b ,x))\n(defmacro b (x) `(do ,x))\n(define (f) (a (nope)))";
+        Assert.Single(Of(text, "undefined-symbol"));
+    }
+
+    [Fact]
+    public void AnArgumentUsedTwiceIsReportedOnce() =>
+        Assert.Single(Of("(defmacro twice (x) `(do ,x ,x))\n(define (f) (twice (nope)))", "undefined-symbol"));
+
+    [Theory]
+    [InlineData("(defmacro m (x) (list 'do x))\n(define (f) (m (nope)))")] // computed: cannot be followed
+    [InlineData("(defmacro mk (n) (list 'define n 1))\n(mk foo)\n(define (f) (foo))")] // may define any name
+    [InlineData("(defmacro qq (x) `(list '(a b) ,x))\n(define (f) (qq (+ 1 2)))")] // quote in the template
+    [InlineData("(defmacro bad (x) `(nope ,x))\n(define (f) (bad 1))")] // the template's own fault
+    [InlineData("(defmacro ev (x) `(eval ,(list x)))\n(define (f) (ev (nope)))")] // computed unquote
+    [InlineData("(defmacro nested (x) `(list `(a ,x) ,x))\n(define (f) (nested 1))")]
+    [InlineData("(defmacro my-unless (c & body) `(if ,c nil (do ,@body)))\n(define (f x) (my-unless x 'foo))")] // a quoted argument
+    [InlineData("(defmacro two (a b) `(list ,a ,b))\n(define (f) (two 1))")] // wrong arity is the call's own error
+    [InlineData("(defmacro m1 (x) \"doc\" `(list ,x))\n(define (f) (m1 (nope)))")]
+    public void MacrosThatCannotBeAnalysedStaySilent(string text) => Assert.Empty(Of(text, "undefined-symbol"));
+
+    [Fact]
+    public void ANamedMacroDefinedTwiceIsNotFollowed()
+    {
+        var text = "(defmacro m (x) `(list ,x))\n(defmacro m (x) `(do ,x))\n(define (f) (m (nope)))";
+        Assert.Empty(Of(text, "undefined-symbol"));
+    }
+
+    [Fact]
+    public void AMacroFromAnotherFileIsFollowed()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export my-unless))\n(defmacro my-unless (c & body) `(if ,c nil (do ,@body)))"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("main.lsp"), "(require lib :refer (my-unless))\n(define (f x) (my-unless x (nope x)))");
+        var found = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Where(d => (string?)d!["code"] == "undefined-symbol").ToList();
+        Assert.Single(found);
+        Assert.Contains("nope", (string?)found[0]!["message"]);
+    }
 }

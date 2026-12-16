@@ -83,8 +83,9 @@ public class AnalysisDiagnosticsTests
             using var client = new TestClient();
             client.Initialize();
             client.Open("file:///" + file, File.ReadAllText(Path.Combine(root!, file)));
-            var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
-            Assert.True(found.Count == 0, file + ": " + string.Join(", ", found.Select(f => (string?)f["message"])));
+            var found = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+                .Where(d => (int?)d!["severity"] == 2).ToList();
+            Assert.True(found.Count == 0, file + ": " + string.Join(", ", found.Select(f => (string?)f!["message"])));
         }
     }
 

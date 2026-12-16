@@ -54,12 +54,24 @@ These are conservative, so a quiet document is not proof that every name is defi
 a local, not defined in the document, not brought in by `require`, and not known to the language (built-ins, special
 forms, core macros). Never reported as undefined: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types; see below),
 names inside quoted data, the names of members and types written in `defclass`, `definterface` and `reify` (a member's
-name, its kind such as `method`, its types, the event of `raise-event`), string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
+name, its kind such as `method`, its types, the event of `raise-event`), string interpolation, or what is inside a macro call that cannot be followed (see below). Names made
 from a record or class name (`make-point`, `point-x`) count as defined. `import` is understood: `(import Type :as name)` and `(import (Namespace Type...))` make those names known wherever they are
 written, and `(import Namespace)` brings in no name. A `require` that cannot be found still lets its `:refer` names and
 `alias/` names be known; only a plain `(require name)` of a missing file, or a `load` that is not followed, brings in names
 that cannot be known, and then undefined names are not reported. The names that the lispish-web host adds (`defendpoints`,
 `service`, `serve`, `ok` and the others of `web.lsp`) are always known, and the web macros are not looked into.
+
+A user's macro is followed when its whole body is one quasiquoted template that unquotes only its own parameters (`,x`, and
+`,@rest` for the `& rest` parameter), as in `(defmacro my-let1 (n v & body) `(let (,n ,v) ,@body))`. Its call is replaced,
+in a copy of the document, by the template with the arguments written in (macros that expand to macros are followed, up to
+eight times over), and the checks run on the copy, so an argument sees what the template binds, and a name the macro
+defines at the top level (`(defmacro defconst (n v) `(define ,n ,v))`) is known. A problem inside an argument is reported
+where the argument is written; one in the template is the macro's own and is not reported. A macro is not followed when its
+body is computed or has a docstring, its template quotes, nests a quasiquote or unquotes anything but a parameter, it is
+defined twice, or the call has a quoted or spliced argument or the wrong number of arguments. What is inside such a call is
+not checked, and a top-level call of such a macro, which may define any name, turns the `undefined-symbol` check off for the
+file. Macros of the language and of the web host are looked into only if the resolver understands them (`when`, `unless`,
+`case`, `->`, `doseq` and the like).
 
 .NET names are judged only where that takes no code of the user's. A written type of the `System` namespaces
 (`System.Math:Abs`, `(new System.Text.StringBuilder)`, `(cast System.Int32 x)`, a `catch` type) is looked up in the runtime the
@@ -77,7 +89,7 @@ document, imported, or an inner `define`):
   before or after each) is accepted if any definition takes that many arguments, and hinted from the one that does
 - a generic function (`defgeneric` fixes the count, and every `defmethod` repeats it)
 - a `defmacro` macro, whose call is matched against the macro's top-level parameters (a nested pattern counts as one
-  argument and is not looked into); what is inside the call is still not checked
+  argument); what is inside the call is checked if the macro can be followed, as above
 - calls in the bodies of `defclass` and `reify` members (methods, constructors, static methods, property and event accessors, and
   the `(:args ...)` of a `reify`), which see the member's parameters and `this`
 - a protocol function (`defprotocol`), by the parameters it is declared with; the bodies of `extend`, `defmethod` and the default

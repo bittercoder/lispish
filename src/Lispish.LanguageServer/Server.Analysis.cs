@@ -52,8 +52,10 @@ internal sealed partial class Server
         var opaque = new List<TextRange>();
         FindOpaque(file, text, syntax.Top, opaque);
 
+        var seen = new HashSet<(TextRange, string, string)>();
         void Add(TextRange range, string message, int severity, string code, bool unnecessary = false)
         {
+            if (!seen.Add((range, message, code))) return;
             var diagnostic = new JsonObject
             {
                 ["range"] = index.Range(range.Start, range.End),
@@ -66,13 +68,41 @@ internal sealed partial class Server
             result.Add(diagnostic);
         }
 
-        UndefinedNames(file, text, syntax, uses, opaque, Add);
+        var expansion = ExpandMacros(file, text, syntax, resolver);
+        UndefinedNames(file, text, syntax, uses, opaque, Add, expansion);
         DotNetNames(file, uses, resolver, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
+        if (expansion is not null) AnalyseExpansion(expansion, Add);
         return result;
+    }
+
+    // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
+    private void AnalyseExpansion(Expansion expansion, Report add)
+    {
+        if (SymbolResolver.TryCreate(expansion.Text) is not { } resolver) return;
+        var file = expansion.File;
+        var syntax = Syntax.Of(expansion.Text);
+        var uses = resolver.Uses.ToList();
+        var byStart = uses.Where(u => u.Kind == UseKind.Code).GroupBy(u => u.Range.Start).ToDictionary(g => g.Key, g => g.First());
+        var opaque = new List<TextRange>();
+        FindOpaque(file, expansion.Text, syntax.Top, opaque);
+
+        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false)
+        {
+            if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
+            var start = expansion.Map[range.Start];
+            if (start < 0) return;
+            for (var i = range.Start; i < range.End; i++)
+                if (expansion.Map[i] != start + i - range.Start) return;
+            add(new TextRange(start, start + range.End - range.Start), message, severity, code);
+        }
+
+        UndefinedNames(file, expansion.Text, syntax, uses, opaque, Mapped, expansion);
+        DotNetNames(file, uses, resolver, opaque, Mapped);
+        WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
     }
 
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false);
@@ -101,9 +131,12 @@ internal sealed partial class Server
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
     }
 
-    private void UndefinedNames(FileInfo file, string text, Syntax syntax, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
+    private void UndefinedNames(FileInfo file, string text, Syntax syntax, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, Expansion? expansion)
     {
+        // A macro call that cannot be followed may have defined any name.
+        if (expansion is { Unanalysable: true }) return;
         var known = new HashSet<string>(file.Definitions.Select(d => d.Name));
+        if (expansion is not null) known.UnionWith(expansion.Known);
         known.UnionWith(uses.Where(u => !u.IsLocal && u.IsDeclaration).Select(u => u.Name));
         var typeNames = file.Definitions.Where(d => d.SymbolKind is 5 or 11 or 23).Select(d => d.Name).ToList();
 
