@@ -145,10 +145,11 @@ public sealed partial class Evaluator
             Explain = _ => new Diagnostic("Not exported") { Hint = ExportHint(module, name.Name, "") }
         };
 
-    // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
+    // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it. A name the
+    // language defines may be shadowed by one a module exports, when it is referred by name.
     private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)
     {
-        if (env.OwnCell(name) is { } existing && existing != cell && !replace)
+        if (env.OwnCell(name) is { Core: false } existing && existing != cell && !replace)
             throw new EvalException($"require: {name} is already defined", at);
         env.Link(name, cell);
     }

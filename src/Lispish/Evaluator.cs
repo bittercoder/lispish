@@ -266,6 +266,7 @@ public sealed partial class Evaluator
         _loadingCore = true;
         foreach (var definition in Core.Definitions) Eval(definition);
         _loadingCore = false;
+        _global.MarkCore();
         _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
     }
 

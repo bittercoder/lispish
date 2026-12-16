@@ -11,6 +11,9 @@ internal sealed class Cell(Environment owner, SExprBase value)
     public readonly Environment Owner = owner;
     public SExprBase Value = value;
 
+    /// <summary>Set for a name the language itself defines, which a module may be referred to take over.</summary>
+    public bool Core;
+
     public void S()
     {
         
@@ -143,6 +146,16 @@ public sealed class Environment(Environment? parent = null)
         {
             EnsureDictionary();
             _bindings![name] = cell;
+        }
+    }
+
+    /// <summary>Marks every name bound here so far as the language's own, which <c>require :refer</c> may shadow.</summary>
+    internal void MarkCore()
+    {
+        lock (this)
+        {
+            EnsureDictionary();
+            foreach (var cell in _bindings!.Values) cell.Core = true;
         }
     }
 

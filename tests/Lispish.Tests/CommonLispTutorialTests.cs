@@ -56,12 +56,12 @@ public class CommonLispTutorialTests
     {
         var evaluator = new Evaluator();
         foreach (var e in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(e);
-        object Run(string source) => Parser.ParseAll(source).Select(evaluator.Eval).Last();
-        Assert.Equal("b", Run("(cdr (cons 'a 'b))").ToString());
-        Assert.Equal("a", Run("(car (cons 'a 'b))").ToString());
-        Assert.Equal("(1 2 3)", Run("(cons 1 '(2 3))").ToString());
-        Assert.Equal("(1)", Run("(cons 1 nil)").ToString());
-        Assert.Equal("2", Run("(car (cdr (cons 1 (cons 2 nil))))").ToString());
+        SExprBase Run(string source) => Parser.ParseAll(source).Select(evaluator.Eval).Last();
+        Assert.Equal("b", Run("(cdr (cons 'a 'b))").ToSyntax());
+        Assert.Equal("a", Run("(car (cons 'a 'b))").ToSyntax());
+        Assert.Equal("(1 2 3)", Run("(cons 1 '(2 3))").ToSyntax());
+        Assert.Equal("(1)", Run("(cons 1 nil)").ToSyntax());
+        Assert.Equal("2", Run("(car (cdr (cons 1 (cons 2 nil))))").ToSyntax());
     }
 
     [Fact]

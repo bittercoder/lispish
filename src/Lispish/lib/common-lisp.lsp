@@ -9,10 +9,16 @@
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
           dolist defstruct loop return
-          elt aref make-array vector-push-extend
+          elt aref make-array vector-push-extend cons car cdr
           defclass make-instance defmethod describe))
 
 (define t true)
+
+; Dotted pairs. cons onto a list, vector or nil is core's; onto anything else it makes a pair, which car and cdr read like a list.
+(define core-cons cons)
+(define (cons head tail) (if (and (typep tail 'sequence) (not (typep tail 'string))) (core-cons head tail) (pair head tail)))
+(define (car x) (if (pair? x) (pair-first x) (first x)))
+(define (cdr x) (if (pair? x) (pair-second x) (rest x)))
 
 ; Definitions. (defun name (parameter...) body...) is define, with &rest for Lispish's &, and a docstring dropped.
 (define (cl-parameters parameters) (map (lambda (p) (if (equals p '&rest) '& p)) parameters))
