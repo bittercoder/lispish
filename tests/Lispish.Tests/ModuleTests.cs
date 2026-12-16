@@ -57,6 +57,27 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public void A_module_may_export_a_name_that_shadows_a_core_one_and_refer_takes_it()
+    {
+        Module("s.lsp", "m", "first", "(define (first x) \"mine\")");
+        Assert.Equal((0, "mine", ""), Run("(require \"s.lsp\" :refer (first)) (say (first '(1 2)))"));
+    }
+
+    [Fact]
+    public void A_name_a_module_shadows_is_core_s_where_it_is_not_referred()
+    {
+        Module("s.lsp", "m", "first", "(define (first x) \"mine\")");
+        Assert.Equal((0, "1mine", ""), Run("(require \"s.lsp\" :as s) (say (first '(1 2))) (say (s/first '(1 2)))"));
+    }
+
+    [Fact]
+    public void A_module_that_shadows_a_core_name_uses_its_own_inside_and_core_s_elsewhere()
+    {
+        Module("s.lsp", "m", "first twice", "(define (first x) \"mine\") (define (twice x) (first x))");
+        Assert.Equal((0, "mine1", ""), Run("(require \"s.lsp\" :as s) (say (s/twice '(1 2))) (say (first '(1 2)))"));
+    }
+
+    [Fact]
     public void Refer_binds_the_bare_name()
     {
         Module("s.lsp", "m", "a b", "(define (a) \"a\") (define (b) \"b\")");

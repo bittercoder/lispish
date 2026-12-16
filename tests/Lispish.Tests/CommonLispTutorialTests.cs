@@ -13,13 +13,13 @@ public class CommonLispTutorialTests
     // Indexes into common-lisp-tutorial-forms.json of the forms that error today.
     private static readonly int[] ExpectedFailures =
     [
-        53, 54, 55];
+        ];
 
     // Every name the module exports, as a reader of the tutorial would refer them.
     private const string Names =
         "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if " +
         "remove-if-not every butlast member union intersection set-difference adjoin concatenate null length expt pi log "
-        + "make-hash-table gethash values multiple-value-bind typecase typep type-of intern dolist defstruct loop return elt aref make-array vector-push-extend defclass make-instance defmethod describe";
+        + "make-hash-table gethash values multiple-value-bind typecase typep type-of intern dolist defstruct loop return elt aref make-array vector-push-extend cons car cdr defclass make-instance defmethod describe";
 
     private static List<int> Failures(out int total, out Dictionary<int, string> reasons)
     {
@@ -49,6 +49,19 @@ public class CommonLispTutorialTests
         }
         finally { Console.SetOut(saved); }
         return failed;
+    }
+
+    [Fact]
+    public void A_dotted_pair_is_made_by_cons_and_read_by_car_and_cdr()
+    {
+        var evaluator = new Evaluator();
+        foreach (var e in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(e);
+        object Run(string source) => Parser.ParseAll(source).Select(evaluator.Eval).Last();
+        Assert.Equal("b", Run("(cdr (cons 'a 'b))").ToString());
+        Assert.Equal("a", Run("(car (cons 'a 'b))").ToString());
+        Assert.Equal("(1 2 3)", Run("(cons 1 '(2 3))").ToString());
+        Assert.Equal("(1)", Run("(cons 1 nil)").ToString());
+        Assert.Equal("2", Run("(car (cdr (cons 1 (cons 2 nil))))").ToString());
     }
 
     [Fact]
