@@ -16,7 +16,7 @@
 
 ; Dotted pairs. cons onto a list, vector or nil is core's; onto anything else it makes a pair, which car and cdr read like a list.
 (define core-cons cons)
-(define (cons head tail) (if (and (typep tail 'sequence) (not (typep tail 'string))) (core-cons head tail) (pair head tail)))
+(define (cons head tail) (if (and (cl-typep tail 'sequence) (not (cl-typep tail 'string))) (core-cons head tail) (pair head tail)))
 (define (car x) (if (pair? x) (pair-first x) (first x)))
 (define (cdr x) (if (pair? x) (pair-second x) (rest x)))
 
@@ -211,23 +211,36 @@
 
 (define (type-of x) (first (cl-types x)))
 
-(define (typep x type)
+(define (cl-typep x type)
   (if (list? type)
     (cl-compound-type x type)
     (or (equals type 't) (not (empty? (member type (cl-types x)))))))
+; (typep x 'type) is a macro so that (satisfies f), which names a function, can be turned into that function where the
+; type is written out; any other type, including one that is not written out, goes to the function cl-typep.
+(define (cl-has-satisfies? type)
+  (and (list? type) (or (equals (first type) 'satisfies) (some cl-has-satisfies? type))))
+(define (cl-embed type)
+  (if (and (list? type) (equals (first type) 'satisfies))
+    `(list 'satisfies ,(first (rest type)))
+    (if (list? type) `(list ,@(map cl-embed type)) `(quote ,type))))
+(defmacro typep (x type)
+  (if (and (list? type) (equals (first type) 'quote) (cl-has-satisfies? (first (rest type))))
+    `(cl-typep ,x ,(cl-embed (first (rest type))))
+    `(cl-typep ,x ,type)))
 (define (cl-bound-ok x lo hi)
   (and (or (equals lo '*) (>= x lo)) (or (equals hi '*) (<= x hi))))
 (define (cl-compound-type x type)
   (do
     (define head (first type))
-    (cond ((equals head 'or) (not (empty? (filter (lambda (t2) (typep x t2)) (rest type)))))
-          ((equals head 'and) (every? (lambda (t2) (typep x t2)) (rest type)))
-          ((equals head 'not) (not (typep x (first (rest type)))))
+    (cond ((equals head 'or) (not (empty? (filter (lambda (t2) (cl-typep x t2)) (rest type)))))
+          ((equals head 'and) (every? (lambda (t2) (cl-typep x t2)) (rest type)))
+          ((equals head 'not) (not (cl-typep x (first (rest type)))))
           ((equals head 'member) (not (empty? (filter (lambda (m) (equals x m)) (rest type)))))
           ((equals head 'integer)
-           (and (typep x 'integer)
+           (and (cl-typep x 'integer)
                 (cl-bound-ok x (if (empty? (rest type)) '* (first (rest type)))
                              (if (< (count type) 3) '* (first (rest (rest type)))))))
+          ((equals head 'satisfies) (apply (first (rest type)) (list x)))
           (t (throw (new System.ArgumentException (str "typep: unsupported type specifier " type)))))))
 
 ; (typecase x (type result...) ... (t result...)), where the first clause whose type x has is the one that is run.

@@ -103,7 +103,7 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
 macros, as it does `let` and `cond`, with no other change to the core. A class is a real .NET class named in PascalCase
 with `object` properties, kept in a table in the module; the generic functions made by `defmethod` are the module's own
 (a table of methods chosen by class precedence, with `:before` and `:after`), not the core's `GenericFunction`, which
-dispatches on built-in and record types only. `slot-value` (and its `setf`) is done. Done: `:default-initargs`, `:around`, `call-next-method`, `next-method-p`. Not done: `change-class`,
+dispatches on built-in and record types only. `typep` reads `satisfies` when the type is written out. `slot-value` (and its `setf`) is done. Done: `:default-initargs`, `:around`, `call-next-method`, `next-method-p`. Not done: `change-class`,
 slot `:allocation`, `defgeneric` with options, and `print-object`.
 
 ### 6. Macros (section 8)

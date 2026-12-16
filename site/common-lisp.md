@@ -244,7 +244,7 @@ the value of each slot. A class that is defined again gives new instances of the
   reads Common Lisp's `~` directives as `cl-format` does. Any other destination (a string or stream) is not supported:
   it is read as the control string, as it always was, so `~A` in it is not understood. `(format t ...)` gives `nil`.
 * `dotimes` is the language's own, which takes a result form (the counter is `n` there). It is not exported by the module, as it would clash.
-* `typep` reads `or`, `and`, `not`, `member` and `(integer lo hi)` (`*` for no bound); `satisfies` and other compound specifiers raise an error.
+* `typep` reads `or`, `and`, `not`, `member` and `(integer lo hi)` (`*` for no bound) and `(satisfies f)` where the type is written out in the call; other compound specifiers raise an error.
 * `dolist` and `loop` catch a `(return)`, but `dotimes` and `do` do not, as `dotimes` is the language's own and cannot
   catch the module's `return` without C#: a `(return)` in one escapes it. Of the extended clauses it does
   not read `on`, `into`, `maximize`, `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining clauses.
