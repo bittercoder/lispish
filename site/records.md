@@ -48,4 +48,5 @@ Two records of the same type with equal fields are equal. Using a reader on the 
 ;error> point-x: expected a point
 ```
 
-For a type with mutable state, methods or .NET interfaces, use [`defclass`](classes.md).
+For a value that is one of several kinds of record, use a [union](unions.md). For a type with mutable state, methods or
+.NET interfaces, use [`defclass`](classes.md).

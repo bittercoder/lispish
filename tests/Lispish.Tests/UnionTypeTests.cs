@@ -78,6 +78,19 @@ public class UnionTypeTests
         Assert.Contains("NoSuchType", Assert.Throws<EvalException>(() => Eval("(defunion U NoSuchType)")).Detail);
 }
 
+public class UnionExampleTests
+{
+    [Fact]
+    public void TheExampleProgramRuns()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(folder.FullName, "Lispish.slnx"))) folder = folder.Parent!;
+        var source = File.ReadAllText(Path.Combine(folder.FullName, "examples", "unions", "unions.lsp"));
+        Assert.Equal("(12 12 \"age 42\" \"x is not a number\" 5 3 \"a whole number\" \"nothing\" \"something else\")",
+            Eval(source));
+    }
+}
+
 /// <summary><c>match</c> over .NET unions, such as C# 15's and those <c>defunion</c> makes of types, and over plain values.</summary>
 public class UnionMatchTests
 {

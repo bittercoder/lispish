@@ -4,7 +4,18 @@ A union is a type that is exactly one of a fixed set of cases, such as a shape t
 like a C# 15 `union`, or a Common Lisp `(or circle rect)`, with the cases kept together so that nothing is missed.
 
 `(defunion name (case field...)...)` defines a [record](records.md) for each case, and `name?` to test for any of them.
-`match` takes a value apart.
+`match` takes a value apart. A runnable program that uses all of it is in `examples/unions/unions.lsp`.
+
+## Unions in other languages
+
+| Language | How a value is one of several things |
+|---|---|
+| Common Lisp | `(deftype id () '(or integer string))` names a union of types, and `etypecase` takes a value apart, failing at run time if no case fits. |
+| Clojure | There is no union type. A protocol with a record for each case, or a map with a tag that `case` or `condp` reads, does the job, and nothing checks that every case is handled. `clojure.spec` can say `(s/or ...)`, at run time. |
+| C# 15 | `union Pet(Cat, Dog, Bird)` makes a type that holds one of its case types. The compiler checks that a `switch` covers each. |
+| Lispish | Both: `defunion` over cases with fields is a closed set of records, as in F# or Rust, and over types it is C# 15's union. `match` checks that each case is there. |
+
+A union of records is all Lispish, and works on any .NET. A union of types is a .NET union, which needs .NET 11.
 
 ```lisp
 (defunion shape
@@ -41,6 +52,29 @@ Each case is an ordinary record, so it has a constructor, a test and a reader fo
 ;=> true
 (shape? "a rect")
 ;=> false
+```
+
+A case with no fields is written `(dot)`, with its parentheses. A common use is a value that is either a result or the
+reason there is none:
+
+```lisp
+(defunion result
+  (ok value)
+  (failure reason))
+
+(define (parse-age text)
+  (try (ok (int:Parse text))
+    (catch System.FormatException e (failure (str text " is not a number")))))
+
+(define (describe r)
+  (match r
+    (ok age) (str "age " age)
+    (failure why) why))
+
+(describe (parse-age "42"))
+;=> "age 42"
+(describe (parse-age "x"))
+;=> "x is not a number"
 ```
 
 ## Matching
@@ -147,6 +181,42 @@ its own type, like `typecase` in Common Lisp:
 
 `(typeof Type)` is the .NET type that a name stands for, and `(union-value x)` is what a .NET union holds, or `x` itself if it
 is not one. One `match` is either of the cases of a union of records or of types, not both.
+
+## Using .NET unions from both sides
+
+A union that C# 15 makes, with `public union Pet(Cat, Dog);`, is matched in the same way, by the types of its cases. Anything
+with the `[System.Runtime.CompilerServices.Union]` attribute, a public constructor taking each case, and a `Value` property is
+a union, which includes unions that a library wrote by hand. A union that `defunion` made has the attribute, a constructor for each
+case and `Value`, and implements `System.Runtime.CompilerServices.IUnion`, so C# takes it for a union by the same rule:
+
+```csharp
+var name = pet switch
+{
+    Cat c => c.Name,
+    Dog d => d.Name,
+};
+```
+
+`defunion` makes a few things differently from C#'s `union Name(...)`:
+
+- It makes a class, where C# makes a struct, so a union that was never made is a `null` reference rather than a default
+  value. `nil` matches that, and a union made with `null` in it, alike.
+- A value type is boxed, as it is in C#.
+- It has no members of its own. A union with a body, or one that gives the non-boxing `HasValue` and `TryGetValue` members, has
+  to be written in C#, and `match` can use it all the same.
+
+## What to know
+
+- A case is known by its name alone, so two unions of records cannot share one, even in different modules. A union of types
+  has no such limit, as a type can be in any number of unions.
+- Where a `match` is of a union of records, its cases are checked before it runs. Where it is of types, they are checked each
+  time it runs, against the union that it is given, as the code can't know which that will be. A `match` that is never run is
+  never checked.
+- `typeof`, `union-value`, `union-missing` and `instance?` are what a `match` of types is made of. `(instance? (typeof long) 5)`
+  is `true`, and unlike `as`, `(instance? (typeof double) 5)` is `false`: a type is tested, and nothing is converted.
+- `typeof` and `defunion-types` are special forms, so they can no longer be used as names.
+- On .NET 10, where `-p:LispishFramework=net10.0` builds it, a union of records works and a union of types is an error that
+  says so. The pages in this site that use them are not run there.
 
 ## Names
 
