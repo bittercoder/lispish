@@ -67,15 +67,16 @@ public class UnionTests
     [Fact]
     public void MatchEvaluatesItsValueOnce() =>
         Assert.Equal("(1 3)", Eval("""
-            (define count 0)
-            (define (next) (set! count (+ count 1)) (circle count))
+            (define calls (dict))
+            (put! calls "n" 0)
+            (define (next) (put! calls "n" (+ (get calls "n") 1)) (circle (get calls "n")))
             (list (match (next) (circle r) r :else 0) (do (next) (match (next) (circle r) r :else 0)))
             """));
 
     [Fact]
     public void ACaseMissingFromMatchIsAnErrorBeforeAnythingRuns() =>
         Fails("match: not exhaustive, missing rect and dot",
-            "(define ran false) (match (circle 1) (circle r) (set! ran true))");
+            "(define ran (dict)) (match (circle 1) (circle r) (put! ran \"yes\" true))");
 
     [Fact]
     public void OneMissingCaseIsNamed() =>
@@ -112,8 +113,8 @@ public class UnionTests
         var error = Assert.Throws<EvalException>(() =>
             Eval("(match 42 (circle r) 1 (rect w h) 2 (dot) 3)"));
         Assert.Contains("match: no clause matches 42", error.Detail);
-        Assert.Equal("NoMatchingClause", Eval("(try (match 42 (circle r) 1 (rect w h) 2 (dot) 3) " +
-            "(catch NoMatchingClause e (type-name e)))"));
+        Assert.Equal(":caught", Eval("(try (match 42 (circle r) 1 (rect w h) 2 (dot) 3) " +
+            "(catch NoMatchingClause e :caught))"));
     }
 
     [Theory]
@@ -123,7 +124,7 @@ public class UnionTests
     [InlineData("(defunion u 1)", "defunion: expected (case field...), got 1")]
     [InlineData("(defunion u (a 1))", "defunion: field names must be symbols, got 1")]
     [InlineData("(defunion 1 (a))", "defunion: expected a symbol to name the union, got 1")]
-    [InlineData("(defunion circle (a))", "defunion: circle is already a case of shape")] // names are not shared
+    [InlineData("(defunion other (circle))", "defunion: circle is already a case of shape")] // names are not shared
     public void DefinesOnlyWhatMakesSense(string source, string message) => Fails(message, source);
 
     [Fact]

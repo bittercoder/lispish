@@ -833,8 +833,149 @@
     (= x & more) (/= x & more) (< x & more) (<= x & more) (> x & more) (>= x & more)
     (equals a b) (awaits? x)
     (double x) (float x) (decimal x) (int x) (byte x)
-    (gensym & prefix) (satisfies? protocol x)
+    (gensym & prefix) (symbol name) (satisfies? protocol x)
     (pair first second) (pair? x) (pair-first p) (pair-second p)
     (set-pair-first! p value) (set-pair-second! p value)
     (apply f & args) (cons x coll) (pr-str x) (list & items) (list? x)
     (take n coll) (drop n coll) (filter pred coll) (map f coll & colls)))
+
+; ---- unions
+
+; A union is a type that is exactly one of its cases, each a record. These say what each union and case is, so that match
+; can check that every case is dealt with, and read the fields of each. They are filled in as defunion is expanded, so
+; that what follows it in the same file already knows. A case is known by its name alone, so no two unions share one.
+(define union-cases (dict))   ; the name of a union -> its cases, each a list of the case's name and fields
+(define case-unions (dict))   ; the name of a case -> a list of its union's name and the case's fields
+
+(define (union-fail who message) (raise-error (str who ": " message)))
+
+; "a", "a and b", "a, b and c"
+(define (union-names names)
+  (if (< (count names) 2)
+      (join names)
+      (str (join ", " (take (- (count names) 1) names)) " and " (last names))))
+
+; The first name that comes again after it, or nil.
+(define (union-first-duplicate names)
+  (cond (empty? names) nil
+        (some (lambda (m) (equals m (first names))) (rest names)) (first names)
+        :else (union-first-duplicate (rest names))))
+
+; The names of each case, and of its fields, are checked as defunion reads them.
+(define (union-check-case c seen)
+  (unless (and (list? c) (not (empty? c)) (symbol? (first c)))
+    (union-fail "defunion" (str "expected (case field...), got " (pr-str c))))
+  (let (fields (rest c))
+    (doseq (f fields)
+      (unless (symbol? f)
+        (union-fail "defunion" (str "field names must be symbols, got " (pr-str f)))))
+    (when-let (twice (union-first-duplicate (map str fields)))
+      (union-fail "defunion" (str "duplicate field: " twice)))
+    (when (some (lambda (s) (equals s (str (first c)))) seen)
+      (union-fail "defunion" (str "duplicate case: " (str (first c)))))))
+
+(define (union-check-cases name cases seen)
+  (unless (empty? cases)
+    (let (c (first cases))
+      (union-check-case c seen)
+      (let (owner (get case-unions (str (first c))))
+        (when (and owner (not (equals (first owner) (str name))))
+          (union-fail "defunion" (str (str (first c)) " is already a case of " (first owner)))))
+      (union-check-cases name (rest cases) (cons (str (first c)) seen)))))
+
+; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
+; test for a value of any of them. match takes such a value apart.
+(defmacro defunion (name & cases)
+  (unless (symbol? name)
+    (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
+  (when (empty? cases)
+    (union-fail "defunion" (str (str name) " needs at least one case")))
+  (union-check-cases name cases '())
+  ; Forget the cases of an earlier union of this name, then record these.
+  (doseq (c (get union-cases (str name)))
+    (.Remove case-unions (first c)))
+  (put! union-cases (str name) (map (lambda (c) (map str c)) cases))
+  (doseq (c cases)
+    (put! case-unions (str (first c)) (cons (str name) (map str (rest c)))))
+  (let (x (gensym "x"))
+    `(do ,@(map (lambda (c) `(defrecord ,(first c) ,(rest c))) cases)
+         (define (,(symbol (str (str name) "?")) ,x)
+           (or ,@(map (lambda (c) `(,(symbol (str (str (first c)) "?")) ,x)) cases)))
+         ',name)))
+
+; (match x pattern result... :else result) evaluates the result of the clause whose pattern fits x. A pattern is a case
+; of a union with a name for each of its fields, such as (rect w h), and binds those names for its result; _ binds
+; nothing. Where :else is not written, each case of the union has to be, and what is missing is an error before the code
+; runs. A value that fits no clause throws NoMatchingClause.
+
+; The clauses as (pattern result) lists.
+(define (match-clauses clauses)
+  (cond (empty? clauses) '()
+        (empty? (rest clauses)) (union-fail "match" (str (pr-str (first clauses)) " has no result"))
+        :else (cons (list (first clauses) (second clauses)) (match-clauses (rest (rest clauses))))))
+
+(define (match-else? clause) (equals (first clause) :else))
+
+; What defunion recorded of the case a pattern names: the name of its union, then its fields.
+(define (match-case pattern)
+  (unless (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)))
+    (union-fail "match" (str "expected (case field...) or :else, got " (pr-str pattern))))
+  (let (info (get case-unions (str (first pattern))))
+    (unless info
+      (union-fail "match" (str "nothing is a case named " (str (first pattern)))))
+    (unless (= (count (rest info)) (count (rest pattern)))
+      (union-fail "match" (str (str (first pattern)) " has " (count (rest info)) " fields, but the pattern names "
+                               (count (rest pattern)))))
+    (doseq (field (rest pattern))
+      (unless (symbol? field)
+        (union-fail "match" (str "field names must be symbols, got " (pr-str field)))))
+    info))
+
+; Checks the clauses against the unions that defunion has made.
+(define (match-check clauses)
+  (let (patterns (map first (filter (lambda (c) (not (match-else? c))) clauses))
+        else? (some match-else? clauses))
+    (when (and else? (not (match-else? (last clauses))))
+      (union-fail "match" ":else must be the last clause"))
+    (let (infos (map match-case patterns))
+      (unless (empty? infos)
+        (let (union (first (first infos)))
+          (doseq (pair (map list patterns infos))
+            (unless (equals (first (second pair)) union)
+              (union-fail "match" (str (str (first (first patterns))) " is a case of " union ", but "
+                                       (str (first (first pair))) " is a case of " (first (second pair))))))
+          (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) patterns)))
+            (union-fail "match" (str twice " is matched twice")))
+          (let (missing (filter (lambda (name) (not (some (lambda (p) (equals (str (first p)) name)) patterns)))
+                                (map first (get union-cases union))))
+            (when (and (not else?) (not (empty? missing)))
+              (union-fail "match" (str "not exhaustive, missing " (union-names missing))))))))))
+
+; What the clause's pattern binds, as the pairs of a let: the accessor of each field applied to the value.
+(define (match-bindings value case-name names fields)
+  (if (empty? names)
+      '()
+      (let (rest-bindings (match-bindings value case-name (rest names) (rest fields)))
+        (if (equals (str (first names)) "_")
+            rest-bindings
+            (cons (first names)
+                  (cons `(,(symbol (str case-name "-" (first fields))) ,value) rest-bindings))))))
+
+(define (match-build value clauses)
+  (if (empty? clauses)
+      `(throw (new NoMatchingClause (str "match: no clause matches " (pr-str ,value)) ,value))
+      (let (clause (first clauses))
+        (if (match-else? clause)
+            (second clause)
+            (let (pattern (first clause)
+                  info (get case-unions (str (first pattern))))
+              `(if (,(symbol (str (str (first pattern)) "?")) ,value)
+                   (let (,@(match-bindings value (str (first pattern)) (rest pattern) (rest info)))
+                     ,(second clause))
+                   ,(match-build value (rest clauses))))))))
+
+(defmacro match (x & clauses)
+  (let (parsed (match-clauses clauses))
+    (match-check parsed)
+    (let (value (gensym "match"))
+      `(let (,value ,x) ,(match-build value parsed)))))
