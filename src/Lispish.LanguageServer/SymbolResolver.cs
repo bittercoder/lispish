@@ -284,6 +284,17 @@ internal sealed class SymbolResolver
                     Declare(loop.First, each);
                     WalkBody(items, 2, each);
                     return true;
+                case "case" when count >= 2:
+                    // (case x value result... default): the values are data, never evaluated.
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    for (var i = 2; i < count; i += 2)
+                    {
+                        if (i + 1 < count) Walk(items[i + 1], scope, top: false);
+                        else Walk(items[i], scope, top: false);
+                    }
+
+                    return true;
                 case "try":
                     Reference(items[0], scope);
                     foreach (var item in items.Skip(1)) Clause(item, scope);

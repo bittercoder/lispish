@@ -15,15 +15,15 @@ internal sealed partial class Server
     private static readonly HashSet<string> OpaqueHeads =
     [
         "defclass", "reify", "definterface", "defprotocol", "extend", "defmethod", "defrecord", "defexception", "defgeneric",
-        "case", "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
+        "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
     ];
 
     // Macros that the resolver understands, so what is inside them is ordinary code.
     private static readonly HashSet<string> UnderstoodMacros =
-        ["when", "unless", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq"];
+        ["when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq"];
 
     // Forms whose list arguments are clauses or steps, not calls as written.
-    private static readonly HashSet<string> ClauseHeads = ["cond", "case", "condp", "match", "->", "->>", "doto", "try", "catch"];
+    private static readonly HashSet<string> ClauseHeads = ["cond", "condp", "match", "->", "->>", "doto", "try", "catch"];
 
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];

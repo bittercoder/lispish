@@ -18,7 +18,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/hover` | The definition's first line, or the kind and parameters of a built-in |
 | `textDocument/completion`, `completionItem/resolve` | Built-in names, .NET types and members, and the document's own definitions; the detail and documentation of an item are filled in when resolved |
 | `textDocument/signatureHelp` | The parameters of the function being called, with the one under the cursor active; triggered by a space or `(` |
-| `textDocument/inlayHint` | The parameter name before each argument of a call to a known function (defined in the document, imported, an inner `define`, or a built-in written with its parameters); none where the argument is a symbol of the same name, for `& rest` parameters, or in the clauses of `cond`, `case` and `->` |
+| `textDocument/inlayHint` | The parameter name before each argument of a call to a known function (defined in the document, imported, an inner `define`, or a built-in written with its parameters); none where the argument is a symbol of the same name, for `& rest` parameters, or in the clauses of `cond` and `->` (a `case` result is hinted; its tested values are data) |
 | `textDocument/codeLens`, `codeLens/resolve` | A lens on each top-level definition (not on methods; the `defmethod` name is not counted as a use of its generic function), counted when the client resolves it: "N references" across the workspace (uses only, not the definition, export list or `require`); clicking runs `lispish.showReferences`, which the VS Code extension maps to the peek view |
 | `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | For functions, macros and record constructors defined in the workspace, and the methods of generic functions (a method is a caller of what its body mentions, and each definition of a redefined name has its own calls): who mentions it (grouped by the top-level definition they are in) and which workspace functions it mentions |
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
@@ -54,7 +54,7 @@ These are conservative, so a quiet document is not proof that every name is defi
 a local, not defined in the document, not brought in by `require`, and not known to the language (built-ins, special
 forms, core macros). Never reported: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types),
 names inside quoted data, and anything inside class-like forms (`defclass`, `reify`, `extend`, `defmethod`, `defrecord`
-and so on), `case`, string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
+and so on), string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
 from a record or class name (`make-point`, `point-x`) count as defined. If a `require` cannot be found, or the document
 uses `import` or `load`, undefined names are not reported at all.
 
@@ -73,7 +73,7 @@ document, imported, or an inner `define`):
   the base class may add more. Instance members are not checked: the class of the object is not known from the text.
 
 `& rest` makes the count open-ended. Calls with `,@` arguments, quoted lists, and lists that are clauses of `cond`,
-`case`, `->` and similar, are skipped. Unused locals exclude parameters. Unused private definitions are reported for
+`->` and similar, are skipped. The values a `case` tests are data, so they are neither names nor calls; its tested expression, results and default are checked. Unused locals exclude parameters. Unused private definitions are reported for
 `define`, `defmacro` and `defrecord` names in a module that does not export them. A module with no export list (or an
 empty one) exports nothing, as the evaluator links only the names the list gives, so all of its definitions are private;
 a file that is not a module has all of its definitions global and none is reported. Classes, interfaces and exceptions
