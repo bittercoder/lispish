@@ -311,7 +311,12 @@ public sealed class Environment(Environment? parent = null)
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
     {
         // A cell that another scope owns is only shared here, so defining the name makes a cell of this scope's own.
-        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this) cell.Value = value;
+        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this)
+        {
+            // A name the language defined is the user's own once they define it again.
+            cell.Value = value;
+            cell.Core = false;
+        }
         else bindings[name] = new Cell(this, value);
     }
 
