@@ -46,7 +46,7 @@ public class AnalysisDiagnosticsTests
     [InlineData("(try (raise-error \"x\") (catch Exception e (str e)))")]
     [InlineData("(doseq (i (list 1 2)) (println i))")]
     [InlineData("(define-async (f) (await (Task:Delay 1)))")]
-    [InlineData("(defclass counter (field count 0) (method (bump) (set! count (+ count 1))))")]
+    [InlineData("(defclass counter (property count int) (method bump (this) void (set! (.count this) (+ (.count this) 1))))")]
     [InlineData("(cond (= 1 2) 3 :else 4)")]
     public void KnownNamesAreNotFlagged(string text)
     {

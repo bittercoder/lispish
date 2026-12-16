@@ -162,4 +162,57 @@ public class DiagnosticsCoverageTests
         var found = Assert.Single(Of("(definterface IShape (Area (this) double) (Describe (this) string (nope this)))", "undefined-symbol"));
         Assert.Contains("nope", (string?)found["message"]);
     }
+
+    // ---- defclass and reify
+
+    [Theory]
+    [InlineData("(defclass Person (event Renamed System.EventHandler) (property Name string) (method Rename (this (name string)) void (set! (.Name this) name) (raise-event this Renamed this System.EventArgs:Empty)))")]
+    [InlineData("(defclass person (event renamed System.EventHandler) (method rename (this) void (raise-event this renamed this nil)))")]
+    [InlineData("(defclass Job (:attributes (Obsolete \"use Task instead\")) (property Title string))")]
+    [InlineData("(defclass Greeter (method Greet (this (name string)) System.Threading.Tasks.Task<string> (await (Task:FromResult name))))")]
+    [InlineData("(defclass Counter (property Count int get set) (constructor (this (start int)) (set! (.Count this) start)) (static Make ((n int)) Counter (new Counter n)) (method Bump (this) void (set! (.Count this) (+ (.Count this) 1))))")]
+    [InlineData("(defclass Cmp (:implements System.Collections.Generic.IComparer<string> (Compare (this a b) (- (.Length a) (.Length b)))))")]
+    [InlineData("(defclass Item (:implements System.IDisposable (Dispose (this) nil)) (property Id int (get (this) 1) (set (this value) value)))")]
+    [InlineData("(defclass Wrapped (:extends System.Exception (property Extra string)) (constructor (this (m string)) (:base m)))")]
+    [InlineData("(defclass Box (property Value object) (method Show (this (x int) (y (:attributes (Obsolete)))) void (println x y this)))")]
+    [InlineData("(define total 3)\n(define o (reify (:implements System.Collections.Generic.IComparer<string> (Compare (this a b) (+ total (.Length a))))))")]
+    [InlineData("(define o (reify (:extends System.Object (:args)) (method ToString (this) string \"x\")))")]
+    [InlineData("(define o (reify (:implements System.IDisposable (dispose (this) nil))))")]
+    [InlineData("(defclass Base2 (method Hello (this) string \"hi\"))\n(defclass Derived (:extends Base2 (method Hello (this) string (str (base .Hello this) \"!\"))))")]
+    public void ValidClassAndReifyFormsAreNotFlagged(string text)
+    {
+        var found = Of(text, "undefined-symbol");
+        Assert.True(found.Count == 0, Messages(found));
+        found = Of(text, "wrong-arity");
+        Assert.True(found.Count == 0, Messages(found));
+    }
+
+    [Theory]
+    [InlineData("(defclass A (method M (this) void (nope this)))")]
+    [InlineData("(defclass A (constructor (this) (nope)))")]
+    [InlineData("(defclass A (static S () int (nope)))")]
+    [InlineData("(defclass A (property P int (get (this) (nope))))")]
+    [InlineData("(defclass A (:implements System.IDisposable (Dispose (this) (nope))))")]
+    [InlineData("(define o (reify (:implements System.IDisposable (Dispose (this) (nope)))))")]
+    [InlineData("(define o (reify (:extends System.Object (:args (nope)))))")]
+    public void UndefinedNamesInMemberBodiesAreFlagged(string text)
+    {
+        var found = Assert.Single(Of(text, "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
+
+    [Fact]
+    public void ACallInAMethodBodyIsCheckedForArity()
+    {
+        Assert.Single(Of("(define (g a b) a)\n(defclass A (method M (this) void (g 1)))", "wrong-arity"));
+        Assert.Empty(Of("(define (g a b) a)\n(defclass A (method M (this) void (g 1 2)))", "wrong-arity"));
+    }
+
+    [Fact]
+    public void AMemberNamedLikeAFunctionIsNotTakenForACall()
+    {
+        // method, static, property and get are member kinds, not calls of a function of that name.
+        var text = "(define (get a b c) a)\n(define (method a) a)\n(defclass A (property P int (get (this) 1)) (method M (this) void 1) (static S () int 1))";
+        Assert.Empty(Of(text, "wrong-arity"));
+    }
 }

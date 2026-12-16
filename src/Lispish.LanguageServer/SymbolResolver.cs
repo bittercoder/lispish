@@ -303,6 +303,13 @@ internal sealed class SymbolResolver
                     }
 
                     return true;
+                case "raise-event" when count >= 3:
+                    // (raise-event object Event argument...): the event is a member, not a name in scope.
+                    Reference(items[0], scope);
+                    Walk(items[1], scope, top: false);
+                    Reference(items[2], scope, UseKind.Member);
+                    WalkAll(items.Skip(3), scope);
+                    return true;
                 case "try":
                     Reference(items[0], scope);
                     foreach (var item in items.Skip(1)) Clause(item, scope);
@@ -423,7 +430,8 @@ internal sealed class SymbolResolver
                         break;
                     default:
                         // :implements and :extends hold more members; any other list is a method written as (Name (this ...) body...).
-                        if (items[0] is KeywordValue) Members(items.Skip(1), scope);
+                        if (items[0] is KeywordValue { Name: "args" }) WalkAll(items.Skip(1), scope);
+                        else if (items[0] is KeywordValue) Members(items.Skip(1), scope);
                         else if (items.Length >= 2 && items[1] is List) MethodBody(items, 0, 1, 2, scope);
                         break;
                 }

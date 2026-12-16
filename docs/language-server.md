@@ -53,7 +53,8 @@ document introduces is a global, found wherever it is written outside the scope 
 These are conservative, so a quiet document is not proof that every name is defined. A name is reported only if it is not
 a local, not defined in the document, not brought in by `require`, and not known to the language (built-ins, special
 forms, core macros). Never reported: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types),
-names inside quoted data, anything inside `defclass` and `reify`, string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
+names inside quoted data, the names of members and types written in `defclass`, `definterface` and `reify` (a member's
+name, its kind such as `method`, its types, the event of `raise-event`), string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
 from a record or class name (`make-point`, `point-x`) count as defined. `import` is understood: `(import Type :as name)` and `(import (Namespace Type...))` make those names known wherever they are
 written, and `(import Namespace)` brings in no name. A `require` that cannot be found still lets its `:refer` names and
 `alias/` names be known; only a plain `(require name)` of a missing file, or a `load` that is not followed, brings in names
@@ -68,6 +69,8 @@ document, imported, or an inner `define`):
 - a generic function (`defgeneric` fixes the count, and every `defmethod` repeats it)
 - a `defmacro` macro, whose call is matched against the macro's top-level parameters (a nested pattern counts as one
   argument and is not looked into); what is inside the call is still not checked
+- calls in the bodies of `defclass` and `reify` members (methods, constructors, static methods, property and event accessors, and
+  the `(:args ...)` of a `reify`), which see the member's parameters and `this`
 - a protocol function (`defprotocol`), by the parameters it is declared with; the bodies of `extend`, `defmethod` and the default
   methods of `definterface` are checked like any code, and the clauses of `extend` are not taken for calls
 - a record: the constructor takes each field, and the predicate and accessors one argument (no hints for those)

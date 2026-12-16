@@ -14,7 +14,6 @@ internal sealed partial class Server
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =
     [
-        "defclass", "reify",
         "defendpoints", "service", "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
     ];
 
