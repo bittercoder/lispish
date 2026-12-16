@@ -39,6 +39,12 @@ internal static class Definitions
         var found = new List<Definition>();
         foreach (var form in forms)
         {
+            if (form is List { Count: >= 2 } union && union.First is Symbol { Package: null, Name: "defunion" } unionHead)
+            {
+                AddUnion(text, index, union, unionHead, found);
+                continue;
+            }
+
             if (form is not List { Count: >= 2 } list || list.First is not Symbol { Package: null } head
                 || KindOf(head.Name, list) is not { } kind
                 || NameOf(list.ElementAt(1)) is not Symbol { } name || !name.Position.IsKnown)
@@ -51,6 +57,25 @@ internal static class Definitions
         }
 
         return found;
+    }
+
+    // A union is a name, and each case a record of its own, so that their accessors and tests are known.
+    private static void AddUnion(string text, TextIndex index, List form, Symbol head, List<Definition> found)
+    {
+        var start = index.Offset(form.Position);
+        if (Parser.EndOfExpression(text, start) is not { } end) return;
+        if (form.ElementAt(1) is Symbol { Position.IsKnown: true } name)
+        {
+            var at = index.Offset(name.Position);
+            found.Add(new Definition(name.Name, head.Name, Interface, at, at + name.Name.Length, start, end));
+        }
+
+        foreach (var item in form.Skip(2))
+        {
+            if (item is not List { Count: >= 1 } c || c.First is not Symbol { Position.IsKnown: true } caseName) continue;
+            var at = index.Offset(caseName.Position);
+            found.Add(new Definition(caseName.Name, head.Name, Struct, at, at + caseName.Name.Length, start, end));
+        }
     }
 
     public static JsonArray Symbols(string text)

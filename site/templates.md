@@ -78,6 +78,18 @@ as `case` and `doto` do:
 ;=> 9
 ```
 
+A macro can also make a name from text, as `defunion` does for `circle?` and `circle-radius`: `(symbol "name")` is the
+name `name`, which means what that name means where the macro is used.
+
+```lisp
+(defmacro twice-of (name)
+  `(+ ,(symbol (str name "-value")) ,(symbol (str name "-value"))))
+
+(define sheep-value 4)
+(twice-of sheep)
+;=> 8
+```
+
 Sometimes you want the caller to see a name. `,'it` puts the plain name `it` into the code:
 
 ```lisp

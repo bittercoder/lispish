@@ -42,6 +42,8 @@ public class AnalysisDiagnosticsTests
     [InlineData("(defmacro swap (a b) `(list ,b ,a))\n(swap 1 2)")]
     [InlineData("(defmacro my-let1 (n v & body) `(let (,n ,v) ,@body))\n(my-let1 q 1 (+ q 1))")]
     [InlineData("(defrecord point (x y))\n(define p (make-point 1 2))\n(point-x p)\n(point? p)")]
+    [InlineData("(defunion shape (circle r) (rect w h))\n(define c (circle 1))\n(circle-r c)\n(rect? c)\n(shape? c)")]
+    [InlineData("(defunion shape (circle r) (rect w h))\n(match (circle 1) (circle r) r (rect w h) w)")]
     [InlineData("(define (f) (define (g) 1) (g))")]
     [InlineData("(try (raise-error \"x\") (catch Exception e (str e)))")]
     [InlineData("(doseq (i (list 1 2)) (println i))")]

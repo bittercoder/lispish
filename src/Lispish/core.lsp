@@ -880,7 +880,7 @@
       (union-check-case c seen)
       (let (owner (get case-unions (str (first c))))
         (when (and owner (not (equals (first owner) (str name))))
-          (union-fail "defunion" (str (str (first c)) " is already a case of " (first owner)))))
+          (union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
       (union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
@@ -889,7 +889,7 @@
   (unless (symbol? name)
     (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   (when (empty? cases)
-    (union-fail "defunion" (str (str name) " needs at least one case")))
+    (union-fail "defunion" (str name " needs at least one case")))
   (union-check-cases name cases '())
   ; Forget the cases of an earlier union of this name, then record these.
   (doseq (c (get union-cases (str name)))
@@ -899,9 +899,9 @@
     (put! case-unions (str (first c)) (cons (str name) (map str (rest c)))))
   (let (x (gensym "x"))
     `(do ,@(map (lambda (c) `(defrecord ,(first c) ,(rest c))) cases)
-         (define (,(symbol (str (str name) "?")) ,x)
-           (or ,@(map (lambda (c) `(,(symbol (str (str (first c)) "?")) ,x)) cases)))
-         ',name)))
+       (define (,(symbol (str name "?")) ,x)
+         (or ,@(map (lambda (c) `(,(symbol (str (first c) "?")) ,x)) cases)))
+       ',name)))
 
 ; (match x pattern result... :else result) evaluates the result of the clause whose pattern fits x. A pattern is a case
 ; of a union with a name for each of its fields, such as (rect w h), and binds those names for its result; _ binds
@@ -924,7 +924,7 @@
     (unless info
       (union-fail "match" (str "nothing is a case named " (str (first pattern)))))
     (unless (= (count (rest info)) (count (rest pattern)))
-      (union-fail "match" (str (str (first pattern)) " has " (count (rest info)) " fields, but the pattern names "
+      (union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
                                (count (rest pattern)))))
     (doseq (field (rest pattern))
       (unless (symbol? field)
@@ -942,7 +942,7 @@
         (let (union (first (first infos)))
           (doseq (pair (map list patterns infos))
             (unless (equals (first (second pair)) union)
-              (union-fail "match" (str (str (first (first patterns))) " is a case of " union ", but "
+              (union-fail "match" (str (first (first patterns)) " is a case of " union ", but "
                                        (str (first (first pair))) " is a case of " (first (second pair))))))
           (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) patterns)))
             (union-fail "match" (str twice " is matched twice")))
@@ -969,7 +969,7 @@
             (second clause)
             (let (pattern (first clause)
                   info (get case-unions (str (first pattern))))
-              `(if (,(symbol (str (str (first pattern)) "?")) ,value)
+              `(if (,(symbol (str (first pattern) "?")) ,value)
                    (let (,@(match-bindings value (str (first pattern)) (rest pattern) (rest info)))
                      ,(second clause))
                    ,(match-build value (rest clauses))))))))

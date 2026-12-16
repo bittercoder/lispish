@@ -35,6 +35,7 @@ templates.md
 macro-arguments.md
 [Records and dispatch]
 records.md
+unions.md
 generics.md
 protocols.md
 [Errors and resources]
