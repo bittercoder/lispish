@@ -80,6 +80,10 @@ internal sealed partial class Server
         }
     }
 
+    private bool IsUserMacro(FileInfo file, string name) =>
+        _crossFile.OriginOf(file, name) is { } origin
+        && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).All(d => d.Form == "defmacro");
+
     private bool IsOpaque(FileInfo file, string name)
     {
         if (OpaqueHeads.Contains(name)) return true;
@@ -125,15 +129,25 @@ internal sealed partial class Server
         || name.IndexOfAny(['.', '/', ':', '@', '#', '[', ']']) >= 0 || name.StartsWith("->", StringComparison.Ordinal) && name.Length > 2;
 
     // Every call to a name that is written as one, leaving out lists that are clauses, and what is in opaque forms.
-    private static IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(string text, Syntax syntax,
+    // A call of a macro that the file defines or imports is yielded too, though what is inside it is not.
+    private IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(FileInfo file, string text, Syntax syntax,
         Dictionary<int, SymbolResolver.Use> byStart, List<TextRange> opaque)
     {
         IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
-                if (opaque.Any(o => o.Start == node.Start)) continue;
                 var head = node.Children is [{ Kind: NodeKind.Atom } h, ..] ? h : null;
+                if (opaque.Any(o => o.Start == node.Start))
+                {
+                    if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
+                        && byStart.TryGetValue(head.Start, out var macro) && !macro.IsLocal && !macro.IsDeclaration
+                        && IsUserMacro(file, macro.Name) && !HasSplice(text, node))
+                        yield return (node, macro);
+                    continue;
+                }
+
+
                 if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
                     && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && !HasSplice(text, node))
                     yield return (node, use);
@@ -148,7 +162,7 @@ internal sealed partial class Server
         SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-        foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, opaque))
         {
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
             var given = call.Children.Count - 1;
@@ -204,7 +218,7 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "defgeneric" or "defrecord") || d is { Form: "define", SymbolKind: not 12 })) return null;
+            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "defgeneric" or "defrecord" or "defmacro") || d is { Form: "define", SymbolKind: not 12 })) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)
@@ -253,7 +267,7 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
-        foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, opaque))
         {
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is not { } signatures) continue;
             var arguments = call.Children.Skip(1).ToList();

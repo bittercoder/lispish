@@ -77,4 +77,23 @@ public class DefinitionKindsTests
         Assert.Equal("'pt-x' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(pt-x p p)")));
         Assert.Equal("'pt?' takes 1 argument but is given 0", Assert.Single(Arity(defs + "(pt?)")));
     }
+
+    // ---- macros: the call is not evaluated as written, but its arguments are matched against the parameters
+
+    [Fact]
+    public void AMacroCallIsCheckedAgainstTheMacrosParameters()
+    {
+        const string defs = "(defmacro twice (form) (list 'do form form))\n(defmacro all (first & more) first)\n";
+        Assert.Empty(Arity(defs + "(twice (print 1))\n(all 1)\n(all 1 2 3)"));
+        Assert.Equal("'twice' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(twice 1 2)")));
+        Assert.Equal("'all' takes at least 1 arguments but is given 0", Assert.Single(Arity(defs + "(all)")));
+    }
+
+    [Fact]
+    public void AMacroCallHintsItsParametersAndItsArgumentsAreStillNotChecked()
+    {
+        const string defs = "(defmacro twice (form) (list 'do form form))\n(define (f a) a)\n";
+        Assert.Equal(["form:"], Hints(defs + "(twice (f 1 2))"));
+        Assert.Empty(Arity(defs + "(twice (f 1 2))"));
+    }
 }
