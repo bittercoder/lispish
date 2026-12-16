@@ -247,15 +247,24 @@ internal sealed partial class Server
         return parameters is null ? null : [parameters];
     }
 
+    // A module exports only the names in its export list, so with none (or an empty one) every definition is private.
+    // A file that is not a module has all its definitions global. Only what is called by its name is judged: a class,
+    // interface or exception may be reached from .NET code, and a generic function is called through its methods.
     private static void UnusedDefinitions(FileInfo file, SymbolResolver resolver, Report add)
     {
-        // Without an export list a file's definitions are all public.
-        if (file.ModuleName is null || file.ExportList.Count == 0) return;
-        foreach (var definition in file.Definitions.Where(d => d.SymbolKind != 6 && !d.Name.StartsWith('_') && !file.ExportList.Contains(d.Name)))
-            if (file.Definitions.Count(d => d.Name == definition.Name) == 1
-                && !resolver.Globals(definition.Name).Any(o => !o.IsDeclaration))
-                add(new TextRange(definition.NameStart, definition.NameEnd), $"'{definition.Name}' is defined but never used",
-                    Hint, "unused", unnecessary: true);
+        if (file.ModuleName is null) return;
+        bool Used(string name) => resolver.Globals(name).Any(o => !o.IsDeclaration);
+        foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "defmacro" or "defrecord"
+                     && !d.Name.StartsWith('_') && !file.ExportList.Contains(d.Name)))
+        {
+            if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;
+            // A record is also used through its predicate and accessors.
+            if (definition.Form == "defrecord" && resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration
+                    && (u.Name == definition.Name + "?" || u.Name.StartsWith(definition.Name + "-", StringComparison.Ordinal))))
+                continue;
+            add(new TextRange(definition.NameStart, definition.NameEnd), $"'{definition.Name}' is defined but never used",
+                Hint, "unused", unnecessary: true);
+        }
     }
 }
 
