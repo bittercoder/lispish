@@ -268,7 +268,9 @@
 (defmacro dotimes ((i n & result) & body)
   (if (empty? result)
     `(cl-block (doseq (,i (range ,n)) ,@body) nil)
-    `(cl-block (doseq (,i (range ,n)) ,@body) (let (,i ,n) ,@result))))
+    (do
+      (define count (gensym))
+      `(let (,count ,n) (cl-block (doseq (,i (range ,count)) ,@body) (let (,i ,count) ,@result))))))
 
 ; (defstruct dog name breed age) is a record dog, with make-dog taking its fields as keywords, and dog-p. A field written
 ; (name default) has that default; any other is nil when left out. A record cannot be changed, so there is no setf of a field.
@@ -594,6 +596,12 @@
            ,(if (nil? initarg) (if (nil? inherited) nil (first (drop 2 inherited))) (cl-word initarg))
            ,(if (cl-has-option options "initform") `(lambda () ,(cl-option options "initform")) nil))))
 
+;  :default-initargs forms become thunks, run only for a key that is left out.
+(define (cl-default-thunks plist)
+  (if (or (empty? plist) (empty? (rest plist)))
+    (list)
+    (concat (list (first plist) `(lambda () ,(first (rest plist)))) (cl-default-thunks (rest (rest plist))))))
+
 (defmacro defclass (name supers slots & options)
   (do
     (define pascal (cl-pascal name))
@@ -605,7 +613,7 @@
     `(do (defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
          (cl-register-class! ,(str name) ,(if (nil? super) nil (str super)) ,pascal (lambda () (new ,(intern pascal)))
                              (list ,@(map (lambda (s) (cl-slot-spec super s)) slots)) ,(if (nil? documentation) nil (first (rest documentation)))
-                             ,(if (nil? defaults) nil `(lambda () (list ,@(rest defaults)))))
+                             ,(if (nil? defaults) nil `(lambda () (list ,@(cl-default-thunks (rest defaults))))))
          ,@(apply concat (map cl-slot-functions slots))
          (quote ,name))))
 
@@ -653,7 +661,7 @@
       (define (add given rest-of)
         (if (or (empty? rest-of) (empty? (rest rest-of)))
           given
-          (add (if (empty? (cl-initarg given (cl-word (first rest-of)))) (concat given (list (first rest-of) (first (rest rest-of)))) given)
+          (add (if (empty? (cl-initarg given (cl-word (first rest-of)))) (concat given (list (first rest-of) ((first (rest rest-of))))) given)
                (rest (rest rest-of)))))
       (cl-with-defaults (take (- (count chain) 1) chain) (add initargs defaults)))))
 
