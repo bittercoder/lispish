@@ -55,8 +55,11 @@ a local, not defined in the document, not brought in by `require`, and not known
 forms, core macros). Never reported: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types),
 names inside quoted data, and anything inside class-like forms (`defclass`, `reify`, `extend`, `defmethod`, `defrecord`
 and so on), string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
-from a record or class name (`make-point`, `point-x`) count as defined. If a `require` cannot be found, or the document
-uses `import` or `load`, undefined names are not reported at all.
+from a record or class name (`make-point`, `point-x`) count as defined. `import` is understood: `(import Type :as name)` and `(import (Namespace Type...))` make those names known wherever they are
+written, and `(import Namespace)` brings in no name. A `require` that cannot be found still lets its `:refer` names and
+`alias/` names be known; only a plain `(require name)` of a missing file, or a `load` that is not followed, brings in names
+that cannot be known, and then undefined names are not reported. The names that the lispish-web host adds (`defendpoints`,
+`service`, `serve`, `ok` and the others of `web.lsp`) are always known, and the web macros are not looked into.
 
 Arity is checked, and inlay hints name parameters, for calls to a name that is written out with its parameters (in the
 document, imported, or an inner `define`):

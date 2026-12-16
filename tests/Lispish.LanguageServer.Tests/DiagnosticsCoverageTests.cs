@@ -53,4 +53,59 @@ public class DiagnosticsCoverageTests
         Assert.Empty(Of(text, "undefined-symbol"));
         Assert.Empty(Of(text, "wrong-arity"));
     }
+
+    // ---- import
+
+    [Fact]
+    public void NamesAreStillCheckedInAFileThatImports()
+    {
+        var found = Assert.Single(Of("(import System.Text)\n(define (f) (nope 1))", "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
+
+    [Theory]
+    [InlineData("(import System.Text.StringBuilder :as builder)\n(define (f) (new builder))")]
+    [InlineData("(import (System.Text StringBuilder))\n(define (f) (new StringBuilder))")]
+    [InlineData("(import (System.Collections.Generic list))\n(define (f) (new list))")]
+    [InlineData("(import System.Linq)\n(define (f xs) (.ToList xs))")]
+    [InlineData("(define (f) (import System.Text.StringBuilder :as inner) (new inner))")]
+    public void NamesThatImportBringsInAreKnown(string text) => Assert.Empty(Of(text, "undefined-symbol"));
+
+    // ---- require that cannot be found
+
+    [Fact]
+    public void AnUnfoundRequireWithAnAliasOrReferListStillLetsOtherNamesBeChecked()
+    {
+        var found = Assert.Single(Of("(require nowhere :as n :refer (a b))\n(a 1)\n(b 2)\n(n/c 3)\n(nope 4)", "undefined-symbol"));
+        Assert.Contains("nope", (string?)found["message"]);
+    }
+
+    [Fact]
+    public void AnUnfoundPlainRequireStaysSilentBecauseItBringsInUnknownNames() =>
+        Assert.Empty(Of("(require nowhere)\n(anything 1)", "undefined-symbol"));
+
+    // ---- names a host adds
+
+    [Fact]
+    public void NamesOfTheWebHostAreKnownAndItsMacrosAreNotLookedInto()
+    {
+        var text = "(service Store)\n(defendpoints Api (get \"/a\" ((q string)) string (ok q)))\n(configure-services (lambda (s) s))\n(serve :urls \"x\")";
+        Assert.Empty(Of(text, "undefined-symbol"));
+        Assert.Empty(Of(text, "wrong-arity"));
+    }
+
+    [Fact]
+    public void EveryTopLevelNameOfWebLspIsKnown()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Lispish.slnx"))) root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        var names = System.Text.RegularExpressions.Regex.Matches(
+                File.ReadAllText(Path.Combine(root!, "src/Lispish.Web/web.lsp")) + File.ReadAllText(Path.Combine(root!, "src/Lispish.Web/LispishWeb.cs")),
+                @"^\((?:define|defmacro) \(?([^\s()]+)|evaluator\.Define\(""([^""]+)""", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToList();
+        Assert.True(names.Count > 10);
+        foreach (var name in names)
+            Assert.Empty(Of($"(define (caller) ({name}))", "undefined-symbol"));
+    }
 }

@@ -15,7 +15,7 @@ internal sealed partial class Server
     private static readonly HashSet<string> OpaqueHeads =
     [
         "defclass", "reify", "definterface", "defprotocol", "extend", "defmethod", "defrecord", "defexception", "defgeneric",
-        "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
+        "defendpoints", "service", "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module"
     ];
 
     // Macros that the resolver understands, so what is inside them is ordinary code.
@@ -28,9 +28,17 @@ internal sealed partial class Server
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
 
+    // What the lispish-web host adds (web.lsp and LispishWeb.cs). The language server does not run that host, so it knows
+    // the names here; a test keeps the list complete. The macros among them are not looked into.
+    private static readonly string[] WebHostNames =
+    [
+        "append-two", "append-all", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
+        "no-content", "not-found", "bad-request", "status", "text", "configure-services", "configure-app", "endpoint-name", "serve"
+    ];
+
     private HashSet<string>? _globalNames;
 
-    private HashSet<string> GlobalNames => _globalNames ??= [.. Evaluator.GlobalNames()];
+    private HashSet<string> GlobalNames => _globalNames ??= [.. Evaluator.GlobalNames(), .. WebHostNames];
 
     private JsonArray Diagnose(string uri, string text)
     {
@@ -59,7 +67,7 @@ internal sealed partial class Server
             result.Add(diagnostic);
         }
 
-        UndefinedNames(file, text, uses, opaque, Add);
+        UndefinedNames(file, text, syntax, uses, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
@@ -93,7 +101,7 @@ internal sealed partial class Server
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
     }
 
-    private void UndefinedNames(FileInfo file, string text, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
+    private void UndefinedNames(FileInfo file, string text, Syntax syntax, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
     {
         var known = new HashSet<string>(file.Definitions.Select(d => d.Name));
         known.UnionWith(uses.Where(u => !u.IsLocal && u.IsDeclaration).Select(u => u.Name));
@@ -102,17 +110,22 @@ internal sealed partial class Server
         foreach (var require in file.Requires)
         {
             known.UnionWith(require.Refer.Select(r => r.Local));
-            // Without a file to read, what the require brings in is not known.
-            if (_workspace.Resolve(file, require) is not { } module) return;
-            if (require.Alias is null && require.Refer.Count == 0 && !require.IsLoad) known.UnionWith(module.Exports);
+            var plain = require.Alias is null && require.Refer.Count == 0 && !require.IsLoad;
+            // Without a file to read, a require that names what it brings in is still understood; a plain one is not.
+            if (_workspace.Resolve(file, require) is not { } module)
+            {
+                if (plain) return;
+                continue;
+            }
+
+            if (plain) known.UnionWith(module.Exports);
         }
 
         // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
         if (_crossFile.LoadedNames(file) is not { } loaded) return;
         known.UnionWith(loaded);
 
-        // Importing makes type names short, which cannot be followed.
-        if (text.Contains("(import")) return;
+        known.UnionWith(ImportedNames(text, syntax.Top));
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration))
         {
@@ -120,6 +133,24 @@ internal sealed partial class Server
             if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol");
+        }
+    }
+
+    // The names that (import Type :as name) and (import (Namespace Type...)) give to types, wherever they are written.
+    // (import Namespace) brings in no name, only extension methods.
+    private static IEnumerable<string> ImportedNames(string text, List<Node> nodes)
+    {
+        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        {
+            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) == "import")
+            {
+                if (node.Children is [_, _, { Kind: NodeKind.Atom } key, { Kind: NodeKind.Atom } alias] && Word(text, key) == ":as")
+                    yield return Word(text, alias);
+                else if (node.Children is [_, { Kind: NodeKind.List } group])
+                    foreach (var type in group.Children.Skip(1).Where(c => c.Kind == NodeKind.Atom)) yield return Word(text, type);
+            }
+
+            foreach (var name in ImportedNames(text, node.Children)) yield return name;
         }
     }
 
