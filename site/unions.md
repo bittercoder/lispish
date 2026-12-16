@@ -82,6 +82,71 @@ A value that is none of the cases fits no clause, and throws `NoMatchingClause`:
 A pattern has to name a case, with as many names as the case has fields. The cases of one `match` have to be of one
 union, and each can be written once.
 
+## Unions of .NET types
+
+A union can also be made of types that already exist, as C# 15's `union` does. Write the types in place of the cases, with
+no fields. It needs .NET 11, where the runtime has union types.
+
+```lisp
+(defunion IntOrText long string)
+
+(.Value (new IntOrText "abc"))
+;=> "abc"
+(union-value (new IntOrText 5))
+;=> 5
+```
+
+This is a real .NET union, so C# code can use it, and Lispish can use unions that C# makes. A type is a case when it
+appears in the pattern as `(Type name)`:
+
+```lisp
+(defunion IntOrText long string)
+
+(define (size u)
+  (match u
+    (long n) n
+    (string s) (count s)))
+
+(size (new IntOrText 5))
+;=> 5
+(size (new IntOrText "abc"))
+;=> 3
+```
+
+As with the unions of records, each case type has to be there, unless `:else` is. The case types are read from the union
+itself, so this is checked for any .NET union, even one that C# made. A type that is a base class of the case types, or an
+interface they implement, covers them:
+
+```lisp
+(defunion IntOrText long string)
+
+(match (new IntOrText 5)
+  (long n) n)
+;error> match: not exhaustive, missing String
+```
+
+A union that holds nothing, which is what a default one does, is matched by `nil`. Anything that is not a union is matched by
+its own type, like `typecase` in Common Lisp:
+
+```lisp
+(define (describe x)
+  (match x
+    (long n) "a whole number"
+    (string s) "text"
+    nil "nothing"
+    :else "something else"))
+
+(describe 5)
+;=> "a whole number"
+(describe nil)
+;=> "nothing"
+(describe 1.5)
+;=> "something else"
+```
+
+`(typeof Type)` is the .NET type that a name stands for, and `(union-value x)` is what a .NET union holds, or `x` itself if it
+is not one. One `match` is either of the cases of a union of records or of types, not both.
+
 ## Names
 
 A case is known by its name alone, so two unions cannot share one, even in different modules. Defining a union again

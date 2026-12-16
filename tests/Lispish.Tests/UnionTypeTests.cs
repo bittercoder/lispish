@@ -93,8 +93,8 @@ public class UnionMatchTests
     public void MatchPicksTheClauseOfTheCaseType(string source, string expected) => Assert.Equal(expected, Eval(Text + source));
 
     [Theory]
-    [InlineData("(import Lispish.Tests) (match (new Pet (new Dog \"Rex\")) (Cat c) (.Name c) (Dog d) (.Name d))", "\"Rex\"")]
-    [InlineData("(import Lispish.Tests) (match (new Pet (new Cat \"Tom\")) (Cat c) (.Name c) (Dog d) (.Name d))", "\"Tom\"")]
+    [InlineData("(match (new Lispish.Tests.Pet (new Lispish.Tests.Dog \"Rex\")) (Lispish.Tests.Cat c) (.Name c) (Lispish.Tests.Dog d) (.Name d))", "\"Rex\"")]
+    [InlineData("(match (new Lispish.Tests.Pet (new Lispish.Tests.Cat \"Tom\")) (Lispish.Tests.Cat c) (.Name c) (Lispish.Tests.Dog d) (.Name d))", "\"Tom\"")]
     public void ItWorksOnAUnionMadeInCSharp(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
@@ -105,7 +105,7 @@ public class UnionMatchTests
     [Fact]
     public void ACaseOfACSharpUnionThatIsMissingIsAnError() =>
         Assert.Contains("match: not exhaustive, missing Dog", Assert.Throws<EvalException>(() =>
-            Eval("(import Lispish.Tests) (match (new Pet (new Cat \"Tom\")) (Cat c) 1)")).Detail);
+            Eval("(match (new Lispish.Tests.Pet (new Lispish.Tests.Cat \"Tom\")) (Lispish.Tests.Cat c) 1)")).Detail);
 
     [Fact]
     public void ABaseTypeOrInterfaceCoversTheCasesItHolds() =>

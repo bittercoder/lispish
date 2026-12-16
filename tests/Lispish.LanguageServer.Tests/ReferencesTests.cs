@@ -119,6 +119,14 @@ public class ReferencesTests
         => Found("(defunion shape (§^circle r) (rect w h))\n(match s (§circle r) r (rect w h) w)\n(§circle 1)");
 
     [Fact]
+    public void AUnionOfTypesIsFoundWhereItIsDefinedAndUsed()
+        => Found("(defunion §^IntOrText long string)\n(define u (new §IntOrText 1))");
+
+    [Fact]
+    public void ATypePatternBindsItsNameForItsResultOnly()
+        => Found("(define §^n 10)\n(match v (long n) (+ n 1) :else §n)");
+
+    [Fact]
     public void ALocalNameThatShadowsAGlobalIsNotThatGlobal()
         => Found("(define §^x 1)\n(define (f x) x)\n§x");
 

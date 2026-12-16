@@ -22,6 +22,22 @@ public sealed partial class Evaluator
         _ => throw new EvalException("union-value expects (union-value x)", default)
     });
 
+    // (union-missing x types) is the names of the case types of the union x that none of the types covers: each case type
+    // that is not one of them, or derived from or implementing one. It is empty for anything that is not a union.
+    private void DefineUnionMissing() => DefineBuiltin("union-missing", args =>
+    {
+        if (args is not [var value, var written])
+            throw new EvalException("union-missing expects (union-missing x types)", default);
+        var covering = new System.Collections.Generic.List<Type>();
+        for (var rest = AsSequence(written, "union-missing", 1); rest.TryUncons(out var item, out rest!);)
+            if (item is DotNetObject { Value: Type type }) covering.Add(type);
+
+        var missing = value is DotNetObject { Value: { } held } && DotNet.IsUnion(held.GetType())
+            ? DotNet.UnionCases(held.GetType()).Where(c => !covering.Any(t => t.IsAssignableFrom(c))).Select(c => c.Name)
+            : [];
+        return missing.Reverse().Aggregate(List.Empty, (list, name) => List.Cons(new StringValue(name), list));
+    });
+
     // (defunion-types Name Type...) makes a union type of existing types, with the name for the current scope. What
     // defunion expands to, where its cases are types.
     private Symbol EvalDefunionTypes(List form, Environment env)
