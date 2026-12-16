@@ -34,9 +34,13 @@ internal sealed class CrossFile(Workspace workspace)
         return null;
     }
 
-    // Whether an offset is inside a top-level require form, where an imported name is written under its original name.
+    // Whether an offset is inside a require form, where an imported name is written under its original name.
     private static bool InRequire(FileInfo file, int offset) =>
-        Syntax.Of(file.Text).Top.Any(n => n.Start <= offset && offset <= n.End && file.Text.AsSpan(n.Start).StartsWith("(require"));
+        InRequire(file.Text, Syntax.Of(file.Text).Top, offset);
+
+    private static bool InRequire(string text, List<Node> nodes, int offset) =>
+        nodes.Any(n => n.Kind == NodeKind.List && n.Start <= offset && offset <= n.End
+            && (text.AsSpan(n.Start).StartsWith("(require") || InRequire(text, n.Children, offset)));
 
     /// <summary>Every writing of an origin: in its own file and in each file that imports it. Files that do not parse are left out.</summary>
     public List<Site> Sites(Origin origin)

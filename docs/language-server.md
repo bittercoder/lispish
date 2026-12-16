@@ -81,7 +81,10 @@ returns edits for all of those files. A name that a file imports under a `:renam
 `require`, and its local name is left alone. Completion offers `alias/` followed by the module's exports, and the
 referred names. Rename is checked in each file as it is for one, and refused if it would clash.
 
-Limits: only top-level `require` forms are read; a name re-exported by a module that did not define it is not followed;
+A `require` is also read inside `do`, `if`, `when`, `unless`, `and` and `or`, which keep the scope they are in. One inside
+a function body, `let` or any other form that makes a scope binds its names there only, so it is not followed from the rest of the file.
+
+Limits: a name re-exported by a module that did not define it is not followed;
 `load`ed plain files are not followed.
 
 Rename refuses, with a message, anything that is not a name defined in the workspace: built-ins and special forms,
