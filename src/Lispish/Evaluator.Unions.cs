@@ -62,7 +62,10 @@ public sealed partial class Evaluator
         var items = form.Rest.Rest;
         var isStruct = items is { IsEmpty: false, First: KeywordValue { Name: "struct" } };
         if (isStruct) items = items.Rest;
-        foreach (var written in items)
+        var members = items.OfType<List>().Where(l => l is { IsEmpty: false, First: KeywordValue { Name: "members" } }).ToList();
+        if (members.Count > 1)
+            throw new EvalException("defunion: write the members of the union once, in one (:members ...)", members[1].Position);
+        foreach (var written in items.Where(i => !members.Contains(i)))
         {
             if (written is not Symbol { Package: null } caseName)
                 throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position);
@@ -74,7 +77,16 @@ public sealed partial class Evaluator
 
         Define(form, "defunion", () =>
         {
-            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases, isStruct);
+            var reader = new TypeReader(this, env, "defunion");
+            var scope = new ClassScope();
+            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases, isStruct,
+                members.Count == 0 ? null : builder =>
+                {
+                    reader.Names[name.Name] = builder;
+                    return reader.ReadClass(members[0].Rest);
+                },
+                builder => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
+            scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
             env.DefineAlias(name.Name, key);
         });

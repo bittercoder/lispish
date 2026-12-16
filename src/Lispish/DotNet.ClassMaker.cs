@@ -273,6 +273,23 @@ internal static partial class DotNet
             builder.AddInterfaceImplementation(implemented);
 
         var functions = bodies(builder);
+        var fields = DefineMembers(what, name, builder, spec, baseType, functions);
+
+        DefineBaseCalls(builder, baseType);
+        DefineConstructors(what, builder, spec, baseType, functions, fields);
+        foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
+
+        var type = assembly.Load();
+        return (assembly.Publish(type), type);
+    }
+
+    /// <summary>
+    /// Defines the methods, properties and events that a type's members describe, in the type being made, and gives the
+    /// fields that those properties are stored in.
+    /// </summary>
+    private static Dictionary<PropertySpec, FieldBuilder> DefineMembers(string what, string name, TypeBuilder builder,
+        TypeSpec spec, Type baseType, IMethodBodies functions)
+    {
         var slots = AllSlots(baseType, spec.Interfaces);
         var (planned, inherited) = Plan(what, name, spec, baseType, slots);
         foreach (var (slot, has) in inherited) DefineInherited(builder, slot, has);
@@ -316,12 +333,7 @@ internal static partial class DotNet
         DefineMetadata(builder, typed, methods,
             member => planned.First(p => ReferenceEquals(p.Member, member) && !p.IsBridge).Parameters);
 
-        DefineBaseCalls(builder, baseType);
-        DefineConstructors(what, builder, spec, baseType, functions, fields);
-        foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
-
-        var type = assembly.Load();
-        return (assembly.Publish(type), type);
+        return fields;
     }
 
     private static (MethodBuilder Method, Type[] Parameters, Type Returns) DefineClassMethod(
@@ -417,7 +429,8 @@ internal static partial class DotNet
             Outputs = Enumerable.Range(0, parameters.Length).Where(i => outOnly[i]).ToArray(),
             Written = written
         });
-        EmitCall(il, () => bodies.Load(il, member.Function, calling), isStatic: false, parameters, outOnly, returns);
+        EmitCall(il, () => bodies.Load(il, member.Function, calling), isStatic: false, parameters, outOnly, returns,
+            method.DeclaringType);
     }
 
     // An accessor with no function of its own reads or writes a field.

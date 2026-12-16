@@ -37,7 +37,8 @@ internal static partial class DotNet
     /// non-boxing members, it keeps a case that is a value type as itself, and has <c>HasValue</c> and a
     /// <c>TryGetValue</c> for each case, which read it without boxing.
     /// </summary>
-    public static (string Key, Type Type) DefineUnion(string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false)
+    public static (string Key, Type Type) DefineUnion(string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false,
+        Func<Type, TypeSpec>? describe = null, Func<TypeBuilder, IMethodBodies>? bodies = null)
     {
         var attributes = TypeAttributes.Public | TypeAttributes.Sealed
             | (isStruct ? TypeAttributes.SequentialLayout | TypeAttributes.BeforeFieldInit : TypeAttributes.Class);
@@ -140,6 +141,23 @@ internal static partial class DotNet
             il.Emit(OpCodes.Initobj, type);
             il.Emit(OpCodes.Ldc_I4_0);
             il.Emit(OpCodes.Ret);
+        }
+
+        if (describe is not null)
+        {
+            var spec = describe(builder);
+            if (spec.Base is not null) throw new EvalException("defunion: a union has no base class", default);
+            if (spec.Constructors.Count > 0)
+                throw new EvalException("defunion: a union's constructors are its cases", spec.Constructors[0].At);
+            foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
+            foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
+                builder.AddInterfaceImplementation(implemented);
+            var stored = spec.Properties.Concat(spec.Events).FirstOrDefault(p => p.Accessors.Any(a => a.Function < 0));
+            if (stored is not null)
+                throw new EvalException($"defunion: a union holds no fields, so {stored.Name} needs a body", default);
+            var functions = bodies!(builder);
+            DefineMembers("defunion", name, builder, spec, isStruct ? typeof(ValueType) : typeof(object), functions);
+            foreach (var method in spec.Statics) DefineStaticMethod(builder, method, functions);
         }
 
         var made = assembly.Load();

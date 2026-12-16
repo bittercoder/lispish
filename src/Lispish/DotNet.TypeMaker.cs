@@ -97,7 +97,7 @@ internal static partial class DotNet
 
     // Calls the function a method stands for, and returns what it gives.
     private static void EmitCall(ILGenerator il, Action loadEntry, bool isStatic, Type[] parameters,
-        bool[] outOnly, Type returns)
+        bool[] outOnly, Type returns, Type? owner = null)
     {
         var first = isStatic ? 0 : 1;
         var array = il.DeclareLocal(typeof(object[]));
@@ -118,7 +118,17 @@ internal static partial class DotNet
 
         loadEntry();
         if (isStatic) il.Emit(OpCodes.Ldnull);
-        else il.Emit(OpCodes.Ldarg_0);
+        else
+        {
+            il.Emit(OpCodes.Ldarg_0);
+            // A struct's this is a reference to it, and what the function is given is a copy.
+            if (owner is { IsValueType: true })
+            {
+                il.Emit(OpCodes.Ldobj, owner);
+                il.Emit(OpCodes.Box, owner);
+            }
+        }
+
         il.Emit(OpCodes.Ldloc, array);
         il.Emit(OpCodes.Ldtoken, returns);
         il.Emit(OpCodes.Call, typeof(Type).GetMethod(nameof(Type.GetTypeFromHandle))!);

@@ -94,4 +94,60 @@ public class UnionShapeTests
         Assert.Contains("only a union of .NET types",
             Assert.Throws<EvalException>(() => Eval("(defunion S :struct (circle r) (dot))")).Detail);
 }
+
+/// <summary>A union's body: <c>(:members ...)</c> gives it the methods, properties and statics that C#'s union body does.</summary>
+public class UnionBodyTests
+{
+    private const string Body = """
+        (:members
+          (method Describe (this) string
+            (match this (long n) (str "n" n) (string s) s))
+          (method Plus (this (by long)) long
+            (match this (long n) (+ n by) (string s) by))
+          (property Label string (get (this) (str "<" (.Describe this) ">")))
+          (static Of ((n long)) Num (new Num n)))
+        """;
+
+    private static string Num(string shape) => $"(defunion Num {shape} System.Int64 System.String {Body}) ";
+
+    [Theory]
+    [InlineData("", "\"n5\"")]
+    [InlineData(":struct", "\"n5\"")]
+    public void AMethodSeesTheUnion(string shape, string expected) =>
+        Assert.Equal(expected, Eval(Num(shape) + "(.Describe (new Num 5))"));
+
+    [Theory]
+    [InlineData("", "(.Plus (new Num 5) 2)", "7")]
+    [InlineData(":struct", "(.Plus (new Num 5) 2)", "7")]
+    [InlineData(":struct", "(.Plus (new Num \"a\") 2)", "2")]
+    [InlineData(":struct", "(.Label (new Num \"a\"))", "\"<a>\"")]
+    [InlineData("", "(.Label (new Num 1))", "\"<n1>\"")]
+    [InlineData(":struct", "(.Describe (Num:Of 9))", "\"n9\"")]
+    public void AMemberTakesArgumentsAndIsAPropertyOrStatic(string shape, string call, string expected) =>
+        Assert.Equal(expected, Eval(Num(shape) + call));
+
+    [Fact]
+    public void CSharpCanCallTheMembers()
+    {
+        var evaluator = new Evaluator();
+        foreach (var form in Parser.ParseAll(Num(":struct"))) evaluator.Eval(form);
+        var type = Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes()).Last(t => t.Name.StartsWith("Num"));
+        var union = Activator.CreateInstance(type, 5L)!;
+        Assert.Equal("n5", type.GetMethod("Describe")!.Invoke(union, null));
+        Assert.Equal("<n5>", type.GetProperty("Label")!.GetValue(union));
+    }
+
+    [Theory]
+    [InlineData("(property Name string)", "a union holds no fields")]
+    [InlineData("(constructor (this) 1)", "a union's constructors are its cases")]
+    [InlineData("(event Changed System.EventHandler)", "a union holds no fields")]
+    public void AUnionHasNoFieldsOrConstructorsOfItsOwn(string member, string message) =>
+        Assert.Contains(message,
+            Assert.Throws<EvalException>(() => Eval($"(defunion U System.Int64 (:members {member}))")).Detail);
+
+    [Fact]
+    public void MembersGoInOneClause() =>
+        Assert.Contains("once",
+            Assert.Throws<EvalException>(() => Eval("(defunion U System.Int64 (:members) (:members))")).Detail);
+}
 #endif
