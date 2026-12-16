@@ -96,4 +96,46 @@ public class DefinitionKindsTests
         Assert.Equal(["form:"], Hints(defs + "(twice (f 1 2))"));
         Assert.Empty(Arity(defs + "(twice (f 1 2))"));
     }
+
+    // ---- classes: constructors and static members are checked; instance methods are called on objects of unknown type
+
+    private const string Todo = "(defclass Todo\n  (property Id int)\n  (property Title string))\n";
+
+    [Fact]
+    public void ANewOfAClassWithoutConstructorsTakesNothingOrEveryStoredProperty()
+    {
+        Assert.Empty(Arity(Todo + "(new Todo)\n(new Todo 1 \"x\")"));
+        Assert.Equal("'new Todo' takes 0 or 2 arguments but is given 1", Assert.Single(Arity(Todo + "(new Todo 1)")));
+        Assert.Equal(["Id:", "Title:"], Hints(Todo + "(new Todo 1 \"x\")"));
+    }
+
+    [Fact]
+    public void ANewOfAClassWithConstructorsTakesTheParametersOfOneOfThem()
+    {
+        const string defs = "(defclass Box\n  (constructor (this (w int)) 1)\n  (constructor (this (w int) (h int)) 2))\n";
+        Assert.Empty(Arity(defs + "(new Box 1)\n(new Box 1 2)"));
+        Assert.Equal("'new Box' takes 1 or 2 arguments but is given 0", Assert.Single(Arity(defs + "(new Box)")));
+        Assert.Equal(["w:", "h:"], Hints(defs + "(new Box 1 2)"));
+    }
+
+    [Fact]
+    public void AClassThatExtendsAnotherWithoutConstructorsIsNotChecked()
+    {
+        Assert.Empty(Arity("(defclass Derived\n  (:extends System.Exception)\n  (property Code int))\n(new Derived \"m\" 1)"));
+    }
+
+    [Fact]
+    public void AStaticMemberCallIsCheckedAgainstTheStaticMembersOfThatName()
+    {
+        const string defs = "(defclass Calc\n  (static Add ((a int) (b int)) int (+ a b))\n  (static Add ((a int)) int a))\n";
+        Assert.Empty(Arity(defs + "(Calc:Add 1)\n(Calc:Add 1 2)\n(Calc:Other 1 2 3)"));
+        Assert.Equal("'Calc:Add' takes 2 or 1 arguments but is given 3", Assert.Single(Arity(defs + "(Calc:Add 1 2 3)")));
+        Assert.Equal(["a:", "b:"], Hints(defs + "(Calc:Add 1 2)"));
+    }
+
+    [Fact]
+    public void AStaticCallOnAClassThatExtendsAnotherIsNotChecked()
+    {
+        Assert.Empty(Arity("(defclass D\n  (:extends System.Object)\n  (static Add ((a int)) int a))\n(D:Add 1 2)"));
+    }
 }

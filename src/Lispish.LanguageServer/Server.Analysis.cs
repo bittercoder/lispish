@@ -173,6 +173,16 @@ internal sealed partial class Server
             add(new TextRange(call.Start, call.End),
                 $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
         }
+
+        foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
+        {
+            var given = member.Arguments.Count;
+            if (member.Signatures.Any(s => Accepts(s, given))) continue;
+            var wanted = member.Signatures.Select(Wanted).Distinct().ToList();
+            var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
+            add(new TextRange(member.Call.Start, member.Call.End),
+                $"'{member.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+        }
     }
 
     private static bool Accepts(List<string> parameters, int given)
@@ -267,10 +277,14 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
+        var calls = new List<(List<Node> Arguments, List<List<string>> Signatures)>();
         foreach (var (call, use) in CallSites(file, text, syntax, byStart, opaque))
+            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is { } found)
+                calls.Add(([.. call.Children.Skip(1)], found));
+        foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf)) calls.Add((member.Arguments, member.Signatures));
+
+        foreach (var (arguments, signatures) in calls)
         {
-            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is not { } signatures) continue;
-            var arguments = call.Children.Skip(1).ToList();
             // With several definitions, the one that takes this many arguments; a single one is hinted however many are given.
             var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => Accepts(s, arguments.Count));
             if (names is null) continue;
