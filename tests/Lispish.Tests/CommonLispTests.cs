@@ -384,6 +384,17 @@ public class CommonLispTests
             "(list (go-on (make-instance 'square)) log)", MethodNames));
 
     [Fact]
+    public void SlotValueReadsAndSetfWritesASlotByName() =>
+        Assert.Equal("(3 9 \"shape\")", Cl(Shapes +
+            "(defparameter s (make-instance 'cube :side 3)) (defparameter first (slot-value s 'side)) " +
+            "(setf (slot-value s 'side) 9) (list first (slot-value s 'side) (slot-value s 'name))", MethodNames + " slot-value"));
+
+    [Fact]
+    public void SlotValueOfAMissingSlotIsAnError() =>
+        Assert.Contains("no slot", Assert.Throws<EvalException>(() =>
+            Cl(Shapes + "(slot-value (make-instance 'shape) 'nope)", MethodNames + " slot-value")).Message);
+
+    [Fact]
     public void AroundMethodsWrapTheOthersThroughCallNextMethod() =>
         Assert.Equal("(\"result\" (around-square-in around-shape-in before primary after around-shape-out around-square-out))", Cl(Shapes +
             "(defvar log (list)) (define (note x) (set! log (concat log (list x)))) " +
