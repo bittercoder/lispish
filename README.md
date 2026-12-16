@@ -8,7 +8,8 @@ whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
 ## Common tasks
 
-Needs the .NET 10 SDK, Node 22 or later, and pnpm. There is nothing to install.
+Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. .NET 10 still works: add
+`-p:LispishFramework=net10.0` to a `dotnet` command, though the .NET union types are only there on .NET 11.
 
 | Command | Does |
 | --- | --- |

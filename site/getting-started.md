@@ -46,8 +46,9 @@ Code that needs these is shown but does not run here. Run it on your own machine
 
 ## Installing
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and Git. Lispish is run from its
-source:
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) and Git. Lispish is run from its
+source. It also builds for .NET 10, with `-p:LispishFramework=net10.0` on each `dotnet` command, but without the .NET
+union types:
 
 ```sh
 git clone https://github.com/bittercoder/lispish.git
