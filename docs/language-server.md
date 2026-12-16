@@ -89,7 +89,12 @@ in scope). Definition, hover, references, rename and completion follow the name 
 forward through every module that re-exports it. When a re-exporter imports the name under a `:rename`, the local name is
 its own, so renaming the original leaves it, and what imports it under that name, alone.
 
-Limits: `load`ed plain files are not followed.
+`(load "path")` with a literal path is followed too, in the places a `require` is. The evaluator looks for the file only beside
+the one that asks (no search in folders above) and makes everything it defines global, so those names are known in the
+loading file, and in whatever loads that file; a file loaded by a loaded file is followed. A loaded file that is a module is
+an error in the evaluator and is ignored. A `load` that is not a literal path, or is inside a function, is not followed, and
+the `undefined-symbol` check is switched off for a file that has one. `import` names .NET namespaces and types, never files,
+so it does not take part in any of this.
 
 Rename refuses, with a message, anything that is not a name defined in the workspace: built-ins and special forms,
 keywords, literals, `Type:Member` and `module/name` for a name the module does not export. The new name must read back as one plain symbol and not be a

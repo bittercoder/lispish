@@ -179,3 +179,96 @@ public class ReExportTests
         Ws.Refs(client, ws, "b.lsp", 2, 2);
     }
 }
+
+public class LoadTests
+{
+    private const string Util = "(define (helper s) s)\n";
+    private const string Main = "(load \"util.lsp\")\n(helper 1)\n";
+
+    [Fact]
+    public void DefinitionAndHoverFollowALoadedFile()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util), ("main.lsp", Main));
+        using var client = Ws.Start(ws, "main.lsp");
+        Assert.Equal("util.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+        Assert.Contains("(define (helper s)", (string?)client.Request("textDocument/hover", Ws.At(ws, "main.lsp", 1, 2))["result"]?["contents"]?["value"]);
+    }
+
+    [Fact]
+    public void ALoadIsFollowedInAFolderBelowAndInsideWhen()
+    {
+        using var ws = new TempWorkspace(("lib/util.lsp", Util), ("main.lsp", "(when true (load \"lib/util.lsp\"))\n(helper 1)\n"));
+        using var client = Ws.Start(ws, "main.lsp");
+        Assert.Equal("util.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+    }
+
+    [Fact]
+    public void ALoadIsOnlyLookedForBesideTheFileThatAsks()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util), ("sub/main.lsp", Main));
+        using var client = Ws.Start(ws, "sub/main.lsp");
+        Assert.Null(client.Request("textDocument/definition", Ws.At(ws, "sub/main.lsp", 1, 2))["result"]);
+    }
+
+    [Fact]
+    public void AFileLoadedByALoadedFileIsFollowed()
+    {
+        using var ws = new TempWorkspace(("base.lsp", Util), ("util.lsp", "(load \"base.lsp\")\n"), ("main.lsp", Main));
+        using var client = Ws.Start(ws, "main.lsp");
+        Assert.Equal("base.lsp:0:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]!));
+    }
+
+    [Fact]
+    public void ReferencesAndRenameReachTheLoadingFiles()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util), ("main.lsp", Main));
+        using var client = Ws.Start(ws, "util.lsp", "main.lsp");
+        Assert.Contains("main.lsp:1:1", Ws.Refs(client, ws, "util.lsp", 0, 10));
+        var result = Ws.Rename(client, ws, "main.lsp", 1, 2, "aid");
+        Assert.Equal("(define (aid s) s)\n", result["util.lsp"]);
+        Assert.Equal("(load \"util.lsp\")\n(aid 1)\n", result["main.lsp"]);
+    }
+
+    [Fact]
+    public void ALoadedModuleIsNotFollowed()
+    {
+        using var ws = new TempWorkspace(("util.lsp", "(module u (export helper))\n(define (helper s) s)\n"), ("main.lsp", Main));
+        using var client = Ws.Start(ws, "main.lsp");
+        Assert.Null(client.Request("textDocument/definition", Ws.At(ws, "main.lsp", 1, 2))["result"]);
+    }
+
+    [Fact]
+    public void CompletionOffersNamesOfALoadedFile()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util), ("main.lsp", "(load \"util.lsp\")\n(hel)\n"));
+        using var client = Ws.Start(ws, "main.lsp");
+        var items = client.Request("textDocument/completion", Ws.At(ws, "main.lsp", 1, 4))["result"]!["items"]!.AsArray();
+        Assert.Contains(items, i => (string?)i!["label"] == "helper");
+    }
+
+    private static string[] Undefined(TempWorkspace ws, string file, string text)
+    {
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf(file), text);
+        return [.. client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Where(d => (string?)d!["code"] == "undefined-symbol").Select(d => (string)d!["message"]!)];
+    }
+
+    [Fact]
+    public void NamesFromALoadedFileAreKnownAndOthersStillReported()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util));
+        var found = Undefined(ws, "main.lsp", "(load \"util.lsp\")\n(helper 1)\n(nowhere 2)\n");
+        Assert.Equal(["'nowhere' is not defined"], found);
+    }
+
+    [Fact]
+    public void ALoadWhoseFileIsComputedTurnsTheCheckOff()
+    {
+        using var ws = new TempWorkspace(("util.lsp", Util));
+        Assert.Empty(Undefined(ws, "main.lsp", "(define f \"util.lsp\")\n(load f)\n(nowhere 2)\n"));
+        Assert.Empty(Undefined(ws, "main.lsp", "(load \"missing.lsp\")\n(nowhere 2)\n"));
+        Assert.Empty(Undefined(ws, "main.lsp", "(define (go) (load \"util.lsp\"))\n(nowhere 2)\n"));
+    }
+}

@@ -209,6 +209,7 @@ internal sealed partial class Server
             names.AddRange(require.Refer.Select(r => r.Local));
         }
 
+        if (_crossFile.LoadedNames(file) is { } loaded) names.AddRange(loaded);
         return names.Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
     }
 

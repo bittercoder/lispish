@@ -11,16 +11,16 @@ internal sealed class CrossFile(Workspace workspace)
 {
     /// <summary>Where a name written in a file comes from, or null if the file does not define it or import it.</summary>
     public Origin? OriginOf(FileInfo file, string name, int? at = null) =>
-        Direct(file, name, at) is { } found ? Follow(found, 0) : null;
+        Direct(file, name, at, 0) is { } found ? Follow(found, 0) : null;
 
     // A module may export a name that it imported, so the file that exports a name is not always the one that defines it.
     private Origin Follow(Origin origin, int depth)
     {
         if (depth > 16 || origin.File.Definitions.Any(d => d.Name == origin.Name && d.SymbolKind != 6)) return origin;
-        return Direct(origin.File, origin.Name, null) is { } next && next != origin ? Follow(next, depth + 1) : origin;
+        return Direct(origin.File, origin.Name, null, 0) is { } next && next != origin ? Follow(next, depth + 1) : origin;
     }
 
-    private Origin? Direct(FileInfo file, string name, int? at)
+    private Origin? Direct(FileInfo file, string name, int? at, int depth)
     {
         var slash = name.IndexOf('/');
         if (slash > 0 && name.Length > 1)
@@ -39,8 +39,14 @@ internal sealed class CrossFile(Workspace workspace)
                     return new Origin(target, referred.Name);
         // A require with neither an alias nor a :refer list brings in every export under its own name.
         foreach (var require in file.Requires.Where(r => r.Alias is null && r.Refer.Count == 0))
-            if (workspace.Resolve(file, require) is { } target && target.Exports.Contains(name))
-                return new Origin(target, name);
+        {
+            if (workspace.Resolve(file, require) is not { } target) continue;
+            if (require.IsLoad && target.ModuleName is not null) continue;
+            if (target.Exports.Contains(name)) return new Origin(target, name);
+            // Whatever a loaded file loads is global as well.
+            if (require.IsLoad && depth < 16 && Direct(target, name, null, depth + 1) is { } deeper) return deeper;
+        }
+
         return null;
     }
 
@@ -70,6 +76,7 @@ internal sealed class CrossFile(Workspace workspace)
             if (!visited.Add((exporter.Uri, name))) return;
             foreach (var (file, require) in workspace.Importers(exporter))
             {
+                if (require.IsLoad && exporter.ModuleName is not null) continue;
                 if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
                 foreach (var referred in require.Refer.Where(r => r.Name == name))
                 {
@@ -83,6 +90,9 @@ internal sealed class CrossFile(Workspace workspace)
                 if (require.Alias is null && require.Refer.Count == 0 && !file.Definitions.Any(d => d.Name == name && d.SymbolKind != 6))
                     foreach (var o in resolver.Globals(name)) Add(file, o.Range, false, editable);
 
+                // A name a loaded file defines is global, so it is also there for whatever loads the file that loads it.
+                if (require.IsLoad) Visit(file, name, editable);
+
                 if (require.Alias is { } alias)
                     foreach (var o in resolver.Globals($"{alias}/{name}"))
                         Add(file, new TextRange(o.Range.Start + alias.Length + 1, o.Range.End), false, editable);
@@ -93,5 +103,26 @@ internal sealed class CrossFile(Workspace workspace)
             foreach (var o in own.Globals(origin.Name)) Add(origin.File, o.Range, o.IsDeclaration, true);
         Visit(origin.File, origin.Name, true);
         return sites;
+    }
+
+    /// <summary>The names that a file brings in by <c>load</c>, however far the loads go, or null if some load cannot be followed.</summary>
+    public HashSet<string>? LoadedNames(FileInfo file)
+    {
+        var names = new HashSet<string>();
+        return Gather(file, names, [file.Uri]) ? names : null;
+    }
+
+    private bool Gather(FileInfo file, HashSet<string> names, HashSet<string> visited)
+    {
+        if (file.UnfollowedLoad) return false;
+        foreach (var load in file.Requires.Where(r => r.IsLoad))
+        {
+            if (workspace.Resolve(file, load) is not { } target) return false;
+            if (target.ModuleName is not null || !visited.Add(target.Uri)) continue;
+            names.UnionWith(target.Exports);
+            if (!Gather(target, names, visited)) return false;
+        }
+
+        return true;
     }
 }

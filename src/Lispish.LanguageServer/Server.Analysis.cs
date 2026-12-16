@@ -100,11 +100,15 @@ internal sealed partial class Server
             known.UnionWith(require.Refer.Select(r => r.Local));
             // Without a file to read, what the require brings in is not known.
             if (_workspace.Resolve(file, require) is not { } module) return;
-            if (require.Alias is null && require.Refer.Count == 0) known.UnionWith(module.Exports);
+            if (require.Alias is null && require.Refer.Count == 0 && !require.IsLoad) known.UnionWith(module.Exports);
         }
 
-        // Importing makes type names short, and loading brings in any definitions: neither can be followed.
-        if (text.Contains("(import") || text.Contains("(load")) return;
+        // What loaded files define is known if every load can be followed; any other load brings in definitions that cannot be.
+        if (_crossFile.LoadedNames(file) is not { } loaded) return;
+        known.UnionWith(loaded);
+
+        // Importing makes type names short, which cannot be followed.
+        if (text.Contains("(import")) return;
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration))
         {
