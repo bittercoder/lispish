@@ -33,11 +33,19 @@ public sealed class DocumentationTests : IDisposable
     {
         var page = Page.Parse(path, File.ReadAllText(Path.Combine(Pages, path)));
         var example = page.Examples.Single(e => e.Line == line);
+        Assert.SkipWhen(NeedsUnionTypes(example.Source) && !RuntimeHasUnionTypes, "unions of .NET types need .NET 11");
 
         var problems = await ExampleChecker.Check(example, TimeSpan.FromSeconds(30));
 
         Assert.True(problems.Count == 0, string.Join('\n', problems.Select(problem => $"site/{path} {problem}")));
     }
+
+    private static readonly bool RuntimeHasUnionTypes =
+        typeof(object).Assembly.GetType("System.Runtime.CompilerServices.UnionAttribute") is not null;
+
+    // A defunion of types, such as (defunion Name long string), which has no case written as a list.
+    private static bool NeedsUnionTypes(string source) =>
+        System.Text.RegularExpressions.Regex.IsMatch(source, @"\(defunion\s+\S+\s+[^\s(]");
 
     private static string FindPages()
     {
