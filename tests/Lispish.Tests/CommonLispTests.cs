@@ -384,6 +384,38 @@ public class CommonLispTests
             "(list (go-on (make-instance 'square)) log)", MethodNames));
 
     [Fact]
+    public void AroundMethodsWrapTheOthersThroughCallNextMethod() =>
+        Assert.Equal("(\"result\" (around-square-in around-shape-in before primary after around-shape-out around-square-out))", Cl(Shapes +
+            "(defvar log (list)) (define (note x) (set! log (concat log (list x)))) " +
+            "(defmethod go-on ((s shape)) (note 'primary) \"result\") " +
+            "(defmethod go-on :before ((s shape)) (note 'before)) " +
+            "(defmethod go-on :after ((s shape)) (note 'after)) " +
+            "(defmethod go-on :around ((s shape)) (note 'around-shape-in) (let ((r (call-next-method))) (note 'around-shape-out) r)) " +
+            "(defmethod go-on :around ((s square)) (note 'around-square-in) (let ((r (call-next-method))) (note 'around-square-out) r)) " +
+            "(list (go-on (make-instance 'square)) log)", MethodNames));
+
+    [Fact]
+    public void AnAroundMethodMayReplaceTheResultOrSkipTheRest() =>
+        Assert.Equal("(20 skipped)", Cl(Shapes +
+            "(defmethod size ((s shape)) 10) (defmethod size :around ((s shape)) (* 2 (call-next-method))) " +
+            "(defmethod skip ((s shape)) \"no\") (defmethod skip :around ((s shape)) \"skipped\") " +
+            "(list (size (make-instance 'shape)) (skip (make-instance 'shape)))", MethodNames));
+
+    [Fact]
+    public void APrimaryMethodReachesLessSpecificOnesAndNextMethodPTells() =>
+        Assert.Equal("((square shape) true false)", Cl(Shapes +
+            "(defmethod kind ((s shape)) (list 'shape)) " +
+            "(defmethod kind ((s square)) (cons 'square (call-next-method))) " +
+            "(defmethod has-next ((s shape)) (next-method-p)) (defmethod has-next ((s square)) (next-method-p)) " +
+            "(list (kind (make-instance 'square)) (has-next (make-instance 'square)) (has-next (make-instance 'shape)))", MethodNames));
+
+    [Fact]
+    public void CallNextMethodCanBeGivenNewArguments() =>
+        Assert.Equal("11", Cl(Shapes +
+            "(defmethod add ((s shape) n) n) (defmethod add ((s square) n) (call-next-method s (+ n 1))) " +
+            "(add (make-instance 'square) 10)", MethodNames));
+
+    [Fact]
     public void AnAfterMethodOfInitializeInstanceRunsAfterConstruction() =>
         Assert.Equal("(4 2)", Cl(Shapes +
             "(defclass boxed (shape) ((count :accessor boxed-count :initarg :count) (twice :accessor boxed-twice))) " +
