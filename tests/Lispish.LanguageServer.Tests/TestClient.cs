@@ -92,6 +92,18 @@ internal sealed class TestClient : IDisposable
     public void Respond(JsonNode request, JsonNode? result) =>
         _client.Write(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = request["id"]!.DeepClone(), ["result"] = result });
 
+    /// <summary>Answers a request that the server sent with an error.</summary>
+    public void RespondError(JsonNode request) =>
+        _client.Write(new JsonObject
+        {
+            ["jsonrpc"] = "2.0", ["id"] = request["id"]!.DeepClone(),
+            ["error"] = new JsonObject { ["code"] = -32603, ["message"] = "failed" }
+        });
+
+    /// <summary>Sends a response with any id, as a misbehaving client might.</summary>
+    public void RespondWithId(JsonNode id, JsonNode? result) =>
+        _client.Write(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["result"] = result });
+
     public void WaitForExit() => Assert.True(_server.Join(Timeout), "The server did not stop");
 
     private JsonNode Next() =>

@@ -114,6 +114,39 @@ public class SettingsTests
         Assert.Equal(4, (int?)Assert.Single(Diagnose(client, Arity))!["severity"]);
     }
 
+    private static TestClient PullingClientWithHintSeverity()
+    {
+        var client = new TestClient();
+        client.Initialize(Severity("wrong-arity", "hint"), pull: true);
+        return client;
+    }
+
+    [Fact]
+    public void AnErrorAnswerToTheConfigurationRequestKeepsTheSettings()
+    {
+        using var client = PullingClientWithHintSeverity();
+        client.RespondError(client.ServerRequest("workspace/configuration"));
+        Assert.Equal(4, (int?)Assert.Single(Diagnose(client, Arity))!["severity"]);
+    }
+
+    [Fact]
+    public void ANullAnswerToTheConfigurationRequestKeepsTheSettings()
+    {
+        using var client = PullingClientWithHintSeverity();
+        client.Respond(client.ServerRequest("workspace/configuration"), null);
+        Assert.Equal(4, (int?)Assert.Single(Diagnose(client, Arity))!["severity"]);
+    }
+
+    [Fact]
+    public void AnAnswerWithAStringIdIsIgnoredWithoutHarm()
+    {
+        using var client = PullingClientWithHintSeverity();
+        client.RespondWithId("abc", new JsonArray(new JsonObject()));
+        client.RespondWithId(1.5, null);
+        client.RespondWithId(JsonValue.Create<string?>(null)!, null);
+        Assert.Equal(4, (int?)Assert.Single(Diagnose(client, Arity))!["severity"]);
+    }
+
     [Fact]
     public void AnEmptyChangeNotificationMakesAPullingClientBeAskedAgain()
     {

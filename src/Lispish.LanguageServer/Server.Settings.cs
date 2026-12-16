@@ -77,7 +77,9 @@ internal sealed partial class Server
     // The client's answer to a request of the server's, which is ignored if it is not one that is waited for.
     private void Answered(JsonNode message)
     {
-        if ((int?)message["id"] is not { } id || !_pending.Remove(id, out var answered)) return;
+        if (message["id"] is not JsonValue idValue || !idValue.TryGetValue<int>(out var id) || !_pending.Remove(id, out var answered)) return;
+        // A failed or empty answer says nothing about the settings, so they stay as they are.
+        if (message["error"] is not null || message["result"] is null) return;
         try
         {
             answered(message["result"]);
