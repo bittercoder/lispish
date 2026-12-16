@@ -16,8 +16,11 @@ public sealed partial class Evaluator
     // makes a name from parts, such as point-x from point and x.
     private void DefineSymbol() => DefineBuiltin("symbol", args => args switch
     {
-        [StringValue { Value.Length: > 0 } name] => new Symbol(name.Value),
-        [StringValue] => throw new EvalException("symbol: a name cannot be empty", default),
+        [StringValue { Value.Length: 0 }] => throw new EvalException("symbol: a name cannot be empty", default),
+        [StringValue name] when name.Value.Any(c => char.IsWhiteSpace(c) || "()[]{}\"'`,;".Contains(c)) =>
+            throw new EvalException(
+                $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default),
+        [StringValue name] => new Symbol(name.Value),
         [var other] => throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default),
         _ => throw new EvalException("symbol expects (symbol \"name\")", default)
     });

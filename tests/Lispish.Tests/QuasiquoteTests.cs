@@ -56,6 +56,9 @@ public class QuasiquoteTests
     [InlineData("(symbol 1)", "symbol: expected a string, got 1")]
     [InlineData("(symbol)", "symbol expects (symbol \"name\")")]
     [InlineData("(symbol \"\")", "symbol: a name cannot be empty")]
+    [InlineData("(symbol \"a b\")", "symbol: a name cannot hold spaces, brackets, quotes or semicolons, got \"a b\"")]
+    [InlineData("(symbol \"(x\")", "symbol: a name cannot hold spaces, brackets, quotes or semicolons, got \"(x\"")]
+    [InlineData("(symbol \"it's\")", "symbol: a name cannot hold spaces, brackets, quotes or semicolons, got \"it's\"")]
     public void SymbolNeedsAName(string source, string message) =>
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 

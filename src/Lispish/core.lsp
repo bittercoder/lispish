@@ -929,6 +929,8 @@
     (doseq (field (rest pattern))
       (unless (symbol? field)
         (union-fail "match" (str "field names must be symbols, got " (pr-str field)))))
+    (when-let (twice (union-first-duplicate (filter (lambda (n) (not (equals n "_"))) (map str (rest pattern)))))
+      (union-fail "match" (str "duplicate field name: " twice)))
     info))
 
 ; Checks the clauses against the unions that defunion has made.
@@ -951,15 +953,9 @@
             (when (and (not else?) (not (empty? missing)))
               (union-fail "match" (str "not exhaustive, missing " (union-names missing))))))))))
 
-; What the clause's pattern binds, as the pairs of a let: the accessor of each field applied to the value.
-(define (match-bindings value case-name names fields)
-  (if (empty? names)
-      '()
-      (let (rest-bindings (match-bindings value case-name (rest names) (rest fields)))
-        (if (equals (str (first names)) "_")
-            rest-bindings
-            (cons (first names)
-                  (cons `(,(symbol (str case-name "-" (first fields))) ,value) rest-bindings))))))
+; The parameters of a clause's result: the names its pattern gives the fields, with a name of its own for each _.
+(define (match-parameters names)
+  (map (lambda (n) (if (equals (str n) "_") (gensym "_") n)) names))
 
 (define (match-build value clauses)
   (if (empty? clauses)
@@ -969,9 +965,10 @@
             (second clause)
             (let (pattern (first clause)
                   info (get case-unions (str (first pattern))))
+              ; The fields are all read before any name is bound, so a name cannot hide an accessor from the next.
               `(if (,(symbol (str (first pattern) "?")) ,value)
-                   (let (,@(match-bindings value (str (first pattern)) (rest pattern) (rest info)))
-                     ,(second clause))
+                   ((lambda (,@(match-parameters (rest pattern))) ,(second clause))
+                    ,@(map (lambda (field) `(,(symbol (str (first pattern) "-" field)) ,value)) (rest info)))
                    ,(match-build value (rest clauses))))))))
 
 (defmacro match (x & clauses)

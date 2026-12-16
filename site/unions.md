@@ -84,7 +84,8 @@ union, and each can be written once.
 
 ## Names
 
-A case is known by its name alone, so two unions cannot share one. Defining a union again replaces its cases.
+A case is known by its name alone, so two unions cannot share one, even in different modules. Defining a union again
+replaces its cases.
 
 ```lisp
 (defunion shape (circle radius))

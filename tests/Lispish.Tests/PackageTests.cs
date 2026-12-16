@@ -2,6 +2,17 @@ using System.Diagnostics;
 
 namespace Lispish.Tests;
 
+/// <summary>A test that needs the feed's packages, which are skipped where they cannot be made. See <see cref="Feed.Supported"/>.</summary>
+public sealed class PackageFactAttribute : FactAttribute
+{
+    public PackageFactAttribute()
+    {
+        SkipUnless = nameof(Feed.Supported);
+        SkipType = typeof(Feed);
+        Skip = "the SDK has no reference pack for this framework";
+    }
+}
+
 /// <summary>
 /// A folder holding a NuGet feed of two small packages, made for this run of the tests: Greeter depends on Words. Its
 /// nuget.config uses only that feed, and a package folder of its own, so the tests need no network and leave nothing.
@@ -26,7 +37,8 @@ public sealed class Feed : IDisposable
     {
         // The dotnet the tests start is the first on the PATH, whatever DOTNET_ROOT says of the one that runs them.
         var dotnet = (System.Environment.GetEnvironmentVariable("PATH") ?? "").Split(System.IO.Path.PathSeparator)
-            .Select(d => System.IO.Path.Combine(d, "dotnet")).FirstOrDefault(File.Exists);
+            .SelectMany(d => new[] { "dotnet", "dotnet.exe" }.Select(n => System.IO.Path.Combine(d, n)))
+            .FirstOrDefault(File.Exists);
         if (dotnet is null) return true;
         var root = System.IO.Path.GetDirectoryName(new FileInfo(dotnet).ResolveLinkTarget(true)?.FullName ?? dotnet);
         var packs = System.IO.Path.Combine(root!, "packs", "Microsoft.NETCore.App.Ref");
@@ -127,7 +139,7 @@ public sealed class Feed : IDisposable
 
 public class PackageTests(Feed feed) : IClassFixture<Feed>
 {
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void Loads_a_package_and_those_it_depends_on()
     {
         var result = feed.Run($"""
@@ -139,7 +151,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.Equal((0, "hello bob, hello", ""), result);
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void Asking_again_for_what_is_loaded_does_nothing() =>
         Assert.Equal((0, "hello", ""), feed.Run($"""
             (package "{feed.Words}" "1.0.0")
@@ -147,7 +159,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
             (say {feed.Id}.Words:Hello)
             """));
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void Another_version_of_a_loaded_package_is_an_error()
     {
         var (code, _, errors) = feed.Run($"""
@@ -158,7 +170,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains($"{feed.Words} 1.0.0 is already loaded", errors);
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void A_package_that_cannot_be_found_is_reported_and_forgotten()
     {
         var (code, log, errors) = feed.Run($"""
@@ -172,7 +184,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains(":5:1", errors);
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void A_newer_version_of_a_dependency_that_is_loaded_is_an_error()
     {
         var (code, _, errors) = Feed.Finish(feed.Start($"""
@@ -183,7 +195,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains($"{feed.Words} 1.0.0 is already loaded", errors);
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void The_same_version_written_another_way_is_the_same() =>
         Assert.Equal((0, "", ""), feed.Run($"""
             (package "{feed.Words}" "1.0.0")
@@ -191,7 +203,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
             (package "{feed.Words}" "1.0.0.0")
             """));
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void A_floating_version_finds_what_was_published_since()
     {
         var id = $"{feed.Id}.Floating";
@@ -207,12 +219,12 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
 
     private string SayHello => $"(package \"{feed.Words}\" \"1.0.0\")\n(System.Console:WriteLine {feed.Id}.Words:Hello)";
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void The_cache_can_be_a_relative_path() =>
         Assert.Equal((0, "hello", ""),
             Feed.Finish(feed.Start(SayHello, ("LISPISH_PACKAGE_CACHE", "relative-cache"))));
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void Scripts_run_at_once_can_share_the_cache()
     {
         var cache = ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "shared-cache"));
@@ -220,7 +232,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.All(running.Select(Feed.Finish).ToArray(), result => Assert.Equal((0, "hello", ""), result));
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void A_cache_that_cannot_be_written_is_an_error_a_program_can_catch()
     {
         var file = Path.Combine(feed.Path, "not-a-folder");
@@ -237,7 +249,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.Equal((0, "caught", ""), Feed.Finish(feed.Start(script, ("LISPISH_PACKAGE_CACHE", file))));
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void A_failure_of_the_sdk_is_reported_with_its_reason()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "uses a shell script");
@@ -260,7 +272,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         return host;
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void An_sdk_that_never_finishes_is_stopped_and_reported()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "uses a shell script");
@@ -272,7 +284,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.True(started.Elapsed < TimeSpan.FromSeconds(40), $"took {started.Elapsed}");
     }
 
-    [Fact(SkipUnless = nameof(Feed.Supported), SkipType = typeof(Feed), Skip = "the SDK has no reference pack for this framework")]
+    [PackageFact]
     public void Changing_nuget_config_builds_again()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "uses a shell script");
