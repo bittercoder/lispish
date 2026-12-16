@@ -271,6 +271,15 @@ public class LoadTests
         Assert.Empty(Undefined(ws, "main.lsp", "(load \"missing.lsp\")\n(nowhere 2)\n"));
         Assert.Empty(Undefined(ws, "main.lsp", "(define (go) (load \"util.lsp\"))\n(nowhere 2)\n"));
     }
+
+    [Fact]
+    public void ALoadInEachBranchOfAConditionalKnowsTheNamesOfBothAndNeverFlagsEither()
+    {
+        using var ws = new TempWorkspace(("win.lsp", "(define (win-helper) 1)"), ("unix.lsp", "(define (unix-helper) 2)"));
+        var found = Undefined(ws, "main.lsp",
+            "(if true (load \"win.lsp\") (load \"unix.lsp\"))\n(win-helper)\n(unix-helper)\n(nowhere 2)\n");
+        Assert.Equal(["'nowhere' is not defined"], found);
+    }
 }
 
 public class RenamedImportLocalTests

@@ -144,6 +144,11 @@ an error in the evaluator and is ignored. A `load` that is not a literal path, o
 the `undefined-symbol` check is switched off for a file that has one. `import` names .NET namespaces and types, never files,
 so it does not take part in any of this.
 
+A `require` or `load` under `if`, `when`, `unless`, `and` or `or` may not run, so which of
+`(if windows (load "win.lsp") (load "unix.lsp"))` is taken is not known. The server follows every branch: definition,
+references and rename reach both files, and the names of both count as known, so the `undefined-symbol` check can miss a
+name that is only there on the branch not taken but never reports a name that a branch defines.
+
 Rename refuses, with a message, anything that is not a name defined in the workspace: built-ins and special forms,
 keywords, literals, `Type:Member` and `module/name` for a name the module does not export. The new name must read back as one plain symbol and not be a
 built-in. The edit is tried on a copy and read again, and it is refused if any place would then mean something
