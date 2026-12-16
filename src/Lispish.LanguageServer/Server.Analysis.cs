@@ -349,7 +349,7 @@ internal sealed partial class Server
         if (file.ModuleName is null) return;
         bool Used(string name) => resolver.Globals(name).Any(o => !o.IsDeclaration);
         foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "defmacro" or "defrecord"
-                     && !d.Name.StartsWith('_') && !file.ExportList.Contains(d.Name)))
+                     && !d.Name.StartsWith('_') && d.Name != "main" && !file.ExportList.Contains(d.Name)))
         {
             if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;
             // A record is also used through its predicate and accessors.

@@ -25,6 +25,13 @@ public class UnusedPrivateTests
     }
 
     [Fact]
+    public void AnEntryPointNamedMainIsNotHinted()
+    {
+        var found = Assert.Single(Unused("(module m)\n(define (main) 1)\n(define (helper) 2)"));
+        Assert.Contains("helper", found);
+    }
+
+    [Fact]
     public void AnEmptyExportListIsTheSame()
     {
         Assert.Single(Unused("(module m (export))\n(define (helper) 1)"));

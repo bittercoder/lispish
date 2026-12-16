@@ -107,7 +107,8 @@ document, imported, or an inner `define`):
 `->` and similar, are skipped. The values a `case` tests are data, so they are neither names nor calls; its tested expression, results and default are checked. Unused locals exclude parameters. Unused private definitions are reported for
 `define`, `defmacro` and `defrecord` names in a module that does not export them. A module with no export list (or an
 empty one) exports nothing, as the evaluator links only the names the list gives, so all of its definitions are private;
-a file that is not a module has all of its definitions global and none is reported. Classes, interfaces and exceptions
+a file that is not a module has all of its definitions global and none is reported. A definition named `main` is an entry point and is
+never reported, nor is one that starts with `_`. The hint can be switched off with the `unused` severity setting (`"off"`, see Settings). Classes, interfaces and exceptions
 (reachable from .NET code) and generic functions (called through their methods) are not reported, and a record counts as
 used through its predicate and accessors. A name beginning with `_` is exempt.
 When a file changes, the diagnostics of the open files that import it are published again.
