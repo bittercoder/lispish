@@ -94,6 +94,28 @@ public class DiagnosticsCoverageTests
         Assert.Empty(Of(text, "wrong-arity"));
     }
 
+    [Theory]
+    [InlineData("(define (f) (ok 1))\n(text \"x\")\n(status 200)")]
+    public void WebHostNamesAreNotKnownInAFileThatDoesNotUseTheHost(string text)
+    {
+        Assert.Equal(3, Of(text, "undefined-symbol").Count);
+    }
+
+    [Theory]
+    [InlineData("(require web)\n(define (f) (ok 1))")]
+    [InlineData("(load \"web.lsp\")\n(define (f) (ok 1))")]
+    [InlineData("(defendpoints Api)\n(define (f) (ok 1))")]
+    public void WebHostNamesAreKnownInAFileThatUsesTheHost(string text)
+    {
+        using var ws = new TempWorkspace(("web.lsp", "(define (zzz) 1)"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("main.lsp"), text);
+        var found = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Where(d => (string?)d!["code"] == "undefined-symbol");
+        Assert.Empty(found);
+    }
+
     [Fact]
     public void EveryTopLevelNameOfWebLspIsKnown()
     {
@@ -106,7 +128,7 @@ public class DiagnosticsCoverageTests
             .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToList();
         Assert.True(names.Count > 10);
         foreach (var name in names)
-            Assert.Empty(Of($"(define (caller) ({name}))", "undefined-symbol"));
+            Assert.Empty(Of($"(defendpoints Api)\n(define (caller) ({name}))", "undefined-symbol"));
     }
 
     // ---- protocols, generic functions, exceptions, interfaces

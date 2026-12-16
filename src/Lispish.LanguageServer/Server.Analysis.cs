@@ -28,7 +28,8 @@ internal sealed partial class Server
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
 
     // What the lispish-web host adds (web.lsp and LispishWeb.cs). The language server does not run that host, so it knows
-    // the names here; a test keeps the list complete. The macros among them are not looked into.
+    // the names here, but only where the host is in use (a file of the workspace has a defendpoints form or requires or
+    // loads web.lsp), as several are common words; a test keeps the list complete. The macros among them are not looked into.
     private static readonly string[] WebHostNames =
     [
         "append-two", "append-all", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
@@ -37,7 +38,9 @@ internal sealed partial class Server
 
     private HashSet<string>? _globalNames;
 
-    private HashSet<string> GlobalNames => _globalNames ??= [.. Evaluator.GlobalNames(), .. WebHostNames];
+    private HashSet<string> GlobalNames => _globalNames ??= [.. Evaluator.GlobalNames()];
+
+    private static readonly HashSet<string> WebHostNameSet = [.. WebHostNames];
 
     private JsonArray Diagnose(string uri, string text)
     {
@@ -163,10 +166,11 @@ internal sealed partial class Server
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
 
+        var usesWebHost = file.UsesWebHost || _workspace.Files.Any(f => f.UsesWebHost);
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
+            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || usesWebHost && WebHostNameSet.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol");
         }

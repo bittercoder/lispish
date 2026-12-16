@@ -60,7 +60,9 @@ from a record or class name (`make-point`, `point-x`) count as defined. `import`
 written, and `(import Namespace)` brings in no name. A `require` that cannot be found still lets its `:refer` names and
 `alias/` names be known; only a plain `(require name)` of a missing file, or a `load` that is not followed, brings in names
 that cannot be known, and then undefined names are not reported. The names that the lispish-web host adds (`defendpoints`,
-`service`, `serve`, `ok` and the others of `web.lsp`) are always known, and the web macros are not looked into.
+`service`, `serve`, `ok` and the others of `web.lsp`) are known where the host is in use, that is when a file of the workspace has a
+`defendpoints` form or requires or loads `web.lsp`; elsewhere words such as `text`, `status` or `ok` are undefined like any
+other. The web macros are not looked into.
 
 A user's macro is followed when its whole body is one quasiquoted template that unquotes only its own parameters (`,x`, and
 `,@rest` for the `& rest` parameter), as in `(defmacro my-let1 (n v & body) `(let (,n ,v) ,@body))`. Its call is replaced,
