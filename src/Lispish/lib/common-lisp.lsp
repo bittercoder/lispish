@@ -7,7 +7,7 @@
           remove-if remove-if-not every butlast member union intersection set-difference adjoin
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
-          typecase typep type-of intern
+          typecase typep cl-typep type-of intern
           dolist dotimes defstruct loop return
           elt aref make-array vector-push-extend cons car cdr
           defclass make-instance slot-value defmethod describe))

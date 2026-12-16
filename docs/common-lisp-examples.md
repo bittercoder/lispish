@@ -72,7 +72,9 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
   `(values v found)`.
 * **Dotted pairs (done, in the module).** `(cons 'a 'b)` is a type error in the language because `cons` requires a list
   as its second argument. The `common-lisp` module exports `cons`, `car` and `cdr` over the `pair` type, and `require
-  :refer` may now replace a core-defined name with the module's. Without the module nothing changes.
+  :refer` may now replace a core-defined name with the module's. Without the module nothing changes. Limitation: the
+  replacement is global (one binding per name), so core library code and other modules calling `cons`, `car` or `cdr`
+  also get the module's; making it local to the requiring scope would need per-scope name resolution in the evaluator.
 * **`&optional` and `&key` (done).** `define` and `lambda` take `&optional name`, `&optional (name default)`,
   `&key name` and `&key (name default)`; defaults are evaluated at the call and see earlier parameters, keywords bind
   from `:keyword value` pairs, and an unknown keyword, odd pair list or unknown `&` marker is an error. `&key` cannot be
@@ -104,7 +106,8 @@ macros, as it does `let` and `cond`, with no other change to the core. A class i
 with `object` properties, kept in a table in the module; the generic functions made by `defmethod` are the module's own
 (a table of methods chosen by class precedence, with `:before` and `:after`), not the core's `GenericFunction`, which
 dispatches on built-in and record types only. `typep` is a macro and reads `satisfies` only when the type is written out
-in the call. Done: `slot-value` (and its `setf`), `:default-initargs`, `:around`, `call-next-method`, `next-method-p`.
+in the call (a macro cannot be a value, so `cl-typep` is exported as the function). `:default-initargs` forms are run only
+for a key left out. Done: `slot-value` (and its `setf`), `:default-initargs`, `:around`, `call-next-method`, `next-method-p`.
 Not done: `change-class`, slot `:allocation`, `defgeneric` with options, and `print-object`.
 
 ### 6. Macros (section 8)

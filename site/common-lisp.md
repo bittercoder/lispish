@@ -305,10 +305,11 @@ the value of each slot. A class that is defined again gives new instances of the
 * `format` is the language's own, which now also takes `nil` or `t` where Common Lisp puts the destination, and then
   reads Common Lisp's `~` directives as `cl-format` does. Any other destination (a string or stream) is not supported:
   it is read as the control string, as it always was, so `~A` in it is not understood. `(format t ...)` gives `nil`.
-* `dotimes` is the module's own, which takes a result form (the counter is `n` there). Refer it from the module to get it.
+* `dotimes` is the module's own, which takes a result form (the counter is `n` there, and the count is evaluated once). Refer it from the module to get it.
 * `typep` reads `or`, `and`, `not`, `member` and `(integer lo hi)` (`*` for no bound), and `(satisfies f)` only where the
-  type is written out in the call (`typep` is a macro, so a type held in a variable is not read); other compound
-  specifiers raise an error.
+  type is written out in the call (`typep` is a macro, so a type held in a variable is not read, and it cannot be passed to `map` or `apply`:
+  refer `cl-typep`, the function it expands to, for that, which reads `(satisfies f)` only with `f` as a function); other
+  compound specifiers raise an error.
 * `dolist`, `dotimes` and `loop` catch a `(return)`. `do` does not. `await` works inside the body of `dolist` and
   `dotimes`, but not inside `loop`. Of the extended `loop` clauses it does not read `on`, `into`, `maximize`,
   `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining clauses.
@@ -316,7 +317,10 @@ the value of each slot. A class that is defined again gives new instances of the
   or slot options. The accessors are those of the record, `dog-name`, and `dog-p` is `dog?`.
 * `cons`, `car` and `cdr` are exported by the module and make a dotted pair (`(cons 'a 'b)`) or a list, as Common Lisp does.
   They shadow the language's own once referred, which `require :refer` allows for a name the language already defines;
-  without the module `(cons 'a 'b)` is an error. A pair is not a list: `(cdr (cons 1 2))` is `2`.
+  without the module `(cons 'a 'b)` is an error. A pair is not a list: `(cdr (cons 1 2))` is `2`. `cons` is the language's own wherever that accepts the tail, and makes a pair only where it refuses.
+  The shadowing is global, not local to the requiring scope: a name is one binding for the whole evaluator, so once `cons`,
+  `car` or `cdr` is referred, the language's own library and other modules see the module's version too. That is a
+  limitation of how `require :refer` links names, and it is why only these three names are exported over core's.
 * `aref` and `elt` on a vector or list walk to the item, which is slow for a long one; an array from `make-array` is read directly. A fill pointer is not kept apart from the length,
   and an array with several dimensions has no `#2A(...)` form: it prints as a .NET object.
 * Classes are described under Classes above. Not done: `change-class`, slot `:allocation`, `defgeneric` with options, and `print-object`.
