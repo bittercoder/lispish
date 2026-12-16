@@ -24,7 +24,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
 | `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
 | `textDocument/rangeFormatting` | Formats the complete top-level forms the range touches, returning one minimal edit |
-| `textDocument/codeAction` | Quick fixes: insert a missing `)` (where the parser's indentation hint puts it, else at the end), remove a stray `)`, add a definition to a module's export list; and "Format this form" |
+| `textDocument/codeAction` | Quick fixes: insert a missing `)` (where the parser's indentation hint puts it, else at the end), remove a stray `)`, close an unterminated string (with a `"` at the end of the line it opens on, as a string may run over lines, so this is a guess) or block comment (with `|#` at the end), add a definition to a module's export list; and "Format this form" |
 | `textDocument/semanticTokens/full`, `/range` | Function, macro, variable, parameter, type, keyword, string, number, comment and property tokens |
 
 Signature help finds the callee as a definition in the document, an import from another workspace file, or a built-in

@@ -44,6 +44,19 @@ internal static class CodeActions
                     : text.TrimEnd().Length;
                 if (Touches(primary, primary + 1) || Touches(at, at)) Add("Insert ')'", "quickfix", (at, at, ")"));
             }
+            else if (e.Detail.StartsWith("Unterminated string", StringComparison.Ordinal))
+            {
+                // A string may run over lines, so the quote is taken to be missing at the end of the line that opens it.
+                var at = text.IndexOf('\n', primary) is var newline and >= 0 ? newline : text.Length;
+                if (at > primary && text[at - 1] == '\r') at--;
+                while (at > primary + 1 && text[at - 1] is ' ' or '\t') at--;
+                if (Touches(primary, primary + 1)) Add("Close the string with '\"'", "quickfix", (at, at, "\""));
+            }
+            else if (e.Detail.StartsWith("Unterminated block comment", StringComparison.Ordinal))
+            {
+                var at = text.TrimEnd().Length;
+                if (Touches(primary, primary + 2)) Add("Close the block comment with '|#'", "quickfix", (at, at, " |#"));
+            }
             else if (e.Detail.StartsWith("Unexpected ')'", StringComparison.Ordinal) && Touches(primary, primary + 1))
             {
                 Add("Remove the extra ')'", "quickfix", (primary, primary + 1, ""));
