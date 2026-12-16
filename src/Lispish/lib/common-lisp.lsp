@@ -8,7 +8,7 @@
           concatenate null length expt pi log
           make-hash-table gethash values multiple-value-bind
           typecase typep type-of intern
-          dolist defstruct loop return
+          dolist dotimes defstruct loop return
           elt aref make-array vector-push-extend cons car cdr
           defclass make-instance defmethod describe))
 
@@ -248,7 +248,12 @@
 
 ; Iteration. (dolist (x list result) body...) and (dotimes (i n result) body...) give the result form, or nil. dotimes is the language's own, which takes a result form.
 (defmacro dolist ((x coll & result) & body)
-  `(cl-run-block (lambda () (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result))))
+  `(cl-block (doseq (,x ,coll) ,@body) ,@(if (empty? result) (list nil) result)))
+
+(defmacro dotimes ((i n & result) & body)
+  (if (empty? result)
+    `(cl-block (doseq (,i (range ,n)) ,@body) nil)
+    `(cl-block (doseq (,i (range ,n)) ,@body) (let (,i ,n) ,@result))))
 
 ; (defstruct dog name breed age) is a record dog, with make-dog taking its fields as keywords, and dog-p. A field written
 ; (name default) has that default; any other is nil when left out. A record cannot be changed, so there is no setf of a field.
@@ -273,6 +278,8 @@
 
 (define (return & value) (throw (new ClReturn "return" (first value))))
 (define (cl-run-block thunk) (try (thunk) (catch ClReturn e (.Value e))))
+; cl-block is cl-run-block without a function, so that an await in its body still belongs to the async function around it.
+(defmacro cl-block (& body) `(try (do ,@body) (catch ClReturn e# (.Value e#))))
 
 (define (cl-word x)
   (if (or (symbol? x) (keyword? x)) (.ToLowerInvariant (.TrimStart (str x) ":")) nil))
