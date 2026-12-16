@@ -37,7 +37,7 @@ what it is defined as (a function, `macro`, `type` for records, classes and inte
 an imported file, else what the language knows it as. Special forms are `keyword`, as are `nil`, `true` and `false`;
 `:keywords` are `property`. A name where it is defined carries the `declaration` modifier, and built-ins carry
 `defaultLibrary`. If the text does not parse, only the strings, numbers, comments and keywords are told, plus a guess at
-function names. `Type:Member` names are not tokenised. `onTypeFormatting` is not offered.
+function names. A `Type:Member` name is a `type` token and a member token, a `function` if the name is called, else a `property`; this is read from the text, so it works while it does not parse, and does not check that the member exists. `onTypeFormatting` is not offered.
 
 References, highlights and definitions respect scope. The binding forms understood are `lambda`, `async-lambda`, `=>`,
 `define` and `define-async` (parameters, and inner definitions, which can be used before they are written), `defmacro`
