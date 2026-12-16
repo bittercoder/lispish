@@ -48,7 +48,7 @@ public sealed class Feed : IDisposable
         var file = _folder.Write($"{project}/{id}.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net{System.Environment.Version.Major}.0</TargetFramework>
                 <Version>{version}</Version>
                 {properties}
               </PropertyGroup>

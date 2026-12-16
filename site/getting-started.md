@@ -46,7 +46,7 @@ Code that needs these is shown but does not run here. Run it on your own machine
 
 ## Installing
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and Git. Lispish is run from its
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and Git. Lispish is run from its
 source:
 
 ```sh

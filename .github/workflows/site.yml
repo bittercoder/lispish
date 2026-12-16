@@ -19,7 +19,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x # global.json names no SDK version
+          dotnet-version: |
+            10.0.x
+            11.0.x
       - uses: actions/setup-node@v7
         with:
           node-version: 24
