@@ -395,6 +395,14 @@ public class CommonLispTests
             Cl(Shapes + "(slot-value (make-instance 'shape) 'nope)", MethodNames + " slot-value")).Message);
 
     [Fact]
+    public void DefaultInitargsFillInWhatMakeInstanceIsNotGiven() =>
+        Assert.Equal("(5 7 3 \"shape\")", Cl(
+            "(defclass shape () ((name :accessor shape-name :initarg :name :initform \"shape\"))) " +
+            "(defclass square (shape) ((side :accessor side :initarg :side)) (:default-initargs :side 5)) " +
+            "(defclass cube (square) nil (:default-initargs :side 7)) " +
+            "(list (side (make-instance 'square)) (side (make-instance 'cube)) (side (make-instance 'square :side 3)) (shape-name (make-instance 'cube)))", MethodNames));
+
+    [Fact]
     public void AroundMethodsWrapTheOthersThroughCallNextMethod() =>
         Assert.Equal("(\"result\" (around-square-in around-shape-in before primary after around-shape-out around-square-out))", Cl(Shapes +
             "(defvar log (list)) (define (note x) (set! log (concat log (list x)))) " +
