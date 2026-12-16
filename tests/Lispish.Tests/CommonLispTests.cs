@@ -391,8 +391,10 @@ public class CommonLispTests
     [InlineData("(dolist (x '(1 2 3)) (when (> x 1) (return x)))", "2")]
     [InlineData("(dolist (x '(1 2 3) 'done) (when (> x 5) (return x)))", "done")]
     [InlineData("(dolist (x '(1 2 3)) (return))", "nil")]
+    [InlineData("(dotimes (i 10) (when (> i 3) (return i)))", "4")]
+    [InlineData("(dotimes (i 3 'done) (when (> i 5) (return i)))", "done")]
     public void DolistEstablishesANilBlock(string source, string expected) =>
-        Assert.Equal(expected, Cl(source, "dolist return"));
+        Assert.Equal(expected, Cl(source, "dolist dotimes return"));
 
     [Theory]
     [InlineData("(typep 1 '(not string))", "true")]
