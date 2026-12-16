@@ -150,22 +150,35 @@ internal sealed partial class Server
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
         foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
         {
-            if (ParametersOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } parameters) continue;
-            var fixedCount = parameters.Count(p => !p.StartsWith('&'));
-            var max = parameters.Any(p => p.StartsWith('&')) ? int.MaxValue : fixedCount;
+            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
             var given = call.Children.Count - 1;
-            if (given >= fixedCount && given <= max) continue;
-            var wanted = max == int.MaxValue ? $"at least {fixedCount}" : $"{fixedCount}";
+            if (signatures.Any(s => Accepts(s, given))) continue;
+            // A name defined more than once may have been given any of its definitions by the time a call runs.
+            var wanted = signatures.Select(Wanted).Distinct().ToList();
+            var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
             add(new TextRange(call.Start, call.End),
-                $"'{use.Name}' takes {wanted} argument{(wanted == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+                $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
         }
+    }
+
+    private static bool Accepts(List<string> parameters, int given)
+    {
+        var fixedCount = parameters.Count(p => !p.StartsWith('&'));
+        return given >= fixedCount && (given <= fixedCount || parameters.Any(p => p.StartsWith('&')));
+    }
+
+    private static string Wanted(List<string> parameters)
+    {
+        var fixedCount = parameters.Count(p => !p.StartsWith('&'));
+        return parameters.Any(p => p.StartsWith('&')) ? $"at least {fixedCount}" : $"{fixedCount}";
     }
 
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => c.Start >= 2 && text[c.Start - 1] == '@' && text[c.Start - 2] == ',' || c.Kind == NodeKind.Atom && text[c.Start] == '@');
 
-    // The parameters of what a name calls, if it is one function that is known and written out with its parameters.
-    private List<string>? ParametersOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
+    // The parameters of what a name calls: one list for each definition that the name has, if every one is known and
+    // written out with its parameters.
+    private List<List<string>>? SignaturesOfCallee(FileInfo file, string text, SymbolResolver.Use use, SymbolResolver resolver,
         Dictionary<string, Syntax> syntaxOf, bool builtIns)
     {
         List<string>? parameters = null;
@@ -178,20 +191,28 @@ internal sealed partial class Server
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
+            return parameters is null ? null : [parameters];
         }
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
-            var named = origin.File.Definitions.Where(d => d.Name == origin.Name).ToList();
-            if (named is not [{ SymbolKind: 12, Form: "define" } definition]) return null;
+            var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
+            if (named.Count == 0 || named.Any(d => d is not { SymbolKind: 12, Form: "define" })) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
-            var form = other.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
-            parameters = form is null ? null : ParametersOfForm(origin.File.Text, form, definition.Name)?.Parameters;
+            var found = new List<List<string>>();
+            foreach (var definition in named)
+            {
+                var form = other.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start);
+                if (form is null || ParametersOfForm(origin.File.Text, form, definition.Name)?.Parameters is not { } each) return null;
+                found.Add(each);
+            }
+
+            return found;
         }
 
         if (parameters is null && builtIns && !use.IsLocal && _crossFile.OriginOf(file, use.Name) is null
             && Evaluator.Describe(use.Name) is (_, { Length: > 2 } signature))
             parameters = Join(signature[1..^1].Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1));
-        return parameters;
+        return parameters is null ? null : [parameters];
     }
 
     private static void UnusedDefinitions(FileInfo file, SymbolResolver resolver, Report add)
@@ -226,8 +247,11 @@ internal sealed partial class Server
 
         foreach (var (call, use) in CallSites(text, syntax, byStart, opaque))
         {
-            if (ParametersOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is not { } names) continue;
+            if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is not { } signatures) continue;
             var arguments = call.Children.Skip(1).ToList();
+            // With several definitions, the one that takes this many arguments; a single one is hinted however many are given.
+            var names = signatures.Count == 1 ? signatures[0] : signatures.FirstOrDefault(s => Accepts(s, arguments.Count));
+            if (names is null) continue;
             for (var i = 0; i < arguments.Count && i < names.Count; i++)
             {
                 var name = names[i];
