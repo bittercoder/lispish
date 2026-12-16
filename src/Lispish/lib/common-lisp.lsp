@@ -647,10 +647,38 @@
     (define parameters (first rest-of))
     (define body (rest rest-of))
     (if (equals qualifier "around") (throw (new System.ArgumentException "defmethod: :around methods are not supported")) nil)
-    `(do (cl-add-method! ,(str name) ,qualifier (list ,@(map cl-specialiser (cl-required parameters)))
-                         (lambda ,(cl-parameters (map cl-param-name parameters)) ,@(cl-body body)))
-         (define ,name (cl-generic ,(str name)))
+    (define own
+      `(do (cl-add-method! ,(str name) ,qualifier (list ,@(map cl-specialiser (cl-required parameters)))
+                           (lambda ,(cl-parameters (map cl-param-name parameters)) ,@(cl-body body)))
+           (define ,name (cl-generic ,(str name)))))
+    ; A name that is already a core generic is extended with a core method, whose parameters are specialised on core types.
+    `(do (if (some (lambda (n#) (equals (str (lispish-name-name n#)) ,(str name))) (names :generic))
+           ,(cl-core-method name qualifier parameters body)
+           ,own)
          (quote ,name))))
+
+; The core type for a Common Lisp type name: most names are the same, a few differ.
+(define (cl-core-type name)
+  (do
+    (define s (str name))
+    (if (equals s "integer") 'int (if (equals s "character") 'char (if (equals s "null") 'nil name)))))
+
+(define (cl-core-method name qualifier parameters body)
+  (do
+    (define problem
+      (if (not (equals qualifier ""))
+        (str "defmethod: " name " is a core generic function, which has no :" qualifier " methods")
+        (if (or (some cl-marker? parameters)
+                (some (lambda (p) (and (list? p) (has? cl-classes (str (first (rest p)))))) parameters))
+          (str "defmethod: " name " is a core generic function, which takes a fixed number of parameters and only core types, not &rest or a class from defclass")
+          nil)))
+    (if problem
+      `(throw (new System.ArgumentException ,problem))
+      `(defmethod ,name ,(map (lambda (p) (if (and (list? p) (not (equals (str (first (rest p))) "t")))
+                                             (list (first p) (cl-core-type (first (rest p))))
+                                             (cl-param-name p)))
+                              parameters)
+         ,@(cl-body body)))))
 
 (define (cl-add-method! name qualifier specialisers fn)
   (do

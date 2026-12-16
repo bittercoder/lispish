@@ -340,7 +340,7 @@ public class CommonLispTests
 
     [Fact]
     public void ACoreGenericKeepsItsOwnMethodsWhenTheModuleAddsOne() =>
-        Assert.Equal("(true true false true)", Cl("(defmethod empty? ((x keyword)) true) (list (empty? (list)) (empty? []) (empty? [1]) (empty? :a))", "defmethod"));
+        Assert.Equal("(true true false true)", Cl("(defmethod empty? ((x keyword)) true) (list (empty? (list)) (empty? (vector)) (empty? (vector 1)) (empty? :a))", "defmethod"));
 
     [Fact]
     public void ANameThatIsNotACoreGenericGetsTheModulesOwnGeneric() =>

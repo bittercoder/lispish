@@ -150,3 +150,7 @@ destination of `nil` or `t`, `defstruct` and `loop`; 128 of 140, with the reader
 `#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`; 137 of 140,
 with `defclass`, `make-instance`, `defmethod`, `initialize-instance :after` and `describe`. Now 140 of 140, with `cons`, `car` and `cdr`
 (dotted pairs), which the module shadows over core's once referred.
+
+## defmethod and core generics
+
+The module's `defmethod` extends a name that is already a core generic function (such as `empty?` or `number?`) with a core method instead of replacing it, so core's own methods keep working. Any other name gets the module's own generic. For a core generic the specialisers are core types (`integer`, `character` and `null` map to `int`, `char` and `nil`; record types work), and `&rest`, `:before`/`:after` and `defclass` classes are rejected with an error.
