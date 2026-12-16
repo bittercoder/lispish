@@ -66,6 +66,17 @@ public class AnalysisDiagnosticsTests
     }
 
     [Fact]
+    public void ANameExportedWithoutADefinitionIsNotTakenForAMacro()
+    {
+        using var ws = new TempWorkspace(("lib.lsp", "(module lib (export ghost))\n(define (other) 1)"));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open("file:///main.lsp", "(require lib :refer (ghost))\n(ghost 1)\n(nope-here 2)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+        Assert.Contains(found, d => ((string?)d["message"])!.Contains("nope-here"));
+    }
+
+    [Fact]
     public void AnUnresolvableRequireTurnsTheCheckOff()
     {
         Assert.Empty(Of("(require nowhere)\n(something-from-nowhere 1)", "undefined-symbol"));

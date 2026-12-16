@@ -121,7 +121,8 @@ internal sealed partial class Server
 
     private bool IsUserMacro(FileInfo file, string name) =>
         _crossFile.OriginOf(file, name) is { } origin
-        && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).All(d => d.Form == "defmacro");
+        && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is { Count: > 0 } defined
+        && defined.All(d => d.Form == "defmacro");
 
     private bool IsOpaque(FileInfo file, string name)
     {
