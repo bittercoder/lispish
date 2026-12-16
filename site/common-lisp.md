@@ -121,6 +121,10 @@ Refer the names you want, or all of them:
 ;=> 99
 (dotimes (i 10) (when (> i 3) (return i)))
 ;=> 4
+(defparameter *calls* 0)
+(dotimes (i (do (set! *calls* (+ *calls* 1)) 3) *calls*)
+  i)
+;=> 1
 (format nil "~A scored ~D~%" "Ann" 7)
 ;=> "Ann scored 7\n"
 (defstruct dog name breed (age 1))
@@ -173,6 +177,19 @@ list, string or vector.
 ;=> (1 2 3)
 (cdr (cons 1 (cons 2 nil)))
 ;=> (2)
+(pair? (cons 1 (hash-set 2)))
+;=> false
+(pair? (cons 1 2))
+;=> true
+```
+
+`cl-typep` is the function behind the `typep` macro, so it can be passed to `map`:
+
+```lisp
+(require common-lisp :refer (cl-typep))
+
+(map (lambda (x) (cl-typep x 'integer)) '(1 "a" 2))
+;=> (true false true)
 ```
 
 ## Classes
@@ -239,6 +256,13 @@ reads a slot by name, and `(setf (slot-value o 'name) v)` sets it; a missing slo
 ;=> 6
 (list (slot-value sq 'side) (slot-value sq 'name) (side (make-instance 'square :side 2)))
 ;=> (6 "shape" 2)
+(defparameter *made* 0)
+(defclass tagged () ((id :initarg :id)) (:default-initargs :id (do (set! *made* (+ *made* 1)) *made*)))
+(make-instance 'tagged :id 7)
+(slot-value (make-instance 'tagged :id 7) 'id)
+;=> 7
+*made*
+;=> 0
 (defmethod size ((s shape)) 10)
 ;=> size
 (defmethod size ((s square)) (+ 1 (call-next-method)))
