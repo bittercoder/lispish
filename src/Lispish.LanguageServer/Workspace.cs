@@ -27,6 +27,11 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
 
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
+
+    private bool? _definesMacro;
+
+    /// <summary>Whether the file defines a macro with <c>defmacro</c>.</summary>
+    public bool DefinesMacro => _definesMacro ??= Definitions.Any(d => d.Form == "defmacro");
 }
 
 /// <summary>

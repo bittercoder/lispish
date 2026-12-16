@@ -18,8 +18,14 @@ internal sealed partial class Server
 
     private sealed record MacroTemplate(string Text, List<string> Parameters, string? Rest, Node Body);
 
+    /// <summary>How many times macros were looked for in a document, which stays 0 while no file has a macro.</summary>
+    internal int ExpansionRuns { get; private set; }
+
     private Expansion? ExpandMacros(FileInfo file, string text, Syntax syntax, SymbolResolver resolver)
     {
+        // Nothing to see through, and no call that could be of a macro, when no file of the workspace defines one.
+        if (!_workspace.Files.Any(f => f.DefinesMacro) && !file.DefinesMacro) return null;
+        ExpansionRuns++;
         var templates = new Dictionary<string, MacroTemplate?>();
         var syntaxes = new Dictionary<string, Syntax>();
         MacroTemplate? TemplateFor(string name)

@@ -77,6 +77,27 @@ public class AnalysisDiagnosticsTests
     }
 
     [Fact]
+    public void AFileWithNoMacroInTheWorkspaceDoesNoExpansionWork()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(define (f x) (+ x 1))\n(f 1)\n(nope 2)");
+        var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
+        Assert.Single(found);
+        Assert.Equal(0, client.Server.ExpansionRuns);
+    }
+
+    [Fact]
+    public void AFileWithAMacroDoesExpansionWork()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(defmacro swap (a b) `(list ,b ,a))\n(swap 1 2)");
+        client.Notification("textDocument/publishDiagnostics");
+        Assert.True(client.Server.ExpansionRuns > 0);
+    }
+
+    [Fact]
     public void AnUnresolvableRequireTurnsTheCheckOff()
     {
         Assert.Empty(Of("(require nowhere)\n(something-from-nowhere 1)", "undefined-symbol"));

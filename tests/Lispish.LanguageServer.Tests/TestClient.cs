@@ -20,7 +20,7 @@ internal sealed class TestClient : IDisposable
     public TestClient()
     {
         _client = new JsonRpc(_fromServer, _toServer);
-        var server = new Server(new JsonRpc(_toServer, _fromServer));
+        var server = Server = new Server(new JsonRpc(_toServer, _fromServer));
         _server = new Thread(() => ExitCode = server.Run()) { IsBackground = true };
         _server.Start();
         new Thread(() =>
@@ -35,6 +35,8 @@ internal sealed class TestClient : IDisposable
             }
         }) { IsBackground = true }.Start();
     }
+
+    public Server Server { get; }
 
     public int? ExitCode { get; private set; }
 
