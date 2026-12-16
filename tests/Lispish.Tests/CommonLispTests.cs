@@ -326,7 +326,7 @@ public class CommonLispTests
     public void ADashedNameIsAValidClassName() =>
         Assert.Equal("\"HumanPowered\"", Cl("(defclass human-powered () nil) (.Name (.GetType (make-instance 'human-powered)))", ClassNames));
 
-    private const string MethodNames = ClassNames + " defmethod describe defvar";
+    private const string MethodNames = ClassNames + " defmethod describe defvar call-next-method next-method-p";
 
     [Fact]
     public void ADefmethodOnACoreGenericAddsToIt() =>
