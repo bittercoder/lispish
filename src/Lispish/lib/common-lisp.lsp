@@ -10,7 +10,7 @@
           typecase typep type-of intern
           dolist dotimes defstruct loop return
           elt aref make-array vector-push-extend cons car cdr
-          defclass make-instance defmethod describe))
+          defclass make-instance slot-value defmethod describe))
 
 (define t true)
 
@@ -617,6 +617,14 @@
     (define thunk (first (drop 3 slot)))
     (define set (lambda (v) (.SetValue (.GetProperty (.GetType object) (first (rest slot))) object v)))
     (if (not (empty? given)) (set (first given)) (if (nil? thunk) nil (set (thunk))))))
+
+;  (slot-value object 'slot) reads a slot by name, and (setf (slot-value object 'slot) v) writes it.
+(define (cl-slot-property object slot)
+  (do
+    (define property (.GetProperty (.GetType object) (cl-pascal slot)))
+    (if (nil? property) (throw (new System.ArgumentException (str "no slot " slot " in " (pr-str object)))) property)))
+(define (slot-value object slot) (.GetValue (cl-slot-property object slot) object))
+(define (cl-setf-slot-value object slot value) (do (.SetValue (cl-slot-property object slot) object value) value))
 
 (define (make-instance class & initargs)
   (do

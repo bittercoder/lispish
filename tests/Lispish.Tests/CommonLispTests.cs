@@ -386,8 +386,8 @@ public class CommonLispTests
     [Fact]
     public void SlotValueReadsAndSetfWritesASlotByName() =>
         Assert.Equal("(3 9 \"shape\")", Cl(Shapes +
-            "(defparameter s (make-instance 'cube :side 3)) (defparameter first (slot-value s 'side)) " +
-            "(setf (slot-value s 'side) 9) (list first (slot-value s 'side) (slot-value s 'name))", MethodNames + " slot-value"));
+            "(defparameter s (make-instance 'cube :side 3)) (defparameter before (slot-value s 'side)) " +
+            "(setf (slot-value s 'side) 9) (list before (slot-value s 'side) (slot-value s 'name))", MethodNames + " slot-value"));
 
     [Fact]
     public void SlotValueOfAMissingSlotIsAnError() =>
