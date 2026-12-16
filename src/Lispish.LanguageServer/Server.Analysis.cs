@@ -173,6 +173,12 @@ internal sealed partial class Server
         return parameters.Any(p => p.StartsWith('&')) ? $"at least {fixedCount}" : $"{fixedCount}";
     }
 
+    // The record that a predicate (name?) or an accessor (name-field) belongs to, in the same file, each taking one argument.
+    private static Definition? RecordMember(FileInfo file, string name) =>
+        file.Definitions.FirstOrDefault(d => d.Form == "defrecord" && !file.Definitions.Any(o => o.Name == name)
+            && (name == d.Name + "?" || name.StartsWith(d.Name + "-", StringComparison.Ordinal)
+                && ParametersOfDefinition(file.Text, d) is { } record && record.Parameters.Contains(name[(d.Name.Length + 1)..])));
+
     private static bool HasSplice(string text, Node call) =>
         call.Children.Skip(1).Any(c => c.Start >= 2 && text[c.Start - 1] == '@' && text[c.Start - 2] == ',' || c.Kind == NodeKind.Atom && text[c.Start] == '@');
 
@@ -193,10 +199,12 @@ internal sealed partial class Server
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
             return parameters is null ? null : [parameters];
         }
+        else if (_crossFile.OriginOf(file, use.Name) is null && RecordMember(file, use.Name) is not null)
+            return [["(record)"]];
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d is not { SymbolKind: 12, Form: "define" })) return null;
+            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "defgeneric" or "defrecord") || d is { Form: "define", SymbolKind: not 12 })) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)

@@ -46,4 +46,35 @@ public class DefinitionKindsTests
         Assert.Equal(["x:", "y:"], Hints(defs + "(f 1 2)"));
         Assert.Empty(Hints(defs + "(f 1 2 3)"));
     }
+
+    // ---- generic functions: a fixed number of parameters, which every method repeats
+
+    [Fact]
+    public void AGenericFunctionTakesExactlyItsDeclaredParameters()
+    {
+        const string defs = "(defgeneric area (shape scale))\n(defmethod area ((s int) k) s)\n";
+        Assert.Empty(Arity(defs + "(area 1 2)"));
+        Assert.Equal("'area' takes 2 arguments but is given 1", Assert.Single(Arity(defs + "(area 1)")));
+        Assert.Equal(["shape:", "scale:"], Hints(defs + "(area 1 2)"));
+    }
+
+    // ---- records: a constructor, a predicate and an accessor for each field
+
+    [Fact]
+    public void ARecordConstructorTakesOneArgumentForEachField()
+    {
+        const string defs = "(defrecord Point (x y))\n";
+        Assert.Empty(Arity(defs + "(Point 1 2)"));
+        Assert.Equal("'Point' takes 2 arguments but is given 3", Assert.Single(Arity(defs + "(Point 1 2 3)")));
+        Assert.Equal(["x:", "y:"], Hints(defs + "(Point 1 2)"));
+    }
+
+    [Fact]
+    public void ARecordPredicateAndAccessorsTakeOneArgument()
+    {
+        const string defs = "(defrecord pt (x y))\n(define p (pt 1 2))\n";
+        Assert.Empty(Arity(defs + "(pt? p)\n(pt-x p)"));
+        Assert.Equal("'pt-x' takes 1 argument but is given 2", Assert.Single(Arity(defs + "(pt-x p p)")));
+        Assert.Equal("'pt?' takes 1 argument but is given 0", Assert.Single(Arity(defs + "(pt?)")));
+    }
 }
