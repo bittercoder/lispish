@@ -84,8 +84,12 @@ referred names. Rename is checked in each file as it is for one, and refused if 
 A `require` is also read inside `do`, `if`, `when`, `unless`, `and` and `or`, which keep the scope they are in. One inside
 a function body, `let` or any other form that makes a scope binds its names there only, so it is not followed from the rest of the file.
 
-Limits: a name re-exported by a module that did not define it is not followed;
-`load`ed plain files are not followed.
+A module may export a name it imported, as the evaluator lets it (the export list takes any name the module has
+in scope). Definition, hover, references, rename and completion follow the name back to the file that defines it, and
+forward through every module that re-exports it. When a re-exporter imports the name under a `:rename`, the local name is
+its own, so renaming the original leaves it, and what imports it under that name, alone.
+
+Limits: `load`ed plain files are not followed.
 
 Rename refuses, with a message, anything that is not a name defined in the workspace: built-ins and special forms,
 keywords, literals, `Type:Member` and `module/name` for a name the module does not export. The new name must read back as one plain symbol and not be a

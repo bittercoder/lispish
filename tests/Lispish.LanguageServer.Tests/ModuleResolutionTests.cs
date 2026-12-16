@@ -90,3 +90,92 @@ public class NestedRequireTests
         Assert.Equal("(when true (require acme.strings :refer (bar)))\n(bar 1)\n", result["user.lsp"]);
     }
 }
+
+public class ReExportTests
+{
+    private const string Base = "(module a.base (export foo))\n(define (foo s) s)\n";
+    private const string Mid = "(module a.mid (export foo))\n(require a.base :refer (foo))\n";
+    private const string User = "(require a.mid :refer (foo))\n(foo 1)\n";
+    private const string Aliased = "(require a.mid :as m)\n(m/foo 1)\n";
+
+    private static TempWorkspace Files() =>
+        new(("base.lsp", Base), ("mid.lsp", Mid), ("user.lsp", User), ("aliased.lsp", Aliased));
+
+    [Theory]
+    [InlineData("user.lsp", 1, 2)]
+    [InlineData("user.lsp", 0, 24)]
+    [InlineData("aliased.lsp", 1, 4)]
+    public void DefinitionFollowsAReExportToTheDefiningFile(string file, int line, int character)
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, file);
+        Assert.Equal("base.lsp:1:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, file, line, character))["result"]!));
+    }
+
+    [Fact]
+    public void HoverShowsTheDefinitionBehindAReExport()
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "user.lsp");
+        Assert.Contains("(define (foo s)", (string?)client.Request("textDocument/hover", Ws.At(ws, "user.lsp", 1, 2))["result"]?["contents"]?["value"]);
+    }
+
+    [Fact]
+    public void ReferencesFromTheDefinitionReachThroughTheReExporter()
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp", "aliased.lsp");
+        var found = Ws.Refs(client, ws, "base.lsp", 1, 10);
+        Assert.Contains("user.lsp:1:1", found);
+        Assert.Contains("aliased.lsp:1:3", found);
+        Assert.Contains("mid.lsp:0:22", found); // the export list
+        Assert.Contains("mid.lsp:1:24", found); // the :refer list
+        Assert.Contains("user.lsp:0:23", found);
+    }
+
+    [Fact]
+    public void RenameEditsTheReExporterAndItsImporters()
+    {
+        using var ws = Files();
+        using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp", "aliased.lsp");
+        var result = Ws.Rename(client, ws, "user.lsp", 1, 2, "bar");
+        Assert.Equal("(module a.base (export bar))\n(define (bar s) s)\n", result["base.lsp"]);
+        Assert.Equal("(module a.mid (export bar))\n(require a.base :refer (bar))\n", result["mid.lsp"]);
+        Assert.Equal("(require a.mid :refer (bar))\n(bar 1)\n", result["user.lsp"]);
+        Assert.Equal("(require a.mid :as m)\n(m/bar 1)\n", result["aliased.lsp"]);
+    }
+
+    [Fact]
+    public void RenamingBehindARenameOnTheWayOutLeavesTheLocalNameAlone()
+    {
+        const string mid = "(module a.mid (export bar))\n(require a.base :refer (foo) :rename ((foo bar)))\n";
+        using var ws = new TempWorkspace(("base.lsp", Base), ("mid.lsp", mid), ("user.lsp", "(require a.mid :refer (bar))\n(bar 1)\n"));
+        using var client = Ws.Start(ws, "base.lsp", "mid.lsp", "user.lsp");
+        Assert.Equal("base.lsp:1:9", Ws.Where(client.Request("textDocument/definition", Ws.At(ws, "user.lsp", 1, 2))["result"]!));
+        var result = Ws.Rename(client, ws, "base.lsp", 1, 10, "baz");
+        Assert.Equal("(module a.mid (export bar))\n(require a.base :refer (baz) :rename ((baz bar)))\n", result["mid.lsp"]);
+        Assert.False(result.ContainsKey("user.lsp"));
+    }
+
+    [Fact]
+    public void CompletionOffersAReExportedNameAfterTheAlias()
+    {
+        using var ws = Files();
+        const string text = "(require a.mid :as m)\n(m/f)\n";
+        ws.Write("typing.lsp", text);
+        using var client = Ws.Start(ws, "typing.lsp");
+        var items = client.Request("textDocument/completion", Ws.At(ws, "typing.lsp", 1, 4))["result"]!["items"]!.AsArray();
+        Assert.Contains(items, i => (string?)i!["label"] == "m/foo");
+    }
+
+    [Fact]
+    public void AReExportCycleIsNotFollowedForever()
+    {
+        using var ws = new TempWorkspace(
+            ("a.lsp", "(module cyc.a (export foo))\n(require cyc.b :refer (foo))\n"),
+            ("b.lsp", "(module cyc.b (export foo))\n(require cyc.a :refer (foo))\n(foo 1)\n"));
+        using var client = Ws.Start(ws, "b.lsp");
+        client.Request("textDocument/definition", Ws.At(ws, "b.lsp", 2, 2));
+        Ws.Refs(client, ws, "b.lsp", 2, 2);
+    }
+}
