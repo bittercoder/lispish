@@ -403,6 +403,12 @@ public class CommonLispTests
             "(list (side (make-instance 'square)) (side (make-instance 'cube)) (side (make-instance 'square :side 3)) (shape-name (make-instance 'cube)))", MethodNames));
 
     [Fact]
+    public void TypepReadsSatisfies() =>
+        Assert.Equal("(true false true)", Cl(
+            "(defun big-p (n) (> n 100)) (list (typep 500 '(satisfies big-p)) (typep 5 '(satisfies big-p)) (typep 5 '(and integer (not (satisfies big-p)))))",
+            MethodNames + " defun typep"));
+
+    [Fact]
     public void AroundMethodsWrapTheOthersThroughCallNextMethod() =>
         Assert.Equal("(\"result\" (around-square-in around-shape-in before primary after around-shape-out around-square-out))", Cl(Shapes +
             "(defvar log (list)) (define (note x) (set! log (concat log (list x)))) " +
