@@ -147,6 +147,6 @@ module, and pins the indexes that still fail (`Fixtures/common-lisp-tutorial-for
 pass fails the test until the list is updated. Without the module 37 of the 140 pass; with the step-3 module 78; now
 87 with `values` and types; 90 with `&body` read by the macros; 108 of 140, with `&body`, `dolist`, `format` with a
 destination of `nil` or `t`, `defstruct` and `loop`; 128 of 140, with the reader syntax (`#x`, `#b`, `#o`, `d0`/`s0`,
-`#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`; now 137 of 140,
-with `defclass`, `make-instance`, `defmethod`, `initialize-instance :after` and `describe`. Still failing: `cons` of a
-non-list (53-55, blocked: `require` refuses to refer `cons`, `car` and `cdr`, which the language defines).
+`#C(..)`, `#\uXXXX`, `#(..)`), immutable vectors, and `elt`, `aref`, `make-array` and `vector-push-extend`; 137 of 140,
+with `defclass`, `make-instance`, `defmethod`, `initialize-instance :after` and `describe`. Now 140 of 140, with `cons`, `car` and `cdr`
+(dotted pairs), which the module shadows over core's once referred.
