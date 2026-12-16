@@ -891,17 +891,28 @@
 
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
 ; test for a value of any of them. match takes such a value apart.
-(defmacro defunion (name & cases)
+(defmacro defunion (name & written)
   (unless (symbol? name)
     (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
-  (when (empty? cases)
-    (union-fail "defunion" (str name " needs at least one case")))
-  (cond (every? symbol? cases) (do (union-forget name) `(defunion-types ,name ,@cases))
-        (some symbol? cases)
-        (union-fail "defunion"
-                    (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
-                         ") for a case with no fields"))
-        :else (union-define-records name cases)))
+  (let (struct? (equals (first written) :struct)
+        rest-written (if struct? (rest written) written)
+        members? (lambda (c) (and (list? c) (not (empty? c)) (equals (first c) :members)))
+        members (filter members? rest-written)
+        cases (filter (lambda (c) (not (members? c))) rest-written))
+    (when (empty? cases)
+      (union-fail "defunion" (str name " needs at least one case")))
+    (when (> (count members) 1)
+      (union-fail "defunion" "write the members of the union once, in one (:members ...)"))
+    (cond (every? symbol? cases)
+          (do (union-forget name)
+              `(defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members))
+          (or struct? (not (empty? members)))
+          (union-fail "defunion" "only a union of .NET types takes :struct or :members")
+          (some symbol? cases)
+          (union-fail "defunion"
+                      (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
+                           ") for a case with no fields"))
+          :else (union-define-records name cases))))
 
 (define (union-define-records name cases)
   (union-check-cases name cases '())

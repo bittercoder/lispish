@@ -32,28 +32,53 @@ internal static partial class DotNet
         .ToList();
 
     /// <summary>
-    /// Makes a union of the case types, as C# makes for <c>union Name(Case...)</c>: it holds one value, as an
-    /// <c>object</c>, which is boxed if the case is a value type. Unlike C#'s it is a class, which is allowed.
+    /// Makes a union of the case types, as C# makes for <c>union Name(Case...)</c>: a struct (or a class, which C# also
+    /// allows) with a constructor for each case and a <c>Value</c> that is what it holds. Like a C# union that has the
+    /// non-boxing members, it keeps a case that is a value type as itself, and has <c>HasValue</c> and a
+    /// <c>TryGetValue</c> for each case, which read it without boxing.
     /// </summary>
-    public static (string Key, Type Type) DefineUnion(string? space, string name, IReadOnlyList<Type> cases)
+    public static (string Key, Type Type) DefineUnion(string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false)
     {
-        var assembly = new NewAssembly(space, name, TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed);
+        var attributes = TypeAttributes.Public | TypeAttributes.Sealed
+            | (isStruct ? TypeAttributes.SequentialLayout | TypeAttributes.BeforeFieldInit : TypeAttributes.Class);
+        var assembly = new NewAssembly(space, name, attributes);
         var builder = assembly.Builder;
+        if (isStruct) builder.SetParent(typeof(ValueType));
         builder.AddInterfaceImplementation(UnionInterface!);
         builder.SetCustomAttribute(new CustomAttributeBuilder(UnionAttributeType!.GetConstructor(Type.EmptyTypes)!, []));
 
-        var field = builder.DefineField("_value", typeof(object), FieldAttributes.Private | FieldAttributes.InitOnly);
+        // What it holds: which case, 0 for none; a case that is a value type as a field of its own; the others as objects.
+        var tag = builder.DefineField("_case", typeof(int), FieldAttributes.Private);
+        var other = builder.DefineField("_object", typeof(object), FieldAttributes.Private);
+        var fields = cases.Select((type, i) =>
+            type.IsValueType ? builder.DefineField($"_case{i + 1}", type, FieldAttributes.Private) : other).ToArray();
         var baseConstructor = typeof(object).GetConstructor(Type.EmptyTypes)!;
-        foreach (var type in cases)
+
+        for (var i = 0; i < cases.Count; i++)
         {
-            var constructor = builder.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, [type]);
-            var il = constructor.GetILGenerator();
+            var type = cases[i];
+            var il = builder.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, [type]).GetILGenerator();
+            if (!isStruct)
+            {
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Call, baseConstructor);
+            }
+
+            var done = il.DefineLabel();
+            if (!type.IsValueType)
+            {
+                // A null holds nothing, as it does in C#.
+                il.Emit(OpCodes.Ldarg_1);
+                il.Emit(OpCodes.Brfalse, done);
+            }
+
             il.Emit(OpCodes.Ldarg_0);
-            il.Emit(OpCodes.Call, baseConstructor);
+            il.Emit(OpCodes.Ldc_I4, i + 1);
+            il.Emit(OpCodes.Stfld, tag);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldarg_1);
-            if (type.IsValueType) il.Emit(OpCodes.Box, type);
-            il.Emit(OpCodes.Stfld, field);
+            il.Emit(OpCodes.Stfld, fields[i]);
+            il.MarkLabel(done);
             il.Emit(OpCodes.Ret);
         }
 
@@ -62,11 +87,60 @@ internal static partial class DotNet
             | MethodAttributes.Virtual | MethodAttributes.Final | MethodAttributes.NewSlot,
             typeof(object), Type.EmptyTypes);
         var body = getter.GetILGenerator();
-        body.Emit(OpCodes.Ldarg_0);
-        body.Emit(OpCodes.Ldfld, field);
+        for (var i = 0; i < cases.Count; i++)
+        {
+            var next = body.DefineLabel();
+            body.Emit(OpCodes.Ldarg_0);
+            body.Emit(OpCodes.Ldfld, tag);
+            body.Emit(OpCodes.Ldc_I4, i + 1);
+            body.Emit(OpCodes.Bne_Un, next);
+            body.Emit(OpCodes.Ldarg_0);
+            body.Emit(OpCodes.Ldfld, fields[i]);
+            if (cases[i].IsValueType) body.Emit(OpCodes.Box, cases[i]);
+            body.Emit(OpCodes.Ret);
+            body.MarkLabel(next);
+        }
+
+        body.Emit(OpCodes.Ldnull);
         body.Emit(OpCodes.Ret);
         builder.DefineProperty("Value", PropertyAttributes.None, typeof(object), null).SetGetMethod(getter);
         builder.DefineMethodOverride(getter, UnionInterface!.GetProperty("Value")!.GetMethod!);
+
+        var has = builder.DefineMethod("get_HasValue",
+            MethodAttributes.Public | MethodAttributes.HideBySig | MethodAttributes.SpecialName, typeof(bool), Type.EmptyTypes);
+        var test = has.GetILGenerator();
+        test.Emit(OpCodes.Ldarg_0);
+        test.Emit(OpCodes.Ldfld, tag);
+        test.Emit(OpCodes.Ldc_I4_0);
+        test.Emit(OpCodes.Cgt);
+        test.Emit(OpCodes.Ret);
+        builder.DefineProperty("HasValue", PropertyAttributes.None, typeof(bool), null).SetGetMethod(has);
+
+        for (var i = 0; i < cases.Count; i++)
+        {
+            var type = cases[i];
+            var method = builder.DefineMethod("TryGetValue", MethodAttributes.Public | MethodAttributes.HideBySig,
+                typeof(bool), [type.MakeByRefType()]);
+            method.DefineParameter(1, ParameterAttributes.Out, "value");
+            var il = method.GetILGenerator();
+            var no = il.DefineLabel();
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldfld, tag);
+            il.Emit(OpCodes.Ldc_I4, i + 1);
+            il.Emit(OpCodes.Bne_Un, no);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldfld, fields[i]);
+            if (!type.IsValueType) il.Emit(OpCodes.Castclass, type);
+            il.Emit(OpCodes.Stobj, type);
+            il.Emit(OpCodes.Ldc_I4_1);
+            il.Emit(OpCodes.Ret);
+            il.MarkLabel(no);
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Initobj, type);
+            il.Emit(OpCodes.Ldc_I4_0);
+            il.Emit(OpCodes.Ret);
+        }
 
         var made = assembly.Load();
         return (assembly.Publish(made), made);

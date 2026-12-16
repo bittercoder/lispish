@@ -59,7 +59,10 @@ public sealed partial class Evaluator
             throw new EvalException("defunion: union types over .NET types need .NET 11 or later", form.Position);
 
         var cases = new System.Collections.Generic.List<Type>();
-        foreach (var written in form.Rest.Rest)
+        var items = form.Rest.Rest;
+        var isStruct = items is { IsEmpty: false, First: KeywordValue { Name: "struct" } };
+        if (isStruct) items = items.Rest;
+        foreach (var written in items)
         {
             if (written is not Symbol { Package: null } caseName)
                 throw new EvalException($"defunion: expected the name of a type, got {written.ToSyntax()}", written.Position);
@@ -71,7 +74,7 @@ public sealed partial class Evaluator
 
         Define(form, "defunion", () =>
         {
-            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases);
+            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases, isStruct);
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
             env.DefineAlias(name.Name, key);
         });
