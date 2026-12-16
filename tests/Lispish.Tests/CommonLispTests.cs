@@ -328,6 +328,30 @@ public class CommonLispTests
 
     private const string MethodNames = ClassNames + " defmethod describe defvar";
 
+    [Fact]
+    public void ADefmethodOnACoreGenericAddsToIt() =>
+        Assert.Equal("(true true false)", Cl("(defmethod number? ((x keyword)) true) (list (number? :a) (number? 1) (number? \"s\"))", "defmethod"));
+
+    [Fact]
+    public void ADefmethodOnACoreGenericCanSpecialiseOnARecordAndCommonLispTypeNames() =>
+        Assert.Equal("(true false true false)", Cl("(defrecord box (n)) (defmethod empty? ((b box)) (= (box-n b) 0)) " +
+            "(defmethod number? ((x character)) true) " +
+            "(list (empty? (box 0)) (empty? (box 1)) (number? #\\a) (number? \"s\"))", "defmethod"));
+
+    [Fact]
+    public void ACoreGenericKeepsItsOwnMethodsWhenTheModuleAddsOne() =>
+        Assert.Equal("(true true false true)", Cl("(defmethod empty? ((x keyword)) true) (list (empty? (list)) (empty? []) (empty? [1]) (empty? :a))", "defmethod"));
+
+    [Fact]
+    public void ANameThatIsNotACoreGenericGetsTheModulesOwnGeneric() =>
+        Assert.Equal("(\"int\" \"any\" true)", Cl("(defmethod kind ((x integer)) \"int\") (defmethod kind (x) \"any\") (defmethod number? ((x keyword)) true) " +
+            "(list (kind 1) (kind \"s\") (number? :k))", "defmethod"));
+
+    [Fact]
+    public void ADefmethodOnACoreGenericWithAClassOfTheModuleIsRejected() =>
+        Assert.Contains("number?", Assert.Throws<EvalException>(() =>
+            Cl("(defclass shape () nil) (defmethod number? ((x shape)) true)", "defmethod defclass")).Message);
+
     private const string Shapes =
         "(defclass shape () ((name :accessor shape-name :initarg :name :initform \"shape\"))) " +
         "(defclass square (shape) ((side :accessor side :initarg :side))) " +
