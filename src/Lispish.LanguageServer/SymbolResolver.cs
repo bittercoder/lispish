@@ -280,8 +280,14 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     foreach (var item in items.Skip(2))
-                        if (item is List { IsEmpty: false } union)
+                    {
+                        // (:members ...) is written as a class's members are, and :struct is no case.
+                        if (item is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
+                            Members(members.Skip(1), scope);
+                        else if (item is List { IsEmpty: false } union)
                             DeclareGlobal(union.First, declaration: top);
+                    }
+
                     return true;
                 case "match" when count >= 2:
                     // Each clause's pattern names a case, and binds the names of its fields for the result.

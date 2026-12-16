@@ -197,13 +197,85 @@ var name = pet switch
 };
 ```
 
-`defunion` makes a few things differently from C#'s `union Name(...)`:
+`defunion` makes a class unless it is asked for a struct, as C#'s `union` always makes one:
 
-- It makes a class, where C# makes a struct, so a union that was never made is a `null` reference rather than a default
-  value. `nil` matches that, and a union made with `null` in it, alike.
-- A value type is boxed, as it is in C#.
-- It has no members of its own. A union with a body, or one that gives the non-boxing `HasValue` and `TryGetValue` members, has
-  to be written in C#, and `match` can use it all the same.
+- A class's default is a `null` reference, which `nil` matches, as it does a union made with `null` in it.
+- Write `:struct` to make a struct, which holds nothing until it is given a case, and whose default is that.
+
+## Structs, and reading a case without boxing
+
+```lisp
+(defunion Amount :struct long double)
+
+(.IsValueType (typeof Amount))
+;=> true
+```
+
+A case that is a value type is kept as itself, in a field of its own, rather than boxed into one `object`. C# 15 has members
+for reading a union that way, which a union can give and `defunion` always does: `HasValue` is whether it holds anything, and
+`TryGetValue(out T)`, for each case type, says whether it holds that case and gives it. C# code can use them in place of
+`Value`, which has to box:
+
+```csharp
+if (amount.TryGetValue(out long whole)) { /* no allocation */ }
+```
+
+`Value` and `match` still work, and give the case boxed as `object`, as for any other union. Both a struct and a class union
+have all of this.
+
+## A union's body
+
+A union can have methods, properties and statics, as the body of C# 15's union does. Write them as `(:members ...)`, with
+the forms that `defclass` takes. A method's `this` is the union itself, so it can be matched:
+
+```lisp
+(defunion Amount :struct long double
+  (:members
+    (method Describe (this) string
+      (match this
+        (long n) (str n " whole")
+        (double d) (str d " fractional")))
+    (property Kind string (get (this) (if (instance? (typeof long) (union-value this)) "whole" "fractional")))
+    (static Of ((n long)) Amount (new Amount n))))
+
+(.Describe (new Amount 3))
+;=> "3 whole"
+(.Kind (new Amount 1.5))
+;=> "fractional"
+(.Describe (Amount:Of 4))
+;=> "4 whole"
+```
+
+As in C#, a union has no fields and no constructors of its own, so a property needs a body, and the cases are its
+constructors. A `(:implements Interface ...)` clause is allowed. A union of records has no body, as each case is a record,
+which can be given what a record can.
+
+## Closed hierarchies
+
+C# 15's `closed class` is an abstract class that only the assembly that has it can extend, so a `switch` on it can know every
+case. Lispish has it as a clause of `defclass`:
+
+```lisp
+(defclass Vehicle (:closed))
+(defclass Car (:extends Vehicle))
+(defclass Bike (:extends Vehicle))
+
+(define (wheels v)
+  (match v
+    (Car c) 4
+    (Bike b) 2))
+
+(wheels (new Bike))
+;=> 2
+```
+
+A closed class is abstract and carries C#'s `IsClosedTypeAttribute`, so C# 15 treats it as closed. Only the module that defines it
+can extend it, as only its assembly can in C#, and where a case is closed itself, `match` is satisfied by its own cases. As
+for a union, `match` checks the cases when it runs: leaving out `Bike` above is an error that says "missing Bike", and `:else`
+or a pattern for `Vehicle` itself covers the rest. A closed class that C# made works the same way, matching on the
+subclasses of its assembly, but Lispish cannot extend it, as it is not in that assembly.
+
+C# 15 has no closed enums, which the compiler rejects, so there is nothing for Lispish to make.
 
 ## What to know
 
@@ -214,6 +286,7 @@ var name = pet switch
   never checked.
 - `typeof`, `union-value`, `union-missing` and `instance?` are what a `match` of types is made of. `(instance? (typeof long) 5)`
   is `true`, and unlike `as`, `(instance? (typeof double) 5)` is `false`: a type is tested, and nothing is converted.
+- A closed class needs .NET 11, as a union of types does.
 - `typeof` and `defunion-types` are special forms, so they can no longer be used as names.
 - On .NET 10, where `-p:LispishFramework=net10.0` builds it, a union of records works and a union of types is an error that
   says so. The pages in this site that use them are not run there.

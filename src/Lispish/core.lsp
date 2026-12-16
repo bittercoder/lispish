@@ -905,7 +905,7 @@
       (union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
           (do (union-forget name)
-              `(defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members))
+            `(defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members))
           (or struct? (not (empty? members)))
           (union-fail "defunion" "only a union of .NET types takes :struct or :members")
           (some symbol? cases)

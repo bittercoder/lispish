@@ -19,6 +19,7 @@
 
     (defclass Name
       (:attributes ...)
+      (:closed)                                  ; abstract, extended only in its module (.NET 11)
       (:extends Base member...)                  ; at most one
       (:implements Interface member...)          ; one clause per interface
       (property Name Type [(:attributes ...)] [accessor...])

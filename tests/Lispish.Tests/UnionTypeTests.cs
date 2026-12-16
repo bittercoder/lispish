@@ -86,7 +86,7 @@ public class UnionExampleTests
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(folder.FullName, "Lispish.slnx"))) folder = folder.Parent!;
         var source = File.ReadAllText(Path.Combine(folder.FullName, "examples", "unions", "unions.lsp"));
-        Assert.Equal("(12 12 \"age 42\" \"x is not a number\" 5 3 \"a whole number\" \"nothing\" \"something else\")",
+        Assert.Equal("(12 12 \"age 42\" \"x is not a number\" 5 3 \"a whole number\" \"nothing\" \"something else\" \"3 whole\" \"1.5 fractional\" 4 2)",
             Eval(source));
     }
 }

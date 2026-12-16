@@ -43,9 +43,9 @@ public sealed class DocumentationTests : IDisposable
     private static readonly bool RuntimeHasUnionTypes =
         typeof(object).Assembly.GetType("System.Runtime.CompilerServices.UnionAttribute") is not null;
 
-    // A defunion of types, such as (defunion Name long string), which has no case written as a list.
+    // A defunion of types, such as (defunion Name long string), which has no case written as a list, or a closed class.
     private static bool NeedsUnionTypes(string source) =>
-        System.Text.RegularExpressions.Regex.IsMatch(source, @"\(defunion\s+\S+\s+[^\s(]");
+        System.Text.RegularExpressions.Regex.IsMatch(source, @"\(defunion\s+\S+\s+[^\s(]|\(:closed\)");
 
     private static string FindPages()
     {

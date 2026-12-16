@@ -42,6 +42,24 @@
     nil "nothing"
     :else "something else"))
 
+; A union can be a struct, as C#'s is, and have members of its own. It keeps a whole number as one, without boxing it.
+(defunion Amount :struct long double
+  (:members
+   (method Describe (this) string
+     (match this
+       (long n) (str n " whole")
+       (double d) (str d " fractional")))))
+
+; A closed class has the subclasses that are defined with it, and match checks them as it does the cases of a union.
+(defclass Vehicle (:closed))
+(defclass Car (:extends Vehicle))
+(defclass Bike (:extends Vehicle))
+
+(define (wheels v)
+  (match v
+    (Car c) 4
+    (Bike b) 2))
+
 (list (area (circle 2))
       (area (rect 3 4))
       (describe (parse-age "42"))
@@ -50,4 +68,8 @@
       (size (new IntOrText "abc"))
       (kind 7)
       (kind nil)
-      (kind 1.5))
+      (kind 1.5)
+      (.Describe (new Amount 3))
+      (.Describe (new Amount 1.5))
+      (wheels (new Car))
+      (wheels (new Bike)))

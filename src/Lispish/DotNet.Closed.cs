@@ -16,7 +16,7 @@ internal static partial class DotNet
     /// <summary>Whether the runtime has closed classes, which it has from .NET 11.</summary>
     public static bool HasClosedTypes => ClosedAttributeType is not null;
 
-    public static bool IsClosed(Type type) => ClosedAttributeType is not null && type.IsDefined(ClosedAttributeType, inherit: false);
+    public static bool IsClosed(Type type) => ClosedAttributeType is not null && !ContainsBuilder(type) && type.IsDefined(ClosedAttributeType, inherit: false);
 
     /// <summary>The classes that extend a closed class directly: those of its assembly, or those that Lispish has made.</summary>
     public static IReadOnlyList<Type> ClosedCases(Type type)

@@ -13,11 +13,18 @@ public class UnionShapeTests
     private const string Struct = "(defunion Num :struct System.Int64 System.String) ";
     private const string Class = "(defunion Num System.Int64 System.String) ";
 
-    private static Type Made(string source)
+    // The type that the source made, as the program sees it, as tests run side by side and make types of the same name.
+    internal static Type TypeOfNum(string source)
     {
         var evaluator = new Evaluator();
-        foreach (var form in Parser.ParseAll(source)) evaluator.Eval(form);
-        return Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes()).Last(t => t.Name.StartsWith("Num"));
+        object? last = null;
+        foreach (var form in Parser.ParseAll(source + " (typeof Num)")) last = evaluator.Eval(form);
+        return (Type)((DotNetObject)last!).Value!;
+    }
+
+    private static Type Made(string source)
+    {
+        return TypeOfNum(source);
     }
 
     [Theory]
@@ -129,9 +136,7 @@ public class UnionBodyTests
     [Fact]
     public void CSharpCanCallTheMembers()
     {
-        var evaluator = new Evaluator();
-        foreach (var form in Parser.ParseAll(Num(":struct"))) evaluator.Eval(form);
-        var type = Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes()).Last(t => t.Name.StartsWith("Num"));
+        var type = UnionShapeTests.TypeOfNum(Num(":struct"));
         var union = Activator.CreateInstance(type, 5L)!;
         Assert.Equal("n5", type.GetMethod("Describe")!.Invoke(union, null));
         Assert.Equal("<n5>", type.GetProperty("Label")!.GetValue(union));
