@@ -4,7 +4,7 @@ A survey of the 140 top-level forms in [Learn X in Y minutes: Common Lisp](https
 each fed verbatim to the Lispish REPL (comments stripped), in order, with each form run after the earlier ones that
 succeeded. "Works" means it evaluated without error, not that it printed what Common Lisp prints.
 
-**Result: 37 of 140 evaluate** (before the work below; 128 now, see the end). Most failures are one of a small number of causes, listed below by how much each one
+**Result: 37 of 140 evaluate** (before the work below; 140 of 140 now with the module, see the end). Most failures are one of a small number of causes, listed below by how much each one
 would unlock. Lispish is Clojure-flavoured, so some of these are deliberate differences and are marked as such: the
 question for those is whether to add a Common Lisp spelling, not whether Lispish is wrong.
 
@@ -70,9 +70,9 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
   returns `(false nil)` from `.TryGetValue`. *Proposal:* represent `values` as a lightweight tuple that
   destructures in `multiple-value-bind` and behaves as its first element elsewhere; `gethash` then returns
   `(values v found)`.
-* **Dotted pairs.** `(cons 'a 'b)` is a type error because `cons` requires a list as its second argument. There is a
-  separate `pair` type. *Proposal:* leave `cons` alone (it is deliberate) and offer the pair under `cons` in the
-  `common-lisp` module only.
+* **Dotted pairs (done, in the module).** `(cons 'a 'b)` is a type error in the language because `cons` requires a list
+  as its second argument. The `common-lisp` module exports `cons`, `car` and `cdr` over the `pair` type, and `require
+  :refer` may now replace a core-defined name with the module's. Without the module nothing changes.
 * **`&optional` and `&key` (done).** `define` and `lambda` take `&optional name`, `&optional (name default)`,
   `&key name` and `&key (name default)`; defaults are evaluated at the call and see earlier parameters, keywords bind
   from `:keyword value` pairs, and an unknown keyword, odd pair list or unknown `&` marker is an error. `&key` cannot be
@@ -103,8 +103,9 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
 macros, as it does `let` and `cond`, with no other change to the core. A class is a real .NET class named in PascalCase
 with `object` properties, kept in a table in the module; the generic functions made by `defmethod` are the module's own
 (a table of methods chosen by class precedence, with `:before` and `:after`), not the core's `GenericFunction`, which
-dispatches on built-in and record types only. `typep` reads `satisfies` when the type is written out. `slot-value` (and its `setf`) is done. Done: `:default-initargs`, `:around`, `call-next-method`, `next-method-p`. Not done: `change-class`,
-slot `:allocation`, `defgeneric` with options, and `print-object`.
+dispatches on built-in and record types only. `typep` is a macro and reads `satisfies` only when the type is written out
+in the call. Done: `slot-value` (and its `setf`), `:default-initargs`, `:around`, `call-next-method`, `next-method-p`.
+Not done: `change-class`, slot `:allocation`, `defgeneric` with options, and `print-object`.
 
 ### 6. Macros (section 8)
 
@@ -129,7 +130,7 @@ aliased to it, and the lesson of the section (`gensym`, `,` and `,@`) already wo
 3. (Done: `site/common-lisp.md`; gaps listed there) A `common-lisp` module of aliases (`defun`, `t`, `mapcar`, `funcall`, `#'`, `equal`, `1+`, `butlast`, set
    operations, `concatenate`), plus the nested `let` and `cond` forms. This alone moves roughly 50 forms to passing.
 4. (Done, in the module) `values`/`multiple-value-bind`, `gethash`/`make-hash-table`/`setf gethash`, `typecase`, `typep`, `type-of`, `intern`.
-5. (Done, in the module) `loop` and `return`, `dolist`, `defstruct`, and `format` with a destination of `nil` or `t`. `dolist`, `dotimes` and `loop` catch `(return)`. The module exports its own `dotimes` (core's is untouched), and `dolist`/`dotimes` use the `cl-block` macro (a `try`, not a function), so `await` still works in their bodies.
+5. (Done, in the module) `loop` and `return`, `dolist`, `defstruct`, and `format` with a destination of `nil` or `t`. `dolist`, `dotimes` and `loop` catch `(return)`. The module exports its own `dotimes` (core's is untouched), and `dolist`/`dotimes` use the `cl-block` macro (a `try`, not a function), so `await` still works in their bodies (but not in `loop`); `do` does not catch `return`.
 6. (Done) Number reader syntax (`#b`, `#o`, `d0`, `#\uXXXX`), then complex numbers.
 7. (Done) Vectors (immutable, `#(..)`) and `make-array`, `aref`, `elt`; the rest of the immutable collections is still to do.
 8. (Done, in the module) `defclass`, `make-instance`, `defmethod` and `describe`.
@@ -153,4 +154,4 @@ with `defclass`, `make-instance`, `defmethod`, `initialize-instance :after` and 
 
 ## defmethod and core generics
 
-The module's `defmethod` extends a name that is already a core generic function (such as `empty?` or `number?`) with a core method instead of replacing it, so core's own methods keep working. Any other name gets the module's own generic. For a core generic the specialisers are core types (`integer`, `character` and `null` map to `int`, `char` and `nil`; record types work), and `&rest`, `:before`/`:after` and `defclass` classes are rejected with an error.
+The module's `defmethod` extends a name that is already a core generic function (such as `empty?` or `number?`) with a core method instead of replacing it, so core's own methods keep working. Any other name gets the module's own generic. For a core generic the specialisers are core types (`integer`, `character` and `null` map to `int`, `char` and `nil`; record types work), and `&rest`, qualifiers (`:before`, `:after`, `:around`) and `defclass` classes are rejected with an error.
