@@ -19,8 +19,8 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 | `textDocument/completion`, `completionItem/resolve` | Built-in names, .NET types and members, and the document's own definitions; the detail and documentation of an item are filled in when resolved |
 | `textDocument/signatureHelp` | The parameters of the function being called, with the one under the cursor active; triggered by a space or `(` |
 | `textDocument/inlayHint` | The parameter name before each argument of a call to a known function (defined in the document, imported, an inner `define`, or a built-in written with its parameters); none where the argument is a symbol of the same name, for `& rest` parameters, or in the clauses of `cond`, `case` and `->` |
-| `textDocument/codeLens`, `codeLens/resolve` | A lens on each top-level definition, counted when the client resolves it: "N references" across the workspace (uses only, not the definition, export list or `require`); clicking runs `lispish.showReferences`, which the VS Code extension maps to the peek view |
-| `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | For functions defined with `define` in the workspace: who mentions it (grouped by the top-level definition they are in) and which workspace functions it mentions |
+| `textDocument/codeLens`, `codeLens/resolve` | A lens on each top-level definition (not on methods; the `defmethod` name is not counted as a use of its generic function), counted when the client resolves it: "N references" across the workspace (uses only, not the definition, export list or `require`); clicking runs `lispish.showReferences`, which the VS Code extension maps to the peek view |
+| `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls` | For functions, macros and record constructors defined in the workspace, and the methods of generic functions (a method is a caller of what its body mentions, and each definition of a redefined name has its own calls): who mentions it (grouped by the top-level definition they are in) and which workspace functions it mentions |
 | `textDocument/foldingRange` | Multi-line lists, strings and block comments, and runs of `;` comment lines |
 | `textDocument/selectionRange` | Grows from the atom or string through each enclosing list and its contents |
 | `textDocument/rangeFormatting` | Formats the complete top-level forms the range touches, returning one minimal edit |
@@ -58,10 +58,27 @@ and so on), `case`, string interpolation, or a macro that is user-defined or not
 from a record or class name (`make-point`, `point-x`) count as defined. If a `require` cannot be found, or the document
 uses `import` or `load`, undefined names are not reported at all.
 
-Arity is checked for calls to a function defined once with `define` (in the document, imported, or an inner `define`)
-and written with its parameters. `& rest` makes the count open-ended. Calls with `,@` arguments, and lists that are
-clauses of `cond`, `case`, `->` and similar, are skipped. Unused locals exclude parameters; unused private definitions
-are only reported in a module with an export list, for names it does not export. A name beginning with `_` is exempt.
+Arity is checked, and inlay hints name parameters, for calls to a name that is written out with its parameters (in the
+document, imported, or an inner `define`):
+
+- a function made with `define`; a function defined more than once (the evaluator keeps the last, and a call may run
+  before or after each) is accepted if any definition takes that many arguments, and hinted from the one that does
+- a generic function (`defgeneric` fixes the count, and every `defmethod` repeats it)
+- a `defmacro` macro, whose call is matched against the macro's top-level parameters (a nested pattern counts as one
+  argument and is not looked into); what is inside the call is still not checked
+- a record: the constructor takes each field, and the predicate and accessors one argument (no hints for those)
+- `(new Class argument...)` and `(Class:Member argument...)` for a `defclass` of the workspace: the written
+  constructors, or with none the empty call and one that gives each stored property in turn; and the `static` members
+  of that name. A class with `:extends` and no constructor of its own is not checked, nor is a static call on one, as
+  the base class may add more. Instance members are not checked: the class of the object is not known from the text.
+
+`& rest` makes the count open-ended. Calls with `,@` arguments, quoted lists, and lists that are clauses of `cond`,
+`case`, `->` and similar, are skipped. Unused locals exclude parameters. Unused private definitions are reported for
+`define`, `defmacro` and `defrecord` names in a module that does not export them. A module with no export list (or an
+empty one) exports nothing, as the evaluator links only the names the list gives, so all of its definitions are private;
+a file that is not a module has all of its definitions global and none is reported. Classes, interfaces and exceptions
+(reachable from .NET code) and generic functions (called through their methods) are not reported, and a record counts as
+used through its predicate and accessors. A name beginning with `_` is exempt.
 When a file changes, the diagnostics of the open files that import it are published again.
 
 ## Workspace and modules
