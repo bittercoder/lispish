@@ -41,7 +41,14 @@ internal sealed class SymbolResolver
 
     private readonly record struct Written(TextRange Range, string Name, Binding? Binding, bool IsDeclaration, UseKind Kind = UseKind.Code);
 
+    /// <summary>A written <c>Type:Member</c>, which is not a binding: where it is, and the two parts of it.</summary>
+    internal readonly record struct Qualified(TextRange Range, string Type, string Member);
+
     private readonly List<Written> _written = [];
+    private readonly List<Qualified> _qualified = [];
+
+    /// <summary>Every <c>Type:Member</c> written as code, in the order written.</summary>
+    public IReadOnlyList<Qualified> QualifiedNames => _qualified;
 
     private SymbolResolver()
     {
@@ -61,7 +68,8 @@ internal sealed class SymbolResolver
         }
 
         var resolver = new SymbolResolver();
-        new Walker(text, new TextIndex(text), resolver._written).WalkTopLevel(forms);
+        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified).WalkTopLevel(forms);
+        resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
     }
@@ -102,7 +110,7 @@ internal sealed class SymbolResolver
         public Binding? Find(string name) => _names.TryGetValue(name, out var found) ? found : parent?.Find(name);
     }
 
-    private sealed class Walker(string text, TextIndex index, List<Written> written)
+    private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -129,6 +137,15 @@ internal sealed class SymbolResolver
 
         private void Reference(SExprBase node, Scope scope, UseKind kind = UseKind.Code)
         {
+            if (node is Symbol { Package: not null } member && member.Position.IsKnown)
+            {
+                var start = index.Offset(member.Position);
+                var length = member.Package!.Length + 1 + member.Name.Length;
+                if (start + length <= text.Length && string.CompareOrdinal(text, start, member.Package + ":" + member.Name, 0, length) == 0)
+                    qualified.Add(new Qualified(new TextRange(start, start + length), member.Package, member.Name));
+                return;
+            }
+
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
             written.Add(new Written(range, symbol.Name, scope.Find(symbol.Name), false, kind));
         }

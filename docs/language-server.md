@@ -7,7 +7,7 @@ Lispish. It talks over standard input and output, so any editor or coding agent 
 
 | Request | Behaviour |
 | --- | --- |
-| diagnostics | Parse errors, with the parser's hint, as the document changes. When the text parses, also warnings for undefined names (`undefined-symbol`) and calls with the wrong number of arguments (`wrong-arity`), and hints tagged Unnecessary for unused locals and unused private definitions (`unused`) |
+| diagnostics | Parse errors, with the parser's hint, as the document changes. When the text parses, also warnings for undefined names (`undefined-symbol`), calls with the wrong number of arguments (`wrong-arity`), and .NET types or static members that do not exist (`unknown-type`, `unknown-member`), and hints tagged Unnecessary for unused locals and unused private definitions (`unused`) |
 | `textDocument/formatting` | The same layout as `lispish fmt` |
 | `textDocument/documentSymbol` | Top-level `define`, `defmacro`, `defrecord`, `defclass`, `definterface`, `defgeneric`, `defmethod`, `defprotocol` and `defexception` |
 | `textDocument/definition` | From a name to its binding (a parameter, `let`, `catch`, `using`, loop or inner `define` name) or its top-level definition in the same document |
@@ -52,7 +52,7 @@ document introduces is a global, found wherever it is written outside the scope 
 
 These are conservative, so a quiet document is not proof that every name is defined. A name is reported only if it is not
 a local, not defined in the document, not brought in by `require`, and not known to the language (built-ins, special
-forms, core macros). Never reported: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types),
+forms, core macros). Never reported as undefined: `Type:Member`, `alias/name`, dotted and capitalised names (taken to be .NET types; see below),
 names inside quoted data, the names of members and types written in `defclass`, `definterface` and `reify` (a member's
 name, its kind such as `method`, its types, the event of `raise-event`), string interpolation, or a macro that is user-defined or not understood by the resolver. Names made
 from a record or class name (`make-point`, `point-x`) count as defined. `import` is understood: `(import Type :as name)` and `(import (Namespace Type...))` make those names known wherever they are
@@ -60,6 +60,15 @@ written, and `(import Namespace)` brings in no name. A `require` that cannot be 
 `alias/` names be known; only a plain `(require name)` of a missing file, or a `load` that is not followed, brings in names
 that cannot be known, and then undefined names are not reported. The names that the lispish-web host adds (`defendpoints`,
 `service`, `serve`, `ok` and the others of `web.lsp`) are always known, and the web macros are not looked into.
+
+.NET names are judged only where that takes no code of the user's. A written type of the `System` namespaces
+(`System.Math:Abs`, `(new System.Text.StringBuilder)`, `(cast System.Int32 x)`, a `catch` type) is looked up in the runtime the
+server runs on: one that does not exist is `unknown-type`, and a `Type:Member` whose type has no public static member of that
+name is `unknown-member` (a trailing `Attribute` may be left off, and `Member<T>` is looked up as `Member`). `Type:Member` on a
+`defclass` of the workspace with no `:extends` is `unknown-member` unless it is one of the `static` members or a static member of
+`object`. Everything else is left alone: a short name such as `Math` (an alias that a host may define, as lispish-web does for
+`Results`), a type of any other namespace (the host may load its assembly), a generic type, and members of those. A server on a
+newer runtime than the program's may know types that the program does not, and the reverse.
 
 Arity is checked, and inlay hints name parameters, for calls to a name that is written out with its parameters (in the
 document, imported, or an inner `define`):

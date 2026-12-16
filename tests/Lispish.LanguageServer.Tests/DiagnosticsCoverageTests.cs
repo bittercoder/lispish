@@ -215,4 +215,51 @@ public class DiagnosticsCoverageTests
         var text = "(define (get a b c) a)\n(define (method a) a)\n(defclass A (property P int (get (this) 1)) (method M (this) void 1) (static S () int 1))";
         Assert.Empty(Of(text, "wrong-arity"));
     }
+
+    // ---- .NET names
+
+    [Theory]
+    [InlineData("(System.Mathh:Abs -1)", "unknown-type", "System.Mathh")]
+    [InlineData("(define x System.Mathh:PI)", "unknown-type", "System.Mathh")]
+    [InlineData("(new System.Text.StringBuilderr)", "unknown-type", "System.Text.StringBuilderr")]
+    [InlineData("(cast System.Int33 1)", "unknown-type", "System.Int33")]
+    [InlineData("(try (f) (catch System.Exceptionn e e))", "unknown-type", "System.Exceptionn")]
+    [InlineData("(System.Math:Abss -1)", "unknown-member", "Abss")]
+    [InlineData("(define x System.Math:PIE)", "unknown-member", "PIE")]
+    [InlineData("(System.Console:WriteLin \"x\")", "unknown-member", "WriteLin")]
+    [InlineData("(defclass C (static S () int 1))\n(C:Nope)", "unknown-member", "Nope")]
+    [InlineData("(defclass C (property P int) (method M (this) void 1))\n(C:M)", "unknown-member", "M")]
+    public void ADotNetNameThatCannotResolveIsAWarning(string text, string code, string mentioned)
+    {
+        var found = Assert.Single(Of(text, code));
+        Assert.Equal(2, (int?)found["severity"]);
+        Assert.Contains(mentioned, (string?)found["message"]);
+    }
+
+    [Theory]
+    [InlineData("(System.Math:Abs -1)")]
+    [InlineData("(define x System.Math:PI)")]
+    [InlineData("(System.Console:WriteLine \"x\")")]
+    [InlineData("(System.Enum:TryParse<System.DayOfWeek> \"Monday\")")]
+    [InlineData("(define d System.DayOfWeek:Monday)")]
+    [InlineData("(System.Linq.Enumerable:Count (list 1 2))")]
+    [InlineData("(System.Environment:GetEnvironmentVariable \"A\")")]
+    [InlineData("(System.Threading.Tasks.Task:Delay 1)")]
+    [InlineData("(define f System.Environment.SpecialFolder:Desktop)")]
+    [InlineData("(new System.Collections.Generic.List<int>)")]
+    [InlineData("(new System.Text.StringBuilder)")]
+    [InlineData("(defclass A (static Run ((x int)) int (:attributes (System.ComponentModel.Description \"m\")) x))")] // Attribute may be left off
+    [InlineData("(Math:Abs -1)")] // a short name might be an alias that a host defines
+    [InlineData("(Foo.Bar:Baz)")]
+    [InlineData("(Microsoft.AspNetCore.Http.Results:Ok)")]
+    [InlineData("'(System.Mathh:Abs 1)")]
+    [InlineData("(import System.Text)\n(.ToList (list 1))")]
+    [InlineData("(defclass System.Widgets.Thing (static S () int 1))\n(System.Widgets.Thing:S)")]
+    [InlineData("(defclass C (static S () int 1))\n(C:S)\n(C:Equals 1 2)\n(C:ReferenceEquals 1 2)")]
+    [InlineData("(defclass C (:extends System.Exception (static S () int 1)))\n(C:Anything)")]
+    public void ADotNetNameThatResolvesOrCannotBeJudgedIsNotFlagged(string text)
+    {
+        Assert.Empty(Of(text, "unknown-type"));
+        Assert.Empty(Of(text, "unknown-member"));
+    }
 }

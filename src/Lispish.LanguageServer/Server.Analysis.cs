@@ -67,6 +67,7 @@ internal sealed partial class Server
         }
 
         UndefinedNames(file, text, syntax, uses, opaque, Add);
+        DotNetNames(file, uses, resolver, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
