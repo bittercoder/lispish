@@ -850,8 +850,7 @@
 ; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
 (define (union-forget name)
   (doseq (c (get union-cases (str name)))
-    (.Remove case-unions (first c))
-    (forget-record (first c)))
+    (.Remove case-unions (first c)))
   (.Remove union-cases (str name)))
 
 (define (union-fail who message) (raise-error (str who ": " message)))
@@ -907,8 +906,11 @@
     (when (> (count members) 1)
       (union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
-          (do (union-forget name)
-            `(defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members))
+          ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
+          (let (old (map first (get union-cases (str name))))
+            (union-forget name)
+            `(do ,@(map (lambda (c) `(forget-record ,c)) old)
+               (defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members)))
           (or struct? (not (empty? members)))
           (union-fail "defunion" "only a union of .NET types takes :struct or :members")
           (some symbol? cases)

@@ -307,7 +307,8 @@ C# 15 has no closed enums, which the compiler rejects, so there is nothing for L
 ## Names
 
 A case is known by its name alone, so two unions cannot share one, even in different modules. Defining a union again
-replaces its cases.
+replaces its cases. A case that was left out is still a record, so `match` can still take it apart, unless the new union
+is of types.
 
 ```lisp
 (defunion shape (circle radius))

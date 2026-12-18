@@ -49,8 +49,8 @@ public sealed partial class Evaluator
         _ => throw new EvalException("record-fields expects (record-fields \"name\")", default)
     });
 
-    // (forget-record "name") stops record-fields from answering for the name, as when a union that had the record as a case
-    // is defined again without it.
+    // (forget-record "name") stops record-fields from answering for the name, as when a union of records is defined
+    // again as a union of types, and a case's name is to be read as a type.
     private void DefineForgetRecord() => DefineBuiltin("forget-record", args => args switch
     {
         [StringValue name] => Boolean(_recordTypes.TryRemove(name.Value, out _)),
