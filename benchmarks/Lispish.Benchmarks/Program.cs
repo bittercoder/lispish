@@ -2,6 +2,14 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
 using Lispish;
 
+// --process-cost [count]: the heap that each suspended process keeps, which is exact, unlike a time.
+if (args is ["--process-cost", ..])
+{
+    var count = args.Length > 1 ? int.Parse(args[1]) : 100_000;
+    Console.WriteLine($"{Processes.RetainedBytes(count):F0} bytes per suspended process ({count:N0} processes)");
+    return;
+}
+
 BenchmarkSwitcher.FromAssembly(typeof(EvaluatorBenchmarks).Assembly).Run(args);
 
 /// <summary>
