@@ -59,6 +59,7 @@ loading.md
 common-lisp.md
 async.md
 async-dotnet.md
+processes.md
 [In the browser]
 browser.md
 repl.md
