@@ -622,6 +622,44 @@ public class ProcessTests : IDisposable
         Assert.Equal(31, Volatile.Read(ref _ticks)); // once for each message, and not again for those before it
     }
 
+    // ---- processes take turns
+
+    [Fact]
+    public async Task AProcessThatLoopsWithoutWaitingLetsAnotherRun()
+    {
+        await Run("""
+            (define-async (spin n) (if (> n 0) (await (spin (- n 1))) (log "spun")))
+            (define a (spawn spin 200000))
+            (define b (spawn (async-lambda () (log "quick"))))
+            (await (wait-exit a))
+            (await (wait-exit b))
+            """);
+        Assert.Equal(["quick", "spun"], Log);
+    }
+
+    [Fact]
+    public async Task TwoProcessesThatLoopWithoutWaitingProgressTogether()
+    {
+        await Run("""
+            (define-async (spin name n) (if (> n 0) (await (spin name (- n 1))) (log "done" name)))
+            (define a (spawn spin "a" 100000))
+            (define b (spawn spin "b" 100))
+            (await (wait-exit a))
+            """);
+        Assert.Equal(["done b", "done a"], Log);
+    }
+
+    [Fact]
+    public async Task APreemptedProcessKeepsItsOwnProcess()
+    {
+        await Run("""
+            (define-async (spin n) (if (> n 0) (await (spin (- n 1))) (self)))
+            (define p (spawn (async-lambda () (log (equals (await (spin 50000)) (self))))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["true"], Log);
+    }
+
     // ---- what is sent is copied, if it can be changed
 
     [Fact]
