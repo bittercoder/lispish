@@ -100,7 +100,7 @@ internal static class Definitions
         "define" => form.ElementAt(1) is List || form.Count > 2 && form.ElementAt(2) is List { First: Symbol { Name: "lambda" } }
             ? Function
             : Variable,
-        "defmacro" or "defgeneric" => Function,
+        "defmacro" or "defpattern" or "defgeneric" => Function,
         "defmethod" => Method,
         "defrecord" => Struct,
         "defclass" or "defexception" => Class,

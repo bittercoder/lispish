@@ -151,12 +151,34 @@ internal sealed class SymbolResolver
         }
 
         // A match pattern: a name binds, (or pattern...) tries each, (case pattern...) or (Type pattern) names a case or a
-        // type, and anything else, such as a number or :else, is a value.
+        // type, and anything else, such as a number or :else, is a value. (? test pattern...), (app function pattern),
+        // (== value) and (dict key pattern...) hold expressions that are evaluated where the match is, not patterns.
         private void Pattern(SExprBase node, Scope scope, Scope clause)
         {
             switch (node)
             {
+                case Symbol { Name: "&" }: break;
                 case Symbol: Declare(node, clause); break;
+                case List { IsEmpty: false, First: Symbol { Name: "quote" } }: break;
+                case List { IsEmpty: false, First: Symbol { Name: "?" or "==" } } list:
+                    // The first item is evaluated, and only the rest are patterns.
+                    if (list.Rest.Any()) Walk(list.Rest.First(), scope, top: false);
+                    foreach (var part in list.Rest.Skip(1)) Pattern(part, scope, clause);
+                    break;
+                case List { IsEmpty: false, First: Symbol { Name: "app" } } list:
+                    if (list.Rest.Any()) Walk(list.Rest.First(), scope, top: false);
+                    foreach (var part in list.Rest.Skip(1)) Pattern(part, scope, clause);
+                    break;
+                case List { IsEmpty: false, First: Symbol { Name: "dict" } } list:
+                    // Keys are values, and each is followed by its pattern.
+                    var position = 0;
+                    foreach (var part in list.Rest)
+                    {
+                        if (position++ % 2 == 0) Walk(part, scope, top: false);
+                        else Pattern(part, scope, clause);
+                    }
+
+                    break;
                 case List { IsEmpty: false } list:
                     Reference(list.First, scope);
                     foreach (var part in list.Rest) Pattern(part, scope, clause);
@@ -269,7 +291,7 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     Define(items, scope, top);
                     return true;
-                case "defmacro" when count >= 3:
+                case "defmacro" or "defpattern" when count >= 3:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     Function(items[2], items, 3, scope);
