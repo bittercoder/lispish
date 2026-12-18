@@ -16,6 +16,8 @@ public class ProcessTests : IDisposable
     private readonly Evaluator _evaluator = new();
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<Exception> _crashes = new();
+    private readonly List<WeakReference> _weak = [];
+    private int _ticks;
     private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ProcessTests()
@@ -37,6 +39,18 @@ public class ProcessTests : IDisposable
         {
             _gate.SetResult();
             return NilValue.Instance;
+        });
+        // An object that a test can find out is still held, and a count of how often a guard ran.
+        _evaluator.Define("make-weak", _ =>
+        {
+            var thing = new object();
+            lock (_weak) _weak.Add(new WeakReference(thing));
+            return Evaluator.FromDotNet(thing);
+        });
+        _evaluator.Define("tick", _ =>
+        {
+            Interlocked.Increment(ref _ticks);
+            return BooleanValue.True;
         });
         _evaluator.Define("same?", args => args[0] == args[1] ? BooleanValue.True : BooleanValue.False);
         _evaluator.Define("thread-id", _ => new IntValue(System.Environment.CurrentManagedThreadId));
@@ -506,6 +520,105 @@ public class ProcessTests : IDisposable
             (await (wait-exit p))
             """);
         Assert.Contains("too long", Assert.Single(Log));
+    }
+
+    // ---- what a process holds, and what a guard sees
+
+    private int AliveWeak()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        lock (_weak) return _weak.Count(w => w.IsAlive);
+    }
+
+    [Fact]
+    public async Task AMessageSentToAProcessThatHasEndedIsNotKept()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () nil)))
+            (await (wait-exit p))
+            (send p (make-weak))
+            (send p (list 1 (make-weak)))
+            """);
+        Assert.Equal(0, AliveWeak());
+    }
+
+    [Fact]
+    public async Task MessagesLeftInTheMailboxWhenAProcessEndsAreNotKept()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :go nil))))
+            (send p (make-weak))
+            (send p :go)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(0, AliveWeak());
+    }
+
+    [Fact]
+    public async Task ProcessesCanBeStartedAgainAfterStopProcesses()
+    {
+        await Run("(define first (spawn (async-lambda () (receive :never nil))))");
+        _evaluator.StopProcesses();
+        await Run("""
+            (define second (spawn (async-lambda () (log "second ran"))))
+            (await (wait-exit second))
+            """);
+        Assert.Equal(["second ran"], Log);
+    }
+
+    [Fact]
+    public async Task AGuardRunsOnceForTheMessageThatIsTaken()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive (long n) :when (tick) (log "got" n)))))
+            (send p 7)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["got 7"], Log);
+        Assert.Equal(1, Volatile.Read(ref _ticks));
+    }
+
+    [Fact]
+    public async Task AGuardSeesTheProcessThatReceivesWhateverSentTheMessage()
+    {
+        await Run("""
+            (define me nil)
+            (define p (spawn (async-lambda ()
+                               (log "ready")
+                               (receive (long n) :when (equals (self) me) (log "mine" n)))))
+            (set! me p)
+            (await (logged "ready"))
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (send p 5)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["ready", "mine 5"], Log);
+        Assert.Empty(_crashes);
+    }
+
+    [Fact]
+    public async Task MessagesThatWereRefusedAreNotTestedAgainByEachNewOne()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive (long n) :when (and (tick) (= n -1)) (log "found")))))
+            """);
+        for (var i = 0; i < 30; i++)
+        {
+            await _evaluator.EvalAllAsync($"(send p {i})").WaitAsync(TimeSpan.FromSeconds(10));
+            var until = DateTime.UtcNow.AddSeconds(10);
+            while (Volatile.Read(ref _ticks) < i + 1 && DateTime.UtcNow < until) await Task.Delay(2);
+        }
+
+        await _evaluator.EvalAllAsync("(send p -1)").WaitAsync(TimeSpan.FromSeconds(10));
+        await _evaluator.EvalAllAsync("(await (wait-exit p))").WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(["found"], Log);
+        Assert.Equal(31, Volatile.Read(ref _ticks)); // once for each message, and not again for those before it
     }
 
     // ---- what is sent is copied, if it can be changed
