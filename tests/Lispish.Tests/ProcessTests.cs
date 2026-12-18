@@ -16,6 +16,7 @@ public class ProcessTests : IDisposable
     private readonly Evaluator _evaluator = new();
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<Exception> _crashes = new();
+    private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ProcessTests()
     {
@@ -30,6 +31,13 @@ public class ProcessTests : IDisposable
             var line = ((StringValue)args[0]).Value;
             while (!_log.Contains(line)) await Task.Delay(2);
         })));
+        // A process that waits at the gate starts on what has been sent to it only when the test opens it.
+        _evaluator.Define("gate", _ => Evaluator.FromDotNet(_gate.Task));
+        _evaluator.Define("open-gate", _ =>
+        {
+            _gate.SetResult();
+            return NilValue.Instance;
+        });
         _evaluator.Define("same?", args => args[0] == args[1] ? BooleanValue.True : BooleanValue.False);
         _evaluator.Define("thread-id", _ => new IntValue(System.Environment.CurrentManagedThreadId));
         _evaluator.ProcessCrashed = (_, error) => _crashes.Enqueue(error);
@@ -468,6 +476,36 @@ public class ProcessTests : IDisposable
             (await (wait-exit p))
             """);
         Assert.Contains("await can only be used", Assert.Single(Log));
+    }
+
+    [Fact]
+    public async Task AGuardThatThrowsLosesNoMessage()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (await (gate))
+                               (try (receive (long n) :when (throw (new System.InvalidOperationException "guard")) :x)
+                                    (catch System.InvalidOperationException e (log "caught")))
+                               (receive :a (log "a") :b (log "b")))))
+            (send p 1)
+            (send p :a)
+            (send p :b)
+            (open-gate)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["caught", "a"], Log);
+    }
+
+    [Fact]
+    public async Task AWaitTooLongToCountIsAnError()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (try (receive (after 99999999999 nil))
+                                    (catch System.Exception e (log (.Message e)))))))
+            (await (wait-exit p))
+            """);
+        Assert.Contains("too long", Assert.Single(Log));
     }
 
     // ---- what is sent is copied, if it can be changed
