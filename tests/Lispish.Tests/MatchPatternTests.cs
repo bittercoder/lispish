@@ -103,4 +103,35 @@ public class MatchPatternTests
     [Fact]
     public void GuardsAreNotRunWhenThePatternFails() =>
         Assert.Equal("0", Eval("(define hits 0) (match (dot) (circle r) :when (do (define hits 1) true) 1 :else 2) hits"));
+
+    [Theory]
+    [InlineData("(match \"abc\" (string _ :Length 3) :three :else :other)", ":three")]
+    [InlineData("(match \"abcd\" (string _ :Length 3) :three :else :other)", ":other")]
+    [InlineData("(match \"abc\" (string s :Length n) (list s n) :else :other)", "(\"abc\" 3)")]
+    [InlineData("(match (new System.Text.StringBuilder \"Tom\") (System.Text.StringBuilder _ :Length 3) :three :else :other)", ":three")]
+    [InlineData("(match (new System.Text.StringBuilder \"Kit\") (System.Text.StringBuilder _ :Length 9) :nine (System.Text.StringBuilder b :Length n) n)", "3")]
+    [InlineData("(match (boxed \"hello\") (boxed (string _ :Length 5)) :five :else :other)", ":five")]
+    public void PropertyPatternsLookAtMembers(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void PropertyPatternsNeedAPatternForEachProperty() =>
+        Fails("match: a type pattern is (Type name), got (string s :Length)", "(match \"a\" (string s :Length) 1 :else 0)");
+
+    [Theory]
+    [InlineData("(match (boxed (circle 1)) (boxed (circle _)) 1 (boxed (rect _ _)) 2 (boxed (dot)) 3 (nothing) 4)", "1")]
+    [InlineData("(match (boxed (dot)) (boxed (circle _)) 1 (boxed (rect _ _)) 2 (boxed (dot)) 3 (nothing) 4)", "3")]
+    [InlineData("(match (nothing) (boxed (circle _)) 1 (boxed (rect _ _)) 2 (boxed (dot)) 3 (nothing) 4)", "4")]
+    [InlineData("(match (boxed (rect 0 2)) (boxed (rect 0 h)) h (boxed (rect w _)) w (boxed (circle _)) 0 (boxed (dot)) 0 (nothing) 0)", "2")]
+    [InlineData("(match (boxed (circle 1)) (boxed (or (circle _) (rect _ _))) 1 (boxed (dot)) 2 (nothing) 3)", "1")]
+    public void NestedClausesTogetherCoverACase(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void NestedCasesLeftOutAreStillAnError() =>
+        Fails("match: not exhaustive, missing boxed",
+            "(match (nothing) (boxed (circle _)) 1 (boxed (rect _ _)) 2 (nothing) 4)");
+
+    [Fact]
+    public void ConstantsNeverCoverACase() =>
+        Fails("match: not exhaustive, missing rect",
+            "(match (dot) (rect 0 _) 1 (circle _) 2 (dot) 3)");
 }

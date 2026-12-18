@@ -155,9 +155,18 @@ A field of a case, or the name of a type, can be a pattern itself, and a number,
 ;=> 4
 ```
 
-A bare name matches anything and binds it. A clause with a `:when`, or one that looks inside a case, does not count towards
-every case being there, as in C#: `(match (nothing) (boxed (circle r)) r (nothing) 0)` is an error that says `boxed` is
-missing, until a `(boxed _)` follows.
+A type pattern can look at properties too, as `(Type name :Property pattern...)`, with `_` where the value needs no name:
+
+```lisp
+(match "abc"
+  (string _ :Length 3) :three
+  :else :other)
+;=> :three
+```
+
+A bare name matches anything and binds it. A clause with a `:when`, or a constant, a type or a property inside it, does not count towards every case being there, as in C#.
+Clauses that look inside a case do count together: `(boxed (circle _))`, `(boxed (rect _ _))` and `(boxed (dot))` cover `boxed`,
+as `(boxed _)` would, and leaving one out is an error that says `boxed` is missing.
 
 ## Unions of .NET types
 

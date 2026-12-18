@@ -999,9 +999,24 @@
         (match-record? pattern)
         (do (match-case pattern)
           (match-distinct (apply concat (map match-names (rest pattern)))))
-        (and (match-type? pattern) (= (count pattern) 2) (symbol? (first pattern)))
-        (match-names (second pattern))
+        (and (match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
+             (every? keyword? (match-property-names pattern)))
+        (match-distinct (apply concat (map match-names (match-type-parts pattern))))
         :else (union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
+
+;  (Type pattern :Property pattern...): the patterns of what the type holds, then of each property.
+(define (match-type-parts pattern)
+  (cons (second pattern) (match-property-patterns pattern)))
+
+(define (match-property-names pattern)
+  (map first (match-property-pairs pattern)))
+
+(define (match-property-patterns pattern)
+  (map second (match-property-pairs pattern)))
+
+(define (match-property-pairs pattern)
+  (let (pairs (lambda (items) (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items)))))))
+    (pairs (rest (rest pattern)))))
 
 (define (match-distinct names)
   (when-let (twice (union-first-duplicate names))
@@ -1011,7 +1026,7 @@
 ; Whether a pattern says nothing of what it fits beyond its top level: a case or a type with only names inside.
 (define (match-shallow? pattern)
   (cond (match-record? pattern) (every? symbol? (rest pattern))
-        (match-type? pattern) (symbol? (second pattern))
+        (match-type? pattern) (and (= (count pattern) 2) (symbol? (second pattern)))
         :else true))
 
 ; The patterns of a clause that fit every value of the case or type that they name, which are the ones that count towards
@@ -1026,8 +1041,40 @@
   (or (match-else? clause)
       (and (not (match-guarded? clause)) (some symbol? (match-alternatives (first clause))))))
 
+;  Whether rows of patterns (each a list of n) cover every value: a name takes any, a case takes only itself, and the
+; fields of a case are looked at as further columns. Types and constants cannot be counted, so only a name covers them.
+(define (match-rows rows)
+  (apply concat
+         (map (lambda (row)
+                (if (and (not (empty? row)) (match-or? (first row)))
+                    (match-rows (map (lambda (alt) (cons alt (rest row))) (rest (first row))))
+                    (list row)))
+              rows)))
+
+(define (match-exhaustive? rows n)
+  (if (= n 0)
+      (not (empty? rows))
+      (let (rows (match-rows rows)
+            records (filter match-record? (map first rows)))
+        (if (empty? records)
+            (match-exhaustive? (map rest (filter (lambda (r) (symbol? (first r))) rows)) (- n 1))
+            (every? (lambda (c) (match-case-exhaustive? c rows n))
+                    (get union-cases (first (get case-unions (str (first (first records)))))))))))
+
+; Whether the rows cover the case c, a list of its name and fields, in their first column.
+(define (match-case-exhaustive? c rows n)
+  (match-exhaustive?
+   (apply concat
+          (map (lambda (r)
+                 (cond (symbol? (first r)) (list (append (map (lambda (_) '_) (rest c)) (rest r)))
+                       (and (match-record? (first r)) (equals (str (first (first r))) (first c)))
+                       (list (append (rest (first r)) (rest r)))
+                       :else '()))
+               (match-rows rows)))
+   (+ (count (rest c)) (- n 1))))
+
 ; The cases of a union that is made of records, checked against what defunion recorded.
-(define (match-check-records records covering catch-all?)
+(define (match-check-records records covering rows catch-all?)
   (let (infos (map match-case records)
         union (first (first infos)))
     (doseq (pair (map list records infos))
@@ -1036,8 +1083,7 @@
                                  (first (first pair)) " is a case of " (first (second pair))))))
     (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) covering)))
       (union-fail "match" (str twice " is matched twice")))
-    (let (missing (filter (lambda (name) (not (some (lambda (p) (equals (str (first p)) name)) covering)))
-                          (map first (get union-cases union))))
+    (let (missing (map first (filter (lambda (c) (not (match-case-exhaustive? c rows 1))) (get union-cases union))))
       (when (and (not catch-all?) (not (empty? missing)))
         (union-fail "match" (str "not exhaustive, missing " (union-names missing)))))))
 
@@ -1058,7 +1104,9 @@
         (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) (filter match-type? covering))))
           (union-fail "match" (str twice " is matched twice")))
         (unless (empty? records)
-          (match-check-records records (filter match-record? covering) catch-all?))))))
+          (match-check-records records (filter match-record? covering)
+                               (map (lambda (c) (list (first c))) (filter (lambda (c) (not (or (match-else? c) (match-guarded? c)))) clauses))
+                               catch-all?))))))
 
 ; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
 ; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
@@ -1079,8 +1127,17 @@
         :else (let (held (gensym "held"))
                 `(if (instance? (typeof ,(first pattern)) (union-value ,v))
                      (let (,held (as ,(first pattern) (union-value ,v)))
-                       ,(match-test (second pattern) held bound k fail))
+                       ,(match-test-properties pattern held bound k fail))
                      ,fail))))
+
+;  The type's own pattern is tested on what the value is as that type, then each property's on what it reads.
+(define (match-test-properties pattern held bound k fail)
+  (let (props (match-property-pairs pattern)
+        parts (map (lambda (_) (gensym "prop")) props))
+    `(let (,@(apply concat (map (lambda (part prop)
+                                  (list part `(,(symbol (str "." (.Substring (str (first prop)) 1))) ,held)))
+                                parts props)))
+       ,(match-test-all (cons (second pattern) (map second props)) (cons held parts) bound k fail))))
 
 (define (match-test-all patterns vs bound k fail)
   (if (empty? patterns)
