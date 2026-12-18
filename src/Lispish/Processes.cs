@@ -120,6 +120,10 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     private Queue<SExprBase>? _arrived; // under the lock
     private bool _waiting, _wakeQueued; // under the lock
     private int _waits; // which wait a timeout is for; under the lock
+    private bool _closed; // under the lock
+
+    /// <summary>The process that this is the mailbox of, which what looks at its messages is run as.</summary>
+    public LispishProcess? Owner { get; set; }
 
     // Only on the scheduler's thread.
     private List<SExprBase>? _held;
@@ -133,6 +137,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
         bool wake;
         lock (_gate)
         {
+            if (_closed) return;
             (_arrived ??= new()).Enqueue(message);
             wake = _waiting && !_wakeQueued;
             _wakeQueued |= wake;
@@ -177,11 +182,12 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
 
     private void WakeUp()
     {
+        ProcessSystem.RunAs(Owner);
         lock (_gate) _wakeQueued = false;
         if (_pending is not { } pending) return;
         try
         {
-            if (Take(_wanted!) is { } message) Finish(pending, message);
+            if (Take(_wanted!, heldTested: true) is { } message) Finish(pending, message);
         }
         catch (Exception error)
         {
@@ -192,6 +198,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
 
     private void TimedOut(int wait)
     {
+        ProcessSystem.RunAs(Owner);
         lock (_gate)
         {
             if (wait != _waits || !_waiting) return;
@@ -222,10 +229,13 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     {
         lock (_gate)
         {
+            _closed = true;
             _waiting = false;
             _waits++;
+            _arrived = null;
         }
 
+        _held = null;
         _timer?.Dispose();
         _timer = null;
         _pending?.TrySetCanceled();
@@ -233,15 +243,16 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     }
 
     // The first held or arrived message that is wanted, taken out. A message that is looked at and is not wanted is held.
-    private SExprBase? Take(SExprBase wanted)
+    // What is given is what the function wanted gave for it, which is run once for each message that is looked at. The
+    // held messages were looked at by the wait that is going on, so when it is woken they are not looked at again.
+    private SExprBase? Take(SExprBase wanted, bool heldTested = false)
     {
         var held = _held ??= [];
-        for (var i = 0; i < held.Count; i++)
+        for (var i = 0; i < held.Count && !heldTested; i++)
         {
-            if (!Accepts(wanted, held[i])) continue;
-            var message = held[i];
+            if (Accepts(wanted, held[i]) is not { } taken) continue;
             held.RemoveAt(i);
-            return message;
+            return taken;
         }
 
         while (true)
@@ -259,15 +270,15 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
             held.AddRange(arrived);
             for (var i = first; i < held.Count; i++)
             {
-                if (!Accepts(wanted, held[i])) continue;
-                var message = held[i];
+                if (Accepts(wanted, held[i]) is not { } taken) continue;
                 held.RemoveAt(i);
-                return message;
+                return taken;
             }
         }
     }
 
-    private bool Accepts(SExprBase wanted, SExprBase message) => Evaluator.IsTruthy(evaluator.Call(wanted, message));
+    private SExprBase? Accepts(SExprBase wanted, SExprBase message) =>
+        evaluator.Call(wanted, message) is var taken && Evaluator.IsTruthy(taken) ? taken : null;
 }
 
 /// <summary>A process: a function running on the scheduler, with a mailbox of its own.</summary>
@@ -316,7 +327,7 @@ internal sealed class ProcessSystem
     private static readonly AsyncLocal<LispishProcess?> Running = new();
 
     private readonly Evaluator _evaluator;
-    private readonly ProcessScheduler _scheduler;
+    private ProcessScheduler _scheduler;
     private readonly ConcurrentDictionary<long, LispishProcess> _processes = new();
     private long _lastId;
 
@@ -329,12 +340,16 @@ internal sealed class ProcessSystem
     /// <summary>The process that the code running is part of, or null if it is not part of one.</summary>
     public static LispishProcess? Current => Running.Value;
 
+    /// <summary>Makes the code that runs next, on this thread, part of the process.</summary>
+    public static void RunAs(LispishProcess? process) => Running.Value = process;
+
     /// <summary>Starts a process that calls the function. It does not run before this returns.</summary>
     public PidValue Spawn(SExprBase function, SExprBase[] arguments)
     {
         var pid = new PidValue(Interlocked.Increment(ref _lastId));
         var process = new LispishProcess(pid, new Mailbox(_evaluator, _scheduler));
         pid.Target = process;
+        process.Mailbox.Owner = process;
         _processes[pid.Id] = process;
         Task.Factory.StartNew(() => Run(process, function, arguments), CancellationToken.None,
             TaskCreationOptions.DenyChildAttach, _scheduler);
@@ -369,6 +384,7 @@ internal sealed class ProcessSystem
         foreach (var process in _processes.Values.ToArray()) process.End(new KeywordValue("killed"));
         _processes.Clear();
         _scheduler.Stop();
+        _scheduler = new ProcessScheduler(() => !_processes.IsEmpty);
     }
 }
 

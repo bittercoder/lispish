@@ -1411,7 +1411,7 @@
   (concat (apply concat (map (lambda (clause)
                                (concat (list (first clause))
                                        (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
-                                       (list true)))
+                                       (list `(async-lambda () ,(second clause)))))
                              parsed))
           (if (some match-else? parsed) '() (list :else false))))
 
@@ -1422,7 +1422,8 @@
 ; takes a message if one is there, and does not wait if none is. It can be used where await can.
 (defmacro receive (& clauses)
   (let (final (if (empty? clauses) nil (last clauses))
-        timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after"))
+        timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
+                    (odd? (count clauses)))
         arms (if timed? (take (- (count clauses) 1) clauses) clauses)
         milliseconds (if timed? (second final) nil)
         after-body (if timed? (rest (rest final)) '())
@@ -1434,8 +1435,9 @@
         `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
         (let (parsed (match-clauses arms)
               accept `(lambda (,each) (match ,each ,@(receive-accepting parsed)))
-              ; A message that is taken fits a clause, so what is not covered is not an error of the receive.
-              chosen `(match ,message ,@arms ,@(if (some match-else? parsed) '() '(:else (union-fail "receive" "no clause fits")))))
+              ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
+              ; once, for the message, and what is left is to run it.
+              chosen `(await (,message)))
           `(let (,message (await (receive-message ,accept ,milliseconds)))
              ,(if timed?
                   `(if (receive-timeout? ,message) (do ,@after-body) ,chosen)

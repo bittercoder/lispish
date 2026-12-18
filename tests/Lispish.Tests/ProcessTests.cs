@@ -543,6 +543,7 @@ public class ProcessTests : IDisposable
             (await (wait-exit p))
             (send p (make-weak))
             (send p (list 1 (make-weak)))
+            nil
             """);
         Assert.Equal(0, AliveWeak());
     }
@@ -562,7 +563,7 @@ public class ProcessTests : IDisposable
     [Fact]
     public async Task ProcessesCanBeStartedAgainAfterStopProcesses()
     {
-        await Run("(define first (spawn (async-lambda () (receive :never nil))))");
+        await Run("(define one (spawn (async-lambda () (receive :never nil))))");
         _evaluator.StopProcesses();
         await Run("""
             (define second (spawn (async-lambda () (log "second ran"))))
