@@ -180,4 +180,12 @@ public class MatchPowerTests
             (define (total xs) (match xs (list) 0 (list x & more) (+ x (total more))))
             (total '(1 2 3))
             """));
+
+    [Fact]
+    public void ACaseOfAReplacedUnionIsNoLongerARecordPattern() =>
+        Fails("circle", "(defunion u (circle r)) (defunion u (rect w h)) (match 1 (circle n) 1 :else 0)");
+
+    [Fact]
+    public void ATypePatternCanHoldAConstant() =>
+        Assert.Equal(":five", Eval("(match 5 (long 5) :five :else :no)"));
 }

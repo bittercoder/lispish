@@ -850,7 +850,8 @@
 ; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
 (define (union-forget name)
   (doseq (c (get union-cases (str name)))
-    (.Remove case-unions (first c)))
+    (.Remove case-unions (first c))
+    (forget-record (first c)))
   (.Remove union-cases (str name)))
 
 (define (union-fail who message) (raise-error (str who ": " message)))

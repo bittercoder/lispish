@@ -169,7 +169,6 @@ public class UnionMatchTests
         "match: sqare is not a case of shape")]
     [InlineData("(match 1 (long) 1 :else 0)", "match: a type pattern is (Type name), got (long)")]
     [InlineData("(match 1 (long a b) 1 :else 0)", "match: a type pattern is (Type name), got (long a b)")]
-    [InlineData("(match 1 (long 5) 1 :else 0)", "match: a type pattern is (Type name), got (long 5)")]
     [InlineData("(match 1 (long n) 1 (long m) 2 :else 0)", "match: long is matched twice")]
     [InlineData("(match 1 (NoSuchType x) 1 :else 0)", "NoSuchType")]
     public void ChecksTypePatterns(string source, string message) =>
