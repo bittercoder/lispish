@@ -88,9 +88,8 @@ public class UnionTests
         Assert.Equal("1", Eval("(match (circle 1) (circle r) 1 :else 2)"));
 
     [Fact]
-    public void ACaseThatIsNotInAUnionIsAnError() =>
-        Fails("match: a type pattern is (Type name), got (point x y)",
-            "(defrecord point (x y)) (match (point 1 2) (point x y) x :else 0)");
+    public void ARecordThatIsNotInAUnionIsMatchedByItsFields() =>
+        Assert.Equal("1", Eval("(defrecord point (x y)) (match (point 1 2) (point x y) x :else 0)"));
 
     [Fact]
     public void CasesOfTwoUnionsCannotBeMixed() =>

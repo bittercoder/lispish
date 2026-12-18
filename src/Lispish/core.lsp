@@ -940,6 +940,65 @@
 ;
 ; _ binds nothing. A value that fits no clause throws NoMatchingClause.
 
+;  Patterns that are written as another pattern. (defpattern name (parameter...) body...) says how a pattern that starts with name
+; is rewritten: the body is evaluated with the parts of the pattern, and gives the pattern it stands for, which can use other
+; patterns written this way. The patterns that it ends up as are the ones that the compiler knows, which are or, and, not,
+; ? (a test of the value), app (a pattern of what a function gives), == (equal to a value), dict and the records and types.
+(define pattern-expanders (dict))
+
+(define (pattern-check-name name)
+  (when (some (lambda (h) (equals h name)) (append match-core-heads (list "list" "quote")))
+    (union-fail "defpattern" (str name " is a pattern that match has"))))
+
+(defmacro defpattern (name params & body)
+  `(do (pattern-check-name ,(str name))
+     (put! pattern-expanders ,(str name) (lambda ,params ,@body))
+     ',name))
+
+; A list pattern (a b & rest) as the constructors that it is made of, a head and a tail, or the empty list.
+(define (match-list-pattern items)
+  (cond (empty? items) '(%empty)
+        (and (symbol? (first items)) (equals (str (first items)) "&"))
+        (if (= (count items) 2)
+            (match-expand (second items))
+            (union-fail "match" "& takes the one pattern that follows it"))
+        :else (list '%cons (match-expand (first items)) (match-list-pattern (rest items)))))
+
+; Each second item of the pairs that follow a pattern's head, as a pattern.
+(define (match-expand-pairs items)
+  (cond (empty? items) '()
+        (empty? (rest items)) items
+        :else (cons (first items) (cons (match-expand (second items)) (match-expand-pairs (rest (rest items)))))))
+
+; The pattern as the ones that the compiler knows.
+(define (match-expand pattern)
+  (let (head (match-head pattern))
+    (cond (not head) pattern
+          (get pattern-expanders head)
+          (match-expand (apply (get pattern-expanders head) (rest pattern)))
+          (equals head "list") (match-list-pattern (rest pattern))
+          (equals head "quote") (list '== pattern)
+          (equals head "?")
+          (cond (< (count pattern) 2) (union-fail "match" "? takes a test")
+                (= (count pattern) 2) pattern
+                :else (cons 'and (cons (list '? (second pattern)) (apply list (map match-expand (drop 2 pattern))))))
+          (equals head "==") (if (= (count pattern) 2) pattern (union-fail "match" "== takes one value"))
+          (equals head "app")
+          (if (= (count pattern) 3)
+              (list (first pattern) (second pattern) (match-expand (nth 2 pattern)))
+              (union-fail "match" "app takes a function and a pattern"))
+          (equals head "dict")
+          (if (even? (count (rest pattern)))
+              (cons (first pattern) (match-expand-pairs-of-dict (rest pattern)))
+              (union-fail "match" "dict takes a pattern for each key"))
+          (match-core? pattern) (cons (first pattern) (apply list (map match-expand (rest pattern))))
+          (match-record? pattern) (cons (first pattern) (apply list (map match-expand (rest pattern))))
+          (> (count pattern) 1) (cons (first pattern) (cons (match-expand (second pattern)) (match-expand-pairs (apply list (drop 2 pattern)))))
+          :else pattern)))
+
+(define (match-expand-pairs-of-dict items)
+  (if (empty? items) '() (cons (first items) (cons (match-expand (second items)) (match-expand-pairs-of-dict (rest (rest items)))))))
+
 ; The clauses as (pattern result guards) lists, where guards is empty or holds the one expression that follows :when.
 (define (match-clauses clauses)
   (cond (empty? clauses) '()
@@ -957,21 +1016,39 @@
 
 (define (match-guarded? clause) (not (empty? (nth 2 clause))))
 
+;  The name of the head of a pattern that is a list, as a string, or nil.
+(define (match-head pattern)
+  (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)) (str (first pattern))))
+
+; The patterns that the compiler knows, which every other pattern is rewritten to. A name cannot be given to a pattern
+; of another kind, and defpattern cannot redefine them.
+(define match-core-heads (list "or" "and" "not" "?" "app" "==" "dict" "%cons" "%empty"))
+
+(define (match-core? pattern) (and (match-head pattern) (some (lambda (h) (equals h (match-head pattern))) match-core-heads) true))
+
 ; Whether a pattern is a case that defunion recorded, which a type is not.
-(define (match-record? pattern)
-  (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern))
-       (get case-unions (str (first pattern))) true))
+(define (match-union-case? pattern)
+  (and (match-head pattern) (not (match-core? pattern)) (get case-unions (match-head pattern)) true))
+
+; Whether a pattern names a record that defrecord made, other than as a case of a union.
+(define (match-plain-record? pattern)
+  (and (match-head pattern) (not (match-core? pattern)) (not (match-union-case? pattern))
+       (record-fields (match-head pattern)) true))
+
+(define (match-record? pattern) (or (match-union-case? pattern) (match-plain-record? pattern)))
+
+; What is known of a record pattern: the name of its union, or nil, then its fields.
+(define (match-info pattern)
+  (or (get case-unions (match-head pattern)) (cons nil (record-fields (match-head pattern)))))
 
 ; (or pattern...) fits what any of the patterns does.
-(define (match-or? pattern)
-  (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)) (equals (str (first pattern)) "or")
-       (not (match-record? pattern))))
+(define (match-or? pattern) (equals (match-head pattern) "or"))
 
 ; A pattern that is not a name, a case, an or or a type is a constant, which fits what equals it.
 (define (match-constant? pattern) (not (or (symbol? pattern) (list? pattern))))
 
 (define (match-type? pattern)
-  (and (list? pattern) (not (empty? pattern)) (not (match-record? pattern)) (not (match-or? pattern))))
+  (and (list? pattern) (not (empty? pattern)) (not (match-record? pattern)) (not (match-core? pattern))))
 
 ; The patterns that an or stands for, or the one pattern if it is not an or.
 (define (match-alternatives pattern)
@@ -979,7 +1056,7 @@
 
 ; What defunion recorded of the case a pattern names: the name of its union, then its fields.
 (define (match-case pattern)
-  (let (info (get case-unions (str (first pattern))))
+  (let (info (match-info pattern))
     (unless (= (count (rest info)) (count (rest pattern)))
       (union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
                                (count (rest pattern)))))
@@ -996,6 +1073,7 @@
             (unless (equals (sort names) (sort (first alternatives)))
               (union-fail "match" (str "the alternatives of " (pr-str pattern) " have to bind the same names"))))
           (first alternatives))
+        (match-core? pattern) (match-core-names pattern)
         (match-record? pattern)
         (do (match-case pattern)
           (match-distinct (apply concat (map match-names (rest pattern)))))
@@ -1003,6 +1081,28 @@
              (every? keyword? (match-property-names pattern)))
         (match-distinct (apply concat (map match-names (match-type-parts pattern))))
         :else (union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
+
+;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
+(define (match-core-names pattern)
+  (let (head (match-head pattern))
+    (cond (equals head "and") (match-distinct (apply concat (map match-names (rest pattern))))
+          (equals head "not")
+          (do (unless (empty? (match-names (second pattern))) (union-fail "match" "not cannot bind names"))
+            '())
+          (equals head "?") '()
+          (equals head "==") '()
+          (equals head "app") (match-names (nth 2 pattern))
+          (equals head "dict") (match-distinct (apply concat (map match-names (match-dict-patterns pattern))))
+          (equals head "%cons") (match-distinct (apply concat (map match-names (rest pattern))))
+          (equals head "%empty") '()
+          :else (union-fail "match" (str "not a pattern: " (pr-str pattern))))))
+
+;  (dict key pattern...): the key and pattern of each pair.
+(define (match-dict-pairs pattern)
+  (let (pairs (lambda (items) (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items)))))))
+    (pairs (rest pattern))))
+
+(define (match-dict-patterns pattern) (map second (match-dict-pairs pattern)))
 
 ;  (Type pattern :Property pattern...): the patterns of what the type holds, then of each property.
 (define (match-type-parts pattern)
@@ -1025,9 +1125,10 @@
 
 ; Whether a pattern says nothing of what it fits beyond its top level: a case or a type with only names inside.
 (define (match-shallow? pattern)
-  (cond (match-record? pattern) (every? symbol? (rest pattern))
+  (cond (not (list? pattern)) true
+        (match-record? pattern) (every? symbol? (rest pattern))
         (match-type? pattern) (and (= (count pattern) 2) (symbol? (second pattern)))
-        :else true))
+        :else false))
 
 ; The patterns of a clause that fit every value of the case or type that they name, which are the ones that count towards
 ; a match being exhaustive. A guarded clause does not, as in C#, and nor does one that looks inside a case.
@@ -1051,27 +1152,64 @@
                     (list row)))
               rows)))
 
+; The constructor that a pattern stands for, as a list of its family, its name and its arguments, or nil if it is not one.
+; The families that can be told to be covered are a union's cases, true and false, an empty or a non-empty sequence, and the
+; one case that a record is.
+(define (match-ctor pattern)
+  (cond (equals pattern true) (list "bool" "true" '())
+        (equals pattern false) (list "bool" "false" '())
+        (equals (match-head pattern) "%empty") (list "list" "empty" '())
+        (equals (match-head pattern) "%cons") (list "list" "cons" (rest pattern))
+        (match-union-case? pattern) (list (first (match-info pattern)) (match-head pattern) (rest pattern))
+        (match-plain-record? pattern) (list (str "record " (match-head pattern)) (match-head pattern) (rest pattern))
+        :else nil))
+
+; The constructors of a family, each a list of its name and what it holds.
+(define (match-family family)
+  (cond (equals family "bool") (list (list "true") (list "false"))
+        (equals family "list") (list (list "empty") (list "cons" 'head 'tail))
+        (.StartsWith family "record ")
+        (list (cons (.Substring family 7) (record-fields (.Substring family 7))))
+        :else (get union-cases family)))
+
 (define (match-exhaustive? rows n)
   (if (= n 0)
       (not (empty? rows))
       (let (rows (match-rows rows)
-            records (filter match-record? (map first rows)))
-        (if (empty? records)
+            ctors (filter (lambda (c) c) (map (lambda (r) (match-ctor (first r))) rows)))
+        (if (empty? ctors)
             (match-exhaustive? (map rest (filter (lambda (r) (symbol? (first r))) rows)) (- n 1))
-            (every? (lambda (c) (match-case-exhaustive? c rows n))
-                    (get union-cases (first (get case-unions (str (first (first records)))))))))))
+            (every? (lambda (c) (match-case-exhaustive? c rows n)) (match-family (first (first ctors))))))))
 
 ; Whether the rows cover the case c, a list of its name and fields, in their first column.
 (define (match-case-exhaustive? c rows n)
   (match-exhaustive?
    (apply concat
           (map (lambda (r)
-                 (cond (symbol? (first r)) (list (append (map (lambda (_) '_) (rest c)) (rest r)))
-                       (and (match-record? (first r)) (equals (str (first (first r))) (first c)))
-                       (list (append (rest (first r)) (rest r)))
-                       :else '()))
+                 (let (ctor (match-ctor (first r)))
+                   (cond (symbol? (first r)) (list (append (map (lambda (_) '_) (rest c)) (rest r)))
+                         (and ctor (equals (second ctor) (first c))) (list (append (nth 2 ctor) (rest r)))
+                         :else '())))
                (match-rows rows)))
    (+ (count (rest c)) (- n 1))))
+
+; How a missing constructor is written.
+(define (match-ctor-name family c)
+  (cond (not (equals family "list")) (first c)
+        (equals (first c) "empty") "(list)"
+        :else "(list _ & _)"))
+
+; The families that are not a union's, which only a match that tells the cases apart has to cover: true and false, and
+; an empty and a non-empty sequence. One clause of them is only taking a value apart, and throws if it does not fit.
+(define (match-check-families alternatives rows catch-all?)
+  (let (ctors (filter (lambda (c) c) (map match-ctor alternatives)))
+    (doseq (family (list "bool" "list"))
+      (when (and (not catch-all?)
+                 (>= (count (filter (lambda (c) (equals (first c) family)) ctors)) 2))
+        (let (missing (map (lambda (c) (match-ctor-name family c))
+                           (filter (lambda (c) (not (match-case-exhaustive? c rows 1))) (match-family family))))
+          (unless (empty? missing)
+            (union-fail "match" (str "not exhaustive, missing " (union-names missing)))))))))
 
 ; The cases of a union that is made of records, checked against what defunion recorded.
 (define (match-check-records records covering rows catch-all?)
@@ -1096,17 +1234,20 @@
     (let (alternatives (apply concat (map match-alternatives patterns))
           covering (apply concat (map match-covering clauses))
           catch-all? (some match-catch-all? clauses))
-      (let (records (filter match-record? alternatives)
+      (let (records (filter match-union-case? alternatives)
             types (filter match-type? alternatives))
         (when (and (not (empty? records)) (or (not (empty? types)) (some (lambda (p) (equals p nil)) alternatives)))
           (union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
-                                   (first (get case-unions (str (first (first records))))))))
+                                   (first (match-info (first records))))))
         (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) (filter match-type? covering))))
           (union-fail "match" (str twice " is matched twice")))
         (unless (empty? records)
-          (match-check-records records (filter match-record? covering)
-                               (map (lambda (c) (list (first c))) (filter (lambda (c) (not (or (match-else? c) (match-guarded? c)))) clauses))
-                               catch-all?))))))
+          (match-check-records records (filter match-union-case? covering) (match-unguarded-rows clauses) catch-all?))
+        (match-check-families alternatives (match-unguarded-rows clauses) catch-all?)))))
+
+; The patterns of the clauses that fit by their pattern alone, as rows of one.
+(define (match-unguarded-rows clauses)
+  (map (lambda (c) (list (first c))) (filter (lambda (c) (not (or (match-else? c) (match-guarded? c)))) clauses)))
 
 ; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
 ; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
@@ -1115,9 +1256,9 @@
   (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) bound)))
         (equals pattern nil) `(if (nil? (union-value ,v)) ,(k bound) ,fail)
         (match-constant? pattern) `(if (equals ,v ,pattern) ,(k bound) ,fail)
-        (match-or? pattern) (match-test-or pattern v bound k fail)
+        (match-core? pattern) (match-test-core pattern v bound k fail)
         (match-record? pattern)
-        (let (info (get case-unions (str (first pattern)))
+        (let (info (match-info pattern)
               parts (map (lambda (_) (gensym "part")) (rest pattern)))
           `(if (,(symbol (str (first pattern) "?")) ,v)
                (let (,@(apply concat (map (lambda (part field) (list part `(,(symbol (str (first pattern) "-" field)) ,v)))
@@ -1129,6 +1270,51 @@
                      (let (,held (as ,(first pattern) (union-value ,v)))
                        ,(match-test-properties pattern held bound k fail))
                      ,fail))))
+
+;  The patterns that the compiler knows. The others are rewritten to these before it sees them.
+(define (match-test-core pattern v bound k fail)
+  (let (head (match-head pattern))
+    (cond (equals head "or") (match-test-or pattern v bound k fail)
+          (equals head "and")
+          (match-test-all (rest pattern) (map (lambda (_) v) (rest pattern)) bound k fail)
+          (equals head "not")
+          `(if ,(match-test (second pattern) v '() (lambda (_) false) true) ,(k bound) ,fail)
+          (equals head "?") `(if (,(second pattern) ,v) ,(k bound) ,fail)
+          (equals head "==") `(if (equals ,v ,(second pattern)) ,(k bound) ,fail)
+          (equals head "app")
+          (let (applied (gensym "applied"))
+            `(let (,applied (,(second pattern) ,v)) ,(match-test (nth 2 pattern) applied bound k fail)))
+          (equals head "dict")
+          `(if (match-dict? ,v) ,(match-test-entries (match-dict-pairs pattern) v bound k fail) ,fail)
+          (equals head "%empty") `(if (and (match-seq? ,v) (empty? ,v)) ,(k bound) ,fail)
+          :else
+          (let (item (gensym "item")
+                more (gensym "more"))
+            `(if (and (match-seq? ,v) (not (empty? ,v)))
+                 (let (,item (first ,v)
+                       ,more (rest ,v))
+                   ,(match-test-all (rest pattern) (list item more) bound k fail))
+                 ,fail)))))
+
+; The value of each key of a dict pattern has to be there and fit the pattern that comes with the key.
+(define (match-test-entries pairs v bound k fail)
+  (if (empty? pairs)
+      (k bound)
+      (let (key (first (first pairs))
+            entry (gensym "entry"))
+        `(if (has? ,v ,key)
+             (let (,entry (get ,v ,key))
+               ,(match-test (second (first pairs)) entry bound
+                            (lambda (b) (match-test-entries (rest pairs) v b k fail))
+                            fail))
+             ,fail))))
+
+; Whether a value is a sequence that a list pattern can take apart, which a string and a dictionary are not.
+(define (match-seq? v)
+  (and (not (string? v)) (or (instance? (typeof Lispish.ISequence) v) (instance? (typeof System.Collections.IEnumerable) v))
+       (not (instance? (typeof System.Collections.IDictionary) v))))
+
+(define (match-dict? v) (instance? (typeof System.Collections.IDictionary) v))
 
 ;  The type's own pattern is tested on what the value is as that type, then each property's on what it reads.
 (define (match-test-properties pattern held bound k fail)
@@ -1200,10 +1386,15 @@
          (union-fail "match" (str "not exhaustive, missing " (union-names ,missing)))))))
 
 (defmacro match (x & clauses)
-  (let (parsed (match-clauses clauses))
+  (let (parsed (apply list (map (lambda (c) (cons (match-expand (first c)) (rest c))) (match-clauses clauses))))
     (match-check parsed)
     (let (value (gensym "match")
           types (filter match-type? (apply concat (map match-covering parsed))))
       `(let (,value ,x)
          ,@(if (and (not (empty? types)) (not (some match-catch-all? parsed))) (list (match-covered value types)) '())
          ,(match-build value parsed)))))
+
+; Patterns that are written as others.
+(defpattern cons (head tail) `(%cons ,head ,tail))
+(defpattern number (p) `(? number? ,p))
+(defpattern integer (p) `(? integer? ,p))

@@ -21,7 +21,7 @@ public class CompleterTests
     {
         var (replaced, items) = Complete("(def");
         Assert.Equal("def", replaced);
-        Assert.Equal(["defclass", "defexception", "defgeneric", "define", "define-async", "definterface", "defmacro", "defmethod", "defprotocol", "defrecord", "defunion", "defunion-types"], items);
+        Assert.Equal(["defclass", "defexception", "defgeneric", "define", "define-async", "definterface", "defmacro", "defmethod", "defpattern", "defprotocol", "defrecord", "defunion", "defunion-types"], items);
     }
 
     [Fact]

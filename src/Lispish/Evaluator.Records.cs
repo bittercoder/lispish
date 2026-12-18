@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 
 namespace Lispish;
@@ -31,9 +32,22 @@ public sealed partial class Evaluator
 
         var type = new RecordType(name.Name, fields.MoveToImmutable(), this);
         env.DefineType(type);
+        _recordTypes[name.Name] = type;
         DefineRecordFunctions(type, env, form.Position);
         return name;
     }
+
+    // The record types by name, whichever scope defined them, for (record-fields "name"), which match reads at expansion.
+    private readonly ConcurrentDictionary<string, RecordType> _recordTypes = new();
+
+    // (record-fields "name") is the names of the fields of the record that defrecord last made with that name, or nil.
+    private void DefineRecordFields() => DefineBuiltin("record-fields", args => args switch
+    {
+        [StringValue name] => _recordTypes.TryGetValue(name.Value, out var type)
+            ? type.Fields.Reverse().Aggregate(List.Empty, (list, field) => List.Cons(new StringValue(field), list))
+            : NilValue.Instance,
+        _ => throw new EvalException("record-fields expects (record-fields \"name\")", default)
+    });
 
     private static void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {

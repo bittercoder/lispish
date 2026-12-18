@@ -260,6 +260,7 @@ public sealed partial class Evaluator
         DefineNames();
         DefineGensym();
         DefineUnionValue();
+        DefineRecordFields();
         DefineUnionMissing();
         DefineInstanceOf();
         DefineSymbol();
