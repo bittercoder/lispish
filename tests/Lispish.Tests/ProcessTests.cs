@@ -1,0 +1,458 @@
+using System.Collections.Concurrent;
+using Lispish;
+
+namespace Lispish.Tests;
+
+/// <summary>
+/// Processes: spawn, send, self and receive, with selective receive and a timeout. Every process runs on one thread of
+/// its own, which is what makes these deterministic.
+/// </summary>
+public class ProcessTests : IDisposable
+{
+    private const string Messages = """
+        (defunion message (ping from) (pong n) (add n) (total from) (stop))
+        """;
+
+    private readonly Evaluator _evaluator = new();
+    private readonly ConcurrentQueue<string> _log = new();
+    private readonly ConcurrentQueue<Exception> _crashes = new();
+
+    public ProcessTests()
+    {
+        _evaluator.Define("log", args =>
+        {
+            _log.Enqueue(string.Join(" ", args.Select(a => a is StringValue s ? s.Value : a.ToSyntax())));
+            return NilValue.Instance;
+        });
+        _evaluator.Define("thread-id", _ => new IntValue(System.Environment.CurrentManagedThreadId));
+        _evaluator.ProcessCrashed = (_, error) => _crashes.Enqueue(error);
+    }
+
+    public void Dispose() => _evaluator.StopProcesses();
+
+    private async Task<string> Run(string source) =>
+        (await _evaluator.EvalAllAsync(Messages + "\n" + source).WaitAsync(TimeSpan.FromSeconds(30))).ToSyntax();
+
+    private string[] Log => [.. _log];
+
+    // ---- spawn
+
+    [Fact]
+    public async Task SpawnGivesAPid() =>
+        Assert.Equal("true", await Run("(pid? (spawn (async-lambda () nil)))"));
+
+    [Fact]
+    public async Task APidIsNotAnythingElse() =>
+        Assert.Equal("false", await Run("(pid? :a)"));
+
+    [Fact]
+    public async Task APidHasATypeOfItsOwn() =>
+        Assert.Equal("\"pid\"", await Run("(match (spawn (async-lambda () nil)) (pid p) \"pid\" :else \"other\")"));
+
+    [Fact]
+    public async Task SpawnRunsTheFunctionWithTheArguments()
+    {
+        await Run("""
+            (define p (spawn (async-lambda (a b) (log "sum" (+ a b))) 3 4))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["sum 7"], Log);
+    }
+
+    [Fact]
+    public async Task SpawnRunsAFunctionThatIsNotAsync()
+    {
+        await Run("""
+            (define p (spawn (lambda () (log "plain"))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["plain"], Log);
+    }
+
+    [Fact]
+    public async Task APidShowsItsNumber()
+    {
+        var shown = await Run("(str (spawn (async-lambda () nil)))");
+        Assert.Matches(@"^""#<pid \d+>""$", shown);
+    }
+
+    [Fact]
+    public async Task EachPidIsDifferentAndEqualsItself() =>
+        Assert.Equal("(false true)", await Run("""
+            (let (a (spawn (async-lambda () nil)) b (spawn (async-lambda () nil)))
+              (list (equals a b) (equals a a)))
+            """));
+
+    // ---- exit
+
+    [Fact]
+    public async Task AProcessThatReturnsExitsNormally() =>
+        Assert.Equal(":normal", await Run("""
+            (define p (spawn (async-lambda () 42)))
+            (await (wait-exit p))
+            """));
+
+    [Fact]
+    public async Task ExitReasonIsNilWhileTheProcessIsAlive() =>
+        Assert.Equal("(nil true :normal false)", await Run("""
+            (define p (spawn (async-lambda () (receive :go nil))))
+            (define before (exit-reason p))
+            (define alive (process-alive? p))
+            (send p :go)
+            (define reason (await (wait-exit p)))
+            (list before alive reason (process-alive? p))
+            """));
+
+    [Fact]
+    public async Task WaitingForAProcessThatHasExitedGivesItsReason() =>
+        Assert.Equal(":normal", await Run("""
+            (define p (spawn (async-lambda () nil)))
+            (await (wait-exit p))
+            (await (wait-exit p))
+            """));
+
+    [Fact]
+    public async Task AProcessThatThrowsExitsWithTheError()
+    {
+        var reason = await Run("""
+            (define p (spawn (async-lambda () (throw (new System.InvalidOperationException "boom")))))
+            (await (wait-exit p))
+            """);
+        Assert.StartsWith("(:error ", reason);
+        Assert.Contains("boom", reason);
+        Assert.Contains("boom", Assert.Single(_crashes).Message);
+    }
+
+    [Fact]
+    public async Task ACrashedProcessDoesNotStopTheOthers()
+    {
+        await Run("""
+            (define bad (spawn (async-lambda () (throw (new System.InvalidOperationException "boom")))))
+            (define good (spawn (async-lambda () (log "still here"))))
+            (await (wait-exit bad))
+            (await (wait-exit good))
+            """);
+        Assert.Equal(["still here"], Log);
+    }
+
+    // ---- self
+
+    [Fact]
+    public async Task SelfIsThePidSpawnGave() =>
+        Assert.Equal("true", await Run("""
+            (define seen nil)
+            (define p (spawn (async-lambda () (set! seen (self)))))
+            (await (wait-exit p))
+            (equals seen p)
+            """));
+
+    [Fact]
+    public async Task SelfOutsideAProcessIsAnError()
+    {
+        var error = await Assert.ThrowsAsync<EvalException>(() => Run("(self)"));
+        Assert.Contains("self: not in a process", error.Detail);
+    }
+
+    // ---- send and receive
+
+    [Fact]
+    public async Task AMessageIsReceived()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :hello (log "got hello")))))
+            (send p :hello)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["got hello"], Log);
+    }
+
+    [Fact]
+    public async Task SendGivesTheMessage() =>
+        Assert.Equal(":hello", await Run("(send (spawn (async-lambda () nil)) :hello)"));
+
+    [Fact]
+    public async Task AMessageSentBeforeTheReceiverIsWaitingIsKept()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :a (log "a")) (receive :b (log "b")))))
+            (send p :a)
+            (send p :b)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["a", "b"], Log);
+    }
+
+    [Fact]
+    public async Task MessagesAreReceivedInTheOrderTheyWereSent()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (dotimes (i 5) (receive (long n) (log "n" n))))))
+            (dotimes (i 5) (send p i))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["n 0", "n 1", "n 2", "n 3", "n 4"], Log);
+    }
+
+    [Fact]
+    public async Task ReceiveGivesTheValueOfTheClause() =>
+        Assert.Equal("7", await Run("""
+            (define out nil)
+            (define p (spawn (async-lambda () (set! out (receive (long n) (+ n 1))))))
+            (send p 6)
+            (await (wait-exit p))
+            out
+            """));
+
+    [Fact]
+    public async Task APatternNamesWhatItBindsInAMessage()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive (add n) (log "add" n)
+                                        (stop) (log "stop")))))
+            (send p (add 5))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["add 5"], Log);
+    }
+
+    [Fact]
+    public async Task AGuardChoosesBetweenClauses()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (dotimes (i 2)
+                                 (receive (long n) :when (even? n) (log "even" n)
+                                          (long n) (log "odd" n))))))
+            (send p 3)
+            (send p 4)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["odd 3", "even 4"], Log);
+    }
+
+    [Fact]
+    public async Task ElseTakesAnyMessage()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :a (log "a") :else (log "other")))))
+            (send p :zzz)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["other"], Log);
+    }
+
+    // ---- selective receive
+
+    [Fact]
+    public async Task AReceiveSkipsMessagesNoClauseMatches()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :b (log "b")))))
+            (send p :a)
+            (send p :b)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["b"], Log);
+    }
+
+    [Fact]
+    public async Task SkippedMessagesAreReceivedByALaterReceiveInTheirOrder()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :last (log "last"))
+                               (receive :x (log "x"))
+                               (receive :y (log "y"))
+                               (receive :z (log "z")))))
+            (send p :x)
+            (send p :y)
+            (send p :z)
+            (send p :last)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["last", "x", "y", "z"], Log);
+    }
+
+    [Fact]
+    public async Task AMessageThatArrivesWhileWaitingIsTestedToo()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :wanted (log "wanted")))))
+            (send p :other)
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (send p :wanted)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["wanted"], Log);
+    }
+
+    [Fact]
+    public async Task ReceiveInALoopHandlesManyMessagesWithoutGrowingTheStack()
+    {
+        await Run("""
+            (define-async (count-up n)
+              (receive (add k) (await (count-up (+ n k)))
+                       (stop) n))
+            (define p (spawn (async-lambda () (log "total" (await (count-up 0))))))
+            (dotimes (i 20000) (send p (add 1)))
+            (send p (stop))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["total 20000"], Log);
+    }
+
+    [Fact]
+    public async Task AServerKeepsStateInItsLoop()
+    {
+        await Run("""
+            (define-async (server n)
+              (receive (add k) (await (server (+ n k)))
+                       (total from) (do (send from (pong n)) (await (server n)))
+                       (stop) nil))
+            (define s (spawn server 0))
+            (define client
+              (spawn (async-lambda ()
+                       (send s (add 5))
+                       (send s (add 6))
+                       (send s (total (self)))
+                       (receive (pong n) (log "total" n))
+                       (send s (stop)))))
+            (await (wait-exit client))
+            (await (wait-exit s))
+            """);
+        Assert.Equal(["total 11"], Log);
+    }
+
+    // ---- timeout
+
+    [Fact]
+    public async Task AfterRunsWhenNothingMatchesInTime()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :never (log "never")
+                                        (after 30 (log "timed out"))))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["timed out"], Log);
+    }
+
+    [Fact]
+    public async Task AfterWaitsAboutAsLongAsItWasToldTo()
+    {
+        var started = DateTime.UtcNow;
+        await Run("""
+            (define p (spawn (async-lambda () (receive (after 150 nil)))))
+            (await (wait-exit p))
+            """);
+        Assert.True(DateTime.UtcNow - started >= TimeSpan.FromMilliseconds(120));
+    }
+
+    [Fact]
+    public async Task AfterZeroTakesAMessageThatIsThere()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :a (log "a") (after 0 (log "none")))
+                               (receive :a (log "a") (after 0 (log "none"))))))
+            (send p :a)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["a", "none"], Log);
+    }
+
+    [Fact]
+    public async Task AMessageThatArrivesAfterTheTimeoutIsKept()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :late (log "late") (after 20 (log "timed out")))
+                               (receive :late (log "late")))))
+            (await (System.Threading.Tasks.Task:Delay 80))
+            (send p :late)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["timed out", "late"], Log);
+    }
+
+    [Fact]
+    public async Task AMessageBeforeTheTimeoutWinsAndTheTimerDoesNotFireLater()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (receive :a (log "a") (after 100 (log "timed out")))
+                               (receive :never (log "never") (after 200 (log "second timeout"))))))
+            (send p :a)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["a", "second timeout"], Log);
+    }
+
+    // ---- many processes on one thread
+
+    [Fact]
+    public async Task EveryProcessRunsOnTheSameThreadAndNotTheCallers()
+    {
+        await Run("""
+            (define ps (apply list (map (lambda (i) (spawn (async-lambda () (log "thread" (thread-id))))) (range 20))))
+            (doseq (p ps) (await (wait-exit p)))
+            """);
+        var threads = Log.Select(l => l.Split(' ')[1]).Distinct().ToArray();
+        Assert.Single(threads);
+        Assert.NotEqual(System.Environment.CurrentManagedThreadId.ToString(), threads[0]);
+    }
+
+    [Fact]
+    public async Task TwoProcessesCanPassMessagesBackAndForth()
+    {
+        await Run("""
+            (define ponger
+              (spawn (async-lambda ()
+                       (dotimes (i 1000)
+                         (receive (ping from) (send from (pong i)))))))
+            (define pinger
+              (spawn (async-lambda ()
+                       (dotimes (i 1000)
+                         (send ponger (ping (self)))
+                         (receive (pong n) nil))
+                       (log "done"))))
+            (await (wait-exit pinger))
+            """);
+        Assert.Equal(["done"], Log);
+    }
+
+    [Fact]
+    public async Task TenThousandProcessesCanWaitAtOnce() =>
+        Assert.Equal("10000", await Run("""
+            (define done (spawn (async-lambda ()
+                                  (let (n 0)
+                                    (dotimes (i 10000) (receive (pong k) (set! n (+ n 1))))
+                                    (log "all" n)))))
+            (define ps (apply list (map (lambda (i) (spawn (async-lambda () (receive :go (send done (pong i)))))) (range 10000))))
+            (doseq (p ps) (send p :go))
+            (await (wait-exit done))
+            10000
+            """));
+
+    [Fact]
+    public async Task ASendToAProcessThatHasExitedIsDropped() =>
+        Assert.Equal(":ok", await Run("""
+            (define p (spawn (async-lambda () nil)))
+            (await (wait-exit p))
+            (send p :late)
+            :ok
+            """));
+
+    [Fact]
+    public async Task ReceiveInAFunctionThatIsNotAsyncSaysWhyItCannotWait()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (try ((lambda () (receive :a nil))) (catch System.Exception e (log (.Message e)))))))
+            (await (wait-exit p))
+            """);
+        Assert.Contains("await can only be used", Assert.Single(Log));
+    }
+}
