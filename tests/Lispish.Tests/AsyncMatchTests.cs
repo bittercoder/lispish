@@ -62,17 +62,18 @@ public class AsyncMatchTests
     [Fact]
     public async Task AMatchWithAnAwaitInTailPositionLoopsWithoutGrowingTheStack() =>
         Assert.Equal("30000", await Run("""
-            (define-async (count n s)
+            (define-async (tick n s)
               (match s
-                (circle r) (if (= n 30000) n (await (count (+ n 1) s)))
+                (circle r) (if (= n 30000) n (await (tick (+ n 1) s)))
+                (rect w h) 0
                 (dot) 0))
-            (await (count 0 (circle 1)))
+            (await (tick 0 (circle 1)))
             """));
 
     [Fact]
     public async Task AMatchWithNoAwaitIsAsBeforeInAnAsyncFunction() =>
         Assert.Equal("3", await Run("""
-            (define-async (f s) (await (later (match s (circle r) r (dot) 0))))
+            (define-async (f s) (await (later (match s (circle r) r (rect w h) 0 (dot) 0))))
             (await (f (circle 3)))
             """));
 }

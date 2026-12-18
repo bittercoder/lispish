@@ -1353,31 +1353,35 @@
        ,(attempt (rest pattern)))))
 
 ; The code of a clause, which falls to the code of the clauses after it where its pattern or its guard does not fit.
-(define (match-clause-code clause v after)
+; Where async? is true, something in the clauses awaits, so what is made of a function is an async function, which is
+; awaited where it is called, as an await cannot be in a function that is not.
+(define (match-clause-code clause v after async?)
   (let (flat? (and (not (match-guarded? clause)) (not (match-or? (first clause))) (match-shallow? (first clause)))
         fail (gensym "fail")
+        function (if async? 'async-lambda 'lambda)
+        call (lambda (code) (if async? `(await ,code) code))
         code (lambda (fail-code)
                (match-test (first clause) v '()
                            (lambda (bound)
-                             (let (result `((lambda (,@(map first bound)) ,(second clause)) ,@(map second bound)))
+                             (let (result (call `((,function (,@(map first bound)) ,(second clause)) ,@(map second bound))))
                                (if (match-guarded? clause)
-                                   `(if ((lambda (,@(map first bound)) ,(first (nth 2 clause))) ,@(map second bound))
+                                   `(if ,(call `((,function (,@(map first bound)) ,(first (nth 2 clause))) ,@(map second bound)))
                                         ,result
                                         ,fail-code)
                                    result)))
                            fail-code)))
     (if flat?
         (code after)
-        `(let (,fail (lambda () ,after)) ,(code `(,fail))))))
+        `(let (,fail (,function () ,after)) ,(code (call `(,fail)))))))
 
 ; Code that evaluates to the clauses' choice.
-(define (match-build value clauses)
+(define (match-build value clauses async?)
   (if (empty? clauses)
       `(throw (new NoMatchingClause (str "match: no clause matches " (pr-str ,value)) ,value))
       (let (clause (first clauses))
         (if (match-else? clause)
             (second clause)
-            (match-clause-code clause value (match-build value (rest clauses)))))))
+            (match-clause-code clause value (match-build value (rest clauses) async?) async?)))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
 (define (match-covered value types)
@@ -1393,7 +1397,7 @@
           types (filter match-type? (apply concat (map match-covering parsed))))
       `(let (,value ,x)
          ,@(if (and (not (empty? types)) (not (some match-catch-all? parsed))) (list (match-covered value types)) '())
-         ,(match-build value parsed)))))
+         ,(match-build value parsed (awaits? `(do ,@(map second parsed) ,@(apply concat (map (lambda (c) (nth 2 c)) parsed)))))))))
 
 ; Patterns that are written as others.
 (defpattern cons (head tail) `(%cons ,head ,tail))
