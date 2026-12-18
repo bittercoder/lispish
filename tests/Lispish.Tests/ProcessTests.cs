@@ -518,7 +518,7 @@ public class ProcessTests : IDisposable
         await Run("""
             (define inner (hash-set 1))
             (define outer (dict (:k inner)))
-            (define p (spawn (async-lambda () (receive m (log "count" (.Count (.get_Item m "k")))))))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count (get m :k)))))))
             (send p outer)
             (.Add inner 2)
             (await (wait-exit p))

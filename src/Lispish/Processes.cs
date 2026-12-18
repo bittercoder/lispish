@@ -372,3 +372,66 @@ internal sealed class ProcessSystem
         _scheduler.Stop();
     }
 }
+
+/// <summary>
+/// What is sent to a process is a copy of it where it can be changed, so that two processes never share something that
+/// one of them may change. A dict or a hash-set is copied, with those inside it, and so is a list, a vector or a record
+/// that holds one. Anything that cannot be changed is passed on as it is, which costs a look at what a list holds. Any
+/// other .NET object is passed on as it is, so what it is for is up to the program.
+/// </summary>
+internal static class MessageCopy
+{
+    public static SExprBase Of(SExprBase message) => message switch
+    {
+        DotNetObject { Value: { } value } when IsCollection(value) => new DotNetObject(Copy(value)),
+        List { IsEmpty: false } list => Items(list, out var items) ? new List(items) : list,
+        VectorValue vector => Items(vector.Items, out var items) ? new VectorValue([.. items]) : vector,
+        RecordValue record => Items(record.Values, out var items)
+            ? new RecordValue(record.Type, [.. items]) : record,
+        _ => message
+    };
+
+    // Whether anything in the items was copied, and if so the items, which are the copies.
+    private static bool Items(IEnumerable<SExprBase> original, out SExprBase[] items)
+    {
+        items = [.. original];
+        var changed = false;
+        for (var i = 0; i < items.Length; i++)
+        {
+            var copy = Of(items[i]);
+            if (ReferenceEquals(copy, items[i])) continue;
+            items[i] = copy;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private static bool IsCollection(object value) =>
+        value is System.Collections.IDictionary
+        || value.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(HashSet<>);
+
+    private static object? CopyOf(object? item) => item switch
+    {
+        SExprBase lisp => Of(lisp),
+        { } other when IsCollection(other) => Copy(other),
+        _ => item
+    };
+
+    private static object Copy(object value)
+    {
+        var type = value.GetType();
+        var comparer = type.GetProperty("Comparer")?.GetValue(value);
+        var copy = comparer is null ? Activator.CreateInstance(type)! : Activator.CreateInstance(type, comparer)!;
+        if (value is System.Collections.IDictionary dictionary)
+        {
+            var target = (System.Collections.IDictionary)copy;
+            foreach (System.Collections.DictionaryEntry entry in dictionary) target[entry.Key] = CopyOf(entry.Value);
+            return copy;
+        }
+
+        var add = type.GetMethod(nameof(HashSet<int>.Add))!;
+        foreach (var item in (System.Collections.IEnumerable)value) add.Invoke(copy, [CopyOf(item)]);
+        return copy;
+    }
+}

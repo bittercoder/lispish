@@ -49,7 +49,7 @@ public sealed partial class Evaluator
         {
             if (args is not [PidValue pid, var message])
                 throw new EvalException("send expects (send pid message)", default);
-            pid.Target?.Mailbox.Post(message);
+            pid.Target?.Mailbox.Post(MessageCopy.Of(message));
             return message;
         });
 
