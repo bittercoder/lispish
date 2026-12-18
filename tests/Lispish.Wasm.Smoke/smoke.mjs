@@ -51,6 +51,17 @@ const tests = {
             (.Greet (new Greeter "Ada"))`);
         assert.deepEqual(output.at(-1), ['value', '"Hello Ada"']);
     },
+    async 'processes run on the browser\'s one thread'() {
+        const output = await once(`
+            (define server (spawn (async-lambda ()
+                                    (receive (list :ping from) (send from :pong)))))
+            (define client (spawn (async-lambda ()
+                                    (send server (list :ping (self)))
+                                    (receive :pong (System.Console:WriteLine "pong")))))
+            (await (wait-exit client))`);
+        assert.ok(output.some(([kind, text]) => kind === 'printed' && text === 'pong\n'), JSON.stringify(output));
+        assert.equal(output.some(([kind]) => kind === 'error'), false, JSON.stringify(output));
+    },
     async 'await on a delay resumes'() {
         const output = await once('(await (System.Threading.Tasks.Task:Delay 20)) (System.Console:WriteLine "after")');
         assert.ok(output.some(([kind, text]) => kind === 'printed' && text === 'after\n'), JSON.stringify(output));

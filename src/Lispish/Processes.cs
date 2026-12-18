@@ -61,6 +61,14 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
         lock (_gate)
         {
             if (_stopped) return;
+            if (OperatingSystem.IsBrowser())
+            {
+                // The browser has one thread and cannot start another, so what is queued runs there, one at a time, when
+                // the code that is running waits, as the thread pool does in the browser.
+                ThreadPool.UnsafeQueueUserWorkItem(_ => TryExecuteTask(task), null);
+                return;
+            }
+
             _queue.Enqueue(task);
             if (_thread is null)
             {
