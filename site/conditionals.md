@@ -70,3 +70,5 @@ is the default. Without one, a value that matches nothing is an error.
 ```
 
 `do` groups several expressions into one and gives the last value, for places such as the branches of `if`.
+
+To choose by the shape of a value, and name its parts as well, see [pattern matching](pattern-matching.md).

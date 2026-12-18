@@ -4,7 +4,7 @@ A union is a type that is exactly one of a fixed set of cases, such as a shape t
 like a C# 15 `union`, or a Common Lisp `(or circle rect)`, with the cases kept together so that nothing is missed.
 
 `(defunion name (case field...)...)` defines a [record](records.md) for each case, and `name?` to test for any of them.
-`match` takes a value apart. A runnable program that uses all of it is in `examples/unions/unions.lsp`.
+`match` takes a value apart; [pattern matching](pattern-matching.md) covers it in general. A runnable program that uses all of it is in `examples/unions/unions.lsp`.
 
 ## Unions in other languages
 
@@ -118,55 +118,14 @@ union, and each can be written once.
 
 ## Guards, alternatives and nesting
 
-`:when` after a pattern adds a test, which sees the names of the pattern. If it is false, the next clause is tried:
+A pattern can have a guard, as `(rect w h) :when (= w h)`, which falls through to the next clause when it is false. It can be
+an alternative, as `(or (circle _) (rect _ _))`, and a field can be a pattern of its own, as `(boxed (circle r))`. A clause
+with a guard, or one that looks inside a case, does not count towards every case being there, so it needs another clause
+after it, or `:else`. Clauses that look inside a case do count together: `(boxed (circle _))`, `(boxed (rect _ _))` and
+`(boxed (dot))` cover `boxed`.
 
-```lisp
-(defunion shape (circle radius) (rect width height) (dot))
-
-(match (rect 3 3)
-  (rect w h) :when (= w h) :square
-  (rect _ _) :rect
-  :else :other)
-;=> :square
-```
-
-`(or pattern...)` shares one result between patterns, which all have to bind the same names:
-
-```lisp
-(defunion shape (circle radius) (rect width height) (dot))
-
-(match 2.5
-  (or (long n) (double n)) n
-  :else 0)
-;=> 2.5
-```
-
-A field of a case, or the name of a type, can be a pattern itself, and a number, string or keyword fits what equals it:
-
-```lisp
-(defunion shape (circle radius) (rect width height) (dot))
-(defunion wrapper (boxed inner) (nothing))
-
-(match (boxed (rect 0 4))
-  (boxed (circle r)) r
-  (boxed (rect 0 h)) h
-  (boxed _) -1
-  (nothing) 0)
-;=> 4
-```
-
-A type pattern can look at properties too, as `(Type name :Property pattern...)`, with `_` where the value needs no name:
-
-```lisp
-(match "abc"
-  (string _ :Length 3) :three
-  :else :other)
-;=> :three
-```
-
-A bare name matches anything and binds it. A clause with a `:when`, or a constant, a type or a property inside it, does not count towards every case being there, as in C#.
-Clauses that look inside a case do count together: `(boxed (circle _))`, `(boxed (rect _ _))` and `(boxed (dot))` cover `boxed`,
-as `(boxed _)` would, and leaving one out is an error that says `boxed` is missing.
+[Pattern matching](pattern-matching.md) has all of these with examples, and shows `match` on numbers, strings and .NET
+objects, where no union is involved.
 
 ## Unions of .NET types
 
