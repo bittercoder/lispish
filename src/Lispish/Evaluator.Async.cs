@@ -121,6 +121,8 @@ public sealed partial class Evaluator
                         case "await":
                             if (list.Count != 2) throw new EvalException("await expects (await task)", list.Position);
                             calledAt = list.Position;
+                            // Each await is a reduction of a process, and when its turn is used up it gives way.
+                            if (ProcessSystem.Current is { } turn && turn.Reduce()) await Carry(YieldTurn());
                             var operand = ForAsync(true, () => ExpandWhole(list[1], env));
 
                             // A call of an async function needs no task: its body can be run here.
@@ -448,6 +450,9 @@ public sealed partial class Evaluator
     // Every wait on a task that is not Lispish's own goes through this, to take with it what the thread knows about the
     // code being evaluated. The call depth stays behind, as it is that of the thread's stack.
     private Resumption Resuming(Task task) => new(task, this);
+
+    // Lets the other processes that are waiting to run have a turn, and carries on after them.
+    private static async ValueTask YieldTurn() => await Task.Yield();
 
     // Every wait for Lispish's own work goes through this, for the same reason. Work that finishes just before it is
     // awaited, or a host's SynchronizationContext, resumes what follows on a thread that knows nothing of the code.

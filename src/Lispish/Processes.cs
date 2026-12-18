@@ -295,6 +295,19 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
     private TaskCompletionSource<SExprBase>? _exited;
     private SExprBase? _reason;
 
+    /// <summary>How many reductions a process has before the others have a turn, as OTP's CONTEXT_REDS.</summary>
+    public const int Turn = 4000;
+
+    private int _reductions;
+
+    /// <summary>Counts a reduction. It is true once the turn is used up, and the next turn is counted from here.</summary>
+    public bool Reduce()
+    {
+        if (++_reductions < Turn) return false;
+        _reductions = 0;
+        return true;
+    }
+
     public PidValue Pid { get; } = pid;
 
     public Mailbox Mailbox { get; } = mailbox;

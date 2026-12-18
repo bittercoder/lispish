@@ -22,7 +22,7 @@ each while waiting, so a program can have hundreds of thousands.
 `(wait-exit pid)` gives a task for the reason the process ended, which is `:normal` when its function returned. It
 gives it at once if the process has ended already.
 
-All processes run on one thread, one at a time, and take turns where they wait. So a process can read and change what
+All processes run on one thread, one at a time, and take turns where they wait, or when they have used up a turn. So a process can read and change what
 it has without another changing it at the same moment, and tests of them are repeatable.
 
 ## Receive
@@ -152,8 +152,11 @@ object is passed on as it is, so what happens to it is up to the program.
 - `receive` waits with `await`, so it can be used where `await` can: in `define-async` and `async-lambda`, and in what
   they hold, but not in a `lambda` or a `lazy-seq`. Anywhere else it is an error that says so, and `receive` outside a
   process says `receive: not in a process`.
-- A process that does not wait, such as one that adds up numbers for a long time, keeps the thread until it is done,
-  and the other processes wait. A process that waits, or loops with `receive`, gives the thread to the others.
+- Processes take turns. Each `await` a process makes, such as each call of itself in a loop, is a reduction, and after
+  4,000 of them it lets the others run, as an Erlang process does. So one that loops without ever waiting for a message
+  does not stop the rest.
+- A turn is only ever ended at an `await`. A process that runs a long loop in a plain `lambda`, or a long call into .NET
+  code, keeps the thread until it is done, and the other processes wait.
 - There are no links, monitors or supervisors yet: a process cannot be told that another has ended, except by waiting
   for it with `wait-exit`.
 
