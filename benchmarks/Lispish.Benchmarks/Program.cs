@@ -3,6 +3,14 @@ using BenchmarkDotNet.Running;
 using Lispish;
 
 // --process-cost [count]: the heap that each suspended process keeps, which is exact, unlike a time.
+// --real-process-cost [count]: the same for processes that spawn made.
+if (args is ["--real-process-cost", ..])
+{
+    var count = args.Length > 1 ? int.Parse(args[1]) : 100_000;
+    Console.WriteLine($"{RealProcesses.RetainedBytes(count, args is [_, _, "hold"]):F0} bytes per waiting process ({count:N0} processes)");
+    return;
+}
+
 if (args is ["--process-cost", ..])
 {
     var count = args.Length > 1 ? int.Parse(args[1]) : 100_000;

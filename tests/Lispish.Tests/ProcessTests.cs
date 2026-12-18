@@ -24,6 +24,13 @@ public class ProcessTests : IDisposable
             _log.Enqueue(string.Join(" ", args.Select(a => a is StringValue s ? s.Value : a.ToSyntax())));
             return NilValue.Instance;
         });
+        // A task that is done when the log has the line, so that a test waits for what a process did, not for a time.
+        _evaluator.Define("logged", args => Evaluator.FromDotNet(Task.Run(async () =>
+        {
+            var line = ((StringValue)args[0]).Value;
+            while (!_log.Contains(line)) await Task.Delay(2);
+        })));
+        _evaluator.Define("same?", args => args[0] == args[1] ? BooleanValue.True : BooleanValue.False);
         _evaluator.Define("thread-id", _ => new IntValue(System.Environment.CurrentManagedThreadId));
         _evaluator.ProcessCrashed = (_, error) => _crashes.Enqueue(error);
     }
@@ -376,7 +383,7 @@ public class ProcessTests : IDisposable
             (define p (spawn (async-lambda ()
                                (receive :late (log "late") (after 20 (log "timed out")))
                                (receive :late (log "late")))))
-            (await (System.Threading.Tasks.Task:Delay 80))
+            (await (logged "timed out"))
             (send p :late)
             (await (wait-exit p))
             """);
@@ -461,5 +468,88 @@ public class ProcessTests : IDisposable
             (await (wait-exit p))
             """);
         Assert.Contains("await can only be used", Assert.Single(Log));
+    }
+
+    // ---- what is sent is copied, if it can be changed
+
+    [Fact]
+    public async Task ADictThatIsChangedAfterItWasSentIsReceivedAsItWas()
+    {
+        await Run("""
+            (define d (dict (:a 1)))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count m))))))
+            (send p d)
+            (.Add d "extra" 2)
+            (await (wait-exit p))
+            (log "sender" (.Count d))
+            """);
+        Assert.Equal(["count 1", "sender 2"], Log);
+    }
+
+    [Fact]
+    public async Task AHashSetThatIsChangedAfterItWasSentIsReceivedAsItWas()
+    {
+        await Run("""
+            (define s (hash-set 1 2))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count m))))))
+            (send p s)
+            (.Add s 3)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["count 2"], Log);
+    }
+
+    [Fact]
+    public async Task ACollectionInsideAListIsCopiedToo()
+    {
+        await Run("""
+            (define d (dict (:a 1)))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count (second m)))))))
+            (send p (list :data d))
+            (.Add d "extra" 2)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["count 1"], Log);
+    }
+
+    [Fact]
+    public async Task ACollectionInsideACollectionIsCopiedToo()
+    {
+        await Run("""
+            (define inner (hash-set 1))
+            (define outer (dict (:k inner)))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count (.get_Item m "k")))))))
+            (send p outer)
+            (.Add inner 2)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["count 1"], Log);
+    }
+
+    [Fact]
+    public async Task AValueThatCannotBeChangedIsNotCopied()
+    {
+        var list = await Run("""
+            (define l (list 1 2 3))
+            (define seen nil)
+            (define p (spawn (async-lambda () (receive m (set! seen (same? m l))))))
+            (send p l)
+            (await (wait-exit p))
+            seen
+            """);
+        Assert.Equal("true", list);
+    }
+
+    [Fact]
+    public async Task AnyOtherDotNetObjectIsSentAsItIs()
+    {
+        await Run("""
+            (define sb (new System.Text.StringBuilder))
+            (define p (spawn (async-lambda () (receive m (do (.Append m "x") nil)))))
+            (send p sb)
+            (await (wait-exit p))
+            (log (.ToString sb))
+            """);
+        Assert.Equal(["x"], Log);
     }
 }

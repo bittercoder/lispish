@@ -58,6 +58,56 @@ public sealed class Processes
     }
 }
 
+/// <summary>The same measurement of real processes: <c>spawn</c>, each waiting in a <c>receive</c>.</summary>
+public static class RealProcesses
+{
+    /// <summary>The bytes of managed heap that each of <paramref name="count"/> processes waiting for a message keeps.</summary>
+    public static double RetainedBytes(int count, bool hold = false)
+    {
+        var evaluator = new Evaluator();
+        var ready = 0;
+        evaluator.Define("ready", _ =>
+        {
+            Interlocked.Increment(ref ready);
+            return NilValue.Instance;
+        });
+        evaluator.EvalAll("(define start (lambda () (spawn (async-lambda () (ready) (receive :go nil)))))");
+        var start = evaluator.EvalAll("start");
+
+        // One first, so that start-up work is not counted.
+        var first = evaluator.Call(start);
+        while (Volatile.Read(ref ready) < 1) Thread.Sleep(1);
+        Thread.Sleep(50);
+
+        var before = Heap();
+        var pids = new SExprBase[count];
+        for (var i = 0; i < count; i++) pids[i] = evaluator.Call(start);
+        while (Volatile.Read(ref ready) < count + 1) Thread.Sleep(1);
+        Thread.Sleep(50);
+        var after = Heap();
+
+        if (hold)
+        {
+            // For taking a heap dump of them, as with dotnet-gcdump collect -p.
+            Console.WriteLine($"PID {System.Environment.ProcessId} holding {count:N0} processes");
+            Thread.Sleep(90_000);
+        }
+
+        evaluator.StopProcesses();
+        GC.KeepAlive(pids);
+        GC.KeepAlive(first);
+        return (after - before) / (double)count;
+    }
+
+    private static long Heap()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        return GC.GetTotalMemory(true);
+    }
+}
+
 /// <summary>A queue and a task to wait on, as a process's mailbox will be.</summary>
 public sealed class Mailbox
 {
