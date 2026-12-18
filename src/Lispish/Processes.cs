@@ -146,7 +146,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     /// is the message when there is one, and <see cref="ReceiveTimeout"/> when none came in <paramref name="timeout"/>
     /// milliseconds, where nil is not to wait for longer than there is a message for, and 0 is not to wait at all.
     /// </summary>
-    public Task<SExprBase> Receive(SExprBase wanted, int? timeout)
+    public Task<SExprBase> Receive(SExprBase wanted, long? timeout)
     {
         if (Take(wanted) is { } message) return Task.FromResult(message);
         if (timeout == 0) return Task.FromResult<SExprBase>(ReceiveTimeout.Instance);
@@ -254,16 +254,15 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
                 _arrived.Clear();
             }
 
-            for (var i = 0; i < arrived.Length; i++)
+            // They are held before they are looked at, so that none is lost if what looks at one throws.
+            var first = held.Count;
+            held.AddRange(arrived);
+            for (var i = first; i < held.Count; i++)
             {
-                if (Accepts(wanted, arrived[i]))
-                {
-                    // What follows has not been looked at, and goes after what was held.
-                    held.AddRange(arrived.AsSpan(i + 1));
-                    return arrived[i];
-                }
-
-                held.Add(arrived[i]);
+                if (!Accepts(wanted, held[i])) continue;
+                var message = held[i];
+                held.RemoveAt(i);
+                return message;
             }
         }
     }

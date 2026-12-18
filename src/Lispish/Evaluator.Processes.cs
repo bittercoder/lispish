@@ -5,6 +5,9 @@ namespace Lispish;
 // matches. They all run on one thread, so they never run at the same time, and take turns where they wait.
 public sealed partial class Evaluator
 {
+    // The longest that a timer waits, in milliseconds, which is a little under 50 days.
+    private const long MaxWait = 4_294_967_294;
+
     private ProcessSystem? _processes;
 
     private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this))!;
@@ -72,7 +75,11 @@ public sealed partial class Evaluator
             if (args is not [var accept, var timeout] || timeout is not (NilValue or IntValue))
                 throw new EvalException("receive-message expects (receive-message accept milliseconds)", default);
             var process = ProcessSystem.Current ?? throw new EvalException("receive: not in a process", default);
-            int? milliseconds = timeout is IntValue n ? n.Value >= 0 ? checked((int)n.Value) : throw new EvalException("receive: after expects a number of milliseconds that is not negative", default) : null;
+            long? milliseconds = timeout is IntValue n
+                ? n.Value < 0 ? throw new EvalException("receive: after expects a number of milliseconds that is not negative", default)
+                : n.Value > MaxWait ? throw new EvalException("receive: after is too long to wait, as a timer counts up to 49 days", default)
+                : n.Value
+                : null;
             return FromDotNet(process.Mailbox.Receive(accept, milliseconds));
         });
 
