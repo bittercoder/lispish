@@ -447,20 +447,26 @@ public sealed partial class Evaluator
 
     // Every wait on a task that is not Lispish's own goes through this, to take with it what the thread knows about the
     // code being evaluated. The call depth stays behind, as it is that of the thread's stack.
-    private Resumption Resuming(Task task) =>
-        new(task, new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait));
+    private Resumption Resuming(Task task) => new(task, this);
 
     // Every wait for Lispish's own work goes through this, for the same reason. Work that finishes just before it is
     // awaited, or a host's SynchronizationContext, resumes what follows on a thread that knows nothing of the code.
-    private CarriedResult<T> Carry<T>(ValueTask<T> work) => new(work, ThisThread);
+    //
+    // The awaiters hold the evaluator, not what the thread knows, which is taken when something is waiting on them. They
+    // are fields of the state machine of every function that awaits, whatever they are used for, so what they hold is
+    // paid for by every process that is waiting.
+    private CarriedResult<T> Carry<T>(ValueTask<T> work) => new(work, this);
 
-    private CarriedWork Carry(ValueTask work) => new(work, ThisThread);
-
-    private ThreadState ThisThread => new(this, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+    private CarriedWork Carry(ValueTask work) => new(work, this);
 
     private readonly record struct ThreadState(
         Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, Loading? Loader, bool MustNotWait)
     {
+        // What the thread running now knows, of the code the evaluator is running. Asked for when a wait starts, which
+        // is on the thread that has been running the code.
+        public static ThreadState Of(Evaluator evaluator) =>
+            new(evaluator, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+
         public static ThreadState OfThread =>
             new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
 
@@ -491,7 +497,7 @@ public sealed partial class Evaluator
 
     // Awaits the task, and runs what comes after as if on the thread that waited, then puts back what the thread it
     // runs on had, which may be other Lispish code that completed the task.
-    private readonly struct Resumption(Task task, ThreadState state) : ICriticalNotifyCompletion
+    private readonly struct Resumption(Task task, Evaluator evaluator) : ICriticalNotifyCompletion
     {
         public Resumption GetAwaiter() => this;
         public bool IsCompleted => task.IsCompleted;
@@ -499,25 +505,25 @@ public sealed partial class Evaluator
         public void OnCompleted(Action next) => task.GetAwaiter().OnCompleted(Carrying(next));
         public void UnsafeOnCompleted(Action next) => task.GetAwaiter().UnsafeOnCompleted(Carrying(next));
 
-        private Action Carrying(Action next) => state.Carrying(next);
+        private Action Carrying(Action next) => ThreadState.Of(evaluator).Carrying(next);
     }
 
-    private readonly struct CarriedResult<T>(ValueTask<T> work, ThreadState state) : ICriticalNotifyCompletion
+    private readonly struct CarriedResult<T>(ValueTask<T> work, Evaluator evaluator) : ICriticalNotifyCompletion
     {
         public CarriedResult<T> GetAwaiter() => this;
         public bool IsCompleted => work.IsCompleted;
         public T GetResult() => work.GetAwaiter().GetResult();
-        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(state.Carrying(next));
-        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(state.Carrying(next));
+        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(ThreadState.Of(evaluator).Carrying(next));
+        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(ThreadState.Of(evaluator).Carrying(next));
     }
 
-    private readonly struct CarriedWork(ValueTask work, ThreadState state) : ICriticalNotifyCompletion
+    private readonly struct CarriedWork(ValueTask work, Evaluator evaluator) : ICriticalNotifyCompletion
     {
         public CarriedWork GetAwaiter() => this;
         public bool IsCompleted => work.IsCompleted;
         public void GetResult() => work.GetAwaiter().GetResult();
-        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(state.Carrying(next));
-        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(state.Carrying(next));
+        public void OnCompleted(Action next) => work.GetAwaiter().OnCompleted(ThreadState.Of(evaluator).Carrying(next));
+        public void UnsafeOnCompleted(Action next) => work.GetAwaiter().UnsafeOnCompleted(ThreadState.Of(evaluator).Carrying(next));
     }
 
     internal static Task? TaskOf(SExprBase value)
