@@ -28,6 +28,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType LazySeq = Add("lazy-seq");
     public static readonly BuiltinType Vector = Add("vector");
     public static readonly BuiltinType Function = Add("function");
+    public static readonly BuiltinType Pid = Add("pid");
     public static readonly BuiltinType Enumerable = Add("enumerable");
 
     private BuiltinType(string name) : base(name)
@@ -57,6 +58,7 @@ public sealed class BuiltinType : LispType
         CharacterValue => Char,
         Lispish.Symbol => Symbol,
         KeywordValue => Keyword,
+        PidValue => Pid,
         BooleanValue => Boolean,
         DotNetObject { Value: System.Collections.IEnumerable } => Enumerable,
         NilValue => Nil,

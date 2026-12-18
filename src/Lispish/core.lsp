@@ -1403,3 +1403,40 @@
 (defpattern cons (head tail) `(%cons ,head ,tail))
 (defpattern number (p) `(? number? ,p))
 (defpattern integer (p) `(? integer? ,p))
+
+; ---- processes
+
+; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
+(define (receive-accepting parsed)
+  (concat (apply concat (map (lambda (clause)
+                               (concat (list (first clause))
+                                       (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
+                                       (list true)))
+                             parsed))
+          (if (some match-else? parsed) '() (list :else false))))
+
+; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
+; fits, and gives the value of its result. The patterns are those of match, and a guard may follow a pattern, as in
+; match. A message that no pattern fits is left in the mailbox for a later receive, in the order it arrived. If there is
+; an after, and no message that fits comes in that many milliseconds, it is the body of the after that is run. After 0
+; takes a message if one is there, and does not wait if none is. It can be used where await can.
+(defmacro receive (& clauses)
+  (let (final (if (empty? clauses) nil (last clauses))
+        timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after"))
+        arms (if timed? (take (- (count clauses) 1) clauses) clauses)
+        milliseconds (if timed? (second final) nil)
+        after-body (if timed? (rest (rest final)) '())
+        message (gensym "message")
+        each (gensym "each"))
+    (when (and timed? (< (count final) 2)) (union-fail "receive" "after expects (after milliseconds body...)"))
+    (when (and (not timed?) (empty? arms)) (union-fail "receive" "needs a pattern to wait for, or an after"))
+    (if (empty? arms)
+        `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
+        (let (parsed (match-clauses arms)
+              accept `(lambda (,each) (match ,each ,@(receive-accepting parsed)))
+              ; A message that is taken fits a clause, so what is not covered is not an error of the receive.
+              chosen `(match ,message ,@arms ,@(if (some match-else? parsed) '() '(:else (union-fail "receive" "no clause fits")))))
+          `(let (,message (await (receive-message ,accept ,milliseconds)))
+             ,(if timed?
+                  `(if (receive-timeout? ,message) (do ,@after-body) ,chosen)
+                  chosen))))))

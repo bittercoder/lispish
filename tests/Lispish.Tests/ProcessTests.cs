@@ -46,8 +46,13 @@ public class ProcessTests : IDisposable
         Assert.Equal("false", await Run("(pid? :a)"));
 
     [Fact]
-    public async Task APidHasATypeOfItsOwn() =>
-        Assert.Equal("\"pid\"", await Run("(match (spawn (async-lambda () nil)) (pid p) \"pid\" :else \"other\")"));
+    public async Task APidIsAType() =>
+        Assert.Equal("(:a-pid :other)", await Run("""
+            (defgeneric describe (x))
+            (defmethod describe ((x pid)) :a-pid)
+            (defmethod describe (x) :other)
+            (list (describe (spawn (async-lambda () nil))) (describe 1))
+            """));
 
     [Fact]
     public async Task SpawnRunsTheFunctionWithTheArguments()
@@ -394,13 +399,15 @@ public class ProcessTests : IDisposable
     // ---- many processes on one thread
 
     [Fact]
-    public async Task EveryProcessRunsOnTheSameThreadAndNotTheCallers()
+    public async Task ProcessesThatAreAliveTogetherRunOnOneThreadThatIsNotTheCallers()
     {
         await Run("""
-            (define ps (apply list (map (lambda (i) (spawn (async-lambda () (log "thread" (thread-id))))) (range 20))))
+            (define ps (apply list (map (lambda (i) (spawn (async-lambda () (receive :go (log "thread" (thread-id)))))) (range 20))))
+            (doseq (p ps) (send p :go))
             (doseq (p ps) (await (wait-exit p)))
             """);
         var threads = Log.Select(l => l.Split(' ')[1]).Distinct().ToArray();
+        Assert.Equal(20, Log.Length);
         Assert.Single(threads);
         Assert.NotEqual(System.Environment.CurrentManagedThreadId.ToString(), threads[0]);
     }
