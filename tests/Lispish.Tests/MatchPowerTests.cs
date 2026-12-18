@@ -181,11 +181,19 @@ public class MatchPowerTests
             (total '(1 2 3))
             """));
 
-    [Fact]
-    public void ACaseOfAReplacedUnionIsNoLongerARecordPattern() =>
-        Fails("circle", "(defunion u (circle r)) (defunion u (rect w h)) (match 1 (circle n) 1 :else 0)");
+    [Theory] // the case's constructor still works, so it is still a record
+    [InlineData("(defunion u (circle r)) (defunion u (rect w h))")]
+    [InlineData("(defrecord circle (r)) (defunion u (circle r)) (defunion u (rect w h))")]
+    [InlineData("(defunion u (circle r)) (macroexpand '(defunion u (rect w h)))")]
+    public void ACaseOfAReplacedUnionIsStillARecordPattern(string definitions) =>
+        Assert.Equal("1", Eval(definitions + " (match (circle 1) (circle n) n :else 0)"));
 
     [Fact]
     public void ATypePatternCanHoldAConstant() =>
         Assert.Equal(":five", Eval("(match 5 (long 5) :five :else :no)"));
+
+    [Theory]
+    [InlineData("(match 6 (long 5) :five :else :no)")]
+    [InlineData("(match 5 (long \"a\") :a :else :no)")]
+    public void AConstantInATypePatternHasToBeEqual(string source) => Assert.Equal(":no", Eval(source));
 }

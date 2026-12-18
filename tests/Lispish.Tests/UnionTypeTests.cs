@@ -135,6 +135,11 @@ public class UnionMatchTests
         Assert.Equal("1", Eval("(defunion U (long n)) (defunion U long string) (match 5 (long n) 1 :else 0)"));
 
     [Fact]
+    public void ATypeUnionThatIsOnlyExpandedForgetsNoRecords() =>
+        Assert.Equal("1", Eval("(defunion U (circle r)) (macroexpand '(defunion U long string)) " +
+            "(match (circle 1) (circle n) n :else 0)"));
+
+    [Fact]
     public void ABareNameAmongRecordCasesIsAskedAboutNotTakenForAType() =>
         Assert.Contains("write (dot) for a case with no fields", Assert.Throws<EvalException>(() =>
             Eval("(defunion shape (circle r) dot)")).Detail);
