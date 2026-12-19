@@ -697,4 +697,128 @@ public class ActorTests : IDisposable
             """);
         Assert.Equal(["info exit :gone", "true"], Log);
     }
+
+    // ---- groups
+
+    private const string Waiting = "(define-async (waiter) (receive :go nil))";
+
+    [Fact]
+    public async Task AProcessCanJoinAGroupAndTheGroupListsItsMembersInOrder() =>
+        Assert.Equal("(true true)", await Run(Waiting + """
+            (define a (spawn waiter))
+            (define b (spawn waiter))
+            (group-join :workers b)
+            (group-join :workers a)
+            (define members (group-members :workers))
+            (list (equals (first members) a) (equals (second members) b))
+            """));
+
+    [Fact]
+    public async Task AProcessThatJoinsWithoutAPidJoinsItself()
+    {
+        await Run(Waiting + """
+            (define p (spawn (async-lambda ()
+                               (group-join :g)
+                               (receive :go (log (equals (first (group-members :g)) (self)))))))
+            (await (log-count 0))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (send p :go)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["true"], Log);
+    }
+
+    [Fact]
+    public async Task JoiningTwiceIsOneMembership() =>
+        Assert.Equal("1", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :g a)
+            (group-join :g a)
+            (count (group-members :g))
+            """));
+
+    [Fact]
+    public async Task LeavingTakesAProcessOutOfTheGroup() =>
+        Assert.Equal("0", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :g a)
+            (group-leave :g a)
+            (count (group-members :g))
+            """));
+
+    [Fact]
+    public async Task AProcessThatEndsLeavesItsGroups() =>
+        Assert.Equal("(0 0)", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :one a)
+            (group-join :two a)
+            (send a :go)
+            (await (wait-exit a))
+            (list (count (group-members :one)) (count (group-members :two)))
+            """));
+
+    [Fact]
+    public async Task AGroupThatHasNoMembersIsNotListed() =>
+        Assert.Equal("((:one) ())", await Run(Waiting + """
+            (define a (spawn waiter))
+            (define b (spawn waiter))
+            (group-join :one a)
+            (group-join :two b)
+            (send b :go)
+            (await (wait-exit b))
+            (list (groups) (group-members :nobody))
+            """).Replace("(:one)", "(:one)"));
+
+    [Fact]
+    public async Task ASendToAGroupReachesEveryMemberAndSaysHowMany()
+    {
+        var sent = await Run("""
+            (define-async (listener name) (receive m (log name m)))
+            (define a (spawn listener :a))
+            (define b (spawn listener :b))
+            (define c (spawn listener :c))
+            (group-join :all a)
+            (group-join :all b)
+            (define count (group-send :all :hello))
+            (await (wait-exit a))
+            (await (wait-exit b))
+            (send c :nothing)
+            count
+            """);
+        Assert.Equal("2", sent);
+        Assert.Equal([":a :hello", ":b :hello"], Log.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task EachMemberOfAGroupGetsItsOwnCopyOfWhatIsChangeable()
+    {
+        await Run("""
+            (define-async (listener) (receive m (log (.Count m))))
+            (define a (spawn listener))
+            (define b (spawn listener))
+            (group-join :all a)
+            (group-join :all b)
+            (define d (dict (:x 1)))
+            (group-send :all d)
+            (.Add d "y" 2)
+            (await (wait-exit a))
+            (await (wait-exit b))
+            """);
+        Assert.Equal(["1", "1"], Log);
+    }
+
+    [Fact]
+    public async Task ASendToAGroupWithNoMembersGivesZero() =>
+        Assert.Equal("0", await Run("(group-send :nobody :hello)"));
+
+    [Fact]
+    public async Task ADeadProcessCannotJoinAGroup()
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+            (define p (spawn (async-lambda () nil)))
+            (await (wait-exit p))
+            (group-join :g p)
+            """));
+        Assert.Contains("not alive", error.Message);
+    }
 }
