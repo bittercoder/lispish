@@ -110,6 +110,48 @@ public sealed class SiteTests : IDisposable
         Assert.False(File.Exists(Path.Combine(Output, "_framework/dotnet.js.br")));
     }
 
+    // GitHub Pages lets a browser keep a file for hours, and dotnet.js, which names the files it loads, has no hash in
+    // its name. So a deploy was mixed with what a browser had kept, and ran the old runtime.
+    [Fact]
+    public void EveryFileThatIsLoaded_IsAskedForByAVersionOfTheRuntime()
+    {
+        TwoPages();
+        Put("pages/repl.md", "# REPL\n\n```lisp repl\n```\n");
+        Put("pages/nav.txt", "index.md\nguide/a.md\nrepl.md\n");
+        Put("runtime/_framework/dotnet.js", "js");
+        Put("runtime/lispish-client.js",
+            "const w = new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module' });");
+        Put("runtime/lispish-worker.js", "import { x } from './output-limit.js';\nawait import('./_framework/dotnet.js');");
+        Put("runtime/output-limit.js", "export const x = 1;");
+        Put("runtime/lispish-example.js", "import { createRuntime } from \"./lispish-client.js\";");
+
+        SiteBuilder.Build(Source, Output, Path.Combine(_root, "runtime"));
+
+        var version = System.Text.RegularExpressions.Regex.Match(Read("lispish-worker.js"), @"output-limit\.js\?v=(\w+)'")
+            .Groups[1].Value;
+        Assert.NotEmpty(version);
+        Assert.Contains($"new URL('./lispish-worker.js?v={version}', import.meta.url)", Read("lispish-client.js"));
+        Assert.Contains($"import('./_framework/dotnet.js?v={version}')", Read("lispish-worker.js"));
+        Assert.Contains($"\"./lispish-client.js?v={version}\"", Read("lispish-example.js"));
+        Assert.Contains($"guide/../lispish-example.js?v={version}'".Replace("guide/", ""), Read("guide/a.html"));
+        Assert.Contains($"lispish-example.css?v={version}", Read("guide/a.html"));
+        Assert.Contains($"theme.js?v={version}", Read("guide/a.html"));
+    }
+
+    [Fact]
+    public void TheVersion_ChangesWithTheRuntime()
+    {
+        TwoPages();
+        Put("runtime/_framework/dotnet.js", "one");
+        SiteBuilder.Build(Source, Output, Path.Combine(_root, "runtime"));
+        var first = Read("guide/a.html");
+
+        Put("runtime/_framework/dotnet.js", "two");
+        SiteBuilder.Build(Source, Output, Path.Combine(_root, "runtime"));
+
+        Assert.NotEqual(first, Read("guide/a.html"));
+    }
+
     [Fact]
     public void EveryPage_HasTheLogoForEachTheme_AndTheIcon()
     {
