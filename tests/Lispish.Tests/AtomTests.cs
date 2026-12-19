@@ -24,7 +24,7 @@ public class AtomTests
     [InlineData("(immutable? #\\a)", "true")]
     [InlineData("(immutable? nil)", "true")]
     [InlineData("(immutable? true)", "true")]
-    [InlineData("(immutable? (self))", "true")]
+    [InlineData("(immutable? (spawn (lambda () 1)))", "true")]
     [InlineData("(immutable? inc)", "true")]
     [InlineData("(immutable? '(1 2 (3)))", "true")]
     [InlineData("(immutable? '())", "true")]
@@ -39,7 +39,8 @@ public class AtomTests
     [InlineData("(immutable? (hash-map :a (hash-set 1)))", "false")]
     [InlineData("(immutable? (set (dict)))", "false")]
     [InlineData("(immutable? (do (defrecord box (v)) (box (dict))))", "false")]
-    [InlineData("(immutable? (lambda (x) x))", "false")]
+    [InlineData("(immutable? (lambda (x) x))", "true")] // made at the top level, so it holds only what is shared anyway
+    [InlineData("(immutable? (let (n 1) (lambda (x) n)))", "false")]
     [InlineData("(immutable? (map inc '(1)))", "false")]
     [InlineData("(immutable? (new System.Text.StringBuilder))", "false")]
     public void ImmutableSaysWhatIsSafeToShare(string source, string expected) => Assert.Equal(expected, Eval(source));

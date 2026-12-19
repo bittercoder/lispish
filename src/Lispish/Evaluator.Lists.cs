@@ -37,6 +37,7 @@ public sealed partial class Evaluator
         DefinePairs();
         DefineVectors();
         DefineMapsAndSets();
+        DefineAtoms();
         DefineSequenceFunction("filter", Function, Filter);
 
         // The traditional names are the very same functions.
