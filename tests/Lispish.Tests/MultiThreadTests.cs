@@ -45,7 +45,7 @@ public class MultiThreadTests : IDisposable
     // ---- the setting
 
     [Fact]
-    public void ThereIsOneThreadUnlessItIsSaid() => Assert.Equal(1, new Evaluator().ProcessThreads);
+    public void ThereIsOneThreadPerCoreUnlessItIsSaid() => Assert.Equal(Environment.ProcessorCount, new Evaluator().ProcessThreads);
 
     [Fact]
     public void AtLeastOneThreadIsNeeded() =>
