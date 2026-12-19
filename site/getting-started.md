@@ -3,9 +3,12 @@
 ## Running examples here
 
 Each example on these pages is an editor, and runs by itself: when you first scroll to it, and again when you edit it
-and pause, so that a mistake shows as you go. Code that is not finished, with a bracket still open, waits until it is.
-**Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it again, **Stop** appears when a run has gone on for two
-seconds, and **Reset** puts the original code back. The first visit downloads the runtime, which is about 8 MB.
+and pause for a moment, so that a mistake shows as you go. Code that is not finished, with a bracket still open, waits
+until it is. Code that is run as you type is stopped if it takes more than about a quarter of a second of work, as a loop
+you have not finished writing might, and says so.
+
+**Run** or **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it again, without that limit. **Stop** appears when a run has gone
+on for two seconds, and **Reset** puts the original code back. The first visit downloads the runtime, which is about 8 MB.
 
 Every example starts from nothing: definitions made in one are not seen by another. To build things up a step at a
 time, use the [REPL](repl.md).
