@@ -11,6 +11,10 @@
   "True unless all the arguments are equal, as = would say."
   (not (apply = args)))
 
+(define (!= & args)
+  "The same as not=, spelled as in C#."
+  (apply not= args))
+
 ; Whether exactly one of the two is true.
 (define (xor a b)
   "True if exactly one of the two is true."
