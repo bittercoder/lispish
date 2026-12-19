@@ -22,53 +22,31 @@
     color: var(--lispish-text);
 }
 
-/* The bars above and below an example hold its buttons, and are a little set apart from it. */
-.lispish-top,
+/* The bar below an example holds its buttons, and is a little set apart from it. */
 .lispish-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     padding: 5px 8px 5px 14px;
+    border-top: 1px solid var(--lispish-border);
     background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
     color: var(--lispish-muted);
     font: 12px var(--sans, system-ui, sans-serif);
-}
-
-.lispish-top {
-    min-height: 37px; /* as tall as the bar below, with its buttons */
-    border-bottom: 1px solid var(--lispish-border);
-}
-
-.lispish-bar {
-    border-top: 1px solid var(--lispish-border);
 }
 
 .lispish-bar .lispish-status {
     margin-right: auto;
 }
 
-/* Until the example is mounted its bars are drawn as they will be, so that nothing moves when it is. */
-.lispish-example:not(.lispish-mounted)::before,
+/* Until the example is mounted its bar is drawn as it will be, so that nothing moves when it is. */
 .lispish-example:not(.lispish-mounted)::after {
     content: "";
-    display: flex;
-    align-items: center;
+    display: block;
     box-sizing: border-box;
     height: 37px;
-    padding: 0 8px 0 14px;
-    background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
-    color: var(--lispish-muted);
-    font: 12px var(--sans, system-ui, sans-serif);
-}
-
-.lispish-example:not(.lispish-mounted)::before {
-    content: "lispish";
-    border-bottom: 1px solid var(--lispish-border);
-}
-
-.lispish-example:not(.lispish-mounted)::after {
     border-top: 1px solid var(--lispish-border);
+    background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
 }
 
 .lispish-bar button {
@@ -138,6 +116,11 @@
     background: transparent;
     color: transparent;
     caret-color: var(--lispish-text);
+}
+
+/* The editor is at the top of an example, so the ring around it follows the corners there. */
+.lispish-example > .lispish-editor:first-child {
+    border-radius: calc(var(--radius, 10px) - 1px) calc(var(--radius, 10px) - 1px) 0 0;
 }
 
 .lispish-editor:focus-within {
