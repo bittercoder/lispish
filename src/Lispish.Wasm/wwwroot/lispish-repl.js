@@ -5,7 +5,7 @@
 import { createRuntime, Stopped } from './lispish-client.js';
 import { coloured, create, createEditor, outputLine } from './lispish-editor.js';
 import { createSlowness } from './slow.js';
-import { applyCompletion, createHistory, historyStep, overflow, prompt, stepSelection, typedAfter } from './repl-logic.js';
+import { createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
 
 const limits = { entries: 2000, characters: 200_000 };
 
@@ -28,12 +28,9 @@ export function mountRepl(container, runtime = createRuntime()) {
     stopButton.hidden = true;
     const offerStop = createSlowness(shown => stopButton.hidden = !shown);
 
-    const menu = create('ul', { class: 'lispish-completions', role: 'listbox', 'aria-label': 'Suggestions' });
-    menu.hidden = true;
-
     container.replaceChildren(
         log,
-        create('div', { class: 'lispish-entry' }, promptText, create('div', { class: 'lispish-field' }, editor.element, menu)),
+        create('div', { class: 'lispish-entry' }, promptText, editor.element),
         create('div', { class: 'lispish-toolbar' }, evaluateButton, newLineButton, formatButton, stopButton, resetButton, status));
 
     const history = createHistory();
@@ -100,7 +97,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     // What is left in the input afterwards is what was typed while finding out that the source was complete.
     async function evaluate(source = input.value, rest = '') {
         if (running || deciding || !source.trim()) return;
-        closeMenu();
+        editor.closeMenu();
         source = source.trimEnd(); // of the new lines that typing ahead leaves behind
         history.add(source);
         echo(source);
@@ -200,75 +197,6 @@ export function mountRepl(container, runtime = createRuntime()) {
         input.focus();
     }
 
-    // Suggestions for the name being typed, shown below the input. As in the terminal, Up and Down choose one, Tab
-    // (or Enter, once one is chosen) takes it, and Esc closes the list.
-    let suggestions = { start: 0, items: [] };
-    let selected = 0;
-    let chosen = false; // whether Up or Down has been used
-    let asked = 0; // goes up with each request and each close, so that an answer that is no longer wanted is dropped
-
-    const menuOpen = () => !menu.hidden;
-
-    function closeMenu() {
-        asked++;
-        suggestions = { start: 0, items: [] };
-        menu.hidden = true;
-        menu.replaceChildren();
-        input.removeAttribute('aria-activedescendant');
-    }
-
-    function showSelection() {
-        [...menu.children].forEach((item, i) => {
-            item.setAttribute('aria-selected', String(i === selected));
-            if (i === selected) {
-                input.setAttribute('aria-activedescendant', item.id);
-                item.scrollIntoView({ block: 'nearest' });
-            }
-        });
-    }
-
-    function openMenu(found) {
-        suggestions = found;
-        selected = 0;
-        chosen = false;
-        menu.replaceChildren(...found.items.map((item, i) => {
-            const entry = create('li', { role: 'option', id: `lispish-completion-${i}` }, item);
-            // Mouse down, not click, so that the input keeps its focus.
-            entry.addEventListener('mousedown', event => {
-                event.preventDefault();
-                selected = i;
-                acceptCompletion();
-            });
-            return entry;
-        }));
-        menu.hidden = false;
-        showSelection();
-    }
-
-    function acceptCompletion() {
-        const item = suggestions.items[selected];
-        const { text, cursor } = applyCompletion(input.value, suggestions.start, input.selectionStart, item);
-        closeMenu();
-        editor.set(text);
-        input.setSelectionRange(cursor, cursor);
-        input.focus();
-    }
-
-    // Asked for as the text changes, and not while code runs, as the answer would wait for it.
-    async function suggest() {
-        const mine = ++asked;
-        const { selectionStart: cursor, selectionEnd, value } = input;
-        if (state !== 'ready' || running || cursor !== selectionEnd) return closeMenu();
-        try {
-            const found = await runtime.complete(value, cursor);
-            if (mine !== asked || input.value !== value || input.selectionStart !== cursor) return;
-            if (found.items.length === 0) closeMenu();
-            else openMenu(found);
-        } catch {
-            if (mine === asked) closeMenu(); // stopped, or the runtime has gone: nothing to suggest
-        }
-    }
-
     function recall(direction) {
         const entry = history[direction](input.value);
         if (entry === null) return false;
@@ -281,25 +209,6 @@ export function mountRepl(container, runtime = createRuntime()) {
     input.addEventListener('keydown', event => {
         if (event.isComposing) return;
         const modified = event.ctrlKey || event.metaKey;
-        if (menuOpen() && !modified && !event.altKey) {
-            if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                selected = stepSelection(selected, suggestions.items.length, event.key);
-                chosen = true;
-                showSelection();
-                event.preventDefault();
-                return;
-            }
-            if (event.key === 'Tab' && !event.shiftKey || event.key === 'Enter' && chosen && !event.shiftKey) {
-                acceptCompletion();
-                event.preventDefault();
-                return;
-            }
-            if (event.key === 'Escape') {
-                closeMenu();
-                event.preventDefault();
-                return;
-            }
-        }
         if (event.key === 'Enter') {
             if (event.shiftKey && !modified) return; // a new line, as in any textarea
             if (!modified) enter(event);
@@ -312,13 +221,6 @@ export function mountRepl(container, runtime = createRuntime()) {
             if (direction && recall(direction)) event.preventDefault();
         }
     });
-    input.addEventListener('input', suggest);
-    // Moving the cursor leaves what was being typed.
-    input.addEventListener('keyup', event => {
-        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) closeMenu();
-    });
-    input.addEventListener('click', closeMenu);
-    input.addEventListener('blur', closeMenu);
     evaluateButton.addEventListener('click', () => { evaluate(); input.focus(); });
     newLineButton.addEventListener('click', newLine);
     formatButton.addEventListener('click', async () => {
