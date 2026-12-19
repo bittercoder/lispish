@@ -47,12 +47,12 @@ public sealed class SiteTests : IDisposable
     {
         var shown = await ExampleRunner.Run("(println \"hi\") (+ 1 2)", TimeSpan.FromSeconds(30));
 
-        Assert.Equal(["Printed:hi\n", "Value:3"], shown!.Select(o => $"{o.Kind}:{o.Text}"));
+        Assert.Equal(["Printed:hi\n", "Value:nil", "Value:3"], shown!.Select(o => $"{o.Kind}:{o.Text}"));
     }
 
     [Fact]
     public async Task AnExample_ThatDoesNotFinish_IsNotShownRun() =>
-        Assert.Null(await ExampleRunner.Run("(sleep 60000)", TimeSpan.FromMilliseconds(200)));
+        Assert.Null(await ExampleRunner.Run("(System.Threading.Thread:Sleep 60000)", TimeSpan.FromMilliseconds(200)));
 
     [Fact]
     public void EveryPage_HasTheNavigation_WithRelativeLinks()

@@ -35,7 +35,8 @@ try
     var source = Path.Combine(repository.FullName, "site");
     SiteBuilder.Load(source); // so that a mistake in a page is heard of before the runtime has been published
     var runtime = withRuntime ? Publish(Path.Combine(artifacts, "wasm")) : null;
-    SiteBuilder.Build(source, output, runtime);
+    // Each example is run for what it shows, which the pages hold, so that they are right before the runtime loads.
+    SiteBuilder.Build(source, output, runtime, run: code => ExampleRunner.RunInFolder(code, TimeSpan.FromSeconds(10)));
 }
 catch (SiteException e)
 {
