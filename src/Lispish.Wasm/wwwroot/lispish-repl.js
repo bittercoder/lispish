@@ -244,7 +244,7 @@ export function mountRepl(container, runtime = createRuntime()) {
         update();
     });
 
-    note('Lispish. Enter evaluates what is complete; Shift+Enter starts a new line; Up and Down recall earlier input.');
+    note('Lispish. Enter evaluates what is complete; Shift+Enter starts a new line; Up and Down recall earlier input; Ctrl+Space lists names.');
     editor.show();
     runtime.start();
     input.focus({ preventScroll: true }); // the page's heading stays in view
