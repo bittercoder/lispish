@@ -374,6 +374,31 @@ object is passed on as it is, so what happens to it is up to the program.
 ;=> :normal
 ```
 
+## What is shared
+
+A message is copied, but what a process is started with is not. The arguments to `spawn` are passed as they are, and the
+function takes along the variables it uses, as any function does. Top-level names made with `define` are shared too. So
+two processes can hold the same `dict`, and change it at once.
+
+To keep to what is safe, give a process only values that cannot be changed (see `immutable?` in the collections page): numbers,
+strings, keywords, lists, vectors, maps and sets of them, and atoms. A process that has to change something shared can hold
+an `atom`, changed with `swap!`, or ask a server process to do it.
+
+`spawn` looks at its arguments, and at the variables its function uses that were made inside another function, and says
+when one is not immutable. By default it writes a warning to standard error and starts the process. `(sharing-check :strict)`
+makes it an error, in which case the process is not started, and `(sharing-check :off)` stops the warnings.
+
+```lisp
+(sharing-check :strict)
+;=> :strict
+(spawn (lambda (table) 1) (dict (:ann 1)))
+;error> spawn: argument 1 is not immutable, so the new process shares it: #<System.Collections.Generic.Dictionary<System.Object,System.Int64>>
+```
+
+`(sharing-check :warn)` goes back to the default.
+
+The check does not see a top-level name that the function uses, or a variable that `set!` changes.
+
 ## Limits
 
 - A guard in `receive` cannot `await`, as it is run for each message that comes in.

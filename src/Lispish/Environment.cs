@@ -228,6 +228,28 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
+    /// <summary>
+    /// The names bound in the scopes around a function, without the outermost scope, which every process shares anyway.
+    /// A shadowed name is given once.
+    /// </summary>
+    internal IEnumerable<(string Name, SExprBase Value)> Captured()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var scope = this; scope?.Parent is not null; scope = scope.Parent)
+        {
+            if (scope._bindings is not null)
+            {
+                foreach (var (name, cell) in scope._bindings)
+                    if (seen.Add(name)) yield return (name, cell.Value);
+                continue;
+            }
+
+            var count = scope._count;
+            for (var i = 0; i < count; i++)
+                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+        }
+    }
+
     /// <summary>The names bound in this scope and those around it. A shadowed name is given once.</summary>
     public IEnumerable<(string Name, SExprBase Value)> Bindings()
     {

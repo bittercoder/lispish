@@ -21,6 +21,46 @@ public sealed partial class Evaluator
     public Action<PidValue, Exception> ProcessCrashed { get; set; } = (pid, error) =>
         Console.Error.WriteLine($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
+    /// <summary>What spawn does about an argument, or a variable its function uses, that is not immutable. Warn unless this says.</summary>
+    public SharingCheck SharingCheck { get; set; } = SharingCheck.Warn;
+
+    /// <summary>What is told of a mutable thing that spawn shares. It is written to standard error unless this is set.</summary>
+    public Action<string> SharingWarning { get; set; } = message => Console.Error.WriteLine("Warning: " + message);
+
+    // Looks at what a new process is given, and what its function holds, and says of each that could be changed by two
+    // processes at once. Strict makes the first an error, so that the process is not started.
+    private void CheckSharing(SExprBase function, IReadOnlyList<SExprBase> args)
+    {
+        if (SharingCheck == SharingCheck.Off) return;
+        var problems = new System.Collections.Generic.List<string>();
+        for (var i = 1; i < args.Count; i++)
+            if (!IsImmutable(args[i]))
+                problems.Add($"spawn: argument {i} is not immutable, so the new process shares it: {args[i].ToSyntax()}");
+        if (function is ClosureValue closure)
+        {
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var form in closure.Body) NamesIn(form, used);
+            foreach (var (name, value) in closure.Environment.Captured())
+                if (used.Contains(name) && !IsImmutable(value))
+                    problems.Add($"spawn: the function uses `{name}`, which is not immutable, so the new process shares it: {value.ToSyntax()}");
+        }
+
+        if (problems.Count == 0) return;
+        if (SharingCheck == SharingCheck.Strict) throw new EvalException(problems[0], default);
+        foreach (var problem in problems) SharingWarning(problem);
+    }
+
+    // Every name written in a form, whether or not it is a variable there: enough to leave out what a function cannot use.
+    private static void NamesIn(SExprBase form, HashSet<string> names)
+    {
+        switch (form)
+        {
+            case Symbol symbol: names.Add(symbol.Name); break;
+            case List list: foreach (var item in list) NamesIn(item, names); break;
+            case VectorValue vector: foreach (var item in vector.Items) NamesIn(item, names); break;
+        }
+    }
+
     /// <summary>How many threads run the processes, which is one unless this says. Set it before the first process starts.</summary>
     public int ProcessThreads
     {
@@ -63,7 +103,19 @@ public sealed partial class Evaluator
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn expects (spawn function argument...)", default);
+            CheckSharing(args[0], args);
             return Processes.Spawn(args[0], [.. args.Skip(1)]);
+        });
+
+        // (sharing-check) is :off, :warn or :strict; (sharing-check :strict) sets it.
+        DefineBuiltin("sharing-check", args =>
+        {
+            if (args.Count > 1) throw new EvalException("sharing-check takes at most one argument", default);
+            if (args.Count == 1)
+                SharingCheck = args[0] is KeywordValue { Name: "off" or "warn" or "strict" } setting
+                    ? Enum.Parse<SharingCheck>(setting.Name, ignoreCase: true)
+                    : throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default);
+            return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         });
 
         DefineBuiltin("self", args =>
@@ -269,4 +321,17 @@ public sealed partial class Evaluator
 
         DefineBuiltin("receive-timeout?", args => Boolean(args is [ReceiveTimeout]));
     }
+}
+
+/// <summary>What spawn does about a mutable argument, or a variable its function uses.</summary>
+public enum SharingCheck
+{
+    /// <summary>Nothing is said.</summary>
+    Off,
+
+    /// <summary>It is told to <see cref="Evaluator.SharingWarning"/>, and the process starts.</summary>
+    Warn,
+
+    /// <summary>It is an error, and the process does not start.</summary>
+    Strict
 }
