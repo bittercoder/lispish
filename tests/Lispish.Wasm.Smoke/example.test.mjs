@@ -82,8 +82,9 @@ test('what was shown is replaced only when the new run has something to show', a
     await answer('IsIncomplete', false);
     assert.deepEqual(view.output, [['value', '1']]);
     worker().say({ type: 'output', id: asked('RunAsync').id, kind: 'error', text: 'Error: no g' });
-    assert.deepEqual(view.output, [['error', 'Error: no g']]);
+    assert.deepEqual(view.output, [['value', '1']]);
     await answer('RunAsync');
+    assert.deepEqual(view.output, [['error', 'Error: no g']]);
     await edit('(def x 1)');
     await answer('IsIncomplete', false);
     await answer('RunAsync');

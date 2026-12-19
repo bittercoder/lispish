@@ -16,10 +16,12 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
     let waiting = null; // the pause after an edit
     let message = '';
     let touched = false; // whether anything has been run or edited
+    let flush = () => {}; // shows what the run has so far, in place of what was shown
 
     let isSlow = false;
     const offerStop = createSlowness(shown => {
         isSlow = shown;
+        if (shown) flush();
         view.stoppable(shown);
         say();
     }, slow);
@@ -48,16 +50,23 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000 } 
         const mine = ++generation;
         run?.dispose();
         ran = source;
-        // What the last run showed stays until this one has something to show, so as not to flicker while typing.
-        let stale = true;
-        const clearStale = () => {
-            if (stale) view.clear();
-            stale = false;
+        // What the last run showed stays, whole, until this one has all of what replaces it, so that the output does not
+        // flicker through the pieces. A run that takes a while is shown as it goes.
+        let held = [];
+        const replace = () => {
+            if (!held) return;
+            view.clear();
+            for (const shown of held) view.show(...shown);
+            held = null;
+        };
+        const clearStale = replace;
+        flush = () => {
+            if (run === current) replace();
         };
         const current = run = runtime.run(source, (kind, text, spans) => {
             if (run !== current) return;
-            clearStale();
-            view.show(kind, text, spans);
+            if (held) held.push([kind, text, spans]);
+            else view.show(kind, text, spans);
         });
         setBusy(true);
         try {
