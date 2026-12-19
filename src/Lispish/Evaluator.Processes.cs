@@ -107,7 +107,8 @@ public sealed partial class Evaluator
                 throw new EvalException("spawn expects (spawn function argument...)", default);
             CheckSharing(args[0], args);
             return Processes.Spawn(args[0], [.. args.Skip(1)]);
-        });
+        },
+            signature: "f & args", doc: "Starts a process that calls f with the arguments, and gives its pid at once.");
 
         // (sharing-check) is :off, :warn or :strict; (sharing-check :strict) sets it.
         DefineBuiltin("sharing-check", args =>
@@ -118,12 +119,14 @@ public sealed partial class Evaluator
                     ? Enum.Parse<SharingCheck>(setting.Name, ignoreCase: true)
                     : throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default);
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
-        });
+        },
+            signature: "[mode]", doc: "Gives how spawn treats a mutable argument or variable that it would share: :off, :warn or :strict. With a mode, sets it.");
 
         DefineBuiltin("self", args =>
             args.Count == 0
                 ? ProcessSystem.Current?.Pid ?? throw new EvalException("self: not in a process", default)
-                : throw new EvalException("self expects no arguments", default));
+                : throw new EvalException("self expects no arguments", default),
+            signature: "", doc: "The pid of the process that runs it. It is an error outside a process.");
 
         DefineBuiltin("send", args =>
         {
@@ -132,7 +135,8 @@ public sealed partial class Evaluator
             var target = to is KeywordValue name ? Processes.WhereIs(name.Name) : ((PidValue)to).Target;
             target?.Mailbox.Post(MessageCopy.Of(message));
             return message;
-        });
+        },
+            signature: "pid message", doc: "Puts a message in the mailbox of a process, which may be given by its registered name instead of its pid, and gives the message.");
 
         // Names: (register :name pid) lets anything send to :name, until the process ends.
         DefineBuiltin("register", args =>
@@ -141,34 +145,42 @@ public sealed partial class Evaluator
                 throw new EvalException("register expects (register :name pid)", default);
             Processes.Register(name.Name, TargetOf(pid));
             return Boolean(true);
-        });
+        },
+            signature: "name pid", doc: "Lets anything send to the keyword name, until the process ends.");
 
         DefineBuiltin("unregister", args =>
             args is [KeywordValue name]
                 ? Boolean(Processes.Unregister(name.Name))
-                : throw new EvalException("unregister expects (unregister :name)", default));
+                : throw new EvalException("unregister expects (unregister :name)", default),
+            signature: "name", doc: "Takes away a registered name, and says whether there was one.");
 
         DefineBuiltin("whereis", args =>
             args is [KeywordValue name]
                 ? Processes.WhereIs(name.Name)?.Pid ?? (SExprBase)NilValue.Instance
-                : throw new EvalException("whereis expects (whereis :name)", default));
+                : throw new EvalException("whereis expects (whereis :name)", default),
+            signature: "name", doc: "The pid registered under the keyword name, or nil if there is none.");
 
         DefineBuiltin("registered", args =>
             args.Count == 0
                 ? new List([.. Processes.Registered().Select(n => (SExprBase)new KeywordValue(n))])
-                : throw new EvalException("registered expects no arguments", default));
+                : throw new EvalException("registered expects no arguments", default),
+            signature: "", doc: "A list of the names that are registered.");
 
-        DefineBuiltin("pid?", args => Boolean(args is [PidValue]));
+        DefineBuiltin("pid?", args => Boolean(args is [PidValue]),
+            signature: "x", doc: "True if x is a pid.");
 
         DefineBuiltin("process-alive?", args =>
-            args is [PidValue pid] ? Boolean(pid.Target is { Reason: null }) : throw new EvalException("process-alive? expects a pid", default));
+            args is [PidValue pid] ? Boolean(pid.Target is { Reason: null }) : throw new EvalException("process-alive? expects a pid", default),
+            signature: "pid", doc: "True if the process has not ended.");
 
         DefineBuiltin("exit-reason", args =>
-            args is [PidValue pid] ? pid.Target?.Reason ?? NilValue.Instance : throw new EvalException("exit-reason expects a pid", default));
+            args is [PidValue pid] ? pid.Target?.Reason ?? NilValue.Instance : throw new EvalException("exit-reason expects a pid", default),
+            signature: "pid", doc: "Why the process ended, which is nil while it runs.");
 
         // A task that gives the reason a process ended, which is at once if it has.
         DefineBuiltin("wait-exit", args =>
-            args is [PidValue { Target: { } process }] ? FromDotNet(process.Exited) : throw new EvalException("wait-exit expects a pid", default));
+            args is [PidValue { Target: { } process }] ? FromDotNet(process.Exited) : throw new EvalException("wait-exit expects a pid", default),
+            signature: "pid", doc: "Gives a task for the reason the process ended, which is at once if it has.");
 
         // What receive is made of: a task that gives the first message the function accepts, or receive-timeout? when
         // none came in the given milliseconds.
@@ -184,7 +196,8 @@ public sealed partial class Evaluator
                 : n.Value
                 : null;
             return FromDotNet(process.Mailbox.Receive(accept, milliseconds));
-        });
+        },
+            signature: "accept milliseconds", doc: "What receive is made of: gives a task for the first message that the function accept takes, or receive-timeout? if none came in the milliseconds, or nil for no limit.");
 
         DefineBuiltin("spawn-link", args =>
         {
@@ -192,7 +205,8 @@ public sealed partial class Evaluator
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
             Self("spawn-link");
             return Processes.Spawn(args[0], [.. args.Skip(1)], link: true);
-        });
+        },
+            signature: "f & args", doc: "Starts a process that is linked to the one that runs it, and gives its pid.");
 
         DefineBuiltin("spawn-monitor", args =>
         {
@@ -202,7 +216,8 @@ public sealed partial class Evaluator
             var reference = Processes.NewRef();
             var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference);
             return new List([pid, reference]);
-        });
+        },
+            signature: "f & args", doc: "Starts a process that the one that runs it monitors, and gives a list of its pid and the ref of the monitor.");
 
         DefineBuiltin("link", args =>
         {
@@ -210,7 +225,8 @@ public sealed partial class Evaluator
             var self = Self("link");
             Processes.Link(self, TargetOf(pid));
             return Boolean(true);
-        });
+        },
+            signature: "pid", doc: "Links the process that runs it to another. When either ends for any reason but :normal, the other ends too, unless it traps exits.");
 
         DefineBuiltin("unlink", args =>
         {
@@ -218,14 +234,16 @@ public sealed partial class Evaluator
             var self = Self("unlink");
             if (pid.Target is { } other) Processes.Unlink(self, other);
             return Boolean(true);
-        });
+        },
+            signature: "pid", doc: "Undoes a link.");
 
         DefineBuiltin("monitor", args =>
         {
             if (args is not [PidValue pid]) throw new EvalException("monitor expects a pid", default);
             var self = Self("monitor");
             return Processes.Monitor(self, TargetOf(pid));
-        });
+        },
+            signature: "pid", doc: "Gives a ref, and when the process ends the one that monitors it gets (:down ref pid reason).");
 
         DefineBuiltin("demonitor", args =>
         {
@@ -233,14 +251,16 @@ public sealed partial class Evaluator
             var self = Self("demonitor");
             Processes.Demonitor(self, reference);
             return Boolean(true);
-        });
+        },
+            signature: "ref", doc: "Stops a monitor.");
 
         DefineBuiltin("trap-exit", args =>
         {
             var self = Self("trap-exit");
             if (args is not [var flag]) throw new EvalException("trap-exit expects true or false", default);
             return Boolean(ProcessSystem.TrapExits(self, IsTruthy(flag)));
-        });
+        },
+            signature: "flag", doc: "With true, an exit signal that would have ended the process is a message, (:exit pid reason), instead. Gives what it was before.");
 
         // (exit reason) ends the process that runs it, and (exit pid reason) sends an exit signal to a process.
         DefineBuiltin("exit", args =>
@@ -257,7 +277,8 @@ public sealed partial class Evaluator
                 default:
                     throw new EvalException("exit expects (exit reason) or (exit pid reason)", default);
             }
-        });
+        },
+            signature: "[pid] reason", doc: "With a reason, ends the process that runs it with that reason, which is not an error. With a pid first, sends an exit signal to that process.");
 
         // Groups: (group-join :name [pid]) makes a process one of the members of a group, which it is until it leaves or
         // ends, (group-send :name message) sends to every member and says how many, and (group-members :name) lists them.
@@ -267,7 +288,8 @@ public sealed partial class Evaluator
                 throw new EvalException("group-join expects (group-join :group [pid])", default);
             Processes.Join(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-join"));
             return Boolean(true);
-        });
+        },
+            signature: "group [pid]", doc: "Makes a process, by default the one that runs it, a member of a group named by a keyword, until it leaves or ends.");
 
         DefineBuiltin("group-leave", args =>
         {
@@ -275,17 +297,20 @@ public sealed partial class Evaluator
                 throw new EvalException("group-leave expects (group-leave :group [pid])", default);
             Processes.Leave(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-leave"));
             return Boolean(true);
-        });
+        },
+            signature: "group [pid]", doc: "Takes a process, by default the one that runs it, out of a group.");
 
         DefineBuiltin("group-members", args =>
             args is [KeywordValue group]
                 ? new List([.. Processes.Members(group.Name).Select(m => (SExprBase)m.Pid)])
-                : throw new EvalException("group-members expects (group-members :group)", default));
+                : throw new EvalException("group-members expects (group-members :group)", default),
+            signature: "group", doc: "A list of the pids in a group.");
 
         DefineBuiltin("groups", args =>
             args.Count == 0
                 ? new List([.. Processes.Groups().Select(g => (SExprBase)new KeywordValue(g))])
-                : throw new EvalException("groups expects no arguments", default));
+                : throw new EvalException("groups expects no arguments", default),
+            signature: "", doc: "A list of the names of the groups.");
 
         DefineBuiltin("group-send", args =>
         {
@@ -294,34 +319,41 @@ public sealed partial class Evaluator
             var members = Processes.Members(group.Name);
             foreach (var member in members) member.Mailbox.Post(MessageCopy.Of(message));
             return new IntValue(members.Length);
-        });
+        },
+            signature: "group message", doc: "Sends a message to every member of a group, and gives how many there were.");
 
         // What there is to know of the processes: (processes) are the pids alive, (process-info pid) is a task of a dict
         // of what is known of one, and (process-mailbox pid) is a task of the messages that are waiting in its mailbox.
         DefineBuiltin("processes", args =>
             args.Count == 0
                 ? new List([.. Processes.Alive()])
-                : throw new EvalException("processes expects no arguments", default));
+                : throw new EvalException("processes expects no arguments", default),
+            signature: "", doc: "A list of the pids of the processes alive.");
 
         DefineBuiltin("process-info", args =>
             args is [PidValue pid]
                 ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: false))
-                : throw new EvalException("process-info expects a pid", default));
+                : throw new EvalException("process-info expects a pid", default),
+            signature: "pid", doc: "Gives a task for what is known of a process.");
 
         DefineBuiltin("process-mailbox", args =>
             args is [PidValue pid]
                 ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: true))
-                : throw new EvalException("process-mailbox expects a pid", default));
+                : throw new EvalException("process-mailbox expects a pid", default),
+            signature: "pid", doc: "Gives a task for the messages waiting in the mailbox of a process.");
 
         // The process that started the one running, or nil if the host did.
         DefineBuiltin("parent", args =>
             args.Count == 0
                 ? Self("parent").Parent ?? (SExprBase)NilValue.Instance
-                : throw new EvalException("parent expects no arguments", default));
+                : throw new EvalException("parent expects no arguments", default),
+            signature: "", doc: "The pid of the process that started the one that runs it, or nil if the host did.");
 
-        DefineBuiltin("ref?", args => Boolean(args is [RefValue]));
+        DefineBuiltin("ref?", args => Boolean(args is [RefValue]),
+            signature: "x", doc: "True if x is a ref, such as a monitor gives.");
 
-        DefineBuiltin("receive-timeout?", args => Boolean(args is [ReceiveTimeout]));
+        DefineBuiltin("receive-timeout?", args => Boolean(args is [ReceiveTimeout]),
+            signature: "x", doc: "True if x is what receive-message gives when no message came in time.");
     }
 }
 

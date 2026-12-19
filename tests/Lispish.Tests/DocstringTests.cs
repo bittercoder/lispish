@@ -98,3 +98,16 @@ public class SpecialFormTableTests
         Assert.StartsWith("(if test then [else])\nEvaluates then", ((StringValue)evaluator.Eval(Parser.ParseAll("(doc-string 'if)").First())).Value);
     }
 }
+
+public class AsyncDocstringTests
+{
+    [Fact]
+    public void AnAsyncFunction_KeepsADocAndShowsItsParameters()
+    {
+        var evaluator = new Evaluator();
+        foreach (var e in Parser.ParseAll("(define-async (fetch url) \"Gets the page.\" url)")) evaluator.Eval(e);
+        Assert.Equal("Gets the page.", evaluator.DocOf("fetch"));
+        var found = new Completer(evaluator).Complete("(fet", 4);
+        Assert.Equal("(fetch url) - Gets the page.", found.Detail(0));
+    }
+}

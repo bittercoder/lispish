@@ -207,7 +207,9 @@
 
 ; ---- sequences
 
-(define (second coll) (first (rest coll)))
+(define (second coll)
+  "The second item of coll."
+  (first (rest coll)))
 
 ; A .NET collection is enumerated again by every call to empty?, first and rest, which loses or repeats the items of
 ; one that can only be read once. What walks a collection with those calls reads it through this, which enumerates it
@@ -299,6 +301,7 @@
 
 ; The items of the lists inside lists, at any depth, in order.
 (define (flatten coll)
+  "The items of the lists inside lists, at any depth, in order. Strings and .NET collections are not looked into."
   (lazy-seq
    (let (items (cached-seq coll))
      (if (empty? items)
@@ -795,6 +798,7 @@
     (pad-left (cl-parameter parameters 0 0) signed)))
 
 (define (title-case text)
+  "The text with the first letter of each word in capitals and the rest lower case, in the invariant culture."
   (.ToTitleCase (.TextInfo System.Globalization.CultureInfo:InvariantCulture) (.ToLowerInvariant text)))
 
 ; Writes one directive and returns the arguments left. previous is the argument last taken, for ~:p.
@@ -940,7 +944,9 @@
         separator (if (empty? options) "" (second options)))
     `(join ,separator (map (lambda (,name) (str ,@(fstr-parts parts))) (cached-seq ,coll)))))
 
-(defmacro fstr (& parts) `(str ,@(fstr-parts parts)))
+(defmacro fstr (& parts)
+  "Makes a string like str, with directives, which are lists that start with a keyword, such as (:fmt \"N2\" x) and (:each (x coll :sep \", \") part...)."
+  `(str ,@(fstr-parts parts)))
 
 ; ---- unions
 
@@ -995,6 +1001,7 @@
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
 ; test for a value of any of them. match takes such a value apart.
 (defmacro defunion (name & written)
+  "Defines a record for each case, as defrecord would, and name? to test for a value of any of them. match takes such a value apart."
   (unless (symbol? name)
     (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   (let (struct? (equals (first written) :struct)
@@ -1057,6 +1064,7 @@
     (union-fail "defpattern" (str name " is a pattern that match has"))))
 
 (defmacro defpattern (name params & body)
+  "Defines a pattern for match: the body is given the parts of the pattern, and gives the pattern that it stands for."
   `(do (pattern-check-name ,(str name))
      (put! pattern-expanders ,(str name) (lambda ,params ,@body))
      ',name))
@@ -1496,6 +1504,7 @@
          (union-fail "match" (str "not exhaustive, missing " (union-names ,missing)))))))
 
 (defmacro match (x & clauses)
+  "Looks at the shape of a value and gives the result of the first clause whose pattern fits it, naming its parts as it does. With no clause that fits, and no :else, it throws NoMatchingClause."
   (let (parsed (apply list (map (lambda (c) (cons (match-expand (first c)) (rest c))) (match-clauses clauses))))
     (match-check parsed)
     (let (value (gensym "match")
@@ -1526,6 +1535,7 @@
 ; an after, and no message that fits comes in that many milliseconds, it is the body of the after that is run. After 0
 ; takes a message if one is there, and does not wait if none is. It can be used where await can.
 (defmacro receive (& clauses)
+  "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."
   (let (final (if (empty? clauses) nil (last clauses))
         timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
                     (odd? (count clauses)))
@@ -1555,9 +1565,14 @@
 
 ; What a clause of a server gives: (reply value state) answers a call, (noreply state) does not, and (stop-server reason
 ; state) ends the server, or (stop-server reason value state) answers a call first.
-(define (reply value state) (list :reply value state))
-(define (noreply state) (list :noreply state))
+(define (reply value state)
+  "What a call clause of a server gives to answer the call with the value, and go on with the state."
+  (list :reply value state))
+(define (noreply state)
+  "What a server clause gives to go on with the state, without answering."
+  (list :noreply state))
 (define (stop-server reason value & more)
+  "What a server clause gives to end the server with the reason: (stop-server reason state), or (stop-server reason value state) to answer a call first."
   (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
 
 ; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
@@ -1607,6 +1622,7 @@
 ; its parent, the process that started it, ends, as a supervisor does to shut it down, and when a clause throws, which it
 ; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
 (defmacro defserver (name & clauses)
+  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match."
   (let (clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
         init (first (clauses-of "init"))
         terminate (first (clauses-of "terminate"))
@@ -1641,6 +1657,7 @@
 ; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
 ; or a name. It is an error if the server ends before it answers, or does not in time.
 (define-async (call server request & more)
+  "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
   (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
         ref (monitor pid)
         timeout (if (empty? more) 5000 (first more)))
@@ -1654,6 +1671,7 @@
 
 ; (tell server message) tells a server something and does not wait. The server is a pid or a name.
 (define (tell server message)
+  "Tells a server, which is a pid or a registered name, something, and does not wait."
   (send server (list :tell message))
   :ok)
 
@@ -1662,11 +1680,19 @@
 ; (child id function argument...) says how a supervisor starts a child, and by what name it knows it. A child is restarted
 ; when it ends, whatever the reason, unless it is made (transient child), which is restarted only when it ends in a
 ; crash, or (temporary child), which never is.
-(define (child id function & args) (list :child id function args :permanent))
+(define (child id function & args)
+  "Says how a supervisor starts a child, and by what name it knows it. It is restarted whenever it ends, unless it is made transient or temporary."
+  (list :child id function args :permanent))
 (define (child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
-(define (permanent spec) (child-with-restart spec :permanent))
-(define (transient spec) (child-with-restart spec :transient))
-(define (temporary spec) (child-with-restart spec :temporary))
+(define (permanent spec)
+  "Gives the child spec, made to be restarted whenever it ends."
+  (child-with-restart spec :permanent))
+(define (transient spec)
+  "Gives the child spec, made to be restarted only when it ends in a crash."
+  (child-with-restart spec :transient))
+(define (temporary spec)
+  "Gives the child spec, made never to be restarted."
+  (child-with-restart spec :temporary))
 
 ; What a supervisor knows of each child that it has: (spec pid), in the order they were started.
 (define (child-start spec)
@@ -1751,6 +1777,7 @@
 ; with the reason :shutdown. It ends its children when it is told to, as by (exit supervisor :shutdown), or when the
 ; process that started it ends. (call supervisor :which-children) gives (id pid) of those that are running.
 (define-async (supervisor strategy children & options)
+  "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
   (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (throw (new System.ArgumentException (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy)))))
   (trap-exit true)

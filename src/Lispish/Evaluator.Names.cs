@@ -52,7 +52,9 @@ public sealed partial class Evaluator
             if (bound != name) continue;
             var parameters = value is ClosureValue closure
                 ? string.Join(" ", closure.Written())
-                : value is BuiltinFunction builtin ? builtin.Signature : null;
+                : value is BuiltinFunction builtin
+                    ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
+                    : null;
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }
 
@@ -74,7 +76,7 @@ public sealed partial class Evaluator
                 {
                     ClosureValue closure => closure.Doc,
                     MacroValue macro => macro.Doc,
-                    BuiltinFunction builtin => builtin.Doc,
+                    BuiltinFunction builtin => builtin.Doc ?? builtin.Async?.Doc,
                     _ => null
                 };
         return null;
