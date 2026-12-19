@@ -620,4 +620,80 @@ public class ActorTests : IDisposable
             (await (wait-exit p))
             seen
             """));
+
+    // ---- terminate
+
+    private const string Db = """
+        (defserver db
+          (init (n) n)
+          (call :get state (reply state state))
+          (call :quit state (stop-server :normal :bye state))
+          (call :fail state (throw (new System.InvalidOperationException "broke")))
+          (info (list :exit from reason) state (do (log "info exit" reason) (noreply state)))
+          (terminate reason state
+            (await (System.Threading.Tasks.Task:Delay 1))
+            (log "terminate" reason state)))
+        """;
+
+    [Fact]
+    public async Task TerminateRunsWhenAServerStopsAndItEndsWithTheReason()
+    {
+        var reason = await Run(Db + Workers + """
+            (define d (spawn db 5))
+            (define me (spawn (async-lambda () (log (await (call d :quit))))))
+            (await (wait-exit me))
+            (await (wait-exit d))
+            """);
+        Assert.Equal(":normal", reason);
+        Assert.Equal([":bye", "terminate :normal 5"], Log);
+    }
+
+    [Fact]
+    public async Task TerminateRunsWhenTheSupervisorShutsTheServerDown()
+    {
+        await Run(Db + Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :db db 7))))
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (exit sup :shutdown)
+            (await (wait-exit sup))
+            """);
+        Assert.Equal(["terminate :shutdown 7"], Log);
+    }
+
+    [Fact]
+    public async Task TerminateRunsWhenAClauseCrashesAndTheServerStillCrashes()
+    {
+        var reason = await Run(Db + Workers + """
+            (define d (spawn db 3))
+            (define me (spawn (async-lambda ()
+                                (try (await (call d :fail)) (catch System.InvalidOperationException e nil)))))
+            (await (wait-exit me))
+            (await (wait-exit d))
+            """);
+        Assert.StartsWith("(:error \"broke", reason);
+        Assert.Single(Log);
+        Assert.StartsWith("terminate (:error \"broke", Log[0]);
+        Assert.EndsWith(" 3", Log[0]);
+    }
+
+    [Fact]
+    public async Task AServerWithoutTerminateDoesNotTrapExits() =>
+        Assert.Equal("false", await Run(Counter + """
+            (define c (spawn counter 1))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (get (await (process-info c)) :trap-exit)
+            """));
+
+    [Fact]
+    public async Task AServerWithTerminateTrapsExitsAndTakesThoseOfOthersAsInfo()
+    {
+        await Run(Db + Workers + """
+            (define d (spawn db 1))
+            (define p (spawn (async-lambda () (link d) (exit :gone))))
+            (await (wait-exit p))
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (log (process-alive? d))
+            """);
+        Assert.Equal(["info exit :gone", "true"], Log);
+    }
 }
