@@ -16,13 +16,14 @@ class FakeWorker {
 const worker = () => FakeWorker.all.at(-1);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-let source, view, runner;
+let source, view, runner, clock;
 
 beforeEach(() => {
     mock.timers.reset();
     mock.timers.enable({ apis: ['setTimeout'] });
     FakeWorker.all = [];
     source = '(f)';
+    clock = 0;
     view = { status: '', stop: false, output: [] };
     runner = createExampleRunner(createRuntime({ createWorker: () => new FakeWorker() }), {
         source: () => source,
@@ -30,7 +31,7 @@ beforeEach(() => {
         stoppable: shown => view.stop = shown,
         clear: () => view.output = [],
         show: (kind, text) => view.output.push([kind, text]),
-    });
+    }, { now: () => clock });
 });
 
 /** The last request made of the worker for the method. */
@@ -215,4 +216,36 @@ test('a run that takes a while shows its output as it comes', async () => {
     worker().say({ type: 'output', id, kind: 'printed', text: 'b' });
 
     assert.deepEqual(view.output, [['printed', 'a'], ['printed', 'b']]);
+});
+
+test('a run says how long it took, once it is done', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    clock = 1000;
+    await answer('RunAsync');
+    assert.equal(view.status, 'Ran in 1000 ms');
+});
+
+test('the time the runtime takes to load is not the time the run took', async () => {
+    runner.run();
+    clock = 5000;
+    worker().say({ type: 'ready' });
+    clock = 5042;
+    await answer('RunAsync');
+    assert.equal(view.status, 'Ran in 42 ms');
+});
+
+test('a run that was not asked for says nothing of its time', async () => {
+    runner.appeared();
+    worker().say({ type: 'ready' });
+    clock = 7;
+    await answer('RunAsync');
+    assert.equal(view.status, '');
+});
+
+test('a run that is stopped does not say how long it took', async () => {
+    runner.run();
+    worker().say({ type: 'ready' });
+    runner.stop();
+    assert.equal(view.status, 'Stopped');
 });
