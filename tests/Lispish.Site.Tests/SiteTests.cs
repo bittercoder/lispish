@@ -192,7 +192,7 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
-    public void EveryPage_EndsWithBackContentsAndNext()
+    public void EveryPage_EndsWithBackAndNext()
     {
         TwoPages();
         SiteBuilder.Build(Source, Output);
@@ -201,55 +201,20 @@ public sealed class SiteTests : IDisposable
         Assert.DoesNotContain("rel=\"prev\"", Read("index.html"));
         Assert.Contains("<a class=\"back\" rel=\"prev\" href=\"../index.html\">", Read("guide/a.html"));
         Assert.DoesNotContain("rel=\"next\"", Read("guide/a.html"));
-        Assert.Contains("<a class=\"up\" href=\"../contents.html\">Contents</a>", Read("guide/a.html"));
+        Assert.DoesNotContain("contents.html", Read("guide/a.html"));
     }
 
+    // The navigation at the side lists every page, and the one-page view was not practical to keep.
     [Fact]
-    public void TheContentsPage_ListsEachChaptersPagesAndSections()
+    public void ThereIsNoContentsPage_OrOnePage_AndTheHeaderDoesNotLinkToThem()
     {
         TwoPages();
-        Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
-        Put("pages/guide/a.md", "# A\n\n## Part one\n");
         SiteBuilder.Build(Source, Output);
 
-        var contents = Read("contents.html");
-        Assert.Contains("<h2>Guides</h2>", contents);
-        Assert.Contains("<a href=\"guide/a.html#part-one\">Part one</a>", contents);
-    }
-
-    [Fact]
-    public void OnePage_HasEveryPage_WithAnchorsThatStayApart()
-    {
-        TwoPages();
-        Put("pages/index.md", "# Home\n\n## Part\n\n[a](guide/a.md) [p](guide/a.md#part) [here](#part) [r](repl.md)\n");
-        Put("pages/guide/a.md", "# A\n\n## Part\n\n[back](../index.md)\n\n```lisp\n1\n```\n");
-        Put("pages/repl.md", "# REPL\n\n<div class=\"lispish-repl\"></div>\n");
-        Put("pages/nav.txt", "index.md\nguide/a.md\nrepl.md\n");
-        SiteBuilder.Build(Source, Output);
-
-        var all = Read("all.html");
-        Assert.Contains("<h2 id=\"guide-a\">A</h2>", all);
-        Assert.Contains("<h3 id=\"index--part\">", all);
-        Assert.Contains("<h3 id=\"guide-a--part\">", all);
-        Assert.Contains("href=\"#guide-a\">a</a>", all);
-        Assert.Contains("href=\"#guide-a--part\">p</a>", all);
-        Assert.Contains("href=\"#index--part\">here</a>", all);
-        Assert.Contains("href=\"#index\">back</a>", all);
-        Assert.Contains("href=\"repl.html\">r</a>", all);
-        Assert.DoesNotContain("class=\"lispish-repl\"", all);
-        Assert.Contains("class=\"lispish-example\"", all);
-        Assert.Contains("from './lispish-example.js'", all);
-    }
-
-    [Theory]
-    [InlineData("all.md")]
-    [InlineData("contents.md")]
-    public void APageThatWouldBeOverwritten_IsRefused(string name)
-    {
-        TwoPages();
-        Put($"pages/{name}", "# X\n");
-        Put("pages/nav.txt", $"index.md\nguide/a.md\n{name}\n");
-        Assert.Contains(name, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+        Assert.False(File.Exists(Path.Combine(Output, "contents.html")));
+        Assert.False(File.Exists(Path.Combine(Output, "all.html")));
+        Assert.DoesNotContain("all.html", Read("index.html"));
+        Assert.DoesNotContain("One page", Read("index.html"));
     }
 
     [Fact]
@@ -291,5 +256,72 @@ public sealed class SiteTests : IDisposable
         TwoPages();
         Put("pages/index.md", "# Home\n\n[x](nowhere.md)\n");
         Assert.Contains("nowhere.md", Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+    }
+
+    [Fact]
+    public void EveryPage_HasASearchBox_ANavigationToggle_AndTheThemeButton_InTheHeader()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        var header = page[page.IndexOf("<header", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("id=\"navtoggle\"", header);
+        Assert.Contains("type=\"search\"", header);
+        Assert.Contains("id=\"theme\"", header);
+        Assert.Contains("id=\"results\"", header);
+        Assert.Contains("from '../docs.js'", page);
+        Assert.True(File.Exists(Path.Combine(Output, "docs.js")));
+        Assert.True(File.Exists(Path.Combine(Output, "search.js")));
+    }
+
+    // Before the page is painted, so that a hidden navigation does not flash open.
+    [Fact]
+    public void TheNavigationState_IsAppliedBeforeTheStyles()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("index.html");
+        Assert.InRange(page.IndexOf("dataset.nav", StringComparison.Ordinal), 0,
+            page.IndexOf("rel=\"stylesheet\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APage_ListsItsSections_InAnOnThisPageColumn()
+    {
+        TwoPages();
+        Put("pages/guide/a.md", "# A\n\n## Part one\n\n### Deeper\n\n## Part two\n");
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        Assert.Contains("<aside class=\"toc\" aria-label=\"On this page\">", page);
+        Assert.Contains("<a href=\"#part-one\">Part one</a>", page);
+        Assert.Contains("<a href=\"#part-two\">Part two</a>", page);
+        Assert.DoesNotContain("<a href=\"#deeper\">", page);
+        Assert.DoesNotContain("class=\"toc\"", Read("index.html"));
+    }
+
+    [Fact]
+    public void TheSearchIndex_HasEachPageAndSection_WithTheirText()
+    {
+        TwoPages();
+        Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
+        Put("pages/guide/a.md", "# A & B\n\nintro\n\n## Part one\n\nabout `define`\n\n```lisp\n(define x 1)\n```\n");
+        SiteBuilder.Build(Source, Output);
+
+        using var index = System.Text.Json.JsonDocument.Parse(Read("search-index.json"));
+        var pages = index.RootElement.GetProperty("pages");
+        Assert.Equal(2, pages.GetArrayLength());
+        Assert.Equal("guide/a.html", pages[1].GetProperty("url").GetString());
+        Assert.Equal("A & B", pages[1].GetProperty("title").GetString());
+        Assert.Equal("Guides", pages[1].GetProperty("chapter").GetString());
+
+        var entry = index.RootElement.GetProperty("entries").EnumerateArray()
+            .Single(e => e.GetProperty("id").GetString() == "part-one");
+        Assert.Equal(1, entry.GetProperty("page").GetInt32());
+        Assert.Equal("Part one", entry.GetProperty("heading").GetString());
+        Assert.Equal("about define", entry.GetProperty("text").GetString());
+        Assert.Equal("(define x 1)", entry.GetProperty("code").GetString());
     }
 }

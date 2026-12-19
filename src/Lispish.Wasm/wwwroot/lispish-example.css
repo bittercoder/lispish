@@ -15,11 +15,72 @@
 }
 
 .lispish-example {
-    margin: 1em 0;
+    margin: 1.3em 0;
     border: 1px solid var(--lispish-border);
-    border-radius: 6px;
+    border-radius: var(--radius, 10px);
     overflow: hidden;
     color: var(--lispish-text);
+}
+
+/* The bars above and below an example hold its buttons, and are a little set apart from it. */
+.lispish-top,
+.lispish-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px 5px 14px;
+    background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
+    color: var(--lispish-muted);
+    font: 12px var(--sans, system-ui, sans-serif);
+}
+
+.lispish-top {
+    border-bottom: 1px solid var(--lispish-border);
+}
+
+.lispish-bar {
+    border-top: 1px solid var(--lispish-border);
+}
+
+.lispish-bar .lispish-status {
+    margin-right: auto;
+}
+
+.lispish-run,
+.lispish-bar button {
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.lispish-run {
+    border: 0;
+    background: var(--iris, #5b4bdb);
+    color: var(--on-accent, #fff);
+    font-weight: 600;
+}
+
+.lispish-run:hover {
+    filter: brightness(1.08);
+}
+
+.lispish-bar button {
+    border: 1px solid var(--lispish-border);
+    background: var(--lispish-background);
+    color: var(--lispish-text);
+}
+
+.lispish-bar button:hover:not(:disabled) {
+    border-color: var(--iris, #5b4bdb);
+    color: var(--iris, #5b4bdb);
+}
+
+.lispish-bar button:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 .lispish-example pre,
@@ -33,7 +94,7 @@
 
 .lispish-example > pre,
 .lispish-editor {
-    padding: 12px;
+    padding: 14px 16px;
     background: var(--lispish-background);
     overflow: auto;
 }
@@ -116,8 +177,9 @@
 .lispish-output {
     max-height: 20em;
     overflow: auto;
-    padding: 8px 12px;
+    padding: 10px 16px;
     border-top: 1px solid var(--lispish-border);
+    background: color-mix(in srgb, var(--lispish-text) 3%, var(--lispish-background));
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }

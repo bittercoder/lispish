@@ -5,19 +5,15 @@ namespace Lispish.Site;
 
 /// <summary>
 /// Builds the site from a folder of Markdown pages, whose nav.txt names each of them, a line each, in the order of the
-/// navigation. A line in square brackets starts a chapter. To these are added a page of contents, and one with all of
-/// them on it.
+/// navigation. A line in square brackets starts a chapter.
 /// </summary>
 public static class SiteBuilder
 {
     // Says that a folder was made by a build, and so may be emptied by the next.
     private const string Marker = ".lispish-site";
 
-    private const string Contents = "contents.md";
-    private const string All = "all.md";
-
     // Embedded files that are written as they are.
-    private static readonly string[] Assets = ["theme.js", "favicon.svg", "logo.svg", "logo-dark.svg"];
+    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg", "logo.svg", "logo-dark.svg"];
 
     public static IReadOnlyList<Page> Load(string source)
     {
@@ -45,8 +41,6 @@ public static class SiteBuilder
             throw new SiteException($"nav.txt lists {missing}, which there is no page for");
         if (present.Except(listed).Order().FirstOrDefault() is { } unlisted)
             throw new SiteException($"{unlisted} is not listed in nav.txt");
-        if (listed.FirstOrDefault(path => path is Contents or All) is { } taken)
-            throw new SiteException($"{taken} is the name of a page that the build makes");
 
         var pages = listed
             .Select((path, i) =>
@@ -79,6 +73,12 @@ public static class SiteBuilder
             }
         }
 
+        // docs.js imports search.js, so it is asked for by the same version as the pages ask for it.
+        using (var docs = new StreamReader(Resource("docs.js")))
+            File.WriteAllText(Path.Combine(output, "docs.js"), version.Length == 0 ? docs.ReadToEnd() : Versioned(docs.ReadToEnd(), version));
+
+        File.WriteAllText(Path.Combine(output, "search-index.json"), SearchIndex(pages));
+
         foreach (var asset in Assets)
         {
             using var from = Resource(asset);
@@ -86,7 +86,7 @@ public static class SiteBuilder
             from.CopyTo(to);
         }
 
-        foreach (var page in pages.Append(ContentsPage(pages)).Append(OnePage(source, pages)))
+        foreach (var page in pages)
         {
             var path = Path.Combine(output, page.HtmlPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -94,51 +94,22 @@ public static class SiteBuilder
         }
     }
 
-    private static Stream Resource(string name) => typeof(SiteBuilder).Assembly.GetManifestResourceStream(name)!;
-
-    private static Page ContentsPage(IReadOnlyList<Page> pages)
-    {
-        var body = new StringBuilder("<h1>Contents</h1>\n");
-        body.Append($"<p><a href=\"{Path.ChangeExtension(All, ".html")}\">Everything on one page</a></p>\n");
-        foreach (var chapter in pages.GroupBy(page => page.Chapter))
+    /// <summary>What the search box looks through: the pages, and the headings of each with their text and code.</summary>
+    public static string SearchIndex(IReadOnlyList<Page> pages) => System.Text.Json.JsonSerializer.Serialize(
+        new
         {
-            if (chapter.Key.Length > 0) body.Append($"<h2>{Encode(chapter.Key)}</h2>\n");
-            body.Append("<ul class=\"contents\">\n");
-            foreach (var page in chapter)
+            pages = pages.Select(page => new { url = page.HtmlPath, title = page.Title, chapter = page.Chapter }),
+            entries = pages.SelectMany((page, i) => page.Entries.Select(entry => new
             {
-                body.Append($"<li><a href=\"{page.HtmlPath}\">{Encode(page.Title)}</a>");
-                if (page.Sections.Count > 0)
-                {
-                    body.Append("\n<ul>\n");
-                    foreach (var section in page.Sections)
-                        body.Append($"<li><a href=\"{page.HtmlPath}#{section.Id}\">{Encode(section.Title)}</a></li>\n");
-                    body.Append("</ul>");
-                }
-
-                body.Append("</li>\n");
-            }
-
-            body.Append("</ul>\n");
-        }
-
-        return new Page(Contents, "Contents", body.ToString(), [], []);
-    }
-
-    // The REPL is left out, being a thing to use rather than to read.
-    private static Page OnePage(string source, IReadOnlyList<Page> pages)
-    {
-        var included = pages.Where(page => !page.HasRepl).Select(page => page.Path).ToHashSet(StringComparer.Ordinal);
-        var body = new StringBuilder("<h1>Everything on one page</h1>\n");
-        var examples = new List<Example>();
-        foreach (var path in pages.Select(page => page.Path).Where(included.Contains))
+                page = i, id = entry.Id, heading = entry.Heading, text = entry.Text, code = entry.Code
+            }))
+        },
+        new System.Text.Json.JsonSerializerOptions
         {
-            var part = Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), included);
-            body.Append($"<section>\n{part.Body}</section>\n");
-            examples.AddRange(part.Examples);
-        }
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        });
 
-        return new Page(All, "Everything on one page", body.ToString(), examples, []);
-    }
+    private static Stream Resource(string name) => typeof(SiteBuilder).Assembly.GetManifestResourceStream(name)!;
 
     private static void Empty(string output)
     {
@@ -215,13 +186,13 @@ public static class SiteBuilder
         var at = pages.TakeWhile(other => other != page).Count();
         if (at < pages.Count)
         {
-            var back = at == 0 ? "" : Step("back", "prev", pages[at - 1], "Back: ");
-            var next = at + 1 == pages.Count ? "" : Step("next", "next", pages[at + 1], "Next: ");
-            footer = $"<footer class=\"pager\">\n{back}<a class=\"up\" href=\"{root}contents.html\">Contents</a>\n{next}</footer>\n";
+            var back = at == 0 ? "" : Step("back", "prev", pages[at - 1], "← Previous");
+            var next = at + 1 == pages.Count ? "" : Step("next", "next", pages[at + 1], "Next →");
+            footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
         }
 
         string Step(string name, string rel, Page to, string label) =>
-            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\">{label}{Encode(to.Title)}</a>\n";
+            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\"><small>{label}</small>{Encode(to.Title)}</a>\n";
 
         var styles = new StringBuilder();
         var script = new StringBuilder();
@@ -233,6 +204,14 @@ public static class SiteBuilder
         if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
 
         var home = pages[0].HtmlPath;
+
+        var toc = "";
+        if (page.Sections.Count > 0)
+        {
+            var links = string.Concat(page.Sections.Select(
+                section => $"<a href=\"#{section.Id}\">{Encode(section.Title)}</a>\n"));
+            toc = $"<aside class=\"toc\" aria-label=\"On this page\">\n<h4>On this page</h4>\n{links}</aside>\n";
+        }
 
         // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
         string Mount(string function, string file, string argument = "") =>
@@ -251,28 +230,45 @@ public static class SiteBuilder
             <link rel="stylesheet" href="{root}site.css{stamp}">
             {styles}</head>
             <body>
-            <header>
+            <header class="top">
+            <button type="button" class="iconbtn" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true" hidden>{Icons.Menu}</button>
             <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" alt="Lispish"></a>
-            <a href="{root}contents.html"{Current(Contents)}>Contents</a>
-            <a href="{root}all.html"{Current(All)}>One page</a>
-            <button type="button" id="theme" hidden></button>
+            <span class="grow"></span>
+            <div class="searchbox" role="search" hidden>{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
+            <span class="grow"></span>
+            <button type="button" class="iconbtn" id="theme" hidden>{Icons.Moon}{Icons.Sun}</button>
             </header>
-            <div class="layout">
-            <nav aria-label="Pages">
+            <div class="shell">
+            <nav class="side" id="side" aria-label="Pages">
             {navigation}</nav>
-            <main>
-            {page.Body}{footer}</main>
-            </div>
-            {Mount("mountThemeToggle", "theme.js", "document.getElementById('theme')")}{script}</body>
+            <main class="main">
+            <article class="article">
+            {page.Body}{footer}</article>
+            </main>
+            {toc}</div>
+            <div id="scrim"></div>
+            {Mount("mountThemeToggle", "theme.js", "document.getElementById('theme')")}{Mount("mountDocs", "docs.js", $"{{ root: '{root}', index: '{root}search-index.json{stamp}' }}")}{script}</body>
             </html>
 
             """;
     }
 
-    // Run before the page is painted. theme.js, which changes what is remembered, comes later.
+    // Run before the page is painted. theme.js and docs.js, which change what is remembered, come later. On a narrow
+    // screen the navigation starts out of the way, as it is a drawer there.
     private const string ApplyTheme =
         "try{const t=localStorage.getItem('lispish-theme');" +
-        "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}";
+        "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}" +
+        "{let n='open';try{n=localStorage.getItem('lispish-nav')==='closed'?'closed':'open'}catch{}" +
+        "document.documentElement.dataset.nav=matchMedia('(max-width:52em)').matches?'closed':n}";
+
+    private static class Icons
+    {
+        private const string Open = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"";
+        public const string Menu = Open + "><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>";
+        public const string Search = Open + "><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>";
+        public const string Moon = Open + " class=\"moon\"><path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z\"/></svg>";
+        public const string Sun = Open + " class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/></svg>";
+    }
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 }

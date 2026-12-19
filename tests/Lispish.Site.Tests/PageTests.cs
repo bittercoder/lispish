@@ -67,4 +67,21 @@ public class PageTests
 
     [Fact]
     public void Headings_HaveAnchors() => Assert.Contains("id=\"two-words\"", Parse("# T\n\n## Two words\n").Body);
+
+    // What search looks through: each heading, with the text and the code that follows it, until the next.
+    [Fact]
+    public void ThePage_IsSplitIntoSearchEntries_ByItsHeadings()
+    {
+        var page = Parse("# T\n\nintro *text*\n\n## Part one\n\nabout `define`\n\n```lisp\n(define x 1)\n```\n\n### Deeper\n\n- a\n- b\n");
+
+        Assert.Equal(
+            [new SearchEntry("t", "T", "intro text", ""),
+             new SearchEntry("part-one", "Part one", "about define", "(define x 1)"),
+             new SearchEntry("deeper", "Deeper", "a b", "")],
+            page.Entries);
+    }
+
+    [Fact]
+    public void ThePageSections_AreTheHeadingsOfTheSecondLevel() =>
+        Assert.Equal([new Section("a", "A"), new Section("b", "B")], Parse("# T\n\n## A\n\n### x\n\n## B\n").Sections);
 }
