@@ -63,6 +63,41 @@ follow `&optional`, but it cannot be combined with `&`, and a `&` word that is n
 ```
 
 
+## Saying what a function does
+
+A string before the rest of the body is the function's doc. `defmacro` and `lambda` take one in the same way. As in
+Clojure, it only counts when more body forms follow it: `(define (name) "Ann")` still gives the string back.
+
+```lisp
+(define (area-of-circle r)
+  "The area of a circle of radius r.\nIt uses pi from System.Math."
+  (* System.Math:PI r r))
+
+(define (greeting) "hello")
+
+(greeting)
+;=> "hello"
+```
+
+`(doc name)` prints the signature of what the name is bound to, and then its doc. It works on the built-in names as
+well, special forms and macros included. `doc-string` gives the same text as a string, for a quoted name.
+
+```lisp
+(define (area-of-circle r)
+  "The area of a circle of radius r.\nIt uses pi from System.Math."
+  (* System.Math:PI r r))
+
+(doc area-of-circle)
+;out> (area-of-circle r)
+;out> The area of a circle of radius r.
+;out> It uses pi from System.Math.
+(doc-string 'inc)
+;=> "(inc x)\nx plus 1."
+```
+
+The REPL and the editors in the browser show the signature and the first line of the doc beside each name they
+offer to complete.
+
 ## Ignoring the arguments
 
 `(constantly value)` makes a function that gives the value back whatever it is called with. Use it where a function is
