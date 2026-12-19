@@ -198,13 +198,26 @@
 }
 
 .lispish-output {
-    max-height: 20em;
+    max-height: calc(20lh + 21px); /* twenty lines, with the padding and the border above */
     overflow: auto;
     padding: 10px 16px;
     border-top: 1px solid var(--lispish-border);
     background: color-mix(in srgb, var(--lispish-text) 3%, var(--lispish-background));
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* macOS hides a scrollbar until it is used, which hides that there is more to read. Styling it keeps it shown.
+   A browser that knows the standard properties ignores these pseudo-elements, so only the others are given those. */
+.lispish-output::-webkit-scrollbar { width: 12px; }
+.lispish-output::-webkit-scrollbar-track { background: color-mix(in srgb, var(--lispish-text) 8%, transparent); }
+.lispish-output::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 6px;
+    background: var(--lispish-muted) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+    .lispish-output { scrollbar-color: var(--lispish-muted) color-mix(in srgb, var(--lispish-text) 8%, transparent); }
 }
 
 .lispish-output:empty {
