@@ -282,6 +282,44 @@ public class LinkTests : IDisposable
         Assert.Equal(":shutdown", reason);
     }
 
+    [Fact]
+    public async Task ATryDoesNotCatchTheEndOfItsProcess()
+    {
+        var reason = await Run("""
+            (define p (spawn (async-lambda ()
+                               (try (exit :x) (catch System.Exception e (log "caught")))
+                               (log "after"))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(":x", reason);
+        Assert.Empty(Log);
+    }
+
+    [Fact]
+    public async Task AFinallyStillRunsWhenTheProcessEnds()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (try (exit :x) (finally (log "cleaned up"))))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["cleaned up"], Log);
+    }
+
+    [Fact]
+    public async Task ATryDoesNotCatchASignalThatEndsTheProcessWhereItWaits()
+    {
+        var reason = await Run("""
+            (define p (spawn (async-lambda ()
+                               (try (receive :never nil) (catch System.Exception e (log "caught")))
+                               (log "after"))))
+            (define killer (spawn (async-lambda () (exit p :stop))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(":stop", reason);
+        Assert.Empty(Log);
+    }
+
     // ---- monitors
 
     [Fact]

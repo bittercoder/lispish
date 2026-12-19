@@ -126,6 +126,74 @@ A process ends when its function returns, or throws. `(exit-reason pid)` is nil 
 A host program is told of a crash by `Evaluator.ProcessCrashed`, which writes it to standard error unless it is set.
 Sending to a process that has ended does nothing.
 
+## Links and exit signals
+
+A process that crashes does not affect another, unless they are linked. `(link pid)` links the process that runs it to
+another, and `(spawn-link function argument...)` starts one that is linked at once. When either ends for any reason but
+`:normal`, the other ends too, with the same reason, and so does any process linked to that one. So a group of
+processes that depend on each other all end together:
+
+```lisp
+(define parent
+  (spawn (async-lambda ()
+           (spawn-link (async-lambda () (throw (new System.InvalidOperationException "oops"))))
+           (receive :never nil))))
+
+(first (await (wait-exit parent)))
+;=> :error
+```
+
+A process that does not want to end can ask to be told instead. After `(trap-exit true)`, an exit signal that would
+have ended it is a message, `(:exit pid reason)`, for `receive`, and that includes a `:normal` end. It is how a process
+watches over others and starts them again:
+
+```lisp
+(define supervisor
+  (spawn (async-lambda ()
+           (trap-exit true)
+           (let (child (spawn-link (async-lambda () (exit :tired))))
+             (receive (list :exit from reason)
+                      (println "the child ended:" reason))))))
+
+(await (wait-exit supervisor))
+;out> the child ended: :tired
+;=> :normal
+```
+
+`(trap-exit flag)` gives what it was before. `(unlink pid)` undoes a link.
+
+`(exit reason)` ends the process that runs it with that reason, which is not an error and is not reported as one. `(exit pid
+reason)` sends an exit signal to another process, which ends it, or is a message if it traps exits. A signal with the
+reason `:normal` does nothing to another process, and `:kill` ends it even if it traps exits, with the reason `:killed`.
+
+```lisp
+(define sleeper (spawn (async-lambda () (receive :never nil))))
+
+(exit sleeper :shutdown)
+(await (wait-exit sleeper))
+;=> :shutdown
+```
+
+## Monitors
+
+A link is both ways and ends processes. A monitor is one way and only tells. `(monitor pid)` gives a ref, and when the
+process ends, whatever the reason, the process that monitors it gets `(:down ref pid reason)`. If it has ended
+already, the reason is `:noproc`. `(spawn-monitor function argument...)` gives `(pid ref)`, and `(demonitor ref)` stops
+the message.
+
+```lisp
+(define watcher
+  (spawn (async-lambda ()
+           (let (started (spawn-monitor (async-lambda () (exit :done)))
+                 ref (second started))
+             (receive (list :down r pid reason)
+                      (println "down" (equals r ref) reason))))))
+
+(await (wait-exit watcher))
+;out> down true :done
+;=> :normal
+```
+
 ## What is sent
 
 A message is copied where it could be changed, so that two processes never hold the same thing. A `dict` or a
@@ -157,8 +225,11 @@ object is passed on as it is, so what happens to it is up to the program.
   does not stop the rest.
 - A turn is only ever ended at an `await`. A process that runs a long loop in a plain `lambda`, or a long call into .NET
   code, keeps the thread until it is done, and the other processes wait.
-- There are no links, monitors or supervisors yet: a process cannot be told that another has ended, except by waiting
-  for it with `wait-exit`.
+- A signal that ends a process takes effect where the process next waits or awaits, so one that is waiting for a .NET
+  task, such as a delay, ends when that is done.
+- A `try` that catches `System.Exception` catches the end of a process too, as it is an exception in it, though the
+  process ends all the same at its next wait.
+- There are no supervisors yet, only what one is made of: links, `trap-exit` and monitors.
 
 A program that hosts the evaluator ends every process, and the thread that runs them, with `evaluator.StopProcesses()`.
 The thread also ends by itself when no process is alive.
