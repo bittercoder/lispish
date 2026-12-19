@@ -34,6 +34,11 @@ public sealed partial class Evaluator
         }
     }
 
+    // The process that a pid is of. A pid that no process of this evaluator made, such as the one that stands for the host
+    // in an exit signal that it sent, is of none.
+    private static LispishProcess TargetOf(PidValue pid) =>
+        pid.Target ?? throw new EvalException($"{pid.ToSyntax()} is not a process that can be linked or monitored", default);
+
     // The process that the code running is part of, for what only a process can do.
     private static LispishProcess Self(string name) =>
         ProcessSystem.Current ?? throw new EvalException($"{name}: not in a process", default);
@@ -101,14 +106,14 @@ public sealed partial class Evaluator
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
             var self = Self("spawn-monitor");
             var pid = Processes.Spawn(args[0], [.. args.Skip(1)]);
-            return new List([pid, Processes.Monitor(self, pid.Target!)]);
+            return new List([pid, Processes.Monitor(self, TargetOf(pid))]);
         });
 
         DefineBuiltin("link", args =>
         {
             if (args is not [PidValue pid]) throw new EvalException("link expects a pid", default);
             var self = Self("link");
-            Processes.Link(self, pid.Target!);
+            Processes.Link(self, TargetOf(pid));
             return Boolean(true);
         });
 
@@ -124,7 +129,7 @@ public sealed partial class Evaluator
         {
             if (args is not [PidValue pid]) throw new EvalException("monitor expects a pid", default);
             var self = Self("monitor");
-            return Processes.Monitor(self, pid.Target!);
+            return Processes.Monitor(self, TargetOf(pid));
         });
 
         DefineBuiltin("demonitor", args =>

@@ -381,16 +381,18 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
         }
     }
 
-    public void End(SExprBase reason)
+    /// <summary>Ends the process, which is true if it was this that ended it.</summary>
+    public bool End(SExprBase reason)
     {
         lock (this)
         {
-            if (_reason is not null) return;
+            if (_reason is not null) return false;
             Volatile.Write(ref _reason, reason);
             _exited?.TrySetResult(reason);
         }
 
         Mailbox.Close();
+        return true;
     }
 }
 
@@ -446,6 +448,11 @@ internal sealed class ProcessSystem
             {
                 reason = exit.Reason;
             }
+            else if (process.Reason is not null)
+            {
+                // Ended already, by a signal or by StopProcesses, and what is thrown now is only what that left behind.
+                reason = process.Reason;
+            }
             else
             {
                 reason = new List([new KeywordValue("error"), new StringValue(error.Message)]);
@@ -457,8 +464,7 @@ internal sealed class ProcessSystem
             // A signal that came as the process was finishing is the reason it ended, as if it had been seen at once.
             if (process.Doom is { } doom && reason is KeywordValue { Name: "normal" }) reason = doom;
             _processes.TryRemove(process.Pid.Id, out _);
-            process.End(reason);
-            Ended(process, reason);
+            if (process.End(reason)) Ended(process, reason);
         }
     }
 
@@ -470,7 +476,7 @@ internal sealed class ProcessSystem
         return null;
     }
 
-    private static readonly KeywordValue Normal = new("normal"), Killed = new("killed"), Kill = new("kill");
+    private static readonly KeywordValue Killed = new("killed");
 
     // ---- links, monitors and signals. These are only done on the scheduler's thread.
 
@@ -569,10 +575,14 @@ internal sealed class ProcessSystem
         Doom(target, reason);
     }
 
-    private static void Doom(LispishProcess target, SExprBase reason)
+    // The process ends now, whatever it is waiting for, as it has no more say in it. What it is running may go on until
+    // it next awaits, where it gives way, but it is not a process any more, and what was linked to it has been told.
+    private void Doom(LispishProcess target, SExprBase reason)
     {
         target.SetDoom(reason);
         target.Mailbox.Interrupt(new ProcessExit(reason));
+        _processes.TryRemove(target.Pid.Id, out _);
+        if (target.End(reason)) Ended(target, reason);
     }
 
     /// <summary>
@@ -613,9 +623,10 @@ internal sealed class ProcessSystem
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
     public void Stop()
     {
-        foreach (var process in _processes.Values.ToArray()) process.End(new KeywordValue("killed"));
-        _processes.Clear();
+        // The scheduler first, so that what ending a process wakes up is not run.
         _scheduler.Stop();
+        foreach (var process in _processes.Values.ToArray()) process.End(Killed);
+        _processes.Clear();
         _scheduler = new ProcessScheduler(() => !_processes.IsEmpty);
     }
 }
@@ -628,24 +639,34 @@ internal sealed class ProcessSystem
 /// </summary>
 internal static class MessageCopy
 {
-    public static SExprBase Of(SExprBase message) => message switch
+    // What can hold itself, or be nested without end, is given up on after this many levels.
+    private const int MaxDepth = 200;
+
+    public static SExprBase Of(SExprBase message) => Of(message, 0);
+
+    private static SExprBase Of(SExprBase message, int depth)
     {
-        DotNetObject { Value: { } value } when IsCollection(value) => new DotNetObject(Copy(value)),
-        List { IsEmpty: false } list => Items(list, out var items) ? new List(items) : list,
-        VectorValue vector => Items(vector.Items, out var items) ? new VectorValue([.. items]) : vector,
-        RecordValue record => Items(record.Values, out var items)
-            ? new RecordValue(record.Type, [.. items]) : record,
-        _ => message
-    };
+        if (depth > MaxDepth)
+            throw new EvalException("send: the message is nested too deeply, or holds itself", default);
+        return message switch
+        {
+            DotNetObject { Value: { } value } when IsCollection(value) => new DotNetObject(Copy(value, depth)),
+            List { IsEmpty: false } list => Items(list, depth, out var items) ? new List(items) : list,
+            VectorValue vector => Items(vector.Items, depth, out var items) ? new VectorValue([.. items]) : vector,
+            RecordValue record => Items(record.Values, depth, out var items)
+                ? new RecordValue(record.Type, [.. items]) : record,
+            _ => message
+        };
+    }
 
     // Whether anything in the items was copied, and if so the items, which are the copies.
-    private static bool Items(IEnumerable<SExprBase> original, out SExprBase[] items)
+    private static bool Items(IEnumerable<SExprBase> original, int depth, out SExprBase[] items)
     {
         items = [.. original];
         var changed = false;
         for (var i = 0; i < items.Length; i++)
         {
-            var copy = Of(items[i]);
+            var copy = Of(items[i], depth + 1);
             if (ReferenceEquals(copy, items[i])) continue;
             items[i] = copy;
             changed = true;
@@ -654,18 +675,22 @@ internal static class MessageCopy
         return changed;
     }
 
+    // The dictionaries and sets that Lispish makes. Any other collection is the program's own and is sent as it is.
     private static bool IsCollection(object value) =>
-        value is System.Collections.IDictionary
-        || value.GetType() is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(HashSet<>);
+        value.GetType() is { IsGenericType: true } type
+        && type.GetGenericTypeDefinition() is var definition
+        && (definition == typeof(Dictionary<,>) || definition == typeof(HashSet<>));
 
-    private static object? CopyOf(object? item) => item switch
+    private static object? CopyOf(object? item, int depth) => item switch
     {
-        SExprBase lisp => Of(lisp),
-        { } other when IsCollection(other) => Copy(other),
+        SExprBase lisp => Of(lisp, depth + 1),
+        { } other when IsCollection(other) => depth + 1 > MaxDepth
+            ? throw new EvalException("send: the message is nested too deeply, or holds itself", default)
+            : Copy(other, depth + 1),
         _ => item
     };
 
-    private static object Copy(object value)
+    private static object Copy(object value, int depth)
     {
         var type = value.GetType();
         var comparer = type.GetProperty("Comparer")?.GetValue(value);
@@ -673,12 +698,12 @@ internal static class MessageCopy
         if (value is System.Collections.IDictionary dictionary)
         {
             var target = (System.Collections.IDictionary)copy;
-            foreach (System.Collections.DictionaryEntry entry in dictionary) target[entry.Key] = CopyOf(entry.Value);
+            foreach (System.Collections.DictionaryEntry entry in dictionary) target[entry.Key] = CopyOf(entry.Value, depth);
             return copy;
         }
 
         var add = type.GetMethod(nameof(HashSet<int>.Add))!;
-        foreach (var item in (System.Collections.IEnumerable)value) add.Invoke(copy, [CopyOf(item)]);
+        foreach (var item in (System.Collections.IEnumerable)value) add.Invoke(copy, [CopyOf(item, depth)]);
         return copy;
     }
 }

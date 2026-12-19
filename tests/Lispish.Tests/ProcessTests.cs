@@ -643,10 +643,11 @@ public class ProcessTests : IDisposable
     [Fact]
     public async Task AGuardThatAwaitsIsAnErrorThatSaysSo()
     {
-        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+        var reason = await Run("""
             (define p (spawn (async-lambda () (receive (long x) :when (await (System.Threading.Tasks.Task:Delay 1)) nil))))
-            """));
-        Assert.Contains("guard", error.Message);
+            (await (wait-exit p))
+            """);
+        Assert.Contains("guard", reason);
     }
 
     [Fact]
@@ -665,13 +666,12 @@ public class ProcessTests : IDisposable
     public async Task OtherDotNetCollectionsAreSentAsTheyAre()
     {
         await Run("""
-            (define sorted (new System.Collections.Generic.SortedDictionary[string long]))
-            (define p (spawn (async-lambda () (receive m (log (.Count m))))))
+            (define sorted (new System.Collections.SortedList))
+            (define p (spawn (async-lambda () (receive m (log (same? m sorted))))))
             (send p sorted)
-            (.Add sorted "a" 1)
             (await (wait-exit p))
             """);
-        Assert.Equal(["1"], Log);
+        Assert.Equal(["true"], Log);
     }
 
     // ---- processes take turns

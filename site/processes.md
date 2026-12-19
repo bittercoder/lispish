@@ -217,6 +217,7 @@ object is passed on as it is, so what happens to it is up to the program.
 
 ## Limits
 
+- A guard in `receive` cannot `await`, as it is run for each message that comes in.
 - `receive` waits with `await`, so it can be used where `await` can: in `define-async` and `async-lambda`, and in what
   they hold, but not in a `lambda` or a `lazy-seq`. Anywhere else it is an error that says so, and `receive` outside a
   process says `receive: not in a process`.
@@ -225,8 +226,8 @@ object is passed on as it is, so what happens to it is up to the program.
   does not stop the rest.
 - A turn is only ever ended at an `await`. A process that runs a long loop in a plain `lambda`, or a long call into .NET
   code, keeps the thread until it is done, and the other processes wait.
-- A signal that ends a process takes effect where the process next waits or awaits, so one that is waiting for a .NET
-  task, such as a delay, ends when that is done.
+- A signal ends a process at once, wherever it waits. What it was waiting for goes on without it, such as a .NET task,
+  and the code it was running stops where it next awaits.
 - A `try` does not catch the end of its process, as it is not an error, but its `finally` runs.
 - There are no supervisors yet, only what one is made of: links, `trap-exit` and monitors.
 
