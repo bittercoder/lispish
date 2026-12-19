@@ -139,6 +139,46 @@ set. `keys` and `vals` give the lists of a map's keys and values.
 
 `hash-map?` and `set?` tell one.
 
+## Atoms
+
+An atom is a cell that holds one value and can be read and changed from any process. Keep an immutable value in it, such as a
+number, a map or a vector, and change it by giving `swap!` a function. `swap!` gives the new value, and never loses a change
+that another process made at the same time: if the atom changed while the function ran, the function is run again on what
+the atom holds now. So the function should have no effect of its own.
+
+```lisp
+(define counter (atom 0))
+
+(swap! counter inc)
+;=> 1
+(swap! counter + 10)
+;=> 11
+(deref counter)
+;=> 11
+(reset! counter 0)
+;=> 0
+(compare-and-set! counter 0 5)
+;=> true
+(compare-and-set! counter 0 6)
+;=> false
+(atom? counter)
+;=> true
+```
+
+`immutable?` tells whether a value is safe to share, because nothing in it can be changed. It is true for numbers, strings,
+keywords, symbols, pids, atoms, maps, sets, vectors, lists and records, so long as what they hold is. It is false for
+`dict`, `hash-set` and other .NET objects, for a lazy sequence, and for a function that holds the variables of the function
+it was made in.
+
+```lisp
+(immutable? {:a #(1 2)})
+;=> true
+(immutable? (dict ("a" 1)))
+;=> false
+(immutable? (list 1 (hash-set 2)))
+;=> false
+```
+
 ## Other .NET collections
 
 `dict` and `hash-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
