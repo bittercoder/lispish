@@ -26,9 +26,6 @@ public sealed record Page(
 
     public IReadOnlyList<Section> Sections { get; init; } = [];
 
-    /// <summary>What anchors of the page start with where it is a part of a longer one.</summary>
-    public static string Slug(string path) => System.IO.Path.ChangeExtension(path, null).Replace('/', '-');
-
     /// <summary>Whether the page has a place for the REPL, written in it as a div of class lispish-repl.</summary>
     public bool HasRepl => Body.Contains("<div class=\"lispish-repl\"");
 
@@ -40,11 +37,7 @@ public sealed record Page(
     /// <summary>Where the page is under the folder of the site.</summary>
     public string HtmlPath => System.IO.Path.ChangeExtension(Path, ".html");
 
-    /// <param name="combined">
-    /// Given to make the page a section of one page that holds all of these: its headings go down a level, its anchors
-    /// start with its slug, and its links to them stay within the one page.
-    /// </param>
-    public static Page Parse(string path, string markdown, IReadOnlySet<string>? combined = null)
+    public static Page Parse(string path, string markdown)
     {
         var document = Markdown.Parse(markdown, Pipeline);
 
@@ -55,16 +48,7 @@ public sealed record Page(
             .Select(block => new Section(block.GetAttributes().Id!, Text(block)))
             .ToList();
 
-        var links = RewriteLinks(path, document, combined);
-        if (combined is not null)
-        {
-            foreach (var block in document.Descendants<HeadingBlock>())
-            {
-                var attributes = block.GetAttributes();
-                attributes.Id = block == heading ? Slug(path) : $"{Slug(path)}--{attributes.Id}";
-                block.Level++;
-            }
-        }
+        var links = RewriteLinks(path, document);
 
         var writer = new StringWriter();
         var renderer = new HtmlRenderer(writer);
@@ -111,7 +95,7 @@ public sealed record Page(
         fence.Info == "lisp" && fence.Arguments?.Trim() is null or "";
 
     // Links to other pages are written as to their Markdown, so that they work where the source is read too.
-    private static List<string> RewriteLinks(string path, MarkdownDocument document, IReadOnlySet<string>? combined)
+    private static List<string> RewriteLinks(string path, MarkdownDocument document)
     {
         var links = new List<string>();
         var here = new Uri("page:///" + path);
@@ -120,11 +104,7 @@ public sealed record Page(
             var url = link.Url ?? "";
             if (url.StartsWith('/'))
                 throw new SiteException($"{path}:{link.Line + 1}: '{url}' must be relative, as the site is in a folder");
-            if (url.StartsWith('#'))
-            {
-                if (combined is not null) link.Url = $"#{Slug(path)}--{url[1..]}";
-                continue;
-            }
+            if (url.StartsWith('#')) continue;
 
             if (Uri.TryCreate(url, UriKind.Absolute, out _)) continue;
 
@@ -134,10 +114,7 @@ public sealed record Page(
 
             var page = Uri.UnescapeDataString(new Uri(here, target).AbsolutePath[1..]);
             links.Add(page);
-            link.Url = combined is null ? target[..^3] + ".html" + anchor
-                : !combined.Contains(page) ? page[..^3] + ".html" + anchor // from the top, where the one page is
-                : anchor.Length == 0 ? "#" + Slug(page)
-                : $"#{Slug(page)}--{anchor[1..]}";
+            link.Url = target[..^3] + ".html" + anchor;
         }
 
         return links;

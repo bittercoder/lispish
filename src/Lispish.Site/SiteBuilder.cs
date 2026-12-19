@@ -5,16 +5,12 @@ namespace Lispish.Site;
 
 /// <summary>
 /// Builds the site from a folder of Markdown pages, whose nav.txt names each of them, a line each, in the order of the
-/// navigation. A line in square brackets starts a chapter. To these are added a page of contents, and one with all of
-/// them on it.
+/// navigation. A line in square brackets starts a chapter.
 /// </summary>
 public static class SiteBuilder
 {
     // Says that a folder was made by a build, and so may be emptied by the next.
     private const string Marker = ".lispish-site";
-
-    private const string Contents = "contents.md";
-    private const string All = "all.md";
 
     // Embedded files that are written as they are.
     private static readonly string[] Assets = ["theme.js", "favicon.svg", "logo.svg", "logo-dark.svg"];
@@ -45,8 +41,6 @@ public static class SiteBuilder
             throw new SiteException($"nav.txt lists {missing}, which there is no page for");
         if (present.Except(listed).Order().FirstOrDefault() is { } unlisted)
             throw new SiteException($"{unlisted} is not listed in nav.txt");
-        if (listed.FirstOrDefault(path => path is Contents or All) is { } taken)
-            throw new SiteException($"{taken} is the name of a page that the build makes");
 
         var pages = listed
             .Select((path, i) =>
@@ -86,7 +80,7 @@ public static class SiteBuilder
             from.CopyTo(to);
         }
 
-        foreach (var page in pages.Append(ContentsPage(pages)).Append(OnePage(source, pages)))
+        foreach (var page in pages)
         {
             var path = Path.Combine(output, page.HtmlPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -95,50 +89,6 @@ public static class SiteBuilder
     }
 
     private static Stream Resource(string name) => typeof(SiteBuilder).Assembly.GetManifestResourceStream(name)!;
-
-    private static Page ContentsPage(IReadOnlyList<Page> pages)
-    {
-        var body = new StringBuilder("<h1>Contents</h1>\n");
-        body.Append($"<p><a href=\"{Path.ChangeExtension(All, ".html")}\">Everything on one page</a></p>\n");
-        foreach (var chapter in pages.GroupBy(page => page.Chapter))
-        {
-            if (chapter.Key.Length > 0) body.Append($"<h2>{Encode(chapter.Key)}</h2>\n");
-            body.Append("<ul class=\"contents\">\n");
-            foreach (var page in chapter)
-            {
-                body.Append($"<li><a href=\"{page.HtmlPath}\">{Encode(page.Title)}</a>");
-                if (page.Sections.Count > 0)
-                {
-                    body.Append("\n<ul>\n");
-                    foreach (var section in page.Sections)
-                        body.Append($"<li><a href=\"{page.HtmlPath}#{section.Id}\">{Encode(section.Title)}</a></li>\n");
-                    body.Append("</ul>");
-                }
-
-                body.Append("</li>\n");
-            }
-
-            body.Append("</ul>\n");
-        }
-
-        return new Page(Contents, "Contents", body.ToString(), [], []);
-    }
-
-    // The REPL is left out, being a thing to use rather than to read.
-    private static Page OnePage(string source, IReadOnlyList<Page> pages)
-    {
-        var included = pages.Where(page => !page.HasRepl).Select(page => page.Path).ToHashSet(StringComparer.Ordinal);
-        var body = new StringBuilder("<h1>Everything on one page</h1>\n");
-        var examples = new List<Example>();
-        foreach (var path in pages.Select(page => page.Path).Where(included.Contains))
-        {
-            var part = Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), included);
-            body.Append($"<section>\n{part.Body}</section>\n");
-            examples.AddRange(part.Examples);
-        }
-
-        return new Page(All, "Everything on one page", body.ToString(), examples, []);
-    }
 
     private static void Empty(string output)
     {
@@ -217,7 +167,7 @@ public static class SiteBuilder
         {
             var back = at == 0 ? "" : Step("back", "prev", pages[at - 1], "Back: ");
             var next = at + 1 == pages.Count ? "" : Step("next", "next", pages[at + 1], "Next: ");
-            footer = $"<footer class=\"pager\">\n{back}<a class=\"up\" href=\"{root}contents.html\">Contents</a>\n{next}</footer>\n";
+            footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
         }
 
         string Step(string name, string rel, Page to, string label) =>
@@ -253,8 +203,6 @@ public static class SiteBuilder
             <body>
             <header>
             <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" alt="Lispish"></a>
-            <a href="{root}contents.html"{Current(Contents)}>Contents</a>
-            <a href="{root}all.html"{Current(All)}>One page</a>
             <button type="button" id="theme" hidden></button>
             </header>
             <div class="layout">
