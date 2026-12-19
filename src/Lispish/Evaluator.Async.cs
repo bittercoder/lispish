@@ -280,7 +280,8 @@ public sealed partial class Evaluator
         {
             return await Carry(EvalBodyAsync(body, env));
         }
-        catch (Exception error)
+        // The end of a process is not an error for the code in it to handle, though it can clean up after it.
+        catch (Exception error) when (ProcessSystem.ExitOf(error) is null)
         {
             var exception = Thrown(error);
             foreach (var clause in catches)

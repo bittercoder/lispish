@@ -227,8 +227,7 @@ object is passed on as it is, so what happens to it is up to the program.
   code, keeps the thread until it is done, and the other processes wait.
 - A signal that ends a process takes effect where the process next waits or awaits, so one that is waiting for a .NET
   task, such as a delay, ends when that is done.
-- A `try` that catches `System.Exception` catches the end of a process too, as it is an exception in it, though the
-  process ends all the same at its next wait.
+- A `try` does not catch the end of its process, as it is not an error, but its `finally` runs.
 - There are no supervisors yet, only what one is made of: links, `trap-exit` and monitors.
 
 A program that hosts the evaluator ends every process, and the thread that runs them, with `evaluator.StopProcesses()`.

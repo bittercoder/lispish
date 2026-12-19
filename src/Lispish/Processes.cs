@@ -463,7 +463,7 @@ internal sealed class ProcessSystem
     }
 
     // An exit may come wrapped in what a call that failed adds to it.
-    private static ProcessExit? ExitOf(Exception error)
+    internal static ProcessExit? ExitOf(Exception error)
     {
         for (var e = error; e is not null; e = e.InnerException)
             if (e is ProcessExit exit) return exit;
