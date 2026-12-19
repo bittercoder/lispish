@@ -166,5 +166,5 @@ Other parse errors are helped in the same way:
 | Unterminated block comment | that block comments nest |
 | A bad literal or escape | the whole token underlined, and what can be written instead |
 
-[`(fmt)`](repl.md) in the REPL shows these too, as does the `lispish fmt` command. A file read by `load` or `require`
+[`(fmt)`](repl.md) in the REPL shows these too, as does the [`lispish fmt`](formatter.md) command. A file read by `load` or `require`
 has them, with the message `Parse error in <path>: ...`.

@@ -308,7 +308,7 @@ curl -i http://localhost:5000/teapot
 
 ## Serving from C#
 
-A .NET program that references `src/Lispish.Web` can start the server itself:
+[Embedding Lispish](embedding.md) covers running Lispish from C#. A .NET program that references `src/Lispish.Web` can start the server itself:
 
 ```csharp
 using Lispish.Web;

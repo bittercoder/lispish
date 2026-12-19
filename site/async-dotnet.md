@@ -32,17 +32,8 @@ ask allows requests from other sites.
 
 ## Hosting
 
-`Eval` and `EvalAll` block the calling thread while top-level code awaits. A host that has only one thread, or must not
-block it, uses `EvalAsync` (one expression) or `EvalAllAsync` (source text), which give a `Task<SExprBase>`:
-
-```csharp
-var result = await evaluator.EvalAllAsync("(await (System.Threading.Tasks.Task:Delay 10)) 42");
-```
-
-These never wait on a task, including in the files that the code loads or requires. There is one limit: a `load` or
-`require` called from inside a function that is not async cannot be suspended, so there, loading a file that awaits at
-its top level is an error. The same goes for `load` passed to a function such as `map`. Load or require such files at
-the top level, or in an async function.
+A C# program that runs Lispish code which awaits can do so without blocking: see
+[Embedding Lispish](embedding.md#code-that-awaits).
 
 ## In the browser
 

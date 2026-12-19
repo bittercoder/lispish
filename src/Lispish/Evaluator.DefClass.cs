@@ -4,7 +4,7 @@ using System.Reflection.Emit;
 namespace Lispish;
 
 // (defclass Name option... member...) makes a public .NET class that Name stands for in the current scope. The forms
-// are described in docs/classes.md. An attribute is named by its type, with or without "Attribute" on the end, in a
+// are described in site/classes.md. An attribute is named by its type, with or without "Attribute" on the end, in a
 // namespace that is imported or System. Methods run their bodies as functions, and can be called by anything that can
 // call .NET, such as a framework that finds endpoints or handlers by their attributes.
 public sealed partial class Evaluator

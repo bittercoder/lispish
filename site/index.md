@@ -23,8 +23,9 @@ New to Lisp? Read these in order. They assume that you know C#, and nothing abou
 2. [Forms and evaluation](forms.md): how code is run.
 3. [Defining names](names.md), [Functions](functions.md) and [Quoting](quoting.md).
 
-After those, take whichever chapter you need from the list of pages. [Getting started](getting-started.md) says how to
+After those, take whichever chapter you need from [all the pages](#all-pages). [Getting started](getting-started.md) says how to
 run the examples and install Lispish.
+There are also guides to [serving web APIs](web.md), [formatting code](formatter.md) and [setting up an editor](editor-setup.md).
 
 ## If you know Clojure
 
@@ -67,3 +68,105 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 | `x => x * 2` | `(=> x (* x 2))` |
 | `test ? a : b` | `(if test a b)` |
 | `$"Hello {name}"` | `($ "Hello {name}")` |
+
+## All pages
+
+
+- [Getting started](getting-started.md): running the examples, installing, the terminal REPL and running files
+
+### Lisp for C# developers
+
+- [S-expressions](s-expressions.md): the syntax, all of it
+- [Forms and evaluation](forms.md): how code is evaluated
+- [Defining names](names.md): `define` and names
+- [Functions](functions.md): defining functions and their parameters
+- [Quoting: code as data](quoting.md): code as data
+
+### Values
+
+- [Values and literals](values.md): literals and what evaluates to itself
+- [Numbers](numbers.md): number types and arithmetic
+- [Strings and characters](characters.md): strings and characters
+- [True, false, nil and equality](truth.md): true, false, `nil` and equality
+- [Keywords and symbols](keywords.md): keywords and symbols
+- [Lists](lists.md): immutable lists and pairs
+
+### Functions and control flow
+
+- [Conditionals](conditionals.md): `if`, `when`, `cond` and `case`
+- [Pattern matching](pattern-matching.md): `match`
+- [Functions as values](lambdas.md): functions as values
+- [Pipelines](pipelines.md): `->` and `->>`
+- [Loops and recursion](recursion.md): loops and tail calls
+
+### Sequences and collections
+
+- [Sequences](sequences.md): working with anything read an item at a time
+- [Lazy sequences](lazy.md): sequences worked out as they are asked for
+- [Using LINQ](linq.md): .NET's LINQ methods
+- [Dictionaries and sets](collections.md): dictionaries, sets, maps and vectors
+
+### Strings and formatting
+
+- [Building strings](strings.md): building and padding strings
+- [String interpolation](interpolation.md): `$`
+- [format, cj-format and cl-format](format.md): `format`, `cj-format` and `cl-format`
+- [fstr: strings from forms](fstr.md): strings from directive forms
+
+### Macros
+
+- [Writing macros](macros.md): writing macros
+- [Templates and names](templates.md): backquote and unique names
+- [Taking arguments apart](macro-arguments.md): taking arguments apart
+
+### Records and dispatch
+
+- [Records](records.md): named bundles of values
+- [Unions](unions.md): closed sets of cases
+- [Generic functions](generics.md): dispatch on the types of all arguments
+- [Protocols](protocols.md): named sets of generic functions
+
+### Errors and resources
+
+- [Throwing and catching](errors.md): `try`, `catch` and `throw`
+- [Error messages](error-messages.md): reading errors
+- [Raising your own errors](raising-errors.md): errors with good messages of your own
+- [Your own exceptions](exceptions.md): your own exception types
+- [Cleaning up](resources.md): cleaning up with `finally` and `using`
+
+### Working with .NET
+
+- [Calling .NET](dotnet.md): calling .NET
+- [Types and conversions](dotnet-types.md): generic types, short names and conversions
+- [Delegates, events and out](delegates.md): delegates, events and `out` parameters
+- [Embedding Lispish](embedding.md): running Lispish from a C# program
+
+### Classes and interfaces
+
+- [Classes](classes.md): `defclass`
+- [Interfaces and reify](interfaces.md): `definterface` and `reify`
+- [Events, attributes and more](class-members.md): events, attributes and other members
+
+### Larger programs
+
+- [Modules](modules.md): names of their own for each file
+- [Loading modules](loading.md): `load`, `require` and reloading
+- [Common Lisp names](common-lisp.md): the Common Lisp module
+- [Async](async.md): `await` and async functions
+- [Async with .NET](async-dotnet.md): async with .NET APIs and hosts
+- [Processes](processes.md): processes, mailboxes and supervisors
+
+### Web
+
+- [Serving HTTP](web.md): web APIs with `lispish-web`
+
+### Tools
+
+- [Formatting code](formatter.md): `lispish fmt`
+- [Editor setup](editor-setup.md): the language server and VS Code
+- [Editor warnings](editor-warnings.md): what the language server warns about
+
+### In the browser
+
+- [Browser limitations](browser.md): what differs in the browser
+- [REPL](repl.md): a REPL in the page

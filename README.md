@@ -3,7 +3,7 @@
   <img src="brand/logo.svg" alt="Lispish" width="280">
 </picture>
 
-A Lisp for .NET with Clojure-style forms. See [docs/](docs/) for the language and `site/` for the documentation site,
+A Lisp for .NET with Clojure-style forms. The documentation is in [site/index.md](site/index.md), which reads as it is on GitHub, and is also built into a site,
 whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
 ## Common tasks
@@ -14,14 +14,14 @@ Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. 
 | Command | Does |
 | --- | --- |
 | `pnpm repl` | terminal REPL |
-| `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files (see [docs/formatter.md](docs/formatter.md)) |
-| `dotnet run --project src/Lispish.LanguageServer` | start the language server (see [docs/language-server.md](docs/language-server.md)) |
+| `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files (see [site/formatter.md](site/formatter.md)) |
+| `dotnet run --project src/Lispish.LanguageServer` | start the language server (see [site/editor-setup.md](site/editor-setup.md)) |
 | `pnpm site` | build the documentation site, serve it at <http://127.0.0.1:8080/lispish/> and open it in Chrome |
 | `pnpm repl:web` | the same, opening the web REPL page |
 | `pnpm site:build` | build the site, runtime included, into `artifacts/site` |
 | `pnpm site:pages` | build the pages only, to check them quickly (examples won't run until the next full build) |
 | `pnpm site:serve` | serve what is built (`--open` to open it) |
-| `pnpm web` | serve `examples/todo-api` with `lispish-web` on port 5000 (see [docs/web.md](docs/web.md)) |
+| `pnpm web` | serve `examples/todo-api` with `lispish-web` on port 5000 (see [site/web.md](site/web.md)) |
 | `pnpm build` | build the solution |
 | `pnpm test` | all tests: `test:dotnet`, `test:js`, then `test:wasm` |
 | `pnpm bench` | all benchmarks |
