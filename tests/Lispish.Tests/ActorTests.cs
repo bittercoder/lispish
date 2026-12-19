@@ -62,8 +62,9 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task ANameIsFreeAgainWhenItsProcessEnds() =>
         Assert.Equal("nil", await Run("""
-            (define p (spawn (async-lambda () nil)))
+            (define p (spawn (async-lambda () (receive :go nil))))
             (register :db p)
+            (send p :go)
             (await (wait-exit p))
             (whereis :db)
             """));
