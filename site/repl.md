@@ -11,7 +11,11 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - **Up** and **Down** recall earlier input, from the first and last lines of what you are typing.
 - Suggestions for the name you are typing appear above the input, as in the terminal. **Up** and **Down** choose one,
   **Tab** takes it (so does **Enter**, once one is chosen) and **Esc** closes the list. **Ctrl+Space** shows the
-  suggestions without a letter typed, so you can browse every name, each with its signature and what it does.
+  suggestions without a letter typed, so you can browse every name, each with its signature and what it does. A mark
+  before each name says what it is (`ƒ` function, `m` macro, `s` special form, `v` value, `l` a name bound where you
+  are, `:` keyword), and the documentation of the chosen one is shown beside or below the list. Suggestions include
+  what the input itself defines, the parameters and `let` names around the cursor, keywords, and the static members of
+  classes you have defined.
 - **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
   already. The terminal REPL has it too.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is

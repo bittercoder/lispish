@@ -67,8 +67,10 @@ What you see depends on which of these your editor supports.
 
 - **Problems** as you type: parse errors, with a hint, and [warnings](editor-warnings.md) about names, calls and
   .NET types.
-- **Completion** of built-in names, .NET types and members, your own definitions, and `alias/` for what a module
-  exports, with details for the chosen item.
+- **Completion** of built-in names, .NET types and members, your own definitions, `alias/` for what a module
+  exports, the static members of classes you define (`Class:`), the names that the forms around the cursor bind
+  (parameters, `let` names, loop variables), and keywords (`:refer`, `:implements` and the like). Names closest to the
+  cursor come first, each has a kind, and the chosen item shows its signature and documentation.
 - **Parameter help** for the function being called, shown after a space or `(`. A function held in a parameter or
   `let` has none.
 - **Parameter names** written before the arguments of calls to known functions. They are left out where the argument
