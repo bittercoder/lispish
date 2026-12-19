@@ -13,7 +13,7 @@ public class ProcessTests : IDisposable
         (defunion message (ping from) (pong n) (add n) (total from) (stop))
         """;
 
-    private readonly Evaluator _evaluator = new();
+    private readonly Evaluator _evaluator = new() { ProcessThreads = 1 };
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<Exception> _crashes = new();
     private readonly List<WeakReference> _weak = [];

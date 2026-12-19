@@ -12,7 +12,7 @@ public sealed partial class Evaluator
 
     private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this, _processThreads))!;
 
-    private int _processThreads = 1;
+    private int _processThreads = System.Environment.ProcessorCount;
 
     // What a debugger shows of the process that is running, or null if the code is not in one.
     internal DebugProcess? DebugProcess()
@@ -75,7 +75,7 @@ public sealed partial class Evaluator
         }
     }
 
-    /// <summary>How many threads run the processes, which is one unless this says. Set it before the first process starts.</summary>
+    /// <summary>How many threads run the processes, which is one per core unless this says. Set it before the first process starts.</summary>
     public int ProcessThreads
     {
         get => _processThreads;

@@ -9,7 +9,7 @@ namespace Lispish.Tests;
 /// </summary>
 public class LinkTests : IDisposable
 {
-    private readonly Evaluator _evaluator = new();
+    private readonly Evaluator _evaluator = new() { ProcessThreads = 1 };
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<Exception> _crashes = new();
 

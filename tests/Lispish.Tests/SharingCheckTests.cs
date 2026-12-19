@@ -5,7 +5,7 @@ namespace Lispish.Tests;
 /// <summary>spawn looks at its arguments and at what its function captured, and says if any of it is not immutable.</summary>
 public class SharingCheckTests : IDisposable
 {
-    private readonly Evaluator _evaluator = new();
+    private readonly Evaluator _evaluator = new() { ProcessThreads = 1 };
     private readonly List<string> _warnings = [];
 
     public SharingCheckTests()

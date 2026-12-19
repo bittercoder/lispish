@@ -6,7 +6,7 @@ namespace Lispish.Tests;
 /// <summary>What is built on processes: the registry of names, servers that are called, and supervisors.</summary>
 public class ActorTests : IDisposable
 {
-    private readonly Evaluator _evaluator = new();
+    private readonly Evaluator _evaluator = new() { ProcessThreads = 1 };
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<Exception> _crashes = new();
 

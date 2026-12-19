@@ -283,7 +283,7 @@ These settings are properties of the `Evaluator`. Set them before the program ru
 
 | Property | What it is for |
 | --- | --- |
-| `ProcessThreads` | how many threads run the [processes](processes.md); set it before the first one starts |
+| `ProcessThreads` | how many threads run the [processes](processes.md), one per core unless set; set it before the first one starts |
 | `ProcessCrashed` | told of a process that ended with an error; standard error unless set |
 | `SharingCheck` | what `spawn` does about an argument, or a variable its function uses, that is not immutable: `Off`, `Warn` (the default) or `Strict`, which makes it an error. A program changes it with `(sharing-check :strict)` |
 | `SharingWarning` | told of each one that `Warn` finds; standard error unless set |

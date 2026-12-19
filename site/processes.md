@@ -428,8 +428,8 @@ The check does not see a top-level name that the function uses, or a variable th
 - A signal ends a process at once, wherever it waits. What it was waiting for goes on without it, such as a .NET task,
   and the code it was running stops where it next awaits.
 - A `try` does not catch the end of its process, as it is not an error, but its `finally` runs.
-- Processes run on one thread unless the host says more, with `evaluator.ProcessThreads = n` before the first process
-  starts. Each process stays on the thread it was started on, and is given one in turn, so processes on different
+- Processes run on a thread for each core unless the host says otherwise, with `evaluator.ProcessThreads = n` before the
+  first process starts. Each process stays on the thread it was started on, and is given one in turn, so processes on different
   threads do run at the same time, and one that blocks its thread does not stop those on the others. They share what
   they define, so a program that changes shared state should do it in a server. The browser has one thread, and so
   always runs the one.
