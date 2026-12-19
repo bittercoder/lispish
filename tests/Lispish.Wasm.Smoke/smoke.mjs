@@ -129,6 +129,11 @@ const tests = {
         await repl('(define smoke-completion-name 1)');
         assert.deepEqual(JSON.parse(lispish.Complete('(smoke-comp', 11)), { start: 1, items: ['smoke-completion-name'], details: ['value'] });
     },
+    async 'the repl completes what a docstring says'() {
+        await repl('(define (smoke-documented x) "Says it.\\nMore." x)');
+        assert.deepEqual(JSON.parse(lispish.Complete('(smoke-doc', 10)), { start: 1, items: ['smoke-documented'], details: ['(smoke-documented x) - Says it.'] });
+        assert.match(JSON.parse(lispish.Complete('(filte', 6)).details[0], /^\(filter pred coll\) - /);
+    },
     async 'source is highlighted'() {
         assert.deepEqual(JSON.parse(lispish.Highlight('(f "a") ; c'))[0], { start: 0, length: 1, class: 'bracket1' });
     },

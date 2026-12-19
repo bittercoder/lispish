@@ -277,6 +277,9 @@
     font-size: 0.8em;
     color: var(--lispish-muted);
     align-self: center;
+    min-width: 0; /* a long description is cut to the menu's width, so it stays on one line */
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .lispish-completions li[aria-selected='true'] .lispish-completion-detail {
