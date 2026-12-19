@@ -86,7 +86,7 @@ times as long as it would on your own machine.
 ## Stopping
 
 An example that is run as you type is limited to 300,000 steps, so that a loop that you have not yet
-finished writing does not hold up the next run; it says that it was stopped, and **Run** runs it without the limit.
+finished writing does not hold up the next run; it says that it was stopped, and **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it without the limit.
 
 **Stop** ends code that is running, by throwing away the runtime and starting another. In the REPL, what you had
 defined is lost. The examples on a page share one runtime, so stopping one stops the others too.
