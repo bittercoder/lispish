@@ -17,7 +17,9 @@ public class ImmutableMapAndSetTests
     [InlineData("{}", "{}")]
     [InlineData("{:a 1}", "{:a 1}")]
     [InlineData("'{:a 1}", "{:a 1}")]
-    [InlineData("{:a (+ 1 2)}", "{:a (+ 1 2)}")] // a literal is data, as #(...) is: nothing in it is evaluated
+    [InlineData("{:a (+ 1 2)}", "{:a 3}")] // what is in a literal is evaluated; quote it for the data
+    [InlineData("'{:a (+ 1 2)}", "{:a (+ 1 2)}")]
+    [InlineData("'#{(+ 1 2)}", "#{(+ 1 2)}")]
     [InlineData("(hash-map :a (+ 1 2))", "{:a 3}")]
     [InlineData("(hash-map)", "{}")]
     [InlineData("#{}", "#{}")]
@@ -30,7 +32,6 @@ public class ImmutableMapAndSetTests
 
     [Theory]
     [InlineData("(count {:a 1 :b 2})", "2")]
-    [InlineData("(count #{1 2 1})", "2")]
     [InlineData("(count (set 1 2 1))", "2")]
     [InlineData("(get {:a 1} :a)", "1")]
     [InlineData("(get {:a 1} :b)", "nil")]
@@ -99,6 +100,7 @@ public class ImmutableMapAndSetTests
     [InlineData("{:a}")]
     [InlineData("{:a 1 :b}")]
     [InlineData("{:a 1 :a 2}")]
+    [InlineData("#{1 2 1}")]
     [InlineData("{:a 1")]
     [InlineData("#{1")]
     [InlineData("}")]

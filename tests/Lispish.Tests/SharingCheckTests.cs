@@ -49,6 +49,13 @@ public class SharingCheckTests : IDisposable
     }
 
     [Fact]
+    public void AMutableVariableUsedInsideALiteralIsWarnedOf()
+    {
+        Run("(let (d (dict)) (spawn (lambda () {:k #(d)})))");
+        Assert.Contains("`d`", Assert.Single(_warnings));
+    }
+
+    [Fact]
     public void AMutableVariableTheFunctionDoesNotUseIsNotWarnedOf()
     {
         Run("(let (d (dict)) (spawn (lambda () 1)))");

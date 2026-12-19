@@ -138,6 +138,7 @@ public sealed partial class Evaluator
         for (var count = 0; !IsHidden(code, bound) && TryExpandOnce(code, env, out var expansion); code = expansion)
             if (++count > MaxExpansions)
                 throw new EvalException("Macro expansion does not end", code.Position);
+        if (IsLiteral(code)) return MapLiteral(code, item => ExpandAll(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
 
         SExprBase Inner(SExprBase item) => ExpandAll(item, env, bound, depth + 1);
@@ -234,12 +235,14 @@ public sealed partial class Evaluator
     {
         Symbol symbol => [symbol.Name],
         List list => list.SelectMany(NamesIn),
+        VectorValue vector => vector.Items.SelectMany(NamesIn),
         _ => []
     };
 
     // Inside a template only what is unquoted is code.
     private SExprBase ExpandUnquoted(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
+        if (IsLiteral(code)) return MapLiteral(code, item => ExpandUnquoted(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
         if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } head })
             return new List(head, ExpandAll(list[1], env, bound, depth + 1));

@@ -20,7 +20,8 @@ public class VectorTests
     [InlineData("(vector)", "#()")]
     [InlineData("#(1 #(2 3) \"a\")", "#(1 #(2 3) \"a\")")]
     [InlineData("'#(1 2)", "#(1 2)")]
-    [InlineData("#(1 (+ 1 1))", "#(1 (+ 1 1))")] // a literal, as in Common Lisp: its items are not evaluated
+    [InlineData("#(1 (+ 1 1))", "#(1 2)")] // its items are evaluated, as a map's are; quote it for the data
+    [InlineData("'#(1 (+ 1 1))", "#(1 (+ 1 1))")]
     public void AVectorIsWrittenAsAHashAndItems(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]

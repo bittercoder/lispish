@@ -65,8 +65,8 @@ or a key like any other. In the same way, a program's own `dict` or `hash-set` i
 
 ## Vectors
 
-`#(1 2 3)` and `(vector 1 2 3)` are vectors: a fixed run of values that never changes. A literal `#(...)` is data, as
-`'(...)` is, so its items are not evaluated, while the items of `(vector ...)` are. A vector is a sequence, so `first`,
+`#(1 2 3)` and `(vector 1 2 3)` are vectors: a fixed run of values that never changes. The items of a literal
+`#(...)` are evaluated, as the items of `(vector ...)` are, and `'#(...)` is the data. A vector is a sequence, so `first`,
 `rest`, `nth`, `count`, `map`, `filter` and `concat` take it (and give lists), and it is `=` to a list of the same items.
 `vector?` tells one.
 
@@ -80,6 +80,8 @@ or a key like any other. In the same way, a program's own `dict` or `hash-set` i
 (list (count #(1 2 3)) (nth 1 #(1 2 3)) (vector? #(1)))
 ;=> (3 2 true)
 #(1 (+ 1 1))
+;=> #(1 2)
+'#(1 (+ 1 1))
 ;=> #(1 (+ 1 1))
 ```
 
@@ -89,8 +91,9 @@ or a key like any other. In the same way, a program's own `dict` or `hash-set` i
 leave the first as it was. They are built on .NET's `System.Collections.Immutable`, so the new one shares most of its
 storage with the old, and sending one to a process copies nothing.
 
-A literal is data, as `#(...)` and `'(...)` are, so what is in `{...}` and `#{...}` is not evaluated. `hash-map` and `set`
-evaluate their arguments. A map's keys can be any value, but a key cannot be written twice in a literal.
+What is in `{...}` and `#{...}` is evaluated, keys as well as values, and `'{...}` is the data. `hash-map` and `set`
+give the same from their arguments. A map's keys can be any value, but a key cannot be there twice: that is an error where
+it is read if the keys are written the same, and where it is evaluated if two expressions give the same key.
 
 ```lisp
 (define m {:a 1})
@@ -110,6 +113,8 @@ m
 (hash-map :n (+ 1 2))
 ;=> {:n 3}
 {:n (+ 1 2)}
+;=> {:n 3}
+'{:n (+ 1 2)}
 ;=> {:n (+ 1 2)}
 (count (conj #{1} 2 2))
 ;=> 2

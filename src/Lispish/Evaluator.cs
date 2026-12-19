@@ -337,6 +337,8 @@ public sealed partial class Evaluator
                             ? Result(DotNet.InstanceMember(
                                 ExpandTypeArguments(s.Name, s.Home ?? env), (s.Home ?? env).Imports()))
                             : Result(Specialise(s, s.Home ?? env));
+                    case VectorValue or MapValue or SetValue:
+                        return Result(EvalLiteral(expr, env));
                     case not List or List { IsEmpty: true }:
                         // numbers, strings, characters, keywords, nil, booleans and () evaluate to themselves
                         return Result(expr);

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Lispish;
 
 public sealed partial class Evaluator
@@ -57,6 +59,9 @@ public sealed partial class Evaluator
             Symbol { Home: null } symbol when symbol.Name != "&" =>
                 symbol.WithHome(_home) with { Position = _expandingAt ?? symbol.Position },
             List { IsEmpty: false } list => FillList(list, depth),
+            VectorValue vector => new VectorValue([.. FillItems(vector.Items, depth)]) { Position = _expandingAt ?? vector.Position },
+            SetValue set => FillSet(set, depth),
+            MapValue map => FillMap(map, depth),
             // A literal in the template belongs to the call too, as errors are often reported where a value was written.
             AtomBase atom when _expandingAt is { } at => atom with { Position = at },
             _ => expr
@@ -95,6 +100,42 @@ public sealed partial class Evaluator
             if (depth != 1 || ResolvePath(built, list.Position, env) is var resolved && ReferenceEquals(resolved, built))
                 return built;
             return List.Cons(resolved.First, resolved.Rest, At(list));
+        }
+
+        // The items of a vector or set in a template, with any ,@ spliced in.
+        private List<SExprBase> FillItems(IEnumerable<SExprBase> source, int depth)
+        {
+            var items = new List<SExprBase>();
+            foreach (var item in source)
+            {
+                if (depth == 1 && item is List { IsEmpty: false } splice && Marker(splice) == "unquote-splicing")
+                    Splice(splice, items);
+                else
+                    items.Add(Fill(item, depth));
+            }
+
+            return items;
+        }
+
+        private SExprBase FillSet(SetValue set, int depth)
+        {
+            var items = FillItems(set.Items, depth);
+            var filled = ImmutableHashSet.CreateBuilder<SExprBase>();
+            foreach (var item in items)
+                if (!filled.Add(item)) throw Duplicate("set", item, item);
+            return new SetValue(filled.ToImmutable()) { Position = _expandingAt ?? set.Position };
+        }
+
+        private SExprBase FillMap(MapValue map, int depth)
+        {
+            var filled = ImmutableDictionary.CreateBuilder<SExprBase, SExprBase>();
+            foreach (var (key, value) in map.Items)
+            {
+                var name = Fill(key, depth);
+                if (!filled.TryAdd(name, Fill(value, depth))) throw Duplicate("map", name, name);
+            }
+
+            return new MapValue(filled.ToImmutable()) { Position = _expandingAt ?? map.Position };
         }
 
         private void Splice(List splice, List<SExprBase> items)
