@@ -23,7 +23,7 @@ although the sequence functions treat it as empty.
 ;=> true
 ```
 
-## nil? and null?
+## nil? and empty?
 
 `nil?` asks whether a value is `nil`, and nothing else is. In particular the empty list is not.
 
@@ -36,27 +36,24 @@ although the sequence functions treat it as empty.
 ;=> false
 ```
 
-`null?` asks whether there is nothing there: it is true of `nil` and of the empty list, and false of every other
-value, including `0` and `""`. Unlike `empty?`, it does not fail when given something that is not a sequence.
+`empty?` asks whether a sequence has nothing in it. It is true of `nil` and of the empty list, and fails for something
+that is not a sequence. It is the usual test for the end of a list in a recursive function. The Common Lisp `null`, which
+is true of `nil` and `()` and false of everything else, is in the [`common-lisp` module](common-lisp.md).
 
 ```lisp
-(null? ())
+(empty? ())
 ;=> true
-(null? nil)
+(empty? nil)
 ;=> true
-(null? (list 1 2))
-;=> false
-(null? "")
+(empty? (list 1 2))
 ;=> false
 (empty? 5)
 ;error> mismatch
 ```
 
-It is the usual test for the end of a list in a recursive function.
-
 ```lisp
 (define (length-of items)
-  (if (null? items)
+  (if (empty? items)
     0
     (+ 1 (length-of (rest items)))))
 

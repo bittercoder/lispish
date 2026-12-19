@@ -17,11 +17,6 @@ public class CoreTests
     [InlineData("(nil? nil)", "true")]
     [InlineData("(nil? '())", "false")] // the empty list is distinct from nil
     [InlineData("(nil? 0)", "false")]
-    [InlineData("(null? '())", "true")]
-    [InlineData("(null? nil)", "true")]
-    [InlineData("(null? '(1))", "false")]
-    [InlineData("(null? 0)", "false")]
-    [InlineData("(null? \"\")", "false")]
     [InlineData("(when true 1 2)", "2")]
     [InlineData("(when false (undefined))", "nil")]
     [InlineData("(unless false 1 2)", "2")]

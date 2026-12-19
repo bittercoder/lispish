@@ -105,7 +105,7 @@
 (define 1- dec)
 (define evenp even?)
 (define oddp odd?)
-(define (null x) (null? x))
+(define (null x) (or (nil? x) (and (list? x) (empty? x))))
 (define (length coll) (if (cl-array? coll) (.Length coll) (count coll)))
 (define (remove-if-not pred coll) (filter pred coll))
 (define (remove-if pred coll) (filter (complement pred) coll))

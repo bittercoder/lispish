@@ -36,7 +36,7 @@ Refer the names you want, or all of them:
 | `remove-if`, `remove-if-not`, `every` | `every` takes several lists, as `mapcar` does |
 | `butlast`, `member`, `adjoin`, `union`, `intersection`, `set-difference` | on lists. `member` gives the tail of the list that starts at the item, or `nil`. They take `:test`. |
 | `concatenate` | `'string`, `'list` and `'vector` |
-| `null`, `length` | `null?`, `count` |
+| `null`, `length` | true of `nil` and of `()`, and `count` |
 | `make-hash-table`, `gethash` | a dictionary; `(gethash key table default)` gives the default for a missing key. `(setf (gethash k table) v)` sets. |
 | `values`, `multiple-value-bind` | see below |
 | `typecase`, `typep`, `type-of` | on the Common Lisp type names (`integer`, `string`, `float`, `symbol`, `list`, `null`, `number`, ...) |

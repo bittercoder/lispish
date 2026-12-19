@@ -116,13 +116,10 @@
   "Gives x."
   x)
 
-; nil? is true only of nil. null? is also true of the empty list, which is not nil, and of nothing else.
+; nil? is true only of nil, and not of the empty list. The Common Lisp null, which is true of both, is in the common-lisp module.
 (define (nil? x)
   "True only of nil."
   (equals x nil))
-(define (null? x)
-  "True of nil and of the empty list, and of nothing else."
-  (or (nil? x) (and (list? x) (empty? x))))
 
 ; A function that gives x whatever it is called with.
 (define (constantly x)

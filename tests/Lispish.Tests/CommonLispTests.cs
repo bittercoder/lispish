@@ -101,6 +101,7 @@ public class CommonLispTests
     [InlineData("(concatenate 'string \"ab\" \"cd\")", "\"abcd\"")]
     [InlineData("(concatenate 'list '(1) '(2 3))", "(1 2 3)")]
     [InlineData("(list (length '(1 2 3)) (null nil) (null '(1)))", "(3 true false)")]
+    [InlineData("(list (null '()) (null 0) (null \"\"))", "(true false false)")]
     // numbers
     [InlineData("(expt 2 10)", "1024")]
     [InlineData("(expt 2 100)", "1267650600228229401496703205376N")]
