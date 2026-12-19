@@ -325,6 +325,8 @@ the value of each slot. A class that is defined again gives new instances of the
 * Case is kept: `'Foo` and `'foo` are different symbols.
 * `eql` is only exact for numbers, symbols, and lists and strings by identity; `(member "a" '("a"))` finds it, since
   `member` uses `equal`.
+* There is no `tagbody` or `go`, as there are no jumps. Use `while`, `loop` or recursion.
+* `defmacro` takes no `&optional` or `&key` parameters.
 * `&body` is read as `&` in any parameter list, with or without the module.
 * `format` is the language's own, which now also takes `nil` or `t` where Common Lisp puts the destination, and then
   reads Common Lisp's `~` directives as `cl-format` does. Any other destination (a string or stream) is not supported:
