@@ -5,6 +5,7 @@ getting-started.md
 s-expressions.md
 forms.md
 names.md
+naming-conventions.md
 functions.md
 quoting.md
 [Values]

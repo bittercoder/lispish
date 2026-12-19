@@ -80,6 +80,7 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 - [S-expressions](s-expressions.md): the syntax, all of it
 - [Forms and evaluation](forms.md): how code is evaluated
 - [Defining names](names.md): `define` and names
+- [Naming conventions](naming-conventions.md): verbs and nouns, `?`, `!` and `-async`
 - [Functions](functions.md): defining functions and their parameters
 - [Quoting: code as data](quoting.md): code as data
 
