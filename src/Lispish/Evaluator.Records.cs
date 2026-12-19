@@ -47,7 +47,8 @@ public sealed partial class Evaluator
             ? type.Fields.Reverse().Aggregate(List.Empty, (list, field) => List.Cons(new StringValue(field), list))
             : NilValue.Instance,
         _ => throw new EvalException("record-fields expects (record-fields \"name\")", default)
-    });
+    },
+            signature: "\"name\"", doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
 
     // (forget-record "name") stops record-fields from answering for the name, as when a union of records is defined
     // again as a union of types, and a case's name is to be read as a type.
@@ -55,7 +56,8 @@ public sealed partial class Evaluator
     {
         [StringValue name] => Boolean(_recordTypes.TryRemove(name.Value, out _)),
         _ => throw new EvalException("forget-record expects (forget-record \"name\")", default)
-    });
+    },
+            signature: "\"name\"", doc: "Stops record-fields from answering for the name, and says whether it did.");
 
     private static void DefineRecordFunctions(RecordType type, Environment env, SourcePosition definedAt)
     {
@@ -67,13 +69,14 @@ public sealed partial class Evaluator
 
     private static void DefineRecordPredicateAndAccessors(RecordType type, Environment env)
     {
-        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body) =>
-            env.Define(name, new BuiltinFunction(name, body));
+        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string doc) =>
+            env.Define(name, new BuiltinFunction(name, body) { Signature = "x", Doc = doc });
 
         var predicate = type.Name + "?";
         Define(predicate, (args, _) => args.Count == 1
             ? Boolean(args[0] is RecordValue record && record.Type == type)
-            : throw new EvalException($"{predicate} takes exactly one argument", default));
+            : throw new EvalException($"{predicate} takes exactly one argument", default),
+            $"True if x is a {type.Name}.");
 
         for (var i = 0; i < type.Fields.Length; i++)
         {
@@ -86,7 +89,7 @@ public sealed partial class Evaluator
                     ? record.Values[index]
                     : throw EvalException.Blaming($"{accessor}: expected a {type.Name}, got {args[0].ToSyntax()}",
                         new Blame(0, accessor, type.Name, args[0]));
-            });
+            }, $"The {type.Fields[index]} of a {type.Name}.");
         }
     }
 }

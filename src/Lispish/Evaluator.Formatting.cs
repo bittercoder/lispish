@@ -45,5 +45,6 @@ public partial class Evaluator
         {
             throw new EvalException($"format-code: {e.Message}", default, e);
         }
-    });
+    },
+            signature: "text [:width columns]", doc: "Gives the code in the text re-indented and tidied, keeping its comments and line breaks. With a width, lines longer than it are broken where the forms allow.");
 }

@@ -18,7 +18,8 @@ public sealed partial class Evaluator
             return Brief(name) is { } brief
                 ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
                 : throw new EvalException($"doc-string: {name} is not defined", default);
-        });
+        },
+            signature: "name", doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _global.DefineType(_nameType);
         DefineRecordPredicateAndAccessors(_nameType, _global);

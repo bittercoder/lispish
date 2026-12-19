@@ -1,4 +1,3 @@
-$
 child-shutdown
 child-start
 child-with-restart
@@ -10,7 +9,6 @@ cl-closer
 cl-default
 cl-directive
 cl-fixed
-cl-format
 cl-integer
 cl-need
 cl-parameter
@@ -20,20 +18,7 @@ cl-repeat
 cl-run
 cl-simple
 cl-tokens
-doc-string
-dotnet-member-kind
-dotnet-member-name
-dotnet-member-params
-dotnet-member-returns
-dotnet-member-static
-dotnet-member?
-dotnet-type-kind
-dotnet-type-name
-dotnet-type-namespace
-dotnet-type?
 entry-index
-forget-record
-format-code
 format-directive
 format-fail
 format-in
@@ -44,12 +29,7 @@ format-with
 fstr-each
 fstr-part
 fstr-parts
-instance?
 interpolation-options
-lispish-name-kind
-lispish-name-name
-lispish-name?
-load
 match-alternatives
 match-build
 match-case
@@ -104,12 +84,9 @@ match-unguarded-rows
 match-union-case?
 needs-integer
 needs-number
-ordered?
-package
 pattern-check-name
 read-interpolation
 receive-accepting
-record-fields
 server-answer
 server-end
 server-handle
@@ -124,7 +101,4 @@ union-define-records
 union-fail
 union-first-duplicate
 union-forget
-union-missing
 union-names
-union-value
-zero-pad

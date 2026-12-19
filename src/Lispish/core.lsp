@@ -313,6 +313,7 @@
 
 ; Numbers go by value, and anything else by its own IComparable ordering, as strings do.
 (define (ordered? a b)
+  "True if a comes before b: numbers go by value, and anything else by its own IComparable ordering."
   (if (and (number? a) (number? b)) (< a b) (< (.CompareTo a b) 0)))
 
 ; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first
@@ -598,6 +599,7 @@
 
 ; A number padded with zeros keeps its sign in front of them.
 (define (zero-pad width text)
+  "The text padded with zeros on the left to the width, which keep its sign in front of them."
   (if (or (.StartsWith text "-") (.StartsWith text "+"))
       (str (.Substring text 0 1) (pad-left (- width 1) (.Substring text 1) #\0))
       (pad-left width text #\0)))
@@ -700,6 +702,7 @@
               :else (format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
 
 (defmacro $ (& parts)
+  "Formats a string template with expressions in its braces, as C# $\"...\" does: ($ \"{name} has {(+ n 1)} new\"). Bindings and :culture may come before the template."
   (when (empty? parts) (format-fail "$ needs a template"))
   (let (backwards (reverse parts)
         template (first backwards))
@@ -891,6 +894,7 @@
 
 ; (cl-format nil "~{~a~^, ~}" items) gives the text; with true as the destination it is written to the console.
 (define (cl-format destination control & args)
+  "Formats the arguments with Common Lisp ~ directives: with nil as the destination it gives the text, and with true it is written to the console."
   (unless (or (equals destination nil) (equals destination true))
     (format-fail "cl-format: the destination must be nil or true"))
   (let (pieces (drop 0 (System.Text.RegularExpressions.Regex:Split
