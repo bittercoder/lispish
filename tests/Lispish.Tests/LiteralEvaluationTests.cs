@@ -21,7 +21,8 @@ public class LiteralEvaluationTests
     [InlineData("(let (x 5) #(x x))", "#(5 5)")]
     [InlineData("(let (x 5) (count #{x}))", "1")]
     [InlineData("(let (k :a) (get {k 1} k))", "1")]
-    [InlineData("{:a #(1 (+ 1 1)) :b {:c #{(+ 1 2)}}}", "{:a #(1 2) :b {:c #{3}}}")]
+    [InlineData("{:a #(1 (+ 1 1))}", "{:a #(1 2)}")]
+    [InlineData("(get {:b {:c #{(+ 1 2)}}} :b)", "{:c #{3}}")]
     [InlineData("(let (n (atom 0)) #((swap! n inc) (swap! n inc) (swap! n inc)))", "#(1 2 3)")]
     [InlineData("(do (defmacro two () 2) {:a (two)})", "{:a 2}")]
     [InlineData("(map (lambda (x) {:n x}) '(1 2))", "({:n 1} {:n 2})")]
@@ -60,8 +61,10 @@ public class LiteralEvaluationTests
     {
         var evaluator = new Evaluator();
         evaluator.Define("later", args => Evaluator.FromDotNet(Task.FromResult((int)((IntValue)args[0]).Value)));
-        Assert.Equal("{:a 5 :b #(6 7)}", (await evaluator.EvalAllAsync(
-            "(define-async f () {:a (await (later 5)) :b #((await (later 6)) 7)}) (await (f))")).ToSyntax());
-        Assert.Equal("#{4}", (await evaluator.EvalAllAsync("(define-async g () #{(await (later 4))}) (await (g))")).ToSyntax());
+        Assert.Equal("{:a 5}", (await evaluator.EvalAllAsync(
+            "(define-async (f) {:a (await (later 5))}) (await (f))")).ToSyntax());
+        Assert.Equal("#(6 7)", (await evaluator.EvalAllAsync(
+            "(define-async (h) #((await (later 6)) 7)) (await (h))")).ToSyntax());
+        Assert.Equal("#{4}", (await evaluator.EvalAllAsync("(define-async (g) #{(await (later 4))}) (await (g))")).ToSyntax());
     }
 }

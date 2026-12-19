@@ -110,6 +110,10 @@ public sealed partial class Evaluator
         {
             while (true)
             {
+                if (IsLiteral(expr))
+                    return MentionsAwaitExpanded(expr, env, orUsing: true)
+                        ? await Carry(EvalLiteralAsync(expr, env))
+                        : Eval(expr, env);
                 if (expr is not List list || !Awaits(list, env)) return Eval(expr, env);
 
                 var head = list.First;
@@ -602,7 +606,7 @@ public sealed partial class Evaluator
         return Boolean(found);
     }
 
-    private bool MentionsAwaitExpanded(List code, Environment env, bool orUsing)
+    private bool MentionsAwaitExpanded(SExprBase code, Environment env, bool orUsing)
     {
         try
         {
@@ -620,9 +624,16 @@ public sealed partial class Evaluator
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
     private static bool MentionsAwait(SExprBase code, bool orUsing = true)
     {
-        if (code is not List { IsEmpty: false } list) return false;
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
+        switch (code)
+        {
+            case VectorValue vector: return vector.Items.Any(item => MentionsAwait(item, orUsing));
+            case SetValue set: return set.Items.Any(item => MentionsAwait(item, orUsing));
+            case MapValue map: return map.Items.Any(e => MentionsAwait(e.Key, orUsing) || MentionsAwait(e.Value, orUsing));
+        }
+
+        if (code is not List { IsEmpty: false } list) return false;
 
         return (list.First as Symbol)?.Name switch
         {

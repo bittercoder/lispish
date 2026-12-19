@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -347,7 +348,12 @@ public static partial class Parser
         {
             var (line, column) = (_line, _column);
             SkipTo(_pos + 1);
-            return new SetValue([.. ReadItems('}', "set")]) { Position = Pos(line, column) };
+            var items = ReadItems('}', "set");
+            var set = ImmutableHashSet.CreateBuilder<SExprBase>();
+            foreach (var item in items)
+                if (!set.Add(item))
+                    throw new ParseException($"The item {item.ToSyntax()} is in the set twice", item.Position.Line, item.Position.Column);
+            return new SetValue(set.ToImmutable()) { Position = Pos(line, column) };
         }
 
         // The expressions up to the closing character, which is read, after the opening one that is at the position.
