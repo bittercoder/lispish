@@ -59,11 +59,36 @@ public sealed partial class Evaluator
 
         DefineBuiltin("send", args =>
         {
-            if (args is not [PidValue pid, var message])
-                throw new EvalException("send expects (send pid message)", default);
-            pid.Target?.Mailbox.Post(MessageCopy.Of(message));
+            if (args is not [var to, var message] || to is not (PidValue or KeywordValue))
+                throw new EvalException("send expects (send pid message), or a name in place of the pid", default);
+            var target = to is KeywordValue name ? Processes.WhereIs(name.Name) : ((PidValue)to).Target;
+            target?.Mailbox.Post(MessageCopy.Of(message));
             return message;
         });
+
+        // Names: (register :name pid) lets anything send to :name, until the process ends.
+        DefineBuiltin("register", args =>
+        {
+            if (args is not [KeywordValue name, PidValue pid])
+                throw new EvalException("register expects (register :name pid)", default);
+            Processes.Register(name.Name, TargetOf(pid));
+            return Boolean(true);
+        });
+
+        DefineBuiltin("unregister", args =>
+            args is [KeywordValue name]
+                ? Boolean(Processes.Unregister(name.Name))
+                : throw new EvalException("unregister expects (unregister :name)", default));
+
+        DefineBuiltin("whereis", args =>
+            args is [KeywordValue name]
+                ? Processes.WhereIs(name.Name)?.Pid ?? (SExprBase)NilValue.Instance
+                : throw new EvalException("whereis expects (whereis :name)", default));
+
+        DefineBuiltin("registered", args =>
+            args.Count == 0
+                ? new List([.. Processes.Registered().Select(n => (SExprBase)new KeywordValue(n))])
+                : throw new EvalException("registered expects no arguments", default));
 
         DefineBuiltin("pid?", args => Boolean(args is [PidValue]));
 

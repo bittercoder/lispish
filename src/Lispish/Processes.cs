@@ -337,6 +337,9 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
 
     // Who is linked to this process and who watches it. Only the scheduler's thread looks at these, and most processes
     // have none, so they are made when there is one.
+    /// <summary>The name the process was registered under, if it was.</summary>
+    public string? Name { get; set; }
+
     private Relations? _relations;
     private SExprBase? _doom;
 
@@ -405,6 +408,7 @@ internal sealed class ProcessSystem
     private readonly Evaluator _evaluator;
     private ProcessScheduler _scheduler;
     private readonly ConcurrentDictionary<long, LispishProcess> _processes = new();
+    private readonly ConcurrentDictionary<string, LispishProcess> _names = new();
     private long _lastId;
 
     public ProcessSystem(Evaluator evaluator)
@@ -528,9 +532,36 @@ internal sealed class ProcessSystem
     private static List Down(RefValue reference, PidValue pid, SExprBase reason) =>
         new([new KeywordValue("down"), reference, pid, reason]);
 
+    // ---- names
+
+    /// <summary>Gives a process a name that anything can send to, until the process ends.</summary>
+    public void Register(string name, LispishProcess process)
+    {
+        lock (process)
+        {
+            if (process.Reason is not null) throw new EvalException($"register: {process.Pid.ToSyntax()} is not alive", default);
+            if (process.Name is not null)
+                throw new EvalException($"register: {process.Pid.ToSyntax()} already has a name, :{process.Name}", default);
+            if (!_names.TryAdd(name, process)) throw new EvalException($"register: :{name} is already registered", default);
+            process.Name = name;
+        }
+    }
+
+    public bool Unregister(string name)
+    {
+        if (!_names.TryRemove(name, out var process)) return false;
+        process.Name = null;
+        return true;
+    }
+
+    public LispishProcess? WhereIs(string name) => _names.GetValueOrDefault(name);
+
+    public IEnumerable<string> Registered() => _names.Keys.Order(StringComparer.Ordinal);
+
     // What an ending tells those that are linked to it and those that watch it.
     private void Ended(LispishProcess process, SExprBase reason)
     {
+        if (process.Name is { } name) _names.TryRemove(new KeyValuePair<string, LispishProcess>(name, process));
         if (process.RelatedIfAny is not { } related) return;
         foreach (var other in related.Links)
         {
@@ -623,6 +654,7 @@ internal sealed class ProcessSystem
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
     public void Stop()
     {
+        _names.Clear();
         // The scheduler first, so that what ending a process wakes up is not run.
         _scheduler.Stop();
         foreach (var process in _processes.Values.ToArray()) process.End(Killed);
