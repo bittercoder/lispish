@@ -252,6 +252,25 @@ in the number of milliseconds that is its last argument. A server is called by i
 that is not a call or a tell goes to a `(info pattern state body...)` clause, and is dropped if there is none. The
 clauses may `await`.
 
+A `(terminate reason state body...)` clause runs when the server ends, to let go of what it holds. It runs when a clause
+gives `stop-server`, when the process that started the server ends or signals it to, as a supervisor does, and when a
+clause throws, after which the server ends with the error as before. A server with a `terminate` clause traps exit
+signals, so the one from the process that started it is how it hears that it should end, and an exit signal from any
+other is an `info` message. The clause may `await`.
+
+```lisp
+(defserver cache
+  (init (n) n)
+  (tell :quit n (stop-server :normal n))
+  (terminate reason n (println (str "closing with " n))))
+
+(define c (spawn cache 3))
+(tell c :quit)
+(await (wait-exit c))
+;out> closing with 3
+;=> :normal
+```
+
 ## Supervisors
 
 A supervisor starts processes, linked to itself, and starts one again when it ends, so that a program keeps going
@@ -292,6 +311,48 @@ told to end, as by `(exit supervisor :shutdown)`, or whose own parent ends, ends
 A supervisor can be the child of another, which is how a program is made into a tree, with what can fail often at the
 bottom of it.
 
+## Looking at processes
+
+`(processes)` is the pids of the processes that are alive. `(process-info pid)` is a task that gives a dictionary of what
+is known of one: `:pid`, `:status` (`:running`, `:waiting` or `:exited`), `:reason`, `:name`, `:parent`, `:links`,
+`:monitoring`, `:monitored-by`, `:trap-exit`, `:mailbox-length` and `:reductions`. It is a task, as it is answered on the
+thread of the process, where it is not changing. For one that has ended it still gives its status and reason.
+`(process-mailbox pid)` is a task for the messages that wait in a mailbox, and `(parent)` is the pid of the process that
+started the one that runs it.
+
+```lisp
+(define p (spawn (async-lambda () (receive :never nil))))
+(send p :hello)
+(await (System.Threading.Tasks.Task:Delay 30))
+(define info (await (process-info p)))
+(list (get info :status) (get info :mailbox-length) (await (process-mailbox p)))
+;=> (:waiting 1 (:hello))
+```
+
+## Process groups
+
+A group is a name for a set of processes, to send one message to all of them. `(group-join name)` adds the process that
+runs it, or `(group-join name pid)` another, and `(group-leave name pid)` removes one. `(group-members name)` is the
+pids, `(groups)` is the names of the groups that have any, and `(group-send name message)` sends the message to each and
+says how many that was. A process is in a group once, however often it joins, and leaves every group when it ends.
+
+```lisp
+(define-async (listener name)
+  (receive message (println (list name message))))
+
+(define a (spawn listener :a))
+(define b (spawn listener :b))
+(group-join :all a)
+(group-join :all b)
+(println (group-send :all :hello))
+(await (wait-exit a))
+(await (wait-exit b))
+;out> 2
+;out> (:a :hello)
+;out> (:b :hello)
+;=> :normal
+```
+
 ## What is sent
 
 A message is copied where it could be changed, so that two processes never hold the same thing. A `dict` or a
@@ -327,6 +388,11 @@ object is passed on as it is, so what happens to it is up to the program.
 - A signal ends a process at once, wherever it waits. What it was waiting for goes on without it, such as a .NET task,
   and the code it was running stops where it next awaits.
 - A `try` does not catch the end of its process, as it is not an error, but its `finally` runs.
+- Processes run on one thread unless the host says more, with `evaluator.ProcessThreads = n` before the first process
+  starts. Each process stays on the thread it was started on, and is given one in turn, so processes on different
+  threads do run at the same time, and one that blocks its thread does not stop those on the others. They share what
+  they define, so a program that changes shared state should do it in a server. The browser has one thread, and so
+  always runs the one.
 
 A program that hosts the evaluator ends every process, and the thread that runs them, with `evaluator.StopProcesses()`.
 The thread also ends by itself when no process is alive.
