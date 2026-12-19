@@ -70,3 +70,44 @@
 .lispish-repl .lispish-value { color: var(--lispish-muted); }
 .lispish-repl .lispish-error { color: var(--lispish-error); }
 .lispish-repl .lispish-truncated { color: var(--lispish-muted); font-style: italic; }
+
+.lispish-field {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.lispish-field .lispish-editor {
+    max-width: 100%;
+}
+
+.lispish-completions {
+    position: absolute;
+    left: 0;
+    bottom: 100%; /* above, as the REPL clips what hangs below it */
+    z-index: 10;
+    min-width: 12em;
+    max-width: 100%;
+    max-height: 12em;
+    margin: 0 0 2px;
+    padding: 2px 0;
+    overflow: auto;
+    list-style: none;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--lispish-text);
+    background: var(--lispish-background);
+    border: 1px solid var(--lispish-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+.lispish-completions li {
+    padding: 0 8px;
+    cursor: pointer;
+    white-space: pre;
+}
+
+.lispish-completions li[aria-selected='true'] {
+    color: var(--lispish-background);
+    background: var(--lispish-bracket1);
+}
