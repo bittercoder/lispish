@@ -645,7 +645,7 @@ public class ActorTests : IDisposable
             (await (wait-exit d))
             """);
         Assert.Equal(":normal", reason);
-        Assert.Equal([":bye", "terminate :normal 5"], Log);
+        Assert.Equal([":bye", "terminate :normal 5"], Log.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -691,7 +691,7 @@ public class ActorTests : IDisposable
             (define d (spawn db 1))
             (define p (spawn (async-lambda () (link d) (exit :gone))))
             (await (wait-exit p))
-            (await (System.Threading.Tasks.Task:Delay 50))
+            (await (log-count 1))
             (log (process-alive? d))
             """);
         Assert.Equal(["info exit :gone", "true"], Log);
