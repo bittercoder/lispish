@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>Numbers, sequences, logic and pairs from core.lsp, and map over several sequences.</summary>
+/// <summary>Numbers, sequences, logic and pairs from the core library, and map over several sequences.</summary>
 public class CoreLibraryTests
 {
     private static string Eval(string source)

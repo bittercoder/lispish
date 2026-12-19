@@ -88,7 +88,7 @@ public sealed partial class Evaluator
     }
 
     // A quick look, so that the macros of code with nothing to wait for are not expanded just to find that out. What
-    // is waited for is written in the code, or made by a macro it uses, though core.lsp's macros add no waits of their
+    // is waited for is written in the code, or made by a macro it uses, though the core library's macros add no waits of their
     // own. A macro of the program's may make one with any function it calls, so it has to be expanded to know.
     private bool MightSuspend(SExprBase code, Environment env)
     {

@@ -123,7 +123,9 @@ public class AnalysisDiagnosticsTests
         var root = AppContext.BaseDirectory;
         while (root is not null && !File.Exists(Path.Combine(root, "Lispish.slnx"))) root = Path.GetDirectoryName(root);
         Assert.NotNull(root);
-        var files = new[] { "src/Lispish/core.lsp", "src/Lispish.Web/web.lsp", "examples/todo-api/todo.lsp", "examples/unions/unions.lsp" };
+        var files = Directory.GetFiles(Path.Combine(root!, "src/Lispish/lib/core"), "*.lsp")
+            .Select(f => Path.GetRelativePath(root!, f).Replace('\\', '/'))
+            .Concat(new[] { "src/Lispish.Web/web.lsp", "examples/todo-api/todo.lsp", "examples/unions/unions.lsp" }).ToArray();
         foreach (var file in files)
         {
             using var client = new TestClient();

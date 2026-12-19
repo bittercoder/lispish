@@ -8,7 +8,7 @@ namespace Lispish;
 // A field is a name, which holds any object, or (name Type).
 public sealed partial class Evaluator
 {
-    // Making a class is not free, and it is never unloaded, so those in core.lsp are made once for all evaluators. A host
+    // Making a class is not free, and it is never unloaded, so those in lib/core are made once for all evaluators. A host
     // can then also catch them whichever evaluator threw.
     private static readonly ConcurrentDictionary<string, Lazy<string>> CoreExceptions = new();
 

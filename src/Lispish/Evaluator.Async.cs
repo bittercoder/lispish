@@ -5,7 +5,7 @@ using System.Runtime.ExceptionServices;
 namespace Lispish;
 
 // (async-lambda (parameter...) body...) makes a function that gives a .NET task when it is called, and in whose body
-// (await task) waits for a task without blocking the thread. define-async, in core.lsp, names one.
+// (await task) waits for a task without blocking the thread. define-async, in lib/core, names one.
 //
 // There are two ways to evaluate. Code that has an await or a using in it, once its macros are expanded, is evaluated
 // by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.

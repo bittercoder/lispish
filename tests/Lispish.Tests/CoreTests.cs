@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>The definitions every program starts with, which are written in Lispish in core.lsp.</summary>
+/// <summary>The definitions every program starts with, which are written in Lispish in lib/core.</summary>
 public class CoreTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
@@ -128,7 +128,7 @@ public class CoreTests
     public void DotNetExceptionsFromCoreCanBeCaught(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
-    // core.lsp is not the program's source, so a position in it would only mislead
+    // the core library is not the program's source, so a position in it would only mislead
     [Theory]
     [InlineData("\n  ((partial 5) 1)", "(line 2, column 3)")]
     [InlineData("\n  ((comp 5 identity) 1)", "(line 2, column 3)")]
@@ -145,7 +145,7 @@ public class CoreTests
 
     [Fact]
     public void CoreIsEmbeddedInTheAssembly() =>
-        Assert.Contains("Lispish.core.lsp", typeof(Evaluator).Assembly.GetManifestResourceNames());
+        Assert.Contains("Lispish.core.sequences.lsp", typeof(Evaluator).Assembly.GetManifestResourceNames());
 
     [Fact]
     public void TheyAreListedAsMacros() => Assert.Contains("#<macro unless>", Eval("(names :macro)"));

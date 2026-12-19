@@ -1,0 +1,32 @@
+(needs format-clojure)
+
+(define (%fstr-parts parts) (map %fstr-part parts))
+
+(define (%fstr-part part)
+  (if (and (list? part) (not (empty? part)) (keyword? (first part)))
+      (let (arguments (rest part))
+        (case (first part)
+          :fmt `(net-format ,(first arguments) ,(second arguments))
+          :pr `(pr-str ,(first arguments))
+          :left `(pad-right ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
+          :right `(pad-left ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
+          :center `(center ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
+          :if `(if ,(first arguments)
+                   ,(%fstr-part (second arguments))
+                   ,(%fstr-part (nth 2 arguments)))
+          :each (%fstr-each (first arguments) (rest arguments))
+          :when `(if ,(first arguments) (str ,@(%fstr-parts (rest arguments))) "")
+          :lines `(join "\n" (list ,@(%fstr-parts arguments)))
+          (%format-fail "fstr: unknown directive " (first part))))
+      part))
+
+(define (%fstr-each binding parts)
+  (let (name (first binding)
+        coll (second binding)
+        options (rest (rest binding))
+        separator (if (empty? options) "" (second options)))
+    `(join ,separator (map (lambda (,name) (str ,@(%fstr-parts parts))) (cached-seq ,coll)))))
+
+(defmacro fstr (& parts)
+  "Makes a string like str, with directives, which are lists that start with a keyword, such as (:fmt \"N2\" x) and (:each (x coll :sep \", \") part...)."
+  `(str ,@(%fstr-parts parts)))

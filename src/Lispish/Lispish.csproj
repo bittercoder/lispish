@@ -10,10 +10,11 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lispish.Playground" />
     <InternalsVisibleTo Include="lispish-lsp" />
+    <InternalsVisibleTo Include="Lispish.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="core.lsp" LogicalName="Lispish.core.lsp" />
+    <EmbeddedResource Include="lib\core\*.lsp" LogicalName="Lispish.core.%(Filename)%(Extension)" />
     <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
   </ItemGroup>
 

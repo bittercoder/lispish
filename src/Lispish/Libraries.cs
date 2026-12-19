@@ -1,7 +1,7 @@
 namespace Lispish;
 
 /// <summary>
-/// The modules that ship inside the assembly, as core.lsp does, but that a program asks for with require: lib/*.lsp.
+/// The modules that ship inside the assembly, as the core library does, but that a program asks for with require: lib/*.lsp.
 /// They have no file, so each has a made-up path in a folder of its own, which is what an error in one is shown with.
 /// </summary>
 internal static class Libraries

@@ -50,7 +50,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal SourcePosition CallAt { get; init; }
 
     /// <summary>
-    /// For an error that blames a parameter of a function called from core.lsp, where there is nothing to show: the
+    /// For an error that blames a parameter of a function called from the core library, where there is nothing to show: the
     /// function's scope. It is given a position only once it is out of that.
     /// </summary>
     internal Environment? Within { get; init; }
@@ -66,7 +66,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     // returns false, to catch nothing.
     internal bool LeavingCall(string? function, SourcePosition at)
     {
-        if (!at.IsKnown) return false; // a call inside core.lsp
+        if (!at.IsKnown) return false; // a call inside the core library
         (_trace ??= new CallTrace()).Add(function ?? "a function", at);
         _explained = null;
         return false;
@@ -242,7 +242,12 @@ public sealed partial class Evaluator
     /// </summary>
     public int MaxCallDepth { get; init; } = 10_000;
 
-    public Evaluator()
+    public Evaluator() : this(Core.Definitions)
+    {
+    }
+
+    /// <summary>An evaluator that starts with the given definitions in place of the language's own.</summary>
+    internal Evaluator(IReadOnlyList<SExprBase> core)
     {
         DefineBuiltin("awaits?", EvalAwaits, signature: "x",
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
@@ -289,7 +294,7 @@ public sealed partial class Evaluator
         DefineFiles();
         DefinePackages();
         _loadingCore = true;
-        foreach (var definition in Core.Definitions) Eval(definition);
+        foreach (var definition in core) Eval(definition);
         _loadingCore = false;
         _global.MarkCore();
         _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
@@ -335,7 +340,7 @@ public sealed partial class Evaluator
         // The macro whose expansion is being evaluated, if any. Code a template made is placed at the macro's call.
         (string Name, SourcePosition At)? expanded = null;
 
-        // The last call made that has a place in the program, for an error in code that has none, as in core.lsp.
+        // The last call made that has a place in the program, for an error in code that has none, as in lib/core.
         SourcePosition calledAt = default;
 
         // Set once a user's rest method has been entered. Its result is this evaluation's result, however many tail
@@ -417,6 +422,8 @@ public sealed partial class Evaluator
                         case "require": return Result(EvalRequire(list, env));
                         case "module":
                             throw new EvalException("module must be the first form of a file", list.Position);
+                        case "needs":
+                            throw new EvalException("needs must be the first form of a file of the core library", list.Position);
                         case "cast":
                         case "as":
                             var typed = EvalCast(list, env);

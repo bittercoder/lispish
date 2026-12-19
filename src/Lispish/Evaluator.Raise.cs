@@ -2,7 +2,7 @@ namespace Lispish;
 
 // (raise-error message option...) raises an error with the parts of a diagnostic. One that blames a parameter is shown
 // at what the caller wrote for that argument, which the function's scope remembers, so a call that succeeds does
-// nothing more for it. check-arg, in core.lsp, names the usual requirement.
+// nothing more for it. check-arg, in lib/core, names the usual requirement.
 public sealed partial class Evaluator
 {
     private const string RaiseUsage =

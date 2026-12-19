@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>str, join and the printing functions, which are written in Lispish in core.lsp.</summary>
+/// <summary>str, join and the printing functions, which are written in Lispish in lib/core.</summary>
 // Runs alone: what it reads back is shared by the whole process.
 [TestClass(DisableParallelization = true)]
 public class StringTests

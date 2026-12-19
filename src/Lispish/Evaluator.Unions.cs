@@ -1,7 +1,7 @@
 namespace Lispish;
 
 // The parts of defunion and match that are not Lispish: naming a type, reading what a .NET union holds, and making a
-// union of existing types. The rest is in core.lsp.
+// union of existing types. The rest is in lib/core.
 public sealed partial class Evaluator
 {
     // (typeof Type) is the System.Type that the name stands for in the current scope.

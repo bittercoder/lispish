@@ -67,7 +67,6 @@ public class FormatterTests
     public void RejectsCodeThatDoesNotParse() => Assert.Throws<ParseException>(() => Formatter.Format("(a"));
 
     [Theory]
-    [InlineData("src/Lispish/core.lsp")]
     [InlineData("src/Lispish.Web/web.lsp")]
     [InlineData("examples/todo-api/todo.lsp")]
     [InlineData("examples/unions/unions.lsp")]
@@ -75,6 +74,18 @@ public class FormatterTests
     {
         var source = File.ReadAllText(Path.Combine(Root, path));
         Assert.Equal(source, Formatter.Format(source));
+    }
+
+    [Fact]
+    public void LeavesTheCoreLibraryAsItIs()
+    {
+        var files = Directory.GetFiles(Path.Combine(Root, "src/Lispish/lib/core"), "*.lsp");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            var source = File.ReadAllText(file);
+            Assert.True(source == Formatter.Format(source), file + " is not formatted");
+        }
     }
 
     private static void Fits(int width, string source, string expected)

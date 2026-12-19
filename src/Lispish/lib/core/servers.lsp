@@ -1,0 +1,80 @@
+(needs processes)
+
+; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
+; function is nil unless the server has one, and then it runs as the server ends, however it does.
+(define-async (%server-handle handler terminate kind message state)
+  (if (nil? terminate)
+      (await (handler kind message state))
+      (try (await (handler kind message state))
+        (catch System.Exception e
+          (await (terminate (list :error (.Message e)) state))
+          (throw e)))))
+
+(define-async (%server-end terminate reason state)
+  (unless (nil? terminate) (await (terminate reason state)))
+  (exit reason))
+
+(define-async (%server-loop handler terminate state)
+  (receive
+    (list :call from ref request)
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :call request state)) from ref))
+    (list :tell message)
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :tell message state)) nil nil))
+    ; What ends a server that has a terminate is its parent ending, as it does not end by itself.
+    (list :exit from reason) :when (and (not (nil? terminate)) (equals from (parent)))
+    (await (%server-end terminate reason state))
+    message
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :info message state)) nil nil))))
+
+(define-async (%server-answer handler terminate result from ref)
+  (let (tag (if (list? result) (first result) nil))
+    (cond (equals tag :reply) (do (send from (list :reply ref (second result)))
+                                (await (%server-loop handler terminate (nth 2 result))))
+          (equals tag :noreply) (await (%server-loop handler terminate (second result)))
+          (equals tag :stop) (await (%server-end terminate (second result) (nth 2 result)))
+          (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result)))
+                                     (await (%server-end terminate (second result) (nth 3 result))))
+          :else (%union-fail "defserver"
+                             (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
+                                  (pr-str result))))))
+
+; (defserver name (init (params) body...) (call pattern state body...) (tell pattern state body...) (info pattern state
+; body...) (terminate reason state body...)) defines name as the function of a process, which is started with (spawn name
+; argument...). The arguments are those of init, which gives the first state. A call is answered by (reply value state),
+; a tell and any other message by (noreply state), and the state is passed on to the next. A call that no clause fits
+; crashes the server, as does an error in one. The clauses are those of match, may await, and a message of no other kind
+; is info. A terminate clause runs as the server ends, with the reason and the last state: when it stops itself, when
+; its parent, the process that started it, ends, as a supervisor does to shut it down, and when a clause throws, which it
+; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
+(defmacro defserver (name & clauses)
+  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match."
+  (let (clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
+        init (first (clauses-of "init"))
+        terminate (first (clauses-of "terminate"))
+        handler (gensym "handler")
+        kind (gensym "kind")
+        message (gensym "message")
+        state (gensym "state")
+        args (gensym "args")
+        arms (lambda (of)
+               (apply concat (map (lambda (clause)
+                                    (list (second clause)
+                                          `(let (,(nth 2 clause) ,state) ,@(rest (rest (rest clause))))))
+                                  (clauses-of of))))
+        otherwise (lambda (of)
+                    (if (equals of "info")
+                        `(:else (noreply ,state))
+                        `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
+    (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
+    `(define-async (,name & ,args)
+       (let (,handler (async-lambda (,kind ,message ,state)
+                        (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
+                              (equals ,kind :tell) (match ,message ,@(arms "tell") ,@(otherwise "tell"))
+                              :else (match ,message ,@(arms "info") ,@(otherwise "info"))))
+             ,state (await (apply (async-lambda ,(second init) ,@(rest (rest init))) ,args)))
+         ,@(if (nil? terminate) '() '((trap-exit true)))
+         (await (%server-loop ,handler
+                              ,(if (nil? terminate)
+                                   nil
+                                   `(async-lambda (,(second terminate) ,(nth 2 terminate)) ,@(rest (rest (rest terminate)))))
+                              ,state))))))

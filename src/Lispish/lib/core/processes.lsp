@@ -1,0 +1,77 @@
+(needs async match)
+
+; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
+(define (%receive-accepting parsed)
+  (concat (apply concat (map (lambda (clause)
+                               (concat (list (first clause))
+                                       (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
+                                       (list `(async-lambda () ,(second clause)))))
+                             parsed))
+          (if (some %match-else? parsed) '() (list :else false))))
+
+; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
+; fits, and gives the value of its result. The patterns are those of match, and a guard may follow a pattern, as in
+; match. A message that no pattern fits is left in the mailbox for a later receive, in the order it arrived. If there is
+; an after, and no message that fits comes in that many milliseconds, it is the body of the after that is run. After 0
+; takes a message if one is there, and does not wait if none is. It can be used where await can.
+(defmacro receive (& clauses)
+  "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."
+  (let (final (if (empty? clauses) nil (last clauses))
+        timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
+                    (odd? (count clauses)))
+        arms (if timed? (take (- (count clauses) 1) clauses) clauses)
+        milliseconds (if timed? (second final) nil)
+        after-body (if timed? (rest (rest final)) '())
+        message (gensym "message")
+        each (gensym "each"))
+    (when (some (lambda (clause) (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
+                (%match-clauses arms))
+      (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
+    (when (and timed? (< (count final) 2)) (%union-fail "receive" "after expects (after milliseconds body...)"))
+    (when (and (not timed?) (empty? arms)) (%union-fail "receive" "needs a pattern to wait for, or an after"))
+    (if (empty? arms)
+        `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
+        (let (parsed (%match-clauses arms)
+              accept `(lambda (,each) (match ,each ,@(%receive-accepting parsed)))
+              ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
+              ; once, for the message, and what is left is to run it.
+              chosen `(await (,message)))
+          `(let (,message (await (receive-message ,accept ,milliseconds)))
+             ,(if timed?
+                  `(if (receive-timeout? ,message) (do ,@after-body) ,chosen)
+                  chosen))))))
+
+; What a clause of a server gives: (reply value state) answers a call, (noreply state) does not, and (stop-server reason
+; state) ends the server, or (stop-server reason value state) answers a call first.
+(define (reply value state)
+  "What a call clause of a server gives to answer the call with the value, and go on with the state."
+  (list :reply value state))
+
+(define (noreply state)
+  "What a server clause gives to go on with the state, without answering."
+  (list :noreply state))
+
+(define (stop-server reason value & more)
+  "What a server clause gives to end the server with the reason: (stop-server reason state), or (stop-server reason value state) to answer a call first."
+  (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
+
+; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
+; or a name. It is an error if the server ends before it answers, or does not in time.
+(define-async (call server request & more)
+  "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
+  (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
+        ref (monitor pid)
+        timeout (if (empty? more) 5000 (first more)))
+    (send pid (list :call (self) ref request))
+    (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) value)
+      (list :down r from reason) :when (equals r ref)
+      (throw (new System.InvalidOperationException (str "call: the server ended before it answered: " (pr-str reason))))
+      (after timeout
+        (demonitor ref)
+        (throw (new System.TimeoutException (str "call: no answer in " timeout " milliseconds")))))))
+
+; (tell server message) tells a server something and does not wait. The server is a pid or a name.
+(define (tell server message)
+  "Tells a server, which is a pid or a registered name, something, and does not wait."
+  (send server (list :tell message))
+  :ok)

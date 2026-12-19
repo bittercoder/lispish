@@ -1,7 +1,7 @@
 namespace Lispish;
 
 // Processes: (spawn function argument...) starts one and gives its pid, (send pid message) puts a message in its mailbox,
-// (self) is the pid of the process running, and receive, which core.lsp makes, waits for a message that one of its clauses
+// (self) is the pid of the process running, and receive, which the core library makes, waits for a message that one of its clauses
 // matches. They all run on one thread, so they never run at the same time, and take turns where they wait.
 public sealed partial class Evaluator
 {

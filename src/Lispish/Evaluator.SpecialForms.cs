@@ -55,6 +55,7 @@ public sealed partial class Evaluator
         ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name."),
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written."),
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
+        ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
         ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else."),
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order."),
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is."),

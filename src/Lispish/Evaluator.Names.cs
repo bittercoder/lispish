@@ -42,7 +42,9 @@ public sealed partial class Evaluator
     internal string ExpandGlobalAliases(string type) => ExpandAliases(type, _global);
 
     /// <summary>The names that can be used at the top level.</summary>
-    internal IEnumerable<string> GlobalNames() => NamesIn(_replScope ?? _global).Select(n => n.Name);
+    // Helpers, whose names start with %, are not listed but can be called, so a program that calls one is not wrong.
+    internal IEnumerable<string> GlobalNames() => NamesIn(_replScope ?? _global).Select(n => n.Name)
+        .Concat((_replScope ?? _global).Bindings().Select(b => b.Name).Where(n => n.StartsWith('%')));
 
     /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)

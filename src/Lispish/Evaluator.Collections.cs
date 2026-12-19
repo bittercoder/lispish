@@ -6,7 +6,7 @@ public sealed partial class Evaluator
 {
     // mutable-dict and mutable-set are not reserved, so a program that has its own function of either name calls that. Nor are let, cond,
     // defclass and defmethod, for a module that defines a macro of either name: it is what is called where the name is written in code of
-    // its own, but not where a macro's template uses it, nor in core.lsp, so that all of those go on meaning Lispish's.
+    // its own, but not where a macro's template uses it, nor in lib/core, so that all of those go on meaning Lispish's.
     private static bool IsRedefined(Symbol head, Environment env) =>
         head.Name is "mutable-dict" or "mutable-set" && (head.Home ?? env).TryLookup(head.Name, out _)
         || _specialFormsRedefined && head.Name is "let" or "cond" or "defclass" or "defmethod" && head.Home is null && head.Position.IsKnown
