@@ -1,6 +1,6 @@
 # Dictionaries and sets
 
-`dict` makes a .NET `Dictionary`, and `hash-set` a `HashSet`. Unlike lists, these can be changed.
+`dict` makes a .NET `Dictionary`, and `hash-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change.
 
 ## Dictionaries
 
@@ -82,6 +82,62 @@ or a key like any other. In the same way, a program's own `dict` or `hash-set` i
 #(1 (+ 1 1))
 ;=> #(1 (+ 1 1))
 ```
+
+## Maps and sets
+
+`{:a 1}` is a map and `#{1 2}` a set, and neither ever changes. `assoc`, `dissoc`, `conj` and `disj` give another one and
+leave the first as it was. They are built on .NET's `System.Collections.Immutable`, so the new one shares most of its
+storage with the old, and sending one to a process copies nothing.
+
+A literal is data, as `#(...)` and `'(...)` are, so what is in `{...}` and `#{...}` is not evaluated. `hash-map` and `set`
+evaluate their arguments. A map's keys can be any value, but a key cannot be written twice in a literal.
+
+```lisp
+(define m {:a 1})
+
+(count (assoc m :b 2))
+;=> 2
+m
+;=> {:a 1}
+(dissoc m :a)
+;=> {}
+(get m :a)
+;=> 1
+(get m :z 0)
+;=> 0
+(has? m :a)
+;=> true
+(hash-map :n (+ 1 2))
+;=> {:n 3}
+{:n (+ 1 2)}
+;=> {:n (+ 1 2)}
+(count (conj #{1} 2 2))
+;=> 2
+(disj #{1 2} 1)
+;=> #{2}
+(has? #{1 2} 2)
+;=> true
+(= {:a 1 :b 2} (hash-map :b 2 :a 1))
+;=> true
+```
+
+A map or set has no set order, and is a sequence: of entries, each a two item vector, for a map, and of its items for a
+set. `keys` and `vals` give the lists of a map's keys and values.
+
+```lisp
+(first {:a 1})
+;=> #(:a 1)
+(map first {:a 1})
+;=> (:a)
+(count #{1 2 3})
+;=> 3
+(keys {:a 1})
+;=> (:a)
+(vals {:a 1})
+;=> (1)
+```
+
+`hash-map?` and `set?` tell one.
 
 ## Other .NET collections
 

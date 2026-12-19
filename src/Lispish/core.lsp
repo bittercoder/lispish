@@ -317,6 +317,7 @@
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
 (define (has? coll x)
   (cond (equals coll nil) false
+        (or (hash-map? coll) (set? coll)) (map-has? coll x)
         (as System.Collections.Generic.IDictionary<string,object> coll)
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
         (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
@@ -326,7 +327,8 @@
 
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
-  (cond (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+  (cond (hash-map? dictionary) (map-get dictionary key (if (empty? default) nil (first default)))
+        (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
                         (has? dictionary key))
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)

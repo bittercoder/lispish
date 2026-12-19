@@ -5,12 +5,12 @@ namespace Lispish;
 // A list or lazy sequence given to a parameter that takes a collection is converted element by element, to an array.
 internal static partial class DotNet
 {
-    private static bool IsList(SExprBase value) => value is List or LazySeq or ConsSequence or VectorValue;
+    private static bool IsList(SExprBase value) => value is List or LazySeq or ConsSequence or VectorValue or MapValue or SetValue;
 
     private static System.Collections.Generic.List<SExprBase> Items(SExprBase list)
     {
         var items = new System.Collections.Generic.List<SExprBase>();
-        for (var rest = (ISequence)list; rest.TryUncons(out var first, out var next); rest = next) items.Add(first);
+        for (var rest = list switch { MapValue map => map.Entries(), SetValue set => set.Members(), _ => (ISequence)list }; rest.TryUncons(out var first, out var next); rest = next) items.Add(first);
         return items;
     }
 
