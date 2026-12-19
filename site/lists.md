@@ -23,6 +23,57 @@ numbers
 There are no vector, map or set literals. For those, use .NET's collections.
 [`dict` and `hash-set`](collections.md) make dictionaries and sets.
 
+## What is a list
+
+`list?` says whether a value is a list. The [lazy sequences](lazy.md) that `map`, `filter` and `range` give are not,
+even with another item put in front, and neither is `nil`.
+
+```lisp
+(list? (list 1 2))
+;=> true
+(list? (list))
+;=> true
+(list? (map inc (list 1 2)))
+;=> false
+(list? (cons 0 (range 3)))
+;=> false
+(list? nil)
+;=> false
+```
+
+## car and cdr combined
+
+`caar`, `cadr`, `cddr` and the other combinations of `car` and `cdr`, up to `cddddr`, take lists apart several steps
+at once. The letters are read from the right: an `a` takes the `first` and a `d` takes the `rest`, so `cadr` is the
+first of the rest, which is the second item. There are all the combinations of two and three, and `cadddr` and
+`cddddr` of four.
+
+```lisp
+(define items (list (list "a" "b") "c" "d" "e"))
+
+(caar items)
+;=> "a"
+(cadr items)
+;=> "c"
+(caddr items)
+;=> "d"
+(cadddr items)
+;=> "e"
+(cddr items)
+;=> ("d" "e")
+(cdar items)
+;=> ("b")
+```
+
+Past the end of a list, the `first` of it is `nil` and the `rest` of it is empty.
+
+```lisp
+(cadr (list 1))
+;=> nil
+(cddr (list 1))
+;=> ()
+```
+
 ## Pairs
 
 A list never changes. When you need two values that can be replaced, use a pair. `pair` makes one, `pair-first` and
