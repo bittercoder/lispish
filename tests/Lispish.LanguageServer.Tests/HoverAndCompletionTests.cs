@@ -40,6 +40,24 @@ public class HoverAndCompletionTests
     }
 
     [Fact]
+    public void HoveringOnASpecialFormShowsHowItIsWrittenAndWhatItDoes()
+    {
+        using var client = Open("(if true 1 2)");
+        var text = Hover(client, 0, 2);
+        Assert.Contains("(if test then [else])", text);
+        Assert.Contains("Evaluates then if test is true", text);
+    }
+
+    [Fact]
+    public void HoveringOnABuiltInFunctionShowsItsDoc()
+    {
+        using var client = Open("(filter odd? (list 1 2))");
+        var text = Hover(client, 0, 2);
+        Assert.Contains("(filter pred coll)", text);
+        Assert.Contains("lazy sequence of the items of coll for which pred is true", text);
+    }
+
+    [Fact]
     public void HoveringOnABuiltInFunctionShowsItsKind()
     {
         using var client = Open("(map inc (list 1 2))");

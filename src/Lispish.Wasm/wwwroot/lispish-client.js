@@ -147,7 +147,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         isIncomplete: source => call('IsIncomplete', source),
         format: (source, width) => call('Format', source, width),
         /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
-        complete: async (source, cursor) => JSON.parse(await call('Complete', source, cursor)),
+        complete: async (source, cursor, all = false) => JSON.parse(await call('Complete', source, cursor, all)),
         highlight: async source => JSON.parse(await call('Highlight', source)),
     };
 }

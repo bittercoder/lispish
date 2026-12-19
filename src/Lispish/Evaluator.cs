@@ -149,6 +149,12 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// </summary>
     public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
 
+    /// <summary>The parameters as written in a call, such as <c>f coll &amp; colls</c>; null if not given.</summary>
+    public string? Signature { get; init; }
+
+    /// <summary>What the function does, whose first line says it in brief; null if not written.</summary>
+    public string? Doc { get; init; }
+
     /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
     internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
 
@@ -168,6 +174,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
 public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {
+    /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
+    public string? Doc { get; init; }
+
     /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
     public bool IsVariadic { get; init; }
 
@@ -235,22 +244,31 @@ public sealed partial class Evaluator
 
     public Evaluator()
     {
-        DefineBuiltin("awaits?", EvalAwaits);
-        DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add);
-        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply);
-        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract);
-        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)), Divide);
+        DefineBuiltin("awaits?", EvalAwaits, signature: "x",
+            doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
+        DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, "& numbers",
+            "Adds numbers, giving 0 for none. An integer that overflows becomes a big integer, and the broadest kind of number given decides the kind of the result.");
+        DefineBuiltin("*", args => Fold(args, "*", 1, Multiply), Multiply, "& numbers",
+            "Multiplies numbers, giving 1 for none. An integer that overflows becomes a big integer, and the broadest kind of number given decides the kind of the result.");
+        DefineBuiltin("-", args => FoldWithInverse(args, "-", Subtract, Negate), Subtract, "x & more",
+            "Subtracts each of more from x, in order. With one argument, gives its negation.");
+        DefineBuiltin("/", args => FoldWithInverse(args, "/", Divide, x => Divide(new IntValue(1), x)), Divide, "x & more",
+            "Divides x by each of more, in order. Integers give an exact ratio. With one argument, gives its reciprocal.");
 
         // Explicit conversions, e.g. (double 1/3) or (decimal 1/4).
-        DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))));
-        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue(ToFloat(x))));
-        DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))));
-        DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))));
+        DefineBuiltin("double", args => Convert(args, "double", x => new DoubleValue(ToDouble(x))), signature: "x",
+            doc: "Converts a number to a double.");
+        DefineBuiltin("float", args => Convert(args, "float", x => new FloatValue(ToFloat(x))), signature: "x",
+            doc: "Converts a number to a float.");
+        DefineBuiltin("decimal", args => Convert(args, "decimal", x => new DecimalValue(ToDecimal(x))), signature: "x",
+            doc: "Converts a number to a decimal.");
+        DefineBuiltin("int", args => Convert(args, "int", x => Numbers.Integer(Truncate(x))), signature: "x",
+            doc: "Converts a number to an integer, dropping any fraction.");
         DefineBuiltin("byte", args => Convert(args, "byte", x =>
         {
             var n = Truncate(x);
             return n >= 0 && n <= 255 ? new ByteValue((byte)n) : throw new EvalException($"byte: {n} is out of range (0-255)", default);
-        }));
+        }), signature: "x", doc: "Converts a number to a byte, dropping any fraction. It fails outside 0 to 255.");
 
         DefineComparisons();
         DefineListFunctions();
@@ -277,9 +295,11 @@ public sealed partial class Evaluator
         _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
     }
 
+    // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
-        Func<SExprBase, SExprBase, SExprBase>? binary = null) =>
-        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args)) { Binary = binary });
+        Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
+        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args))
+            { Binary = binary, Signature = signature, Doc = doc });
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
     public SExprBase Eval(SExprBase expr) => EvalIn(expr, _replScope ?? _global);
@@ -634,6 +654,7 @@ public sealed partial class Evaluator
         string? name, List parameters, List body, Environment env, SourcePosition at)
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
+        var doc = TakeDoc(ref body);
 
         var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
         var defaults = ImmutableArray.CreateBuilder<SExprBase?>(parameters.Count);
@@ -689,8 +710,19 @@ public sealed partial class Evaluator
 
         return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
         {
-            IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable()
+            IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
         };
+    }
+
+    /// <summary>
+    /// A string at the start of a body is its doc if more follows it, as in Clojure; a body of the string alone
+    /// returns it. The body is left without the doc.
+    /// </summary>
+    internal static string? TakeDoc(ref List body)
+    {
+        if (body.Count < 2 || body.First is not StringValue doc) return null;
+        body = body.Rest;
+        return doc.Value;
     }
 
     private enum Section { Required, Optional, Key, Rest }

@@ -27,6 +27,25 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task Complete_SaysWhatADefinedFunctionDoes()
+    {
+        await Run("(define (frobnicate x) \"Frobs x.\\nAt length.\" x)");
+        var found = _session.Complete("(frob", 5);
+        Assert.Equal("(frobnicate x) - Frobs x.", found.Detail(0));
+    }
+
+    [Fact]
+    public void Complete_CanOfferEverything_BeforeAnythingIsTyped()
+    {
+        Assert.Empty(_session.Complete("(", 1).Items);
+        Assert.Contains("filter", _session.Complete("(", 1, all: true).Items);
+    }
+
+    [Fact]
+    public void Complete_SaysWhatABuiltInDoes() =>
+        Assert.StartsWith("(filter pred coll) - ", _session.Complete("(filte", 6).Detail(0));
+
+    [Fact]
     public void Complete_OffersTheReplCommands_OnlyAtTheStartOfAForm() =>
         Assert.Contains("in-module", _session.Complete("(in-m", 5).Items);
 

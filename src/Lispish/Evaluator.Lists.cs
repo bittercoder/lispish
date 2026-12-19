@@ -13,32 +13,39 @@ public sealed partial class Evaluator
         {
             var (function, spread) = Spread(args);
             return Invoke(function, spread, at);
-        });
+        })
+        {
+            Signature = "f & args",
+            Doc = "Calls f with the arguments given, and the items of the last argument, which is a list."
+        };
         _global.Define("apply", _apply);
 
         DefineBuiltin("cons", args => args.Count == 2
             ? Cons(args[0], AsSequence(args[1], "cons", 1))
-            : throw new EvalException("cons takes exactly two arguments", default));
+            : throw new EvalException("cons takes exactly two arguments", default),
+            signature: "x coll", doc: "Gives a sequence of x followed by the items of coll. A lazy coll is not forced.");
 
         // A value as it would be written, which Lispish has no other way to find out.
         DefineBuiltin("pr-str", args => args.Count == 1
             ? new StringValue(args[0].ToSyntax())
-            : throw new EvalException("pr-str takes exactly one argument", default));
+            : throw new EvalException("pr-str takes exactly one argument", default),
+            signature: "x", doc: "Gives x as a string, written as it would be read.");
 
-        DefineBuiltin("list", args => new List(args.ToArray()));
+        DefineBuiltin("list", args => new List(args.ToArray()), signature: "& items", doc: "Makes a list of the arguments.");
         DefineBuiltin("list?", args => args.Count == 1
             ? Boolean(args[0] is List)
-            : throw new EvalException("list? takes exactly one argument", default));
+            : throw new EvalException("list? takes exactly one argument", default),
+            signature: "x", doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
-        DefineSequenceFunction("take", WholeNumber, Take);
-        DefineSequenceFunction("drop", WholeNumber, Drop);
+        DefineSequenceFunction("take", WholeNumber, Take, "n coll", "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
+        DefineSequenceFunction("drop", WholeNumber, Drop, "n coll", "Gives a lazy sequence of coll without its first n items.");
         DefineMap();
         DefinePairs();
         DefineVectors();
         DefineMapsAndSets();
         DefineAtoms();
-        DefineSequenceFunction("filter", Function, Filter);
+        DefineSequenceFunction("filter", Function, Filter, "pred coll", "Gives a lazy sequence of the items of coll for which pred is true.");
 
         // The traditional names are the very same functions.
         Alias("car", "first");
@@ -117,13 +124,14 @@ public sealed partial class Evaluator
     // A function of (something, sequence) that gives a lazy sequence. It needs its call position, for errors raised
     // when the result is later read.
     private void DefineSequenceFunction<T>(
-        string name, Func<SExprBase, string, T> read, Func<T, ISequence, SourcePosition, LazySeq> body) =>
+        string name, Func<SExprBase, string, T> read, Func<T, ISequence, SourcePosition, LazySeq> body,
+        string signature, string doc) =>
         _global.Define(name, new BuiltinFunction(name, (args, at) =>
         {
             if (args.Count != 2) throw new EvalException($"{name} takes exactly two arguments", default);
             var leading = read(args[0], name); // checked first, so errors are reported in argument order
             return body(leading, AsSequence(args[1], name, 1), at);
-        }));
+        }) { Signature = signature, Doc = doc });
 
     private LazySeq Take(long count, ISequence source, SourcePosition at) => Defer(
         () => count > 0 && source.TryUncons(out var first, out var rest)
@@ -153,7 +161,11 @@ public sealed partial class Evaluator
             var sources = new ISequence[args.Count - 1];
             for (var i = 0; i < sources.Length; i++) sources[i] = AsSequence(args[i + 1], "map", i + 1);
             return MapAll(function, sources, at);
-        }));
+        })
+        {
+            Signature = "f coll & colls",
+            Doc = "Gives a lazy sequence of f called with each item of coll. With more colls, f is given one item from each, until the shortest runs out."
+        });
 
     private LazySeq MapAll(SExprBase function, ISequence[] sources, SourcePosition at) => Defer(() =>
     {

@@ -2,17 +2,6 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
-    public static IReadOnlyList<string> SpecialForms { get; } =
-    [
-        "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "macroexpand-1", "macroexpand",
-        "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify",
-        "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "async-lambda", "await",
-        "reflect",
-        "namespaces", "types", "names", "modules", "lazy-seq", "new", "mutable-dict", "mutable-set", "set!", "add!", "remove!", "cast", "as", "typeof", "defunion-types", "try",
-        "throw", "raise-error", "check-on-error", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
-    ];
-
     private static readonly string[] Kinds =
         ["special-form", "macro", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
 
@@ -20,6 +9,17 @@ public sealed partial class Evaluator
 
     private void DefineNames()
     {
+        // (doc-string 'name) is what (doc name) prints: the signature, or the kind if it has none, then the doc.
+        DefineBuiltin("doc-string", args =>
+        {
+            var name = args.Count == 1 && args[0] is Symbol or StringValue
+                ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
+                : throw new EvalException("doc-string expects (doc-string 'name)", default);
+            return Brief(name) is { } brief
+                ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
+                : throw new EvalException($"doc-string: {name} is not defined", default);
+        },
+            signature: "name", doc: "The signature of the name, or its kind if it has none, then what it does if that was written. It is what doc prints.");
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _global.DefineType(_nameType);
         DefineRecordPredicateAndAccessors(_nameType, _global);
@@ -53,24 +53,33 @@ public sealed partial class Evaluator
             if (bound != name) continue;
             var parameters = value is ClosureValue closure
                 ? string.Join(" ", closure.Written())
-                : value is BuiltinFunction ? BuiltinParameters(name) : null;
+                : value is BuiltinFunction builtin
+                    ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
+                    : null;
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }
 
         return null;
     }
 
-    // The parameters of a function written in C#, as core.lsp lists them in builtin-signatures; null if it has none listed.
-    private string? BuiltinParameters(string name)
-    {
-        foreach (var (bound, value) in _global.Bindings())
-        {
-            if (bound != "builtin-signatures" || value is not List entries) continue;
-            foreach (var entry in entries)
-                if (entry is List { Count: > 0 } signature && signature.First() is Symbol head && head.Name == name)
-                    return string.Join(" ", signature.Skip(1).Select(p => p.ToSyntax()));
-        }
+    /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>
+    internal string? Brief(string name) => Describe(name) is var (kind, signature)
+        ? signature ?? SpecialFormOf(name)?.Signature ?? kind.Replace('-', ' ')
+        : null;
 
+    /// <summary>The doc of a name at the top level, or null if it has none or is not bound.</summary>
+    public string? DocOf(string name)
+    {
+        if (SpecialFormTable.TryGetValue(name, out var form)) return form.Doc;
+        foreach (var (bound, value) in (_replScope ?? _global).Bindings())
+            if (bound == name)
+                return value switch
+                {
+                    ClosureValue closure => closure.Doc,
+                    MacroValue macro => macro.Doc,
+                    BuiltinFunction builtin => builtin.Doc ?? builtin.Async?.Doc,
+                    _ => null
+                };
         return null;
     }
 

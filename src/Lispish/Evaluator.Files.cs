@@ -49,7 +49,8 @@ public sealed partial class Evaluator
     // (load "path") evaluates a file and gives its last value. (require "path") evaluates it only if it has not been.
     private void DefineFiles()
     {
-        _load = DefineFileFunction("load", (path, at) => Load(path, "load", at).Result);
+        _load = DefineFileFunction("load", (path, at) => Load(path, "load", at).Result,
+            "Evaluates a file, each time it is asked for, and gives its last value. The path is from the folder of the file that asks.");
     }
 
     // Evaluates a file once, however often it is asked for. Gives the module it is, or null if it is not one.
@@ -157,9 +158,10 @@ public sealed partial class Evaluator
     }
 
     // A function of a path, which is relative to the folder of the file it is written in.
-    private BuiltinFunction DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body)
+    private BuiltinFunction DefineFileFunction(string name, Func<string, SourcePosition, SExprBase> body, string doc)
     {
-        var function = new BuiltinFunction(name, (args, at) => body(FileArgument(name, args, at), at));
+        var function = new BuiltinFunction(name, (args, at) => body(FileArgument(name, args, at), at))
+            { Signature = "\"path\"", Doc = doc };
         _global.Define(name, function);
         return function;
     }
@@ -193,7 +195,7 @@ public sealed partial class Evaluator
                 throw new EvalException("package expects (package \"id\" \"version\")", at);
             Packages.Add(id.Value, version.Value, FolderOf(at));
             return NilValue.Instance;
-        }));
+        }) { Signature = "\"id\" \"version\"", Doc = "Loads a NuGet package, as <PackageReference> does in a .csproj." });
 
     private (SExprBase Result, Module? Module) Load(string path, string name, SourcePosition at)
     {

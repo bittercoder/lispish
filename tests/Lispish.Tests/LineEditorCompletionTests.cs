@@ -42,6 +42,28 @@ public class LineEditorCompletionTests
     }
 
     [Fact]
+    public void CtrlSpace_ListsEverythingBeforeAnythingIsTyped()
+    {
+        var output = new StringWriter();
+        var ctrlSpace = new ConsoleKeyInfo('\0', ConsoleKey.Spacebar, false, false, true);
+        var keys = new Queue<ConsoleKeyInfo>([ctrlSpace, Down, Enter, Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => Completions.None,
+            completeAll: (text, cursor) => new Completions(cursor, ["alpha", "beta"]));
+        var line = editor.ReadLine("> ");
+        Assert.Equal("beta", line); // Down chose the second, and Enter took it
+        Assert.Contains("alpha", output.ToString());
+    }
+
+    [Fact]
+    public void CtrlSpace_DoesNothingWithoutAWayToComplete()
+    {
+        var keys = new Queue<ConsoleKeyInfo>([new('\0', ConsoleKey.Spacebar, false, false, true), Enter]);
+        var editor = new LineEditor(keys.Dequeue, new StringWriter(), () => 80, color: false);
+        Assert.Equal("", editor.ReadLine("> "));
+    }
+
+    [Fact]
     public void WhatEachSuggestionIsIsShownBesideIt()
     {
         var output = new StringWriter();

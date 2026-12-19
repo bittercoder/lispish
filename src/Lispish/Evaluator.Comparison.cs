@@ -11,16 +11,18 @@ public sealed partial class Evaluator
     private void DefineComparisons()
     {
         // A comparison result is null when the values are unordered (NaN), so every test below but /= is false.
-        DefineChain("=", CompareForEquality, c => c == 0);
-        DefineChain("<", Order, c => c < 0);
-        DefineChain(">", Order, c => c > 0);
-        DefineChain("<=", Order, c => c <= 0);
-        DefineChain(">=", Order, c => c >= 0);
-        DefineBuiltin("/=", AllDifferent);
+        DefineChain("=", CompareForEquality, c => c == 0,
+            "True if each argument equals the next. Any two values of one kind can be compared, and anything can be compared with nil.");
+        DefineChain("<", Order, c => c < 0, "True if each argument is less than the next. Only numbers and characters can be ordered.");
+        DefineChain(">", Order, c => c > 0, "True if each argument is greater than the next. Only numbers and characters can be ordered.");
+        DefineChain("<=", Order, c => c <= 0, "True if each argument is less than or equal to the next. Only numbers and characters can be ordered.");
+        DefineChain(">=", Order, c => c >= 0, "True if each argument is greater than or equal to the next. Only numbers and characters can be ordered.");
+        DefineBuiltin("/=", AllDifferent, signature: "x & more", doc: "True if no two arguments are equal, not just neighbouring ones.");
         // Node equality already means "same type and value" (ignoring source position); all sequences are one type.
         DefineBuiltin("equals", args => args.Count == 2
             ? Boolean(Sequences.AreEqual(args[0], args[1]))
-            : throw new EvalException("equals takes exactly two arguments", default));
+            : throw new EvalException("equals takes exactly two arguments", default),
+            signature: "a b", doc: "Like .NET's object.Equals: true only for the same type and value, and never an error. Sequences are one type.");
     }
 
     private delegate int? Comparison(SExprBase a, SExprBase b, string name);
@@ -33,7 +35,7 @@ public sealed partial class Evaluator
     }
 
     // True when every adjacent pair passes. All pairs are compared, so a type error is reported wherever it is.
-    private void DefineChain(string name, Comparison compare, Func<int?, bool> test) => DefineBuiltin(name, args =>
+    private void DefineChain(string name, Comparison compare, Func<int?, bool> test, string doc) => DefineBuiltin(name, args =>
     {
         RequireArguments(args, name);
         // A single argument has nothing to be compared with, but ordering still requires it to have an order.
@@ -50,7 +52,7 @@ public sealed partial class Evaluator
         }
 
         return Boolean(result);
-    }, (a, b) => Boolean(test(compare(a, b, name))));
+    }, (a, b) => Boolean(test(compare(a, b, name))), "x & more", doc);
 
     // (/= a b c) is true when no two arguments are equal, not just neighbouring ones.
     private static SExprBase AllDifferent(IReadOnlyList<SExprBase> args)

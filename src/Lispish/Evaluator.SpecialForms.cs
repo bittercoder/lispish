@@ -1,0 +1,71 @@
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    /// <summary>A name the evaluator handles itself: how it is written, and what it does. Neither may be left out.</summary>
+    public sealed record SpecialForm(string Signature, string Doc);
+
+    // Every special form is here with its doc, and SpecialForms is made from it, so none can be added without one.
+    private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
+    {
+        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it."),
+        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it."),
+        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote."),
+        ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote."),
+        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc."),
+        ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc."),
+        ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once."),
+        ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro."),
+        ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too."),
+        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field)."),
+        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type)."),
+        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions."),
+        ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope."),
+        ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it."),
+        ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method."),
+        ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object."),
+        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope."),
+        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it."),
+        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature."),
+        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type."),
+        ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc."),
+        ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called."),
+        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result."),
+        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type."),
+        ["namespaces"] = new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones."),
+        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types."),
+        ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
+        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded."),
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now."),
+        ["new"] = new("(new Type argument...)", "Makes a .NET object."),
+        ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object."),
+        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object."),
+        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object)."),
+        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object)."),
+        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object)."),
+        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be."),
+        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil."),
+        ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?."),
+        ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later."),
+        ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left."),
+        ["throw"] = new("(throw exception)", "Throws an exception."),
+        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it."),
+        ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead."),
+        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left."),
+        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name."),
+        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written."),
+        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else."),
+        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order."),
+        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is."),
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one."),
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one."),
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.")
+    };
+
+    /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
+    public static SpecialForm? SpecialFormOf(string name) => SpecialFormTable.GetValueOrDefault(name);
+
+    /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
+    public static IReadOnlyList<string> SpecialForms { get; } = [.. SpecialFormTable.Keys];
+}
