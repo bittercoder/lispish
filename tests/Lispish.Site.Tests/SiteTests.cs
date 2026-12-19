@@ -25,6 +25,50 @@ public sealed class SiteTests : IDisposable
         Put("pages/guide/a.md", "# A & B\n\n```lisp\n1\n```\n");
     }
 
+    // A page marked with @ in nav.txt is linked from the top bar, and is not one of the sequence of pages.
+    private void ThreePagesWithATool()
+    {
+        Put("pages/nav.txt", "index.md\n[Guide]\nguide/a.md\n@tool.md\nguide/b.md\n");
+        Put("pages/index.md", "# Home\n");
+        Put("pages/guide/a.md", "# A\n");
+        Put("pages/guide/b.md", "# B\n");
+        Put("pages/tool.md", "# The tool\n");
+    }
+
+    [Fact]
+    public void APageMarkedForTheTopBar_IsLinkedThere_AndNotInTheNavigationOrTheOneBeforeAndAfter()
+    {
+        ThreePagesWithATool();
+        SiteBuilder.Build(Source, Output);
+
+        foreach (var page in new[] { "index.html", "guide/a.html", "guide/b.html" })
+        {
+            var html = Read(page);
+            var header = html[html.IndexOf("<header", StringComparison.Ordinal)..html.IndexOf("</header>", StringComparison.Ordinal)];
+            Assert.Contains("class=\"toplink\"", header);
+            Assert.Contains(page.Contains('/') ? "href=\"../tool.html\"" : "href=\"tool.html\"", header);
+            var side = html[html.IndexOf("<nav", StringComparison.Ordinal)..html.IndexOf("</nav>", StringComparison.Ordinal)];
+            Assert.DoesNotContain("tool.html", side);
+        }
+
+        var before = Read("guide/a.html");
+        Assert.Contains("rel=\"next\" href=\"../guide/b.html\"", before); // not the tool
+        Assert.DoesNotContain("pager", Read("tool.html"));
+        Assert.Contains("rel=\"prev\" href=\"../guide/a.html\"", Read("guide/b.html"));
+    }
+
+    [Fact]
+    public void APageMarkedForTheTopBar_IsStillAPage_WhoseNavigationShowsTheOthers()
+    {
+        ThreePagesWithATool();
+        SiteBuilder.Build(Source, Output);
+
+        var html = Read("tool.html");
+        Assert.Contains("guide/a.html", html);
+        Assert.Contains("<title>The tool - Lispish</title>", html);
+        Assert.Equal(["index.md", "guide/a.md", "tool.md", "guide/b.md"], SiteBuilder.Load(Source).Select(page => page.Path));
+    }
+
     [Fact]
     public void Pages_AreLoadedInTheOrderTheNavigationGives()
     {

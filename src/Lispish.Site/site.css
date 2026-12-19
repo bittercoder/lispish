@@ -94,6 +94,20 @@ code, pre {
     color: var(--ink);
 }
 
+.toplink {
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.toplink:hover,
+.toplink[aria-current] {
+    background: var(--hover);
+    color: var(--ink);
+}
+
 .iconbtn[hidden] {
     display: none;
 }

@@ -30,6 +30,12 @@ public sealed record Page(
     /// <summary>The chapter that the navigation lists the page in, or empty.</summary>
     public string Chapter { get; init; } = "";
 
+    /// <summary>
+    /// Whether the page is linked from the top bar, rather than listed in the navigation and between the pages before
+    /// and after it.
+    /// </summary>
+    public bool InTopBar { get; init; }
+
     public IReadOnlyList<Section> Sections { get; init; } = [];
 
     public IReadOnlyList<SearchEntry> Entries { get; init; } = [];

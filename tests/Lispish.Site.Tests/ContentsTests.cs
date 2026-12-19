@@ -9,6 +9,7 @@ public sealed class ContentsTests
     public void TheHomePage_ListsEveryPageOfTheNavigation_InItsOrder()
     {
         var pages = File.ReadAllLines(Path.Combine(Site, "nav.txt"))
+            .Select(line => line.TrimStart('@'))
             .Where(line => line.EndsWith(".md", StringComparison.Ordinal) && line != "index.md");
 
         var index = File.ReadAllText(Path.Combine(Site, "index.md"));

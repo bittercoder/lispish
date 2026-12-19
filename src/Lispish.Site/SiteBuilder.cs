@@ -19,6 +19,7 @@ public static class SiteBuilder
         string source, Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
     {
         var listed = new List<string>();
+        var topBar = new HashSet<string>();
         var chapters = new List<string>();
         var chapter = "";
         foreach (var line in File.ReadAllLines(Path.Combine(source, "nav.txt")).Select(line => line.Trim()))
@@ -27,8 +28,12 @@ public static class SiteBuilder
             if (line.StartsWith('[') && line.EndsWith(']')) chapter = line[1..^1];
             else
             {
-                listed.Add(line);
-                chapters.Add(chapter);
+                // A page that starts with @ is linked from the top bar, and is in no chapter.
+                var inTopBar = line.StartsWith('@');
+                var path = inTopBar ? line[1..].Trim() : line;
+                listed.Add(path);
+                chapters.Add(inTopBar ? "" : chapter);
+                if (inTopBar) topBar.Add(path);
             }
         }
 
@@ -46,7 +51,7 @@ public static class SiteBuilder
         // A folder of pages with no reference.txt has no reference.
         var pages = listed
             .Select((path, i) =>
-                Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), run) with { Chapter = chapters[i] })
+                Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), run) with { Chapter = chapters[i], InTopBar = topBar.Contains(path) })
             .ToList();
 
         // The reference links to the pages, so it is made from them.
@@ -184,7 +189,8 @@ public static class SiteBuilder
         var root = string.Concat(Enumerable.Repeat("../", page.Path.Count(c => c == '/')));
 
         var navigation = new StringBuilder();
-        foreach (var chapter in pages.GroupBy(other => other.Chapter))
+        var sequence = pages.Where(other => !other.InTopBar).ToList();
+        foreach (var chapter in sequence.GroupBy(other => other.Chapter))
         {
             if (chapter.Key.Length > 0) navigation.Append($"<p class=\"chapter\">{Encode(chapter.Key)}</p>\n");
             navigation.Append("<ul>\n");
@@ -196,11 +202,11 @@ public static class SiteBuilder
         string Current(string path) => path == page.Path ? " aria-current=\"page\"" : "";
 
         var footer = "";
-        var at = pages.TakeWhile(other => other != page).Count();
-        if (at < pages.Count)
+        var at = sequence.TakeWhile(other => other != page).Count();
+        if (at < sequence.Count)
         {
-            var back = at == 0 ? "" : Step("back", "prev", pages[at - 1], "← Previous");
-            var next = at + 1 == pages.Count ? "" : Step("next", "next", pages[at + 1], "Next →");
+            var back = at == 0 ? "" : Step("back", "prev", sequence[at - 1], "← Previous");
+            var next = at + 1 == sequence.Count ? "" : Step("next", "next", sequence[at + 1], "Next →");
             footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
         }
 
@@ -217,6 +223,8 @@ public static class SiteBuilder
         if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
 
         var home = pages[0].HtmlPath;
+        var topLinks = string.Concat(pages.Where(other => other.InTopBar).Select(other =>
+            $"<a class=\"toplink\" href=\"{root}{other.HtmlPath}\"{Current(other.Path)}>{Encode(other.Title)}</a>\n"));
 
         var toc = "";
         if (page.Sections.Count > 0)
@@ -250,7 +258,7 @@ public static class SiteBuilder
             <div class="searchbox" role="search" hidden>{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
             <span class="grow"></span>
             <button type="button" class="iconbtn" id="theme" hidden>{Icons.Moon}{Icons.Sun}</button>
-            </header>
+            {topLinks}</header>
             <div class="shell">
             <nav class="side" id="side" aria-label="Pages">
             {navigation}</nav>
