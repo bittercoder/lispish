@@ -92,4 +92,20 @@ public sealed class ReferenceTests
         Assert.Equal(["int"], pages.Single(p => p.Path == "reference/functions.md").Entries.Skip(1).Select(e => e.Heading));
         Assert.Equal(["int"], pages.Single(p => p.Path == "reference/types.md").Entries.Skip(1).Select(e => e.Heading));
     }
+
+    [Fact]
+    public void ShownCodeIsColouredAndFramedButNotRun()
+    {
+        var page = Page.Parse("a.md", "# T\n\n```lisp show\n(define x \"s\") ; note\n```\n");
+        Assert.Contains("<div class=\"lispish-code\"><pre><code>", page.Body);
+        Assert.Contains("class=\"lispish-string\"", page.Body);
+        Assert.Contains("class=\"lispish-comment\"", page.Body);
+        Assert.Empty(page.Examples);
+    }
+
+    [Fact]
+    public void EveryCodeBlockOfTheReferenceIsShownColoured()
+    {
+        Assert.All(Pages.Skip(1), page => Assert.DoesNotContain("<pre><code class=\"language-lisp\">", page.Body));
+    }
 }

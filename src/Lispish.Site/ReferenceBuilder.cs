@@ -145,16 +145,16 @@ public static class ReferenceBuilder
         {
             text.Append($"## `{entry.Name}` {{#{id}}}\n\n");
             text.Append($"*{KindLabel(entry.Kind)}*, {(entry.Area is null ? "built into the language" : $"defined in `lib/core/{entry.Area}.lsp`")}\n\n");
-            if (entry.Signature is not null) text.Append($"```lisp no-run\n{entry.Signature}\n```\n\n");
+            if (entry.Signature is not null) text.Append($"```lisp show\n{entry.Signature}\n```\n\n");
             if (!string.IsNullOrWhiteSpace(entry.Doc)) text.Append($"{Escape(entry.Doc)}\n\n");
             if (entry.Expansion is not null)
             {
                 var call = Regex.Replace(entry.Signature ?? $"({entry.Name})", @"& ([^\s()]+)", "$1-1 $1-2");
-                text.Append($"A call such as this expands once to:\n\n```lisp no-run\n{call}\n; expands to\n{Formatter.Format(Regex.Replace(entry.Expansion, @"__\d+\b", "#"), 80).TrimEnd()}\n```\n\n");
+                text.Append($"A call such as this expands once to:\n\n```lisp show\n{call}\n; expands to\n{Formatter.Format(Regex.Replace(entry.Expansion, @"__\d+\b", "#"), 80).TrimEnd()}\n```\n\n");
             }
 
             if (entry.Definition is not null)
-                text.Append($"<details>\n<summary>Definition</summary>\n\n```lisp no-run\n{entry.Definition.TrimEnd()}\n```\n\n</details>\n\n");
+                text.Append($"<details>\n<summary>Definition</summary>\n\n```lisp show\n{entry.Definition.TrimEnd()}\n```\n\n</details>\n\n");
         }
 
         return text.ToString();

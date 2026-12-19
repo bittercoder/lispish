@@ -429,6 +429,7 @@ p {
 }
 
 .article > pre,
+.article > details > pre,
 .prose > pre {
     overflow: auto;
     margin: 1.3em 0;
@@ -438,6 +439,45 @@ p {
     background: var(--surface);
     font-size: 13.5px;
     line-height: 1.6;
+}
+
+/* Code shown in a frame and coloured as an example is, but not run, such as the signatures of the reference. */
+.lispish-code {
+    margin: 1.3em 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.lispish-code pre {
+    margin: 0;
+    padding: 14px 16px;
+    overflow: auto;
+    font-size: 13.5px;
+    line-height: 1.6;
+    font-variant-ligatures: none;
+}
+
+/* A definition can be long, so it is a little smaller. */
+details .lispish-code pre {
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.lispish-code .lispish-head { color: var(--coral); }
+.lispish-code .lispish-string { color: var(--teal); }
+.lispish-code .lispish-comment { color: var(--muted); }
+.lispish-code .lispish-unmatched { color: var(--coral); text-decoration: underline wavy; }
+.lispish-code .lispish-bracket1 { color: var(--iris); }
+.lispish-code .lispish-bracket2 { color: var(--amber); }
+.lispish-code .lispish-bracket3 { color: var(--teal); }
+.lispish-code .lispish-variable { color: color-mix(in srgb, var(--iris) 55%, var(--ink)); }
+
+/* The definition of a name in the reference, which is folded away until it is asked for. */
+.article summary {
+    cursor: pointer;
+    color: var(--muted, inherit);
 }
 
 blockquote {

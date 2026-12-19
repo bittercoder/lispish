@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Lispish;
 
 /// <summary>
@@ -27,6 +29,39 @@ public sealed partial class Evaluator
         return found;
     });
 
+    // The doc string in the formatted code, which the formatter cannot break, is laid over several lines, its words
+    // lined up under the first one.
+    private static string WrapDoc(string definition, string? doc, int width)
+    {
+        if (string.IsNullOrEmpty(doc)) return definition;
+        var quoted = new StringValue(doc).ToSyntax();
+        var at = definition.IndexOf(quoted, StringComparison.Ordinal);
+        if (at < 0) return definition;
+        var indent = at - (definition.LastIndexOf('\n', at) + 1);
+        if (indent + quoted.Length <= width) return definition;
+
+        var lines = new List<string>();
+        var line = new StringBuilder("\"");
+        var first = true;
+        foreach (var word in quoted[1..^1].Split(' '))
+        {
+            // The first line starts at the indent, and the others one further in, under the first word.
+            var used = (lines.Count == 0 ? indent : indent + 1) + line.Length + word.Length + 1;
+            if (!first && used > width)
+            {
+                lines.Add(line.ToString());
+                line.Clear();
+                first = true;
+            }
+
+            line.Append(first ? "" : " ").Append(word);
+            first = false;
+        }
+
+        lines.Add(line + "\"");
+        return definition[..at] + string.Join("\n" + new string(' ', indent + 1), lines) + definition[(at + quoted.Length)..];
+    }
+
     private static string? NameDefinedBy(List form) =>
         form.Skip(1).First() switch
         {
@@ -53,7 +88,7 @@ public sealed partial class Evaluator
                 return new ReferenceEntry(
                     n.Name, n.Kind, SignatureOf(n.Name, n.Kind), DocOf(n.Name),
                     isCore ? core.Area : null,
-                    isCore ? Formatter.Format(core.Form!.ToSyntax(), 88) : null,
+                    isCore ? WrapDoc(Formatter.Format(core.Form!.ToSyntax(), 88), DocOf(n.Name), 88) : null,
                     n.Kind == "macro" ? ExpansionOf(n.Name) : null);
             })
     ];

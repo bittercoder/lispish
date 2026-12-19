@@ -234,8 +234,19 @@ public sealed record Page(
             }
 
             var option = fence.Arguments?.Trim() ?? "";
-            if (option is not ("" or "no-run"))
-                throw new SiteException($"{path}:{fence.Line + 1}: a lisp fence may only say no-run, not '{option}'");
+            if (option is not ("" or "no-run" or "show"))
+                throw new SiteException($"{path}:{fence.Line + 1}: a lisp fence may only say no-run or show, not '{option}'");
+
+            // Code that is shown coloured and in a frame, as an example is, but is not run: the reference is made of it.
+            if (option == "show")
+            {
+                renderer.EnsureLine();
+                renderer.Write("<div class=\"lispish-code\"><pre><code>")
+                    .Write(ExampleHtml.Code(fence.Lines.ToString().TrimEnd()))
+                    .Write("</code></pre></div>");
+                renderer.WriteLine();
+                return;
+            }
 
             if (option == "no-run")
             {

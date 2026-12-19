@@ -28,6 +28,18 @@ public class ReferenceTests
     }
 
     [Fact]
+    public void ADefinitionHasItsDocStringOverSeveralLines()
+    {
+        var lines = Entry("$").Definition!.Split('\n');
+        Assert.StartsWith("(defmacro $ (& parts)", lines[0]);
+        Assert.StartsWith("  \"Formats a string template", lines[1]);
+        var doc = lines.Skip(1).TakeWhile(l => !l.EndsWith("\"")).Append(lines.First(l => l.EndsWith("\"") && l.StartsWith("   "))).ToList();
+        Assert.True(doc.Count > 1, "the doc string is on one line");
+        Assert.All(doc, l => Assert.True(l.Length <= 88, l));
+        Assert.Contains("Bindings and :culture", string.Join(" ", doc.Select(l => l.Trim())));
+    }
+
+    [Fact]
     public void ANameDefinedInCSharpHasNoFileAndNoDefinition()
     {
         var filter = Entry("filter");
