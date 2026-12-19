@@ -73,3 +73,5 @@ line and column, and `.Detail` leaves that off.
 ```
 
 `(throw e)` inside a handler throws the same exception again.
+
+For what an error that nothing catches shows, see [Error messages](error-messages.md).
