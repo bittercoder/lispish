@@ -116,8 +116,6 @@ public sealed class SiteTests : IDisposable
     public void EveryFileThatIsLoaded_IsAskedForByAVersionOfTheRuntime()
     {
         TwoPages();
-        Put("pages/repl.md", "# REPL\n\n```lisp repl\n```\n");
-        Put("pages/nav.txt", "index.md\nguide/a.md\nrepl.md\n");
         Put("runtime/_framework/dotnet.js", "js");
         Put("runtime/lispish-client.js",
             "const w = new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module' });");
@@ -133,7 +131,7 @@ public sealed class SiteTests : IDisposable
         Assert.Contains($"new URL('./lispish-worker.js?v={version}', import.meta.url)", Read("lispish-client.js"));
         Assert.Contains($"import('./_framework/dotnet.js?v={version}')", Read("lispish-worker.js"));
         Assert.Contains($"\"./lispish-client.js?v={version}\"", Read("lispish-example.js"));
-        Assert.Contains($"guide/../lispish-example.js?v={version}'".Replace("guide/", ""), Read("guide/a.html"));
+        Assert.Contains($"../lispish-example.js?v={version}'", Read("guide/a.html"));
         Assert.Contains($"lispish-example.css?v={version}", Read("guide/a.html"));
         Assert.Contains($"theme.js?v={version}", Read("guide/a.html"));
     }

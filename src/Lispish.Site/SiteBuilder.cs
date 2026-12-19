@@ -68,7 +68,7 @@ public static class SiteBuilder
         var pages = Load(source);
         Empty(output);
 
-        if (runtime is not null) CopyRuntime(runtime, output);
+        var version = runtime is null ? "" : CopyRuntime(runtime, output);
 
         using (var file = File.Create(Path.Combine(output, "site.css")))
         {
@@ -90,7 +90,7 @@ public static class SiteBuilder
         {
             var path = Path.Combine(output, page.HtmlPath);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, Html(page, pages));
+            File.WriteAllText(path, Html(page, pages, version));
         }
     }
 
@@ -153,22 +153,49 @@ public static class SiteBuilder
         File.WriteAllText(Path.Combine(output, Marker), "");
     }
 
-    // All but the compressed copies, which GitHub Pages does not use.
-    private static void CopyRuntime(string runtime, string output)
+    // All but the compressed copies, which GitHub Pages does not use. Returns a version of the runtime.
+    //
+    // GitHub Pages lets a browser keep a file for hours, and dotnet.js, which names the files it loads, has no hash in its
+    // name, so after a deploy a browser could run the runtime it had kept. A file that is asked for by a version, which
+    // is a hash of the whole runtime, is not mistaken for another deploy's. The files that import one another say so.
+    private static string CopyRuntime(string runtime, string output)
     {
-        foreach (var file in Directory.EnumerateFiles(runtime, "*", SearchOption.AllDirectories))
+        var files = Directory.EnumerateFiles(runtime, "*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is not (".br" or ".gz"))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        foreach (var file in files)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetRelativePath(runtime, file).Replace('\\', '/')));
+            hash.AppendData(File.ReadAllBytes(file));
+        }
+
+        var version = Convert.ToHexStringLower(hash.GetHashAndReset())[..12];
+
+        foreach (var file in files)
         {
             var relative = Path.GetRelativePath(runtime, file);
-            if (Path.GetExtension(file) is ".br" or ".gz") continue;
-
             var path = Path.Combine(output, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Copy(file, path);
+            if (Path.GetExtension(file) == ".js" && Path.GetDirectoryName(relative) == "")
+                File.WriteAllText(path, Versioned(File.ReadAllText(file), version));
+            else
+                File.Copy(file, path);
         }
+
+        return version;
     }
 
-    private static string Html(Page page, IReadOnlyList<Page> pages)
+    // Every address of a script that is in quotes, as './name.js' or './_framework/name.js', is given the version.
+    private static string Versioned(string script, string version) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            script, @"(['""])(\./[\w./-]+\.js)\1", $"$1$2?v={version}$1");
+
+    private static string Html(Page page, IReadOnlyList<Page> pages, string version)
     {
+        var stamp = version.Length == 0 ? "" : $"?v={version}";
         // The way from the page to the top of the site, so that every address can be relative.
         var root = string.Concat(Enumerable.Repeat("../", page.Path.Count(c => c == '/')));
 
@@ -200,8 +227,8 @@ public static class SiteBuilder
         var script = new StringBuilder();
         var examples = page.Examples.Count > 0;
         if (examples || page.HasRepl)
-            styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css\">\n");
-        if (page.HasRepl) styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-repl.css\">\n");
+            styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-example.css{stamp}\">\n");
+        if (page.HasRepl) styles.Append($"<link rel=\"stylesheet\" href=\"{root}lispish-repl.css{stamp}\">\n");
         if (examples) script.Append(Mount("mountExamples", "lispish-example.js"));
         if (page.HasRepl) script.Append(Mount("mountRepls", "lispish-repl.js"));
 
@@ -209,7 +236,7 @@ public static class SiteBuilder
 
         // A module's address has to start with ./ or ../, or the browser does not take it to be an address.
         string Mount(string function, string file, string argument = "") =>
-            $"<script type=\"module\">\nimport {{ {function} }} from '{(root.Length == 0 ? "./" : root)}{file}';\n" +
+            $"<script type=\"module\">\nimport {{ {function} }} from '{(root.Length == 0 ? "./" : root)}{file}{stamp}';\n" +
             $"{function}({argument});\n</script>\n";
 
         return $"""
@@ -221,7 +248,7 @@ public static class SiteBuilder
             <title>{Encode(page.Title)} - Lispish</title>
             <script>{ApplyTheme}</script>
             <link rel="icon" href="{root}favicon.svg" type="image/svg+xml">
-            <link rel="stylesheet" href="{root}site.css">
+            <link rel="stylesheet" href="{root}site.css{stamp}">
             {styles}</head>
             <body>
             <header>
