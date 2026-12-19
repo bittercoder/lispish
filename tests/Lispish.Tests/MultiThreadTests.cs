@@ -187,15 +187,15 @@ public class MultiThreadTests : IDisposable
     public async Task LinkingToAProcessThatEndsAtTheSameTimeIsAlwaysSeen()
     {
         await Run("""
+            (define-async (count-exits n told)
+              (if (= n 0)
+                  told
+                  (receive (list :exit from reason) (await (count-exits (- n 1) (+ told 1))))))
             (define me (spawn (async-lambda ()
                                 (trap-exit true)
                                 (let (gone (apply list (map (lambda (i) (spawn (async-lambda () nil))) (range 0 200))))
                                   (doseq (p gone) (link p))
                                   (log (await (count-exits 200 0)))))))
-            (define-async (count-exits n told)
-              (if (= n 0)
-                  told
-                  (receive (list :exit from reason) (await (count-exits (- n 1) (+ told 1))))))
             (await (wait-exit me))
             """);
         Assert.Equal(["200"], Log);
