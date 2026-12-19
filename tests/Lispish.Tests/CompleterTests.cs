@@ -35,7 +35,7 @@ public class CompleterTests
     [Fact]
     public void WhatHasNoParameters_IsDescribedByWhatItIs()
     {
-        Assert.Equal("special form", Details("(quot")["quote"]);
+        Assert.Equal("(quote x) - Gives x as it is written, without evaluating it. 'x is short for it.", Details("(quot")["quote"]);
         Assert.Equal("macro", Details("(whe")["when"]);
         Assert.Equal("value", Details("(pi", "(define pie 3)")["pie"]);
         Assert.Equal("REPL command", Details("(in-m")["in-module"]);

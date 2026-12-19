@@ -2,17 +2,6 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
-    public static IReadOnlyList<string> SpecialForms { get; } =
-    [
-        "quote", "quasiquote", "unquote", "unquote-splicing", "define", "defmacro", "macroexpand-1", "macroexpand",
-        "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify",
-        "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "async-lambda", "await",
-        "reflect",
-        "namespaces", "types", "names", "modules", "lazy-seq", "new", "mutable-dict", "mutable-set", "dict", "hash-set", "set!", "add!", "remove!", "cast", "as", "typeof", "defunion-types", "try",
-        "throw", "raise-error", "check-on-error", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
-    ];
-
     private static readonly string[] Kinds =
         ["special-form", "macro", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
 
@@ -26,8 +15,8 @@ public sealed partial class Evaluator
             var name = args.Count == 1 && args[0] is Symbol or StringValue
                 ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
                 : throw new EvalException("doc-string expects (doc-string 'name)", default);
-            return Describe(name) is var (kind, signature)
-                ? new StringValue(DocOf(name) is { } doc ? $"{signature ?? kind.Replace('-', ' ')}\n{doc}" : signature ?? kind.Replace('-', ' '))
+            return Brief(name) is { } brief
+                ? new StringValue(DocOf(name) is { } doc ? $"{brief}\n{doc}" : brief)
                 : throw new EvalException($"doc-string: {name} is not defined", default);
         });
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
@@ -70,9 +59,15 @@ public sealed partial class Evaluator
         return null;
     }
 
+    /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>
+    internal string? Brief(string name) => Describe(name) is var (kind, signature)
+        ? signature ?? SpecialFormOf(name)?.Signature ?? kind.Replace('-', ' ')
+        : null;
+
     /// <summary>The doc of a name at the top level, or null if it has none or is not bound.</summary>
     public string? DocOf(string name)
     {
+        if (SpecialFormTable.TryGetValue(name, out var form)) return form.Doc;
         foreach (var (bound, value) in (_replScope ?? _global).Bindings())
             if (bound == name)
                 return value switch

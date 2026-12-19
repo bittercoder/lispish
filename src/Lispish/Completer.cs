@@ -58,8 +58,7 @@ public sealed class Completer(Evaluator evaluator)
     private string? Describe(string name)
     {
         if (ReplCommands.Contains(name) && evaluator.Describe(name) is null) return "REPL command";
-        if (evaluator.Describe(name) is not var (kind, signature)) return null;
-        var brief = signature ?? kind.Replace('-', ' ');
+        if (evaluator.Brief(name) is not { } brief) return null;
         return evaluator.DocOf(name) is { } doc && FirstLine(doc) is { Length: > 0 } line ? $"{brief} - {line}" : brief;
     }
 

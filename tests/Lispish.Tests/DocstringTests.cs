@@ -72,3 +72,29 @@ public class DocstringTests
     public void Doc_OfAnUndocumentedName_IsJustTheSignature() =>
         Assert.Equal("\"(f x)\"", Last("(define (f x) x) (doc-string 'f)"));
 }
+
+public class SpecialFormTableTests
+{
+    [Fact]
+    public void EverySpecialForm_HasASignatureThatNamesItAndADoc()
+    {
+        foreach (var name in Evaluator.SpecialForms)
+        {
+            var form = Evaluator.SpecialFormOf(name);
+            Assert.NotNull(form);
+            Assert.StartsWith("(" + name, form.Signature);
+            Assert.False(string.IsNullOrWhiteSpace(form.Doc), name);
+        }
+    }
+
+    [Fact]
+    public void ADocOfASpecialForm_IsFound() =>
+        Assert.StartsWith("Evaluates then if test is true", new Evaluator().DocOf("if"));
+
+    [Fact]
+    public void Doc_OfASpecialForm_SaysHowItIsWritten()
+    {
+        var evaluator = new Evaluator();
+        Assert.StartsWith("(if test then [else])\nEvaluates then", ((StringValue)evaluator.Eval(Parser.ParseAll("(doc-string 'if)").First())).Value);
+    }
+}
