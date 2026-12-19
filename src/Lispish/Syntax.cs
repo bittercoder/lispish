@@ -1,4 +1,4 @@
-namespace Lispish.LanguageServer;
+namespace Lispish;
 
 internal enum NodeKind { Atom, String, List }
 
