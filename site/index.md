@@ -78,6 +78,12 @@ and, for a macro, what a call of it expands to.
 
 - [Getting started](getting-started.md): running the examples, installing, the terminal REPL and running files
 
+### Tools
+
+- [Formatting code](formatter.md): `lispish fmt`
+- [Editor setup](editor-setup.md): the language server and VS Code
+- [Editor warnings](editor-warnings.md): what the language server warns about
+
 ### Lisp for C# developers
 
 - [S-expressions](s-expressions.md): the syntax, all of it
@@ -164,12 +170,6 @@ and, for a macro, what a call of it expands to.
 ### Web
 
 - [Serving HTTP](web.md): web APIs with `lispish-web`
-
-### Tools
-
-- [Formatting code](formatter.md): `lispish fmt`
-- [Editor setup](editor-setup.md): the language server and VS Code
-- [Editor warnings](editor-warnings.md): what the language server warns about
 
 ### In the browser
 

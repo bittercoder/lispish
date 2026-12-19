@@ -1,6 +1,10 @@
 # The pages of the site, a line each, in the order of the navigation. A line in square brackets starts a chapter.
 index.md
 getting-started.md
+[Tools]
+formatter.md
+editor-setup.md
+editor-warnings.md
 [Lisp for C# developers]
 s-expressions.md
 forms.md
@@ -64,10 +68,6 @@ async-dotnet.md
 processes.md
 [Web]
 web.md
-[Tools]
-formatter.md
-editor-setup.md
-editor-warnings.md
 [In the browser]
 browser.md
 @repl.md
