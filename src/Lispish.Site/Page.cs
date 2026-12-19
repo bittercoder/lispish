@@ -39,6 +39,7 @@ public sealed record Page(
 
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .UsePipeTables()
+        .UseGenericAttributes()
         .UseAutoIdentifiers(AutoIdentifierOptions.GitHub)
         .Build();
 

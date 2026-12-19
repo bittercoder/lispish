@@ -21,7 +21,7 @@ public sealed partial class Evaluator
         foreach (var file in Core.Files)
         foreach (var form in file.Forms)
             if (form is List { Count: >= 2 } list && list.First() is Symbol { Name: var head }
-                && head is "define" or "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord"
+                && head is "define" or "define-async" or "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord"
                 && NameDefinedBy(list) is { } name)
                 found.TryAdd(name, (file.Name, form));
         return found;
@@ -53,7 +53,7 @@ public sealed partial class Evaluator
                 return new ReferenceEntry(
                     n.Name, n.Kind, SignatureOf(n.Name, n.Kind), DocOf(n.Name),
                     isCore ? core.Area : null,
-                    isCore ? Formatter.Format(core.Form!.ToSyntax()) : null,
+                    isCore ? Formatter.Format(core.Form!.ToSyntax(), 88) : null,
                     n.Kind == "macro" ? ExpansionOf(n.Name) : null);
             })
     ];

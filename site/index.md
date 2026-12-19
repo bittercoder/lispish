@@ -70,6 +70,9 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 | `test ? a : b` | `(if test a b)` |
 | `$"Hello {name}"` | `($ "Hello {name}")` |
 
+The [reference](reference/index.md) lists every name the language has, with how a call is written, what it does, its definition
+and, for a macro, what a call of it expands to.
+
 ## All pages
 
 

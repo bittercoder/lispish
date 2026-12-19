@@ -65,7 +65,7 @@ public class ReferenceTests
         {
             var area = Path.GetFileNameWithoutExtension(file);
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
-                File.ReadAllText(file), @"^\((?:defmacro|define|defgeneric|defexception|defprotocol|defrecord) \(?([^\s()]+)",
+                File.ReadAllText(file), @"^\((?:defmacro|define-async|define|defgeneric|defexception|defprotocol|defrecord) \(?([^\s()]+)",
                 System.Text.RegularExpressions.RegexOptions.Multiline))
             {
                 var name = m.Groups[1].Value;
