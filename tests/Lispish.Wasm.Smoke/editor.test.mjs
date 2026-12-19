@@ -25,7 +25,7 @@ test('a span that is typed in grows, and one that is deleted goes', () => {
 
 test('a page that was coloured when it was built gives the spans it was coloured with', () => {
     assert.deepEqual(spansOfParts([['(', 'bracket1'], ['ab', 'head'], [' c)', null], ['"x"', 'string']]),
-        [span(0, 1, 'bracket1'), span(1, 2), span(7, 3, 'string')]);
+        [span(0, 1, 'bracket1'), span(1, 2), span(6, 3, 'string')]);
 });
 
 test('text that has no colour gives no spans', () => assert.deepEqual(spansOfParts([['plain', null]]), []));

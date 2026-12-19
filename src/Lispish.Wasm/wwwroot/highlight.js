@@ -44,3 +44,15 @@ const frame = { '│': 'v', '─': 'h', '┌': 'tl', '╭': 'arc', '╰': 'bl' }
 
 /** The text in order, as pairs of a part and the name of the line it draws, or null where it is text. */
 export const rules = text => text.split(/([│─┌╭╰])/).filter(part => part).map(part => [part, frame[part] ?? null]);
+
+/** The spans of text that was coloured when the page was built, given as pairs of a part and its class, or null. */
+export function spansOfParts(parts) {
+    const spans = [];
+    let start = 0;
+    for (const [part, cls] of parts) {
+        if (cls) spans.push({ start, length: part.length, class: cls });
+        start += part.length;
+    }
+
+    return spans;
+}
