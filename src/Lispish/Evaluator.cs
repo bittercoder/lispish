@@ -242,6 +242,29 @@ public sealed partial class Evaluator
     /// </summary>
     public int MaxCallDepth { get; init; } = 10_000;
 
+    private long _steps;
+    private long _stepLimit = long.MaxValue;
+
+    /// <summary>
+    /// Limits the steps that code may take from now on, counted as the evaluations of a call. Code that takes more fails
+    /// with <see cref="StepLimitExceeded"/>, which it cannot catch. Null takes the limit away. It is how code that may
+    /// never end, such as an example that is run as it is typed, is ended without ending what it runs in.
+    /// </summary>
+    public void LimitSteps(long? steps) => _stepLimit = steps is { } n ? _steps + n : long.MaxValue;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void Step()
+    {
+        if (++_steps > _stepLimit) Exceeded();
+    }
+
+    // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
+    private void Exceeded()
+    {
+        _stepLimit = long.MaxValue;
+        throw new StepLimitExceeded();
+    }
+
     public Evaluator() : this(Core.Definitions)
     {
     }
@@ -369,6 +392,7 @@ public sealed partial class Evaluator
                         return Result(expr);
                 }
 
+                Step();
                 var list = (List)expr;
                 var head = list.First;
                 if (head is Symbol { Package: null } special)

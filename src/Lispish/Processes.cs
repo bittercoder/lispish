@@ -32,6 +32,21 @@ internal sealed class ProcessExit(SExprBase reason) : Exception("the process was
     public SExprBase Reason { get; } = reason;
 }
 
+/// <summary>
+/// Thrown when code that was given a limit on the steps it may take has taken them all, as a program that never ends does.
+/// A program cannot catch it, though it can clean up after it.
+/// </summary>
+public sealed class StepLimitExceeded() : Exception("the code took more steps than it was allowed")
+{
+    /// <summary>Whether the error is this, or was caused by it, as when a call that failed adds to it.</summary>
+    public static bool IsIn(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+            if (e is StepLimitExceeded) return true;
+        return false;
+    }
+}
+
 /// <summary>What waiting for a message gives when none that was wanted arrived in time. A program never sees it.</summary>
 internal sealed record ReceiveTimeout : AtomBase
 {
@@ -571,6 +586,14 @@ internal sealed class ProcessSystem
         for (var e = error; e is not null; e = e.InnerException)
             if (e is ProcessExit exit) return exit;
         return null;
+    }
+
+    /// <summary>Whether what was thrown is not an error for a program to handle: the end of a process, or the end of its steps.</summary>
+    internal static bool CannotBeCaught(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+            if (e is ProcessExit or StepLimitExceeded) return true;
+        return false;
     }
 
     private static readonly KeywordValue Killed = new("killed");

@@ -18,7 +18,7 @@ public sealed partial class Evaluator
             return EvalBody(body, env);
         }
         // The end of a process is not an error for the code in it to handle, though it can clean up after it.
-        catch (Exception error) when (ProcessSystem.ExitOf(error) is null)
+        catch (Exception error) when (!ProcessSystem.CannotBeCaught(error))
         {
             var exception = Thrown(error);
             foreach (var clause in catches)
