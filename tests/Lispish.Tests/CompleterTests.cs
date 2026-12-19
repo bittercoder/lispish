@@ -43,6 +43,19 @@ public class CompleterTests
     }
 
     [Fact]
+    public void WhatTheTextDefines_IsOffered_ThoughNothingHasBeenEvaluated()
+    {
+        Assert.Contains("squarer", Complete("(define (squarer x) x)\n(define total 3)\n(defrecord point (x y))\n(squ").Items);
+        Assert.Contains("squarer", Complete("(define (squarer x\n(squa").Items); // even where the text does not parse
+        Assert.Contains("total", Complete("(define total 3)\n(tot").Items);
+        Assert.Contains("point", Complete("(defrecord point (x y))\n(poi").Items);
+    }
+
+    [Fact]
+    public void WhatTheTextDefines_IsDescribedByItsFirstLine() =>
+        Assert.Equal("(define (squarer x)", Details("(define (squarer x)\n  (* x x))\n(squa")["squarer"]);
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]

@@ -48,11 +48,33 @@ public sealed class Completer(Evaluator evaluator)
         }
 
         // A REPL command is only recognised when it is the whole line.
+        var written = Written(text, start);
         var names = text[..start].Trim() == "("
             ? evaluator.GlobalNames().Concat(ReplCommands)
             : evaluator.GlobalNames();
-        names = names.Concat(DotNet.Children(""));
-        return Matching(start, token, names, Describe);
+        names = names.Concat(written.Keys).Concat(DotNet.Children(""));
+        return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line : Describe(name));
+    }
+
+    private static readonly HashSet<string> Definers =
+        ["define", "defmacro", "defpattern", "defgeneric", "defmethod", "defrecord", "defclass", "defexception", "definterface", "defprotocol", "defunion"];
+
+    // What the text itself defines at its top level, by name, with the first line of each form. This holds even where the
+    // text does not parse, and the name being typed is not counted. Later forms win over earlier ones.
+    private static Dictionary<string, string> Written(string text, int typing)
+    {
+        var found = new Dictionary<string, string>();
+        foreach (var form in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List))
+        {
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..] || !Definers.Contains(text[head.Start..head.End])) continue;
+            var name = second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second;
+            if (name is not { Kind: NodeKind.Atom } || name.Start == typing) continue;
+            var line = text[form.Start..Math.Min(form.End, text.Length)];
+            var newline = line.IndexOf('\n');
+            found[text[name.Start..name.End]] = (newline < 0 ? line : line[..newline]).TrimEnd();
+        }
+
+        return found;
     }
 
     // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.
