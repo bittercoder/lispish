@@ -767,7 +767,7 @@ public class ActorTests : IDisposable
             (send b :go)
             (await (wait-exit b))
             (list (groups) (group-members :nobody))
-            """).Replace("(:one)", "(:one)"));
+            """));
 
     [Fact]
     public async Task ASendToAGroupReachesEveryMemberAndSaysHowMany()
@@ -782,7 +782,6 @@ public class ActorTests : IDisposable
             (define count (group-send :all :hello))
             (await (wait-exit a))
             (await (wait-exit b))
-            (send c :nothing)
             count
             """);
         Assert.Equal("2", sent);

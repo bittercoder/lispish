@@ -189,6 +189,43 @@ public sealed partial class Evaluator
             }
         });
 
+        // Groups: (group-join :name [pid]) makes a process one of the members of a group, which it is until it leaves or
+        // ends, (group-send :name message) sends to every member and says how many, and (group-members :name) lists them.
+        DefineBuiltin("group-join", args =>
+        {
+            if (args is not [KeywordValue group, ..] || args.Count > 2 || args.Count == 2 && args[1] is not PidValue)
+                throw new EvalException("group-join expects (group-join :group [pid])", default);
+            Processes.Join(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-join"));
+            return Boolean(true);
+        });
+
+        DefineBuiltin("group-leave", args =>
+        {
+            if (args is not [KeywordValue group, ..] || args.Count > 2 || args.Count == 2 && args[1] is not PidValue)
+                throw new EvalException("group-leave expects (group-leave :group [pid])", default);
+            Processes.Leave(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-leave"));
+            return Boolean(true);
+        });
+
+        DefineBuiltin("group-members", args =>
+            args is [KeywordValue group]
+                ? new List([.. Processes.Members(group.Name).Select(m => (SExprBase)m.Pid)])
+                : throw new EvalException("group-members expects (group-members :group)", default));
+
+        DefineBuiltin("groups", args =>
+            args.Count == 0
+                ? new List([.. Processes.Groups().Select(g => (SExprBase)new KeywordValue(g))])
+                : throw new EvalException("groups expects no arguments", default));
+
+        DefineBuiltin("group-send", args =>
+        {
+            if (args is not [KeywordValue group, var message])
+                throw new EvalException("group-send expects (group-send :group message)", default);
+            var members = Processes.Members(group.Name);
+            foreach (var member in members) member.Mailbox.Post(MessageCopy.Of(message));
+            return new IntValue(members.Length);
+        });
+
         // What there is to know of the processes: (processes) are the pids alive, (process-info pid) is a task of a dict
         // of what is known of one, and (process-mailbox pid) is a task of the messages that are waiting in its mailbox.
         DefineBuiltin("processes", args =>

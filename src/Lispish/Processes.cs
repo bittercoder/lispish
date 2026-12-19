@@ -377,6 +377,9 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
     /// <summary>The name the process was registered under, if it was.</summary>
     public string? Name { get; set; }
 
+    /// <summary>The groups the process is in. Under the lock of the process system's groups.</summary>
+    public HashSet<string>? Groups { get; set; }
+
     private Relations? _relations;
     private SExprBase? _doom;
 
@@ -446,6 +449,7 @@ internal sealed class ProcessSystem
     private ProcessScheduler _scheduler;
     private readonly ConcurrentDictionary<long, LispishProcess> _processes = new();
     private readonly ConcurrentDictionary<string, LispishProcess> _names = new();
+    private readonly Dictionary<string, List<LispishProcess>> _groups = new(); // under its own lock
     private long _lastId;
 
     public ProcessSystem(Evaluator evaluator)
@@ -618,6 +622,55 @@ internal sealed class ProcessSystem
         return DotNet.MakeDictionary(null, null, entries);
     }
 
+    // ---- groups
+
+    /// <summary>Puts a process in a group, so that a message to the group reaches it, until it leaves or ends.</summary>
+    public void Join(string group, LispishProcess process)
+    {
+        lock (_groups)
+        {
+            if (process.Reason is not null) throw new EvalException($"group-join: {process.Pid.ToSyntax()} is not alive", default);
+            var members = _groups.TryGetValue(group, out var found) ? found : _groups[group] = [];
+            if (members.Contains(process)) return;
+            members.Add(process);
+            (process.Groups ??= []).Add(group);
+        }
+    }
+
+    public void Leave(string group, LispishProcess process)
+    {
+        lock (_groups) LeaveLocked(group, process);
+    }
+
+    private void LeaveLocked(string group, LispishProcess process)
+    {
+        process.Groups?.Remove(group);
+        if (!_groups.TryGetValue(group, out var members)) return;
+        members.Remove(process);
+        if (members.Count == 0) _groups.Remove(group);
+    }
+
+    private void LeaveAll(LispishProcess process)
+    {
+        if (process.Groups is null) return;
+        lock (_groups)
+        {
+            foreach (var group in process.Groups.ToArray()) LeaveLocked(group, process);
+        }
+    }
+
+    /// <summary>The members of a group, in the order their processes were started.</summary>
+    public LispishProcess[] Members(string group)
+    {
+        lock (_groups)
+            return _groups.TryGetValue(group, out var members) ? [.. members.OrderBy(m => m.Pid.Id)] : [];
+    }
+
+    public IEnumerable<string> Groups()
+    {
+        lock (_groups) return [.. _groups.Keys.Order(StringComparer.Ordinal)];
+    }
+
     // ---- names
 
     /// <summary>Gives a process a name that anything can send to, until the process ends.</summary>
@@ -643,6 +696,7 @@ internal sealed class ProcessSystem
     // Before a process is known to have ended, so that whoever finds out can register the name again at once.
     private void ReleaseName(LispishProcess process)
     {
+        LeaveAll(process);
         if (process.Name is { } name) _names.TryRemove(new KeyValuePair<string, LispishProcess>(name, process));
     }
 
@@ -748,6 +802,7 @@ internal sealed class ProcessSystem
     public void Stop()
     {
         _names.Clear();
+        lock (_groups) _groups.Clear();
         // The scheduler first, so that what ending a process wakes up is not run.
         _scheduler.Stop();
         foreach (var process in _processes.Values.ToArray()) process.End(Killed);
