@@ -2,31 +2,79 @@
 #   area: the files of lib/core that define the names
 #   kind: every name of those kinds (special-form, built-in-type, record-type, type-alias)
 #   names: names that the language defines in C#, so that they have no file (a type is placed by its kind, not its name)
+#   guide: pages of the guide that the chapter is about, which it links to
+#   see: a page of the guide, then the names that it is the guide to (a page named for a name is its guide already)
 # A name that is on no chapter is an error, and so is one listed that does not exist or is on two chapters.
 [Special forms]
 kind: special-form
+guide: forms.md names.md quoting.md macros.md templates.md macro-arguments.md classes.md interfaces.md class-members.md exceptions.md modules.md async-dotnet.md
+see: macros.md defmacro macroexpand macroexpand-1 macroexpand-all gensym
+see: templates.md quasiquote unquote unquote-splicing
+see: quoting.md quote quasiquote unquote unquote-splicing
+see: names.md define set!
+see: functions.md lambda
+see: lambdas.md lambda
+see: classes.md defclass new base
+see: interfaces.md definterface reify
+see: class-members.md defclass
+see: exceptions.md defexception try throw
+see: raising-errors.md raise-error check-on-error
+see: modules.md module require modules
+see: loading.md require
+see: async-dotnet.md await async-lambda
+see: generics.md defgeneric defmethod
+see: protocols.md defprotocol extend
+see: records.md defrecord
+see: unions.md defunion-types
+see: dotnet.md import using cast as typeof types namespaces reflect
+see: dotnet-types.md import typeof
+see: delegates.md lambda
+see: lazy.md lazy-seq
+see: conditionals.md if cond and or
+see: s-expressions.md quote
+see: errors.md try throw
+see: resources.md using
 [Control flow and binding]
 area: control binding async errors
+guide: conditionals.md pipelines.md recursion.md macros.md async.md errors.md raising-errors.md
+see: pipelines.md -> ->> => doto
+see: recursion.md dotimes while doseq
+see: async.md define-async delay-async
+see: raising-errors.md check-arg
 [Functions and logic]
 area: functions logic
+guide: functions.md lambdas.md truth.md
+see: truth.md nil? not xor not=
 [Numbers and comparison]
 area: numbers ordering
 names: * + - / /= < <= = > >= equals byte decimal double float int
+guide: numbers.md truth.md
+see: numbers.md * + - / < <= = > >= byte decimal double float int
 [Sequences and lists]
 area: sequences lists
+guide: sequences.md lists.md lazy.md linq.md
 names: apply cons conj drop take filter map first rest empty? car cdr list list? pair pair-first pair-second pair? set-pair-first! set-pair-second! seq
 [Collections and state]
 area: collections
+guide: collections.md
 names: assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]
 area: strings output format-clojure format-dotnet format-cl fstr
+guide: strings.md characters.md interpolation.md format.md fstr.md
+see: interpolation.md $
+see: format.md format net-format cj-format printf
+see: common-lisp.md cl-format
 names: pr-str format-code
 [Types, unions and matching]
+guide: values.md keywords.md unions.md pattern-matching.md records.md generics.md protocols.md
+see: pattern-matching.md match defpattern
 area: types unions patterns match-check match
 kind: built-in-type record-type type-alias
 names: instance? satisfies? record-fields forget-record union-missing union-value
 [Processes and actors]
 area: processes servers supervisors
+guide: processes.md
 names: demonitor exit exit-reason group-join group-leave group-members group-send groups link monitor parent pid? process-alive? process-info process-mailbox processes receive-message receive-timeout? register registered self send spawn spawn-link spawn-monitor trap-exit unlink unregister wait-exit whereis
 [The program and .NET]
+guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md repl.md
 names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?

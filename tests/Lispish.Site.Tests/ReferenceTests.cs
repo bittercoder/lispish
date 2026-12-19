@@ -14,8 +14,9 @@ public sealed class ReferenceTests
 
     private static readonly IReadOnlyList<ReferenceEntry> Entries = new Evaluator().Reference();
 
+    // The reference as the site has it, which is made with the pages of the guide to link to.
     private static readonly IReadOnlyList<Page> Pages =
-        ReferenceBuilder.Pages(File.ReadAllText(Path.Combine(Source, "reference.txt")), Entries);
+        [.. SiteBuilder.Load(Source).Where(p => p.Path.StartsWith("reference/", StringComparison.Ordinal))];
 
     private static ReferenceEntry Entry(string name, string kind) => new(name, kind, $"({name})", "Does it.", null, null, null);
 
@@ -111,4 +112,59 @@ public sealed class ReferenceTests
     {
         Assert.All(Pages.Skip(1), page => Assert.DoesNotContain("<pre><code class=\"language-lisp\">", page.Body));
     }
+
+    private static Page Guide(string path, string markdown) => Page.Parse(path, markdown);
+
+    private static string BodyOf(IReadOnlyList<Page> pages, string chapter) => pages.Single(p => p.Path == $"reference/{chapter}.md").Body;
+
+    [Fact]
+    public void APageNamedAfterAnEntryIsLinkedAsItsGuide()
+    {
+        var pages = ReferenceBuilder.Pages("[Things]\nnames: fstr other", [Entry("fstr", "macro"), Entry("other", "macro")],
+            [Guide("fstr.md", "# Strings from forms\n"), Guide("x.md", "# X\n")]);
+        var body = BodyOf(pages, "things");
+        Assert.Contains("<a href=\"../fstr.html\">Strings from forms</a>", body);
+        Assert.Equal(1, body.Split("In the guide").Length - 1);
+    }
+
+    [Fact]
+    public void ALineOfSeeLinksNamesToAPage()
+    {
+        var pages = ReferenceBuilder.Pages("[Things]\nnames: a b\nsee: other.md a", [Entry("a", "function"), Entry("b", "function")],
+            [Guide("other.md", "# Other\n")]);
+        Assert.Equal(1, BodyOf(pages, "things").Split("In the guide").Length - 1);
+        Assert.Contains("href=\"../other.html\"", BodyOf(pages, "things"));
+    }
+
+    [Fact]
+    public void ASeeLineForAPageThatIsNotThereIsAnError()
+    {
+        var error = Assert.Throws<SiteException>(() =>
+            ReferenceBuilder.Pages("[Things]\nnames: a\nsee: nowhere.md a", [Entry("a", "function")], [Guide("other.md", "# Other\n")]));
+        Assert.Contains("nowhere.md", error.Message);
+    }
+
+    [Fact]
+    public void ASectionThatUsesANameIsLinkedToItsHeading()
+    {
+        var pages = ReferenceBuilder.Pages("[Things]\nnames: foo bar", [Entry("foo", "function"), Entry("bar", "function")],
+            [Guide("x.md", "# X\n\n## Using it\n\n```lisp no-run\n(foo 1)\n```\n")]);
+        var body = BodyOf(pages, "things");
+        Assert.Contains("href=\"../x.html#using-it\"", body);
+        Assert.Equal(1, body.Split("Used in").Length - 1); // only foo is used there
+    }
+
+    [Fact]
+    public void FstrAndTheInterpolationMacroLinkBackToTheirPagesOfTheGuide()
+    {
+        var strings = BodyOf(Pages, "strings-output-and-formatting");
+        var fstr = strings[(strings.IndexOf("id=\"fstr\"", StringComparison.Ordinal))..];
+        Assert.Contains("href=\"../fstr.html\"", fstr[..fstr.IndexOf("<h2", 10, StringComparison.Ordinal)]);
+        var dollar = strings[strings.IndexOf("id=\"op-_dollar\"", StringComparison.Ordinal)..];
+        Assert.Contains("href=\"../interpolation.html\"", dollar[..dollar.IndexOf("<h2", 10, StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void EveryChapterLinksToThePagesOfTheGuideThatItIsAbout() =>
+        Assert.All(Pages.Skip(1), page => Assert.Contains("In the guide:", page.Body.Split("<h2")[0]));
 }

@@ -10,7 +10,8 @@ namespace Lispish.Site;
 /// </summary>
 public static class ReferenceBuilder
 {
-    private sealed record Chapter(string Title, string[] Areas, string[] Kinds, string[] Names)
+    // See is lines of a page and the names that it is the guide to.
+    private sealed record Chapter(string Title, string[] Areas, string[] Kinds, string[] Names, string[] Guide, List<string[]> See)
     {
         public string Slug => Regex.Replace(Title.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
         public string Path => $"reference/{Slug}.md";
@@ -19,15 +20,18 @@ public static class ReferenceBuilder
     private sealed record Placed(ReferenceEntry Entry, string Id);
 
     /// <summary>The page that lists every name and links to the chapters, and a page for each chapter.</summary>
+    /// <param name="guide">The pages of the guide, which entries link to.</param>
     public static IReadOnlyList<Page> Pages(
-        string layout, IReadOnlyList<ReferenceEntry> entries, Func<string, IReadOnlyList<PlaygroundOutput>?>? run = null)
+        string layout, IReadOnlyList<ReferenceEntry> entries, IReadOnlyList<Page>? guide = null,
+        Func<string, IReadOnlyList<PlaygroundOutput>?>? run = null)
     {
         var chapters = ReadChapters(layout);
         var placed = Place(chapters, entries);
+        var links = new GuideLinks(guide ?? [], chapters);
 
         var pages = new List<Page> { Page.Parse("reference/index.md", Index(chapters, placed), run) with { Chapter = "Reference" } };
         pages.AddRange(chapters.Select(chapter =>
-            Page.Parse(chapter.Path, ChapterPage(chapter, placed[chapter]), run) with { Chapter = "Reference" }));
+            Page.Parse(chapter.Path, ChapterPage(chapter, placed[chapter], links), run) with { Chapter = "Reference" }));
         return pages;
     }
 
@@ -35,13 +39,13 @@ public static class ReferenceBuilder
     {
         var chapters = new List<Chapter>();
         string? title = null;
-        Dictionary<string, string[]> parts = [];
+        Dictionary<string, List<string[]>> parts = [];
 
         void Finish()
         {
             if (title is null) return;
-            string[] Of(string key) => parts.GetValueOrDefault(key) ?? [];
-            chapters.Add(new Chapter(title, Of("area"), Of("kind"), Of("names")));
+            string[] Of(string key) => [.. parts.GetValueOrDefault(key)?.SelectMany(line => line) ?? []];
+            chapters.Add(new Chapter(title, Of("area"), Of("kind"), Of("names"), Of("guide"), parts.GetValueOrDefault("see") ?? []));
             parts = [];
         }
 
@@ -54,9 +58,11 @@ public static class ReferenceBuilder
                 title = line[1..^1];
             }
             else if (line.IndexOf(':') is > 0 and var colon && title is not null
-                && line[..colon] is "area" or "kind" or "names")
+                && line[..colon] is "area" or "kind" or "names" or "guide" or "see")
             {
-                parts[line[..colon]] = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var key = line[..colon];
+                if (!parts.TryGetValue(key, out var lines)) parts[key] = lines = [];
+                lines.Add(line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries));
             }
             else throw new SiteException($"reference.txt: cannot read '{line}'");
         }
@@ -133,7 +139,7 @@ public static class ReferenceBuilder
         return text.ToString();
     }
 
-    private static string ChapterPage(Chapter chapter, List<Placed> entries)
+    private static string ChapterPage(Chapter chapter, List<Placed> entries, GuideLinks links)
     {
         var text = new StringBuilder($"# {chapter.Title}\n\n");
         var files = chapter.Areas.Select(a => $"`lib/core/{a}.lsp`").ToList();
@@ -141,6 +147,8 @@ public static class ReferenceBuilder
             ? $"{entries.Count} names, written in Lispish in {string.Join(", ", files)}{(entries.Any(e => e.Entry.Area is null) ? ", and built into the language" : "")}.\n\n"
             : $"{entries.Count} names, built into the language.\n\n");
         text.Append("[All the names](index.md)\n\n");
+        if (chapter.Guide.Length > 0)
+            text.Append($"In the guide: {string.Join(", ", chapter.Guide.Select(links.Link))}\n\n");
 
         foreach (var (entry, id) in entries.OrderBy(p => p.Entry.Name, StringComparer.Ordinal).ThenBy(p => p.Id, StringComparer.Ordinal))
         {
@@ -148,6 +156,11 @@ public static class ReferenceBuilder
             text.Append($"*{KindLabel(entry.Kind)}*, {(entry.Area is null ? "built into the language" : $"defined in `lib/core/{entry.Area}.lsp`")}\n\n");
             if (entry.Signature is not null) text.Append($"```lisp show\n{entry.Signature}\n```\n\n");
             if (!string.IsNullOrWhiteSpace(entry.Doc)) text.Append($"{Escape(entry.Doc)}\n\n");
+            var guide = links.Curated(entry.Name, chapter);
+            if (guide.Count > 0) text.Append($"In the guide: {string.Join(", ", guide)}\n\n");
+            var used = links.Used(entry.Name, guide);
+            if (used.Count > 0) text.Append($"Used in: {string.Join(", ", used)}\n\n");
+
             if (entry.Expansion is not null)
             {
                 var call = Regex.Replace(entry.Signature ?? $"({entry.Name})", @"& ([^\s()]+)", "$1-1 $1-2");
@@ -159,6 +172,65 @@ public static class ReferenceBuilder
         }
 
         return text.ToString();
+    }
+
+    // Where the guide says something about a name: the page that is about it, the pages that reference.txt says are,
+    // and the sections whose code or text uses it.
+    private sealed class GuideLinks
+    {
+        private readonly Dictionary<string, Page> _pages;
+        private readonly Chapter[] _chapters;
+
+        public GuideLinks(IReadOnlyList<Page> guide, IReadOnlyList<Chapter> chapters)
+        {
+            _pages = guide.Where(p => p.Path != "index.md").ToDictionary(p => p.Path);
+            _chapters = [.. chapters];
+            foreach (var path in chapters.SelectMany(c => c.Guide.Concat(c.See.Select(l => l[0]))).Distinct())
+                if (guide.Count > 0 && !_pages.ContainsKey(path))
+                    throw new SiteException($"reference.txt links to {path}, which there is no page for");
+        }
+
+        /// <summary>A link to a page, or a section of it, written from a page of the reference.</summary>
+        public string Link(string path) => _pages.TryGetValue(path, out var page) ? Link(page, null) : $"`{path}`";
+
+        private static string Link(Page page, SearchEntry? section) =>
+            $"[{Escape(section is null || section.Heading == page.Title ? page.Title : $"{page.Title} › {section.Heading}")}](../{page.Path}{(section is { Id.Length: > 0 } ? "#" + section.Id : "")})";
+
+        /// <summary>The page that is named for the entry, and those that reference.txt says are about it.</summary>
+        public List<string> Curated(string name, Chapter chapter)
+        {
+            var found = new List<string>();
+            if (_pages.TryGetValue($"{name}.md", out var named)) found.Add(Link(named, null));
+            foreach (var line in chapter.See.Where(l => l.Skip(1).Contains(name)))
+                if (_pages.TryGetValue(line[0], out var page) && !found.Contains(Link(page, null))) found.Add(Link(page, null));
+            return found;
+        }
+
+        /// <summary>The sections of other pages that use the name in code, or write it in code in their text; the best of each page.</summary>
+        public List<string> Used(string name, List<string> alreadyLinked)
+        {
+            if (!name.Any(char.IsAsciiLetter)) return []; // a symbol such as + is in the text of too many pages to mean anything
+            var call = new System.Text.RegularExpressions.Regex(@"\(" + System.Text.RegularExpressions.Regex.Escape(name) + @"(?=[\s)]|$)",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+            var found = new List<(int Score, int Order, string Link)>();
+            var order = 0;
+            foreach (var page in _pages.Values)
+            {
+                order++;
+                SearchEntry? best = null;
+                var top = 0;
+                foreach (var section in page.Entries)
+                {
+                    var score = call.Matches(section.Code).Count
+                        + 2 * section.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(w => w.Trim("().,;:'\"`".ToCharArray()) == name);
+                    if (score > top) (best, top) = (section, score);
+                }
+
+                if (best is not null && !alreadyLinked.Contains(Link(page, null))) found.Add((top, order, Link(page, best)));
+            }
+
+            return [.. found.OrderByDescending(f => f.Score).ThenBy(f => f.Order).Take(4).Select(f => f.Link)];
+        }
     }
 
     private static string KindLabel(string kind) => kind switch

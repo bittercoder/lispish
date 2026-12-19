@@ -44,16 +44,17 @@ public static class SiteBuilder
             throw new SiteException($"{unlisted} is not listed in nav.txt");
 
         // A folder of pages with no reference.txt has no reference.
-        var layout = Path.Combine(source, "reference.txt");
-        var reference = File.Exists(layout)
-            ? ReferenceBuilder.Pages(File.ReadAllText(layout), new Lispish.Evaluator().Reference(), run)
-            : [];
-        present.UnionWith(reference.Select(page => page.Path));
-
         var pages = listed
             .Select((path, i) =>
                 Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), run) with { Chapter = chapters[i] })
             .ToList();
+
+        // The reference links to the pages, so it is made from them.
+        var layout = Path.Combine(source, "reference.txt");
+        var reference = File.Exists(layout)
+            ? ReferenceBuilder.Pages(File.ReadAllText(layout), new Lispish.Evaluator().Reference(), pages, run)
+            : [];
+        present.UnionWith(reference.Select(page => page.Path));
 
         pages.AddRange(reference);
 
