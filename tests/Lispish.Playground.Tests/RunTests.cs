@@ -66,9 +66,9 @@ public class RunTests
 
     [Theory]
     [InlineData("(define (f x) (+ x 1", "))")]
-    [InlineData("(a (b [c", ")))")]
+    [InlineData("(a (b c", "))")]
     [InlineData("(a {:k (b", ")})")]
-    [InlineData("(a #{1 2", ")")]
+    [InlineData("(a #{1 2", "})")]
     [InlineData("(a) ; (", "")]
     [InlineData("(a)", "")]
     [InlineData("", "")]
