@@ -193,12 +193,32 @@ export function createEditor(runtime, label) {
         }
     }
 
+    // Adds the brackets that unfinished code is missing, at its end, where they belong.
+    async function close() {
+        const value = input.value;
+        let closers;
+        try {
+            closers = await runtime.closers(value);
+        } catch {
+            return;
+        }
+        if (!closers || input.value !== value) return;
+        input.setRangeText(closers, value.length, value.length, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
     input.addEventListener('keydown', event => {
         if (event.ctrlKey && event.key === ' ' && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing) {
             event.preventDefault();
             event.stopImmediatePropagation();
             suggest(true);
+            return;
+        }
+        if (event.ctrlKey && event.key === ']' && !event.metaKey && !event.altKey && !event.isComposing) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            close();
             return;
         }
         if (event.isComposing || menu.hidden || event.ctrlKey || event.metaKey || event.altKey) return;

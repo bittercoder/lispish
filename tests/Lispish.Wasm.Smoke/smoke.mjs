@@ -22,6 +22,11 @@ const repl = source => collect(lispish.ReplRunAsync, source);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 const tests = {
+    async 'the brackets that unfinished code is missing are given'() {
+        assert.equal(lispish.Closers('(define (f x) (+ x 1'), '))');
+        assert.equal(lispish.Closers('(a)'), '');
+        assert.equal(lispish.Closers('(a "text'), null);
+    },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
             '(define (spin n) (spin (+ n 1))) (spin 0)');

@@ -116,7 +116,7 @@ export function createExampleRunner(
         }
         if (generation !== before || view.source() !== source) return;
         if (incomplete) {
-            if (!busy) setBusy(false, 'Unfinished');
+            if (!busy) setBusy(false, 'Unfinished: Ctrl+] closes it');
         } else if (!busy) {
             start(source, false, steps);
         } else if (force) {

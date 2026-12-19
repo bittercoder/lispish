@@ -65,6 +65,10 @@ public static partial class Exports
     [JSExport]
     public static bool IsIncomplete(string source) => PlaygroundSession.IsIncomplete(source);
 
+    /// <summary>The closing brackets that unfinished code is missing, or null if it is missing something else.</summary>
+    [JSExport]
+    public static string? Closers(string source) => PlaygroundSession.Closers(source);
+
     /// <summary>The code formatted to a width, or null if it does not parse.</summary>
     [JSExport]
     public static string? Format(string source, int width) => PlaygroundSession.Format(source, width);

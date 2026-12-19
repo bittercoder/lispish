@@ -92,7 +92,7 @@ test('code that is not finished is not run, and what was shown stays', async () 
     await edit('(f');
     await answer('IsIncomplete', true);
     assert.equal(workerFor('RunAsync').sent.filter(m => m.method === 'RunAsync').length, 1);
-    assert.equal(view.status, 'Unfinished');
+    assert.equal(view.status, 'Unfinished: Ctrl+] closes it');
     assert.deepEqual(view.output, [['value', '1']]);
 });
 
@@ -198,7 +198,7 @@ test('an edit that leaves the code unfinished does not disturb a run that is goi
     await answer('IsIncomplete', true);
     mock.timers.tick(5000);
     assert.equal(first.terminated, false);
-    assert.notEqual(view.status, 'Unfinished');
+    assert.notEqual(view.status, 'Unfinished: Ctrl+] closes it');
 });
 
 test('an edit that is undone while a run is going does not end it', async () => {

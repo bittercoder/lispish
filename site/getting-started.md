@@ -4,7 +4,7 @@
 
 Each example on these pages is an editor, and runs by itself: when you first scroll to it, and again when you edit it
 and pause for a moment, so that a mistake shows as you go. Code that is not finished, with a bracket still open, waits
-until it is. Code that is run as you type is stopped if it takes a great many steps, as a loop you have not
+until it is; **Ctrl+]** adds the brackets that it is missing. Code that is run as you type is stopped if it takes a great many steps, as a loop you have not
 finished writing might, and says so.
 
 **Run** or **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it again, without that limit. **Stop** appears when a run has gone

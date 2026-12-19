@@ -187,6 +187,8 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         replModuleName: () => call('ReplModuleName'),
         isIncomplete: source => help('IsIncomplete', source),
         format: (source, width) => help('Format', source, width),
+        /** The closing brackets that unfinished code is missing, or null if it is missing something else. */
+        closers: source => help('Closers', source),
         /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
         complete: async (source, cursor, all = false) => JSON.parse(await help('Complete', source, cursor, all)),
         highlight: async source => JSON.parse(await help('Highlight', source)),
