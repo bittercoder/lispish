@@ -517,4 +517,107 @@ public class ActorTests : IDisposable
             """);
         Assert.Equal(["10", "10"], Log);
     }
+
+    // ---- introspection
+
+    [Fact]
+    public async Task ProcessesListsThoseThatAreAlive() =>
+        Assert.Equal("(true false)", await Run("""
+            (define a (spawn (async-lambda () (receive :never nil))))
+            (define b (spawn (async-lambda () nil)))
+            (await (wait-exit b))
+            (list (some (lambda (p) (equals p a)) (processes))
+                  (some (lambda (p) (equals p b)) (processes)))
+            """));
+
+    [Fact]
+    public async Task AProcessThatWaitsIsWaiting() =>
+        Assert.Equal("(:waiting nil true)", await Run("""
+            (define p (spawn (async-lambda () (receive :never nil))))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (list (get info :status) (get info :reason) (equals (get info :pid) p))
+            """));
+
+    [Fact]
+    public async Task AProcessThatHasEndedSaysSoAndWhy() =>
+        Assert.Equal("(:exited :done)", await Run("""
+            (define p (spawn (async-lambda () (exit :done))))
+            (await (wait-exit p))
+            (define info (await (process-info p)))
+            (list (get info :status) (get info :reason))
+            """));
+
+    [Fact]
+    public async Task AProcessThatIsRunningSaysSo() =>
+        Assert.Equal(":running", await Run("""
+            (define seen nil)
+            (define p (spawn (async-lambda () (set! seen (get (await (process-info (self))) :status)))))
+            (await (wait-exit p))
+            seen
+            """));
+
+    [Fact]
+    public async Task InfoHasTheNameTheLinksAndWhoWatches()
+    {
+        await Run("""
+            (define child (spawn (async-lambda () (receive :never nil))))
+            (define p (spawn (async-lambda ()
+                               (link child)
+                               (monitor child)
+                               (trap-exit true)
+                               (receive :never nil))))
+            (register :worker p)
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (define childinfo (await (process-info child)))
+            (log (get info :name) (get info :trap-exit) (equals (first (get info :links)) child)
+                 (count (get info :monitoring)) (equals (first (get childinfo :links)) p)
+                 (count (get childinfo :monitored-by)))
+            """);
+        Assert.Equal([":worker true true 1 true 1"], Log);
+    }
+
+    [Fact]
+    public async Task InfoSaysHowManyMessagesAreWaitingAndWhatTheyAre()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :go nil))))
+            (send p :a)
+            (send p (list :b 2))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (log (get info :mailbox-length) (await (process-mailbox p)))
+            """);
+        Assert.Equal(["2 (:a (:b 2))"], Log);
+    }
+
+    [Fact]
+    public async Task InfoCountsReductions() =>
+        Assert.Equal("true", await Run("""
+            (define-async (spin n) (if (> n 0) (await (spin (- n 1))) :done))
+            (define p (spawn spin 10000))
+            (await (wait-exit p))
+            (> (get (await (process-info p)) :reductions) 9000)
+            """));
+
+    [Fact]
+    public async Task AProcessKnowsItsParent() =>
+        Assert.Equal("true", await Run("""
+            (define seen nil)
+            (define outer (spawn (async-lambda ()
+                                   (let (inner (spawn (async-lambda () (send (parent) (list :parent-is (parent))))))
+                                     (receive (list :parent-is who) (set! seen (equals who (self))))))))
+            (await (wait-exit outer))
+            seen
+            """));
+
+    [Fact]
+    public async Task AProcessStartedByTheHostHasNoParent() =>
+        Assert.Equal("nil", await Run("""
+            (define seen :unset)
+            (define p (spawn (async-lambda () (set! seen (parent)))))
+            (await (wait-exit p))
+            seen
+            """));
 }
