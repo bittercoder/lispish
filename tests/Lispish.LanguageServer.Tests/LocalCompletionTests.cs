@@ -77,4 +77,22 @@ public class LocalCompletionTests
         Assert.Equal(Variable, items["map"]);
         Assert.Contains("max", items.Keys);
     }
+
+    [Fact]
+    public void WhatIsNearerIsRankedFirst()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        const string text = "(define max-width 1)\n(define (f maxi) (ma";
+        client.Open(Uri, text);
+        var items = client.Request("textDocument/completion", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(1, 20)
+        })["result"]!["items"]!.AsArray();
+        var order = items.OrderBy(i => (string)i!["sortText"]!, StringComparer.Ordinal).Select(i => (string)i!["label"]!).ToList();
+        Assert.Equal("maxi", order[0]); // a local
+        Assert.Equal("max-width", order[1]); // defined in the text
+        Assert.True(order.IndexOf("map") > 1); // built in
+    }
 }

@@ -104,6 +104,14 @@ public class CompleterTests
     }
 
     [Fact]
+    public void WhatIsNearerComesFirst_ThenWhatMatchesInCase()
+    {
+        var (_, items) = Complete("(define max-width 1)\n(define (f maxi) (ma");
+        Assert.Equal(["maxi", "max-width"], items.Take(2));
+        Assert.True(items.ToList().IndexOf("map") > 1);
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]

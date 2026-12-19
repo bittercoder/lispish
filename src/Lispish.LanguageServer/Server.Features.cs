@@ -200,10 +200,12 @@ internal sealed partial class Server
             var own = _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
             var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
+            var order = 0;
             foreach (var name in completions.Items.Concat(own).Concat(ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
+                    ["sortText"] = $"{order++:D5}", // the order the completer ranked them in
                     ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
                     ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }

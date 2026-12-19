@@ -70,7 +70,8 @@ public sealed class Completer(Evaluator evaluator)
             name => written.TryGetValue(name, out var line) ? line.Kind
                 : ReplCommands.Contains(name) && evaluator.Describe(name) is null ? "command"
                 : evaluator.Describe(name) is var (kind, _) ? kind
-                : "namespace");
+                : "namespace",
+            name => written.TryGetValue(name, out var line) ? line.Kind == "local" ? 0 : 1 : 2);
     }
 
     // The keywords that forms take, by the word that starts the form, and what each does.
@@ -164,14 +165,17 @@ public sealed class Completer(Evaluator evaluator)
 
     // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
     private static Completions Matching(int start, string typed, IEnumerable<string> names, Func<string, string?>? describe = null,
-        Func<string, string?>? kind = null)
+        Func<string, string?>? kind = null, Func<string, int>? rank = null)
     {
         string[] items =
         [
             .. names
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
                 .Distinct()
-                .Order(StringComparer.Ordinal)
+                // What is nearer comes first, then what begins as typed, in the case typed, then by spelling.
+                .OrderBy(n => rank?.Invoke(n) ?? 0)
+                .ThenBy(n => n.StartsWith(typed, StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(n => n, StringComparer.Ordinal)
         ];
         return items is [var only] && only == typed || items.Length == 0
             ? Completions.None
