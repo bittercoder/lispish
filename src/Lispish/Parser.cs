@@ -299,6 +299,9 @@ public static partial class Parser
             {
                 case '(': return ReadList();
                 case ')': throw Error("Unexpected ')'");
+                case '}': throw Error("Unexpected '}'");
+                case '{': return ReadMap();
+                case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '{': return ReadSet();
                 case '"': return ReadString();
                 case '\'' or '`' or ',': return ReadQuoted();
                 case '#' when _pos + 1 < _text.Length && _text[_pos + 1] == '\\': return ReadCharacter();
@@ -319,6 +322,52 @@ public static partial class Parser
             var (line, column) = (_line, _column);
             SkipTo(_pos + 1);
             return VectorValue.Of(((List)ReadList()).ToArray()) with { Position = Pos(line, column) };
+        }
+
+        // {:a 1 :b 2} is a literal map: its keys and values are not evaluated.
+        private SExprBase ReadMap()
+        {
+            var (line, column) = (_line, _column);
+            var items = ReadItems('}', "map");
+            if (items.Count % 2 != 0)
+                throw new ParseException("A map is written with a value for each key", line, column);
+            var map = MapValue.Empty.Items.ToBuilder();
+            for (var i = 0; i < items.Count; i += 2)
+            {
+                if (map.ContainsKey(items[i]))
+                    throw new ParseException($"The key {items[i].ToSyntax()} is in the map twice", items[i].Position.Line, items[i].Position.Column);
+                map[items[i]] = items[i + 1];
+            }
+
+            return new MapValue(map.ToImmutable()) { Position = Pos(line, column) };
+        }
+
+        // #{1 2 3} is a literal set: its items are not evaluated.
+        private SExprBase ReadSet()
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 1);
+            return new SetValue([.. ReadItems('}', "set")]) { Position = Pos(line, column) };
+        }
+
+        // The expressions up to the closing character, which is read, after the opening one that is at the position.
+        private System.Collections.Generic.List<SExprBase> ReadItems(char close, string what)
+        {
+            var (line, column) = (_line, _column);
+            SkipTo(_pos + 1);
+            var items = new System.Collections.Generic.List<SExprBase>();
+            while (true)
+            {
+                SkipTrivia();
+                if (AtEnd) throw new ParseException($"Unterminated {what}, missing '{close}'", line, column);
+                if (_text[_pos] == close)
+                {
+                    SkipTo(_pos + 1);
+                    return items;
+                }
+
+                items.Add(ReadExpr());
+            }
         }
 
         // #C(re im), a System.Numerics.Complex whose parts are any real numbers.
@@ -635,7 +684,7 @@ public static partial class Parser
             _ => -1
         };
 
-        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '"' or ';' or '\'' or '`' or ',';
+        private static bool IsDelimiter(char c) => char.IsWhiteSpace(c) || c is '(' or ')' or '{' or '}' or '"' or ';' or '\'' or '`' or ',';
 
         private const NumberStyles FloatingStyles =
             NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;

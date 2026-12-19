@@ -36,6 +36,7 @@ public sealed partial class Evaluator
         DefineMap();
         DefinePairs();
         DefineVectors();
+        DefineMapsAndSets();
         DefineSequenceFunction("filter", Function, Filter);
 
         // The traditional names are the very same functions.
@@ -250,6 +251,8 @@ public sealed partial class Evaluator
     {
         ISequence sequence when Sequences.IsSequence(value) => sequence,
         NilValue => List.Empty,
+        MapValue map => map.Entries(),
+        SetValue set => set.Members(),
         DotNetObject { Value: System.Collections.IEnumerable items } => Enumerate(items),
         _ when argument < 0 => throw new EvalException($"{name}: expected a list, got {value.ToSyntax()}", default),
         _ => throw NotAList(value, name, argument)
