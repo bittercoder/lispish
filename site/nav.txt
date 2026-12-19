@@ -61,6 +61,8 @@ common-lisp.md
 async.md
 async-dotnet.md
 processes.md
+[Web]
+web.md
 [Tools]
 formatter.md
 editor-setup.md
