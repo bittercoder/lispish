@@ -10,7 +10,9 @@ public sealed partial class Evaluator
 
     private ProcessSystem? _processes;
 
-    private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this))!;
+    private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this, _processThreads))!;
+
+    private int _processThreads = 1;
 
     /// <summary>
     /// What is told of a process that ended with an error, which is also its reason for ending. It is written to
@@ -18,6 +20,18 @@ public sealed partial class Evaluator
     /// </summary>
     public Action<PidValue, Exception> ProcessCrashed { get; set; } = (pid, error) =>
         Console.Error.WriteLine($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
+
+    /// <summary>How many threads run the processes, which is one unless this says. Set it before the first process starts.</summary>
+    public int ProcessThreads
+    {
+        get => _processThreads;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            if (_processes is not null) throw new InvalidOperationException("ProcessThreads cannot be changed once a process has started");
+            _processThreads = value;
+        }
+    }
 
     /// <summary>Ends every process, and the thread that runs them, for a program that is finished with them.</summary>
     public void StopProcesses() => _processes?.Stop();
@@ -122,16 +136,18 @@ public sealed partial class Evaluator
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
-            return Processes.SpawnLinked(Self("spawn-link"), args[0], [.. args.Skip(1)]);
+            Self("spawn-link");
+            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true);
         });
 
         DefineBuiltin("spawn-monitor", args =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
-            var self = Self("spawn-monitor");
-            var pid = Processes.Spawn(args[0], [.. args.Skip(1)]);
-            return new List([pid, Processes.Monitor(self, TargetOf(pid))]);
+            Self("spawn-monitor");
+            var reference = Processes.NewRef();
+            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference);
+            return new List([pid, reference]);
         });
 
         DefineBuiltin("link", args =>
@@ -188,6 +204,66 @@ public sealed partial class Evaluator
                     throw new EvalException("exit expects (exit reason) or (exit pid reason)", default);
             }
         });
+
+        // Groups: (group-join :name [pid]) makes a process one of the members of a group, which it is until it leaves or
+        // ends, (group-send :name message) sends to every member and says how many, and (group-members :name) lists them.
+        DefineBuiltin("group-join", args =>
+        {
+            if (args is not [KeywordValue group, ..] || args.Count > 2 || args.Count == 2 && args[1] is not PidValue)
+                throw new EvalException("group-join expects (group-join :group [pid])", default);
+            Processes.Join(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-join"));
+            return Boolean(true);
+        });
+
+        DefineBuiltin("group-leave", args =>
+        {
+            if (args is not [KeywordValue group, ..] || args.Count > 2 || args.Count == 2 && args[1] is not PidValue)
+                throw new EvalException("group-leave expects (group-leave :group [pid])", default);
+            Processes.Leave(group.Name, args.Count == 2 ? TargetOf((PidValue)args[1]) : Self("group-leave"));
+            return Boolean(true);
+        });
+
+        DefineBuiltin("group-members", args =>
+            args is [KeywordValue group]
+                ? new List([.. Processes.Members(group.Name).Select(m => (SExprBase)m.Pid)])
+                : throw new EvalException("group-members expects (group-members :group)", default));
+
+        DefineBuiltin("groups", args =>
+            args.Count == 0
+                ? new List([.. Processes.Groups().Select(g => (SExprBase)new KeywordValue(g))])
+                : throw new EvalException("groups expects no arguments", default));
+
+        DefineBuiltin("group-send", args =>
+        {
+            if (args is not [KeywordValue group, var message])
+                throw new EvalException("group-send expects (group-send :group message)", default);
+            var members = Processes.Members(group.Name);
+            foreach (var member in members) member.Mailbox.Post(MessageCopy.Of(message));
+            return new IntValue(members.Length);
+        });
+
+        // What there is to know of the processes: (processes) are the pids alive, (process-info pid) is a task of a dict
+        // of what is known of one, and (process-mailbox pid) is a task of the messages that are waiting in its mailbox.
+        DefineBuiltin("processes", args =>
+            args.Count == 0
+                ? new List([.. Processes.Alive()])
+                : throw new EvalException("processes expects no arguments", default));
+
+        DefineBuiltin("process-info", args =>
+            args is [PidValue pid]
+                ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: false))
+                : throw new EvalException("process-info expects a pid", default));
+
+        DefineBuiltin("process-mailbox", args =>
+            args is [PidValue pid]
+                ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: true))
+                : throw new EvalException("process-mailbox expects a pid", default));
+
+        // The process that started the one running, or nil if the host did.
+        DefineBuiltin("parent", args =>
+            args.Count == 0
+                ? Self("parent").Parent ?? (SExprBase)NilValue.Instance
+                : throw new EvalException("parent expects no arguments", default));
 
         DefineBuiltin("ref?", args => Boolean(args is [RefValue]));
 

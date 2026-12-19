@@ -62,8 +62,9 @@ public class ActorTests : IDisposable
     [Fact]
     public async Task ANameIsFreeAgainWhenItsProcessEnds() =>
         Assert.Equal("nil", await Run("""
-            (define p (spawn (async-lambda () nil)))
+            (define p (spawn (async-lambda () (receive :go nil))))
             (register :db p)
+            (send p :go)
             (await (wait-exit p))
             (whereis :db)
             """));
@@ -516,5 +517,307 @@ public class ActorTests : IDisposable
             (log (await (ask)))
             """);
         Assert.Equal(["10", "10"], Log);
+    }
+
+    // ---- introspection
+
+    [Fact]
+    public async Task ProcessesListsThoseThatAreAlive() =>
+        Assert.Equal("(true nil)", await Run("""
+            (define a (spawn (async-lambda () (receive :never nil))))
+            (define b (spawn (async-lambda () nil)))
+            (await (wait-exit b))
+            (list (some (lambda (p) (equals p a)) (processes))
+                  (some (lambda (p) (equals p b)) (processes)))
+            """));
+
+    [Fact]
+    public async Task AProcessThatWaitsIsWaiting() =>
+        Assert.Equal("(:waiting nil true)", await Run("""
+            (define p (spawn (async-lambda () (receive :never nil))))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (list (get info :status) (get info :reason) (equals (get info :pid) p))
+            """));
+
+    [Fact]
+    public async Task AProcessThatHasEndedSaysSoAndWhy() =>
+        Assert.Equal("(:exited :done)", await Run("""
+            (define p (spawn (async-lambda () (exit :done))))
+            (await (wait-exit p))
+            (define info (await (process-info p)))
+            (list (get info :status) (get info :reason))
+            """));
+
+    [Fact]
+    public async Task AProcessThatIsRunningSaysSo() =>
+        Assert.Equal(":running", await Run("""
+            (define seen nil)
+            (define p (spawn (async-lambda () (set! seen (get (await (process-info (self))) :status)))))
+            (await (wait-exit p))
+            seen
+            """));
+
+    [Fact]
+    public async Task InfoHasTheNameTheLinksAndWhoWatches()
+    {
+        await Run("""
+            (define child (spawn (async-lambda () (receive :never nil))))
+            (define p (spawn (async-lambda ()
+                               (link child)
+                               (monitor child)
+                               (trap-exit true)
+                               (receive :never nil))))
+            (register :worker p)
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (define childinfo (await (process-info child)))
+            (log (get info :name) (get info :trap-exit) (equals (first (get info :links)) child)
+                 (count (get info :monitoring)) (equals (first (get childinfo :links)) p)
+                 (count (get childinfo :monitored-by)))
+            """);
+        Assert.Equal([":worker true true 1 true 1"], Log);
+    }
+
+    [Fact]
+    public async Task InfoSaysHowManyMessagesAreWaitingAndWhatTheyAre()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (receive :go nil))))
+            (send p :a)
+            (send p (list :b 2))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (define info (await (process-info p)))
+            (log (get info :mailbox-length) (await (process-mailbox p)))
+            """);
+        Assert.Equal(["2 (:a (:b 2))"], Log);
+    }
+
+    [Fact]
+    public async Task InfoCountsReductions() =>
+        Assert.Equal("true", await Run("""
+            (define-async (spin n) (if (> n 0) (await (spin (- n 1))) :done))
+            (define p (spawn spin 10000))
+            (await (wait-exit p))
+            (> (get (await (process-info p)) :reductions) 9000)
+            """));
+
+    [Fact]
+    public async Task AProcessKnowsItsParent() =>
+        Assert.Equal("true", await Run("""
+            (define seen nil)
+            (define outer (spawn (async-lambda ()
+                                   (let (inner (spawn (async-lambda () (send (parent) (list :parent-is (parent))))))
+                                     (receive (list :parent-is who) (set! seen (equals who (self))))))))
+            (await (wait-exit outer))
+            seen
+            """));
+
+    [Fact]
+    public async Task AProcessStartedByTheHostHasNoParent() =>
+        Assert.Equal("nil", await Run("""
+            (define seen :unset)
+            (define p (spawn (async-lambda () (set! seen (parent)))))
+            (await (wait-exit p))
+            seen
+            """));
+
+    // ---- terminate
+
+    private const string Db = """
+        (defserver db
+          (init (n) n)
+          (call :get state (reply state state))
+          (call :quit state (stop-server :normal :bye state))
+          (call :fail state (throw (new System.InvalidOperationException "broke")))
+          (info (list :exit from reason) state (do (log "info exit" reason) (noreply state)))
+          (terminate reason state
+            (await (System.Threading.Tasks.Task:Delay 1))
+            (log "terminate" reason state)))
+        """;
+
+    [Fact]
+    public async Task TerminateRunsWhenAServerStopsAndItEndsWithTheReason()
+    {
+        var reason = await Run(Db + Workers + """
+            (define d (spawn db 5))
+            (define me (spawn (async-lambda () (log (await (call d :quit))))))
+            (await (wait-exit me))
+            (await (wait-exit d))
+            """);
+        Assert.Equal(":normal", reason);
+        Assert.Equal([":bye", "terminate :normal 5"], Log.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task TerminateRunsWhenTheSupervisorShutsTheServerDown()
+    {
+        await Run(Db + Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :db db 7))))
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (exit sup :shutdown)
+            (await (wait-exit sup))
+            """);
+        Assert.Equal(["terminate :shutdown 7"], Log);
+    }
+
+    [Fact]
+    public async Task TerminateRunsWhenAClauseCrashesAndTheServerStillCrashes()
+    {
+        var reason = await Run(Db + Workers + """
+            (define d (spawn db 3))
+            (define me (spawn (async-lambda ()
+                                (try (await (call d :fail)) (catch System.InvalidOperationException e nil)))))
+            (await (wait-exit me))
+            (await (wait-exit d))
+            """);
+        Assert.StartsWith("(:error \"broke", reason);
+        Assert.Single(Log);
+        Assert.StartsWith("terminate (:error \"broke", Log[0]);
+        Assert.EndsWith(" 3", Log[0]);
+    }
+
+    [Fact]
+    public async Task AServerWithoutTerminateDoesNotTrapExits() =>
+        Assert.Equal("false", await Run(Counter + """
+            (define c (spawn counter 1))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (get (await (process-info c)) :trap-exit)
+            """));
+
+    [Fact]
+    public async Task AServerWithTerminateTrapsExitsAndTakesThoseOfOthersAsInfo()
+    {
+        await Run(Db + Workers + """
+            (define d (spawn db 1))
+            (define p (spawn (async-lambda () (link d) (exit :gone))))
+            (await (wait-exit p))
+            (await (log-count 1))
+            (log (process-alive? d))
+            """);
+        Assert.Equal(["info exit :gone", "true"], Log);
+    }
+
+    // ---- groups
+
+    private const string Waiting = "(define-async (waiter) (receive :go nil))";
+
+    [Fact]
+    public async Task AProcessCanJoinAGroupAndTheGroupListsItsMembersInOrder() =>
+        Assert.Equal("(true true)", await Run(Waiting + """
+            (define a (spawn waiter))
+            (define b (spawn waiter))
+            (group-join :workers b)
+            (group-join :workers a)
+            (define members (group-members :workers))
+            (list (equals (first members) a) (equals (second members) b))
+            """));
+
+    [Fact]
+    public async Task AProcessThatJoinsWithoutAPidJoinsItself()
+    {
+        await Run(Waiting + """
+            (define p (spawn (async-lambda ()
+                               (group-join :g)
+                               (receive :go (log (equals (first (group-members :g)) (self)))))))
+            (await (log-count 0))
+            (await (System.Threading.Tasks.Task:Delay 30))
+            (send p :go)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["true"], Log);
+    }
+
+    [Fact]
+    public async Task JoiningTwiceIsOneMembership() =>
+        Assert.Equal("1", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :g a)
+            (group-join :g a)
+            (count (group-members :g))
+            """));
+
+    [Fact]
+    public async Task LeavingTakesAProcessOutOfTheGroup() =>
+        Assert.Equal("0", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :g a)
+            (group-leave :g a)
+            (count (group-members :g))
+            """));
+
+    [Fact]
+    public async Task AProcessThatEndsLeavesItsGroups() =>
+        Assert.Equal("(0 0)", await Run(Waiting + """
+            (define a (spawn waiter))
+            (group-join :one a)
+            (group-join :two a)
+            (send a :go)
+            (await (wait-exit a))
+            (list (count (group-members :one)) (count (group-members :two)))
+            """));
+
+    [Fact]
+    public async Task AGroupThatHasNoMembersIsNotListed() =>
+        Assert.Equal("((:one) ())", await Run(Waiting + """
+            (define a (spawn waiter))
+            (define b (spawn waiter))
+            (group-join :one a)
+            (group-join :two b)
+            (send b :go)
+            (await (wait-exit b))
+            (list (groups) (group-members :nobody))
+            """));
+
+    [Fact]
+    public async Task ASendToAGroupReachesEveryMemberAndSaysHowMany()
+    {
+        var sent = await Run("""
+            (define-async (listener name) (receive m (log name m)))
+            (define a (spawn listener :a))
+            (define b (spawn listener :b))
+            (define c (spawn listener :c))
+            (group-join :all a)
+            (group-join :all b)
+            (define count (group-send :all :hello))
+            (await (wait-exit a))
+            (await (wait-exit b))
+            count
+            """);
+        Assert.Equal("2", sent);
+        Assert.Equal([":a :hello", ":b :hello"], Log.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task EachMemberOfAGroupGetsItsOwnCopyOfWhatIsChangeable()
+    {
+        await Run("""
+            (define-async (listener) (receive m (log (.Count m))))
+            (define a (spawn listener))
+            (define b (spawn listener))
+            (group-join :all a)
+            (group-join :all b)
+            (define d (dict (:x 1)))
+            (group-send :all d)
+            (.Add d "y" 2)
+            (await (wait-exit a))
+            (await (wait-exit b))
+            """);
+        Assert.Equal(["1", "1"], Log);
+    }
+
+    [Fact]
+    public async Task ASendToAGroupWithNoMembersGivesZero() =>
+        Assert.Equal("0", await Run("(group-send :nobody :hello)"));
+
+    [Fact]
+    public async Task ADeadProcessCannotJoinAGroup()
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+            (define p (spawn (async-lambda () nil)))
+            (await (wait-exit p))
+            (group-join :g p)
+            """));
+        Assert.Contains("not alive", error.Message);
     }
 }
