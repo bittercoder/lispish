@@ -468,6 +468,7 @@ internal sealed class ProcessSystem
             // A signal that came as the process was finishing is the reason it ended, as if it had been seen at once.
             if (process.Doom is { } doom && reason is KeywordValue { Name: "normal" }) reason = doom;
             _processes.TryRemove(process.Pid.Id, out _);
+            ReleaseName(process);
             if (process.End(reason)) Ended(process, reason);
         }
     }
@@ -554,6 +555,12 @@ internal sealed class ProcessSystem
         return true;
     }
 
+    // Before a process is known to have ended, so that whoever finds out can register the name again at once.
+    private void ReleaseName(LispishProcess process)
+    {
+        if (process.Name is { } name) _names.TryRemove(new KeyValuePair<string, LispishProcess>(name, process));
+    }
+
     public LispishProcess? WhereIs(string name) => _names.GetValueOrDefault(name);
 
     public IEnumerable<string> Registered() => _names.Keys.Order(StringComparer.Ordinal);
@@ -561,7 +568,7 @@ internal sealed class ProcessSystem
     // What an ending tells those that are linked to it and those that watch it.
     private void Ended(LispishProcess process, SExprBase reason)
     {
-        if (process.Name is { } name) _names.TryRemove(new KeyValuePair<string, LispishProcess>(name, process));
+
         if (process.RelatedIfAny is not { } related) return;
         foreach (var other in related.Links)
         {
@@ -613,6 +620,7 @@ internal sealed class ProcessSystem
         target.SetDoom(reason);
         target.Mailbox.Interrupt(new ProcessExit(reason));
         _processes.TryRemove(target.Pid.Id, out _);
+        ReleaseName(target);
         if (target.End(reason)) Ended(target, reason);
     }
 
