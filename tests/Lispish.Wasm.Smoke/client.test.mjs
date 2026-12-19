@@ -44,7 +44,7 @@ test('a run streams its output, also after it is done', async () => {
     const output = [];
     const run = lispish.run('(f)', (kind, text) => output.push([kind, text]));
     const { id, method, args } = worker().sent[0];
-    assert.deepEqual([method, args], ['RunAsync', ['(f)']]);
+    assert.deepEqual([method, args], ['RunAsync', ['(f)', 0]]);
     worker().say({ type: 'output', id, kind: 'printed', text: 'a' });
     worker().say({ type: 'done', id });
     await run.done;
@@ -53,6 +53,12 @@ test('a run streams its output, also after it is done', async () => {
     run.dispose();
     worker().say({ type: 'output', id, kind: 'printed', text: 'unheard' });
     assert.equal(output.length, 2);
+});
+
+test('a run can be given a limit on its steps', () => {
+    const lispish = runtime();
+    lispish.run('(f)', () => { }, 5000);
+    assert.deepEqual(worker().sent[0].args, ['(f)', 5000]);
 });
 
 test('a call resolves with its result', async () => {

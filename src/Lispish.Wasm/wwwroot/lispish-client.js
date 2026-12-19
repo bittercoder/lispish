@@ -145,12 +145,12 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         });
     }
 
-    function execute(method, source, onOutput) {
+    function execute(method, args, onOutput) {
         const id = ++lastId;
         listeners.set(id, onOutput);
         return {
             /** Settles when the run ends. Output can still arrive afterwards, from code that was not awaited. */
-            done: request(id, method, [source]),
+            done: request(id, method, args),
             /** Ends this run and whatever else the runtime is doing, by replacing the worker. */
             stop() {
                 const asked = requests.get(id);
@@ -181,8 +181,8 @@ export function createRuntime({ createWorker = newWorker } = {}) {
             return () => subscribers.delete(subscriber);
         },
         /** Runs an example on its own. */
-        run: (source, onOutput) => execute('RunAsync', source, onOutput),
-        replRun: (source, onOutput) => execute('ReplRunAsync', source, onOutput),
+        run: (source, onOutput, steps = 0) => execute('RunAsync', [source, steps], onOutput),
+        replRun: (source, onOutput) => execute('ReplRunAsync', [source], onOutput),
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
         isIncomplete: source => help('IsIncomplete', source),

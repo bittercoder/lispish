@@ -37,11 +37,11 @@ public static partial class Exports
         Repl = new PlaygroundSession(output => Send(_replOutput, output));
     }
 
-    /// <summary>Runs an example on its own.</summary>
+    /// <summary>Runs an example on its own, with a limit on the steps it may take, or none if that is 0.</summary>
     [JSExport]
     public static Task RunAsync(
-        string source, [JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.String>>] Action<string, string, string> output) =>
-        PlaygroundSession.RunOnceAsync(source, shown => Send(output, shown));
+        string source, int steps, [JSMarshalAs<JSType.Function<JSType.String, JSType.String, JSType.String>>] Action<string, string, string> output) =>
+        PlaygroundSession.RunOnceAsync(source, shown => Send(output, shown), steps > 0 ? steps : null);
 
     /// <summary>
     /// Runs input in the REPL, which keeps what earlier input defined. What is left running is heard from through the

@@ -17,11 +17,19 @@ async function collect(run, source) {
     await run(source, (kind, text) => output.push([kind, text]));
     return output;
 }
-const once = source => collect(lispish.RunAsync, source);
+const once = source => collect((code, output) => lispish.RunAsync(code, 0, output), source);
 const repl = source => collect(lispish.ReplRunAsync, source);
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 const tests = {
+    async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
+        const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
+            '(define (spin n) (spin (+ n 1))) (spin 0)');
+        assert.equal(output.at(-1)[0], 'error');
+        assert.match(output.at(-1)[1], /^Stopped: this took more than 100000 steps/);
+        assert.deepEqual(await once('(+ 1 2)'), [['value', '3']]);
+    },
+
     async 'a fresh run prints and returns values'() {
         assert.deepEqual(await once('(System.Console:WriteLine "hi") (+ 1 2)'),
             [['printed', 'hi\n'], ['value', 'nil'], ['value', '3']]);
@@ -107,7 +115,7 @@ const tests = {
     },
     async 'an error says how its parts are coloured'() {
         const sent = [];
-        await lispish.RunAsync('(nope)', (...output) => sent.push(output));
+        await lispish.RunAsync('(nope)', 0, (...output) => sent.push(output));
         const [, text, spans] = sent.at(-1);
         const [first] = JSON.parse(spans);
         assert.deepEqual([first.class, text.slice(first.start, first.start + first.length)], ['label', 'error']);

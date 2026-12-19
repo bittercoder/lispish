@@ -31,7 +31,7 @@ beforeEach(() => {
         stoppable: shown => view.stop = shown,
         clear: () => view.output = [],
         show: (kind, text) => view.output.push([kind, text]),
-    }, { now: () => clock, pause: 500 });
+    }, { now: () => clock, pause: 500, steps: 1234 });
 });
 
 /** The worker that was last asked for the method: the code is run in one, and the editor's questions go to another. */
@@ -62,7 +62,26 @@ test('typing runs the code once it pauses, not at each key', async () => {
     mock.timers.tick(100);
     await settle();
     await answer('IsIncomplete', false);
-    assert.deepEqual(asked('RunAsync').args, ['(f 12)']);
+    assert.deepEqual(asked('RunAsync').args, ['(f 12)', 1234]);
+});
+
+test('code that was typed is run with a limit on its steps, and code that was asked for is not', async () => {
+    runner.run();
+    assert.deepEqual(asked('RunAsync').args, ['(f)', 0]);
+    worker().say({ type: 'ready' });
+    await answer('RunAsync');
+    await edit('(g)');
+    await answer('IsIncomplete', false);
+    assert.deepEqual(asked('RunAsync').args, ['(g)', 1234]);
+    await answer('RunAsync');
+    source = '(h)';
+    runner.run(); // Ctrl+Enter
+    assert.deepEqual(asked('RunAsync').args, ['(h)', 0]);
+});
+
+test('an example that appears is run without a limit', () => {
+    runner.appeared();
+    assert.deepEqual(asked('RunAsync').args, ['(f)', 0]);
 });
 
 test('code that is not finished is not run, and what was shown stays', async () => {
@@ -143,7 +162,7 @@ test('an edit while a run is going waits for it, and then runs the new code', as
     assert.equal(first.sent.filter(m => m.method === 'RunAsync').length, 1);
     await answer('RunAsync');
     await answer('IsIncomplete', false);
-    assert.deepEqual(asked('RunAsync').args, ['(g)']);
+    assert.deepEqual(asked('RunAsync').args, ['(g)', 1234]);
     assert.equal(first.terminated, false);
 });
 
@@ -169,7 +188,7 @@ test('an edit ends a run that has gone on for a second, and runs the new code', 
     await settle();
     assert.equal(first.terminated, true);
     await answer('IsIncomplete', false);
-    assert.deepEqual(asked('RunAsync').args, ['(g)']);
+    assert.deepEqual(asked('RunAsync').args, ['(g)', 1234]);
     assert.notEqual(workerFor('RunAsync'), first);
 });
 
@@ -218,7 +237,7 @@ test('an example runs when it first appears, unless something has been done with
     runner.appeared();
     runner.appeared();
     assert.equal(worker().sent.length, 1);
-    assert.deepEqual(asked('RunAsync').args, ['(f)']);
+    assert.deepEqual(asked('RunAsync').args, ['(f)', 0]);
 });
 
 test('appearing does not run over an edit that is waiting to run', async () => {

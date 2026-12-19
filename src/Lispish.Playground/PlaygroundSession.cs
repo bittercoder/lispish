@@ -57,8 +57,8 @@ public sealed class PlaygroundSession
     }
 
     /// <summary>Runs an example on its own.</summary>
-    public static Task RunOnceAsync(string source, Action<PlaygroundOutput> output) =>
-        new PlaygroundSession(output).RunAsync(source);
+    public static Task RunOnceAsync(string source, Action<PlaygroundOutput> output, long? stepLimit = null) =>
+        new PlaygroundSession(output).RunAsync(source, stepLimit);
 
     /// <summary>
     /// Loads assemblies, by name, so that their types are found. A browser has no folder of the runtime's libraries for
@@ -78,10 +78,14 @@ public sealed class PlaygroundSession
         }
     }
 
-    /// <summary>Evaluates each expression in the text in turn, stopping at the first that fails.</summary>
-    public async Task RunAsync(string source)
+    /// <summary>
+    /// Evaluates each expression in the text in turn, stopping at the first that fails. With a limit of steps, code that
+    /// takes more is stopped, as one that never ends would not be otherwise; what it needs to be run again is said.
+    /// </summary>
+    public async Task RunAsync(string source, long? stepLimit = null)
     {
         var state = _state; // a reset part way through does not move the rest to the new one
+        state.LimitSteps(stepLimit);
         ConsoleRouter.SendTo(text => state.Emit(OutputKind.Printed, text));
 
         IReadOnlyList<SExprBase> expressions;
@@ -100,6 +104,13 @@ public sealed class PlaygroundSession
             try
             {
                 await state.Run(expression);
+            }
+            catch (Exception e) when (StepLimitExceeded.IsIn(e))
+            {
+                state.Emit(OutputKind.Error,
+                    $"Stopped: this took more than {stepLimit} steps without finishing. It is run as you type with a limit; "
+                    + "press Run to run it without one.");
+                return;
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing
             {
@@ -129,6 +140,8 @@ public sealed class PlaygroundSession
         }
 
         public string? ModuleName { get; private set; }
+
+        public void LimitSteps(long? steps) => _evaluator.LimitSteps(steps);
 
         public Completer Completer { get; }
 

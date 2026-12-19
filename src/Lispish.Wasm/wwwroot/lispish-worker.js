@@ -32,8 +32,8 @@ async function warmUp(lispish) {
             lispish.Complete?.('(ma', 3, false);
             lispish.Complete?.('(System.IO.File:Wri', 19, false);
         } else {
-            await lispish.RunAsync(sample, () => { });
-            await lispish.RunAsync('(+ 1 2)', () => { });
+            await lispish.RunAsync(sample, 0, () => { });
+            await lispish.RunAsync('(+ 1 2)', 0, () => { });
         }
     } catch {
         // Not being warm is only being slow.

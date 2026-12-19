@@ -13,6 +13,41 @@ public class RunTests
         return output;
     }
 
+    private static async Task<List<PlaygroundOutput>> RunLimited(string source, long steps)
+    {
+        var output = new List<PlaygroundOutput>();
+        await PlaygroundSession.RunOnceAsync(source, output.Add, steps);
+        return output;
+    }
+
+    [Fact]
+    public async Task ACodeThatNeverEnds_IsStoppedAtTheLimitOfSteps_AndSaysSo()
+    {
+        var output = await RunLimited("(define (spin n) (spin (+ n 1))) (println \"before\") (spin 0) (println \"not reached\")", 100_000);
+
+        Assert.Equal("before\n", PrintedBy(output));
+        var error = Assert.Single(output, o => o.Kind == OutputKind.Error);
+        Assert.Contains("100000 steps", error.Text);
+        Assert.Contains("Run", error.Text);
+    }
+
+    [Fact]
+    public async Task ACodeThatEndsWithinTheLimit_IsRunToTheEnd() =>
+        Assert.Equal([Value("3")], await RunLimited("(+ 1 2)", 100_000));
+
+    [Fact]
+    public async Task ACodeThatTakesManyStepsWithNoLimit_IsRunToTheEnd() =>
+        Assert.Equal([Value("200000")], (await Run("(define (count n) (if (< n 200000) (count (+ n 1)) n)) (count 0)")).Skip(1).ToList());
+
+    [Fact]
+    public async Task ACodeThatNeverEnds_CannotCatchTheStop()
+    {
+        var output = await RunLimited("(define (spin n) (spin (+ n 1))) (try (spin 0) (catch System.Exception e (println \"caught\")))", 50_000);
+
+        Assert.DoesNotContain("caught", PrintedBy(output));
+        Assert.Single(output, o => o.Kind == OutputKind.Error);
+    }
+
     // A number is written in two pieces, itself and the end of the line, so they are put together.
     private static string PrintedBy(List<PlaygroundOutput> output) =>
         string.Concat(output.Where(o => o.Kind == OutputKind.Printed).Select(o => o.Text));

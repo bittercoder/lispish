@@ -11,7 +11,7 @@ import { Stopped } from './lispish-client.js';
 import { createSlowness } from './slow.js';
 
 export function createExampleRunner(
-    runtime, view, { pause = 30, patience = 1000, slow = 2000, now = () => performance.now() } = {}) {
+    runtime, view, { pause = 30, patience = 1000, slow = 2000, steps = 300_000, now = () => performance.now() } = {}) {
     let state;
     let run = null; // the last run, kept so that what it left running is still heard from, and can be stopped
     let ran = null; // the code that the output is of
@@ -59,7 +59,8 @@ export function createExampleRunner(
         run?.stop();
     }
 
-    async function start(source, quiet = false) {
+    // Code that is run as it is typed is limited in the steps it takes, as it may be that of a loop that is not yet finished.
+    async function start(source, quiet = false, limit = 0) {
         const mine = ++generation;
         began = state === 'loading' ? null : now();
         run?.dispose();
@@ -81,7 +82,7 @@ export function createExampleRunner(
             if (run !== current) return;
             if (held) held.push([kind, text, spans]);
             else view.show(kind, text, spans);
-        });
+        }, limit);
         setBusy(true);
         try {
             await current.done;
@@ -117,10 +118,10 @@ export function createExampleRunner(
         if (incomplete) {
             if (!busy) setBusy(false, 'Unfinished');
         } else if (!busy) {
-            start(source);
+            start(source, false, steps);
         } else if (force) {
             halt();
-            start(source);
+            start(source, false, steps);
         } else {
             queued = true;
             queuedSource = source;
@@ -131,7 +132,7 @@ export function createExampleRunner(
                 // The code has not changed since it was asked about, or it is asked about again.
                 if (view.source() === queuedSource) {
                     halt();
-                    start(queuedSource);
+                    start(queuedSource, false, steps);
                 } else runEdited(true);
             }, patience);
         }
