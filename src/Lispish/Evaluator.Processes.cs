@@ -189,6 +189,29 @@ public sealed partial class Evaluator
             }
         });
 
+        // What there is to know of the processes: (processes) are the pids alive, (process-info pid) is a task of a dict
+        // of what is known of one, and (process-mailbox pid) is a task of the messages that are waiting in its mailbox.
+        DefineBuiltin("processes", args =>
+            args.Count == 0
+                ? new List([.. Processes.Alive()])
+                : throw new EvalException("processes expects no arguments", default));
+
+        DefineBuiltin("process-info", args =>
+            args is [PidValue pid]
+                ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: false))
+                : throw new EvalException("process-info expects a pid", default));
+
+        DefineBuiltin("process-mailbox", args =>
+            args is [PidValue pid]
+                ? FromDotNet(Processes.Inspect(TargetOf(pid), messages: true))
+                : throw new EvalException("process-mailbox expects a pid", default));
+
+        // The process that started the one running, or nil if the host did.
+        DefineBuiltin("parent", args =>
+            args.Count == 0
+                ? Self("parent").Parent ?? (SExprBase)NilValue.Instance
+                : throw new EvalException("parent expects no arguments", default));
+
         DefineBuiltin("ref?", args => Boolean(args is [RefValue]));
 
         DefineBuiltin("receive-timeout?", args => Boolean(args is [ReceiveTimeout]));

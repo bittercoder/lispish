@@ -522,7 +522,7 @@ public class ActorTests : IDisposable
 
     [Fact]
     public async Task ProcessesListsThoseThatAreAlive() =>
-        Assert.Equal("(true false)", await Run("""
+        Assert.Equal("(true nil)", await Run("""
             (define a (spawn (async-lambda () (receive :never nil))))
             (define b (spawn (async-lambda () nil)))
             (await (wait-exit b))

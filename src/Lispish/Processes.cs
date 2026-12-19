@@ -246,6 +246,18 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
         else pending.SetResult(message!);
     }
 
+    /// <summary>The messages in the mailbox, in the order a receive would look at them. Only on the scheduler's thread.</summary>
+    public List<SExprBase> Snapshot()
+    {
+        var messages = new List<SExprBase>(_held ?? []);
+        lock (_gate)
+        {
+            if (_arrived is not null) messages.AddRange(_arrived);
+        }
+
+        return messages;
+    }
+
     /// <summary>Ends the wait that is going on, if there is one, with the exit that is to end the process.</summary>
     public void Interrupt(ProcessExit exit)
     {
@@ -255,6 +267,24 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
         }
 
         if (_pending is { } pending) Finish(pending, null, exit);
+    }
+
+    /// <summary>Whether a receive is waiting for a message.</summary>
+    public bool IsWaiting
+    {
+        get
+        {
+            lock (_gate) return _waiting;
+        }
+    }
+
+    /// <summary>How many messages there are, held or not yet looked at.</summary>
+    public int Count
+    {
+        get
+        {
+            lock (_gate) return (_held?.Count ?? 0) + (_arrived?.Count ?? 0);
+        }
     }
 
     /// <summary>Gives up waiting, for a process that is ending.</summary>
@@ -323,13 +353,20 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
     /// <summary>How many reductions a process has before the others have a turn, as OTP's CONTEXT_REDS.</summary>
     public const int Turn = 4000;
 
-    private int _reductions;
+    private int _reductions, _turns;
+
+    /// <summary>The process that started this one, or null if the host did.</summary>
+    public PidValue? Parent { get; init; }
+
+    /// <summary>How many reductions the process has made, which is how many awaits.</summary>
+    public long Reductions => (long)_turns * Turn + _reductions;
 
     /// <summary>Counts a reduction. It is true once the turn is used up, and the next turn is counted from here.</summary>
     public bool Reduce()
     {
         if (++_reductions < Turn) return false;
         _reductions = 0;
+        _turns++;
         return true;
     }
 
@@ -427,7 +464,7 @@ internal sealed class ProcessSystem
     public PidValue Spawn(SExprBase function, SExprBase[] arguments)
     {
         var pid = new PidValue(Interlocked.Increment(ref _lastId));
-        var process = new LispishProcess(pid, new Mailbox(_evaluator, _scheduler));
+        var process = new LispishProcess(pid, new Mailbox(_evaluator, _scheduler)) { Parent = Current?.Pid };
         pid.Target = process;
         process.Mailbox.Owner = process;
         _processes[pid.Id] = process;
@@ -532,6 +569,54 @@ internal sealed class ProcessSystem
 
     private static List Down(RefValue reference, PidValue pid, SExprBase reason) =>
         new([new KeywordValue("down"), reference, pid, reason]);
+
+    // ---- introspection
+
+    /// <summary>The pids of the processes that are alive, in the order they were started.</summary>
+    public IEnumerable<PidValue> Alive() => _processes.Values.Select(p => p.Pid).OrderBy(p => p.Id);
+
+    /// <summary>What there is to know of a process, gathered where it runs, as only there is it not changing.</summary>
+    public Task<SExprBase> Inspect(LispishProcess process, bool messages)
+    {
+        if (process.Reason is not null) return Task.FromResult(Describe(process, messages));
+        var done = new TaskCompletionSource<SExprBase>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _scheduler.Post(() =>
+        {
+            try
+            {
+                done.SetResult(Describe(process, messages));
+            }
+            catch (Exception error)
+            {
+                done.SetException(error);
+            }
+        });
+        return done.Task;
+    }
+
+    private static SExprBase Describe(LispishProcess process, bool messages)
+    {
+        if (messages) return new List([.. process.Mailbox.Snapshot()]);
+        var related = process.RelatedIfAny;
+        var reason = process.Reason;
+        SExprBase status = new KeywordValue(reason is not null ? "exited" : Current == process ? "running"
+            : process.Mailbox.IsWaiting ? "waiting" : "runnable");
+        var entries = new System.Collections.Generic.List<(SExprBase, SExprBase)>
+        {
+            (new KeywordValue("pid"), process.Pid),
+            (new KeywordValue("status"), status),
+            (new KeywordValue("reason"), reason ?? NilValue.Instance),
+            (new KeywordValue("name"), process.Name is { } name ? new KeywordValue(name) : NilValue.Instance),
+            (new KeywordValue("parent"), (SExprBase?)process.Parent ?? NilValue.Instance),
+            (new KeywordValue("links"), new List([.. (related?.Links.Select(l => l.Pid) ?? []).OrderBy(p => p.Id)])),
+            (new KeywordValue("monitoring"), new List([.. related?.Watching.Keys.Order().Select(id => (SExprBase)new RefValue(id)) ?? []])),
+            (new KeywordValue("monitored-by"), new List([.. (related?.Watchers.Values.Select(w => w.Pid) ?? []).OrderBy(p => p.Id)])),
+            (new KeywordValue("trap-exit"), (related?.Trapping ?? false) ? BooleanValue.True : BooleanValue.False),
+            (new KeywordValue("mailbox-length"), new IntValue(process.Mailbox.Count)),
+            (new KeywordValue("reductions"), new IntValue(process.Reductions)),
+        };
+        return DotNet.MakeDictionary(null, null, entries);
+    }
 
     // ---- names
 
