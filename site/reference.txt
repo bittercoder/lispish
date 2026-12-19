@@ -44,7 +44,7 @@ see: raising-errors.md check-arg
 [Functions and logic]
 area: functions logic
 guide: functions.md lambdas.md truth.md
-see: truth.md nil? not xor not=
+see: truth.md nil? not xor not= !=
 [Numbers and comparison]
 area: numbers ordering
 names: * + - / /= < <= = > >= equals byte decimal double float int
