@@ -235,3 +235,51 @@
     :root:not([data-theme="light"]) :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
 }
 :root[data-theme="dark"] :is(.lispish-example, .lispish-repl) { --lispish-mark: #ffe94d; --lispish-note: #ff85c0; }
+
+.lispish-field {
+    flex: 1;
+    min-width: 0;
+}
+
+.lispish-completions {
+    position: fixed; /* placed by the editor, as what it is in may clip it */
+    z-index: 10;
+    min-width: 12em;
+    max-width: min(40em, 90vw);
+    max-height: 12em;
+    margin: 0;
+    padding: 2px 0;
+    overflow: auto;
+    list-style: none;
+    font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--lispish-text);
+    background: var(--lispish-background);
+    border: 1px solid var(--lispish-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+.lispish-completions li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5em;
+    padding: 0 8px;
+    cursor: pointer;
+    white-space: pre;
+}
+
+.lispish-completions li[aria-selected='true'] {
+    color: var(--lispish-background);
+    background: var(--lispish-bracket1);
+}
+
+.lispish-completion-detail {
+    font-size: 0.8em;
+    color: var(--lispish-muted);
+    align-self: center;
+}
+
+.lispish-completions li[aria-selected='true'] .lispish-completion-detail {
+    color: inherit;
+    opacity: 0.8;
+}

@@ -41,6 +41,30 @@ public class LineEditorCompletionTests
         return (lines, frames);
     }
 
+    [Fact]
+    public void WhatEachSuggestionIsIsShownBesideIt()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => new Completions(0, ["apple", "apricot"], ["a fruit", null]));
+        editor.ReadLine("> ");
+        Assert.Contains("> apple    a fruit", output.ToString());
+        Assert.Contains("  apricot", output.ToString());
+        Assert.DoesNotContain("apricot ", output.ToString()); // nothing is written after a name with no description
+    }
+
+    [Fact]
+    public void ADescription_IsCutToTheWidth()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 14, color: false,
+            (text, cursor) => new Completions(0, ["apple"], ["a very long description"]));
+        editor.ReadLine("> ");
+        Assert.Contains("> apple  a ve", output.ToString());
+    }
+
     private static readonly string[] Words = ["apple", "apricot", "banana"];
 
     private static string? Line(params ConsoleKeyInfo[][] keys) => Read(Words, 80, keys).Lines.Single();

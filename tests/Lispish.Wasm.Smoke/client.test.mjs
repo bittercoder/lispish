@@ -62,6 +62,15 @@ test('a call resolves with its result', async () => {
     assert.deepEqual(await highlighted, [{ start: 0, length: 1, class: 'bracket1' }]);
 });
 
+test('completions are asked for at the cursor, and come back as a start and items', async () => {
+    const lispish = runtime();
+    const asked = lispish.complete('(fo', 3);
+    const { method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['Complete', ['(fo', 3]]);
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"start":1,"items":["for","format"],"details":["macro",null]}' });
+    assert.deepEqual(await asked, { start: 1, items: ['for', 'format'], details: ['macro', null] });
+});
+
 test('stop kills the worker, and the next run has another', async () => {
     const lispish = runtime();
     const run = lispish.run('(loop)', () => { });

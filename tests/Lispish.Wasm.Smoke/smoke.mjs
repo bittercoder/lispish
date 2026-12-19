@@ -125,6 +125,10 @@ const tests = {
         assert.equal(lispish.Format('(when a b)', 6), '(when a\n  b)');
         assert.equal(lispish.Format('(when', 60), null);
     },
+    async 'the repl completes what it has defined'() {
+        await repl('(define smoke-completion-name 1)');
+        assert.deepEqual(JSON.parse(lispish.Complete('(smoke-comp', 11)), { start: 1, items: ['smoke-completion-name'], details: ['value'] });
+    },
     async 'source is highlighted'() {
         assert.deepEqual(JSON.parse(lispish.Highlight('(f "a") ; c'))[0], { start: 0, length: 1, class: 'bracket1' });
     },

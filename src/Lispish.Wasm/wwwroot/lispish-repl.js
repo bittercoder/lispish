@@ -97,6 +97,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     // What is left in the input afterwards is what was typed while finding out that the source was complete.
     async function evaluate(source = input.value, rest = '') {
         if (running || deciding || !source.trim()) return;
+        editor.closeMenu();
         source = source.trimEnd(); // of the new lines that typing ahead leaves behind
         history.add(source);
         echo(source);

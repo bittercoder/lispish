@@ -2,6 +2,7 @@
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
+import { applyCompletion, stepSelection } from './repl-logic.js';
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -25,14 +26,21 @@ export const outputLine = (kind, text, spans) => create('span',
     '\n');
 
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
+let editors = 0;
+
 export function createEditor(runtime, label) {
+    const menuId = `lispish-completion-${++editors}`;
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
     const input = create('textarea', {
         class: 'lispish-input', 'aria-label': label, spellcheck: 'false', autocomplete: 'off',
         autocapitalize: 'off', autocorrect: 'off', wrap: 'off', rows: '1',
     });
-    const element = create('div', { class: 'lispish-editor' },
+    const field = create('div', { class: 'lispish-editor' },
         create('div', { class: 'lispish-layers' }, painted, input));
+    // Fixed in place, so that the box that an example is clipped to does not clip it.
+    const menu = create('ul', { class: 'lispish-completions', role: 'listbox', 'aria-label': 'Suggestions' });
+    menu.hidden = true;
+    const element = create('div', { class: 'lispish-field' }, field, menu);
 
     let state;
     let spans = [];
@@ -101,7 +109,112 @@ export function createEditor(runtime, label) {
         return formatted !== null;
     }
 
+    // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
+    // chosen) takes it, and Esc closes the list.
+    let suggestions = { start: 0, items: [] };
+    let selected = 0;
+    let chosen = false; // whether Up or Down has been used
+    let asked = 0; // goes up with each request and each close, so that an answer that is no longer wanted is dropped
+
+    function closeMenu() {
+        asked++;
+        suggestions = { start: 0, items: [] };
+        menu.hidden = true;
+        menu.replaceChildren();
+        input.removeAttribute('aria-activedescendant');
+    }
+
+    function showSelection() {
+        [...menu.children].forEach((item, i) => {
+            item.setAttribute('aria-selected', String(i === selected));
+            if (i === selected) {
+                input.setAttribute('aria-activedescendant', item.id);
+                item.scrollIntoView({ block: 'nearest' });
+            }
+        });
+    }
+
+    // Below the editor, or above it if there is not room.
+    function place() {
+        const box = field.getBoundingClientRect();
+        menu.style.left = `${box.left}px`;
+        const below = innerHeight - box.bottom;
+        if (below >= menu.offsetHeight || below >= box.top) {
+            menu.style.top = `${box.bottom + 2}px`;
+            menu.style.bottom = 'auto';
+        } else {
+            menu.style.bottom = `${innerHeight - box.top + 2}px`;
+            menu.style.top = 'auto';
+        }
+    }
+
+    function openMenu(found) {
+        suggestions = found;
+        selected = 0;
+        chosen = false;
+        menu.replaceChildren(...found.items.map((item, i) => {
+            const entry = create('li', { role: 'option', id: `${menuId}-${i}` },
+                create('span', { class: 'lispish-completion-name' }, item),
+                ...found.details?.[i] ? [create('small', { class: 'lispish-completion-detail' }, found.details[i])] : []);
+            // Mouse down, not click, so that the input keeps its focus.
+            entry.addEventListener('mousedown', event => {
+                event.preventDefault();
+                selected = i;
+                accept();
+            });
+            return entry;
+        }));
+        menu.hidden = false;
+        place();
+        showSelection();
+    }
+
+    function accept() {
+        const { text: taken, cursor } = applyCompletion(
+            input.value, suggestions.start, input.selectionStart, suggestions.items[selected]);
+        closeMenu();
+        set(taken);
+        input.setSelectionRange(cursor, cursor);
+        input.focus();
+    }
+
+    async function suggest() {
+        const mine = ++asked;
+        const { selectionStart: cursor, selectionEnd, value } = input;
+        if (!runtime.complete || state !== 'ready' || cursor !== selectionEnd) return closeMenu();
+        try {
+            const found = await runtime.complete(value, cursor);
+            if (mine !== asked || input.value !== value || input.selectionStart !== cursor) return;
+            if (found.items.length === 0) closeMenu();
+            else openMenu(found);
+        } catch {
+            if (mine === asked) closeMenu(); // stopped, or the runtime has gone: nothing to suggest
+        }
+    }
+
+    // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
+    input.addEventListener('keydown', event => {
+        if (event.isComposing || menu.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+        const { key, shiftKey } = event;
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            selected = stepSelection(selected, suggestions.items.length, key);
+            chosen = true;
+            showSelection();
+        } else if ((key === 'Tab' || key === 'Enter' && chosen) && !shiftKey) accept();
+        else if (key === 'Escape') closeMenu();
+        else return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    });
+    input.addEventListener('keyup', event => {
+        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) closeMenu(); // the cursor has left the name
+    });
+    input.addEventListener('click', closeMenu);
+    input.addEventListener('blur', closeMenu);
+    addEventListener('resize', closeMenu);
+    addEventListener('scroll', () => { if (!menu.hidden) place(); }, true);
     input.addEventListener('input', sync);
+    input.addEventListener('input', suggest);
     runtime.subscribe(next => state = next);
     paint();
 
@@ -110,6 +223,7 @@ export function createEditor(runtime, label) {
         input,
         sync,
         set,
+        closeMenu,
         seed,
         format,
         show() {

@@ -55,3 +55,11 @@ export function typedAfter(before, at, now) {
         ? now.slice(head.length, now.length - tail.length)
         : null;
 }
+
+/** The text with a suggestion taken: it replaces what was typed, from where the completion starts to the cursor. */
+export const applyCompletion = (text, start, cursor, item) =>
+    ({ text: text.slice(0, start) + item + text.slice(cursor), cursor: start + item.length });
+
+/** Which suggestion Up or Down moves to, going round at the ends. */
+export const stepSelection = (selected, count, key) =>
+    (selected + (key === 'ArrowUp' ? -1 : 1) + count) % count;

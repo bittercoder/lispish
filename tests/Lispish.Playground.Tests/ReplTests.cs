@@ -18,6 +18,19 @@ public class ReplTests
     private static string Numbers(int from, int to) => string.Join(" ", Enumerable.Range(from, to - from + 1));
 
     [Fact]
+    public async Task Complete_OffersWhatTheSessionHasDefined()
+    {
+        await Run("(define frobnicate 1)");
+        var found = _session.Complete("(frob", 5);
+        Assert.Equal(1, found.Start);
+        Assert.Equal(["frobnicate"], found.Items);
+    }
+
+    [Fact]
+    public void Complete_OffersTheReplCommands_OnlyAtTheStartOfAForm() =>
+        Assert.Contains("in-module", _session.Complete("(in-m", 5).Items);
+
+    [Fact]
     public async Task DefinitionsAreKept()
     {
         await Run("(define x 1)");

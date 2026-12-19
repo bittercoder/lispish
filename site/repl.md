@@ -9,6 +9,8 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - **Enter** evaluates input that is complete, and otherwise starts a new line. **Shift+Enter** always starts a new
   line, and **Ctrl+Enter** (**Cmd+Enter**) always evaluates.
 - **Up** and **Down** recall earlier input, from the first and last lines of what you are typing.
+- Suggestions for the name you are typing appear above the input, as in the terminal. **Up** and **Down** choose one,
+  **Tab** takes it (so does **Enter**, once one is chosen) and **Esc** closes the list.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
   shown.
 - **Format** lays the input out, breaking lines longer than 60 characters.

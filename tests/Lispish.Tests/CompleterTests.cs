@@ -16,6 +16,34 @@ public class CompleterTests
         return (source[found.Start..cursor], found.Items);
     }
 
+    // What each suggestion is said to be, by name.
+    private static Dictionary<string, string?> Details(string source, string setup = "")
+    {
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
+        var found = new Completer(evaluator).Complete(source, source.Length);
+        return found.Items.Select((item, i) => (item, found.Detail(i))).ToDictionary(p => p.item, p => p.Item2);
+    }
+
+    [Fact]
+    public void ADefinedFunction_IsDescribedByItsParameters() => Assert.Equal(
+        "(area-of r)", Details("(area", "(define (area-of r) r)")["area-of"]);
+
+    [Fact]
+    public void ABuiltInFunction_IsDescribedByItsParameters() => Assert.Equal("(map f coll & colls)", Details("(ma")["map"]);
+
+    [Fact]
+    public void WhatHasNoParameters_IsDescribedByWhatItIs()
+    {
+        Assert.Equal("special form", Details("(quot")["quote"]);
+        Assert.Equal("macro", Details("(whe")["when"]);
+        Assert.Equal("value", Details("(pi", "(define pie 3)")["pie"]);
+        Assert.Equal("REPL command", Details("(in-m")["in-module"]);
+    }
+
+    [Fact]
+    public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
+
     [Fact]
     public void SuggestsSpecialForms()
     {

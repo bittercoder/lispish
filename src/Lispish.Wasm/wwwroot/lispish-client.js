@@ -146,6 +146,8 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         replModuleName: () => call('ReplModuleName'),
         isIncomplete: source => call('IsIncomplete', source),
         format: (source, width) => call('Format', source, width),
+        /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
+        complete: async (source, cursor) => JSON.parse(await call('Complete', source, cursor)),
         highlight: async source => JSON.parse(await call('Highlight', source)),
     };
 }

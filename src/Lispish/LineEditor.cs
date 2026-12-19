@@ -192,13 +192,18 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private int DrawMenu(int columns, bool onNewRow)
     {
         var first = Math.Max(0, _selected - MenuRows + 1);
+        var nameWidth = _menu.Items.Count == 0 ? 0 : _menu.Items.Max(item => item.Length);
         var count = Math.Min(MenuRows, _menu.Items.Count - first);
         for (var i = first; i < first + count; i++)
         {
             if (i > first || !onNewRow) output.Write("\r\n");
-            var row = (i == _selected ? "> " : "  ") + _menu.Items[i];
+            var name = (i == _selected ? "> " : "  ") + _menu.Items[i];
+            var row = _menu.Detail(i) is { Length: > 0 } detail ? name.PadRight(nameWidth + 2) + "  " + detail : name;
             // A row that filled the width could leave the cursor on the next one.
             if (row.Length >= columns) row = row[..(columns - 1)];
+            // What a name is is dimmed, unless the row is shown in reverse.
+            if (color && i != _selected && row.Length > nameWidth + 4)
+                row = row[..(nameWidth + 4)] + $"\u001b[2m{row[(nameWidth + 4)..]}\u001b[0m";
             output.Write(color && i == _selected ? $"\u001b[7m{row}\u001b[0m" : row);
         }
 
