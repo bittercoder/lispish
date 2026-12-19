@@ -260,6 +260,9 @@
 }
 
 .lispish-completions li {
+    display: flex;
+    justify-content: space-between;
+    gap: 1.5em;
     padding: 0 8px;
     cursor: pointer;
     white-space: pre;
@@ -268,4 +271,15 @@
 .lispish-completions li[aria-selected='true'] {
     color: var(--lispish-background);
     background: var(--lispish-bracket1);
+}
+
+.lispish-completion-detail {
+    font-size: 0.8em;
+    color: var(--lispish-muted);
+    align-self: center;
+}
+
+.lispish-completions li[aria-selected='true'] .lispish-completion-detail {
+    color: inherit;
+    opacity: 0.8;
 }

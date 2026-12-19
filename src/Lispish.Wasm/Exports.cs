@@ -74,7 +74,7 @@ public static partial class Exports
     public static string Complete(string source, int cursor)
     {
         var found = Repl.Complete(source, Math.Clamp(cursor, 0, source.Length));
-        return JsonSerializer.Serialize(new { start = found.Start, items = found.Items }, JsonSerializerOptions.Web);
+        return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)) }, JsonSerializerOptions.Web);
     }
 
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>

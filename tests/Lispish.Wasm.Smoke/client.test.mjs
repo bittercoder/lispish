@@ -67,8 +67,8 @@ test('completions are asked for at the cursor, and come back as a start and item
     const asked = lispish.complete('(fo', 3);
     const { method, args } = worker().sent[0];
     assert.deepEqual([method, args], ['Complete', ['(fo', 3]]);
-    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"start":1,"items":["for","format"]}' });
-    assert.deepEqual(await asked, { start: 1, items: ['for', 'format'] });
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"start":1,"items":["for","format"],"details":["macro",null]}' });
+    assert.deepEqual(await asked, { start: 1, items: ['for', 'format'], details: ['macro', null] });
 });
 
 test('stop kills the worker, and the next run has another', async () => {

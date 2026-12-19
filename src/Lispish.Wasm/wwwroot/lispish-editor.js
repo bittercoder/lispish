@@ -153,7 +153,9 @@ export function createEditor(runtime, label) {
         selected = 0;
         chosen = false;
         menu.replaceChildren(...found.items.map((item, i) => {
-            const entry = create('li', { role: 'option', id: `${menuId}-${i}` }, item);
+            const entry = create('li', { role: 'option', id: `${menuId}-${i}` },
+                create('span', { class: 'lispish-completion-name' }, item),
+                ...found.details?.[i] ? [create('small', { class: 'lispish-completion-detail' }, found.details[i])] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {
                 event.preventDefault();
