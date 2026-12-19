@@ -622,6 +622,58 @@ public class ProcessTests : IDisposable
         Assert.Equal(31, Volatile.Read(ref _ticks)); // once for each message, and not again for those before it
     }
 
+    // ---- found in review
+
+    [Fact]
+    public async Task StoppingProcessesThatWaitReportsNoCrash()
+    {
+        for (var round = 0; round < 20; round++)
+        {
+            await Run("""
+                (define p (spawn (async-lambda () (receive :never nil))))
+                (define q (spawn (async-lambda () (receive :never nil (after 100000 nil)))))
+                """);
+            _evaluator.StopProcesses();
+        }
+
+        await Task.Delay(100);
+        Assert.Empty(_crashes);
+    }
+
+    [Fact]
+    public async Task AGuardThatAwaitsIsAnErrorThatSaysSo()
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+            (define p (spawn (async-lambda () (receive (long x) :when (await (System.Threading.Tasks.Task:Delay 1)) nil))))
+            """));
+        Assert.Contains("guard", error.Message);
+    }
+
+    [Fact]
+    public async Task AMessageThatHoldsItselfIsAnErrorAndNotAStackOverflow()
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+            (define d (dict))
+            (.Add d "self" d)
+            (define p (spawn (async-lambda () (receive :never nil))))
+            (send p d)
+            """));
+        Assert.Contains("send", error.Message);
+    }
+
+    [Fact]
+    public async Task OtherDotNetCollectionsAreSentAsTheyAre()
+    {
+        await Run("""
+            (define sorted (new System.Collections.Generic.SortedDictionary[string long]))
+            (define p (spawn (async-lambda () (receive m (log (.Count m))))))
+            (send p sorted)
+            (.Add sorted "a" 1)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["1"], Log);
+    }
+
     // ---- processes take turns
 
     [Fact]

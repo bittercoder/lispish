@@ -320,6 +320,55 @@ public class LinkTests : IDisposable
         Assert.Empty(Log);
     }
 
+    [Fact]
+    public async Task KillEndsAProcessThatWaitsForATaskAtOnce()
+    {
+        var reason = await Run("""
+            (define p (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (define killer (spawn (async-lambda () (exit p :kill))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(":killed", reason);
+    }
+
+    [Fact]
+    public async Task ASignalEndsAProcessThatWaitsForATaskAtOnce()
+    {
+        var reason = await Run("""
+            (define p (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (define killer (spawn (async-lambda () (exit p :stop))))
+            (await (wait-exit p))
+            """);
+        Assert.Equal(":stop", reason);
+    }
+
+    [Fact]
+    public async Task ThoseLinkedToAProcessThatWaitsForATaskAreEndedAtOnce()
+    {
+        var reason = await Run("""
+            (define a (spawn (async-lambda () (await (System.Threading.Tasks.Task:Delay 60000)))))
+            (define b (spawn (async-lambda () (link a) (receive :never nil))))
+            (define killer (spawn (async-lambda () (exit a :stop))))
+            (await (wait-exit b))
+            """);
+        Assert.Equal(":stop", reason);
+    }
+
+    [Fact]
+    public async Task APidSentByTheHostIsNotAProcessToLinkOrMonitorTo()
+    {
+        await Run("""
+            (define p (spawn (async-lambda ()
+                               (trap-exit true)
+                               (receive (list :exit from reason)
+                                        (log (try (monitor from) "no error" (catch System.Exception e "error"))
+                                             (try (link from) "no error" (catch System.Exception e "error")))))))
+            (exit p :from-outside)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["error error"], Log);
+    }
+
     // ---- monitors
 
     [Fact]
