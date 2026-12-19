@@ -109,6 +109,14 @@ remembers is the arguments of the loop:
 ```
 
 `(self)` is the pid of the process that runs it. A pid can be sent in a message, so that the one who gets it can reply.
+`pid?` tells whether a value is a pid, whether or not its process is still running.
+
+```lisp
+(define p (spawn (async-lambda () nil)))
+(await (wait-exit p))
+(list (pid? p) (pid? :logger))
+;=> (true false)
+```
 
 ## Ending
 
@@ -180,16 +188,19 @@ A link is both ways and ends processes. A monitor is one way and only tells. `(m
 process ends, whatever the reason, the process that monitors it gets `(:down ref pid reason)`. If it has ended
 already, the reason is `:noproc`. `(spawn-monitor function argument...)` gives `(pid ref)`, and `(demonitor ref)` stops
 the message.
+`ref?` tells whether a value is a ref.
 
 ```lisp
 (define watcher
   (spawn (async-lambda ()
            (let (started (spawn-monitor (async-lambda () (exit :done)))
                  ref (second started))
+             (println "a ref" (ref? ref))
              (receive (list :down r pid reason)
                       (println "down" (equals r ref) reason))))))
 
 (await (wait-exit watcher))
+;out> a ref true
 ;out> down true :done
 ;=> :normal
 ```
