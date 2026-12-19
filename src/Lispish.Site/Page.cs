@@ -1,3 +1,4 @@
+using Lispish.Playground;
 using System.Text.RegularExpressions;
 using System.Net;
 using Markdig;
@@ -44,7 +45,11 @@ public sealed record Page(
     /// <summary>Where the page is under the folder of the site.</summary>
     public string HtmlPath => System.IO.Path.ChangeExtension(Path, ".html");
 
-    public static Page Parse(string path, string markdown)
+    /// <param name="run">
+    /// Runs an example, for what it showed, or null if it is not to be shown run. The page then holds the example as
+    /// the browser will show it when it has been run.
+    /// </param>
+    public static Page Parse(string path, string markdown, Func<string, IReadOnlyList<PlaygroundOutput>?>? run = null)
     {
         var document = Markdown.Parse(markdown, Pipeline);
 
@@ -60,7 +65,7 @@ public sealed record Page(
         var writer = new StringWriter();
         var renderer = new HtmlRenderer(writer);
         Pipeline.Setup(renderer);
-        var fences = new FenceRenderer(path);
+        var fences = new FenceRenderer(path, run);
         renderer.ObjectRenderers.Replace<CodeBlockRenderer>(fences);
         RenderInPairs(document, renderer, writer);
 
@@ -203,7 +208,7 @@ public sealed record Page(
         });
 
     // A lisp fence is an example to run, unless it says no-run. Other code is left as Markdig writes it.
-    private sealed class FenceRenderer(string path) : HtmlObjectRenderer<CodeBlock>
+    private sealed class FenceRenderer(string path, Func<string, IReadOnlyList<PlaygroundOutput>?>? run) : HtmlObjectRenderer<CodeBlock>
     {
         private readonly CodeBlockRenderer _plain = new();
 
@@ -240,9 +245,12 @@ public sealed record Page(
             var source = fence.Lines.ToString();
             Examples.Add(new Example(fence.Line + 2, source));
             renderer.EnsureLine();
+            var shown = run?.Invoke(source);
             renderer.Write("<div class=\"lispish-example\"><pre><code>")
-                .Write(WebUtility.HtmlEncode(source))
-                .Write("</code></pre></div>");
+                .Write(shown is null ? WebUtility.HtmlEncode(source) : ExampleHtml.Code(source))
+                .Write("</code></pre>")
+                .Write(shown is null ? "" : ExampleHtml.Output(shown))
+                .Write("</div>");
             renderer.WriteLine();
         }
     }

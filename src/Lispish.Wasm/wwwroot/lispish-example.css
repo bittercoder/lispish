@@ -47,6 +47,29 @@
     margin-right: auto;
 }
 
+/* Until the example is mounted its bars are drawn as they will be, so that nothing moves when it is. */
+.lispish-example:not(.lispish-mounted)::before,
+.lispish-example:not(.lispish-mounted)::after {
+    content: "";
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 37px;
+    padding: 0 8px 0 14px;
+    background: color-mix(in srgb, var(--lispish-text) 4%, var(--lispish-background));
+    color: var(--lispish-muted);
+    font: 12px var(--sans, system-ui, sans-serif);
+}
+
+.lispish-example:not(.lispish-mounted)::before {
+    content: "lispish";
+    border-bottom: 1px solid var(--lispish-border);
+}
+
+.lispish-example:not(.lispish-mounted)::after {
+    border-top: 1px solid var(--lispish-border);
+}
+
 .lispish-run,
 .lispish-bar button {
     height: 26px;

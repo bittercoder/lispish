@@ -80,6 +80,13 @@ export function createEditor(runtime, label) {
         sync();
     }
 
+    // For text that is already coloured, as the page was built, until the runtime says otherwise.
+    function seed(value, coloured) {
+        input.value = text = value;
+        spans = coloured;
+        paint();
+    }
+
     // Says whether the code could be formatted. What is typed while the runtime is asked is left as it is.
     async function format() {
         const source = input.value;
@@ -103,6 +110,7 @@ export function createEditor(runtime, label) {
         input,
         sync,
         set,
+        seed,
         format,
         show() {
             visible = true;

@@ -6,6 +6,7 @@
 import { createRuntime } from './lispish-client.js';
 import { createExampleRunner } from './example-runner.js';
 import { create, createEditor, outputLine } from './lispish-editor.js';
+import { spansOfParts } from './highlight.js';
 
 let shared;
 
@@ -17,7 +18,12 @@ export function mountExamples(root = document, runtime = sharedRuntime()) {
 }
 
 export function mountExample(container, runtime = sharedRuntime()) {
-    const original = container.querySelector('code').textContent.replace(/\n$/, '');
+    const code = container.querySelector('code');
+    const original = code.textContent.replace(/\n$/, '');
+    // The page may have been built with the code coloured and the output of a run, which stay until a run replaces them.
+    const built = container.querySelector('.lispish-output');
+    const coloured = spansOfParts([...code.childNodes].map(node =>
+        [node.textContent, node.nodeType === 1 ? [...node.classList].find(name => name.startsWith('lispish-'))?.slice(8) ?? null : null]));
     const editor = createEditor(runtime, 'Lispish code');
     const { input } = editor;
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
@@ -25,7 +31,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const resetButton = create('button', { type: 'button', class: 'lispish-reset' }, 'Reset');
     const runButton = create('button', { type: 'button', class: 'lispish-run', title: 'Run (Ctrl+Enter)' }, '▶ Run');
     const status = create('span', { class: 'lispish-status', role: 'status' });
-    const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' });
+    const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' }, ...built?.childNodes ?? []);
 
     container.replaceChildren(
         create('div', { class: 'lispish-top' }, create('span', { class: 'lispish-lang' }, 'lispish'), runButton),
@@ -84,7 +90,8 @@ export function mountExample(container, runtime = sharedRuntime()) {
         }
     });
 
-    editor.set(original);
+    if (!coloured.length) editor.set(original);
+    else editor.seed(original, coloured);
     changed();
 
     new IntersectionObserver((entries, observer) => {

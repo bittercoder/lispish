@@ -15,7 +15,8 @@ public static class SiteBuilder
     // Embedded files that are written as they are.
     private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg", "logo.svg", "logo-dark.svg"];
 
-    public static IReadOnlyList<Page> Load(string source)
+    public static IReadOnlyList<Page> Load(
+        string source, Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
     {
         var listed = new List<string>();
         var chapters = new List<string>();
@@ -44,7 +45,7 @@ public static class SiteBuilder
 
         var pages = listed
             .Select((path, i) =>
-                Page.Parse(path, File.ReadAllText(Path.Combine(source, path))) with { Chapter = chapters[i] })
+                Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), run) with { Chapter = chapters[i] })
             .ToList();
 
         foreach (var page in pages)
@@ -57,9 +58,11 @@ public static class SiteBuilder
     }
 
     /// <param name="runtime">The published wwwroot of Lispish.Wasm, or null to write the pages alone.</param>
-    public static void Build(string source, string output, string? runtime = null)
+    /// <param name="run">Runs an example for what it showed, so that its page holds that; or null to leave them unrun.</param>
+    public static void Build(string source, string output, string? runtime = null,
+        Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
     {
-        var pages = Load(source);
+        var pages = Load(source, run);
         Empty(output);
 
         var version = runtime is null ? "" : CopyRuntime(runtime, output);
