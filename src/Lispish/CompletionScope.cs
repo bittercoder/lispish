@@ -6,10 +6,9 @@ namespace Lispish;
 /// </summary>
 internal static class CompletionScope
 {
-    /// <summary>The names that can be seen at the cursor from the forms around it, innermost first, each with how it came to be bound.</summary>
-    public static IReadOnlyList<(string Name, string Detail)> Locals(string text, int cursor, int typing)
+    /// <summary>The lists that the cursor is inside, outermost first.</summary>
+    public static List<Node> Around(Syntax syntax, int cursor)
     {
-        var syntax = Syntax.Of(text);
         var chain = new List<Node>();
         var level = syntax.Top;
         while (level.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start < cursor && (cursor < n.End || !n.Closed && cursor <= n.End)) is { } list)
@@ -18,6 +17,13 @@ internal static class CompletionScope
             level = list.Children;
         }
 
+        return chain;
+    }
+
+    /// <summary>The names that can be seen at the cursor from the forms around it, innermost first, each with how it came to be bound.</summary>
+    public static IReadOnlyList<(string Name, string Detail)> Locals(string text, int cursor, int typing)
+    {
+        var chain = Around(Syntax.Of(text), cursor);
         var found = new List<(string, string)>();
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 

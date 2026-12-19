@@ -30,8 +30,10 @@ public sealed class Completer(Evaluator evaluator)
         var start = cursor;
         while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
 
-        // Keywords, numbers and characters are not names.
-        if (start == cursor ? !all : text[start] is ':' or '#' || char.IsAsciiDigit(text[start])) return Completions.None;
+        if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
+
+        // Numbers and characters are not names.
+        if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
         if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
@@ -69,6 +71,43 @@ public sealed class Completer(Evaluator evaluator)
                 : ReplCommands.Contains(name) && evaluator.Describe(name) is null ? "command"
                 : evaluator.Describe(name) is var (kind, _) ? kind
                 : "namespace");
+    }
+
+    // The keywords that forms take, by the word that starts the form, and what each does.
+    private static readonly Dictionary<string, (string Keyword, string Detail)[]> FormKeywords = new()
+    {
+        ["require"] = [(":as", "an alias for the module's names"), (":refer", "names to use without the alias"), (":rename", "names to use under another name")],
+        ["load"] = [(":as", "an alias for the module's names"), (":refer", "names to use without the alias")],
+        ["import"] = [(":as", "an alias for the type"), (":refer", "names to use without the type")],
+        ["defclass"] = [(":extends", "the base class"), (":implements", "interfaces the class implements"), (":attributes", ".NET attributes"), (":struct", "a value type")],
+        ["definterface"] = [(":extends", "interfaces this one extends"), (":attributes", ".NET attributes")],
+        ["defunion"] = [(":struct", "a value type"), (":members", "members shared by every case")],
+        ["cond"] = [(":else", "the case that is taken when no other is")],
+        ["case"] = [(":else", "the case that is taken when no other is")],
+        ["match"] = [(":when", "a guard on the pattern"), (":else", "the case that is taken when no other is")],
+    };
+
+    // The keywords that could be meant: those the forms around the cursor take, and those written elsewhere in the text.
+    private static Completions Keywords(string text, int start, int cursor)
+    {
+        var syntax = Syntax.Of(text);
+        var offered = new Dictionary<string, string?>();
+        foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
+            if (form.Children is [{ Kind: NodeKind.Atom } head, ..] && FormKeywords.TryGetValue(text[head.Start..head.End], out var known))
+                foreach (var (keyword, detail) in known) offered.TryAdd(keyword, detail);
+
+        void Gather(IEnumerable<Node> nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Kind == NodeKind.List) Gather(node.Children);
+                else if (node.Kind == NodeKind.Atom && node.Start != start && node.End - node.Start > 1 && text[node.Start] == ':')
+                    offered.TryAdd(text[node.Start..node.End], null);
+            }
+        }
+
+        Gather(syntax.Top);
+        return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
     }
 
     private static readonly HashSet<string> Definers =

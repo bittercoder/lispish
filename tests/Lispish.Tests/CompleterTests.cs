@@ -93,6 +93,17 @@ public class CompleterTests
     }
 
     [Fact]
+    public void Keywords_AreOfferedFromTheFormsAroundTheCursorAndFromTheText()
+    {
+        Assert.Equal(":ref", Complete("(require \"lib.lsp\" :ref").Replaced);
+        Assert.Contains(":refer", Complete("(require \"lib.lsp\" :ref").Items);
+        Assert.Contains(":implements", Complete("(defclass shape (:imp").Items);
+        Assert.Contains(":priority", Complete("(define job (list :priority 1))\n(get job :pri").Items);
+        Assert.Equal("keyword", Kinds("(cond (x 1) :el")[":else"]);
+        Assert.Empty(Complete("(re").Items.Where(i => i.StartsWith(':')));
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]
