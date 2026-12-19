@@ -390,12 +390,14 @@ public class ProcessTests : IDisposable
     {
         await Run("""
             (define p (spawn (async-lambda ()
+                               (receive :go (log "go"))
                                (receive :a (log "a") (after 0 (log "none")))
                                (receive :a (log "a") (after 0 (log "none"))))))
             (send p :a)
+            (send p :go)
             (await (wait-exit p))
             """);
-        Assert.Equal(["a", "none"], Log);
+        Assert.Equal(["go", "a", "none"], Log);
     }
 
     [Fact]
