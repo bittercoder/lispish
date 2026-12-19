@@ -55,6 +55,17 @@ are to be worked out.
 ;=> (1 2 3)
 ```
 
+The same goes for a vector, a map or a set, whose items are evaluated unless it is quoted:
+
+```lisp
+#(1 (+ 1 1))
+;=> #(1 2)
+'#(1 (+ 1 1))
+;=> #(1 (+ 1 1))
+'{:total (+ 1 2)}
+;=> {:total (+ 1 2)}
+```
+
 ## Templates
 
 A backquote, `` ` ``, quotes like `'` but lets you fill in parts: `,x` puts in the value of `x`. Macros use this to

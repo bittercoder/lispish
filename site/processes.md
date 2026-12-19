@@ -367,9 +367,10 @@ says how many that was. A process is in a group once, however often it joins, an
 ## What is sent
 
 A message is copied where it could be changed, so that two processes never hold the same thing. A `mutable-dict` or a
-`mutable-set` is copied, with any that are inside it, and so is a list, a vector or a record that holds one. Anything that
-cannot be changed, such as a number, a string, a keyword or a list of them, is passed on as it is. Any other .NET
-object is passed on as it is, so what happens to it is up to the program.
+`mutable-set` is copied, with any that are inside it, and so is a list, vector, map, set or record that holds one. Anything
+that cannot be changed, such as a number, a string, a keyword or a list, vector, map or set of them, is passed on as it
+is, which costs nothing. So is an `atom`, which is shared on purpose, as it is how processes share a value that changes.
+Any other .NET object is passed on as it is, so what happens to it is up to the program.
 
 ```lisp
 (define scores (mutable-dict (:ann 1)))
