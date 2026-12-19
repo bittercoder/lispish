@@ -69,8 +69,19 @@ public class MutableNamesTests
     [Fact]
     public void TheLibrariesDoNotUseTheOldNames()
     {
-        Run("(define t (make-hash-table))");
-        Run("(match (list 1) (list a) a)");
-        Assert.Empty(_warnings);
+        var text = new StringWriter();
+        var outer = Console.Error;
+        Console.SetError(text);
+        try
+        {
+            var evaluator = new Evaluator();
+            Run("(require common-lisp) (match (list 1) (list a) a)", evaluator);
+        }
+        finally
+        {
+            Console.SetError(outer);
+        }
+
+        Assert.DoesNotContain("old name", text.ToString());
     }
 }

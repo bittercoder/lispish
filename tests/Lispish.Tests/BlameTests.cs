@@ -73,8 +73,8 @@ public sealed class BlameTests
     [InlineData("(apply + 1)", 10, "this is an Integer")]
     [InlineData("(satisfies? 1 2)", 13, "this is an Integer")]
     // mutable-dict and mutable-set
-    [InlineData("(mutable-set System.Int32 1 \"a\")", 26, "this is a String")]
-    [InlineData("(mutable-dict (System.String System.Int32) (\"a\" :b))", 41, "this is a Keyword")]
+    [InlineData("(mutable-set System.Int32 1 \"a\")", 29, "this is a String")]
+    [InlineData("(mutable-dict (System.String System.Int32) (\"a\" :b))", 49, "this is a Keyword")]
     public void The_argument_at_fault_is_underlined(string source, int column, string label) =>
         Blames(source, 1, column, label);
 

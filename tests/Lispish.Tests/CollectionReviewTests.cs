@@ -5,9 +5,9 @@ namespace Lispish.Tests;
 public class CollectionReviewTests
 {
     [Theory]
-    [InlineData("hash-set: System.Void cannot be the type of an item", "(mutable-set void)")]
-    [InlineData("dict: System.Void cannot be the type of an item", "(mutable-dict (void int))")]
-    [InlineData("dict: System.Void cannot be the type of an item", "(mutable-dict (int void))")]
+    [InlineData("mutable-set: System.Void cannot be the type of an item", "(mutable-set void)")]
+    [InlineData("mutable-dict: System.Void cannot be the type of an item", "(mutable-dict (void int))")]
+    [InlineData("mutable-dict: System.Void cannot be the type of an item", "(mutable-dict (int void))")]
     public void RejectsATypeNothingCanHave(string message, string source) => Fails(message, source);
 
     [Theory]
@@ -28,7 +28,7 @@ public class CollectionReviewTests
     [InlineData("(define bag (new System.Dynamic.ExpandoObject)) (put! (as System.Collections.Generic.IDictionary<string,object> bag) \"a\" 1) (list (has? bag \"a\") (has? bag \"b\") (has? bag nil) (get bag \"a\") (get bag \"b\" 2))", "(true false false 1 2)")]
     // A program's own definition comes first.
     [InlineData("(define (dict x) x) (dict 1)", "1")]
-    [InlineData("(let (mutable-set (lambda (x y) y)) (mutable-set 1 2))", "2")]
-    [InlineData("(define-async (dict x) x) (define-async (f) (await (mutable-dict (await (System.Threading.Tasks.Task:FromResult<long> 3))))) (await (f))", "3")]
+    [InlineData("(let (hash-set (lambda (x y) y)) (hash-set 1 2))", "2")]
+    [InlineData("(define-async (dict x) x) (define-async (f) (await (dict (await (System.Threading.Tasks.Task:FromResult<long> 3))))) (await (f))", "3")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
 }

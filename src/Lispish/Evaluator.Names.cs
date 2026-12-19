@@ -9,7 +9,7 @@ public sealed partial class Evaluator
         "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify",
         "base", "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "lambda", "async-lambda", "await",
         "reflect",
-        "namespaces", "types", "names", "modules", "lazy-seq", "new", "dict", "hash-set", "set!", "add!", "remove!", "cast", "as", "typeof", "defunion-types", "try",
+        "namespaces", "types", "names", "modules", "lazy-seq", "new", "mutable-dict", "mutable-set", "dict", "hash-set", "set!", "add!", "remove!", "cast", "as", "typeof", "defunion-types", "try",
         "throw", "raise-error", "check-on-error", "using", "import", "require", "module", "if", "let", "cond", "and", "or", "do"
     ];
 

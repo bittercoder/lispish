@@ -846,8 +846,8 @@
 ; A union is a type that is exactly one of its cases, each a record. These say what each union and case is, so that match
 ; can check that every case is dealt with, and read the fields of each. They are filled in as defunion is expanded, so
 ; that what follows it in the same file already knows. A case is known by its name alone, so no two unions share one.
-(define union-cases (dict))   ; the name of a union -> its cases, each a list of the case's name and fields
-(define case-unions (dict))   ; the name of a case -> a list of its union's name and the case's fields
+(define union-cases (mutable-dict))   ; the name of a union -> its cases, each a list of the case's name and fields
+(define case-unions (mutable-dict))   ; the name of a case -> a list of its union's name and the case's fields
 
 ; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
 (define (union-forget name)
@@ -949,7 +949,7 @@
 ; is rewritten: the body is evaluated with the parts of the pattern, and gives the pattern it stands for, which can use other
 ; patterns written this way. The patterns that it ends up as are the ones that the compiler knows, which are or, and, not,
 ; ? (a test of the value), app (a pattern of what a function gives), == (equal to a value), dict and the records and types.
-(define pattern-expanders (dict))
+(define pattern-expanders (mutable-dict))
 
 (define (pattern-check-name name)
   (when (some (lambda (h) (equals h name)) (append match-core-heads (list "list" "quote")))

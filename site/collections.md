@@ -1,6 +1,8 @@
 # Dictionaries and sets
 
-`mutable-dict` makes a .NET `Dictionary`, and `mutable-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change.
+`mutable-dict` makes a .NET `Dictionary`, and `mutable-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change, and are what `{...}` and `#{...}` make: use those unless a collection has to be changed in place, and keep a changeable one to one process.
+
+These were called `dict` and `hash-set`. Those names still work, and say once that they are old. The `dict` pattern of `match` keeps its name.
 
 ## Dictionaries
 

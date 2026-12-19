@@ -23,11 +23,11 @@ public class DictTests
     public void Makes(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("dict entries are (key value), got 1", "(mutable-dict (string long) 1)")]
-    [InlineData("dict entries are (key value), got (\"a\")", "(mutable-dict (\"a\"))")]
-    [InlineData("dict: \"x\" is not a System.Int64", "(mutable-dict (string long) (\"a\" \"x\"))")]
-    [InlineData("dict: the key \"a\" is given twice", "(mutable-dict (\"a\" 1) (\"a\" 2))")]
-    [InlineData("dict: a key cannot be nil", "(mutable-dict (nil 1))")]
+    [InlineData("mutable-dict entries are (key value), got 1", "(mutable-dict (string long) 1)")]
+    [InlineData("mutable-dict entries are (key value), got (\"a\")", "(mutable-dict (\"a\"))")]
+    [InlineData("mutable-dict: \"x\" is not a System.Int64", "(mutable-dict (string long) (\"a\" \"x\"))")]
+    [InlineData("mutable-dict: the key \"a\" is given twice", "(mutable-dict (\"a\" 1) (\"a\" 2))")]
+    [InlineData("mutable-dict: a key cannot be nil", "(mutable-dict (nil 1))")]
     public void Rejects(string message, string source) => Fails(message, source);
 }
 
@@ -44,7 +44,7 @@ public class HashSetTests
     public void Makes(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Fact]
-    public void RejectsAnItemOfTheWrongType() => Fails("hash-set: 1 is not a System.String", "(mutable-set string 1)");
+    public void RejectsAnItemOfTheWrongType() => Fails("mutable-set: 1 is not a System.String", "(mutable-set string 1)");
 }
 
 public class CollectionAccessTests
