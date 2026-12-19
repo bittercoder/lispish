@@ -49,6 +49,7 @@ resources.md
 dotnet.md
 dotnet-types.md
 delegates.md
+embedding.md
 [Classes and interfaces]
 classes.md
 interfaces.md
