@@ -4,27 +4,15 @@ namespace Lispish;
 // no types written, they are those all the keys, values or items share, or else object.
 public sealed partial class Evaluator
 {
-    // mutable-dict and mutable-set (and the old dict and hash-set) are not reserved, so a program that has its own function of either name calls that. Nor are let, cond,
+    // mutable-dict and mutable-set are not reserved, so a program that has its own function of either name calls that. Nor are let, cond,
     // defclass and defmethod, for a module that defines a macro of either name: it is what is called where the name is written in code of
     // its own, but not where a macro's template uses it, nor in core.lsp, so that all of those go on meaning Lispish's.
     private static bool IsRedefined(Symbol head, Environment env) =>
-        head.Name is "mutable-dict" or "mutable-set" or "dict" or "hash-set" && (head.Home ?? env).TryLookup(head.Name, out _)
+        head.Name is "mutable-dict" or "mutable-set" && (head.Home ?? env).TryLookup(head.Name, out _)
         || _specialFormsRedefined && head.Name is "let" or "cond" or "defclass" or "defmethod" && head.Home is null && head.Position.IsKnown
             && env.TryLookup(head.Name, out var bound) && bound is MacroValue;
 
     private static volatile bool _specialFormsRedefined;
-
-    /// <summary>What is told when a program uses a name that has been renamed. It is told once for each name. Standard error unless set.</summary>
-    public Action<string> DeprecationWarning { get; set; } = message => Console.Error.WriteLine("Warning: " + message);
-
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _deprecated = new();
-
-    // Says once that a name is old, if it is the old one that was written.
-    private void Deprecated(string written, string old, string current)
-    {
-        if (written == old && _deprecated.TryAdd(old, true))
-            DeprecationWarning($"{old} is the old name of {current}, which is what it makes. Use {current}.");
-    }
 
     private SExprBase EvalDict(List list, Environment env)
     {

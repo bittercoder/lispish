@@ -769,6 +769,51 @@ public class ProcessTests : IDisposable
     }
 
     [Fact]
+    public async Task ACollectionInsideAMapIsCopiedToo()
+    {
+        await Run("""
+            (define d (mutable-dict (:a 1)))
+            (define p (spawn (async-lambda () (receive m (log "count" (.Count (get m :d)))))))
+            (send p {:d d})
+            (.Add d "extra" 2)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["count 1"], Log);
+    }
+
+    [Fact]
+    public async Task ACollectionInsideASetOrAVectorIsCopiedToo()
+    {
+        await Run("""
+            (define a (mutable-set 1))
+            (define b (mutable-set 1))
+            (define c (mutable-set 1))
+            (define p (spawn (async-lambda ()
+                      (receive m (log "count" (.Count (first (first m))) (.Count (first (second m)))
+                                      (.Count (first (map identity (first (rest (rest m)))))))))))
+            (send p (list #{a} #(b) #{c}))
+            (.Add a 2)
+            (.Add b 2)
+            (.Add c 2)
+            (await (wait-exit p))
+            """);
+        Assert.Equal(["count 1 1 1"], Log);
+    }
+
+    [Fact]
+    public async Task AnAtomIsSharedNotCopied()
+    {
+        await Run("""
+            (define a (atom 1))
+            (define p (spawn (async-lambda () (receive m (do (swap! m inc) (log "done"))))))
+            (send p a)
+            (await (wait-exit p))
+            (log (deref a))
+            """);
+        Assert.Equal(["done", "2"], Log);
+    }
+
+    [Fact]
     public async Task AValueThatCannotBeChangedIsNotCopied()
     {
         var list = await Run("""

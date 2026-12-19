@@ -12,7 +12,7 @@ the same time. The patterns are the same for a number, a string, a .NET object a
 | Look inside | `(boxed (rect w h))` |
 | Take a record apart | `(point x y)` |
 | Take a list apart | `(list a b)`, `(list first & rest)` |
-| Look up dictionary keys | `(dict "name" n)` |
+| Look up dictionary keys | `(dict "name" n)`, for a .NET dictionary |
 | Look at properties | `(string s :Length n)` |
 | Any kind of number | `(number n)`, `(integer n)` |
 | Test with a function | `(? even? n)` |
@@ -253,8 +253,8 @@ A function over a list reads as its definition does in other languages, with the
 
 ## Dictionaries
 
-`(dict key pattern...)` fits a dictionary that has each key, and matches the value of the key with its pattern. A key is
-evaluated, so it can be a keyword, a string, a number or a name that holds one. Keys that are not asked about do not matter:
+`(dict key pattern...)` fits a .NET dictionary, such as a `mutable-dict`, that has each key, and matches the value of the key
+with its pattern. It does not fit a map written `{...}`: use `get` on one of those. A key is evaluated, so it can be a keyword, a string, a number or a name that holds one. Keys that are not asked about do not matter:
 
 ```lisp
 (define order (mutable-dict ("customer" "Ann") ("lines" (list 1 2 3))))

@@ -13,6 +13,17 @@ the items of a list into the surrounding list.
 ;=> (+ 1 2 3 4)
 ```
 
+A template can hold a vector, a map or a set, and `,x` and `,@xs` work inside it too:
+
+```lisp
+(define n 2)
+
+`#(1 ,n ,@(list 3 4))
+;=> #(1 2 3 4)
+`{:count ,n}
+;=> {:count 2}
+```
+
 With `&` to collect the body, `my-unless` can take any number of expressions:
 
 ```lisp

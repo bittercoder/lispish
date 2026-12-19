@@ -33,8 +33,9 @@ Forms have Clojure's shapes, with parentheses where Clojure has square brackets:
 `(let [x 1] x)`. The main differences to expect:
 
 - Definitions use `define`, and anonymous functions use `lambda` or `=>`.
-- There are no vector, map or set literals. Lists are the built-in collection, and .NET's collections are there for
-  the rest.
+- Vectors, maps and sets have literals: `#(1 2 3)`, `{:a 1}` and `#{1 2}`. As in Clojure they never change and their
+  items are evaluated, but a vector is written with `#(` and not `[`. Changeable .NET collections are `mutable-dict`
+  and `mutable-set`.
 - Numbers, strings and characters are .NET values, and `#\a` is how a character is written.
 
 ```lisp
@@ -104,7 +105,7 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 - [Sequences](sequences.md): working with anything read an item at a time
 - [Lazy sequences](lazy.md): sequences worked out as they are asked for
 - [Using LINQ](linq.md): .NET's LINQ methods
-- [Dictionaries and sets](collections.md): dictionaries, sets, maps and vectors
+- [Collections](collections.md): vectors, maps, sets and atoms, and the changeable dictionaries and sets
 
 ### Strings and formatting
 
