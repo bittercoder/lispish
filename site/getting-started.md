@@ -7,7 +7,7 @@ and pause for a moment, so that a mistake shows as you go. Code that is not fini
 until it is; **Ctrl+]** adds the brackets that it is missing. Code that is run as you type is stopped if it takes a great many steps, as a loop you have not
 finished writing might, and says so.
 
-**Run** or **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it again, without that limit. **Stop** appears when a run has gone
+**Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it again, without that limit. **Stop** appears when a run has gone
 on for two seconds, and **Reset** puts the original code back. The first visit downloads the runtime, which is about 8 MB.
 
 Every example starts from nothing: definitions made in one are not seen by another. To build things up a step at a

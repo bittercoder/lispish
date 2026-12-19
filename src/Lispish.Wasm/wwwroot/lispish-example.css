@@ -36,6 +36,7 @@
 }
 
 .lispish-top {
+    min-height: 37px; /* as tall as the bar below, with its buttons */
     border-bottom: 1px solid var(--lispish-border);
 }
 
@@ -70,24 +71,12 @@
     border-top: 1px solid var(--lispish-border);
 }
 
-.lispish-run,
 .lispish-bar button {
     height: 26px;
     padding: 0 12px;
     border-radius: 7px;
     font: inherit;
     cursor: pointer;
-}
-
-.lispish-run {
-    border: 0;
-    background: var(--iris, #5b4bdb);
-    color: var(--on-accent, #fff);
-    font-weight: 600;
-}
-
-.lispish-run:hover {
-    filter: brightness(1.08);
 }
 
 .lispish-bar button {
