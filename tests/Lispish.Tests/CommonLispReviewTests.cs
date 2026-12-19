@@ -54,5 +54,5 @@ public class CommonLispReviewTests
 
     [Fact]
     public void ConsOntoADictionaryIsNotAPair() =>
-        Assert.Equal("false", Cl("(pair? (cons 1 (dict)))", "cons"));
+        Assert.Equal("false", Cl("(pair? (cons 1 (mutable-dict)))", "cons"));
 }

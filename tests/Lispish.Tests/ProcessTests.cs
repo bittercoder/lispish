@@ -654,7 +654,7 @@ public class ProcessTests : IDisposable
     public async Task AMessageThatHoldsItselfIsAnErrorAndNotAStackOverflow()
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run("""
-            (define d (dict))
+            (define d (mutable-dict))
             (.Add d "self" d)
             (define p (spawn (async-lambda () (receive :never nil))))
             (send p d)
@@ -718,7 +718,7 @@ public class ProcessTests : IDisposable
     public async Task ADictThatIsChangedAfterItWasSentIsReceivedAsItWas()
     {
         await Run("""
-            (define d (dict (:a 1)))
+            (define d (mutable-dict (:a 1)))
             (define p (spawn (async-lambda () (receive m (log "count" (.Count m))))))
             (send p d)
             (.Add d "extra" 2)
@@ -732,7 +732,7 @@ public class ProcessTests : IDisposable
     public async Task AHashSetThatIsChangedAfterItWasSentIsReceivedAsItWas()
     {
         await Run("""
-            (define s (hash-set 1 2))
+            (define s (mutable-set 1 2))
             (define p (spawn (async-lambda () (receive m (log "count" (.Count m))))))
             (send p s)
             (.Add s 3)
@@ -745,7 +745,7 @@ public class ProcessTests : IDisposable
     public async Task ACollectionInsideAListIsCopiedToo()
     {
         await Run("""
-            (define d (dict (:a 1)))
+            (define d (mutable-dict (:a 1)))
             (define p (spawn (async-lambda () (receive m (log "count" (.Count (second m)))))))
             (send p (list :data d))
             (.Add d "extra" 2)
@@ -758,8 +758,8 @@ public class ProcessTests : IDisposable
     public async Task ACollectionInsideACollectionIsCopiedToo()
     {
         await Run("""
-            (define inner (hash-set 1))
-            (define outer (dict (:k inner)))
+            (define inner (mutable-set 1))
+            (define outer (mutable-dict (:k inner)))
             (define p (spawn (async-lambda () (receive m (log "count" (.Count (get m :k)))))))
             (send p outer)
             (.Add inner 2)

@@ -26,7 +26,7 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void ByDefaultAMutableArgumentIsWarnedOfAndTheProcessStarts()
     {
-        Assert.StartsWith("#<pid", Run("(spawn (lambda (d) 1) (dict))"));
+        Assert.StartsWith("#<pid", Run("(spawn (lambda (d) 1) (mutable-dict))"));
         var warning = Assert.Single(_warnings);
         Assert.Contains("spawn", warning);
         Assert.Contains("argument 1", warning);
@@ -42,7 +42,7 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void AMutableVariableTheFunctionUsesIsWarnedOf()
     {
-        Run("(let (d (dict)) (spawn (lambda () (get d :a))))");
+        Run("(let (d (mutable-dict)) (spawn (lambda () (get d :a))))");
         var warning = Assert.Single(_warnings);
         Assert.Contains("spawn", warning);
         Assert.Contains("`d`", warning);
@@ -51,14 +51,14 @@ public class SharingCheckTests : IDisposable
     [Fact]
     public void AMutableVariableUsedInsideALiteralIsWarnedOf()
     {
-        Run("(let (d (dict)) (spawn (lambda () {:k #(d)})))");
+        Run("(let (d (mutable-dict)) (spawn (lambda () {:k #(d)})))");
         Assert.Contains("`d`", Assert.Single(_warnings));
     }
 
     [Fact]
     public void AMutableVariableTheFunctionDoesNotUseIsNotWarnedOf()
     {
-        Run("(let (d (dict)) (spawn (lambda () 1)))");
+        Run("(let (d (mutable-dict)) (spawn (lambda () 1)))");
         Assert.Empty(_warnings);
     }
 
@@ -73,9 +73,9 @@ public class SharingCheckTests : IDisposable
     public void StrictMakesItAnErrorAndNoProcessStarts()
     {
         _evaluator.SharingCheck = SharingCheck.Strict;
-        var error = Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (dict))"));
+        var error = Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (mutable-dict))"));
         Assert.Contains("argument 1", error.Message);
-        Assert.Throws<EvalException>(() => Run("(let (d (dict)) (spawn (lambda () (get d :a))))"));
+        Assert.Throws<EvalException>(() => Run("(let (d (mutable-dict)) (spawn (lambda () (get d :a))))"));
         Assert.Empty(_warnings);
     }
 
@@ -83,7 +83,7 @@ public class SharingCheckTests : IDisposable
     public void OffSaysNothing()
     {
         _evaluator.SharingCheck = SharingCheck.Off;
-        Run("(spawn (lambda (d) 1) (dict))");
+        Run("(spawn (lambda (d) 1) (mutable-dict))");
         Assert.Empty(_warnings);
     }
 
@@ -97,7 +97,7 @@ public class SharingCheckTests : IDisposable
     public void AProgramCanMakeItStrict()
     {
         Run("(sharing-check :strict)");
-        Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (dict))"));
+        Assert.Throws<EvalException>(() => Run("(spawn (lambda (d) 1) (mutable-dict))"));
     }
 
     [Fact]

@@ -214,7 +214,7 @@ public sealed class RaiseErrorTests : IDisposable
 
     [Fact]
     public void A_dictionary_function_keeps_other_errors() =>
-        Assert.DoesNotContain("expected a", Fails("(has? (hash-set System.Int32 1) \"a\")").Detail);
+        Assert.DoesNotContain("expected a", Fails("(has? (mutable-set System.Int32 1) \"a\")").Detail);
 
     [Fact]
     public void A_function_called_by_dotnet_is_shown_on_the_call_into_dotnet()

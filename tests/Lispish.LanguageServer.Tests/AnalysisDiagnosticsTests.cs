@@ -50,7 +50,7 @@ public class AnalysisDiagnosticsTests
     [InlineData("(match \"a\" (string s :Length n) n :else 0)")]
     [InlineData("(defrecord point (x y))\n(match (point 1 2) (point a b) (+ a b))")]
     [InlineData("(match (list 1 2 3) (list a & more) (cons a more) (list) 0)")]
-    [InlineData("(match (dict (\"a\" 1)) (dict \"a\" v) v :else 0)")]
+    [InlineData("(match (mutable-dict (\"a\" 1)) (dict \"a\" v) v :else 0)")]
     [InlineData("(define limit 3)\n(match 3 (== limit) 1 (? even? n) n (? (lambda (q) (> q 1))) 2 (number n) n :else 0)")]
     [InlineData("(match 3 (and (integer n) (not 4)) n (app inc m) m 'a 1 :else 0)")]
     [InlineData("(defpattern positive (p) `(and (number ,p) (? (lambda (x#) (> x# 0)))))\n(match 3 (positive n) n :else 0)")]

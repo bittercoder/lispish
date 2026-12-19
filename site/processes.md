@@ -355,13 +355,13 @@ says how many that was. A process is in a group once, however often it joins, an
 
 ## What is sent
 
-A message is copied where it could be changed, so that two processes never hold the same thing. A `dict` or a
-`hash-set` is copied, with any that are inside it, and so is a list, a vector or a record that holds one. Anything that
+A message is copied where it could be changed, so that two processes never hold the same thing. A `mutable-dict` or a
+`mutable-set` is copied, with any that are inside it, and so is a list, a vector or a record that holds one. Anything that
 cannot be changed, such as a number, a string, a keyword or a list of them, is passed on as it is. Any other .NET
 object is passed on as it is, so what happens to it is up to the program.
 
 ```lisp
-(define scores (dict (:ann 1)))
+(define scores (mutable-dict (:ann 1)))
 
 (define reader
   (spawn (async-lambda ()
@@ -378,7 +378,7 @@ object is passed on as it is, so what happens to it is up to the program.
 
 A message is copied, but what a process is started with is not. The arguments to `spawn` are passed as they are, and the
 function takes along the variables it uses, as any function does. Top-level names made with `define` are shared too. So
-two processes can hold the same `dict`, and change it at once.
+two processes can hold the same `mutable-dict`, and change it at once.
 
 To keep to what is safe, give a process only values that cannot be changed (see `immutable?` in the collections page): numbers,
 strings, keywords, lists, vectors, maps and sets of them, and atoms. A process that has to change something shared can hold
@@ -391,7 +391,7 @@ makes it an error, in which case the process is not started, and `(sharing-check
 ```lisp
 (sharing-check :strict)
 ;=> :strict
-(spawn (lambda (table) 1) (dict (:ann 1)))
+(spawn (lambda (table) 1) (mutable-dict (:ann 1)))
 ;error> spawn: argument 1 is not immutable, so the new process shares it: #<System.Collections.Generic.Dictionary<System.Object,System.Int64>>
 ```
 

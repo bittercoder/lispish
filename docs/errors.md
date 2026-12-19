@@ -61,10 +61,10 @@ Some calls have no expression for the argument, as with `apply`, a function pass
 the built-in itself, such as `second`. The whole call is underlined then, and the value is shown.
 
 This covers arithmetic, numeric conversions, comparisons, the list and sequence functions, record accessors,
-`satisfies?`, and the items of `dict` and `hash-set`. The message is still the short one, such as
+`satisfies?`, and the items of `mutable-dict` and `mutable-set`. The message is still the short one, such as
 `+: not a number: #<Order :id 1 :total 2>`, and its line and column are those of the argument.
 
-A nil or repeated key of a `dict` is underlined in the same way, and so is a zero that `/` was given to divide by.
+A nil or repeated key of a `mutable-dict` is underlined in the same way, and so is a zero that `/` was given to divide by.
 The line and column of a division by zero's message are still those of the call.
 
 ## Hints

@@ -52,11 +52,11 @@ public class MatchPowerTests
         Assert.Equal("3", Eval("(match (as System.Int32[] (list 1 2)) (list a b) (+ a b))"));
 
     [Theory]
-    [InlineData("(match (dict (\"a\" 1) (\"b\" 2)) (dict \"a\" x \"b\" y) (+ x y))", "3")]
-    [InlineData("(match (dict (\"a\" 1)) (dict \"a\" x \"b\" y) :both :else :missing)", ":missing")]
-    [InlineData("(match (dict (\"a\" 1)) (dict \"a\" 1) :one :else :other)", ":one")]
+    [InlineData("(match (mutable-dict (\"a\" 1) (\"b\" 2)) (dict \"a\" x \"b\" y) (+ x y))", "3")]
+    [InlineData("(match (mutable-dict (\"a\" 1)) (dict \"a\" x \"b\" y) :both :else :missing)", ":missing")]
+    [InlineData("(match (mutable-dict (\"a\" 1)) (dict \"a\" 1) :one :else :other)", ":one")]
     [InlineData("(match 5 (dict \"a\" x) :d :else :other)", ":other")]
-    [InlineData("(match (dict (:k (dict (\"n\" 4)))) (dict :k (dict \"n\" n)) n)", "4")]
+    [InlineData("(match (mutable-dict (:k (mutable-dict (\"n\" 4)))) (dict :k (dict \"n\" n)) n)", "4")]
     public void ADictPatternReadsKeys(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 

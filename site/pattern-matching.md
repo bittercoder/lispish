@@ -257,7 +257,7 @@ A function over a list reads as its definition does in other languages, with the
 evaluated, so it can be a keyword, a string, a number or a name that holds one. Keys that are not asked about do not matter:
 
 ```lisp
-(define order (dict ("customer" "Ann") ("lines" (list 1 2 3))))
+(define order (mutable-dict ("customer" "Ann") ("lines" (list 1 2 3))))
 
 (match order
   (dict "customer" name "lines" (list first & _)) (str name " starts with " first)

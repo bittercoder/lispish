@@ -33,7 +33,7 @@ quasiquote body (it *defines*; see below for why it cannot run).
 | `expt`, `pi`, `log` | `System.Math:Pow`, `System.Math:PI`, `System.Math:Log` | 2 + the canoe example |
 | `elt`, `aref` | `nth` (arguments reversed, lists only), `.Chars` for strings | 2 |
 | `concatenate 'string/'list/'vector` | `str`, `concat`; `concat` fails on strings | 4 |
-| `union`, `intersection`, `set-difference`, `adjoin`, `member` | `hash-set` plus LINQ methods; no list versions | 5 |
+| `union`, `intersection`, `set-difference`, `adjoin`, `member` | `mutable-set` plus LINQ methods; no list versions | 5 |
 | `setf` | `set!` | 5 |
 | `format nil "~A"` | `format` takes .NET `{0}` templates; `~A` is not understood | 4 |
 
@@ -92,7 +92,7 @@ change, done: it reads as `f`, since Lispish is a Lisp-1.
   `System.Collections.Generic.List<T>` through `new`, and the collections design calls for immutable vectors next.
   *Proposal:* build the immutable vector first, then `make-array` over `List<T>` (adjustable, with a fill pointer
   mapped to `Count`), and a two-or-more dimensional array over `System.Array`.
-* **Hash tables.** `dict` and `get` with a default exist; `make-hash-table` and `gethash` do not. Aliases plus the
+* **Hash tables.** `mutable-dict` and `get` with a default exist; `make-hash-table` and `gethash` do not. Aliases plus the
   multiple-values change above.
 * **Structs.** `defstruct dog name breed age` has no counterpart by that name, but `defrecord` gives
   `dog`, `dog-name` and `dog?` with positional construction. *Proposal:* a `defstruct` macro over `defrecord` that

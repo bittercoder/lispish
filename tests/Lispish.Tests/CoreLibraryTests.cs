@@ -78,7 +78,7 @@ public class CoreLibraryTests
     [InlineData("(count '(1 2 3))", "3")]
     [InlineData("(count nil)", "0")]
     [InlineData("(count \"abc\")", "3")]
-    [InlineData("(count (dict))", "0")]
+    [InlineData("(count (mutable-dict))", "0")]
     [InlineData("(flatten '(1 (2 (3 4)) () 5))", "(1 2 3 4 5)")]
     [InlineData("(flatten nil)", "()")]
     [InlineData("(sort '(3 1 2))", "(1 2 3)")]

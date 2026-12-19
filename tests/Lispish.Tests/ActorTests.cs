@@ -797,7 +797,7 @@ public class ActorTests : IDisposable
             (define b (spawn listener))
             (group-join :all a)
             (group-join :all b)
-            (define d (dict (:x 1)))
+            (define d (mutable-dict (:x 1)))
             (group-send :all d)
             (.Add d "y" 2)
             (await (wait-exit a))

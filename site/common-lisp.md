@@ -177,7 +177,7 @@ list, string or vector.
 ;=> (1 2 3)
 (cdr (cons 1 (cons 2 nil)))
 ;=> (2)
-(pair? (cons 1 (hash-set 2)))
+(pair? (cons 1 (mutable-set 2)))
 ;=> false
 (pair? (cons 1 2))
 ;=> true

@@ -21,7 +21,7 @@ numbers
 ```
 
 There are no vector, map or set literals. For those, use .NET's collections.
-[`dict` and `hash-set`](collections.md) make dictionaries and sets.
+[`mutable-dict` and `mutable-set`](collections.md) make dictionaries and sets.
 
 ## Pairs
 

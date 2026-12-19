@@ -238,8 +238,8 @@ public sealed class HintTests : IDisposable
         Assert.Equal(1, Explains("(apply / (list 1 0))").Primary!.At.Column);
 
     [Theory]
-    [InlineData("(dict (\"a\" 1) (nil 2))", "Nil key", 16, "this key is nil")]
-    [InlineData("(dict (\"a\" 1) (\"a\" 2))", "Duplicate key", 16, "this key is already in the dict")]
+    [InlineData("(mutable-dict (\"a\" 1) (nil 2))", "Nil key", 16, "this key is nil")]
+    [InlineData("(mutable-dict (\"a\" 1) (\"a\" 2))", "Duplicate key", 16, "this key is already in the dict")]
     public void A_bad_key_of_a_dict_is_underlined(string source, string title, int column, string label)
     {
         var diagnostic = Explains(source);

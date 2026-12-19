@@ -1,13 +1,13 @@
 # Dictionaries and sets
 
-`dict` makes a .NET `Dictionary`, and `hash-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change.
+`mutable-dict` makes a .NET `Dictionary`, and `mutable-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change.
 
 ## Dictionaries
 
 Give each entry as `(key value)`. Keys and values are expressions.
 
 ```lisp
-(define ages (dict ("Ada" 36) ("Alan" 41)))
+(define ages (mutable-dict ("Ada" 36) ("Alan" 41)))
 
 (get ages "Ada")
 ;=> 36
@@ -29,7 +29,7 @@ The types are those that all the keys share, and that all the values share, or e
 them first, which an empty dictionary usually needs.
 
 ```lisp
-(define scores (dict (string int)))
+(define scores (mutable-dict (string int)))
 (put! scores "Ada" 10)
 
 (get scores "Ada")
@@ -38,15 +38,15 @@ scores
 ;=> #<System.Collections.Generic.Dictionary<System.String,System.Int32>>
 ```
 
-Giving a key twice in `dict` is an error. `put!` replaces the value of a key that is already there.
+Giving a key twice in `mutable-dict` is an error. `put!` replaces the value of a key that is already there.
 
 ## Sets
 
-A set holds each item once. As with `dict`, the type can be written first or left to the items.
+A set holds each item once. As with `mutable-dict`, the type can be written first or left to the items.
 
 ```lisp
-(define tags (hash-set "a" "b" "a"))
-(define sizes (hash-set int 1 2 3))
+(define tags (mutable-set "a" "b" "a"))
+(define sizes (mutable-set int 1 2 3))
 
 (.Count tags)
 ;=> 2
@@ -61,7 +61,7 @@ A set holds each item once. As with `dict`, the type can be written first or lef
 ```
 
 A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
-or a key like any other. In the same way, a program's own `dict` or `hash-set` is called instead of these.
+or a key like any other. In the same way, a program's own `mutable-dict` or `mutable-set` is called instead of these.
 
 ## Vectors
 
@@ -172,21 +172,21 @@ the atom holds now. So the function should have no effect of its own.
 
 `immutable?` tells whether a value is safe to share, because nothing in it can be changed. It is true for numbers, strings,
 keywords, symbols, pids, atoms, maps, sets, vectors, lists and records, so long as what they hold is. It is false for
-`dict`, `hash-set` and other .NET objects, for a lazy sequence, and for a function that holds the variables of the function
+`mutable-dict`, `mutable-set` and other .NET objects, for a lazy sequence, and for a function that holds the variables of the function
 it was made in.
 
 ```lisp
 (immutable? {:a #(1 2)})
 ;=> true
-(immutable? (dict ("a" 1)))
+(immutable? (mutable-dict ("a" 1)))
 ;=> false
-(immutable? (list 1 (hash-set 2)))
+(immutable? (list 1 (mutable-set 2)))
 ;=> false
 ```
 
 ## Other .NET collections
 
-`dict` and `hash-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
+`mutable-dict` and `mutable-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
 `new`, giving the types of their items in `<>`.
 
 ```lisp
