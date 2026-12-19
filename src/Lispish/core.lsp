@@ -831,21 +831,6 @@
 
 (defmacro fstr (& parts) `(str ,@(fstr-parts parts)))
 
-; ---- editor metadata
-
-; The parameters of the built-ins that C# defines, which have no parameter list to read: each entry is a name and its
-; parameters. Editors show them in signature help, hover and inlay hints.
-(define builtin-signatures
-  '((+ & numbers) (* & numbers) (- x & more) (/ x & more)
-    (= x & more) (/= x & more) (< x & more) (<= x & more) (> x & more) (>= x & more)
-    (equals a b) (awaits? x)
-    (double x) (float x) (decimal x) (int x) (byte x)
-    (gensym & prefix) (symbol name) (satisfies? protocol x)
-    (pair first second) (pair? x) (pair-first p) (pair-second p)
-    (set-pair-first! p value) (set-pair-second! p value)
-    (apply f & args) (cons x coll) (pr-str x) (list & items) (list? x)
-    (take n coll) (drop n coll) (filter pred coll) (map f coll & colls)))
-
 ; ---- unions
 
 ; A union is a type that is exactly one of its cases, each a record. These say what each union and case is, so that match

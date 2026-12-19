@@ -16,7 +16,7 @@ public sealed partial class Evaluator
                 ? Boolean(Satisfies(protocol, args[1]))
                 : throw EvalException.Blaming($"satisfies?: expected a protocol, got {args[0].ToSyntax()}",
                     new Blame(0, "satisfies?", "Protocol", args[0]));
-        });
+        }, signature: "protocol x", doc: "True if x can be used where protocol is expected. A sequence is one if it is nil or something cons and rest accept.");
     }
 
     private bool Satisfies(ProtocolValue protocol, SExprBase value)

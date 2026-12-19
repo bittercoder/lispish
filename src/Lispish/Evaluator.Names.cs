@@ -52,7 +52,7 @@ public sealed partial class Evaluator
             if (bound != name) continue;
             var parameters = value is ClosureValue closure
                 ? string.Join(" ", closure.Written())
-                : value is BuiltinFunction ? BuiltinParameters(name) : null;
+                : value is BuiltinFunction builtin ? builtin.Signature : null;
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }
 
@@ -77,20 +77,6 @@ public sealed partial class Evaluator
                     BuiltinFunction builtin => builtin.Doc,
                     _ => null
                 };
-        return null;
-    }
-
-    // The parameters of a function written in C#, as core.lsp lists them in builtin-signatures; null if it has none listed.
-    private string? BuiltinParameters(string name)
-    {
-        foreach (var (bound, value) in _global.Bindings())
-        {
-            if (bound != "builtin-signatures" || value is not List entries) continue;
-            foreach (var entry in entries)
-                if (entry is List { Count: > 0 } signature && signature.First() is Symbol head && head.Name == name)
-                    return string.Join(" ", signature.Skip(1).Select(p => p.ToSyntax()));
-        }
-
         return null;
     }
 

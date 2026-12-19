@@ -30,7 +30,7 @@ public class CompleterTests
         "(area-of r)", Details("(area", "(define (area-of r) r)")["area-of"]);
 
     [Fact]
-    public void ABuiltInFunction_IsDescribedByItsParameters() => Assert.Equal("(map f coll & colls)", Details("(ma")["map"]);
+    public void ABuiltInFunction_IsDescribedByItsParameters() => Assert.StartsWith("(map f coll & colls) - Gives a lazy sequence of f called", Details("(ma")["map"]);
 
     [Fact]
     public void WhatHasNoParameters_IsDescribedByWhatItIs()
