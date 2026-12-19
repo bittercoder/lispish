@@ -97,7 +97,9 @@ function mountSearch(root, indexUrl) {
         if (shown.length === 0) return list.replaceChildren(el('p', { class: 'r-none' }, `Nothing found for “${query}”`));
 
         list.replaceChildren(...shown.map((result, i) => {
-            const where = [result.page.chapter, result.page.title].filter(Boolean).join(' › ');
+            // The page's own entry has its title for a heading already.
+            const where = [result.page.chapter, result.entry.heading === result.page.title ? '' : result.page.title]
+                .filter(Boolean).join(' › ') || 'Page';
             const snippet = result.snippet;
             return el('a', { href: root + result.url, role: 'option', id: `result-${i}`, 'aria-selected': 'false' },
                 el('span', { class: 'r-title' }, ...marked(result.entry.heading, result.headingRanges)),

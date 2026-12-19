@@ -23,7 +23,7 @@
 }
 
 /* The bars above and below an example hold its buttons, and are a little set apart from it. */
-.lispish-head,
+.lispish-top,
 .lispish-bar {
     display: flex;
     align-items: center;
@@ -35,7 +35,7 @@
     font: 12px var(--sans, system-ui, sans-serif);
 }
 
-.lispish-head {
+.lispish-top {
     border-bottom: 1px solid var(--lispish-border);
 }
 

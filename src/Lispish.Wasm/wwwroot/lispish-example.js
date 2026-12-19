@@ -28,7 +28,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' });
 
     container.replaceChildren(
-        create('div', { class: 'lispish-head' }, create('span', { class: 'lispish-lang' }, 'lispish'), runButton),
+        create('div', { class: 'lispish-top' }, create('span', { class: 'lispish-lang' }, 'lispish'), runButton),
         editor.element,
         output,
         create('div', { class: 'lispish-bar' }, status, stopButton, resetButton));
