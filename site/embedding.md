@@ -277,7 +277,7 @@ evaluator.EvalAll("""
 await Task.Delay(100); // give the handler time to fail before the program ends
 ```
 
-## Processes, sharing and old names
+## Processes and sharing
 
 These settings are properties of the `Evaluator`. Set them before the program runs.
 
@@ -287,7 +287,6 @@ These settings are properties of the `Evaluator`. Set them before the program ru
 | `ProcessCrashed` | told of a process that ended with an error; standard error unless set |
 | `SharingCheck` | what `spawn` does about an argument, or a variable its function uses, that is not immutable: `Off`, `Warn` (the default) or `Strict`, which makes it an error. A program changes it with `(sharing-check :strict)` |
 | `SharingWarning` | told of each one that `Warn` finds; standard error unless set |
-| `DeprecationWarning` | told, once for each name, when a program uses an old name such as `dict`, which is now `mutable-dict`; standard error unless set |
 
 ```csharp
 using Lispish;
@@ -295,7 +294,6 @@ using Lispish;
 var evaluator = new Evaluator
 {
     SharingCheck = SharingCheck.Strict,
-    SharingWarning = message => Console.Error.WriteLine(message),
-    DeprecationWarning = message => Console.Error.WriteLine(message)
+    SharingWarning = message => Console.Error.WriteLine(message)
 };
 ```

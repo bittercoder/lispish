@@ -194,8 +194,6 @@ Giving a key twice in `mutable-dict` is an error. `put!` replaces the value of a
 A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
 or a key like any other. In the same way, a program's own `mutable-dict` or `mutable-set` is called instead of these.
 
-These were called `dict` and `hash-set`. Those names still work, and say once that they are old. The `dict` pattern of `match` keeps its name.
-
 ## Other .NET collections
 
 `mutable-dict` and `mutable-set` give ordinary .NET objects, so all their members can be used. Other collections are made with
