@@ -193,17 +193,17 @@ export function createEditor(runtime, label) {
         }
     }
 
-    // Adds the brackets that unfinished code is missing, at its end, where they belong.
+    // Adds the brackets that finish what is open at the cursor, there.
     async function close() {
-        const value = input.value;
+        const { value, selectionStart: cursor, selectionEnd } = input;
         let closers;
         try {
-            closers = await runtime.closers(value);
+            closers = await runtime.closers(value, cursor);
         } catch {
             return;
         }
-        if (!closers || input.value !== value) return;
-        input.setRangeText(closers, value.length, value.length, 'end');
+        if (!closers || input.value !== value || input.selectionStart !== cursor || input.selectionEnd !== selectionEnd) return;
+        input.setRangeText(closers, cursor, selectionEnd, 'end');
         input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 

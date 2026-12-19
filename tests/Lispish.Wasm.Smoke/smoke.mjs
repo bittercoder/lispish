@@ -23,9 +23,9 @@ const sleep = ms => new Promise(done => setTimeout(done, ms));
 
 const tests = {
     async 'the brackets that unfinished code is missing are given'() {
-        assert.equal(lispish.Closers('(define (f x) (+ x 1'), '))');
-        assert.equal(lispish.Closers('(a)'), '');
-        assert.equal(lispish.Closers('(a "text'), null);
+        assert.equal(lispish.Closers('(define (f x) (+ x 1\n(g)', 19), '))');
+        assert.equal(lispish.Closers('(a)', 3), '');
+        assert.equal(lispish.Closers('(a "text', 7), null);
     },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),

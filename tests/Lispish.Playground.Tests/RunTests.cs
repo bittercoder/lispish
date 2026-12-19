@@ -74,7 +74,7 @@ public class RunTests
     [InlineData("", "")]
     public void Closers_AreTheBracketsThatAreMissing(string source, string expected)
     {
-        var closers = PlaygroundSession.Closers(source);
+        var closers = PlaygroundSession.Closers(source, source.Length);
         Assert.Equal(expected, closers);
         Assert.NotNull(Parser.ParseAll(source + closers));
     }
@@ -84,7 +84,24 @@ public class RunTests
     [InlineData("(a #| comment")]
     [InlineData("(a))")]
     public void Closers_AreNothingWhereBracketsAreNotWhatIsMissing(string source) =>
-        Assert.Null(PlaygroundSession.Closers(source));
+        Assert.Null(PlaygroundSession.Closers(source, source.Length));
+
+    // The cursor is where the | is.
+    [Theory]
+    [InlineData("(define (f x) (+ x 1|\n\n(g)", "))")]
+    [InlineData("(a (b |) c)", "")]
+    [InlineData("(a (b c|\n d)", ")")]
+    [InlineData("(a|)\n(b (c", "")]
+    [InlineData("(a (b|\n(c", "))")]
+    public void Closers_AreAddedAtTheCursor_WhereTheTextAfterItDoesNotCloseThem(string marked, string expected)
+    {
+        var cursor = marked.IndexOf('|');
+        Assert.Equal(expected, PlaygroundSession.Closers(marked.Remove(cursor, 1), cursor));
+    }
+
+    [Fact]
+    public void Closers_AreNothingForACursorInAString() =>
+        Assert.Null(PlaygroundSession.Closers("(a \"text\")", 6));
 
     [Fact]
     public void Format_GivesNothingForCodeThatDoesNotParse() => Assert.Null(PlaygroundSession.Format("(a", 60));

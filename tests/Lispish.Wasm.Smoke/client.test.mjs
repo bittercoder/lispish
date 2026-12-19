@@ -297,9 +297,9 @@ test('the helper being ready does not change the state of the runtime', () => {
 
 test('the brackets that code is missing are asked of the runtime, and null is for what they cannot mend', async () => {
     const lispish = runtime();
-    const asked = lispish.closers('(a (b');
+    const asked = lispish.closers('(a (b', 5);
     const { id, method, args } = worker().sent[0];
-    assert.deepEqual([method, args], ['Closers', ['(a (b']]);
+    assert.deepEqual([method, args], ['Closers', ['(a (b', 5]]);
     worker().say({ type: 'done', id, result: '))' });
     assert.equal(await asked, '))');
 });
