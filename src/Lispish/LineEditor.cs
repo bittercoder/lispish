@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// Reads a line a key at a time, colouring it as it is typed. It works on any source of keys, so it can be driven
 /// from tests. The arrows, Home, End, Backspace and Delete edit the line, Up and Down recall earlier lines, Ctrl+A,
-/// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input. Given a
+/// Ctrl+E and Ctrl+U move to the start, move to the end and clear, Ctrl+] adds the brackets that finish the forms open at the cursor, and Ctrl+D on an empty line ends the input. Given a
 /// completer, suggestions are listed below the line as it is typed: Up and Down choose one, Tab takes it and Esc closes
 /// the list. Tab also opens it, and so does Ctrl+Space, which lists every name even where none has been started. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
 /// line as usual.
@@ -65,6 +65,17 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 _chosen = true;
             }
             else if (key.Key == ConsoleKey.Escape) Close();
+            else if (key.KeyChar == '\u001d' || control && key.Key == ConsoleKey.Oem6)
+            {
+                // Ctrl+] finishes the forms that are open at the cursor, which can be open since earlier lines.
+                if (Brackets.Closers(before + _line, before.Length + _cursor) is { Length: > 0 } closers)
+                {
+                    _line.Insert(_cursor, closers);
+                    _cursor += closers.Length;
+                    edited = true;
+                }
+                else Close();
+            }
             else if (control && key.Key == ConsoleKey.Spacebar) Suggest(before, completeAll);
             else if (key.KeyChar == '\t')
             {

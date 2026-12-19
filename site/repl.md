@@ -12,6 +12,8 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - Suggestions for the name you are typing appear above the input, as in the terminal. **Up** and **Down** choose one,
   **Tab** takes it (so does **Enter**, once one is chosen) and **Esc** closes the list. **Ctrl+Space** shows the
   suggestions without a letter typed, so you can browse every name, each with its signature and what it does.
+- **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
+  already. The terminal REPL has it too.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
   shown.
 - **Format** lays the input out, breaking lines longer than 60 characters.

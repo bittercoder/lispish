@@ -19,8 +19,8 @@
 }
 
 .lispish-log {
-    height: 55vh;
-    min-height: 12em;
+    height: 27.5vh;
+    min-height: 6em;
     overflow: auto;
     padding: 8px 12px;
     white-space: pre-wrap;
