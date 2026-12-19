@@ -505,14 +505,14 @@ public class ActorTests : IDisposable
     {
         await Run(Counter + Workers + """
             (define sup (spawn supervisor :one-for-one (list (child :counter counter 10))))
+            (define answer nil)
             (define-async (ask)
-              (let (p (spawn (async-lambda () (set! result (await (call (pid-of (await (children-of sup)) :counter) :get))))))
+              (let (p (spawn (async-lambda () (set! answer (await (call (pid-of (await (children-of sup)) :counter) :get))))))
                 (await (wait-exit p))
-                result))
+                answer))
             (log (await (ask)))
             (exit (pid-of (await (children-of sup)) :counter) :boom)
-            (await (log-count 2))
-            (await (System.Threading.Tasks.Task:Delay 50))
+            (await (System.Threading.Tasks.Task:Delay 100))
             (log (await (ask)))
             """);
         Assert.Equal(["10", "10"], Log);

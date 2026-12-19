@@ -1523,3 +1523,105 @@
 (define (tell server message)
   (send server (list :tell message))
   :ok)
+
+; ---- supervisors
+
+; (child id function argument...) says how a supervisor starts a child, and by what name it knows it. A child is restarted
+; when it ends, whatever the reason, unless it is made (transient child), which is restarted only when it ends in a
+; crash, or (temporary child), which never is.
+(define (child id function & args) (list :child id function args :permanent))
+(define (child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
+(define (permanent spec) (child-with-restart spec :permanent))
+(define (transient spec) (child-with-restart spec :transient))
+(define (temporary spec) (child-with-restart spec :temporary))
+
+; What a supervisor knows of each child that it has: (spec pid), in the order they were started.
+(define (child-start spec)
+  (list spec (apply spawn-link (concat (list (nth 2 spec)) (nth 3 spec)))))
+
+(define (children-start specs)
+  (if (empty? specs)
+      (list)
+      (let (entry (child-start (first specs)))
+        (concat (list entry) (children-start (rest specs))))))
+
+(define (supervisor-option options key default)
+  (cond (empty? options) default
+        (equals (first options) key) (second options)
+        :else (supervisor-option (rest (rest options)) key default)))
+
+(define (entry-index running pid at)
+  (if (equals (second (first running)) pid) at (entry-index (rest running) pid (+ at 1))))
+
+; Ends a child, asking it to shut down and, if it has not in 5 seconds, killing it. Nothing of it is left in the mailbox.
+(define-async (child-shutdown pid)
+  (unlink pid)
+  (let (ref (monitor pid))
+    (exit pid :shutdown)
+    (receive
+      (list :down r from reason) :when (equals r ref) nil
+      (after 5000
+        (exit pid :kill)
+        (receive (list :down r from reason) :when (equals r ref) nil)))
+    (receive
+      (list :exit from reason) :when (equals from pid) nil
+      (after 0 nil))))
+
+; Ends the children, in the order given, which is the opposite of the order they were started in.
+(define-async (children-shutdown entries)
+  (unless (empty? entries)
+    (await (child-shutdown (second (first entries))))
+    (await (children-shutdown (rest entries)))))
+
+(define-async (supervisor-restart strategy running entry reason restarts limit period)
+  (let (restart (nth 4 (first entry))
+        wanted (cond (equals restart :permanent) true
+                     (equals restart :transient) (not (or (equals reason :normal) (equals reason :shutdown)))
+                     :else false)
+        others (filter (lambda (e) (not (equals (second e) (second entry)))) running))
+    (if (not wanted)
+        (await (supervisor-loop strategy others restarts limit period))
+        (let (now System.Environment:TickCount64
+              recent (concat (filter (lambda (at) (< (- now at) period)) restarts) (list now)))
+          (if (> (count recent) limit)
+              (do (await (children-shutdown (reverse running))) (exit :shutdown))
+              (let (index (entry-index running (second entry) 0)
+                    from (if (equals strategy :one-for-all) 0 index)
+                    to (if (equals strategy :one-for-one) (+ index 1) (count running))
+                    segment (apply list (take (- to from) (drop from running)))
+                    ended (filter (lambda (e) (equals (second e) (second entry))) segment)
+                    stopping (filter (lambda (e) (not (equals (second e) (second entry)))) segment)
+                    starting (concat ended (filter (lambda (e) (not (equals (nth 4 (first e)) :temporary))) stopping)))
+                (do (await (children-shutdown (reverse stopping)))
+                  (await (supervisor-loop strategy
+                                          (concat (take from running)
+                                                  (children-start (apply list (map first (apply list starting))))
+                                                  (drop to running))
+                                          recent limit period)))))))))
+
+(define-async (supervisor-loop strategy running restarts limit period)
+  (receive
+    (list :exit from reason)
+    (let (entry (first (filter (lambda (e) (equals (second e) from)) running)))
+      (if (nil? entry)
+          (do (await (children-shutdown (reverse running))) (exit reason))
+          (await (supervisor-restart strategy running entry reason restarts limit period))))
+    (list :call from ref :which-children)
+    (do (send from (list :reply ref (apply list (map (lambda (e) (list (nth 1 (first e)) (second e))) running))))
+      (await (supervisor-loop strategy running restarts limit period)))
+    other (await (supervisor-loop strategy running restarts limit period))))
+
+; (supervisor strategy children option...) is the function of a process that starts the children, linked to it, and
+; starts one again when it ends. The strategy is :one-for-one, which restarts the child that ended, :one-for-all, which
+; ends the others too and restarts all, or :rest-for-one, which restarts it and those started after it. A supervisor
+; that has restarted more than :max-restarts (3) children in :per (5000) milliseconds gives up, and ends them and itself
+; with the reason :shutdown. It ends its children when it is told to, as by (exit supervisor :shutdown), or when the
+; process that started it ends. (call supervisor :which-children) gives (id pid) of those that are running.
+(define-async (supervisor strategy children & options)
+  (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
+    (throw (new System.ArgumentException (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy)))))
+  (trap-exit true)
+  (let (running (children-start children))
+    (await (supervisor-loop strategy running (list)
+                            (supervisor-option options :max-restarts 3)
+                            (supervisor-option options :per 5000)))))
