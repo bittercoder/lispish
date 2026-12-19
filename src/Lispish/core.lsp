@@ -5,13 +5,16 @@
 ; cannot be.
 
 (defmacro when (test & body)
+  "Evaluates the body if test is true, and gives nil if not."
   `(if ,test (do ,@body)))
 
 (defmacro unless (test & body)
+  "Evaluates the body if test is false, and gives nil if not."
   `(if ,test nil (do ,@body)))
 
 ; (-> x (f a) g) is (g (f x a)): each step takes what came before as its first argument.
 (defmacro -> (x & steps)
+  "Threads x through the steps, each taking what came before as its first argument: (-> x (f a) g) is (g (f x a))."
   (if (empty? steps)
       x
       (let (step (first steps))
@@ -20,6 +23,7 @@
 
 ; Like ->, but as the last argument.
 (defmacro ->> (x & steps)
+  "Like ->, but each step takes what came before as its last argument."
   (if (empty? steps)
       x
       (let (step (first steps))
@@ -28,10 +32,12 @@
 
 ; (=> x body...) is (lambda (x) body...), and (=> (a b) body...) is (lambda (a b) body...).
 (defmacro => (parameters & body)
+  "Short for lambda: (=> x body...) is (lambda (x) body...), and (=> (a b) body...) is (lambda (a b) body...)."
   `(lambda ,(if (list? parameters) parameters (list parameters)) ,@body))
 
 ; Does each step to x, as -> would, and gives back x. Useful for setting up a .NET object.
 (defmacro doto (x & steps)
+  "Does each step to x, as -> would, and gives back x. Useful for setting up a .NET object."
   (let (target (gensym "doto"))
     `(let (,target ,x)
        ,@(map (lambda (step)
@@ -46,6 +52,7 @@
 ; (dotimes (i n) body...) evaluates the body with i counting up from 0 to n - 1. (dotimes (i n result) body...) then
 ; gives the result form, as Common Lisp does.
 (defmacro dotimes ((i n & result) & body)
+  "Evaluates the body with i counting up from 0 to n - 1. With a result form, gives that at the end."
   (let (async? (awaits? `(let (,i nil) ,@body))
         limit# (gensym "limit")
         finish (if (empty? result) nil `((let (,i ,limit#) ,@result))))
@@ -66,6 +73,7 @@
 ; (while test body...) evaluates the body again and again for as long as the test is true, and gives nil. The loop
 ; is a call in tail position, so it can run any number of times. Change what the test reads with set!.
 (defmacro while (test & body)
+  "Evaluates the body again and again for as long as the test is true, and gives nil. Change what the test reads with set!."
   (if (awaits? `(do ,test ,@body))
       `(let (loop# (async-lambda ()
                      (when ,test
@@ -82,6 +90,7 @@
 
 ; (define-async (name parameter...) body...) defines a function that can await, and gives a task when called.
 (defmacro define-async ((name & parameters) & body)
+  "Defines a function that can await, and gives a task when called."
   `(define ,name (async-lambda ,parameters ,@body)))
 
 ; ---- errors
@@ -89,26 +98,40 @@
 ; (check-arg parameter test expected option...) raises an error that blames the argument the caller wrote for the
 ; parameter, unless the test is true. The options are those of raise-error.
 (defmacro check-arg (parameter test expected & options)
+  "Raises an error that blames the argument the caller wrote for the parameter, unless the test is true. The options are those of raise-error."
   `(unless ,test (raise-error nil :blame ,parameter :expected ,expected ,@options)))
 
 ; ---- functions
 
-(define (not x) (if x false true))
+(define (not x)
+  "True if x is false or nil, and otherwise false."
+  (if x false true))
 
-(define (identity x) x)
+(define (identity x)
+  "Gives x."
+  x)
 
 ; nil? is true only of nil. null? is also true of the empty list, which is not nil, and of nothing else.
-(define (nil? x) (equals x nil))
-(define (null? x) (or (nil? x) (and (list? x) (empty? x))))
+(define (nil? x)
+  "True only of nil."
+  (equals x nil))
+(define (null? x)
+  "True of nil and of the empty list, and of nothing else."
+  (or (nil? x) (and (list? x) (empty? x))))
 
 ; A function that gives x whatever it is called with.
-(define (constantly x) (lambda (& ignored) x))
+(define (constantly x)
+  "Makes a function that gives x whatever it is called with."
+  (lambda (& ignored) x))
 
 ; The opposite of a predicate.
-(define (complement f) (lambda (& args) (not (apply f args))))
+(define (complement f)
+  "Makes a function that gives the opposite of what f gives."
+  (lambda (& args) (not (apply f args))))
 
 ; ((comp f g) x) is (f (g x)).
 (define (comp & fs)
+  "Makes a function from functions: ((comp f g) x) is (f (g x))."
   (cond (empty? fs) identity
         (empty? (rest fs)) (first fs)
         :else (let (f (first fs)
@@ -117,6 +140,7 @@
 
 ; f with its first arguments already given.
 (define (partial f & given)
+  "Makes f with its first arguments already given."
   (lambda (& args) (apply f `(,@given ,@args))))
 
 ; ---- numbers
@@ -138,28 +162,48 @@
 (defmethod integer? ((x int)) true)
 (defmethod integer? ((x bigint)) true)
 
-(define (inc x) (+ x 1))
-(define (dec x) (- x 1))
-(define (zero? x) (= x 0))
-(define (pos? x) (> x 0))
-(define (neg? x) (< x 0))
-(define (abs x) (if (neg? x) (- x) x))
+(define (inc x)
+  "x plus 1."
+  (+ x 1))
+(define (dec x)
+  "x minus 1."
+  (- x 1))
+(define (zero? x)
+  "True if x is 0."
+  (= x 0))
+(define (pos? x)
+  "True if x is greater than 0."
+  (> x 0))
+(define (neg? x)
+  "True if x is less than 0."
+  (< x 0))
+(define (abs x)
+  "The size of x without its sign."
+  (if (neg? x) (- x) x))
 
 ; Division that drops the fraction, towards zero.
 (define (quot a b)
+  "Division that drops the fraction, towards zero."
   (if (and (integer? a) (integer? b))
       (System.Numerics.BigInteger:Divide a b)
       (System.Math:Truncate (double (/ a b)))))
 
 ; The remainder after quot, so it has the sign of a. Use mod for the sign of b.
-(define (rem a b) (- a (* b (quot a b))))
+(define (rem a b)
+  "The remainder after quot, so it has the sign of a. Use mod for the sign of b."
+  (- a (* b (quot a b))))
 
 (define (mod a b)
+  "The remainder of a divided by b, with the sign of b. Use rem for the sign of a."
   (let (r (rem a b))
     (if (and (not (zero? r)) (not (= (neg? r) (neg? b)))) (+ r b) r)))
 
-(define (even? x) (zero? (rem x 2)))
-(define (odd? x) (not (even? x)))
+(define (even? x)
+  "True if x divides by 2 with nothing left over."
+  (zero? (rem x 2)))
+(define (odd? x)
+  "True if x does not divide by 2 evenly."
+  (not (even? x)))
 
 ; ---- sequences
 
@@ -173,6 +217,7 @@
 (defmethod cached-seq ((coll enumerable)) (drop 0 coll))
 
 (define (last coll)
+  "The last item of coll, or nil if there are none."
   (let (items (cached-seq coll))
     (cond (empty? items) nil
           (empty? (rest items)) (first items)
@@ -180,12 +225,14 @@
 
 ; The first true value that pred gives, or nil if there is none.
 (define (some pred coll)
+  "The first true value that pred gives for an item of coll, or nil if there is none."
   (let (items (cached-seq coll))
     (if (empty? items)
         nil
         (or (pred (first items)) (some pred (rest items))))))
 
 (define (every? pred coll)
+  "True if pred is true of every item of coll, as it is of none."
   (let (items (cached-seq coll))
     (cond (empty? items) true
           (pred (first items)) (every? pred (rest items))
@@ -194,6 +241,7 @@
 ; (reduce f items) or (reduce f initial items) folds the items into one value: f is given the total so far and the next
 ; item. Without an initial value the first item is the start, and no items at all give nil.
 (define (reduce f x & more)
+  "Folds the items into one value: f is given the total so far and the next item. Without an initial value the first item is the start, and no items give nil."
   (let (loop (lambda (total items)
                (if (empty? items) total (loop (f total (first items)) (rest items)))))
     (if (empty? more)
@@ -204,6 +252,7 @@
 ; (range), (range end), (range start end) or (range start end step): numbers counting up, or down for a negative
 ; step, stopping before end. With no end it never stops, so take what is needed.
 (define (range & bounds)
+  "Numbers counting up, or down for a negative step, stopping before end: (range), (range end), (range start end) or (range start end step). With no end it never stops, so take what is needed."
   (let (count (.Count bounds)
         start (if (< count 2) 0 (first bounds))
         end (cond (= count 0) nil
@@ -219,6 +268,7 @@
 ; The items of each collection in turn. It is lazy, so the collections after the first are not read until they are
 ; reached.
 (define (concat & colls)
+  "The items of each collection in turn. It is lazy, so the collections after the first are not read until they are reached."
   (lazy-seq
    (if (empty? colls)
        nil
@@ -265,6 +315,7 @@
 ; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first
 ; argument comes before its second, as > does for largest first. Equal items stay in their original order.
 (define (sort x & more)
+  "Puts the items in order, smallest first. With before?, which says whether its first argument comes before its second, uses that instead. Equal items stay in their original order."
   (let (before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
         merge (lambda (a b done)
@@ -281,31 +332,67 @@
     (apply list (split (apply list (cached-seq items))))))
 
 ; The smallest or largest of one or more numbers.
-(define (min x & more) (reduce (lambda (a b) (if (< b a) b a)) x more))
-(define (max x & more) (reduce (lambda (a b) (if (> b a) b a)) x more))
+(define (min x & more)
+  "The smallest of one or more numbers."
+  (reduce (lambda (a b) (if (< b a) b a)) x more))
+(define (max x & more)
+  "The largest of one or more numbers."
+  (reduce (lambda (a b) (if (> b a) b a)) x more))
 
 ; ---- logic
 
-(define (not= & args) (not (apply = args)))
+(define (not= & args)
+  "True unless all the arguments are equal, as = would say."
+  (not (apply = args)))
 
 ; Whether exactly one of the two is true.
-(define (xor a b) (if a (not b) (if b true false)))
+(define (xor a b)
+  "True if exactly one of the two is true."
+  (if a (not b) (if b true false)))
 
 ; ---- the traditional names for combinations of first and rest, read from the right: cadr is the first of the rest.
-(define (caar x) (first (first x)))
-(define (cadr x) (first (rest x)))
-(define (cdar x) (rest (first x)))
-(define (cddr x) (rest (rest x)))
-(define (caaar x) (first (caar x)))
-(define (caadr x) (first (cadr x)))
-(define (cadar x) (first (cdar x)))
-(define (caddr x) (first (cddr x)))
-(define (cdaar x) (rest (caar x)))
-(define (cdadr x) (rest (cadr x)))
-(define (cddar x) (rest (cdar x)))
-(define (cdddr x) (rest (cddr x)))
-(define (cadddr x) (first (cdddr x)))
-(define (cddddr x) (rest (cdddr x)))
+(define (caar x)
+  "The traditional name for (first (first x))."
+  (first (first x)))
+(define (cadr x)
+  "The traditional name for (first (rest x))."
+  (first (rest x)))
+(define (cdar x)
+  "The traditional name for (rest (first x))."
+  (rest (first x)))
+(define (cddr x)
+  "The traditional name for (rest (rest x))."
+  (rest (rest x)))
+(define (caaar x)
+  "The traditional name for (first (first (first x)))."
+  (first (caar x)))
+(define (caadr x)
+  "The traditional name for (first (first (rest x)))."
+  (first (cadr x)))
+(define (cadar x)
+  "The traditional name for (first (rest (first x)))."
+  (first (cdar x)))
+(define (caddr x)
+  "The traditional name for (first (rest (rest x)))."
+  (first (cddr x)))
+(define (cdaar x)
+  "The traditional name for (rest (first (first x)))."
+  (rest (caar x)))
+(define (cdadr x)
+  "The traditional name for (rest (first (rest x)))."
+  (rest (cadr x)))
+(define (cddar x)
+  "The traditional name for (rest (rest (first x)))."
+  (rest (cdar x)))
+(define (cdddr x)
+  "The traditional name for (rest (rest (rest x)))."
+  (rest (cddr x)))
+(define (cadddr x)
+  "The traditional name for (first (rest (rest (rest x))))."
+  (first (cdddr x)))
+(define (cddddr x)
+  "The traditional name for (rest (rest (rest (rest x))))."
+  (rest (cdddr x)))
 
 ; ---- dictionaries and sets
 
@@ -316,6 +403,7 @@
 
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
 (define (has? coll x)
+  "True if a dictionary has the key, or a set the item. nil is never a key."
   (cond (equals coll nil) false
         (or (hash-map? coll) (set? coll)) (map-has? coll x)
         (as System.Collections.Generic.IDictionary<string,object> coll)
@@ -327,6 +415,7 @@
 
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
+  "The value for a key in a dictionary, or else the default, which is nil if none is given."
   (cond (hash-map? dictionary) (map-get dictionary key (if (empty? default) nil (first default)))
         (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
                         (has? dictionary key))
@@ -338,6 +427,7 @@
 
 ; Adds the key or replaces its value, and gives back the value.
 (define (put! dictionary key value)
+  "Adds the key to a dictionary or replaces its value, and gives back the value."
   (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
       (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
@@ -348,12 +438,14 @@
 
 ; (if-let (name value) then else) binds name for then, if value is true.
 (defmacro if-let ((name value) then & else)
+  "Binds name to the value, and evaluates then with it if the value is true, and otherwise else."
   `(let (value# ,value)
      (if value#
          (let (,name value#) ,then)
          ,@else)))
 
 (defmacro when-let ((name value) & body)
+  "Binds name to the value, and evaluates the body with it if the value is true, and otherwise gives nil."
   `(if-let (,name ,value) (do ,@body)))
 
 ; (case x value result... default) compares x with each value, which is not evaluated. A list of values matches any
@@ -361,6 +453,7 @@
 (defexception NoMatchingClause :base System.ArgumentException (Value))
 
 (defmacro case (x & clauses)
+  "Compares x with each value, which is not evaluated, and gives the result of the one that matches. A list of values matches any of them. A last form with no value is the default. With no match and no default it throws NoMatchingClause."
   (let (value (gensym "case")
         test (lambda (constant)
                (if (list? constant)
@@ -379,6 +472,7 @@
 
 ; (doseq (x coll) body...) evaluates the body for each item of coll in turn.
 (defmacro doseq ((x coll) & body)
+  "Evaluates the body for each item of coll in turn, with x bound to it."
   (if (awaits? `(let (,x nil) ,@body))
       `(let (loop# (async-lambda (items#)
                      (unless (empty? items#)
@@ -392,6 +486,7 @@
          (loop# (cached-seq ,coll)))))
 
 (define (reverse coll)
+  "A list of the items of coll in the opposite order."
   (let (loop (lambda (items done)
                (if (empty? items) done (loop (rest items) (cons (first items) done)))))
     (loop (cached-seq coll) (list))))
@@ -412,33 +507,43 @@
 (defmethod to-str ((x decimal)) (.ToString x System.Globalization.CultureInfo:InvariantCulture))
 
 ; The values as text, one after another. nil adds nothing.
-(define (str & xs) (System.String:Join "" (map to-str xs)))
+(define (str & xs)
+  "The values as text, one after another. nil adds nothing."
+  (System.String:Join "" (map to-str xs)))
 
 ; (join coll) or (join separator coll).
 (define (join x & more)
+  "The items of coll as text: (join coll), or (join separator coll) with the separator between each."
   (if (empty? more)
       (System.String:Join "" (map to-str x))
       (System.String:Join (to-str x) (map to-str (first more)))))
 
 ; print and println write their arguments with a space between each, and nil as nil.
 (define (spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
-(define (print & xs) (System.Console:Write (spaced xs)))
+(define (print & xs)
+  "Writes the arguments to the console with a space between each, and nil as nil."
+  (System.Console:Write (spaced xs)))
 ;; (doc name) prints the signature of what name is bound to, and what it does if that was written.
 (defmacro doc (name)
   "Prints the signature of a name, and what it does if that was written."
   (list 'println (list 'doc-string (list 'quote name))))
 
-(define (println & xs) (System.Console:WriteLine (spaced xs)))
+(define (println & xs)
+  "Writes the arguments to the console with a space between each, and nil as nil, then a new line."
+  (System.Console:WriteLine (spaced xs)))
 
 ; Padding to a width. The character to pad with is a space unless one is given.
 (define (pad-left width x & fill)
+  "x as text, padded on the left to the width. The character to pad with is a space unless one is given."
   (.PadLeft (str x) width (if (empty? fill) #\space (first fill))))
 
 (define (pad-right width x & fill)
+  "x as text, padded on the right to the width. The character to pad with is a space unless one is given."
   (.PadRight (str x) width (if (empty? fill) #\space (first fill))))
 
 ; Where the space cannot be even, the extra is on the right.
 (define (center width x & fill)
+  "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right."
   (let (text (str x)
         length (.Length text)
         left (System.Convert:ToInt32 (System.Math:Floor (double (/ (+ width length) 2)))))
@@ -526,12 +631,15 @@
 
 ; (cj-format "%s is %d" name age)
 (define (cj-format control & args)
+  "Formats the arguments with Clojure-style % directives, such as (cj-format \"%s is %d\" name age)."
   (format-pieces (drop 0 (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])"))
                  args
                  (new System.Text.StringBuilder)
                  control))
 
-(define (printf control & args) (System.Console:Write (apply cj-format control args)))
+(define (printf control & args)
+  "Writes what cj-format would give to the console."
+  (System.Console:Write (apply cj-format control args)))
 
 ; ---- format, which is .NET's String.Format
 
@@ -548,6 +656,7 @@
 ; A destination of nil or true in place of the control string, as in (format nil "~a" x), is cl-format: the text, or
 ; written to the console with nil given back.
 (define (format control & args)
+  "Formats with .NET String.Format, as (format \"{0} owes {1:N2}\" name total), in the invariant culture unless a culture comes first. A destination of nil or true in place of the control string is cl-format: the text, or written to the console."
   (if (or (equals control nil) (equals control true))
       (if control
           (do (apply cl-format control args) nil)
@@ -627,7 +736,9 @@
 
 (define (cl-character token) (if (list? token) (nth 3 token) nil))
 
-(define (nth n coll) (first (drop n coll)))
+(define (nth n coll)
+  "The item of coll at index n, counting from 0."
+  (first (drop n coll)))
 
 ; Reads nodes until the closing directive, or ~; when inside another. Returns (nodes closing-token tokens-left).
 ; The nodes are gathered backwards.

@@ -36,7 +36,8 @@ public class CompleterTests
     public void WhatHasNoParameters_IsDescribedByWhatItIs()
     {
         Assert.Equal("(quote x) - Gives x as it is written, without evaluating it. 'x is short for it.", Details("(quot")["quote"]);
-        Assert.Equal("macro", Details("(whe")["when"]);
+        Assert.Equal("macro - Evaluates the body if test is true, and gives nil if not.", Details("(whe")["when"]);
+        Assert.Equal("macro", Details("(m", "(defmacro mac (x) x)")["mac"]);
         Assert.Equal("value", Details("(pi", "(define pie 3)")["pie"]);
         Assert.Equal("REPL command", Details("(in-m")["in-module"]);
     }
