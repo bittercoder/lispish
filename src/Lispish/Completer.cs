@@ -41,7 +41,7 @@ public sealed class Completer(Evaluator evaluator)
         if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]), kind: _ => "function");
 
         var colon = token.IndexOf(':');
-        if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
+        if (colon >= 0) return Members(text, start + colon + 1, token[..colon], token[(colon + 1)..]);
 
         var dot = token.LastIndexOf('.');
         if (dot >= 0)
@@ -154,13 +154,28 @@ public sealed class Completer(Evaluator evaluator)
 
     private static string FirstLine(string doc) => doc.TrimStart().Split('\n')[0].Trim();
 
-    private Completions Members(int start, string typeName, string typed)
+    private Completions Members(string text, int start, string typeName, string typed)
     {
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
         var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
-        return !typed.Contains(':') && isName && DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
+        if (typed.Contains(':') || !isName) return Completions.None;
+        return DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
             ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")
-            : Completions.None;
+            : Matching(start, typed, StaticsWritten(text, typeName), kind: _ => "member");
+    }
+
+    // The static members of a class that the text defines.
+    private static IEnumerable<string> StaticsWritten(string text, string className)
+    {
+        foreach (var form in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List))
+        {
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } name, ..]
+                || text[head.Start..head.End] != "defclass" || text[name.Start..name.End] != className)
+                continue;
+            foreach (var member in form.Children.Skip(2).Concat(form.Children.Skip(2).Where(m => m.Kind == NodeKind.List).SelectMany(m => m.Children)))
+                if (member is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } kind, { Kind: NodeKind.Atom } member1, ..] } && text[kind.Start..kind.End] == "static")
+                    yield return text[member1.Start..member1.End];
+        }
     }
 
     // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
