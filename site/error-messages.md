@@ -95,7 +95,7 @@ Some calls have no expression for the argument, as with `apply`, a function pass
 the built-in itself, such as `second`. The whole call is underlined then, and the value is shown.
 
 This covers arithmetic, numeric conversions, comparisons, the list and sequence functions, record accessors,
-`satisfies?`, and the items of `dict` and `hash-set`. A nil or repeated key of a `dict` is underlined in the same way,
+`satisfies?`, and the items of `mutable-dict` and `mutable-set`. A nil or repeated key of a `mutable-dict` is underlined in the same way,
 and so is a zero that `/` was given to divide by.
 
 ## What code sees

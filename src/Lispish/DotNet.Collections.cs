@@ -2,7 +2,7 @@ using System.Collections;
 
 namespace Lispish;
 
-// Makes the collections that dict and hash-set ask for.
+// Makes the collections that mutable-dict and mutable-set ask for.
 internal static partial class DotNet
 {
     public static SExprBase MakeDictionary(
@@ -10,33 +10,33 @@ internal static partial class DotNet
     {
         keyType ??= SharedType(entries.Select(e => e.Key));
         valueType ??= SharedType(entries.Select(e => e.Value));
-        RequireItemType(keyType, "dict");
-        RequireItemType(valueType, "dict");
+        RequireItemType(keyType, "mutable-dict");
+        RequireItemType(valueType, "mutable-dict");
         var type = typeof(Dictionary<,>).MakeGenericType(keyType, valueType);
         var dictionary = (IDictionary)Activator.CreateInstance(type)!;
         for (var i = 0; i < entries.Count; i++)
         {
             var (key, value) = entries[i];
-            var converted = ItemAs(key, keyType, "dict", 2 * i) 
-                ?? throw BadKey("dict: a key cannot be nil", key, 2 * i, "Nil key", "this key is nil");
+            var converted = ItemAs(key, keyType, "mutable-dict", 2 * i) 
+                ?? throw BadKey("mutable-dict: a key cannot be nil", key, 2 * i, "Nil key", "this key is nil");
             if (dictionary.Contains(converted))
-                throw BadKey($"dict: the key {key.ToSyntax()} is given twice", key, 2 * i,
+                throw BadKey($"mutable-dict: the key {key.ToSyntax()} is given twice", key, 2 * i,
                     "Duplicate key", "this key is already in the dict");
-            dictionary.Add(converted, ItemAs(value, valueType, "dict", 2 * i + 1));
+            dictionary.Add(converted, ItemAs(value, valueType, "mutable-dict", 2 * i + 1));
         }
 
         return new DotNetObject(dictionary);
     }
 
     private static EvalException BadKey(string message, SExprBase key, int argument, string title, string note) =>
-        EvalException.Blaming(message, new Blame(argument, "dict", "", key) { Fault = (title, note) });
+        EvalException.Blaming(message, new Blame(argument, "mutable-dict", "", key) { Fault = (title, note) });
 
     public static SExprBase MakeHashSet(Type? type, IReadOnlyList<SExprBase> items)
     {
         type ??= SharedType(items);
-        RequireItemType(type, "hash-set");
+        RequireItemType(type, "mutable-set");
         var converted = Array.CreateInstance(type, items.Count);
-        for (var i = 0; i < items.Count; i++) converted.SetValue(ItemAs(items[i], type, "hash-set", i), i);
+        for (var i = 0; i < items.Count; i++) converted.SetValue(ItemAs(items[i], type, "mutable-set", i), i);
         return new DotNetObject(Activator.CreateInstance(typeof(HashSet<>).MakeGenericType(type), converted)!);
     }
 

@@ -67,7 +67,7 @@ static string Describe(SExprBase value) => value switch
 | hash map, hash set value | `MapValue`, `SetValue` | `Items` |
 | record | `RecordValue` | `Type` and `Values` |
 | function | `ClosureValue` or `BuiltinFunction` | give it to `Call` |
-| any other .NET object, such as a `dict` | `DotNetObject` | `Value` |
+| any other .NET object, such as a `mutable-dict` | `DotNetObject` | `Value` |
 
 `Evaluator.IsTruthy(value)` says whether a condition would take the value as true.
 

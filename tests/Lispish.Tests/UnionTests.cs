@@ -67,7 +67,7 @@ public class UnionTests
     [Fact]
     public void MatchEvaluatesItsValueOnce() =>
         Assert.Equal("(1 3)", Eval("""
-            (define calls (dict))
+            (define calls (mutable-dict))
             (put! calls "n" 0)
             (define (next) (put! calls "n" (+ (get calls "n") 1)) (circle (get calls "n")))
             (list (match (next) (circle r) r :else 0) (do (next) (match (next) (circle r) r :else 0)))
@@ -76,7 +76,7 @@ public class UnionTests
     [Fact]
     public void ACaseMissingFromMatchIsAnErrorBeforeAnythingRuns() =>
         Fails("match: not exhaustive, missing rect and dot",
-            "(define ran (dict)) (match (circle 1) (circle r) (put! ran \"yes\" true))");
+            "(define ran (mutable-dict)) (match (circle 1) (circle r) (put! ran \"yes\" true))");
 
     [Fact]
     public void OneMissingCaseIsNamed() =>

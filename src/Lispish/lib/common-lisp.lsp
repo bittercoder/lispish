@@ -152,7 +152,7 @@
   (if base (System.Math:Log x base) (System.Math:Log x)))
 
 ; Hash tables are dictionaries. gethash gives the value, or the default (nil) when the key is missing.
-(define (make-hash-table &key test size) (dict))
+(define (make-hash-table &key test size) (mutable-dict))
 (define (gethash key table &optional default)
   (if (has? table key) (get table key) default))
 
@@ -316,7 +316,7 @@
     tokens))
 (define (cl-for-number var tokens)
   (do
-    (define options (dict))
+    (define options (mutable-dict))
     (define remaining (cl-read-options tokens options))
     (define down (or (has? options "downfrom") (has? options "downto") (has? options "above")))
     (define start (if (has? options "from") (get options "from")
@@ -546,7 +546,7 @@
 ; PascalCase (human-powered-conveyance is HumanPoweredConveyance), with one object property for each slot and those of
 ; the superclass inherited. A slot is a name or (name :accessor f :reader f :writer f :initarg :k :initform expr :documentation "..."),
 ; where :accessor gives a function f and its setf. make-instance makes one, giving each slot its :initarg or its :initform.
-(define cl-classes (dict))
+(define cl-classes (mutable-dict))
 
 (define (cl-pascal name)
   (join (map (lambda (w) (if (equals w "") w (str (.ToUpperInvariant (.Substring w 0 1)) (.Substring w 1))))
@@ -680,7 +680,7 @@
 ; specific method runs, preceded by every :before method, most specific first, and followed by every :after method,
 ; least specific first. An :around method wraps all of those, and call-next-method (with the same arguments, or
 ; new ones) in an around or primary method goes on to the next one; next-method-p says whether there is one.
-(define cl-methods (dict))
+(define cl-methods (mutable-dict))
 
 (define (cl-param-name p) (if (list? p) (first p) p))
 (define (cl-marker? p) (and (symbol? p) (.StartsWith (str p) "&")))

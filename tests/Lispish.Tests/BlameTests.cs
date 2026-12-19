@@ -72,9 +72,9 @@ public sealed class BlameTests
     [InlineData("(apply 1 (list))", 8, "this is an Integer")]
     [InlineData("(apply + 1)", 10, "this is an Integer")]
     [InlineData("(satisfies? 1 2)", 13, "this is an Integer")]
-    // dict and hash-set
-    [InlineData("(hash-set System.Int32 1 \"a\")", 26, "this is a String")]
-    [InlineData("(dict (System.String System.Int32) (\"a\" :b))", 41, "this is a Keyword")]
+    // mutable-dict and mutable-set
+    [InlineData("(mutable-set System.Int32 1 \"a\")", 29, "this is a String")]
+    [InlineData("(mutable-dict (System.String System.Int32) (\"a\" :b))", 49, "this is a Keyword")]
     public void The_argument_at_fault_is_underlined(string source, int column, string label) =>
         Blames(source, 1, column, label);
 
@@ -121,7 +121,7 @@ public sealed class BlameTests
     [InlineData("(+ (await (System.Threading.Tasks.Task:FromResult 1))\n   x)", 2, 4)]
     [InlineData("(first (do (await (System.Threading.Tasks.Task:Delay 1))\n x))", 1, 8)]
     [InlineData("(await (System.Threading.Tasks.Task:Delay 1))\n  (await (first\n x))", 3, 2)]
-    [InlineData("(hash-set System.Int32 (await (System.Threading.Tasks.Task:FromResult 1))\n x)", 2, 2)]
+    [InlineData("(mutable-set System.Int32 (await (System.Threading.Tasks.Task:FromResult 1))\n x)", 2, 2)]
     public async Task Code_that_awaits_blames_the_argument_too(string body, int line, int column)
     {
         var source = $"(define x \"a\")\n(define-async (f)\n{body})\n(await (f))";
