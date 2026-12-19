@@ -190,3 +190,28 @@ test('a runtime that cannot be loaded is said, with what to do, and Run tries ag
     runner.run();
     assert.equal(FakeWorker.all.length, 2);
 });
+
+test('what was shown stays whole until the run has all of what replaces it', async () => {
+    view.output = [['value', 'built']];
+    runner.run();
+    worker().say({ type: 'ready' });
+    const { id } = asked('RunAsync');
+    worker().say({ type: 'output', id, kind: 'printed', text: 'a' });
+    worker().say({ type: 'output', id, kind: 'value', text: '1' });
+    assert.deepEqual(view.output, [['value', 'built']]);
+
+    await answer('RunAsync');
+    assert.deepEqual(view.output, [['printed', 'a'], ['value', '1']]);
+});
+
+test('a run that takes a while shows its output as it comes', async () => {
+    view.output = [['value', 'built']];
+    runner.run();
+    worker().say({ type: 'ready' });
+    const { id } = asked('RunAsync');
+    worker().say({ type: 'output', id, kind: 'printed', text: 'a' });
+    mock.timers.tick(2000);
+    worker().say({ type: 'output', id, kind: 'printed', text: 'b' });
+
+    assert.deepEqual(view.output, [['printed', 'a'], ['printed', 'b']]);
+});
