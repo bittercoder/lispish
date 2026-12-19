@@ -38,6 +38,9 @@ public sealed class ReferenceTests
         var rows = System.Text.RegularExpressions.Regex.Matches(index.Body, "<td><a href=\"[^\"]+#[^\"]+\">").Count;
         Assert.Equal(Entries.Count, rows);
         Assert.Equal(chapters.Count, index.Links.Distinct().Count());
+        // docs.js makes each row of it a link as a whole
+        Assert.Contains("<div class=\"reference-names\">", index.Body);
+        Assert.Contains("</table>\n</div>", index.Body);
     }
 
     [Fact]

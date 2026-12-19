@@ -16,6 +16,7 @@ export function mountDocs({ root, index: indexUrl }) {
     mountSearch(root, indexUrl);
     mountHeadingLinks();
     mountContents();
+    mountRowLinks();
 }
 
 // The navigation is at the side of the page, or a drawer on a narrow screen. Where there is room, whether it is shown
@@ -181,6 +182,18 @@ function mountHeadingLinks() {
 }
 
 // The section being read is the one that "On this page" shows as current.
+// A row of a table of names, as the reference's, is a link as a whole: a click anywhere in it follows the link in it, except
+// where a link was clicked, which does that itself, or text is being selected.
+function mountRowLinks() {
+    document.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const row = event.target.closest('.reference-names tbody tr');
+        const link = row && $('a', row);
+        if (!link || event.target.closest('a') || String(getSelection()).length > 0) return;
+        link.click();
+    });
+}
+
 function mountContents() {
     const links = $$('.toc a');
     if (links.length === 0) return;

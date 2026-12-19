@@ -441,6 +441,15 @@ p {
     line-height: 1.6;
 }
 
+/* The table of all the names: a row is a link as a whole. */
+.reference-names tbody tr {
+    cursor: pointer;
+}
+
+.reference-names tbody tr:hover {
+    background: var(--surface);
+}
+
 /* Code shown in a frame and coloured as an example is, but not run, such as the signatures of the reference. */
 .lispish-code {
     margin: 1.3em 0;

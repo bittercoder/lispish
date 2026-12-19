@@ -124,11 +124,12 @@ public static class ReferenceBuilder
         text.Append("## Chapters\n\n");
         foreach (var chapter in chapters)
             text.Append($"- [{chapter.Title}]({chapter.Slug}.md): {placed[chapter].Count} names\n");
-        text.Append("\n## All the names\n\n| Name | Kind | What it does |\n|---|---|---|\n");
+        text.Append("\n## All the names\n\n<div class=\"reference-names\">\n\n| Name | Kind | What it does |\n|---|---|---|\n");
         var all = chapters.SelectMany(c => placed[c].Select(p => (Chapter: c, Placed: p)))
             .OrderBy(x => x.Placed.Entry.Name, StringComparer.Ordinal).ThenBy(x => x.Placed.Id, StringComparer.Ordinal);
         foreach (var (chapter, p) in all)
             text.Append($"| [`{p.Entry.Name}`]({chapter.Slug}.md#{p.Id}) | {KindLabel(p.Entry.Kind)} | {Escape(Summary(p.Entry.Doc))} |\n");
+        text.Append("\n</div>\n");
         return text.ToString();
     }
 
