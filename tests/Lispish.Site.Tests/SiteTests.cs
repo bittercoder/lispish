@@ -257,4 +257,71 @@ public sealed class SiteTests : IDisposable
         Put("pages/index.md", "# Home\n\n[x](nowhere.md)\n");
         Assert.Contains("nowhere.md", Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
     }
+
+    [Fact]
+    public void EveryPage_HasASearchBox_ANavigationToggle_AndTheThemeButton_InTheHeader()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        var header = page[page.IndexOf("<header", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("id=\"navtoggle\"", header);
+        Assert.Contains("type=\"search\"", header);
+        Assert.Contains("id=\"theme\"", header);
+        Assert.Contains("id=\"results\"", header);
+        Assert.Contains("from '../docs.js'", page);
+        Assert.True(File.Exists(Path.Combine(Output, "docs.js")));
+        Assert.True(File.Exists(Path.Combine(Output, "search.js")));
+    }
+
+    // Before the page is painted, so that a hidden navigation does not flash open.
+    [Fact]
+    public void TheNavigationState_IsAppliedBeforeTheStyles()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("index.html");
+        Assert.InRange(page.IndexOf("dataset.nav", StringComparison.Ordinal), 0,
+            page.IndexOf("rel=\"stylesheet\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APage_ListsItsSections_InAnOnThisPageColumn()
+    {
+        TwoPages();
+        Put("pages/guide/a.md", "# A\n\n## Part one\n\n### Deeper\n\n## Part two\n");
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        Assert.Contains("<aside class=\"toc\" aria-label=\"On this page\">", page);
+        Assert.Contains("<a href=\"#part-one\">Part one</a>", page);
+        Assert.Contains("<a href=\"#part-two\">Part two</a>", page);
+        Assert.DoesNotContain("<a href=\"#deeper\">", page);
+        Assert.DoesNotContain("class=\"toc\"", Read("index.html"));
+    }
+
+    [Fact]
+    public void TheSearchIndex_HasEachPageAndSection_WithTheirText()
+    {
+        TwoPages();
+        Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
+        Put("pages/guide/a.md", "# A & B\n\nintro\n\n## Part one\n\nabout `define`\n\n```lisp\n(define x 1)\n```\n");
+        SiteBuilder.Build(Source, Output);
+
+        using var index = System.Text.Json.JsonDocument.Parse(Read("search-index.json"));
+        var pages = index.RootElement.GetProperty("pages");
+        Assert.Equal(2, pages.GetArrayLength());
+        Assert.Equal("guide/a.html", pages[1].GetProperty("url").GetString());
+        Assert.Equal("A & B", pages[1].GetProperty("title").GetString());
+        Assert.Equal("Guides", pages[1].GetProperty("chapter").GetString());
+
+        var entry = index.RootElement.GetProperty("entries").EnumerateArray()
+            .Single(e => e.GetProperty("id").GetString() == "part-one");
+        Assert.Equal(1, entry.GetProperty("page").GetInt32());
+        Assert.Equal("Part one", entry.GetProperty("heading").GetString());
+        Assert.Equal("about define", entry.GetProperty("text").GetString());
+        Assert.Equal("(define x 1)", entry.GetProperty("code").GetString());
+    }
 }
