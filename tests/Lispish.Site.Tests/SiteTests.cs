@@ -192,7 +192,7 @@ public sealed class SiteTests : IDisposable
     }
 
     [Fact]
-    public void EveryPage_EndsWithBackContentsAndNext()
+    public void EveryPage_EndsWithBackAndNext()
     {
         TwoPages();
         SiteBuilder.Build(Source, Output);
@@ -201,55 +201,20 @@ public sealed class SiteTests : IDisposable
         Assert.DoesNotContain("rel=\"prev\"", Read("index.html"));
         Assert.Contains("<a class=\"back\" rel=\"prev\" href=\"../index.html\">", Read("guide/a.html"));
         Assert.DoesNotContain("rel=\"next\"", Read("guide/a.html"));
-        Assert.Contains("<a class=\"up\" href=\"../contents.html\">Contents</a>", Read("guide/a.html"));
+        Assert.DoesNotContain("contents.html", Read("guide/a.html"));
     }
 
+    // The navigation at the side lists every page, and the one-page view was not practical to keep.
     [Fact]
-    public void TheContentsPage_ListsEachChaptersPagesAndSections()
+    public void ThereIsNoContentsPage_OrOnePage_AndTheHeaderDoesNotLinkToThem()
     {
         TwoPages();
-        Put("pages/nav.txt", "index.md\n[Guides]\nguide/a.md\n");
-        Put("pages/guide/a.md", "# A\n\n## Part one\n");
         SiteBuilder.Build(Source, Output);
 
-        var contents = Read("contents.html");
-        Assert.Contains("<h2>Guides</h2>", contents);
-        Assert.Contains("<a href=\"guide/a.html#part-one\">Part one</a>", contents);
-    }
-
-    [Fact]
-    public void OnePage_HasEveryPage_WithAnchorsThatStayApart()
-    {
-        TwoPages();
-        Put("pages/index.md", "# Home\n\n## Part\n\n[a](guide/a.md) [p](guide/a.md#part) [here](#part) [r](repl.md)\n");
-        Put("pages/guide/a.md", "# A\n\n## Part\n\n[back](../index.md)\n\n```lisp\n1\n```\n");
-        Put("pages/repl.md", "# REPL\n\n<div class=\"lispish-repl\"></div>\n");
-        Put("pages/nav.txt", "index.md\nguide/a.md\nrepl.md\n");
-        SiteBuilder.Build(Source, Output);
-
-        var all = Read("all.html");
-        Assert.Contains("<h2 id=\"guide-a\">A</h2>", all);
-        Assert.Contains("<h3 id=\"index--part\">", all);
-        Assert.Contains("<h3 id=\"guide-a--part\">", all);
-        Assert.Contains("href=\"#guide-a\">a</a>", all);
-        Assert.Contains("href=\"#guide-a--part\">p</a>", all);
-        Assert.Contains("href=\"#index--part\">here</a>", all);
-        Assert.Contains("href=\"#index\">back</a>", all);
-        Assert.Contains("href=\"repl.html\">r</a>", all);
-        Assert.DoesNotContain("class=\"lispish-repl\"", all);
-        Assert.Contains("class=\"lispish-example\"", all);
-        Assert.Contains("from './lispish-example.js'", all);
-    }
-
-    [Theory]
-    [InlineData("all.md")]
-    [InlineData("contents.md")]
-    public void APageThatWouldBeOverwritten_IsRefused(string name)
-    {
-        TwoPages();
-        Put($"pages/{name}", "# X\n");
-        Put("pages/nav.txt", $"index.md\nguide/a.md\n{name}\n");
-        Assert.Contains(name, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+        Assert.False(File.Exists(Path.Combine(Output, "contents.html")));
+        Assert.False(File.Exists(Path.Combine(Output, "all.html")));
+        Assert.DoesNotContain("all.html", Read("index.html"));
+        Assert.DoesNotContain("One page", Read("index.html"));
     }
 
     [Fact]
