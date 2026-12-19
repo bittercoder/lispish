@@ -4,8 +4,15 @@ namespace Lispish;
 /// What could be typed at the cursor: any of the items, in place of the text from Start to the cursor. Each item may
 /// have a description, in the same order, to say what it is.
 /// </summary>
-public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOnlyList<string?>? Details = null)
+public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOnlyList<string?>? Details = null,
+    IReadOnlyList<string?>? Kinds = null)
 {
+    /// <summary>
+    /// What the item is: function, macro, special-form, value, generic, protocol, record-type, built-in-type, class, member,
+    /// namespace, type or command; null if nothing is known of it.
+    /// </summary>
+    public string? Kind(int index) => Kinds is not null && index < Kinds.Count ? Kinds[index] : null;
+
     /// <summary>What the item is, or null if nothing is known of it.</summary>
     public string? Detail(int index) => Details is not null && index < Details.Count ? Details[index] : null;
 
@@ -29,7 +36,7 @@ public sealed class Completer(Evaluator evaluator)
 
         var token = text[start..cursor];
         var slash = token.IndexOf('/');
-        if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]));
+        if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]), kind: _ => "function");
 
         var colon = token.IndexOf(':');
         if (colon >= 0) return Members(start + colon + 1, token[..colon], token[(colon + 1)..]);
@@ -42,9 +49,11 @@ public sealed class Completer(Evaluator evaluator)
             var dotted = evaluator.GlobalNames()
                 .Where(n => n.StartsWith(token, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+            string? KindOfChild(string name, string parent) => DotNet.TryFindType($"{parent}.{name}", out _) ? "type" : "namespace";
             return dotted.Count == 0
-                ? Matching(start + dot + 1, token[(dot + 1)..], children)
-                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)), Describe);
+                ? Matching(start + dot + 1, token[(dot + 1)..], children, kind: child => KindOfChild(child, token[..dot]))
+                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)), Describe,
+                    name => evaluator.Describe(name) is var (kind, _) ? kind : KindOfChild(name[(dot + 1)..], token[..dot]));
         }
 
         // A REPL command is only recognised when it is the whole line.
@@ -53,7 +62,11 @@ public sealed class Completer(Evaluator evaluator)
             ? evaluator.GlobalNames().Concat(ReplCommands)
             : evaluator.GlobalNames();
         names = names.Concat(written.Keys).Concat(DotNet.Children(""));
-        return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line : Describe(name));
+        return Matching(start, token, names, name => written.TryGetValue(name, out var line) ? line.Detail : Describe(name),
+            name => written.TryGetValue(name, out var line) ? line.Kind
+                : ReplCommands.Contains(name) && evaluator.Describe(name) is null ? "command"
+                : evaluator.Describe(name) is var (kind, _) ? kind
+                : "namespace");
     }
 
     private static readonly HashSet<string> Definers =
@@ -61,9 +74,9 @@ public sealed class Completer(Evaluator evaluator)
 
     // What the text itself defines at its top level, by name, with the first line of each form. This holds even where the
     // text does not parse, and the name being typed is not counted. Later forms win over earlier ones.
-    private static Dictionary<string, string> Written(string text, int typing)
+    private static Dictionary<string, (string Detail, string Kind)> Written(string text, int typing)
     {
-        var found = new Dictionary<string, string>();
+        var found = new Dictionary<string, (string, string)>();
         foreach (var form in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List))
         {
             if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..] || !Definers.Contains(text[head.Start..head.End])) continue;
@@ -71,7 +84,19 @@ public sealed class Completer(Evaluator evaluator)
             if (name is not { Kind: NodeKind.Atom } || name.Start == typing) continue;
             var line = text[form.Start..Math.Min(form.End, text.Length)];
             var newline = line.IndexOf('\n');
-            found[text[name.Start..name.End]] = (newline < 0 ? line : line[..newline]).TrimEnd();
+            var word = text[head.Start..head.End];
+            var kind = word switch
+            {
+                "define" => second.Kind == NodeKind.List || form.Children is [_, _, { Kind: NodeKind.List } body, ..]
+                    && body.Children is [{ } first, ..] && text[first.Start..first.End] is "lambda" or "fn" ? "function" : "value",
+                "defmacro" => "macro",
+                "defpattern" or "defgeneric" or "defmethod" => "generic",
+                "defrecord" => "record-type",
+                "defclass" or "defexception" => "class",
+                "definterface" or "defprotocol" => "protocol",
+                _ => "record-type"
+            };
+            found[text[name.Start..name.End]] = ((newline < 0 ? line : line[..newline]).TrimEnd(), kind);
         }
 
         return found;
@@ -92,12 +117,13 @@ public sealed class Completer(Evaluator evaluator)
         // Only what could be a type's name is looked up, as .NET throws for some other text, such as "a[".
         var isName = typeName.All(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '<' or '>' or ',');
         return !typed.Contains(':') && isName && DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
-            ? Matching(start, typed, DotNet.StaticMemberNames(type))
+            ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")
             : Completions.None;
     }
 
     // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
-    private static Completions Matching(int start, string typed, IEnumerable<string> names, Func<string, string?>? describe = null)
+    private static Completions Matching(int start, string typed, IEnumerable<string> names, Func<string, string?>? describe = null,
+        Func<string, string?>? kind = null)
     {
         string[] items =
         [
@@ -108,6 +134,6 @@ public sealed class Completer(Evaluator evaluator)
         ];
         return items is [var only] && only == typed || items.Length == 0
             ? Completions.None
-            : new(start, items, describe is null ? null : [.. items.Select(describe)]);
+            : new(start, items, describe is null ? null : [.. items.Select(describe)], kind is null ? null : [.. items.Select(kind)]);
     }
 }

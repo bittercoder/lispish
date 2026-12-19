@@ -199,11 +199,12 @@ internal sealed partial class Server
             var range = index.Range(from, cursor);
             var own = _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
+            var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
             foreach (var name in completions.Items.Concat(own).Concat(ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
-                    ["kind"] = 3, // function: the commonest thing to call
+                    ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
                     ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 });
@@ -211,6 +212,20 @@ internal sealed partial class Server
 
         return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
     }
+
+    // The number that a language client knows an item's kind by. Without a kind, a name is most likely something to call.
+    private static int ItemKind(string? kind) => kind switch
+    {
+        "special-form" or "macro" or "command" => 14, // keyword
+        "value" or "local" => 6, // variable
+        "record-type" => 22, // struct
+        "class" or "built-in-type" or "type" => 7,
+        "protocol" => 8, // interface
+        "namespace" => 9, // module
+        "member" => 2, // method
+        "keyword" => 12, // value
+        _ => 3 // function
+    };
 
     // The names that a document's requires bring in: alias/name for each export once an alias and slash are typed, else the :refer names.
     private IEnumerable<string> ImportedNames(string uri, string typed)

@@ -55,6 +55,33 @@ public class CompleterTests
     public void WhatTheTextDefines_IsDescribedByItsFirstLine() =>
         Assert.Equal("(define (squarer x)", Details("(define (squarer x)\n  (* x x))\n(squa")["squarer"]);
 
+    // What each suggestion is, by name.
+    private static Dictionary<string, string?> Kinds(string source, string setup = "")
+    {
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
+        var found = new Completer(evaluator).Complete(source, source.Length);
+        return found.Items.Select((item, i) => (item, found.Kind(i))).ToDictionary(p => p.item, p => p.Item2);
+    }
+
+    [Fact]
+    public void EachNameHasAKind()
+    {
+        Assert.Equal("function", Kinds("(ma")["map"]);
+        Assert.Equal("macro", Kinds("(whe")["when"]);
+        Assert.Equal("special-form", Kinds("(quot")["quote"]);
+        Assert.Equal("value", Kinds("(pi", "(define pie 3)")["pie"]);
+        Assert.Equal("command", Kinds("(in-m")["in-module"]);
+        Assert.Equal("function", Kinds("(define (sq x) x)\n(s")["sq"]);
+        Assert.Equal("value", Kinds("(define total 3)\n(to")["total"]);
+        Assert.Equal("record-type", Kinds("(defrecord point (x y))\n(poi")["point"]);
+        Assert.Equal("class", Kinds("(defclass shape)\n(sha")["shape"]);
+        Assert.Equal("member", Kinds("(System.Math:Ab")["Abs"]);
+    }
+
+    [Fact]
+    public void ADotNetName_HasNoKindButNamespaceOrType() => Assert.Equal("namespace", Kinds("(System.Collections.Gen")["Generic"]);
+
     [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
