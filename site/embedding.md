@@ -64,7 +64,9 @@ static string Describe(SExprBase value) => value switch
 | `nil`, `true`, `false` | `NilValue`, `BooleanValue` | `Value` of a boolean |
 | list | `List` | a collection of `SExprBase` |
 | lazy sequence, as `map` gives | a type that implements `ISequence` | `TryUncons` gives one item at a time |
-| hash map, hash set value | `MapValue`, `SetValue` | `Items` |
+| vector | `VectorValue` | `Items`, an `ImmutableArray<SExprBase>` |
+| map, set | `MapValue`, `SetValue` | `Items`, an `ImmutableDictionary` or `ImmutableHashSet` of `SExprBase` |
+| atom | `AtomCell` | `Value`, which changes; `CompareAndSet` and `Set` change it |
 | record | `RecordValue` | `Type` and `Values` |
 | function | `ClosureValue` or `BuiltinFunction` | give it to `Call` |
 | any other .NET object, such as a `mutable-dict` | `DotNetObject` | `Value` |
@@ -273,4 +275,25 @@ evaluator.EvalAll("""
     """);
 
 await Task.Delay(100); // give the handler time to fail before the program ends
+```
+
+## Processes and sharing
+
+These settings are properties of the `Evaluator`. Set them before the program runs.
+
+| Property | What it is for |
+| --- | --- |
+| `ProcessThreads` | how many threads run the [processes](processes.md); set it before the first one starts |
+| `ProcessCrashed` | told of a process that ended with an error; standard error unless set |
+| `SharingCheck` | what `spawn` does about an argument, or a variable its function uses, that is not immutable: `Off`, `Warn` (the default) or `Strict`, which makes it an error. A program changes it with `(sharing-check :strict)` |
+| `SharingWarning` | told of each one that `Warn` finds; standard error unless set |
+
+```csharp
+using Lispish;
+
+var evaluator = new Evaluator
+{
+    SharingCheck = SharingCheck.Strict,
+    SharingWarning = message => Console.Error.WriteLine(message)
+};
 ```

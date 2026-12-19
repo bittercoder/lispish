@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 
 namespace Lispish;
 
@@ -887,7 +888,7 @@ internal sealed class ProcessSystem
 
 /// <summary>
 /// What is sent to a process is a copy of it where it can be changed, so that two processes never share something that
-/// one of them may change. A dict or a hash-set is copied, with those inside it, and so is a list, a vector or a record
+/// one of them may change. A mutable-dict or a mutable-set is copied, with those inside it, and so is a list, vector, map, set or record
 /// that holds one. Anything that cannot be changed is passed on as it is, which costs a look at what a list holds. Any
 /// other .NET object is passed on as it is, so what it is for is up to the program.
 /// </summary>
@@ -909,8 +910,19 @@ internal static class MessageCopy
             VectorValue vector => Items(vector.Items, depth, out var items) ? new VectorValue([.. items]) : vector,
             RecordValue record => Items(record.Values, depth, out var items)
                 ? new RecordValue(record.Type, [.. items]) : record,
+            SetValue set => Items(set.Items, depth, out var items) ? new SetValue([.. items]) : set,
+            MapValue map => Entries(map, depth),
             _ => message
         };
+    }
+
+    // The map, or a copy of it if a key or a value was copied.
+    private static SExprBase Entries(MapValue map, int depth)
+    {
+        if (!Items(map.Items.SelectMany(e => new[] { e.Key, e.Value }), depth, out var flat)) return map;
+        var copy = ImmutableDictionary.CreateBuilder<SExprBase, SExprBase>();
+        for (var i = 0; i < flat.Length; i += 2) copy[flat[i]] = flat[i + 1];
+        return new MapValue(copy.ToImmutable());
     }
 
     // Whether anything in the items was copied, and if so the items, which are the copies.

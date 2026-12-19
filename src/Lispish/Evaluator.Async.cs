@@ -204,11 +204,9 @@ public sealed partial class Evaluator
                         case "throw" when list.Count == 2:
                         case "cast" or "as" when list.Count == 3:
                             return Eval(await Carry(ResolveAsync(list, list.Count - 1, env)), env);
-                        case "mutable-dict" or "dict":
-                            Deprecated(special.Name, "dict", "mutable-dict");
+                        case "mutable-dict":
                             return Eval(await Carry(ResolveDictAsync(list, env)), env);
-                        case "mutable-set" or "hash-set":
-                            Deprecated(special.Name, "hash-set", "mutable-set");
+                        case "mutable-set":
                             return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
                         case "new" when list.Count >= 2:
                         case "base" when list.Count >= 3:

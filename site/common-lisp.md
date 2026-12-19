@@ -141,7 +141,7 @@ returns, gives the value of the loop, and otherwise it is the `collect`, `append
 
 The reader takes Common Lisp's number, character and vector syntax with or without the module: `#x1F`, `#b101`,
 `3.5d0`, `#C(1 2)`, `#\u03BB` and `#(1 2 3)`. See [numbers](numbers.md) and [vectors](collections.md#vectors). A `#(...)`
-vector is immutable.
+vector is immutable, and its items are evaluated, where Common Lisp takes them as constants.
 
 `make-array` takes a size or a list of sizes. It gives a `System.Array` of that rank, with every element `0` unless
 `:initial-element` or `:initial-contents` (nested lists) say otherwise. With `:adjustable` or `:fill-pointer` it gives a

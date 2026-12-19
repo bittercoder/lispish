@@ -1,69 +1,13 @@
-# Dictionaries and sets
+# Collections
 
-`mutable-dict` makes a .NET `Dictionary`, and `mutable-set` a `HashSet`. Unlike lists, these can be changed. Maps and sets, further down, never change, and are what `{...}` and `#{...}` make: use those unless a collection has to be changed in place, and keep a changeable one to one process.
+Lists are the basic collection. Three more never change once they are made: vectors, written `#(1 2 3)`, maps, written
+`{:a 1}`, and sets, written `#{1 2}`. Because they never change, they can be shared between processes, and sent in a
+message without being copied, so they are the ones to use. When something does have to change, keep it in an atom, which
+holds one of them and swaps it for another, or in a server process (see [processes](processes.md)).
 
-These were called `dict` and `hash-set`. Those names still work, and say once that they are old. The `dict` pattern of `match` keeps its name.
-
-## Dictionaries
-
-Give each entry as `(key value)`. Keys and values are expressions.
-
-```lisp
-(define ages (mutable-dict ("Ada" 36) ("Alan" 41)))
-
-(get ages "Ada")
-;=> 36
-(get ages "Grace")
-;=> nil
-(get ages "Grace" 0)
-;=> 0
-(has? ages "Grace")
-;=> false
-(put! ages "Grace" 45)
-;=> 45
-(.Count ages)
-;=> 3
-(map (=> pair (.Key pair)) ages)
-;=> ("Ada" "Alan" "Grace")
-```
-
-The types are those that all the keys share, and that all the values share, or else `object`. To choose them, write
-them first, which an empty dictionary usually needs.
-
-```lisp
-(define scores (mutable-dict (string int)))
-(put! scores "Ada" 10)
-
-(get scores "Ada")
-;=> 10
-scores
-;=> #<System.Collections.Generic.Dictionary<System.String,System.Int32>>
-```
-
-Giving a key twice in `mutable-dict` is an error. `put!` replaces the value of a key that is already there.
-
-## Sets
-
-A set holds each item once. As with `mutable-dict`, the type can be written first or left to the items.
-
-```lisp
-(define tags (mutable-set "a" "b" "a"))
-(define sizes (mutable-set int 1 2 3))
-
-(.Count tags)
-;=> 2
-(has? tags "b")
-;=> true
-(.Add tags "c")
-;=> true
-(.Add tags "a")
-;=> false
-(map identity tags)
-;=> ("a" "b" "c")
-```
-
-A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
-or a key like any other. In the same way, a program's own `mutable-dict` or `mutable-set` is called instead of these.
+The items of a literal are evaluated, as in Clojure, so `{:total (+ 1 2)}` is `{:total 3}`. Quote one to get the data:
+`'{:total (+ 1 2)}`. For a collection that is changed in place there are `mutable-dict` and `mutable-set`, further down,
+and any other .NET collection.
 
 ## Vectors
 
@@ -146,6 +90,9 @@ set. `keys` and `vals` give the lists of a map's keys and values.
 
 `hash-map?` and `set?` tell one.
 
+`match` has no pattern for a map yet. The `dict` pattern fits a .NET dictionary such as a `mutable-dict`, and does not fit a
+map, so use `get` on a map instead.
+
 ## Atoms
 
 An atom is a cell that holds one value and can be read and changed from any process. Keep an immutable value in it, such as a
@@ -185,6 +132,67 @@ it was made in.
 (immutable? (list 1 (mutable-set 2)))
 ;=> false
 ```
+
+## Mutable dictionaries
+
+`mutable-dict` makes a .NET `Dictionary`. Unlike a map, it is changed in place, so keep it to one process: the arguments of `spawn`, and what a spawned function uses, are shared, while a message is copied. Give each entry as `(key value)`. Keys and values are expressions.
+
+```lisp
+(define ages (mutable-dict ("Ada" 36) ("Alan" 41)))
+
+(get ages "Ada")
+;=> 36
+(get ages "Grace")
+;=> nil
+(get ages "Grace" 0)
+;=> 0
+(has? ages "Grace")
+;=> false
+(put! ages "Grace" 45)
+;=> 45
+(.Count ages)
+;=> 3
+(map (=> pair (.Key pair)) ages)
+;=> ("Ada" "Alan" "Grace")
+```
+
+The types are those that all the keys share, and that all the values share, or else `object`. To choose them, write
+them first, which an empty dictionary usually needs.
+
+```lisp
+(define scores (mutable-dict (string int)))
+(put! scores "Ada" 10)
+
+(get scores "Ada")
+;=> 10
+scores
+;=> #<System.Collections.Generic.Dictionary<System.String,System.Int32>>
+```
+
+Giving a key twice in `mutable-dict` is an error. `put!` replaces the value of a key that is already there.
+
+## Mutable sets
+
+`mutable-set` makes a .NET `HashSet`, which holds each item once. As with `mutable-dict`, the type can be written first or left to the items.
+
+```lisp
+(define tags (mutable-set "a" "b" "a"))
+(define sizes (mutable-set int 1 2 3))
+
+(.Count tags)
+;=> 2
+(has? tags "b")
+;=> true
+(.Add tags "c")
+;=> true
+(.Add tags "a")
+;=> false
+(map identity tags)
+;=> ("a" "b" "c")
+```
+
+A name is read as a type only if the program has not defined it, so a variable called `object` or `guid` is an item
+or a key like any other. In the same way, a program's own `mutable-dict` or `mutable-set` is called instead of these.
 
 ## Other .NET collections
 

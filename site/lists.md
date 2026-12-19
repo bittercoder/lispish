@@ -20,8 +20,8 @@ numbers
 ;=> (a (b 1) "c")
 ```
 
-There are no vector, map or set literals. For those, use .NET's collections.
-[`mutable-dict` and `mutable-set`](collections.md) make dictionaries and sets.
+For a run of items read by position, a map from keys to values, or a set, see [collections](collections.md): `#(1 2 3)`,
+`{:a 1}` and `#{1 2}`. They never change either.
 
 ## What is a list
 

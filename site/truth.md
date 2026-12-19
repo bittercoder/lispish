@@ -69,7 +69,7 @@ It is the usual test for the end of a list in a recursive function.
 `equals` is true when two values have the same type and value. It never fails.
 
 `=` compares numbers by value, much as `==` does in C#, so `1` equals `1.0`. It raises an error for values of
-different kinds, rather than answering false. Anything may be compared with `nil`. Lists are compared item by item.
+different kinds, rather than answering false. Anything may be compared with `nil`. Lists are compared item by item, and maps and sets by what they hold, in any order.
 
 ```lisp
 (= 1 1.0)
@@ -77,6 +77,8 @@ different kinds, rather than answering false. Anything may be compared with `nil
 (equals 1 1.0)
 ;=> false
 (= (list 1 2) (list 1 2))
+;=> true
+(= {:a 1 :b 2} {:b 2 :a 1})
 ;=> true
 (equals 1 "1")
 ;=> false
