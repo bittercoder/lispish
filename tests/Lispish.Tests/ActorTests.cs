@@ -130,8 +130,8 @@ public class ActorTests : IDisposable
           (call :later state (do (await (System.Threading.Tasks.Task:Delay 5)) (reply :done state)))
           (call :stop state (stop-server :normal :bye state))
           (call :fail state (throw (new System.InvalidOperationException "broke")))
-          (cast :reset state (noreply 0))
-          (cast (list :set n) state (noreply n))
+          (tell :reset state (noreply 0))
+          (tell (list :set n) state (noreply n))
           (info :tick state (noreply (+ state 1))))
         """;
 
@@ -156,13 +156,13 @@ public class ActorTests : IDisposable
     }
 
     [Fact]
-    public async Task ACastChangesTheStateAndGivesNoReply()
+    public async Task ATellChangesTheStateAndGivesNoReply()
     {
         await InProcess("""
             (let (c (spawn counter 5))
-              (log (cast c :reset))
+              (log (tell c :reset))
               (log (await (call c :get)))
-              (cast c (list :set 9))
+              (tell c (list :set 9))
               (log (await (call c :get))))
             """);
         Assert.Equal([":ok", "0", "9"], Log);
@@ -242,7 +242,7 @@ public class ActorTests : IDisposable
             (let (c (spawn counter 7))
               (register :counter c)
               (log (await (call :counter :get)))
-              (cast :counter :reset)
+              (tell :counter :reset)
               (log (await (call :counter :get))))
             """);
         Assert.Equal(["7", "0"], Log);
@@ -263,12 +263,16 @@ public class ActorTests : IDisposable
     public async Task ManyClientsCallOneServer()
     {
         await Run(Counter + """
-            (define c (spawn counter 0))
-            (define clients
-              (map (lambda (i) (spawn (async-lambda () (await (call c (list :add 1))))))
-                   (range 0 100)))
-            (doseq (p clients) (await (wait-exit p)))
-            (define me (spawn (async-lambda () (log (await (call c :get))))))
+            (define-async (wait-downs n)
+              (if (> n 0)
+                  (do (receive (list :down a b c) nil)
+                      (await (wait-downs (- n 1))))))
+            (define me (spawn (async-lambda ()
+                                (let (c (spawn counter 0))
+                                  (doseq (i (range 0 100))
+                                    (spawn-monitor (async-lambda () (await (call c (list :add 1))))))
+                                  (await (wait-downs 100))
+                                  (log (await (call c :get))))))) 
             (await (wait-exit me))
             """);
         Assert.Equal(["100"], Log);

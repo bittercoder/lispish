@@ -1447,3 +1447,79 @@
              ,(if timed?
                   `(if (receive-timeout? ,message) (do ,@after-body) ,chosen)
                   chosen))))))
+
+; ---- servers
+
+; What a clause of a server gives: (reply value state) answers a call, (noreply state) does not, and (stop-server reason
+; state) ends the server, or (stop-server reason value state) answers a call first.
+(define (reply value state) (list :reply value state))
+(define (noreply state) (list :noreply state))
+(define (stop-server reason value & more)
+  (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
+
+; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives.
+(define-async (server-loop handler state)
+  (receive
+    (list :call from ref request) (await (server-answer handler (await (handler :call request state)) from ref))
+    (list :tell message) (await (server-answer handler (await (handler :tell message state)) nil nil))
+    message (await (server-answer handler (await (handler :info message state)) nil nil))))
+
+(define-async (server-answer handler result from ref)
+  (let (tag (if (list? result) (first result) nil))
+    (cond (equals tag :reply) (do (send from (list :reply ref (second result)))
+                                (await (server-loop handler (nth 2 result))))
+          (equals tag :noreply) (await (server-loop handler (second result)))
+          (equals tag :stop) (exit (second result))
+          (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result))) (exit (second result)))
+          :else (union-fail "defserver" (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
+                                             (pr-str result))))))
+
+; (defserver name (init (params) body...) (call pattern state body...) (tell pattern state body...) (info pattern state
+; body...)) defines name as the function of a process, which is started with (spawn name argument...). The arguments are
+; those of init, which gives the first state. A call is answered by (reply value state), a tell and any other message by
+; (noreply state), and the state is passed on to the next. A call that no clause fits crashes the server, as does an
+; error in one. The clauses are those of match, may await, and a message of no other kind is info.
+(defmacro defserver (name & clauses)
+  (let (clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
+        init (first (clauses-of "init"))
+        handler (gensym "handler")
+        kind (gensym "kind")
+        message (gensym "message")
+        state (gensym "state")
+        args (gensym "args")
+        arms (lambda (of)
+               (apply concat (map (lambda (clause)
+                                    (list (second clause)
+                                          `(let (,(nth 2 clause) ,state) ,@(rest (rest (rest clause))))))
+                                  (clauses-of of))))
+        otherwise (lambda (of)
+                    (if (equals of "info")
+                        `(:else (noreply ,state))
+                        `(:else (union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
+    (when (nil? init) (union-fail "defserver" "needs an (init (params) body...) clause"))
+    `(define-async (,name & ,args)
+       (let (,handler (async-lambda (,kind ,message ,state)
+                        (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
+                              (equals ,kind :tell) (match ,message ,@(arms "tell") ,@(otherwise "tell"))
+                              :else (match ,message ,@(arms "info") ,@(otherwise "info"))))
+             ,state (await (apply (async-lambda ,(second init) ,@(rest (rest init))) ,args)))
+         (await (server-loop ,handler ,state))))))
+
+; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
+; or a name. It is an error if the server ends before it answers, or does not in time.
+(define-async (call server request & more)
+  (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
+        ref (monitor pid)
+        timeout (if (empty? more) 5000 (first more)))
+    (send pid (list :call (self) ref request))
+    (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) value)
+      (list :down r from reason) :when (equals r ref)
+      (throw (new System.InvalidOperationException (str "call: the server ended before it answered: " (pr-str reason))))
+      (after timeout
+        (demonitor ref)
+        (throw (new System.TimeoutException (str "call: no answer in " timeout " milliseconds")))))))
+
+; (tell server message) tells a server something and does not wait. The server is a pid or a name.
+(define (tell server message)
+  (send server (list :tell message))
+  :ok)
