@@ -42,6 +42,30 @@ public sealed class PlaygroundSession
     }
 
     /// <summary>
+    /// The closing brackets that code that stops inside a list, vector, map or set needs, in the order they are typed: empty
+    /// for code that is finished, and null where something other than a bracket is missing, as inside a string.
+    /// </summary>
+    public static string? Closers(string source)
+    {
+        var closers = new System.Text.StringBuilder();
+        while (true)
+        {
+            try
+            {
+                Parser.ParseAll(source + closers);
+                return closers.ToString();
+            }
+            catch (ParseException e)
+            {
+                var message = e.Message;
+                var at = message.IndexOf(", missing '", StringComparison.Ordinal);
+                if (!message.StartsWith("Unterminated", StringComparison.Ordinal) || at < 0 || closers.Length > 1000) return null;
+                closers.Append(message[at + ", missing '".Length]);
+            }
+        }
+    }
+
+    /// <summary>
     /// The code laid out to a width, without a final new line, as an editor holds it; null if it does not parse.
     /// </summary>
     public static string? Format(string source, int width)

@@ -64,6 +64,28 @@ public class RunTests
     public void Format_LaysCodeOutToTheWidth() =>
         Assert.Equal("(when a\n  b)", PlaygroundSession.Format("(when a b)", 6));
 
+    [Theory]
+    [InlineData("(define (f x) (+ x 1", "))")]
+    [InlineData("(a (b [c", ")))")]
+    [InlineData("(a {:k (b", ")})")]
+    [InlineData("(a #{1 2", ")")]
+    [InlineData("(a) ; (", "")]
+    [InlineData("(a)", "")]
+    [InlineData("", "")]
+    public void Closers_AreTheBracketsThatAreMissing(string source, string expected)
+    {
+        var closers = PlaygroundSession.Closers(source);
+        Assert.Equal(expected, closers);
+        Assert.NotNull(Parser.ParseAll(source + closers));
+    }
+
+    [Theory]
+    [InlineData("(a \"text")]
+    [InlineData("(a #| comment")]
+    [InlineData("(a))")]
+    public void Closers_AreNothingWhereBracketsAreNotWhatIsMissing(string source) =>
+        Assert.Null(PlaygroundSession.Closers(source));
+
     [Fact]
     public void Format_GivesNothingForCodeThatDoesNotParse() => Assert.Null(PlaygroundSession.Format("(a", 60));
 
