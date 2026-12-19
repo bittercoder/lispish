@@ -9,11 +9,11 @@ public partial class Evaluator
         DefineReadInterpolation();
     }
 
-    // (read-interpolation template) gives the control string for format, followed by the expressions for it.
-    private void DefineReadInterpolation() => DefineBuiltin("read-interpolation", args =>
+    // (%read-interpolation template) gives the control string for format, followed by the expressions for it.
+    private void DefineReadInterpolation() => DefineBuiltin("%read-interpolation", args =>
     {
         if (args is not [StringValue template])
-            throw new EvalException("read-interpolation expects a string", default);
+            throw new EvalException("%read-interpolation expects a string", default);
         try
         {
             var (control, expressions) = Parser.ParseInterpolation(template.Value);

@@ -122,14 +122,14 @@ public sealed partial class Evaluator
             signature: "map", doc: "A list of the keys of an immutable map, in no set order.");
         DefineBuiltin("vals", args => new List([.. Map("vals", One("vals", args), 0).Items.Values]),
             signature: "map", doc: "A list of the values of an immutable map, in no set order.");
-        DefineBuiltin("map-get", args =>
+        DefineBuiltin("%map-get", args =>
             args[0] switch
             {
                 MapValue map => map.Items.TryGetValue(args[1], out var value) ? value : args[2],
                 _ => args[2]
             },
             signature: "coll key default", doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
-        DefineBuiltin("map-has?", args => Boolean(args[0] switch
+        DefineBuiltin("%map-has?", args => Boolean(args[0] switch
         {
             MapValue map => map.Items.ContainsKey(args[1]),
             SetValue set => set.Items.Contains(args[1]),

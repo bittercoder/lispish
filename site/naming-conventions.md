@@ -44,8 +44,8 @@ that start alike sit together when they are listed and completed in an editor.
 ```
 
 Lispish does this where a family is small and its members are all about one kind of thing: `group-join`, `group-leave`
-and `group-send` are about process groups, and `child-start` and `child-shutdown` are about the children of a supervisor.
-A family that works on a record or union follows it too, with the type, then the field: `pair-first`, `dotnet-member-kind`.
+and `group-send` are about process groups, and `process-info` and `process-mailbox` are about a process. A family that
+works on a record or union follows it too, with the type, then the field: `pair-first`, `dotnet-member-kind`.
 
 Use verb first, as `add-item` does, for a single operation that acts on a thing that is plain from its arguments. The
 two shapes don't mix within a family: if you start `cart-total` and `cart-count`, don't add `add-to-cart`.
@@ -59,11 +59,13 @@ two shapes don't mix within a family: if you start `cart-total` and `cart-count`
 | `-async` | it awaits, so it is used in an async function | `define-async`, `delay-async` |
 
 A `?` name always gives `true` or `false`, and nothing else. It is a question about its argument, so it is named as one
-(`adult?`, not `check-adult?`).
+(`adult?`, not `check-adult?`). `some` has no `?` because it gives the first true result of its function, not `true`.
+`nil?` is true only of `nil`, and `empty?` is the test for an empty sequence or `nil`.
 
 A `!` name changes something that is already there, such as an atom, a mutable dictionary or a field. A function that
 makes a new value and leaves the old one alone has no `!`. `(sort items)` gives a new sorted sequence, so it does not
-have one.
+have one. `set!` assigns a name, field or indexer, `put!` puts a value in a mutable dictionary, and `add!` and `remove!`
+change a .NET event. `set` is a noun, which makes an immutable set.
 
 ```lisp
 (define (adult? age) (>= age 18))
@@ -112,7 +114,12 @@ Forms that test and then act put the test first: `if-let`, `when-let`. Write `(w
 7. **Use the same word for the same idea.** If one function says `remove`, another shouldn't say `delete` for the same
    thing. Call `(names)` to list what is already defined before choosing a word.
 8. **Let a [module](modules.md) do the grouping, rather than a prefix,** when the names are many or are private to one
-   file. `match-` and `format-` are prefixes only because Lispish's own names share one environment.
+   file, and export only what callers use.
+9. **Start a helper that is not for callers with `%`.** Lispish's own helpers, such as `%match-test`, are written this
+   way. `(names)` and completion leave them out, but they can still be called, which a macro's expansion needs. In a
+   module, leave a private helper out of the export list instead.
+10. **Say once what a thing is, and use that word.** Immutable maps are `hash-map` and mutable ones are `mutable-dict`,
+   and `get` and `has?` work on both. There is no `map-get` to learn.
 
 When you write .NET interop, the .NET names stay as .NET writes them: `Task:Delay` and `.Message` are in
 PascalCase because they are .NET members. Your own Lispish names around them are lower case with hyphens.

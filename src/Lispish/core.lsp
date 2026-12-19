@@ -411,7 +411,7 @@
 (define (has? coll x)
   "True if a dictionary has the key, or a set the item. nil is never a key."
   (cond (equals coll nil) false
-        (or (hash-map? coll) (set? coll)) (map-has? coll x)
+        (or (hash-map? coll) (set? coll)) (%map-has? coll x)
         (as System.Collections.Generic.IDictionary<string,object> coll)
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
         (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
@@ -422,7 +422,7 @@
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
-  (cond (hash-map? dictionary) (map-get dictionary key (if (empty? default) nil (first default)))
+  (cond (hash-map? dictionary) (%map-get dictionary key (if (empty? default) nil (first default)))
         (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
                         (has? dictionary key))
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
@@ -525,10 +525,10 @@
       (System.String:Join (to-str x) (map to-str (first more)))))
 
 ; print and println write their arguments with a space between each, and nil as nil.
-(define (spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
+(define (%spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
 (define (print & xs)
   "Writes the arguments to the console with a space between each, and nil as nil."
-  (System.Console:Write (spaced xs)))
+  (System.Console:Write (%spaced xs)))
 ;; (doc name) prints the signature of what name is bound to, and what it does if that was written.
 (defmacro doc (name)
   "Prints the signature of a name, and what it does if that was written."
@@ -536,7 +536,7 @@
 
 (define (println & xs)
   "Writes the arguments to the console with a space between each, and nil as nil, then a new line."
-  (System.Console:WriteLine (spaced xs)))
+  (System.Console:WriteLine (%spaced xs)))
 
 ; Padding to a width. The character to pad with is a space unless one is given.
 (define (pad-left width x & fill)
@@ -557,20 +557,7 @@
 
 ; ---- cj-format, with Clojure's % directives
 
-(define (format-fail & parts) (throw (new System.FormatException (apply str parts))))
-
-(defgeneric integral? (x))
-(defmethod integral? (x) false)
-(defmethod integral? ((x byte)) true)
-(defmethod integral? ((x int)) true)
-(defmethod integral? ((x bigint)) true)
-
-(defgeneric numeric? (x))
-(defmethod numeric? (x) (integral? x))
-(defmethod numeric? ((x float)) true)
-(defmethod numeric? ((x double)) true)
-(defmethod numeric? ((x decimal)) true)
-(defmethod numeric? ((x ratio)) true)
+(define (%format-fail & parts) (throw (new System.FormatException (apply str parts))))
 
 ; x shown with a .NET format string, the same way wherever the program runs
 (defgeneric net-format (spec x))
@@ -578,26 +565,26 @@
   (System.String:Format System.Globalization.CultureInfo:InvariantCulture (str "{0:" spec "}") x))
 (defmethod net-format (spec (x ratio)) (net-format spec (double x)))
 
-(define (needs-integer name x)
-  (if (integral? x) x (format-fail "cj-format: " name " needs an integer, got " (pr-str x))))
+(define (%needs-integer name x)
+  (if (integer? x) x (%format-fail "cj-format: " name " needs an integer, got " (pr-str x))))
 
-(define (needs-number name x)
-  (if (numeric? x) x (format-fail "cj-format: " name " needs a number, got " (pr-str x))))
+(define (%needs-number name x)
+  (if (number? x) x (%format-fail "cj-format: " name " needs a number, got " (pr-str x))))
 
 ; What a directive makes of its argument, before it is padded.
-(define (format-value conversion commas precision x)
+(define (%format-value conversion commas precision x)
   (case conversion
     "s" (let (text (if (equals x nil) "nil" (str x)))
           (if precision (.Substring text 0 (System.Math:Min (.Length text) precision)) text))
-    "S" (.ToUpperInvariant (format-value "s" commas precision x))
+    "S" (.ToUpperInvariant (%format-value "s" commas precision x))
     "c" (str x)
-    "d" (net-format (if commas "N0" "D") (needs-integer "%d" x))
-    ("x" "X") (net-format conversion (needs-integer (str "%" conversion) x))
-    "o" (System.Convert:ToString (needs-integer "%o" x) 8)
+    "d" (net-format (if commas "N0" "D") (%needs-integer "%d" x))
+    ("x" "X") (net-format conversion (%needs-integer (str "%" conversion) x))
+    "o" (System.Convert:ToString (%needs-integer "%o" x) 8)
     "b" (if x "true" "false")
-    "f" (net-format (str (if commas "N" "F") (or precision 6)) (needs-number "%f" x))
-    "e" (net-format (str "0." (.PadLeft "" (or precision 6) #\0) "e+00") (needs-number "%e" x))
-    (format-fail "cj-format: unknown directive %" conversion)))
+    "f" (net-format (str (if commas "N" "F") (or precision 6)) (%needs-number "%f" x))
+    "e" (net-format (str "0." (.PadLeft "" (or precision 6) #\0) "e+00") (%needs-number "%e" x))
+    (%format-fail "cj-format: unknown directive %" conversion)))
 
 ; A number padded with zeros keeps its sign in front of them.
 (define (zero-pad width text)
@@ -607,18 +594,18 @@
       (pad-left width text #\0)))
 
 ; One directive, such as "%-8.2f". Returns what it writes and the arguments it has left.
-(define (format-directive directive args control)
+(define (%format-directive directive args control)
   (let (match (System.Text.RegularExpressions.Regex:Match directive "^%([-+0,]*)(\\d*)(?:\\.(\\d+))?([A-Za-z%])$")
         group (lambda (n) (.Value (first (drop n (.Groups match))))))
-    (cond (not (.Success match)) (format-fail "cj-format: incomplete directive in " (pr-str control))
+    (cond (not (.Success match)) (%format-fail "cj-format: incomplete directive in " (pr-str control))
           (equals (group 4) "%") (list "%" args)
           (equals (group 4) "n") (list "\n" args)
-          (empty? args) (format-fail "cj-format: not enough arguments for " (pr-str control))
+          (empty? args) (%format-fail "cj-format: not enough arguments for " (pr-str control))
           :else
           (let (flag? (lambda (flag) (.Contains (group 1) flag))
                 width (if (equals (group 2) "") 0 (System.Int32:Parse (group 2)))
                 precision (if (equals (group 3) "") nil (System.Int32:Parse (group 3)))
-                value (format-value (group 4) (flag? ",") precision (first args))
+                value (%format-value (group 4) (flag? ",") precision (first args))
                 signed (if (and (flag? "+") (not (.StartsWith value "-"))) (str "+" value) value))
             (list (cond (flag? "-") (pad-right width signed)
                         (flag? "0") (zero-pad width signed)
@@ -626,23 +613,23 @@
                   (rest args))))))
 
 ; Splitting on the directives leaves them at the odd places, between the text to keep.
-(define (format-pieces pieces args out control)
+(define (%format-pieces pieces args out control)
   (let (text (first pieces))
-    (when (.Contains text "%") (format-fail "cj-format: incomplete directive in " (pr-str control)))
+    (when (.Contains text "%") (%format-fail "cj-format: incomplete directive in " (pr-str control)))
     (.Append out text)
     (if (empty? (rest pieces))
         (.ToString out)
-        (let (done (format-directive (second pieces) args control))
+        (let (done (%format-directive (second pieces) args control))
           (.Append out (first done))
-          (format-pieces (rest (rest pieces)) (second done) out control)))))
+          (%format-pieces (rest (rest pieces)) (second done) out control)))))
 
 ; (cj-format "%s is %d" name age)
 (define (cj-format control & args)
   "Formats the arguments with Clojure-style % directives, such as (cj-format \"%s is %d\" name age)."
-  (format-pieces (drop 0 (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])"))
-                 args
-                 (new System.Text.StringBuilder)
-                 control))
+  (%format-pieces (drop 0 (System.Text.RegularExpressions.Regex:Split control "(%[-+0,]*\\d*(?:\\.\\d+)?[A-Za-z%])"))
+                  args
+                  (new System.Text.StringBuilder)
+                  control))
 
 (define (printf control & args)
   "Writes what cj-format would give to the console."
@@ -654,9 +641,9 @@
 ;   (format culture "{0} owes {1:N2}" name total)
 ; The culture is the invariant one, as for the other ways of formatting, unless one comes first.
 
-(define (format-provider? x) (not (equals (as System.IFormatProvider x) nil)))
+(define (%format-provider? x) (not (equals (as System.IFormatProvider x) nil)))
 
-(define (format-with culture control args)
+(define (%format-with culture control args)
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
   (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args)))
 
@@ -668,9 +655,9 @@
       (if control
           (do (apply cl-format control args) nil)
           (apply cl-format control args))
-      (if (format-provider? control)
-          (format-with control (first args) (rest args))
-          (format-with System.Globalization.CultureInfo:InvariantCulture control args))))
+      (if (%format-provider? control)
+          (%format-with control (first args) (rest args))
+          (%format-with System.Globalization.CultureInfo:InvariantCulture control args))))
 
 ; ---- $: format with expressions in the braces, as C#'s $"..." has
 
@@ -688,61 +675,61 @@
 (defmethod symbol? (x) false)
 (defmethod symbol? ((x symbol)) true)
 
-(define (format-in culture control & args)
-  (unless (format-provider? culture) (format-fail "$: :culture needs a culture, got " (pr-str culture)))
-  (format-with culture control args))
+(define (%format-in culture control & args)
+  (unless (%format-provider? culture) (%format-fail "$: :culture needs a culture, got " (pr-str culture)))
+  (%format-with culture control args))
 
 ; What comes before the template: (bindings culture), where culture is a list of one expression or of none.
-(define (interpolation-options options bindings culture)
+(define (%interpolation-options options bindings culture)
   (if (empty? options)
       (list bindings culture)
       (let (option (first options))
         (cond (and (equals option :culture) (not (empty? (rest options))))
-              (interpolation-options (rest (rest options)) bindings (list (second options)))
+              (%interpolation-options (rest (rest options)) bindings (list (second options)))
               (and (list? option) (equals (.Count (drop 0 option)) 2) (symbol? (first option)))
-              (interpolation-options (rest options) `(,@bindings ,@option) culture)
-              :else (format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
+              (%interpolation-options (rest options) `(,@bindings ,@option) culture)
+              :else (%format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
 
 (defmacro $ (& parts)
   "Formats a string template with expressions in its braces, as C# $\"...\" does: ($ \"{name} has {(+ n 1)} new\"). Bindings and :culture may come before the template."
-  (when (empty? parts) (format-fail "$ needs a template"))
+  (when (empty? parts) (%format-fail "$ needs a template"))
   (let (backwards (reverse parts)
         template (first backwards))
-    (unless (string? template) (format-fail "$: the template must be a string, got " (pr-str template)))
-    (let (options (interpolation-options (reverse (rest backwards)) (list) (list))
-          read (read-interpolation template)
+    (unless (string? template) (%format-fail "$: the template must be a string, got " (pr-str template)))
+    (let (options (%interpolation-options (reverse (rest backwards)) (list) (list))
+          read (%read-interpolation template)
           call (if (empty? (second options))
                    `(format ,@read)
-                   `(format-in ,@(second options) ,@read)))
+                   `(%format-in ,@(second options) ,@read)))
       (if (empty? (first options)) call `(let ,(first options) ,call)))))
 
 ; ---- cl-format, with Common Lisp's ~ directives
 
 ; A control string is split into text and directives. A directive is read as (parameters colon? at? character), and
 ; one that encloses others, such as ~{ ... ~}, as (opening clauses closing) once they have been matched up.
-(define (cl-directive token)
+(define (%cl-directive token)
   (let (match (System.Text.RegularExpressions.Regex:Match
                token "^~((?:'.|[-+]?\\d+|,)*)([:@]*)([\\s\\S])$")
         group (lambda (n) (.Value (first (drop n (.Groups match))))))
-    (unless (.Success match) (format-fail "cl-format: incomplete directive " token))
+    (unless (.Success match) (%format-fail "cl-format: incomplete directive " token))
     (list (drop 0 (System.Text.RegularExpressions.Regex:Split (group 1) ",(?<!',)"))
           (.Contains (group 2) ":")
           (.Contains (group 2) "@")
           (.ToLowerInvariant (group 3)))))
 
-(define (cl-tokens pieces text?)
+(define (%cl-tokens pieces text?)
   (if (empty? pieces)
       (list)
       (let (piece (first pieces)
-            others (cl-tokens (rest pieces) (not text?)))
-        (cond (not text?) (cons (cl-directive piece) others)
-              (.Contains piece "~") (format-fail "cl-format: incomplete directive in " (pr-str piece))
+            others (%cl-tokens (rest pieces) (not text?)))
+        (cond (not text?) (cons (%cl-directive piece) others)
+              (.Contains piece "~") (%format-fail "cl-format: incomplete directive in " (pr-str piece))
               (equals piece "") others
               :else (cons piece others)))))
 
-(define (cl-closer opener) (case opener "{" "}" "[" "]" "(" ")" nil))
+(define (%cl-closer opener) (case opener "{" "}" "[" "]" "(" ")" nil))
 
-(define (cl-character token) (if (list? token) (nth 3 token) nil))
+(define (%cl-character token) (if (list? token) (nth 3 token) nil))
 
 (define (nth n coll)
   "The item of coll at index n, counting from 0."
@@ -750,64 +737,64 @@
 
 ; Reads nodes until the closing directive, or ~; when inside another. Returns (nodes closing-token tokens-left).
 ; The nodes are gathered backwards.
-(define (cl-read tokens closing done)
+(define (%cl-read tokens closing done)
   (cond (empty? tokens)
         (if closing
-            (format-fail "cl-format: ~" (case closing "}" "{" "]" "[" ")" "(") " has no ~" closing)
+            (%format-fail "cl-format: ~" (case closing "}" "{" "]" "[" ")" "(") " has no ~" closing)
             (list (reverse done) nil tokens))
         :else
         (let (token (first tokens)
-              character (cl-character token))
+              character (%cl-character token))
           (cond (and closing (or (equals character closing) (equals character ";")))
                 (list (reverse done) token (rest tokens))
                 (case character ("}" "]" ")" ";") true false)
-                (format-fail "cl-format: unexpected ~" character)
-                (cl-closer character)
-                (let (block (cl-read-clauses (rest tokens) (cl-closer character) (list)))
-                  (cl-read (second block) closing (cons (list token (first block)) done)))
-                :else (cl-read (rest tokens) closing (cons token done))))))
+                (%format-fail "cl-format: unexpected ~" character)
+                (%cl-closer character)
+                (let (block (%cl-read-clauses (rest tokens) (%cl-closer character) (list)))
+                  (%cl-read (second block) closing (cons (list token (first block)) done)))
+                :else (%cl-read (rest tokens) closing (cons token done))))))
 
 ; The clauses of a block, each with whether its ~; said it is the default: ((clauses) tokens-left).
-(define (cl-read-clauses tokens closing clauses)
-  (let (read (cl-read tokens closing (list))
+(define (%cl-read-clauses tokens closing clauses)
+  (let (read (%cl-read tokens closing (list))
         end (second read)
         all (cons (first read) clauses))
-    (if (equals (cl-character end) ";")
-        (cl-read-clauses (nth 2 read) closing all)
+    (if (equals (%cl-character end) ";")
+        (%cl-read-clauses (nth 2 read) closing all)
         (list (reverse all) (nth 2 read)))))
 
-(define (cl-need args)
-  (if (empty? args) (format-fail "cl-format: not enough arguments") (first args)))
+(define (%cl-need args)
+  (if (empty? args) (%format-fail "cl-format: not enough arguments") (first args)))
 
 ; The nth parameter as a number, or the character after a ', or the default.
-(define (cl-parameter parameters n default)
+(define (%cl-parameter parameters n default)
   (let (text (if (empty? (drop n parameters)) "" (nth n parameters)))
     (cond (equals text "") default
           (.StartsWith text "'") (first (.ToCharArray (.Substring text 1)))
           :else (System.Int32:Parse text))))
 
-(define (cl-integer value parameters colon? at? radix)
-  (let (digits (cond (not (integral? value)) (str value)
+(define (%cl-integer value parameters colon? at? radix)
+  (let (digits (cond (not (integer? value)) (str value)
                      (equals radix 10) (net-format (if colon? "N0" "D") value)
                      (equals radix 16) (net-format "x" value)
                      :else (System.Convert:ToString value radix))
-        signed (if (and at? (integral? value) (>= value 0)) (str "+" digits) digits))
-    (pad-left (cl-parameter parameters 0 0) signed (cl-parameter parameters 1 #\space))))
+        signed (if (and at? (integer? value) (>= value 0)) (str "+" digits) digits))
+    (pad-left (%cl-parameter parameters 0 0) signed (%cl-parameter parameters 1 #\space))))
 
-(define (cl-fixed value parameters at?)
-  (let (places (cl-parameter parameters 1 nil)
+(define (%cl-fixed value parameters at?)
+  (let (places (%cl-parameter parameters 1 nil)
         digits (if places
-                   (net-format (str "F" places) (needs-number "~f" value))
+                   (net-format (str "F" places) (%needs-number "~f" value))
                    (str value))
         signed (if (and at? (not (.StartsWith digits "-"))) (str "+" digits) digits))
-    (pad-left (cl-parameter parameters 0 0) signed)))
+    (pad-left (%cl-parameter parameters 0 0) signed)))
 
 (define (title-case text)
   "The text with the first letter of each word in capitals and the rest lower case, in the invariant culture."
   (.ToTitleCase (.TextInfo System.Globalization.CultureInfo:InvariantCulture) (.ToLowerInvariant text)))
 
 ; Writes one directive and returns the arguments left. previous is the argument last taken, for ~:p.
-(define (cl-simple node args previous out)
+(define (%cl-simple node args previous out)
   (let (parameters (first node)
         colon? (second node)
         at? (nth 2 node)
@@ -815,49 +802,49 @@
         take (lambda (text) (.Append out text) (list (rest args) (first args)))
         keep (lambda (text) (.Append out text) (list args previous)))
     (case character
-      ("a" "s") (let (value (cl-need args)
+      ("a" "s") (let (value (%cl-need args)
                       text (cond (equals character "s") (pr-str value)
                                  (equals value nil) "nil"
                                  :else (str value))
-                      width (cl-parameter parameters 0 0))
+                      width (%cl-parameter parameters 0 0))
                   (take (if at? (pad-left width text) (pad-right width text))))
-      "d" (take (cl-integer (cl-need args) parameters colon? at? 10))
-      "x" (take (cl-integer (cl-need args) parameters colon? at? 16))
-      "o" (take (cl-integer (cl-need args) parameters colon? at? 8))
-      "b" (take (cl-integer (cl-need args) parameters colon? at? 2))
-      "f" (take (cl-fixed (cl-need args) parameters at?))
-      "$" (take (net-format "F2" (needs-number "~$" (cl-need args))))
+      "d" (take (%cl-integer (%cl-need args) parameters colon? at? 10))
+      "x" (take (%cl-integer (%cl-need args) parameters colon? at? 16))
+      "o" (take (%cl-integer (%cl-need args) parameters colon? at? 8))
+      "b" (take (%cl-integer (%cl-need args) parameters colon? at? 2))
+      "f" (take (%cl-fixed (%cl-need args) parameters at?))
+      "$" (take (net-format "F2" (%needs-number "~$" (%cl-need args))))
       "%" (keep "\n")
       "~" (keep "~")
-      "p" (let (count (if colon? previous (cl-need args))
+      "p" (let (count (if colon? previous (%cl-need args))
                 suffix (if (equals count 1) (if at? "y" "") (if at? "ies" "s")))
             (.Append out suffix)
             (if colon? (list args previous) (list (rest args) (first args))))
-      (format-fail "cl-format: unknown directive ~" character))))
+      (%format-fail "cl-format: unknown directive ~" character))))
 
 ; The text of ~{ ... ~}: the clause over and over, taking from items. ~^ stops when there is nothing left.
-(define (cl-repeat nodes items each? out)
+(define (%cl-repeat nodes items each? out)
   (unless (empty? items)
     (if each?
-        (do (cl-run nodes (cached-seq (first items)) nil out)
-          (cl-repeat nodes (rest items) each? out))
-        (let (state (cl-run nodes items nil out))
+        (do (%cl-run nodes (cached-seq (first items)) nil out)
+          (%cl-repeat nodes (rest items) each? out))
+        (let (state (%cl-run nodes items nil out))
           (unless (nth 2 state)
-            (cl-repeat nodes (first state) each? out))))))
+            (%cl-repeat nodes (first state) each? out))))))
 
-(define (cl-block node args previous out)
+(define (%cl-block node args previous out)
   (let (opening (first node)
         clauses (second node)
         colon? (second opening)
         at? (nth 2 opening)
-        run (lambda (nodes remaining) (cl-run nodes remaining previous out)))
+        run (lambda (nodes remaining) (%cl-run nodes remaining previous out)))
     (case (nth 3 opening)
       "{" (if at?
-              (do (cl-repeat (first clauses) args colon? out) (list (list) previous))
-              (do (cl-repeat (first clauses) (cached-seq (cl-need args)) colon? out)
+              (do (%cl-repeat (first clauses) args colon? out) (list (list) previous))
+              (do (%cl-repeat (first clauses) (cached-seq (%cl-need args)) colon? out)
                 (list (rest args) previous)))
       "(" (let (inner (new System.Text.StringBuilder)
-                state (cl-run (first clauses) args previous inner)
+                state (%cl-run (first clauses) args previous inner)
                 text (.ToString inner))
             (.Append out (cond (and colon? at?) (.ToUpperInvariant text)
                                colon? (title-case text)
@@ -868,41 +855,41 @@
                                :else (.ToLowerInvariant text)))
             state)
       "[" (cond
-           colon? (run (if (cl-need args) (second clauses) (first clauses)) (rest args))
-           at? (if (cl-need args) (run (first clauses) args) (list (rest args) previous))
-           :else (let (index (needs-integer "~[" (cl-need args))
+           colon? (run (if (%cl-need args) (second clauses) (first clauses)) (rest args))
+           at? (if (%cl-need args) (run (first clauses) args) (list (rest args) previous))
+           :else (let (index (%needs-integer "~[" (%cl-need args))
                        ; the last clause is the default if the one before it ended with ~:;
                        chosen (if (and (>= index 0) (not (empty? (drop index clauses))))
                                   (nth index clauses)
                                   nil))
-                   (run (or chosen (cl-default clauses)) (rest args)))))))
+                   (run (or chosen (%cl-default clauses)) (rest args)))))))
 
-(define (cl-default clauses) (if (empty? (rest (rest clauses))) (list) (last clauses)))
+(define (%cl-default clauses) (if (empty? (rest (rest clauses))) (list) (last clauses)))
 
 ; Returns (arguments-left previous-argument stopped?).
-(define (cl-run nodes args previous out)
+(define (%cl-run nodes args previous out)
   (if (empty? nodes)
       (list args previous false)
       (let (node (first nodes))
-        (cond (not (list? node)) (do (.Append out node) (cl-run (rest nodes) args previous out))
-              (equals (cl-character node) "^")
+        (cond (not (list? node)) (do (.Append out node) (%cl-run (rest nodes) args previous out))
+              (equals (%cl-character node) "^")
               (if (empty? args)
                   (list args previous true)
-                  (cl-run (rest nodes) args previous out))
+                  (%cl-run (rest nodes) args previous out))
               :else (let (state (if (list? (second node))
-                                    (cl-block node args previous out)
-                                    (cl-simple node args previous out)))
-                      (cl-run (rest nodes) (first state) (second state) out))))))
+                                    (%cl-block node args previous out)
+                                    (%cl-simple node args previous out)))
+                      (%cl-run (rest nodes) (first state) (second state) out))))))
 
 ; (cl-format nil "~{~a~^, ~}" items) gives the text; with true as the destination it is written to the console.
 (define (cl-format destination control & args)
   "Formats the arguments with Common Lisp ~ directives: with nil as the destination it gives the text, and with true it is written to the console."
   (unless (or (equals destination nil) (equals destination true))
-    (format-fail "cl-format: the destination must be nil or true"))
+    (%format-fail "cl-format: the destination must be nil or true"))
   (let (pieces (drop 0 (System.Text.RegularExpressions.Regex:Split
                         control "(~(?:'.|[-+]?\\d+|,)*[:@]*[\\s\\S])"))
         out (new System.Text.StringBuilder))
-    (cl-run (first (cl-read (cl-tokens pieces true) nil (list))) args nil out)
+    (%cl-run (first (%cl-read (%cl-tokens pieces true) nil (list))) args nil out)
     (if destination
         (System.Console:Write (.ToString out))
         (.ToString out))))
@@ -923,36 +910,36 @@
 (defmethod keyword? (x) false)
 (defmethod keyword? ((x keyword)) true)
 
-(define (fstr-parts parts) (map fstr-part parts))
+(define (%fstr-parts parts) (map %fstr-part parts))
 
-(define (fstr-part part)
+(define (%fstr-part part)
   (if (and (list? part) (not (empty? part)) (keyword? (first part)))
       (let (arguments (rest part))
         (case (first part)
           :fmt `(net-format ,(first arguments) ,(second arguments))
           :pr `(pr-str ,(first arguments))
-          :left `(pad-right ,(first arguments) (str ,@(fstr-parts (rest arguments))))
-          :right `(pad-left ,(first arguments) (str ,@(fstr-parts (rest arguments))))
-          :center `(center ,(first arguments) (str ,@(fstr-parts (rest arguments))))
+          :left `(pad-right ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
+          :right `(pad-left ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
+          :center `(center ,(first arguments) (str ,@(%fstr-parts (rest arguments))))
           :if `(if ,(first arguments)
-                   ,(fstr-part (second arguments))
-                   ,(fstr-part (nth 2 arguments)))
-          :each (fstr-each (first arguments) (rest arguments))
-          :when `(if ,(first arguments) (str ,@(fstr-parts (rest arguments))) "")
-          :lines `(join "\n" (list ,@(fstr-parts arguments)))
-          (format-fail "fstr: unknown directive " (first part))))
+                   ,(%fstr-part (second arguments))
+                   ,(%fstr-part (nth 2 arguments)))
+          :each (%fstr-each (first arguments) (rest arguments))
+          :when `(if ,(first arguments) (str ,@(%fstr-parts (rest arguments))) "")
+          :lines `(join "\n" (list ,@(%fstr-parts arguments)))
+          (%format-fail "fstr: unknown directive " (first part))))
       part))
 
-(define (fstr-each binding parts)
+(define (%fstr-each binding parts)
   (let (name (first binding)
         coll (second binding)
         options (rest (rest binding))
         separator (if (empty? options) "" (second options)))
-    `(join ,separator (map (lambda (,name) (str ,@(fstr-parts parts))) (cached-seq ,coll)))))
+    `(join ,separator (map (lambda (,name) (str ,@(%fstr-parts parts))) (cached-seq ,coll)))))
 
 (defmacro fstr (& parts)
   "Makes a string like str, with directives, which are lists that start with a keyword, such as (:fmt \"N2\" x) and (:each (x coll :sep \", \") part...)."
-  `(str ,@(fstr-parts parts)))
+  `(str ,@(%fstr-parts parts)))
 
 ; ---- unions
 
@@ -963,81 +950,81 @@
 (define case-unions (mutable-dict))   ; the name of a case -> a list of its union's name and the case's fields
 
 ; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
-(define (union-forget name)
+(define (%union-forget name)
   (doseq (c (get union-cases (str name)))
     (.Remove case-unions (first c)))
   (.Remove union-cases (str name)))
 
-(define (union-fail who message) (raise-error (str who ": " message)))
+(define (%union-fail who message) (raise-error (str who ": " message)))
 
 ; "a", "a and b", "a, b and c"
-(define (union-names names)
+(define (%union-names names)
   (if (< (count names) 2)
       (join names)
       (str (join ", " (take (- (count names) 1) names)) " and " (last names))))
 
 ; The first name that comes again after it, or nil.
-(define (union-first-duplicate names)
+(define (%union-first-duplicate names)
   (cond (empty? names) nil
         (some (lambda (m) (equals m (first names))) (rest names)) (first names)
-        :else (union-first-duplicate (rest names))))
+        :else (%union-first-duplicate (rest names))))
 
 ; The names of each case, and of its fields, are checked as defunion reads them.
-(define (union-check-case c seen)
+(define (%union-check-case c seen)
   (unless (and (list? c) (not (empty? c)) (symbol? (first c)))
-    (union-fail "defunion" (str "expected (case field...), got " (pr-str c))))
+    (%union-fail "defunion" (str "expected (case field...), got " (pr-str c))))
   (let (fields (rest c))
     (doseq (f fields)
       (unless (symbol? f)
-        (union-fail "defunion" (str "field names must be symbols, got " (pr-str f)))))
-    (when-let (twice (union-first-duplicate (map str fields)))
-      (union-fail "defunion" (str "duplicate field: " twice)))
+        (%union-fail "defunion" (str "field names must be symbols, got " (pr-str f)))))
+    (when-let (twice (%union-first-duplicate (map str fields)))
+      (%union-fail "defunion" (str "duplicate field: " twice)))
     (when (some (lambda (s) (equals s (str (first c)))) seen)
-      (union-fail "defunion" (str "duplicate case: " (str (first c)))))))
+      (%union-fail "defunion" (str "duplicate case: " (str (first c)))))))
 
-(define (union-check-cases name cases seen)
+(define (%union-check-cases name cases seen)
   (unless (empty? cases)
     (let (c (first cases))
-      (union-check-case c seen)
+      (%union-check-case c seen)
       (let (owner (get case-unions (str (first c))))
         (when (and owner (not (equals (first owner) (str name))))
-          (union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
-      (union-check-cases name (rest cases) (cons (str (first c)) seen)))))
+          (%union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
+      (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
 ; test for a value of any of them. match takes such a value apart.
 (defmacro defunion (name & written)
   "Defines a record for each case, as defrecord would, and name? to test for a value of any of them. match takes such a value apart."
   (unless (symbol? name)
-    (union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
+    (%union-fail "defunion" (str "expected a symbol to name the union, got " (pr-str name))))
   (let (struct? (equals (first written) :struct)
         rest-written (if struct? (rest written) written)
         members? (lambda (c) (and (list? c) (not (empty? c)) (equals (first c) :members)))
         members (filter members? rest-written)
         cases (filter (lambda (c) (not (members? c))) rest-written))
     (when (empty? cases)
-      (union-fail "defunion" (str name " needs at least one case")))
+      (%union-fail "defunion" (str name " needs at least one case")))
     (when (some keyword? cases)
-      (union-fail "defunion" ":struct is written first, straight after the name"))
+      (%union-fail "defunion" ":struct is written first, straight after the name"))
     (when (> (count members) 1)
-      (union-fail "defunion" "write the members of the union once, in one (:members ...)"))
+      (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
           ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
           (let (old (map first (get union-cases (str name))))
-            (union-forget name)
+            (%union-forget name)
             `(do ,@(map (lambda (c) `(forget-record ,c)) old)
                (defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members)))
           (or struct? (not (empty? members)))
-          (union-fail "defunion" "only a union of .NET types takes :struct or :members")
+          (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
           (some symbol? cases)
-          (union-fail "defunion"
-                      (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
-                           ") for a case with no fields"))
-          :else (union-define-records name cases))))
+          (%union-fail "defunion"
+                       (str "cannot mix cases with fields and .NET types: write (" (first (filter symbol? cases))
+                            ") for a case with no fields"))
+          :else (%union-define-records name cases))))
 
-(define (union-define-records name cases)
-  (union-check-cases name cases '())
-  (union-forget name)
+(define (%union-define-records name cases)
+  (%union-check-cases name cases '())
+  (%union-forget name)
   (put! union-cases (str name) (map (lambda (c) (map str c)) cases))
   (doseq (c cases)
     (put! case-unions (str (first c)) (cons (str name) (map str (rest c)))))
@@ -1065,396 +1052,396 @@
 ; ? (a test of the value), app (a pattern of what a function gives), == (equal to a value), dict and the records and types.
 (define pattern-expanders (mutable-dict))
 
-(define (pattern-check-name name)
+(define (%pattern-check-name name)
   (when (some (lambda (h) (equals h name)) (append match-core-heads (list "list" "quote")))
-    (union-fail "defpattern" (str name " is a pattern that match has"))))
+    (%union-fail "defpattern" (str name " is a pattern that match has"))))
 
 (defmacro defpattern (name params & body)
   "Defines a pattern for match: the body is given the parts of the pattern, and gives the pattern that it stands for."
-  `(do (pattern-check-name ,(str name))
+  `(do (%pattern-check-name ,(str name))
      (put! pattern-expanders ,(str name) (lambda ,params ,@body))
      ',name))
 
 ; A list pattern (a b & rest) as the constructors that it is made of, a head and a tail, or the empty list.
-(define (match-list-pattern items)
+(define (%match-list-pattern items)
   (cond (empty? items) '(%empty)
         (and (symbol? (first items)) (equals (str (first items)) "&"))
         (if (= (count items) 2)
-            (match-expand (second items))
-            (union-fail "match" "& takes the one pattern that follows it"))
-        :else (list '%cons (match-expand (first items)) (match-list-pattern (rest items)))))
+            (%match-expand (second items))
+            (%union-fail "match" "& takes the one pattern that follows it"))
+        :else (list '%cons (%match-expand (first items)) (%match-list-pattern (rest items)))))
 
 ; Each second item of the pairs that follow a pattern's head, as a pattern.
-(define (match-expand-pairs items)
+(define (%match-expand-pairs items)
   (cond (empty? items) '()
         (empty? (rest items)) items
-        :else (cons (first items) (cons (match-expand (second items)) (match-expand-pairs (rest (rest items)))))))
+        :else (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs (rest (rest items)))))))
 
 ; The pattern as the ones that the compiler knows.
-(define (match-expand pattern)
-  (let (head (match-head pattern))
+(define (%match-expand pattern)
+  (let (head (%match-head pattern))
     (cond (not head) pattern
           (get pattern-expanders head)
-          (match-expand (apply (get pattern-expanders head) (rest pattern)))
-          (equals head "list") (match-list-pattern (rest pattern))
+          (%match-expand (apply (get pattern-expanders head) (rest pattern)))
+          (equals head "list") (%match-list-pattern (rest pattern))
           (equals head "quote") (list '== pattern)
           (equals head "?")
-          (cond (< (count pattern) 2) (union-fail "match" "? takes a test")
+          (cond (< (count pattern) 2) (%union-fail "match" "? takes a test")
                 (= (count pattern) 2) pattern
-                :else (cons 'and (cons (list '? (second pattern)) (apply list (map match-expand (drop 2 pattern))))))
-          (equals head "==") (if (= (count pattern) 2) pattern (union-fail "match" "== takes one value"))
+                :else (cons 'and (cons (list '? (second pattern)) (apply list (map %match-expand (drop 2 pattern))))))
+          (equals head "==") (if (= (count pattern) 2) pattern (%union-fail "match" "== takes one value"))
           (equals head "app")
           (if (= (count pattern) 3)
-              (list (first pattern) (second pattern) (match-expand (nth 2 pattern)))
-              (union-fail "match" "app takes a function and a pattern"))
+              (list (first pattern) (second pattern) (%match-expand (nth 2 pattern)))
+              (%union-fail "match" "app takes a function and a pattern"))
           (equals head "dict")
           (if (even? (count (rest pattern)))
-              (cons (first pattern) (match-expand-pairs-of-dict (rest pattern)))
-              (union-fail "match" "dict takes a pattern for each key"))
-          (match-core? pattern) (cons (first pattern) (apply list (map match-expand (rest pattern))))
-          (match-record? pattern) (cons (first pattern) (apply list (map match-expand (rest pattern))))
-          (> (count pattern) 1) (cons (first pattern) (cons (match-expand (second pattern)) (match-expand-pairs (apply list (drop 2 pattern)))))
+              (cons (first pattern) (%match-expand-pairs-of-dict (rest pattern)))
+              (%union-fail "match" "dict takes a pattern for each key"))
+          (%match-core? pattern) (cons (first pattern) (apply list (map %match-expand (rest pattern))))
+          (%match-record? pattern) (cons (first pattern) (apply list (map %match-expand (rest pattern))))
+          (> (count pattern) 1) (cons (first pattern) (cons (%match-expand (second pattern)) (%match-expand-pairs (apply list (drop 2 pattern)))))
           :else pattern)))
 
-(define (match-expand-pairs-of-dict items)
-  (if (empty? items) '() (cons (first items) (cons (match-expand (second items)) (match-expand-pairs-of-dict (rest (rest items)))))))
+(define (%match-expand-pairs-of-dict items)
+  (if (empty? items) '() (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs-of-dict (rest (rest items)))))))
 
 ; The clauses as (pattern result guards) lists, where guards is empty or holds the one expression that follows :when.
-(define (match-clauses clauses)
+(define (%match-clauses clauses)
   (cond (empty? clauses) '()
-        (empty? (rest clauses)) (union-fail "match" (str (pr-str (first clauses)) " has no result"))
+        (empty? (rest clauses)) (%union-fail "match" (str (pr-str (first clauses)) " has no result"))
         (equals (second clauses) :when)
-        (cond (equals (first clauses) :else) (union-fail "match" ":else cannot have a :when")
-              (< (count clauses) 4) (union-fail "match" (str (pr-str (first clauses)) " has no result"))
+        (cond (equals (first clauses) :else) (%union-fail "match" ":else cannot have a :when")
+              (< (count clauses) 4) (%union-fail "match" (str (pr-str (first clauses)) " has no result"))
               :else (cons (list (first clauses) (nth 3 clauses) (list (nth 2 clauses)))
-                          (match-clauses (drop 4 clauses))))
-        :else (cons (list (first clauses) (second clauses) '()) (match-clauses (rest (rest clauses))))))
+                          (%match-clauses (drop 4 clauses))))
+        :else (cons (list (first clauses) (second clauses) '()) (%match-clauses (rest (rest clauses))))))
 
-(define (match-else? clause) (equals (first clause) :else))
+(define (%match-else? clause) (equals (first clause) :else))
 
-(define (match-nil? clause) (equals (first clause) nil))
+(define (%match-nil? clause) (equals (first clause) nil))
 
-(define (match-guarded? clause) (not (empty? (nth 2 clause))))
+(define (%match-guarded? clause) (not (empty? (nth 2 clause))))
 
 ;  The name of the head of a pattern that is a list, as a string, or nil.
-(define (match-head pattern)
+(define (%match-head pattern)
   (and (list? pattern) (not (empty? pattern)) (symbol? (first pattern)) (str (first pattern))))
 
 ; The patterns that the compiler knows, which every other pattern is rewritten to. A name cannot be given to a pattern
 ; of another kind, and defpattern cannot redefine them.
 (define match-core-heads (list "or" "and" "not" "?" "app" "==" "dict" "%cons" "%empty"))
 
-(define (match-core? pattern) (and (match-head pattern) (some (lambda (h) (equals h (match-head pattern))) match-core-heads) true))
+(define (%match-core? pattern) (and (%match-head pattern) (some (lambda (h) (equals h (%match-head pattern))) match-core-heads) true))
 
 ; Whether a pattern is a case that defunion recorded, which a type is not.
-(define (match-union-case? pattern)
-  (and (match-head pattern) (not (match-core? pattern)) (get case-unions (match-head pattern)) true))
+(define (%match-union-case? pattern)
+  (and (%match-head pattern) (not (%match-core? pattern)) (get case-unions (%match-head pattern)) true))
 
 ; Whether a pattern names a record that defrecord made, other than as a case of a union.
-(define (match-plain-record? pattern)
-  (and (match-head pattern) (not (match-core? pattern)) (not (match-union-case? pattern))
-       (record-fields (match-head pattern)) true))
+(define (%match-plain-record? pattern)
+  (and (%match-head pattern) (not (%match-core? pattern)) (not (%match-union-case? pattern))
+       (record-fields (%match-head pattern)) true))
 
-(define (match-record? pattern) (or (match-union-case? pattern) (match-plain-record? pattern)))
+(define (%match-record? pattern) (or (%match-union-case? pattern) (%match-plain-record? pattern)))
 
 ; What is known of a record pattern: the name of its union, or nil, then its fields.
-(define (match-info pattern)
-  (or (get case-unions (match-head pattern)) (cons nil (record-fields (match-head pattern)))))
+(define (%match-info pattern)
+  (or (get case-unions (%match-head pattern)) (cons nil (record-fields (%match-head pattern)))))
 
 ; (or pattern...) fits what any of the patterns does.
-(define (match-or? pattern) (equals (match-head pattern) "or"))
+(define (%match-or? pattern) (equals (%match-head pattern) "or"))
 
 ; A pattern that is not a name, a case, an or or a type is a constant, which fits what equals it.
-(define (match-constant? pattern) (not (or (symbol? pattern) (list? pattern))))
+(define (%match-constant? pattern) (not (or (symbol? pattern) (list? pattern))))
 
-(define (match-type? pattern)
-  (and (list? pattern) (not (empty? pattern)) (not (match-record? pattern)) (not (match-core? pattern))))
+(define (%match-type? pattern)
+  (and (list? pattern) (not (empty? pattern)) (not (%match-record? pattern)) (not (%match-core? pattern))))
 
 ; The patterns that an or stands for, or the one pattern if it is not an or.
-(define (match-alternatives pattern)
-  (if (match-or? pattern) (apply concat (map match-alternatives (rest pattern))) (list pattern)))
+(define (%match-alternatives pattern)
+  (if (%match-or? pattern) (apply concat (map %match-alternatives (rest pattern))) (list pattern)))
 
 ; What defunion recorded of the case a pattern names: the name of its union, then its fields.
-(define (match-case pattern)
-  (let (info (match-info pattern))
+(define (%match-case pattern)
+  (let (info (%match-info pattern))
     (unless (= (count (rest info)) (count (rest pattern)))
-      (union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
-                               (count (rest pattern)))))
+      (%union-fail "match" (str (first pattern) " has " (count (rest info)) " fields, but the pattern names "
+                                (count (rest pattern)))))
     info))
 
 ; The names that a pattern binds, as strings. It checks the pattern as far as can be before the types are looked for.
-(define (match-names pattern)
+(define (%match-names pattern)
   (cond (symbol? pattern) (if (equals (str pattern) "_") '() (list (str pattern)))
-        (match-constant? pattern) '()
-        (match-or? pattern)
-        (let (alternatives (map match-names (rest pattern)))
-          (when (empty? alternatives) (union-fail "match" "or needs a pattern to try"))
+        (%match-constant? pattern) '()
+        (%match-or? pattern)
+        (let (alternatives (map %match-names (rest pattern)))
+          (when (empty? alternatives) (%union-fail "match" "or needs a pattern to try"))
           (doseq (names (rest alternatives))
             (unless (equals (sort names) (sort (first alternatives)))
-              (union-fail "match" (str "the alternatives of " (pr-str pattern) " have to bind the same names"))))
+              (%union-fail "match" (str "the alternatives of " (pr-str pattern) " have to bind the same names"))))
           (first alternatives))
-        (match-core? pattern) (match-core-names pattern)
-        (match-record? pattern)
-        (do (match-case pattern)
-          (match-distinct (apply concat (map match-names (rest pattern)))))
-        (and (match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
-             (every? keyword? (match-property-names pattern)))
-        (match-distinct (apply concat (map match-names (match-type-parts pattern))))
-        :else (union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
+        (%match-core? pattern) (%match-core-names pattern)
+        (%match-record? pattern)
+        (do (%match-case pattern)
+          (%match-distinct (apply concat (map %match-names (rest pattern)))))
+        (and (%match-type? pattern) (>= (count pattern) 2) (even? (count pattern)) (symbol? (first pattern))
+             (every? keyword? (%match-property-names pattern)))
+        (%match-distinct (apply concat (map %match-names (%match-type-parts pattern))))
+        :else (%union-fail "match" (str "a type pattern is (Type name), got " (pr-str pattern)))))
 
 ;  The names that a pattern bound by the compiler, rather than rewritten from another pattern, binds.
-(define (match-core-names pattern)
-  (let (head (match-head pattern))
-    (cond (equals head "and") (match-distinct (apply concat (map match-names (rest pattern))))
+(define (%match-core-names pattern)
+  (let (head (%match-head pattern))
+    (cond (equals head "and") (%match-distinct (apply concat (map %match-names (rest pattern))))
           (equals head "not")
-          (do (unless (empty? (match-names (second pattern))) (union-fail "match" "not cannot bind names"))
+          (do (unless (empty? (%match-names (second pattern))) (%union-fail "match" "not cannot bind names"))
             '())
           (equals head "?") '()
           (equals head "==") '()
-          (equals head "app") (match-names (nth 2 pattern))
-          (equals head "dict") (match-distinct (apply concat (map match-names (match-dict-patterns pattern))))
-          (equals head "%cons") (match-distinct (apply concat (map match-names (rest pattern))))
+          (equals head "app") (%match-names (nth 2 pattern))
+          (equals head "dict") (%match-distinct (apply concat (map %match-names (%match-dict-patterns pattern))))
+          (equals head "%cons") (%match-distinct (apply concat (map %match-names (rest pattern))))
           (equals head "%empty") '()
-          :else (union-fail "match" (str "not a pattern: " (pr-str pattern))))))
+          :else (%union-fail "match" (str "not a pattern: " (pr-str pattern))))))
 
 ;  (dict key pattern...): the key and pattern of each pair.
-(define (match-dict-pairs pattern)
+(define (%match-dict-pairs pattern)
   (let (pairs (lambda (items) (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items)))))))
     (pairs (rest pattern))))
 
-(define (match-dict-patterns pattern) (map second (match-dict-pairs pattern)))
+(define (%match-dict-patterns pattern) (map second (%match-dict-pairs pattern)))
 
 ;  (Type pattern :Property pattern...): the patterns of what the type holds, then of each property.
-(define (match-type-parts pattern)
-  (cons (second pattern) (match-property-patterns pattern)))
+(define (%match-type-parts pattern)
+  (cons (second pattern) (%match-property-patterns pattern)))
 
-(define (match-property-names pattern)
-  (map first (match-property-pairs pattern)))
+(define (%match-property-names pattern)
+  (map first (%match-property-pairs pattern)))
 
-(define (match-property-patterns pattern)
-  (map second (match-property-pairs pattern)))
+(define (%match-property-patterns pattern)
+  (map second (%match-property-pairs pattern)))
 
-(define (match-property-pairs pattern)
+(define (%match-property-pairs pattern)
   (let (pairs (lambda (items) (if (empty? items) '() (cons (list (first items) (second items)) (pairs (rest (rest items)))))))
     (pairs (rest (rest pattern)))))
 
-(define (match-distinct names)
-  (when-let (twice (union-first-duplicate names))
-    (union-fail "match" (str "duplicate field name: " twice)))
+(define (%match-distinct names)
+  (when-let (twice (%union-first-duplicate names))
+    (%union-fail "match" (str "duplicate field name: " twice)))
   names)
 
 ; Whether a pattern says nothing of what it fits beyond its top level: a case or a type with only names inside.
-(define (match-shallow? pattern)
+(define (%match-shallow? pattern)
   (cond (not (list? pattern)) true
-        (match-record? pattern) (every? symbol? (rest pattern))
-        (match-type? pattern) (and (= (count pattern) 2) (symbol? (second pattern)))
+        (%match-record? pattern) (every? symbol? (rest pattern))
+        (%match-type? pattern) (and (= (count pattern) 2) (symbol? (second pattern)))
         :else false))
 
 ; The patterns of a clause that fit every value of the case or type that they name, which are the ones that count towards
 ; a match being exhaustive. A guarded clause does not, as in C#, and nor does one that looks inside a case.
-(define (match-covering clause)
-  (if (or (match-else? clause) (match-guarded? clause))
+(define (%match-covering clause)
+  (if (or (%match-else? clause) (%match-guarded? clause))
       '()
-      (filter match-shallow? (match-alternatives (first clause)))))
+      (filter %match-shallow? (%match-alternatives (first clause)))))
 
 ; Whether a clause fits anything at all that gets to it.
-(define (match-catch-all? clause)
-  (or (match-else? clause)
-      (and (not (match-guarded? clause)) (some symbol? (match-alternatives (first clause))))))
+(define (%match-catch-all? clause)
+  (or (%match-else? clause)
+      (and (not (%match-guarded? clause)) (some symbol? (%match-alternatives (first clause))))))
 
 ;  Whether rows of patterns (each a list of n) cover every value: a name takes any, a case takes only itself, and the
 ; fields of a case are looked at as further columns. Types and constants cannot be counted, so only a name covers them.
-(define (match-rows rows)
+(define (%match-rows rows)
   (apply concat
          (map (lambda (row)
-                (if (and (not (empty? row)) (match-or? (first row)))
-                    (match-rows (map (lambda (alt) (cons alt (rest row))) (rest (first row))))
+                (if (and (not (empty? row)) (%match-or? (first row)))
+                    (%match-rows (map (lambda (alt) (cons alt (rest row))) (rest (first row))))
                     (list row)))
               rows)))
 
 ; The constructor that a pattern stands for, as a list of its family, its name and its arguments, or nil if it is not one.
 ; The families that can be told to be covered are a union's cases, true and false, an empty or a non-empty sequence, and the
 ; one case that a record is.
-(define (match-ctor pattern)
+(define (%match-ctor pattern)
   (cond (equals pattern true) (list "bool" "true" '())
         (equals pattern false) (list "bool" "false" '())
-        (equals (match-head pattern) "%empty") (list "list" "empty" '())
-        (equals (match-head pattern) "%cons") (list "list" "cons" (rest pattern))
-        (match-union-case? pattern) (list (first (match-info pattern)) (match-head pattern) (rest pattern))
-        (match-plain-record? pattern) (list (str "record " (match-head pattern)) (match-head pattern) (rest pattern))
+        (equals (%match-head pattern) "%empty") (list "list" "empty" '())
+        (equals (%match-head pattern) "%cons") (list "list" "cons" (rest pattern))
+        (%match-union-case? pattern) (list (first (%match-info pattern)) (%match-head pattern) (rest pattern))
+        (%match-plain-record? pattern) (list (str "record " (%match-head pattern)) (%match-head pattern) (rest pattern))
         :else nil))
 
 ; The constructors of a family, each a list of its name and what it holds.
-(define (match-family family)
+(define (%match-family family)
   (cond (equals family "bool") (list (list "true") (list "false"))
         (equals family "list") (list (list "empty") (list "cons" 'head 'tail))
         (.StartsWith family "record ")
         (list (cons (.Substring family 7) (record-fields (.Substring family 7))))
         :else (get union-cases family)))
 
-(define (match-exhaustive? rows n)
+(define (%match-exhaustive? rows n)
   (if (= n 0)
       (not (empty? rows))
-      (let (rows (match-rows rows)
-            ctors (filter (lambda (c) c) (map (lambda (r) (match-ctor (first r))) rows)))
+      (let (rows (%match-rows rows)
+            ctors (filter (lambda (c) c) (map (lambda (r) (%match-ctor (first r))) rows)))
         (if (empty? ctors)
-            (match-exhaustive? (map rest (filter (lambda (r) (symbol? (first r))) rows)) (- n 1))
-            (every? (lambda (c) (match-case-exhaustive? c rows n)) (match-family (first (first ctors))))))))
+            (%match-exhaustive? (map rest (filter (lambda (r) (symbol? (first r))) rows)) (- n 1))
+            (every? (lambda (c) (%match-case-exhaustive? c rows n)) (%match-family (first (first ctors))))))))
 
 ; Whether the rows cover the case c, a list of its name and fields, in their first column.
-(define (match-case-exhaustive? c rows n)
-  (match-exhaustive?
+(define (%match-case-exhaustive? c rows n)
+  (%match-exhaustive?
    (apply concat
           (map (lambda (r)
-                 (let (ctor (match-ctor (first r)))
+                 (let (ctor (%match-ctor (first r)))
                    (cond (symbol? (first r)) (list (append (map (lambda (_) '_) (rest c)) (rest r)))
                          (and ctor (equals (second ctor) (first c))) (list (append (nth 2 ctor) (rest r)))
                          :else '())))
-               (match-rows rows)))
+               (%match-rows rows)))
    (+ (count (rest c)) (- n 1))))
 
 ; How a missing constructor is written.
-(define (match-ctor-name family c)
+(define (%match-ctor-name family c)
   (cond (not (equals family "list")) (first c)
         (equals (first c) "empty") "(list)"
         :else "(list _ & _)"))
 
 ; The families that are not a union's, which only a match that tells the cases apart has to cover: true and false, and
 ; an empty and a non-empty sequence. One clause of them is only taking a value apart, and throws if it does not fit.
-(define (match-check-families alternatives rows catch-all?)
-  (let (ctors (filter (lambda (c) c) (map match-ctor alternatives)))
+(define (%match-check-families alternatives rows catch-all?)
+  (let (ctors (filter (lambda (c) c) (map %match-ctor alternatives)))
     (doseq (family (list "bool" "list"))
       (when (and (not catch-all?)
                  (>= (count (filter (lambda (c) (equals (first c) family)) ctors)) 2))
-        (let (missing (map (lambda (c) (match-ctor-name family c))
-                           (filter (lambda (c) (not (match-case-exhaustive? c rows 1))) (match-family family))))
+        (let (missing (map (lambda (c) (%match-ctor-name family c))
+                           (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (%match-family family))))
           (unless (empty? missing)
-            (union-fail "match" (str "not exhaustive, missing " (union-names missing)))))))))
+            (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))))
 
 ; The cases of a union that is made of records, checked against what defunion recorded.
-(define (match-check-records records covering rows catch-all?)
-  (let (infos (map match-case records)
+(define (%match-check-records records covering rows catch-all?)
+  (let (infos (map %match-case records)
         union (first (first infos)))
     (doseq (pair (map list records infos))
       (unless (equals (first (second pair)) union)
-        (union-fail "match" (str (first (first records)) " is a case of " union ", but "
-                                 (first (first pair)) " is a case of " (first (second pair))))))
-    (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) covering)))
-      (union-fail "match" (str twice " is matched twice")))
-    (let (missing (map first (filter (lambda (c) (not (match-case-exhaustive? c rows 1))) (get union-cases union))))
+        (%union-fail "match" (str (first (first records)) " is a case of " union ", but "
+                                  (first (first pair)) " is a case of " (first (second pair))))))
+    (when-let (twice (%union-first-duplicate (map (lambda (p) (str (first p))) covering)))
+      (%union-fail "match" (str twice " is matched twice")))
+    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (get union-cases union))))
       (when (and (not catch-all?) (not (empty? missing)))
-        (union-fail "match" (str "not exhaustive, missing " (union-names missing)))))))
+        (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))
 
 ; Checks the clauses, against the unions that defunion has made where their patterns are of those.
-(define (match-check clauses)
-  (when (and (some match-else? clauses) (not (match-else? (last clauses))))
-    (union-fail "match" ":else must be the last clause"))
+(define (%match-check clauses)
+  (when (and (some %match-else? clauses) (not (%match-else? (last clauses))))
+    (%union-fail "match" ":else must be the last clause"))
   (let (patterns (filter (lambda (p) (not (equals p :else))) (map first clauses)))
-    (doseq (pattern patterns) (match-names pattern))
-    (let (alternatives (apply concat (map match-alternatives patterns))
-          covering (apply concat (map match-covering clauses))
-          catch-all? (some match-catch-all? clauses))
-      (let (records (filter match-union-case? alternatives)
-            types (filter match-type? alternatives))
+    (doseq (pattern patterns) (%match-names pattern))
+    (let (alternatives (apply concat (map %match-alternatives patterns))
+          covering (apply concat (map %match-covering clauses))
+          catch-all? (some %match-catch-all? clauses))
+      (let (records (filter %match-union-case? alternatives)
+            types (filter %match-type? alternatives))
         (when (and (not (empty? records)) (or (not (empty? types)) (some (lambda (p) (equals p nil)) alternatives)))
-          (union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
-                                   (first (match-info (first records))))))
-        (when-let (twice (union-first-duplicate (map (lambda (p) (str (first p))) (filter match-type? covering))))
-          (union-fail "match" (str twice " is matched twice")))
+          (%union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
+                                    (first (%match-info (first records))))))
+        (when-let (twice (%union-first-duplicate (map (lambda (p) (str (first p))) (filter %match-type? covering))))
+          (%union-fail "match" (str twice " is matched twice")))
         (unless (empty? records)
-          (match-check-records records (filter match-union-case? covering) (match-unguarded-rows clauses) catch-all?))
-        (match-check-families alternatives (match-unguarded-rows clauses) catch-all?)))))
+          (%match-check-records records (filter %match-union-case? covering) (%match-unguarded-rows clauses) catch-all?))
+        (%match-check-families alternatives (%match-unguarded-rows clauses) catch-all?)))))
 
 ; The patterns of the clauses that fit by their pattern alone, as rows of one.
-(define (match-unguarded-rows clauses)
-  (map (lambda (c) (list (first c))) (filter (lambda (c) (not (or (match-else? c) (match-guarded? c)))) clauses)))
+(define (%match-unguarded-rows clauses)
+  (map (lambda (c) (list (first c))) (filter (lambda (c) (not (or (%match-else? c) (%match-guarded? c)))) clauses)))
 
 ; Code that evaluates to what the pattern's test says of the value v: the code of k, given the names bound so far as a list
 ; of (name value) pairs, if it fits, or the fail code if not. A value is only ever read into a variable of its own, and the
 ; names are bound at the end, so that a name cannot hide a function that a later test of the pattern calls.
-(define (match-test pattern v bound k fail)
+(define (%match-test pattern v bound k fail)
   (cond (symbol? pattern) (k (if (equals (str pattern) "_") bound (cons (list pattern v) bound)))
         (equals pattern nil) `(if (nil? (union-value ,v)) ,(k bound) ,fail)
-        (match-constant? pattern) `(if (equals ,v ,pattern) ,(k bound) ,fail)
-        (match-core? pattern) (match-test-core pattern v bound k fail)
-        (match-record? pattern)
-        (let (info (match-info pattern)
+        (%match-constant? pattern) `(if (equals ,v ,pattern) ,(k bound) ,fail)
+        (%match-core? pattern) (%match-test-core pattern v bound k fail)
+        (%match-record? pattern)
+        (let (info (%match-info pattern)
               parts (map (lambda (_) (gensym "part")) (rest pattern)))
           `(if (,(symbol (str (first pattern) "?")) ,v)
                (let (,@(apply concat (map (lambda (part field) (list part `(,(symbol (str (first pattern) "-" field)) ,v)))
                                           parts (rest info))))
-                 ,(match-test-all (rest pattern) parts bound k fail))
+                 ,(%match-test-all (rest pattern) parts bound k fail))
                ,fail))
         :else (let (held (gensym "held"))
                 `(if (instance? (typeof ,(first pattern)) (union-value ,v))
                      (let (,held (as ,(first pattern) (union-value ,v)))
-                       ,(match-test-properties pattern held bound k fail))
+                       ,(%match-test-properties pattern held bound k fail))
                      ,fail))))
 
 ;  The patterns that the compiler knows. The others are rewritten to these before it sees them.
-(define (match-test-core pattern v bound k fail)
-  (let (head (match-head pattern))
-    (cond (equals head "or") (match-test-or pattern v bound k fail)
+(define (%match-test-core pattern v bound k fail)
+  (let (head (%match-head pattern))
+    (cond (equals head "or") (%match-test-or pattern v bound k fail)
           (equals head "and")
-          (match-test-all (rest pattern) (map (lambda (_) v) (rest pattern)) bound k fail)
+          (%match-test-all (rest pattern) (map (lambda (_) v) (rest pattern)) bound k fail)
           (equals head "not")
-          `(if ,(match-test (second pattern) v '() (lambda (_) false) true) ,(k bound) ,fail)
+          `(if ,(%match-test (second pattern) v '() (lambda (_) false) true) ,(k bound) ,fail)
           (equals head "?") `(if (,(second pattern) ,v) ,(k bound) ,fail)
           (equals head "==") `(if (equals ,v ,(second pattern)) ,(k bound) ,fail)
           (equals head "app")
           (let (applied (gensym "applied"))
-            `(let (,applied (,(second pattern) ,v)) ,(match-test (nth 2 pattern) applied bound k fail)))
+            `(let (,applied (,(second pattern) ,v)) ,(%match-test (nth 2 pattern) applied bound k fail)))
           (equals head "dict")
-          `(if (match-dict? ,v) ,(match-test-entries (match-dict-pairs pattern) v bound k fail) ,fail)
-          (equals head "%empty") `(if (and (match-seq? ,v) (empty? ,v)) ,(k bound) ,fail)
+          `(if (%match-dict? ,v) ,(%match-test-entries (%match-dict-pairs pattern) v bound k fail) ,fail)
+          (equals head "%empty") `(if (and (%match-seq? ,v) (empty? ,v)) ,(k bound) ,fail)
           :else
           (let (item (gensym "item")
                 more (gensym "more"))
-            `(if (and (match-seq? ,v) (not (empty? ,v)))
+            `(if (and (%match-seq? ,v) (not (empty? ,v)))
                  (let (,item (first ,v)
                        ,more (rest ,v))
-                   ,(match-test-all (rest pattern) (list item more) bound k fail))
+                   ,(%match-test-all (rest pattern) (list item more) bound k fail))
                  ,fail)))))
 
 ; The value of each key of a dict pattern has to be there and fit the pattern that comes with the key.
-(define (match-test-entries pairs v bound k fail)
+(define (%match-test-entries pairs v bound k fail)
   (if (empty? pairs)
       (k bound)
       (let (key (first (first pairs))
             entry (gensym "entry"))
         `(if (has? ,v ,key)
              (let (,entry (get ,v ,key))
-               ,(match-test (second (first pairs)) entry bound
-                            (lambda (b) (match-test-entries (rest pairs) v b k fail))
-                            fail))
+               ,(%match-test (second (first pairs)) entry bound
+                             (lambda (b) (%match-test-entries (rest pairs) v b k fail))
+                             fail))
              ,fail))))
 
 ; Whether a value is a sequence that a list pattern can take apart, which a string and a dictionary are not.
-(define (match-seq? v)
+(define (%match-seq? v)
   (and (not (string? v)) (or (instance? (typeof Lispish.ISequence) v) (instance? (typeof System.Collections.IEnumerable) v))
        (not (instance? (typeof System.Collections.IDictionary) v))))
 
-(define (match-dict? v) (instance? (typeof System.Collections.IDictionary) v))
+(define (%match-dict? v) (instance? (typeof System.Collections.IDictionary) v))
 
 ;  The type's own pattern is tested on what the value is as that type, then each property's on what it reads.
-(define (match-test-properties pattern held bound k fail)
-  (let (props (match-property-pairs pattern)
+(define (%match-test-properties pattern held bound k fail)
+  (let (props (%match-property-pairs pattern)
         parts (map (lambda (_) (gensym "prop")) props))
     `(let (,@(apply concat (map (lambda (part prop)
                                   (list part `(,(symbol (str "." (.Substring (str (first prop)) 1))) ,held)))
                                 parts props)))
-       ,(match-test-all (cons (second pattern) (map second props)) (cons held parts) bound k fail))))
+       ,(%match-test-all (cons (second pattern) (map second props)) (cons held parts) bound k fail))))
 
-(define (match-test-all patterns vs bound k fail)
+(define (%match-test-all patterns vs bound k fail)
   (if (empty? patterns)
       (k bound)
-      (match-test (first patterns) (first vs) bound
-                  (lambda (b) (match-test-all (rest patterns) (rest vs) b k fail))
-                  fail)))
+      (%match-test (first patterns) (first vs) bound
+                   (lambda (b) (%match-test-all (rest patterns) (rest vs) b k fail))
+                   fail)))
 
 ; The alternatives of an or each go to one function of the names that they bind, which holds the code that follows.
-(define (match-test-or pattern v bound k fail)
-  (let (names (match-names pattern)
+(define (%match-test-or pattern v bound k fail)
+  (let (names (%match-names pattern)
         params (map (lambda (n) (gensym "alt")) names)
         done (gensym "done")
         attempt (lambda (alternatives)
@@ -1464,60 +1451,60 @@
                                `(,done ,@(map (lambda (n) (second (first (filter (lambda (pair) (equals (str (first pair)) n)) b))))
                                               names))))
                     (if (empty? rest-alternatives)
-                        (match-test alternative v '() pass fail)
+                        (%match-test alternative v '() pass fail)
                         (let (next (gensym "next"))
                           `(let (,next (lambda () ,(attempt rest-alternatives)))
-                             ,(match-test alternative v '() pass `(,next))))))))
+                             ,(%match-test alternative v '() pass `(,next))))))))
     `(let (,done (lambda (,@params) ,(k (append (map (lambda (n p) (list (symbol n) p)) names params) bound))))
        ,(attempt (rest pattern)))))
 
 ; The code of a clause, which falls to the code of the clauses after it where its pattern or its guard does not fit.
 ; Where async? is true, something in the clauses awaits, so what is made of a function is an async function, which is
 ; awaited where it is called, as an await cannot be in a function that is not.
-(define (match-clause-code clause v after async?)
-  (let (flat? (and (not (match-guarded? clause)) (not (match-or? (first clause))) (match-shallow? (first clause)))
+(define (%match-clause-code clause v after async?)
+  (let (flat? (and (not (%match-guarded? clause)) (not (%match-or? (first clause))) (%match-shallow? (first clause)))
         fail (gensym "fail")
         function (if async? 'async-lambda 'lambda)
         call (lambda (code) (if async? `(await ,code) code))
         code (lambda (fail-code)
-               (match-test (first clause) v '()
-                           (lambda (bound)
-                             (let (result (call `((,function (,@(map first bound)) ,(second clause)) ,@(map second bound))))
-                               (if (match-guarded? clause)
-                                   `(if ,(call `((,function (,@(map first bound)) ,(first (nth 2 clause))) ,@(map second bound)))
-                                        ,result
-                                        ,fail-code)
-                                   result)))
-                           fail-code)))
+               (%match-test (first clause) v '()
+                            (lambda (bound)
+                              (let (result (call `((,function (,@(map first bound)) ,(second clause)) ,@(map second bound))))
+                                (if (%match-guarded? clause)
+                                    `(if ,(call `((,function (,@(map first bound)) ,(first (nth 2 clause))) ,@(map second bound)))
+                                         ,result
+                                         ,fail-code)
+                                    result)))
+                            fail-code)))
     (if flat?
         (code after)
         `(let (,fail (,function () ,after)) ,(code (call `(,fail)))))))
 
 ; Code that evaluates to the clauses' choice.
-(define (match-build value clauses async?)
+(define (%match-build value clauses async?)
   (if (empty? clauses)
       `(throw (new NoMatchingClause (str "match: no clause matches " (pr-str ,value)) ,value))
       (let (clause (first clauses))
-        (if (match-else? clause)
+        (if (%match-else? clause)
             (second clause)
-            (match-clause-code clause value (match-build value (rest clauses) async?) async?)))))
+            (%match-clause-code clause value (%match-build value (rest clauses) async?) async?)))))
 
 ; Code that checks that the types cover the cases of the union that is matched, if it is one.
-(define (match-covered value types)
+(define (%match-covered value types)
   (let (missing (gensym "missing"))
     `(let (,missing (union-missing ,value (list ,@(map (lambda (p) `(typeof ,(first p))) types))))
        (unless (empty? ,missing)
-         (union-fail "match" (str "not exhaustive, missing " (union-names ,missing)))))))
+         (%union-fail "match" (str "not exhaustive, missing " (%union-names ,missing)))))))
 
 (defmacro match (x & clauses)
   "Looks at the shape of a value and gives the result of the first clause whose pattern fits it, naming its parts as it does. With no clause that fits, and no :else, it throws NoMatchingClause."
-  (let (parsed (apply list (map (lambda (c) (cons (match-expand (first c)) (rest c))) (match-clauses clauses))))
-    (match-check parsed)
+  (let (parsed (apply list (map (lambda (c) (cons (%match-expand (first c)) (rest c))) (%match-clauses clauses))))
+    (%match-check parsed)
     (let (value (gensym "match")
-          types (filter match-type? (apply concat (map match-covering parsed))))
+          types (filter %match-type? (apply concat (map %match-covering parsed))))
       `(let (,value ,x)
-         ,@(if (and (not (empty? types)) (not (some match-catch-all? parsed))) (list (match-covered value types)) '())
-         ,(match-build value parsed (awaits? `(do ,@(map second parsed) ,@(apply concat (map (lambda (c) (nth 2 c)) parsed)))))))))
+         ,@(if (and (not (empty? types)) (not (some %match-catch-all? parsed))) (list (%match-covered value types)) '())
+         ,(%match-build value parsed (awaits? `(do ,@(map second parsed) ,@(apply concat (map (lambda (c) (nth 2 c)) parsed)))))))))
 
 ; Patterns that are written as others.
 (defpattern cons (head tail) `(%cons ,head ,tail))
@@ -1527,13 +1514,13 @@
 ; ---- processes
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
-(define (receive-accepting parsed)
+(define (%receive-accepting parsed)
   (concat (apply concat (map (lambda (clause)
                                (concat (list (first clause))
                                        (if (empty? (nth 2 clause)) '() (list :when (first (nth 2 clause))))
                                        (list `(async-lambda () ,(second clause)))))
                              parsed))
-          (if (some match-else? parsed) '() (list :else false))))
+          (if (some %match-else? parsed) '() (list :else false))))
 
 ; (receive pattern result... [(after milliseconds body...)]) waits, in a process, for the first message that a pattern
 ; fits, and gives the value of its result. The patterns are those of match, and a guard may follow a pattern, as in
@@ -1551,14 +1538,14 @@
         message (gensym "message")
         each (gensym "each"))
     (when (some (lambda (clause) (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
-                (match-clauses arms))
-      (union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
-    (when (and timed? (< (count final) 2)) (union-fail "receive" "after expects (after milliseconds body...)"))
-    (when (and (not timed?) (empty? arms)) (union-fail "receive" "needs a pattern to wait for, or an after"))
+                (%match-clauses arms))
+      (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
+    (when (and timed? (< (count final) 2)) (%union-fail "receive" "after expects (after milliseconds body...)"))
+    (when (and (not timed?) (empty? arms)) (%union-fail "receive" "needs a pattern to wait for, or an after"))
     (if (empty? arms)
         `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
-        (let (parsed (match-clauses arms)
-              accept `(lambda (,each) (match ,each ,@(receive-accepting parsed)))
+        (let (parsed (%match-clauses arms)
+              accept `(lambda (,each) (match ,each ,@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.
               chosen `(await (,message)))
@@ -1583,7 +1570,7 @@
 
 ; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
 ; function is nil unless the server has one, and then it runs as the server ends, however it does.
-(define-async (server-handle handler terminate kind message state)
+(define-async (%server-handle handler terminate kind message state)
   (if (nil? terminate)
       (await (handler kind message state))
       (try (await (handler kind message state))
@@ -1591,33 +1578,33 @@
           (await (terminate (list :error (.Message e)) state))
           (throw e)))))
 
-(define-async (server-end terminate reason state)
+(define-async (%server-end terminate reason state)
   (unless (nil? terminate) (await (terminate reason state)))
   (exit reason))
 
-(define-async (server-loop handler terminate state)
+(define-async (%server-loop handler terminate state)
   (receive
     (list :call from ref request)
-    (await (server-answer handler terminate (await (server-handle handler terminate :call request state)) from ref))
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :call request state)) from ref))
     (list :tell message)
-    (await (server-answer handler terminate (await (server-handle handler terminate :tell message state)) nil nil))
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :tell message state)) nil nil))
     ; What ends a server that has a terminate is its parent ending, as it does not end by itself.
     (list :exit from reason) :when (and (not (nil? terminate)) (equals from (parent)))
-    (await (server-end terminate reason state))
+    (await (%server-end terminate reason state))
     message
-    (await (server-answer handler terminate (await (server-handle handler terminate :info message state)) nil nil))))
+    (await (%server-answer handler terminate (await (%server-handle handler terminate :info message state)) nil nil))))
 
-(define-async (server-answer handler terminate result from ref)
+(define-async (%server-answer handler terminate result from ref)
   (let (tag (if (list? result) (first result) nil))
     (cond (equals tag :reply) (do (send from (list :reply ref (second result)))
-                                (await (server-loop handler terminate (nth 2 result))))
-          (equals tag :noreply) (await (server-loop handler terminate (second result)))
-          (equals tag :stop) (await (server-end terminate (second result) (nth 2 result)))
+                                (await (%server-loop handler terminate (nth 2 result))))
+          (equals tag :noreply) (await (%server-loop handler terminate (second result)))
+          (equals tag :stop) (await (%server-end terminate (second result) (nth 2 result)))
           (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result)))
-                                     (await (server-end terminate (second result) (nth 3 result))))
-          :else (union-fail "defserver"
-                            (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
-                                 (pr-str result))))))
+                                     (await (%server-end terminate (second result) (nth 3 result))))
+          :else (%union-fail "defserver"
+                             (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
+                                  (pr-str result))))))
 
 ; (defserver name (init (params) body...) (call pattern state body...) (tell pattern state body...) (info pattern state
 ; body...) (terminate reason state body...)) defines name as the function of a process, which is started with (spawn name
@@ -1645,8 +1632,8 @@
         otherwise (lambda (of)
                     (if (equals of "info")
                         `(:else (noreply ,state))
-                        `(:else (union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
-    (when (nil? init) (union-fail "defserver" "needs an (init (params) body...) clause"))
+                        `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
+    (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
@@ -1654,11 +1641,11 @@
                               :else (match ,message ,@(arms "info") ,@(otherwise "info"))))
              ,state (await (apply (async-lambda ,(second init) ,@(rest (rest init))) ,args)))
          ,@(if (nil? terminate) '() '((trap-exit true)))
-         (await (server-loop ,handler
-                             ,(if (nil? terminate)
-                                  nil
-                                  `(async-lambda (,(second terminate) ,(nth 2 terminate)) ,@(rest (rest (rest terminate)))))
-                             ,state))))))
+         (await (%server-loop ,handler
+                              ,(if (nil? terminate)
+                                   nil
+                                   `(async-lambda (,(second terminate) ,(nth 2 terminate)) ,@(rest (rest (rest terminate)))))
+                              ,state))))))
 
 ; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
 ; or a name. It is an error if the server ends before it answers, or does not in time.
@@ -1689,37 +1676,37 @@
 (define (child id function & args)
   "Says how a supervisor starts a child, and by what name it knows it. It is restarted whenever it ends, unless it is made transient or temporary."
   (list :child id function args :permanent))
-(define (child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
+(define (%child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
 (define (permanent spec)
   "Gives the child spec, made to be restarted whenever it ends."
-  (child-with-restart spec :permanent))
+  (%child-with-restart spec :permanent))
 (define (transient spec)
   "Gives the child spec, made to be restarted only when it ends in a crash."
-  (child-with-restart spec :transient))
+  (%child-with-restart spec :transient))
 (define (temporary spec)
   "Gives the child spec, made never to be restarted."
-  (child-with-restart spec :temporary))
+  (%child-with-restart spec :temporary))
 
 ; What a supervisor knows of each child that it has: (spec pid), in the order they were started.
-(define (child-start spec)
+(define (%child-start spec)
   (list spec (apply spawn-link (concat (list (nth 2 spec)) (nth 3 spec)))))
 
-(define (children-start specs)
+(define (%children-start specs)
   (if (empty? specs)
       (list)
-      (let (entry (child-start (first specs)))
-        (concat (list entry) (children-start (rest specs))))))
+      (let (entry (%child-start (first specs)))
+        (concat (list entry) (%children-start (rest specs))))))
 
-(define (supervisor-option options key default)
+(define (%supervisor-option options key default)
   (cond (empty? options) default
         (equals (first options) key) (second options)
-        :else (supervisor-option (rest (rest options)) key default)))
+        :else (%supervisor-option (rest (rest options)) key default)))
 
-(define (entry-index running pid at)
-  (if (equals (second (first running)) pid) at (entry-index (rest running) pid (+ at 1))))
+(define (%entry-index running pid at)
+  (if (equals (second (first running)) pid) at (%entry-index (rest running) pid (+ at 1))))
 
 ; Ends a child, asking it to shut down and, if it has not in 5 seconds, killing it. Nothing of it is left in the mailbox.
-(define-async (child-shutdown pid)
+(define-async (%child-shutdown pid)
   (unlink pid)
   (let (ref (monitor pid))
     (exit pid :shutdown)
@@ -1733,48 +1720,48 @@
       (after 0 nil))))
 
 ; Ends the children, in the order given, which is the opposite of the order they were started in.
-(define-async (children-shutdown entries)
+(define-async (%children-shutdown entries)
   (unless (empty? entries)
-    (await (child-shutdown (second (first entries))))
-    (await (children-shutdown (rest entries)))))
+    (await (%child-shutdown (second (first entries))))
+    (await (%children-shutdown (rest entries)))))
 
-(define-async (supervisor-restart strategy running entry reason restarts limit period)
+(define-async (%supervisor-restart strategy running entry reason restarts limit period)
   (let (restart (nth 4 (first entry))
         wanted (cond (equals restart :permanent) true
                      (equals restart :transient) (not (or (equals reason :normal) (equals reason :shutdown)))
                      :else false)
         others (filter (lambda (e) (not (equals (second e) (second entry)))) running))
     (if (not wanted)
-        (await (supervisor-loop strategy others restarts limit period))
+        (await (%supervisor-loop strategy others restarts limit period))
         (let (now System.Environment:TickCount64
               recent (concat (filter (lambda (at) (< (- now at) period)) restarts) (list now)))
           (if (> (count recent) limit)
-              (do (await (children-shutdown (reverse running))) (exit :shutdown))
-              (let (index (entry-index running (second entry) 0)
+              (do (await (%children-shutdown (reverse running))) (exit :shutdown))
+              (let (index (%entry-index running (second entry) 0)
                     from (if (equals strategy :one-for-all) 0 index)
                     to (if (equals strategy :one-for-one) (+ index 1) (count running))
                     segment (apply list (take (- to from) (drop from running)))
                     ended (filter (lambda (e) (equals (second e) (second entry))) segment)
                     stopping (filter (lambda (e) (not (equals (second e) (second entry)))) segment)
                     starting (concat ended (filter (lambda (e) (not (equals (nth 4 (first e)) :temporary))) stopping)))
-                (do (await (children-shutdown (reverse stopping)))
-                  (await (supervisor-loop strategy
-                                          (concat (take from running)
-                                                  (children-start (apply list (map first (apply list starting))))
-                                                  (drop to running))
-                                          recent limit period)))))))))
+                (do (await (%children-shutdown (reverse stopping)))
+                  (await (%supervisor-loop strategy
+                                           (concat (take from running)
+                                                   (%children-start (apply list (map first (apply list starting))))
+                                                   (drop to running))
+                                           recent limit period)))))))))
 
-(define-async (supervisor-loop strategy running restarts limit period)
+(define-async (%supervisor-loop strategy running restarts limit period)
   (receive
     (list :exit from reason)
     (let (entry (first (filter (lambda (e) (equals (second e) from)) running)))
       (if (nil? entry)
-          (do (await (children-shutdown (reverse running))) (exit reason))
-          (await (supervisor-restart strategy running entry reason restarts limit period))))
+          (do (await (%children-shutdown (reverse running))) (exit reason))
+          (await (%supervisor-restart strategy running entry reason restarts limit period))))
     (list :call from ref :which-children)
     (do (send from (list :reply ref (apply list (map (lambda (e) (list (nth 1 (first e)) (second e))) running))))
-      (await (supervisor-loop strategy running restarts limit period)))
-    other (await (supervisor-loop strategy running restarts limit period))))
+      (await (%supervisor-loop strategy running restarts limit period)))
+    other (await (%supervisor-loop strategy running restarts limit period))))
 
 ; (supervisor strategy children option...) is the function of a process that starts the children, linked to it, and
 ; starts one again when it ends. The strategy is :one-for-one, which restarts the child that ended, :one-for-all, which
@@ -1787,7 +1774,7 @@
   (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (throw (new System.ArgumentException (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy)))))
   (trap-exit true)
-  (let (running (children-start children))
-    (await (supervisor-loop strategy running (list)
-                            (supervisor-option options :max-restarts 3)
-                            (supervisor-option options :per 5000)))))
+  (let (running (%children-start children))
+    (await (%supervisor-loop strategy running (list)
+                             (%supervisor-option options :max-restarts 3)
+                             (%supervisor-option options :per 5000)))))

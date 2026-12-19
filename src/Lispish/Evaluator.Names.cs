@@ -89,7 +89,8 @@ public sealed partial class Evaluator
         .. BuiltinType.Names.Select(n => (n, "built-in-type")),
         .. env.TypeNames().Select(n => (n, "record-type")),
         .. env.AliasNames().Select(n => (n, "type-alias")),
-        .. env.Bindings().Select(b => (b.Name, NameKindOf(b.Value)))
+        // A name that starts with % is a helper of the language's own code, so it is not listed.
+        .. env.Bindings().Where(b => !b.Name.StartsWith('%')).Select(b => (b.Name, NameKindOf(b.Value)))
     ];
 
     private static string NameKindOf(SExprBase value) => value switch
