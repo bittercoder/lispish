@@ -17,14 +17,15 @@ public sealed class Completer(Evaluator evaluator)
 {
     private static readonly string[] ReplCommands = ["clear", "exit", "in-module", "more", "quit"];
 
-    public Completions Complete(string text, int cursor)
+    /// <param name="all">Whether to offer every name when none has been started, as for a key that asks for them.</param>
+    public Completions Complete(string text, int cursor, bool all = false)
     {
         var start = cursor;
         while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
 
         // Keywords, numbers and characters are not names.
-        if (start == cursor || text[start] is ':' or '#' || char.IsAsciiDigit(text[start])) return Completions.None;
-        if (Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
+        if (start == cursor ? !all : text[start] is ':' or '#' || char.IsAsciiDigit(text[start])) return Completions.None;
+        if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
         var slash = token.IndexOf('/');

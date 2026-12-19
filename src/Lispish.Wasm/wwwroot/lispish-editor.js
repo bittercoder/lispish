@@ -178,12 +178,13 @@ export function createEditor(runtime, label) {
         input.focus();
     }
 
-    async function suggest() {
+    // With all, every name is offered, even where none has been started.
+    async function suggest(all = false) {
         const mine = ++asked;
         const { selectionStart: cursor, selectionEnd, value } = input;
         if (!runtime.complete || state !== 'ready' || cursor !== selectionEnd) return closeMenu();
         try {
-            const found = await runtime.complete(value, cursor);
+            const found = await runtime.complete(value, cursor, all);
             if (mine !== asked || input.value !== value || input.selectionStart !== cursor) return;
             if (found.items.length === 0) closeMenu();
             else openMenu(found);
@@ -194,6 +195,12 @@ export function createEditor(runtime, label) {
 
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
     input.addEventListener('keydown', event => {
+        if (event.ctrlKey && event.key === ' ' && !event.metaKey && !event.altKey && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            suggest(true);
+            return;
+        }
         if (event.isComposing || menu.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
         const { key, shiftKey } = event;
         if (key === 'ArrowUp' || key === 'ArrowDown') {
@@ -214,7 +221,7 @@ export function createEditor(runtime, label) {
     addEventListener('resize', closeMenu);
     addEventListener('scroll', () => { if (!menu.hidden) place(); }, true);
     input.addEventListener('input', sync);
-    input.addEventListener('input', suggest);
+    input.addEventListener('input', () => suggest());
     runtime.subscribe(next => state = next);
     paint();
 

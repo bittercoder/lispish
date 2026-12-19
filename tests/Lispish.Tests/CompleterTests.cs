@@ -46,6 +46,28 @@ public class CompleterTests
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]
+    public void WhenAskedForAll_NamesAreOfferedBeforeAnythingIsTyped()
+    {
+        var evaluator = new Evaluator();
+        var completer = new Completer(evaluator);
+        Assert.Empty(completer.Complete("(", 1).Items);
+        var found = completer.Complete("(", 1, all: true);
+        Assert.Equal(1, found.Start);
+        Assert.Contains("map", found.Items);
+        Assert.Contains("if", found.Items);
+        Assert.Contains("in-module", found.Items); // a REPL command, as the line is only a bracket
+        Assert.Equal(found.Items.Count, found.Items.Distinct().Count());
+    }
+
+    [Fact]
+    public void WhenAskedForAll_NothingIsOfferedInAStringOrAComment()
+    {
+        var completer = new Completer(new Evaluator());
+        Assert.Empty(completer.Complete("(str \"a ", 8, all: true).Items);
+        Assert.Empty(completer.Complete("; ", 2, all: true).Items);
+    }
+
+    [Fact]
     public void SuggestsSpecialForms()
     {
         var (replaced, items) = Complete("(def");

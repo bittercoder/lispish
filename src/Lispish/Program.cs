@@ -29,8 +29,10 @@ static void Run()
 
     var color = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
     var evaluator = new Evaluator();
+    var completer = new Completer(evaluator);
     var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color,
-        new Completer(evaluator).Complete, () => Console.KeyAvailable);
+        (text, cursor) => completer.Complete(text, cursor), () => Console.KeyAvailable,
+        completeAll: (text, cursor) => completer.Complete(text, cursor, all: true));
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
     Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);

@@ -62,11 +62,17 @@ test('a call resolves with its result', async () => {
     assert.deepEqual(await highlighted, [{ start: 0, length: 1, class: 'bracket1' }]);
 });
 
+test('everything can be asked for, before a letter is typed', async () => {
+    const lispish = runtime();
+    lispish.complete('(', 1, true);
+    assert.deepEqual(worker().sent[0].args, ['(', 1, true]);
+});
+
 test('completions are asked for at the cursor, and come back as a start and items', async () => {
     const lispish = runtime();
     const asked = lispish.complete('(fo', 3);
     const { method, args } = worker().sent[0];
-    assert.deepEqual([method, args], ['Complete', ['(fo', 3]]);
+    assert.deepEqual([method, args], ['Complete', ['(fo', 3, false]]);
     worker().say({ type: 'done', id: worker().sent[0].id, result: '{"start":1,"items":["for","format"],"details":["macro",null]}' });
     assert.deepEqual(await asked, { start: 1, items: ['for', 'format'], details: ['macro', null] });
 });

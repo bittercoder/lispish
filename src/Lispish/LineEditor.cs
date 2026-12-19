@@ -7,11 +7,12 @@ namespace Lispish;
 /// from tests. The arrows, Home, End, Backspace and Delete edit the line, Up and Down recall earlier lines, Ctrl+A,
 /// Ctrl+E and Ctrl+U move to the start, move to the end and clear, and Ctrl+D on an empty line ends the input. Given a
 /// completer, suggestions are listed below the line as it is typed: Up and Down choose one, Tab takes it and Esc closes
-/// the list. Tab also opens it. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
+/// the list. Tab also opens it, and so does Ctrl+Space, which lists every name even where none has been started. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
 /// line as usual.
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
-    Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null)
+    Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null,
+    Func<string, int, Completions>? completeAll = null)
 {
     private const int MenuRows = 8;
 
@@ -64,6 +65,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 _chosen = true;
             }
             else if (key.Key == ConsoleKey.Escape) Close();
+            else if (control && key.Key == ConsoleKey.Spacebar) Suggest(before, completeAll);
             else if (key.KeyChar == '\t')
             {
                 // More input already waiting means the tab was pasted, so it is only space between words.
@@ -131,13 +133,14 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private void Close() => (_menu, _selected, _chosen) = (Completions.None, 0, false);
 
     // Asks what could be typed at the cursor, seeing the lines this one continues too.
-    private void Suggest(string before)
+    private void Suggest(string before, Func<string, int, Completions>? source = null)
     {
         Close();
-        if (complete is null) return;
+        source ??= complete;
+        if (source is null) return;
 
         var earlier = before.Length == 0 ? "" : before + "\n";
-        var found = complete(earlier + _line, earlier.Length + _cursor);
+        var found = source(earlier + _line, earlier.Length + _cursor);
         if (found.Items.Count > 0) _menu = found with { Start = found.Start - earlier.Length };
     }
 

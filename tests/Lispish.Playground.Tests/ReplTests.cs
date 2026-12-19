@@ -35,6 +35,13 @@ public class ReplTests
     }
 
     [Fact]
+    public void Complete_CanOfferEverything_BeforeAnythingIsTyped()
+    {
+        Assert.Empty(_session.Complete("(", 1).Items);
+        Assert.Contains("filter", _session.Complete("(", 1, all: true).Items);
+    }
+
+    [Fact]
     public void Complete_SaysWhatABuiltInDoes() =>
         Assert.StartsWith("(filter pred coll) - ", _session.Complete("(filte", 6).Detail(0));
 

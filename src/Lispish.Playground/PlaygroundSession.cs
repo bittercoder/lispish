@@ -22,7 +22,7 @@ public sealed class PlaygroundSession
     public string? ModuleName => _state.ModuleName;
 
     /// <summary>What could be typed at the cursor, from what the session has defined and what .NET has.</summary>
-    public Completions Complete(string text, int cursor) => _state.Completer.Complete(text, cursor);
+    public Completions Complete(string text, int cursor, bool all = false) => _state.Completer.Complete(text, cursor, all);
 
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset() => _state = new State(this);

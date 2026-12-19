@@ -69,11 +69,11 @@ public static partial class Exports
     [JSExport]
     public static string? Format(string source, int width) => PlaygroundSession.Format(source, width);
 
-    /// <summary>What could be typed at the cursor in the REPL, as JSON: {start, items}.</summary>
+    /// <summary>What could be typed at the cursor in the REPL, as JSON: {start, items}. All offers every name where none is started.</summary>
     [JSExport]
-    public static string Complete(string source, int cursor)
+    public static string Complete(string source, int cursor, bool all)
     {
-        var found = Repl.Complete(source, Math.Clamp(cursor, 0, source.Length));
+        var found = Repl.Complete(source, Math.Clamp(cursor, 0, source.Length), all);
         return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)) }, JsonSerializerOptions.Web);
     }
 
