@@ -93,6 +93,11 @@
   "Defines a function that can await, and gives a task when called."
   `(define ,name (async-lambda ,parameters ,@body)))
 
+; (delay-async ms) waits ms milliseconds without blocking the thread. It awaits, so it is used in an async function.
+(defmacro delay-async (ms)
+  "Waits ms milliseconds without blocking the thread. It awaits, so it is used in an async function."
+  `(await (System.Threading.Tasks.Task:Delay ,ms)))
+
 ; ---- errors
 
 ; (check-arg parameter test expected option...) raises an error that blames the argument the caller wrote for the
