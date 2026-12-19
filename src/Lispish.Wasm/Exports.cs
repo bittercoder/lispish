@@ -69,6 +69,14 @@ public static partial class Exports
     [JSExport]
     public static string? Format(string source, int width) => PlaygroundSession.Format(source, width);
 
+    /// <summary>What could be typed at the cursor in the REPL, as JSON: {start, items}.</summary>
+    [JSExport]
+    public static string Complete(string source, int cursor)
+    {
+        var found = Repl.Complete(source, Math.Clamp(cursor, 0, source.Length));
+        return JsonSerializer.Serialize(new { start = found.Start, items = found.Items }, JsonSerializerOptions.Web);
+    }
+
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
     [JSExport]
     public static string Highlight(string source) =>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHistory, historyStep, overflow, prompt, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, createHistory, historyStep, overflow, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -62,4 +62,14 @@ test('what is typed after an Enter is kept when the input before it is evaluated
     assert.equal(typedAfter('(f)', 3, '(f)\n(g'), '(g');
     assert.equal(typedAfter('(f 1)', 4, '(f 1\nab)'), 'ab'); // Enter before the last bracket
     assert.equal(typedAfter('(f)', 3, '(changed)'), null); // edited elsewhere, so left as it is
+});
+
+test('taking a completion replaces the text from where it starts to the cursor', () => {
+    assert.deepEqual(applyCompletion('(fo bar)', 1, 3, 'format'), { text: '(format bar)', cursor: 7 });
+});
+
+test('Up and Down move through the suggestions and round again, and start from the ends', () => {
+    assert.equal(stepSelection(0, 3, 'ArrowDown'), 1);
+    assert.equal(stepSelection(2, 3, 'ArrowDown'), 0);
+    assert.equal(stepSelection(0, 3, 'ArrowUp'), 2);
 });
