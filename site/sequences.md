@@ -101,12 +101,27 @@ in order, or in the order a function gives, such as `>` for largest first.
 ;=> ("apple" "pear")
 ```
 
-`cadr`, `cddr`, `caddr` and the other combinations of `car` and `cdr` up to four deep are read from the right: `cadr`
-is the first of the rest, so `(cadr items)` is `(second items)`.
+The order `sort` uses when it is given no function is that of `ordered?`, which says whether its first argument comes
+before its second. It compares numbers of any type by size, and other values with their .NET `CompareTo`, so strings
+go in the order of the current culture. A value that has no `CompareTo`, such as a keyword, is an error.
 
 ```lisp
-(cadr (list 1 2 3))
-;=> 2
-(cddr (list 1 2 3))
-;=> (3)
+(ordered? 1/2 0.75)
+;=> true
+(ordered? "pear" "apple")
+;=> false
+(ordered? 2 2)
+;=> false
+```
+
+`reverse` gives a list of the items from last to first. It reads the whole sequence, so it cannot take an endless
+one. It does not reverse a string.
+
+```lisp
+(reverse (list 1 2 3))
+;=> (3 2 1)
+(reverse (range 4))
+;=> (3 2 1 0)
+(reverse nil)
+;=> ()
 ```

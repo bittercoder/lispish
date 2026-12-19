@@ -21,6 +21,41 @@ build one: [`$`](interpolation.md), [`format`](format.md) and [`fstr`](fstr.md).
 ;out> total: 3
 ```
 
+## Padding
+
+`(pad-left width value)` and `(pad-right width value)` add spaces to the left or the right until the text is `width`
+characters long, which lines up columns. A third argument is the character to pad with instead. The value may be
+anything, and is turned into text as `str` does it. Text that is already as long as the width is left whole.
+
+```lisp
+(pad-left 5 42)
+;=> "   42"
+(pad-right 6 "ab" #\.)
+;=> "ab...."
+(pad-left 5 7 #\0)
+;=> "00007"
+(pad-left 2 "abcd")
+;=> "abcd"
+```
+
+## Values as they are written
+
+`pr-str` gives the text that would write a value in code: a string keeps its quotes and escapes, and a character its
+`#\`. `str` gives the text to show a reader. `pr-str` is useful in messages where `"42"` must not look like `42`.
+
+```lisp
+(str "Ada")
+;=> "Ada"
+(pr-str "Ada")
+;=> "\"Ada\""
+(println (pr-str (list "1" 1 #\a nil)))
+;out> ("1" 1 #\a nil)
+```
+
+A .NET object shows only its type, as `#<System.Text.StringBuilder>`.
+
+## Your own types
+
 `str` asks `to-str` how to show each value. Add a method to it for a type of your own.
 
 ```lisp
