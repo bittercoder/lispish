@@ -32,7 +32,8 @@ static void Run()
     var completer = new Completer(evaluator);
     var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color,
         (text, cursor) => completer.Complete(text, cursor), () => Console.KeyAvailable,
-        completeAll: (text, cursor) => completer.Complete(text, cursor, all: true));
+        completeAll: (text, cursor) => completer.Complete(text, cursor, all: true),
+        document: (name, text) => completer.Documentation(name, text));
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
     Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);

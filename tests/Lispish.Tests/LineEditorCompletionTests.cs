@@ -87,6 +87,52 @@ public class LineEditorCompletionTests
         Assert.Contains("> apple  a ve", output.ToString());
     }
 
+    [Fact]
+    public void WhatEachSuggestionIsIsMarkedBeforeItsName()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => new Completions(0, ["apple", "apricot"], null, ["function", null]));
+        editor.ReadLine("> ");
+        Assert.Contains("> ƒ apple", output.ToString());
+        Assert.Contains("    apricot", output.ToString()); // not known: no mark, but the names stay in line
+    }
+
+    [Fact]
+    public void WhatIsWrittenOfTheChosenSuggestionIsShownBelowTheList()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Down, Enter, Enter]);
+        var asked = new List<(string, string)>();
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => new Completions(0, ["apple", "apricot"]), null, null,
+            (name, text) =>
+            {
+                asked.Add((name, text));
+                return $"({name} x)\nfunction\n\nDoes {name}.";
+            });
+        editor.ReadLine("> ");
+        var shown = output.ToString();
+        Assert.Contains("  (apple x)", shown);
+        Assert.Contains("  Does apricot.", shown); // after Down
+        Assert.Equal([("apple", "a"), ("apricot", "a")], asked.Distinct());
+    }
+
+    [Fact]
+    public void TheDocumentationIsCutToTheWidth_AndToAFewLines()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 12, color: false,
+            (text, cursor) => new Completions(0, ["apple"]), null, null,
+            (name, text) => string.Join("\n", Enumerable.Range(1, 20).Select(i => $"line {i} is long")));
+        editor.ReadLine("> ");
+        Assert.Contains("  line 1 is\r\n", output.ToString());
+        Assert.DoesNotContain("line 1 is l", output.ToString()); // cut at the width less one
+        Assert.DoesNotContain("line 9", output.ToString());
+    }
+
     private static readonly string[] Words = ["apple", "apricot", "banana"];
 
     private static string? Line(params ConsoleKeyInfo[][] keys) => Read(Words, 80, keys).Lines.Single();

@@ -208,3 +208,25 @@ public sealed class Completer(Evaluator evaluator)
             : new(start, items, describe is null ? null : [.. items.Select(describe)], kind is null ? null : [.. items.Select(kind)]);
     }
 }
+
+/// <summary>Short marks for the kinds of what is suggested.</summary>
+public static class CompletionKinds
+{
+    /// <summary>A letter or sign for the kind, and a dot for one that has none.</summary>
+    public static string Mark(string kind) => kind switch
+    {
+        "function" or "generic" => "ƒ",
+        "macro" => "m",
+        "special-form" => "s",
+        "value" => "v",
+        "local" => "l",
+        "keyword" => ":",
+        "member" => ".",
+        "record-type" => "r",
+        "class" or "built-in-type" or "type" => "c",
+        "protocol" => "i",
+        "namespace" => "n",
+        "command" => ">",
+        _ => "·"
+    };
+}

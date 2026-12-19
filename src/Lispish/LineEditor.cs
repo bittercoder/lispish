@@ -12,10 +12,12 @@ namespace Lispish;
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
     Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null,
-    Func<string, int, Completions>? completeAll = null)
+    Func<string, int, Completions>? completeAll = null, Func<string, string, string?>? document = null)
 {
     private const int MenuRows = 8;
+    private const int DocumentationRows = 5;
 
+    private string _text = ""; // the text that the menu was made for, with the lines this one continues
     private Completions _menu = Completions.None;
     private int _selected;
     private bool _chosen; // whether Up or Down has been used on the menu
@@ -151,7 +153,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         if (source is null) return;
 
         var earlier = before.Length == 0 ? "" : before + "\n";
-        var found = source(earlier + _line, earlier.Length + _cursor);
+        _text = earlier + _line;
+        var found = source(_text, earlier.Length + _cursor);
         if (found.Items.Count > 0) _menu = found with { Start = found.Start - earlier.Length };
     }
 
@@ -207,20 +210,36 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         var first = Math.Max(0, _selected - MenuRows + 1);
         var nameWidth = _menu.Items.Count == 0 ? 0 : _menu.Items.Max(item => item.Length);
+        var marked = _menu.Kinds is not null && _menu.Kinds.Any(k => k is not null);
         var count = Math.Min(MenuRows, _menu.Items.Count - first);
         for (var i = first; i < first + count; i++)
         {
             if (i > first || !onNewRow) output.Write("\r\n");
-            var name = (i == _selected ? "> " : "  ") + _menu.Items[i];
-            var row = _menu.Detail(i) is { Length: > 0 } detail ? name.PadRight(nameWidth + 2) + "  " + detail : name;
+            var mark = !marked ? "" : _menu.Kind(i) is { } kind ? CompletionKinds.Mark(kind) + " " : "  ";
+            var name = (i == _selected ? "> " : "  ") + mark + _menu.Items[i];
+            var row = _menu.Detail(i) is { Length: > 0 } detail ? name.PadRight(nameWidth + 2 + mark.Length) + "  " + detail : name;
             // A row that filled the width could leave the cursor on the next one.
             if (row.Length >= columns) row = row[..(columns - 1)];
             // What a name is is dimmed, unless the row is shown in reverse.
-            if (color && i != _selected && row.Length > nameWidth + 4)
-                row = row[..(nameWidth + 4)] + $"\u001b[2m{row[(nameWidth + 4)..]}\u001b[0m";
+            var detailAt = nameWidth + 4 + mark.Length;
+            if (color && i != _selected && row.Length > detailAt)
+                row = row[..detailAt] + $"\u001b[2m{row[detailAt..]}\u001b[0m";
             output.Write(color && i == _selected ? $"\u001b[7m{row}\u001b[0m" : row);
         }
 
-        return count > 0 && onNewRow ? count - 1 : count;
+        var rows = count > 0 && onNewRow ? count - 1 : count;
+        if (count == 0 || document is null || _menu.Items[_selected] is not { } chosen) return rows;
+
+        // What is written of the chosen name, a few lines of it, under the list.
+        var written = document(chosen, _text)?.Split('\n').Select(l => l.TrimEnd('\r')).SkipWhile(l => l.Length == 0).Take(DocumentationRows).ToList();
+        foreach (var line in written ?? [])
+        {
+            var shown = "  " + line;
+            if (shown.Length >= columns) shown = shown[..(columns - 1)];
+            output.Write("\r\n" + (color ? $"\u001b[2m{shown}\u001b[0m" : shown));
+            rows++;
+        }
+
+        return rows;
     }
 }
