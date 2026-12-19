@@ -60,6 +60,8 @@ common-lisp.md
 async.md
 async-dotnet.md
 processes.md
+[Web]
+web.md
 [In the browser]
 browser.md
 repl.md
