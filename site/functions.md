@@ -63,6 +63,22 @@ follow `&optional`, but it cannot be combined with `&`, and a `&` word that is n
 ```
 
 
+## Ignoring the arguments
+
+`(constantly value)` makes a function that gives the value back whatever it is called with. Use it where a function is
+wanted but the answer is always the same.
+
+```lisp
+(define answer (constantly 42))
+
+(answer)
+;=> 42
+(answer "any" "arguments")
+;=> 42
+(map (constantly 0) (list 1 2 3))
+;=> (0 0 0)
+```
+
 ## Scope
 
 `let` binds names for the length of its body. Each value can use the names before it.

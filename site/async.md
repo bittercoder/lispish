@@ -95,6 +95,32 @@ tail position uses neither stack nor a chain of tasks, so it can go on for as lo
 
 `using` in an async function, or at a top level that awaits, disposes of an `IAsyncDisposable` asynchronously.
 
+## Asking whether code awaits
+
+A [macro](macros.md) that puts its body inside a function would break an `await` written there. `(awaits? code)` says
+whether there is an `await` in the code once its macros are expanded, so that the macro can write an `async-lambda`
+instead. One inside a function written in the code does not count, as it belongs to that function.
+
+```lisp
+(defmacro twice (& body)
+  (if (awaits? `(do ,@body))
+      `(let (f# (async-lambda () ,@body))
+         (await (f#))
+         (await (f#)))
+      `(let (f# (lambda () ,@body))
+         (f#)
+         (f#))))
+
+(define-async (greet)
+  (twice
+    (await (System.Threading.Tasks.Task:Delay 10))
+    (System.Console:WriteLine "hello")))
+
+(await (greet))
+;out> hello
+;out> hello
+```
+
 ## The top level
 
 A script, a file that is loaded or required (a [module](modules.md) too), and the REPL can all await. The script or

@@ -7,7 +7,7 @@ editors, and do not run.
 ## No packages or web servers
 
 `package`, and the web host forms `serve`, `configure-services`, `configure-app` and
-`defendpoints`, are not available. Using one says so:
+`defendpoints`, are not available ([Serving HTTP](web.md) covers them). Using one says so:
 
 ```lisp no-run
 (package "Humanizer" "2.14.1")

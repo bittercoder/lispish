@@ -52,3 +52,5 @@ pass around.
 
 Only public types and members can be used. To define your own .NET types, see [Classes and interfaces](classes.md), and for your own exception
 types, [Errors and resources](exceptions.md).
+
+To call Lispish from C# instead, see [Embedding Lispish](embedding.md).
