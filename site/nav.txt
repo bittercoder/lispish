@@ -60,6 +60,10 @@ common-lisp.md
 async.md
 async-dotnet.md
 processes.md
+[Tools]
+formatter.md
+editor-setup.md
+editor-warnings.md
 [In the browser]
 browser.md
 repl.md
