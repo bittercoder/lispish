@@ -23,7 +23,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     // The page may have been built with the code coloured and the output of a run, which stay until a run replaces them.
     const built = container.querySelector('.lispish-output');
     const coloured = spansOfParts([...code.childNodes].map(node =>
-        [node.textContent, node.nodeType === 1 ? node.className.replace(/^lispish-/, '') : null]));
+        [node.textContent, node.nodeType === 1 ? [...node.classList].find(name => name.startsWith('lispish-'))?.slice(8) ?? null : null]));
     const editor = createEditor(runtime, 'Lispish code');
     const { input } = editor;
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');

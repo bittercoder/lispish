@@ -20,8 +20,10 @@ public static class ExampleRunner
     }
 
     /// <summary>
-    /// As <see cref="Run"/>, in a folder of its own, since an example may write files by relative path. The current
-    /// folder is the whole process's, so nothing else may rely on it meanwhile.
+    /// As <see cref="Run"/>, in a folder of its own, but an example that does not finish or that fails the host fails
+    /// the build, naming it: an example left running would go on writing files after the next has begun, and the pages
+    /// would silently lack what it showed. An example may write files by relative path, and the current folder is the
+    /// whole process's, so nothing else may rely on it meanwhile.
     /// </summary>
     public static IReadOnlyList<PlaygroundOutput>? RunInFolder(string source, TimeSpan limit)
     {
@@ -30,7 +32,12 @@ public static class ExampleRunner
         try
         {
             Directory.SetCurrentDirectory(folder);
-            return Run(source, limit).GetAwaiter().GetResult();
+            return Run(source, limit).GetAwaiter().GetResult()
+                ?? throw new SiteException($"an example did not finish within {limit.TotalSeconds} seconds: {First(source)}");
+        }
+        catch (Exception e) when (e is not SiteException)
+        {
+            throw new SiteException($"an example could not be run ({e.GetType().Name}: {e.Message}): {First(source)}");
         }
         finally
         {
@@ -39,10 +46,12 @@ public static class ExampleRunner
             {
                 Directory.Delete(folder, recursive: true);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // what an example that did not finish still has open is left for the system to clear
             }
         }
     }
+
+    private static string First(string source) => source.TrimStart().Split('\n')[0];
 }
