@@ -286,3 +286,31 @@
     color: inherit;
     opacity: 0.8;
 }
+
+.lispish-completion-kind {
+    display: inline-block;
+    width: 1.4em;
+    margin-right: 0.3em;
+    text-align: center;
+    color: var(--lispish-muted);
+}
+
+.lispish-completions li[aria-selected='true'] .lispish-completion-kind {
+    color: inherit;
+}
+
+.lispish-completion-docs {
+    position: fixed;
+    z-index: 11;
+    max-height: 14em;
+    padding: 4px 8px;
+    overflow: auto;
+    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    color: var(--lispish-text);
+    background: var(--lispish-background);
+    border: 1px solid var(--lispish-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+    pointer-events: none;
+}

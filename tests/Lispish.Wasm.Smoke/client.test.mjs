@@ -83,6 +83,15 @@ test('completions are asked for at the cursor, and come back as a start and item
     assert.deepEqual(await asked, { start: 1, items: ['for', 'format'], details: ['macro', null] });
 });
 
+test('the documentation of a name is asked for with the text it may be defined in', async () => {
+    const lispish = runtime();
+    const asked = lispish.documentation('map', '(ma');
+    const { method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['Documentation', ['map', '(ma']]);
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '(map f coll)\nfunction' });
+    assert.equal(await asked, '(map f coll)\nfunction');
+});
+
 test('stop kills the worker, and the next run has another', async () => {
     const lispish = runtime();
     const run = lispish.run('(loop)', () => { });

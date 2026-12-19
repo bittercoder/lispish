@@ -2,7 +2,7 @@
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, stepSelection } from './repl-logic.js';
+import { applyCompletion, kindMark, stepSelection } from './repl-logic.js';
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -40,7 +40,10 @@ export function createEditor(runtime, label) {
     // Fixed in place, so that the box that an example is clipped to does not clip it.
     const menu = create('ul', { class: 'lispish-completions', role: 'listbox', 'aria-label': 'Suggestions' });
     menu.hidden = true;
-    const element = create('div', { class: 'lispish-field' }, field, menu);
+    // What the chosen suggestion is and does, beside the list.
+    const docs = create('div', { class: 'lispish-completion-docs', role: 'note' });
+    docs.hidden = true;
+    const element = create('div', { class: 'lispish-field' }, field, menu, docs);
 
     let state;
     let spans = [];
@@ -120,6 +123,7 @@ export function createEditor(runtime, label) {
         asked++;
         suggestions = { start: 0, items: [] };
         menu.hidden = true;
+        docs.hidden = true;
         menu.replaceChildren();
         input.removeAttribute('aria-activedescendant');
     }
@@ -132,6 +136,25 @@ export function createEditor(runtime, label) {
                 item.scrollIntoView({ block: 'nearest' });
             }
         });
+        showDocumentation();
+    }
+
+    // The documentation of the chosen name, once the runtime has it. An answer for one that is no longer chosen is dropped.
+    let documented = 0;
+    async function showDocumentation() {
+        const mine = ++documented;
+        const name = suggestions.items[selected];
+        if (!name || !runtime.documentation) return void (docs.hidden = true);
+        let written = '';
+        try {
+            written = await runtime.documentation(name, input.value);
+        } catch {
+            // the runtime has gone: there is just no documentation
+        }
+        if (mine !== documented || suggestions.items[selected] !== name) return;
+        docs.hidden = !written;
+        docs.textContent = written;
+        place();
     }
 
     // Below the editor, or above it if there is not room.
@@ -146,6 +169,13 @@ export function createEditor(runtime, label) {
             menu.style.bottom = `${innerHeight - box.top + 2}px`;
             menu.style.top = 'auto';
         }
+        // The documentation goes on the right of the list, level with its top, or under it if there is no room.
+        const list = menu.getBoundingClientRect();
+        const room = innerWidth - list.right - 8;
+        const beside = room >= 240;
+        docs.style.left = `${beside ? list.right + 4 : list.left}px`;
+        docs.style.top = `${beside ? list.top : list.bottom + 4}px`;
+        docs.style.maxWidth = `${beside ? room : list.width}px`;
     }
 
     function openMenu(found) {
@@ -153,8 +183,11 @@ export function createEditor(runtime, label) {
         selected = 0;
         chosen = false;
         menu.replaceChildren(...found.items.map((item, i) => {
+            const kind = found.kinds?.[i];
             const entry = create('li', { role: 'option', id: `${menuId}-${i}` },
-                create('span', { class: 'lispish-completion-name' }, item),
+                create('span', { class: 'lispish-completion-name' },
+                    ...kind ? [create('span', { class: 'lispish-completion-kind', title: kind.replace(/-/g, ' '), 'aria-hidden': 'true' }, kindMark(kind))] : [],
+                    item),
                 ...found.details?.[i] ? [create('small', { class: 'lispish-completion-detail' }, found.details[i])] : []);
             // Mouse down, not click, so that the input keeps its focus.
             entry.addEventListener('mousedown', event => {

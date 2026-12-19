@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, createHistory, historyStep, overflow, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, createHistory, historyStep, kindMark, overflow, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -72,4 +72,14 @@ test('Up and Down move through the suggestions and round again, and start from t
     assert.equal(stepSelection(0, 3, 'ArrowDown'), 1);
     assert.equal(stepSelection(2, 3, 'ArrowDown'), 0);
     assert.equal(stepSelection(0, 3, 'ArrowUp'), 2);
+});
+
+test('each kind of name has a short mark, and what is not known has none', () => {
+    assert.equal(kindMark('function'), 'ƒ');
+    assert.equal(kindMark('macro'), 'm');
+    assert.equal(kindMark('local'), 'l');
+    assert.equal(kindMark('keyword'), ':');
+    assert.equal(kindMark('something-new'), '·');
+    assert.equal(kindMark(null), '');
+    assert.equal(kindMark(undefined), '');
 });
