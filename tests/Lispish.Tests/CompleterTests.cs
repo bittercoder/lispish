@@ -83,6 +83,16 @@ public class CompleterTests
     public void ADotNetName_HasNoKindButNamespaceOrType() => Assert.Equal("namespace", Kinds("(System.Collections.Gen")["Generic"]);
 
     [Fact]
+    public void TheNamesBoundAroundTheCursor_AreOffered()
+    {
+        Assert.Equal("local", Kinds("(define (area radius) (* ra")["radius"]);
+        Assert.Equal("parameter", Details("(define (area radius) (* ra")["radius"]);
+        Assert.Equal("let name", Details("(let (total 0) (to")["total"]);
+        Assert.DoesNotContain("radius", Complete("(define (area radius) radius)\n(ra").Items);
+        Assert.Equal("local", Kinds("(define (f map) (ma")["map"]); // hiding the built-in
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]

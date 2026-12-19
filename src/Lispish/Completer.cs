@@ -58,6 +58,8 @@ public sealed class Completer(Evaluator evaluator)
 
         // A REPL command is only recognised when it is the whole line.
         var written = Written(text, start);
+        // What the forms around the cursor bind hides a name of the same spelling that is defined.
+        foreach (var (local, how) in CompletionScope.Locals(text, cursor, start)) written[local] = (how, "local");
         var names = text[..start].Trim() == "("
             ? evaluator.GlobalNames().Concat(ReplCommands)
             : evaluator.GlobalNames();
