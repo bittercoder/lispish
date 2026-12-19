@@ -18,6 +18,12 @@ public class ActorTests : IDisposable
             return NilValue.Instance;
         });
         _evaluator.ProcessCrashed = (_, error) => _crashes.Enqueue(error);
+        // A task that is done when the log has that many lines, so that a test waits for what happened and not for a time.
+        _evaluator.Define("log-count", args => Evaluator.FromDotNet(Task.Run(async () =>
+        {
+            var count = (int)((IntValue)args[0]).Value;
+            while (_log.Count < count) await Task.Delay(2);
+        })));
     }
 
     public void Dispose() => _evaluator.StopProcesses();
@@ -276,5 +282,239 @@ public class ActorTests : IDisposable
             (await (wait-exit me))
             """);
         Assert.Equal(["100"], Log);
+    }
+
+    // ---- supervisors
+
+    private const string Workers = """
+        (define-async (worker name) (log "start" name) (receive :never nil))
+        (define-async (quitter name) (log "start" name) (receive :go nil))
+        (define result nil)
+        (define-async (children-of sup)
+          (let (p (spawn (async-lambda () (set! result (await (call sup :which-children))))))
+            (await (wait-exit p))
+            result))
+        (define (pid-of kids id) (second (first (filter (lambda (k) (equals (first k) id)) kids))))
+        """;
+
+    [Fact]
+    public async Task ChildrenAreStartedInOrderAndLinkedToTheSupervisor()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            """);
+        Assert.Equal(["start :a", "start :b"], Log);
+    }
+
+    [Fact]
+    public async Task WhichChildrenGivesTheIdsAndPids()
+    {
+        var kids = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            (map (lambda (k) (list (first k) (pid? (second k)))) (await (children-of sup)))
+            """);
+        Assert.Equal("((:a true) (:b true))", kids);
+    }
+
+    [Fact]
+    public async Task OneForOneRestartsOnlyTheChildThatEnded()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :a) :boom)
+            (await (log-count 3))
+            (define after (await (children-of sup)))
+            (log (equals (pid-of before :a) (pid-of after :a)) (equals (pid-of before :b) (pid-of after :b)))
+            """);
+        Assert.Equal(["start :a", "start :b", "start :a", "false true"], Log);
+    }
+
+    [Fact]
+    public async Task OneForAllRestartsEveryChild()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :a) :boom)
+            (await (log-count 4))
+            """);
+        Assert.Equal(["start :a", "start :b", "start :a", "start :b"], Log);
+    }
+
+    [Fact]
+    public async Task OneForAllEndsTheOthersBeforeItRestartsThem()
+    {
+        var reason = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :a) :boom)
+            (await (log-count 4))
+            (await (wait-exit (pid-of before :b)))
+            """);
+        Assert.Equal(":shutdown", reason);
+    }
+
+    [Fact]
+    public async Task RestForOneRestartsTheChildThatEndedAndThoseStartedAfterIt()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :rest-for-one
+                               (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
+            (await (log-count 3))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :b) :boom)
+            (await (log-count 5))
+            (define after (await (children-of sup)))
+            (log (equals (pid-of before :a) (pid-of after :a)))
+            """);
+        Assert.Equal(["start :a", "start :b", "start :c", "start :b", "start :c", "true"], Log);
+    }
+
+    [Fact]
+    public async Task APermanentChildIsRestartedEvenWhenItEndsNormally()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a quitter :a))))
+            (await (log-count 1))
+            (send (pid-of (await (children-of sup)) :a) :go)
+            (await (log-count 2))
+            """);
+        Assert.Equal(["start :a", "start :a"], Log);
+    }
+
+    [Fact]
+    public async Task ATransientChildIsNotRestartedWhenItEndsNormally()
+    {
+        var kids = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one
+                               (list (transient (child :a quitter :a)) (child :b worker :b))))
+            (await (log-count 2))
+            (define pid (pid-of (await (children-of sup)) :a))
+            (send pid :go)
+            (await (wait-exit pid))
+            (map first (await (children-of sup)))
+            """);
+        Assert.Equal("(:b)", kids);
+        Assert.Equal(["start :a", "start :b"], Log);
+    }
+
+    [Fact]
+    public async Task ATransientChildIsRestartedWhenItCrashes()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (transient (child :a worker :a)))))
+            (await (log-count 1))
+            (exit (pid-of (await (children-of sup)) :a) :boom)
+            (await (log-count 2))
+            """);
+        Assert.Equal(["start :a", "start :a"], Log);
+    }
+
+    [Fact]
+    public async Task ATemporaryChildIsNeverRestarted()
+    {
+        var kids = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one
+                               (list (temporary (child :a worker :a)) (child :b worker :b))))
+            (await (log-count 2))
+            (define pid (pid-of (await (children-of sup)) :a))
+            (exit pid :boom)
+            (await (wait-exit pid))
+            (map first (await (children-of sup)))
+            """);
+        Assert.Equal("(:b)", kids);
+        Assert.Equal(["start :a", "start :b"], Log);
+    }
+
+    [Fact]
+    public async Task TooManyRestartsEndTheSupervisorAndItsChildren()
+    {
+        var reason = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 2 :per 10000))
+            (await (log-count 1))
+            (define-async (kill-and-wait n)
+              (let (kids (await (children-of sup)))
+                (exit (pid-of kids :a) :boom)
+                (await (log-count n))))
+            (await (kill-and-wait 2))
+            (await (kill-and-wait 3))
+            (define last-child (pid-of (await (children-of sup)) :a))
+            (exit last-child :boom)
+            (await (wait-exit last-child))
+            (await (wait-exit sup))
+            """);
+        Assert.Equal(":shutdown", reason);
+        Assert.Equal(3, Log.Length);
+    }
+
+    [Fact]
+    public async Task RestartsOlderThanThePeriodDoNotCount()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) :max-restarts 1 :per 50))
+            (await (log-count 1))
+            (define-async (kill-and-wait n)
+              (let (kids (await (children-of sup)))
+                (exit (pid-of kids :a) :boom)
+                (await (log-count n))
+                (await (System.Threading.Tasks.Task:Delay 120))))
+            (await (kill-and-wait 2))
+            (await (kill-and-wait 3))
+            (await (kill-and-wait 4))
+            """);
+        Assert.Equal(4, Log.Length);
+    }
+
+    [Fact]
+    public async Task ASupervisorThatIsToldToShutDownEndsItsChildrenWithTheReason()
+    {
+        var reason = await Run(Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a) (child :b worker :b))))
+            (await (log-count 2))
+            (define kids (await (children-of sup)))
+            (exit sup :shutdown)
+            (await (wait-exit sup))
+            (list (await (wait-exit (pid-of kids :a))) (await (wait-exit (pid-of kids :b))))
+            """);
+        Assert.Equal("(:shutdown :shutdown)", reason);
+    }
+
+    [Fact]
+    public async Task ASupervisorCanSuperviseASupervisor()
+    {
+        await Run(Workers + """
+            (define-async (inner) (await (supervisor :one-for-one (list (child :a worker :a)))))
+            (define outer (spawn supervisor :one-for-one (list (child :inner inner))))
+            (await (log-count 1))
+            (define inner-pid (pid-of (await (children-of outer)) :inner))
+            (define a (pid-of (await (children-of inner-pid)) :a))
+            (exit inner-pid :boom)
+            (await (log-count 2))
+            """);
+        Assert.Equal(["start :a", "start :a"], Log);
+    }
+
+    [Fact]
+    public async Task AServerThatCrashesIsRestartedByItsSupervisor()
+    {
+        await Run(Counter + Workers + """
+            (define sup (spawn supervisor :one-for-one (list (child :counter counter 10))))
+            (define-async (ask)
+              (let (p (spawn (async-lambda () (set! result (await (call (pid-of (await (children-of sup)) :counter) :get))))))
+                (await (wait-exit p))
+                result))
+            (log (await (ask)))
+            (exit (pid-of (await (children-of sup)) :counter) :boom)
+            (await (log-count 2))
+            (await (System.Threading.Tasks.Task:Delay 50))
+            (log (await (ask)))
+            """);
+        Assert.Equal(["10", "10"], Log);
     }
 }
