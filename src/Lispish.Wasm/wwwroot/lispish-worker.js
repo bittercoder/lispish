@@ -6,7 +6,7 @@
 import { limitOutput } from './output-limit.js';
 
 // What this worker is for, which is what it gets ready to do: 'runner' or 'helper'.
-const role = new URL(import.meta.url).searchParams.get('role');
+const role = self.name;
 
 const loading = load();
 loading.then(

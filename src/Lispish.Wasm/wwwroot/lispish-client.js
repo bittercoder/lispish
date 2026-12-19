@@ -11,7 +11,7 @@ export class Stopped extends Error {
 
 // The role says what the worker will be asked, so that it can get ready for that: 'runner' runs code, and 'helper' answers
 // what the editor asks.
-const newWorker = role => new Worker(new URL(`./lispish-worker.js?role=${role}`, import.meta.url), { type: 'module' });
+const newWorker = role => new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module', name: role });
 
 export function createRuntime({ createWorker = newWorker } = {}) {
     let worker = null;
