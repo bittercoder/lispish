@@ -58,8 +58,12 @@ public sealed class Completer(Evaluator evaluator)
     private string? Describe(string name)
     {
         if (ReplCommands.Contains(name) && evaluator.Describe(name) is null) return "REPL command";
-        return evaluator.Describe(name) is var (kind, signature) ? signature ?? kind.Replace('-', ' ') : null;
+        if (evaluator.Describe(name) is not var (kind, signature)) return null;
+        var brief = signature ?? kind.Replace('-', ' ');
+        return evaluator.DocOf(name) is { } doc && FirstLine(doc) is { Length: > 0 } line ? $"{brief} - {line}" : brief;
     }
+
+    private static string FirstLine(string doc) => doc.TrimStart().Split('\n')[0].Trim();
 
     private Completions Members(int start, string typeName, string typed)
     {

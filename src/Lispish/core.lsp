@@ -423,6 +423,11 @@
 ; print and println write their arguments with a space between each, and nil as nil.
 (define (spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
 (define (print & xs) (System.Console:Write (spaced xs)))
+;; (doc name) prints the signature of what name is bound to, and what it does if that was written.
+(defmacro doc (name)
+  "Prints the signature of a name, and what it does if that was written."
+  (list 'println (list 'doc-string (list 'quote name))))
+
 (define (println & xs) (System.Console:WriteLine (spaced xs)))
 
 ; Padding to a width. The character to pad with is a space unless one is given.

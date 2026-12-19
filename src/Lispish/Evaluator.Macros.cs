@@ -10,6 +10,9 @@ namespace Lispish;
 public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SExprBase> Body, Environment Environment)
     : AtomBase
 {
+    /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
+    public string? Doc { get; init; }
+
     /// <summary>Where its parameters were written.</summary>
     internal SourcePosition DefinedAt { get; init; }
 
@@ -49,8 +52,10 @@ public sealed partial class Evaluator
 
         RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
+        var body = form.Rest.Rest.Rest;
+        var doc = TakeDoc(ref body);
         env.Define(name.Name,
-            new MacroValue(name.Name, parameters, [..form.Rest.Rest.Rest], env) { DefinedAt = parameters.Position });
+            new MacroValue(name.Name, parameters, [..body], env) { DefinedAt = parameters.Position, Doc = doc });
         Interlocked.Increment(ref _macroGeneration);
         return name;
     }

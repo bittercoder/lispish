@@ -20,6 +20,16 @@ public sealed partial class Evaluator
 
     private void DefineNames()
     {
+        // (doc-string 'name) is what (doc name) prints: the signature, or the kind if it has none, then the doc.
+        DefineBuiltin("doc-string", args =>
+        {
+            var name = args.Count == 1 && args[0] is Symbol or StringValue
+                ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
+                : throw new EvalException("doc-string expects (doc-string 'name)", default);
+            return Describe(name) is var (kind, signature)
+                ? new StringValue(DocOf(name) is { } doc ? $"{signature ?? kind.Replace('-', ' ')}\n{doc}" : signature ?? kind.Replace('-', ' '))
+                : throw new EvalException($"doc-string: {name} is not defined", default);
+        });
         _nameType = new RecordType("lispish-name", ["name", "kind"], this) { Printer = PrintName };
         _global.DefineType(_nameType);
         DefineRecordPredicateAndAccessors(_nameType, _global);
@@ -57,6 +67,21 @@ public sealed partial class Evaluator
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }
 
+        return null;
+    }
+
+    /// <summary>The doc of a name at the top level, or null if it has none or is not bound.</summary>
+    public string? DocOf(string name)
+    {
+        foreach (var (bound, value) in (_replScope ?? _global).Bindings())
+            if (bound == name)
+                return value switch
+                {
+                    ClosureValue closure => closure.Doc,
+                    MacroValue macro => macro.Doc,
+                    BuiltinFunction builtin => builtin.Doc,
+                    _ => null
+                };
         return null;
     }
 
