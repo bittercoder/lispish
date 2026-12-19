@@ -20,6 +20,21 @@ that declares the event can do that. Others subscribe with [`add!`](delegates.md
 ;out> Grace
 ```
 
+An event stores its handlers. To decide what subscribing does instead, give it `add` and `remove` accessors:
+
+```lisp
+(defclass Door
+  (property Log string)
+  (event Opened System.EventHandler
+    (add (this handler) (set! (.Log this) "subscribed"))
+    (remove (this handler) (set! (.Log this) "unsubscribed"))))
+
+(define door (new Door))
+(add! (.Opened door) (lambda (sender args) nil))
+(.Log door)
+;=> "subscribed"
+```
+
 ## Attributes
 
 `(:attributes (Type argument... :Property value...))` puts .NET attributes on a class, or, written inside them, on a
@@ -37,6 +52,9 @@ or imported.
 ;=> "use Task instead"
 ```
 
+A parameter's attributes follow its type, as in `(name string (:attributes ...))`, or its name where the type comes from
+a base class or interface, as in `(name (:attributes ...))`.
+
 Frameworks that find things by attribute see these as they would in C#.
 
 ## Visibility
@@ -48,7 +66,8 @@ used from inside is [`base`](classes.md#base-classes-and-interfaces) and `raise-
 ## Async methods
 
 A method that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` can use `await` in its body, and errors are
-then carried by the task. In other methods `await` is an error.
+then carried by the task. This is so for the methods of `defclass`, `definterface` and `reify`. In other methods, and in
+one with `out` or `ref` parameters, `await` is an error.
 
 ```lisp
 (defclass Doubler
