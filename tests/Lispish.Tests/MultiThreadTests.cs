@@ -28,6 +28,11 @@ public class MultiThreadTests : IDisposable
             return NilValue.Instance;
         });
         _evaluator.ProcessCrashed = (_, error) => _crashes.Enqueue(error);
+        _evaluator.Define("log-count", args => Evaluator.FromDotNet(Task.Run(async () =>
+        {
+            var count = (int)((IntValue)args[0]).Value;
+            while (_log.Count < count) await Task.Delay(2);
+        })));
     }
 
     public void Dispose() => _evaluator.StopProcesses();
@@ -129,11 +134,13 @@ public class MultiThreadTests : IDisposable
         var reason = await Run("""
             (define-async (link-to next)
               (link next)
+              (log "linked")
               (receive :never nil))
-            (define last (spawn (async-lambda () (receive :never nil))))
-            (define ps (reduce (lambda (next i) (spawn link-to next)) last (range 0 7)))
+            (define tail-end (spawn (async-lambda () (receive :never nil))))
+            (define ps (reduce (lambda (next i) (spawn link-to next)) tail-end (range 0 7)))
             (define first-one ps)
-            (exit last :boom)
+            (await (log-count 7))
+            (exit tail-end :boom)
             (await (wait-exit first-one))
             """);
         Assert.Equal(":boom", reason);
@@ -143,17 +150,17 @@ public class MultiThreadTests : IDisposable
     public async Task EveryEndOfALinkedChildIsToldToAParentThatTrapsExits()
     {
         await Run("""
+            (define-async (collect-exits n told)
+              (if (= n 0)
+                  told
+                  (receive (list :exit from reason) :when (equals reason :done)
+                           (await (collect-exits (- n 1) (+ told 1))))))
             (define me (spawn (async-lambda ()
                                 (trap-exit true)
                                 (doseq (i (range 0 200))
                                   (spawn-link (async-lambda () (exit :done))))
                                 (let (told (await (collect-exits 200 0)))
                                   (log told)))))
-            (define-async (collect-exits n told)
-              (if (= n 0)
-                  told
-                  (receive (list :exit from reason) :when (equals reason :done)
-                           (await (collect-exits (- n 1) (+ told 1))))))
             (await (wait-exit me))
             """);
         Assert.Equal(["200"], Log);
@@ -245,7 +252,7 @@ public class MultiThreadTests : IDisposable
               (let (a (await (fib 12))
                     p (point i (* i 2))
                     s (if (even? i) (circle i) (rect i 2)))
-                (log (str i ":" a ":" (+ (:x p) (:y p)) ":" (area s) ":" (-> (list 1 2 3) (map inc) (reduce + 0))))))
+                (log (str i ":" a ":" (+ (point-x p) (point-y p)) ":" (area s) ":" (apply + (map inc (list 1 2 3)))))))
             (define-async (wait-all ps) (unless (empty? ps) (await (wait-exit (first ps))) (await (wait-all (rest ps)))))
             (await (wait-all (apply list (map (lambda (i) (spawn work i)) (range 0 100)))))
             """);
@@ -256,16 +263,13 @@ public class MultiThreadTests : IDisposable
     }
 
     [Fact]
-    public async Task ProcessesThatDefineGlobalsAtTheSameTimeLoseNone()
+    public async Task ProcessesThatDefineTypesAtTheSameTimeLoseNone()
     {
-        await Run("""
-            (define-async (definer i)
-              (eval (list 'define (symbol (str "global-" i)) i)))
-            (define-async (wait-all ps) (unless (empty? ps) (await (wait-exit (first ps))) (await (wait-all (rest ps)))))
-            (await (wait-all (apply list (map (lambda (i) (spawn definer i)) (range 0 200)))))
-            (log (count (filter (lambda (i) (equals (eval (symbol (str "global-" i))) i)) (range 0 200))))
-            """);
+        var spawns = string.Concat(Enumerable.Range(0, 200).Select(i =>
+            $"(spawn (async-lambda () (defrecord rec{i} (x y)) (log (rec{i}-x (rec{i} {i} 2)))))\n"));
+        await Run(spawns + "(await (log-count 200))");
         Assert.Empty(_crashes);
-        Assert.Equal(["200"], Log);
+        Assert.Equal(Enumerable.Range(0, 200).Select(i => i.ToString()).Order(StringComparer.Ordinal),
+            Log.Order(StringComparer.Ordinal));
     }
 }

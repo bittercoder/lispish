@@ -10,7 +10,9 @@ public sealed partial class Evaluator
 
     private ProcessSystem? _processes;
 
-    private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this))!;
+    private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this, _processThreads))!;
+
+    private int _processThreads = 1;
 
     /// <summary>
     /// What is told of a process that ended with an error, which is also its reason for ending. It is written to
@@ -20,7 +22,16 @@ public sealed partial class Evaluator
         Console.Error.WriteLine($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
     /// <summary>How many threads run the processes, which is one unless this says. Set it before the first process starts.</summary>
-    public int ProcessThreads { get; set; } = 1;
+    public int ProcessThreads
+    {
+        get => _processThreads;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            if (_processes is not null) throw new InvalidOperationException("ProcessThreads cannot be changed once a process has started");
+            _processThreads = value;
+        }
+    }
 
     /// <summary>Ends every process, and the thread that runs them, for a program that is finished with them.</summary>
     public void StopProcesses() => _processes?.Stop();
@@ -125,16 +136,18 @@ public sealed partial class Evaluator
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
-            return Processes.SpawnLinked(Self("spawn-link"), args[0], [.. args.Skip(1)]);
+            Self("spawn-link");
+            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true);
         });
 
         DefineBuiltin("spawn-monitor", args =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
-            var self = Self("spawn-monitor");
-            var pid = Processes.Spawn(args[0], [.. args.Skip(1)]);
-            return new List([pid, Processes.Monitor(self, TargetOf(pid))]);
+            Self("spawn-monitor");
+            var reference = Processes.NewRef();
+            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference);
+            return new List([pid, reference]);
         });
 
         DefineBuiltin("link", args =>

@@ -52,8 +52,13 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
 {
     private readonly object _gate = new();
     private readonly Queue<Task> _queue = new();
+    [ThreadStatic] private static ProcessScheduler? t_current;
+
     private Thread? _thread;
     private bool _stopped;
+
+    /// <summary>Whether the code running is on this scheduler's thread, where what belongs to its processes may be changed.</summary>
+    public bool IsCurrent => OperatingSystem.IsBrowser() || t_current == this;
 
     /// <summary>Runs the work on the scheduler's thread, after what is queued already.</summary>
     public void Post(Action work) =>
@@ -108,6 +113,7 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
 
     private void Run()
     {
+        t_current = this;
         while (true)
         {
             Task task;
@@ -143,6 +149,9 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     private bool _waiting, _wakeQueued; // under the lock
     private int _waits; // which wait a timeout is for; under the lock
     private bool _closed; // under the lock
+
+    /// <summary>The scheduler of the process that this is the mailbox of, which is where its state is looked at.</summary>
+    public ProcessScheduler Scheduler => scheduler;
 
     /// <summary>The process that this is the mailbox of, which what looks at its messages is run as.</summary>
     public LispishProcess? Owner { get; set; }
@@ -446,16 +455,34 @@ internal sealed class ProcessSystem
     private static readonly AsyncLocal<LispishProcess?> Running = new();
 
     private readonly Evaluator _evaluator;
-    private ProcessScheduler _scheduler;
+    private ProcessScheduler[] _schedulers;
+    private readonly int _threads;
+    private int _next;
     private readonly ConcurrentDictionary<long, LispishProcess> _processes = new();
     private readonly ConcurrentDictionary<string, LispishProcess> _names = new();
     private readonly Dictionary<string, List<LispishProcess>> _groups = new(); // under its own lock
     private long _lastId;
 
-    public ProcessSystem(Evaluator evaluator)
+    public ProcessSystem(Evaluator evaluator, int threads)
     {
         _evaluator = evaluator;
-        _scheduler = new ProcessScheduler(() => !_processes.IsEmpty);
+        // The browser has the one thread that there is.
+        _threads = OperatingSystem.IsBrowser() ? 1 : threads;
+        _schedulers = NewSchedulers();
+    }
+
+    private ProcessScheduler[] NewSchedulers() =>
+        [.. Enumerable.Range(0, _threads).Select(_ => new ProcessScheduler(() => !_processes.IsEmpty))];
+
+    // A process is on one scheduler for as long as it lives, and is looked at and changed only by its thread.
+    private ProcessScheduler NextScheduler() => _schedulers[(int)((uint)Interlocked.Increment(ref _next) % (uint)_threads)];
+
+    // Does what changes a process where it is, at once if that is where this is, or else on its thread, after what runs.
+    private static void RunOn(LispishProcess process, Action action)
+    {
+        var home = process.Mailbox.Scheduler;
+        if (home.IsCurrent) action();
+        else home.Post(action);
     }
 
     /// <summary>The process that the code running is part of, or null if it is not part of one.</summary>
@@ -464,18 +491,41 @@ internal sealed class ProcessSystem
     /// <summary>Makes the code that runs next, on this thread, part of the process.</summary>
     public static void RunAs(LispishProcess? process) => Running.Value = process;
 
-    /// <summary>Starts a process that calls the function. It does not run before this returns.</summary>
-    public PidValue Spawn(SExprBase function, SExprBase[] arguments)
+    /// <summary>
+    /// Starts a process that calls the function. It does not run before this returns. It may be linked to the one that
+    /// starts it, and watched by it, from the first, so that nothing it does can be missed.
+    /// </summary>
+    public PidValue Spawn(SExprBase function, SExprBase[] arguments, bool link = false, RefValue? monitor = null)
     {
+        var scheduler = NextScheduler();
         var pid = new PidValue(Interlocked.Increment(ref _lastId));
-        var process = new LispishProcess(pid, new Mailbox(_evaluator, _scheduler)) { Parent = Current?.Pid };
+        var process = new LispishProcess(pid, new Mailbox(_evaluator, scheduler)) { Parent = Current?.Pid };
         pid.Target = process;
         process.Mailbox.Owner = process;
+        if (Current is { } parent)
+        {
+            // Nothing runs the new process yet, so it can be changed from here, and the parent is the process running.
+            if (link)
+            {
+                process.Related.Links.Add(parent);
+                parent.Related.Links.Add(process);
+            }
+
+            if (monitor is not null)
+            {
+                process.Related.Watchers[monitor.Id] = parent;
+                parent.Related.Watching[monitor.Id] = process;
+            }
+        }
+
         _processes[pid.Id] = process;
         Task.Factory.StartNew(() => Run(process, function, arguments), CancellationToken.None,
-            TaskCreationOptions.DenyChildAttach, _scheduler);
+            TaskCreationOptions.DenyChildAttach, scheduler);
         return pid;
     }
+
+    /// <summary>A ref for a monitor that is made as a process is started.</summary>
+    public RefValue NewRef() => new(Interlocked.Increment(ref _lastRef));
 
     // What the process does, from its first call to its end. Whatever ends it, the process is gone afterwards.
     private async Task Run(LispishProcess process, SExprBase function, SExprBase[] arguments)
@@ -524,7 +574,8 @@ internal sealed class ProcessSystem
 
     private static readonly KeywordValue Killed = new("killed");
 
-    // ---- links, monitors and signals. These are only done on the scheduler's thread.
+    // ---- links, monitors and signals. What belongs to a process is changed only on its own thread, so what changes
+    // another process is done there, by RunOn.
 
     private long _lastRef;
 
@@ -535,40 +586,69 @@ internal sealed class ProcessSystem
         if (to.Reason is not null)
         {
             // There is no one to link to, which is a signal that the process was not there.
-            Signal(from, to.Pid, new KeywordValue("noproc"), kill: false);
+            SignalHere(from, to.Pid, NoProc, kill: false);
             from.CheckDoom();
             return;
         }
 
         from.Related.Links.Add(to);
-        to.Related.Links.Add(from);
+        RunOn(to, () =>
+        {
+            if (to.Reason is null)
+            {
+                to.Related.Links.Add(from);
+                return;
+            }
+
+            // It ended before it could be told of the link, so it is as if it had not been there.
+            RunOn(from, () =>
+            {
+                from.RelatedIfAny?.Links.Remove(to);
+                SignalHere(from, to.Pid, NoProc, kill: false);
+            });
+        });
     }
 
     public void Unlink(LispishProcess from, LispishProcess to)
     {
         from.RelatedIfAny?.Links.Remove(to);
-        to.RelatedIfAny?.Links.Remove(from);
+        RunOn(to, () => to.RelatedIfAny?.Links.Remove(from));
     }
+
+    private static readonly KeywordValue NoProc = new("noproc");
 
     /// <summary>Makes the process tell the watcher, with a message, when it ends.</summary>
     public RefValue Monitor(LispishProcess watcher, LispishProcess target)
     {
-        var reference = new RefValue(Interlocked.Increment(ref _lastRef));
+        var reference = NewRef();
         if (target.Reason is not null)
         {
-            watcher.Mailbox.Post(Down(reference, target.Pid, new KeywordValue("noproc")));
+            watcher.Mailbox.Post(Down(reference, target.Pid, NoProc));
             return reference;
         }
 
-        target.Related.Watchers[reference.Id] = watcher;
         watcher.Related.Watching[reference.Id] = target;
+        RunOn(target, () =>
+        {
+            if (target.Reason is null)
+            {
+                target.Related.Watchers[reference.Id] = watcher;
+                return;
+            }
+
+            RunOn(watcher, () =>
+            {
+                watcher.RelatedIfAny?.Watching.Remove(reference.Id);
+                watcher.Mailbox.Post(Down(reference, target.Pid, NoProc));
+            });
+        });
         return reference;
     }
 
     public void Demonitor(LispishProcess watcher, RefValue reference)
     {
         if (watcher.RelatedIfAny is not { } related || !related.Watching.Remove(reference.Id, out var target)) return;
-        target.RelatedIfAny?.Watchers.Remove(reference.Id);
+        RunOn(target, () => target.RelatedIfAny?.Watchers.Remove(reference.Id));
     }
 
     private static List Down(RefValue reference, PidValue pid, SExprBase reason) =>
@@ -584,7 +664,7 @@ internal sealed class ProcessSystem
     {
         if (process.Reason is not null) return Task.FromResult(Describe(process, messages));
         var done = new TaskCompletionSource<SExprBase>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _scheduler.Post(() =>
+        process.Mailbox.Scheduler.Post(() =>
         {
             try
             {
@@ -704,34 +784,47 @@ internal sealed class ProcessSystem
 
     public IEnumerable<string> Registered() => _names.Keys.Order(StringComparer.Ordinal);
 
-    // What an ending tells those that are linked to it and those that watch it.
+    // What an ending tells those that are linked to it and those that watch it. It is done on the thread of the process
+    // that ended, and what it tells of the others is done on theirs.
     private void Ended(LispishProcess process, SExprBase reason)
     {
-
         if (process.RelatedIfAny is not { } related) return;
-        foreach (var other in related.Links)
-        {
-            other.RelatedIfAny?.Links.Remove(process);
-            Signal(other, process.Pid, reason, kill: false);
-        }
-
-        foreach (var (id, watcher) in related.Watchers)
-        {
-            watcher.RelatedIfAny?.Watching.Remove(id);
-            watcher.Mailbox.Post(Down(new RefValue(id), process.Pid, reason));
-        }
-
-        foreach (var (id, target) in related.Watching) target.RelatedIfAny?.Watchers.Remove(id);
+        var links = related.Links.ToArray();
+        var watchers = related.Watchers.ToArray();
+        var watching = related.Watching.ToArray();
         related.Links.Clear();
         related.Watchers.Clear();
         related.Watching.Clear();
+        foreach (var other in links)
+        {
+            RunOn(other, () =>
+            {
+                other.RelatedIfAny?.Links.Remove(process);
+                SignalHere(other, process.Pid, reason, kill: false);
+            });
+        }
+
+        foreach (var (id, watcher) in watchers)
+        {
+            RunOn(watcher, () =>
+            {
+                watcher.RelatedIfAny?.Watching.Remove(id);
+                watcher.Mailbox.Post(Down(new RefValue(id), process.Pid, reason));
+            });
+        }
+
+        foreach (var (id, target) in watching) RunOn(target, () => target.RelatedIfAny?.Watchers.Remove(id));
     }
 
     /// <summary>
     /// An exit signal to a process. One that traps exits is sent it as a message, as (:exit pid reason). Others end with
     /// its reason, unless it is normal, which they ignore. A kill ends even one that traps, with the reason killed.
     /// </summary>
-    public void Signal(LispishProcess target, PidValue from, SExprBase reason, bool kill)
+    public void Signal(LispishProcess target, PidValue from, SExprBase reason, bool kill) =>
+        RunOn(target, () => SignalHere(target, from, reason, kill));
+
+    // The same, on the thread of the process that is signalled.
+    private void SignalHere(LispishProcess target, PidValue from, SExprBase reason, bool kill)
     {
         if (target.Reason is not null) return;
         if (kill)
@@ -763,23 +856,12 @@ internal sealed class ProcessSystem
         if (target.End(reason)) Ended(target, reason);
     }
 
-    /// <summary>
-    /// Sends an exit signal from any thread: where the processes run, the signal is sent at once, and elsewhere it is
-    /// sent from there, after what is running.
-    /// </summary>
+    /// <summary>Sends an exit signal, from any thread. It is sent from the process that runs it, if there is one.</summary>
     public void Exit(PidValue target, SExprBase reason)
     {
         var from = Current?.Pid ?? new PidValue(0);
         var kill = reason is KeywordValue { Name: "kill" };
-        if (Current is not null)
-            Deliver();
-        else
-            _scheduler.Post(Deliver);
-
-        void Deliver()
-        {
-            if (target.Target is { } process) Signal(process, from, reason, kill);
-        }
+        if (target.Target is { } process) Signal(process, from, reason, kill);
     }
 
     /// <summary>Whether exit signals are made into messages for the process, and what it was.</summary>
@@ -790,24 +872,16 @@ internal sealed class ProcessSystem
         return before;
     }
 
-    /// <summary>Starts a process that is linked to the one that starts it, so that neither can end unseen by the other.</summary>
-    public PidValue SpawnLinked(LispishProcess parent, SExprBase function, SExprBase[] arguments)
-    {
-        var pid = Spawn(function, arguments);
-        Link(parent, pid.Target!);
-        return pid;
-    }
-
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
     public void Stop()
     {
         _names.Clear();
         lock (_groups) _groups.Clear();
         // The scheduler first, so that what ending a process wakes up is not run.
-        _scheduler.Stop();
+        foreach (var scheduler in _schedulers) scheduler.Stop();
         foreach (var process in _processes.Values.ToArray()) process.End(Killed);
         _processes.Clear();
-        _scheduler = new ProcessScheduler(() => !_processes.IsEmpty);
+        _schedulers = NewSchedulers();
     }
 }
 
