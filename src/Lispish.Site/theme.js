@@ -14,7 +14,7 @@ export function mountThemeToggle(button) {
     const system = matchMedia('(prefers-color-scheme: dark)');
     const label = () => {
         const next = toggled(root.dataset.theme ?? null, system.matches).theme;
-        button.textContent = next === 'dark' ? 'Dark' : 'Light';
+        button.dataset.mode = next === 'dark' ? 'light' : 'dark'; // the icon shows what it is now
         button.setAttribute('aria-label', `Use the ${next} theme`);
     };
 

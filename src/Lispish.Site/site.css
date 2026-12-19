@@ -1,33 +1,124 @@
-/* The colours are those of brand/palette.css, which the build puts before this. */
+/* The colours are those of brand/palette.css, which the build puts before this. What is made from them here follows
+   whichever theme is in use. */
+:root {
+    --bg: light-dark(var(--surface), var(--paper));
+    --hover: color-mix(in srgb, var(--ink) 6%, var(--bg));
+    --accent: var(--iris);
+    --accent-soft: color-mix(in srgb, var(--iris) 11%, var(--bg));
+    --on-accent: light-dark(#fff, var(--paper));
+    --nav-ink: color-mix(in srgb, var(--ink) 78%, var(--bg));
+    --ring: color-mix(in srgb, var(--iris) 28%, transparent);
+    --code-bg: color-mix(in srgb, var(--ink) 6%, var(--bg));
+    --shadow: 0 16px 40px light-dark(rgb(15 23 42 / 16%), rgb(0 0 0 / 65%));
+    --top-h: 56px;
+    --side-w: 260px;
+    --toc-w: 230px;
+    --measure: 980px;
+    --measure-wide: 1280px;
+    --radius: 12px;
+    --radius-sm: 7px;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-padding-top: calc(var(--top-h) + 16px);
+    -webkit-text-size-adjust: 100%;
+}
+
 body {
     margin: 0;
-    background: var(--paper);
+    background: var(--bg);
     color: var(--ink);
-    font-family: system-ui, sans-serif;
-    line-height: 1.5;
+    font: 16px/1.65 var(--sans);
     overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
 }
 
 a {
-    color: var(--iris);
+    color: var(--accent);
+    text-decoration: none;
 }
 
-header {
+a:hover {
+    text-decoration: underline;
+}
+
+button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+
+code, pre {
+    font-family: var(--mono);
+}
+
+/* The bar at the top. */
+.top {
+    position: sticky;
+    top: 0;
+    z-index: 30;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5em 1.2em;
-    padding: 0.6em 1em;
+    gap: 12px;
+    height: var(--top-h);
+    padding: 0 12px 0 4px;
     border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: blur(10px);
+}
+
+.grow {
+    flex: 1;
+}
+
+.iconbtn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+}
+
+.iconbtn:hover {
+    background: var(--hover);
+    color: var(--ink);
+}
+
+.iconbtn[hidden] {
+    display: none;
+}
+
+svg {
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.iconbtn svg {
+    width: 18px;
+    height: 18px;
 }
 
 .logo {
-    margin-right: auto;
+    display: flex;
+    align-items: center;
     line-height: 0;
 }
 
 .logo img {
-    height: 2.2em;
+    height: 30px;
 }
 
 .logo-light {
@@ -38,157 +129,539 @@ header {
     display: var(--logo-dark);
 }
 
-button {
-    font: inherit;
+#theme .sun {
+    display: none;
 }
 
-#theme {
-    min-width: 4.5em;
-    padding: 0.2em 0.8em;
+#theme[data-mode="dark"] .sun {
+    display: block;
+}
+
+#theme[data-mode="dark"] .moon {
+    display: none;
+}
+
+/* Search. */
+.searchbox {
+    position: relative;
+    flex: 0 1 460px;
+    width: 100%;
+}
+
+.searchbox[hidden] {
+    display: none;
+}
+
+.searchbox > svg {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 16px;
+    height: 16px;
+    stroke: var(--muted);
+    stroke-width: 2;
+    pointer-events: none;
+}
+
+.searchbox input {
+    width: 100%;
+    height: 36px;
+    padding: 0 54px 0 34px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--hover);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.searchbox input::placeholder {
+    color: var(--muted);
+}
+
+.searchbox input:focus {
+    border-color: var(--accent);
+    background: var(--bg);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.searchbox kbd {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    translate: 0 -50%;
+    padding: 1px 6px;
     border: 1px solid var(--line);
     border-radius: 5px;
+    background: var(--bg);
+    color: var(--muted);
+    font: 11px var(--mono);
+    pointer-events: none;
+}
+
+#results {
+    position: absolute;
+    left: -40px;
+    right: -40px;
+    top: calc(100% + 8px);
+    max-height: min(70vh, 560px);
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
     background: var(--surface);
-    color: inherit;
-    cursor: pointer;
+    box-shadow: var(--shadow);
 }
 
-.layout {
-    display: flex;
-    align-items: flex-start;
-    gap: 2em;
-    max-width: 88em;
-    margin: 0 auto;
-    padding: 1em;
+#results[hidden] {
+    display: none;
 }
 
-nav {
-    flex: 0 0 13em;
+#results a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1px 12px;
+    align-items: baseline;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.4;
+    text-decoration: none;
 }
 
-nav ul {
-    margin: 0 0 1em;
+#results a[aria-selected="true"] {
+    background: var(--accent-soft);
+}
+
+#results mark {
+    background: none;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.r-title {
+    font-weight: 600;
+}
+
+.r-page {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.r-snippet {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.r-code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+}
+
+.r-none {
+    margin: 8px 10px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* The navigation at the side, then the page, then what is on the page. */
+.shell {
+    display: grid;
+    grid-template-columns: var(--side-w) minmax(0, 1fr) var(--toc-w);
+    align-items: start;
+}
+
+.side {
+    position: sticky;
+    top: var(--top-h);
+    height: calc(100vh - var(--top-h));
+    overflow: auto;
+    padding: 20px 8px 32px 4px;
+}
+
+.side ul {
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-nav .chapter {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.8em;
-    font-weight: bold;
+.side .chapter {
+    margin: 22px 0 4px;
+    padding: 0 10px;
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-[aria-current] {
-    font-weight: bold;
+.side .chapter:first-child {
+    margin-top: 0;
 }
 
-main {
-    flex: 1;
+.side a {
+    display: block;
+    padding: 5px 10px;
+    border-radius: 8px;
+    color: var(--nav-ink);
+    font-size: 14px;
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.side a:hover {
+    background: var(--hover);
+    color: var(--ink);
+}
+
+.side a[aria-current] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+html[data-nav="closed"] .shell {
+    grid-template-columns: 0 minmax(0, 1fr) var(--toc-w);
+}
+
+html[data-nav="closed"] .side {
+    visibility: hidden;
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.main {
     min-width: 0;
-    max-width: 46em;
+    padding: 40px 32px 96px;
 }
 
+/* The page is wider when the navigation is out of the way. */
+.article {
+    max-width: var(--measure);
+    margin: 0 auto;
+    transition: max-width 0.2s;
+}
+
+@media (min-width: 52.01em) {
+    html[data-nav="closed"] .article {
+        max-width: var(--measure-wide);
+    }
+}
+
+.toc {
+    position: sticky;
+    top: var(--top-h);
+    padding: 44px 16px;
+    font-size: 13px;
+}
+
+.toc h4 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.toc a {
+    display: block;
+    padding: 3px 0 3px 12px;
+    border-left: 2px solid var(--line);
+    color: var(--muted);
+}
+
+.toc a[aria-current] {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+#scrim {
+    display: none;
+}
+
+/* The page itself. */
 h1, h2, h3, h4 {
     line-height: 1.25;
 }
 
-code, pre {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+h1 {
+    margin: 0 0 0.5em;
+    font-size: 36px;
+    font-weight: 760;
+    letter-spacing: -0.03em;
+}
+
+h2 {
+    margin: 2.2em 0 0.5em;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+h3 {
+    margin: 1.8em 0 0.4em;
+    font-size: 18px;
+    font-weight: 650;
+}
+
+h1 + p {
+    color: var(--muted);
+    font-size: 1.12em;
+}
+
+p {
+    margin: 0.9em 0;
 }
 
 :not(pre) > code {
+    padding: 0.12em 0.4em;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--code-bg);
+    font-size: 0.88em;
     overflow-wrap: anywhere;
 }
 
-/* A table scrolls rather than break what is in it. */
-td code {
-    overflow-wrap: normal;
-    word-break: keep-all;
-}
-
-main > pre,
-section > pre,
+.article > pre,
 .prose > pre {
     overflow: auto;
-    padding: 12px;
+    margin: 1.3em 0;
+    padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--surface);
-    font-size: 14px;
+    font-size: 13.5px;
+    line-height: 1.6;
+}
+
+blockquote {
+    margin: 1.3em 0;
+    padding: 4px 16px;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--accent-soft);
 }
 
 /* A table too wide for the page scrolls by itself. */
 table {
     display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 1.3em 0;
     overflow: auto;
-    border-collapse: collapse;
-}
-
-th, td {
-    padding: 0.2em 0.8em;
     border: 1px solid var(--line);
+    border-radius: var(--radius);
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14.5px;
 }
 
-section + section {
-    margin-top: 3em;
-    border-top: 1px solid var(--line);
+thead th {
+    padding: 11px 16px;
+    border-bottom: 2px solid var(--accent);
+    background: var(--hover);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+td {
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+tbody td:first-child {
+    font-weight: 600;
+}
+
+th + th,
+td + td {
+    border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+td code {
+    overflow-wrap: normal;
+    word-break: keep-all;
+}
+
+/* A link to a heading, and the word that is said when it is copied. */
+.linked {
+    cursor: pointer;
+}
+
+.anchor {
+    display: inline-grid;
+    place-items: center;
+    width: 1.1em;
+    height: 1.1em;
+    margin-left: 0.35em;
+    vertical-align: -0.1em;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.anchor svg {
+    width: 0.8em;
+    height: 0.8em;
+    stroke-width: 2;
+}
+
+.linked:hover .anchor,
+.anchor:focus-visible {
+    opacity: 1;
+}
+
+.anchor:hover {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+@media (hover: none) {
+    .anchor {
+        opacity: 0.5;
+    }
+}
+
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 60;
+    padding: 8px 16px;
+    translate: -50% 12px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    font: 600 13px var(--sans);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, translate 0.2s;
+}
+
+.toast.on {
+    opacity: 1;
+    translate: -50% 0;
 }
 
 .pager {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5em 1em;
-    margin-top: 3em;
-    padding-top: 1em;
+    gap: 16px;
+    margin-top: 3.5em;
+    padding-top: 1.4em;
     border-top: 1px solid var(--line);
 }
 
-.pager .up {
-    margin: 0 auto;
+.pager a {
+    flex: 0 1 calc(50% - 8px);
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    transition: border-color 0.15s;
 }
 
-/* Narrow screens have the contents page in place of the list at the side. */
-@media (max-width: 52em) {
-    nav {
+.pager a:hover {
+    border-color: var(--accent);
+}
+
+.pager small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.pager .next {
+    margin-left: auto;
+    text-align: right;
+}
+
+/* Where there is no room beside the page for what is on it. */
+@media (max-width: 1180px) {
+    .toc {
         display: none;
     }
 
-    header {
-        gap: 0.5em 0.8em;
-        font-size: 0.9em;
+    .shell {
+        grid-template-columns: var(--side-w) minmax(0, 1fr);
     }
 
-    .logo img {
-        height: 1.9em;
+    html[data-nav="closed"] .shell {
+        grid-template-columns: 0 minmax(0, 1fr);
     }
 }
 
-/* Where there is room, each example stands beside the prose that introduces it. */
-@media (min-width: 80em) {
-    main {
-        max-width: none;
+/* Narrow screens have the navigation as a drawer, over the page. */
+@media (max-width: 52em) {
+    .shell,
+    html[data-nav="closed"] .shell {
+        grid-template-columns: minmax(0, 1fr);
     }
 
-    main > :not(.pair, section),
-    section > :not(.pair) {
-        max-width: 46rem;
+    .side,
+    html[data-nav="closed"] .side {
+        position: fixed;
+        z-index: 40;
+        left: 0;
+        top: var(--top-h);
+        bottom: 0;
+        width: min(300px, 86vw);
+        height: auto;
+        padding: 16px 8px;
+        border-right: 1px solid var(--line);
+        background: var(--bg);
+        visibility: visible;
+        transition: translate 0.2s;
     }
 
-    .pair {
-        display: grid;
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-        align-items: start;
-        column-gap: 2em;
+    html[data-nav="closed"] .side {
+        translate: -105% 0;
+        visibility: hidden;
     }
 
-    .prose > :first-child {
-        margin-top: 0;
+    html[data-nav="open"] #scrim {
+        display: block;
+        position: fixed;
+        inset: var(--top-h) 0 0;
+        z-index: 35;
+        background: rgb(0 0 0 / 40%);
     }
 
-    .pair > .lispish-example {
-        margin-top: 0;
+    .searchbox kbd {
+        display: none;
+    }
+
+    #results {
+        left: 0;
+        right: 0;
+    }
+
+    .main {
+        padding: 24px 18px 64px;
+    }
+
+    h1 {
+        font-size: 30px;
     }
 }
 

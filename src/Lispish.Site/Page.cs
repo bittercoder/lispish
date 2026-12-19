@@ -15,6 +15,11 @@ public sealed record Example(int Line, string Source);
 /// <summary>A section of a page: a heading of the second level.</summary>
 public sealed record Section(string Id, string Title);
 
+/// <summary>
+/// What search looks through: a heading of the first three levels, and the text and the code under it until the next.
+/// </summary>
+public sealed record SearchEntry(string Id, string Heading, string Text, string Code);
+
 /// <summary>A page written in Markdown, turned into the HTML of its body.</summary>
 /// <param name="Path">Where the page is under the folder of pages, with forward slashes.</param>
 /// <param name="Links">The pages that this one links to, as paths like its own.</param>
@@ -25,6 +30,8 @@ public sealed record Page(
     public string Chapter { get; init; } = "";
 
     public IReadOnlyList<Section> Sections { get; init; } = [];
+
+    public IReadOnlyList<SearchEntry> Entries { get; init; } = [];
 
     /// <summary>Whether the page has a place for the REPL, written in it as a div of class lispish-repl.</summary>
     public bool HasRepl => Body.Contains("<div class=\"lispish-repl\"");
@@ -57,7 +64,11 @@ public sealed record Page(
         renderer.ObjectRenderers.Replace<CodeBlockRenderer>(fences);
         RenderInPairs(document, renderer, writer);
 
-        return new Page(path, title, writer.ToString(), fences.Examples, links) { Sections = sections };
+        return new Page(path, title, writer.ToString(), fences.Examples, links)
+        {
+            Sections = sections,
+            Entries = SearchEntries(document)
+        };
     }
 
     private static string Text(HeadingBlock heading) =>
@@ -67,6 +78,69 @@ public sealed record Page(
             CodeInline code => code.Content,
             _ => ""
         }));
+
+    private static List<SearchEntry> SearchEntries(MarkdownDocument document)
+    {
+        var entries = new List<SearchEntry>();
+        string? id = null, heading = null;
+        var text = new List<string>();
+        var code = new List<string>();
+
+        void Finish()
+        {
+            if (id is not null)
+                entries.Add(new SearchEntry(id, heading!, string.Join(' ', text), string.Join('\n', code)));
+            text.Clear();
+            code.Clear();
+        }
+
+        foreach (var block in document)
+        {
+            if (block is HeadingBlock { Level: <= 3 } title)
+            {
+                Finish();
+                id = title.GetAttributes().Id ?? "";
+                heading = Text(title);
+            }
+            else if (block is CodeBlock source)
+            {
+                code.Add(source.Lines.ToString().TrimEnd());
+            }
+            else
+            {
+                var parts = new List<string>();
+                Collect(block, parts);
+                if (parts.Count > 0) text.Add(string.Join(' ', parts));
+            }
+        }
+
+        Finish();
+        return entries;
+    }
+
+    private static void Collect(Block block, List<string> parts)
+    {
+        switch (block)
+        {
+            case CodeBlock or HtmlBlock:
+                break;
+            case LeafBlock { Inline: { } inline }:
+                var words = string.Concat(inline.Descendants().Select(item => item switch
+                {
+                    LiteralInline literal => literal.Content.ToString(),
+                    CodeInline code => code.Content,
+                    HtmlEntityInline entity => entity.Transcoded.ToString(),
+                    LineBreakInline => " ",
+                    _ => ""
+                }));
+                words = Regex.Replace(words, @"\s+", " ").Trim();
+                if (words.Length > 0) parts.Add(words);
+                break;
+            case ContainerBlock container:
+                foreach (var child in container) Collect(child, parts);
+                break;
+        }
+    }
 
     // Each example is put in one element with the prose that introduces it, which is what there is since the last
     // heading or example, so that the styles can set them side by side.
