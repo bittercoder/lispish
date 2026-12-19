@@ -34,6 +34,10 @@ public sealed partial class Evaluator
         }
     }
 
+    // The process that the code running is part of, for what only a process can do.
+    private static LispishProcess Self(string name) =>
+        ProcessSystem.Current ?? throw new EvalException($"{name}: not in a process", default);
+
     private void DefineProcesses()
     {
         DefineBuiltin("spawn", args =>
@@ -75,6 +79,7 @@ public sealed partial class Evaluator
             if (args is not [var accept, var timeout] || timeout is not (NilValue or IntValue))
                 throw new EvalException("receive-message expects (receive-message accept milliseconds)", default);
             var process = ProcessSystem.Current ?? throw new EvalException("receive: not in a process", default);
+            process.CheckDoom();
             long? milliseconds = timeout is IntValue n
                 ? n.Value < 0 ? throw new EvalException("receive: after expects a number of milliseconds that is not negative", default)
                 : n.Value > MaxWait ? throw new EvalException("receive: after is too long to wait, as a timer counts up to 49 days", default)
@@ -82,6 +87,79 @@ public sealed partial class Evaluator
                 : null;
             return FromDotNet(process.Mailbox.Receive(accept, milliseconds));
         });
+
+        DefineBuiltin("spawn-link", args =>
+        {
+            if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
+                throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
+            return Processes.SpawnLinked(Self("spawn-link"), args[0], [.. args.Skip(1)]);
+        });
+
+        DefineBuiltin("spawn-monitor", args =>
+        {
+            if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
+                throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
+            var self = Self("spawn-monitor");
+            var pid = Processes.Spawn(args[0], [.. args.Skip(1)]);
+            return new List([pid, Processes.Monitor(self, pid.Target!)]);
+        });
+
+        DefineBuiltin("link", args =>
+        {
+            if (args is not [PidValue pid]) throw new EvalException("link expects a pid", default);
+            var self = Self("link");
+            Processes.Link(self, pid.Target!);
+            return Boolean(true);
+        });
+
+        DefineBuiltin("unlink", args =>
+        {
+            if (args is not [PidValue pid]) throw new EvalException("unlink expects a pid", default);
+            var self = Self("unlink");
+            if (pid.Target is { } other) Processes.Unlink(self, other);
+            return Boolean(true);
+        });
+
+        DefineBuiltin("monitor", args =>
+        {
+            if (args is not [PidValue pid]) throw new EvalException("monitor expects a pid", default);
+            var self = Self("monitor");
+            return Processes.Monitor(self, pid.Target!);
+        });
+
+        DefineBuiltin("demonitor", args =>
+        {
+            if (args is not [RefValue reference]) throw new EvalException("demonitor expects a ref", default);
+            var self = Self("demonitor");
+            Processes.Demonitor(self, reference);
+            return Boolean(true);
+        });
+
+        DefineBuiltin("trap-exit", args =>
+        {
+            var self = Self("trap-exit");
+            if (args is not [var flag]) throw new EvalException("trap-exit expects true or false", default);
+            return Boolean(ProcessSystem.TrapExits(self, IsTruthy(flag)));
+        });
+
+        // (exit reason) ends the process that runs it, and (exit pid reason) sends an exit signal to a process.
+        DefineBuiltin("exit", args =>
+        {
+            switch (args)
+            {
+                case [var reason]:
+                    Self("exit");
+                    throw new ProcessExit(reason);
+                case [PidValue pid, var reason]:
+                    if (ProcessSystem.Current?.Pid == pid) throw new ProcessExit(reason);
+                    Processes.Exit(pid, reason);
+                    return Boolean(true);
+                default:
+                    throw new EvalException("exit expects (exit reason) or (exit pid reason)", default);
+            }
+        });
+
+        DefineBuiltin("ref?", args => Boolean(args is [RefValue]));
 
         DefineBuiltin("receive-timeout?", args => Boolean(args is [ReceiveTimeout]));
     }

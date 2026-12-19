@@ -29,6 +29,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType Vector = Add("vector");
     public static readonly BuiltinType Function = Add("function");
     public static readonly BuiltinType Pid = Add("pid");
+    public static readonly BuiltinType Ref = Add("ref");
     public static readonly BuiltinType Enumerable = Add("enumerable");
 
     private BuiltinType(string name) : base(name)
@@ -59,6 +60,7 @@ public sealed class BuiltinType : LispType
         Lispish.Symbol => Symbol,
         KeywordValue => Keyword,
         PidValue => Pid,
+        RefValue => Ref,
         BooleanValue => Boolean,
         DotNetObject { Value: System.Collections.IEnumerable } => Enumerable,
         NilValue => Nil,

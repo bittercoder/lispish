@@ -30,6 +30,10 @@ public class LinkTests : IDisposable
 
     private string[] Log => [.. _log];
 
+    // A crash's reason is (:error message), and the message says where it was.
+    private static void AssertBoom(string reason) =>
+        Assert.StartsWith("(:error \"boom", reason);
+
     private const string Boom = """(throw (new System.InvalidOperationException "boom"))""";
 
     // ---- links
@@ -43,7 +47,7 @@ public class LinkTests : IDisposable
                                     (receive :never nil))))
             (await (wait-exit parent))
             """);
-        Assert.Equal("""(:error "boom")""", reason);
+        AssertBoom(reason);
     }
 
     [Fact]
@@ -82,7 +86,7 @@ public class LinkTests : IDisposable
             (await (wait-exit parent))
             (await (wait-exit child))
             """);
-        Assert.Equal("""(:error "boom")""", reason);
+        AssertBoom(reason);
     }
 
     [Fact]
@@ -94,7 +98,7 @@ public class LinkTests : IDisposable
             (define a (spawn (async-lambda () (link b) {{Boom}})))
             (await (wait-exit c))
             """);
-        Assert.Equal("""(:error "boom")""", reason);
+        AssertBoom(reason);
     }
 
     [Fact]
@@ -137,7 +141,8 @@ public class LinkTests : IDisposable
                                                (log "exit" (equals from child) reason))))))
             (await (wait-exit parent))
             """);
-        Assert.Equal(["""exit true (:error "boom")"""], Log);
+        Assert.Equal(1, Log.Length);
+        AssertBoom(Log[0]["exit true ".Length..]);
     }
 
     [Fact]
@@ -305,7 +310,9 @@ public class LinkTests : IDisposable
                                        (log "still here")))))
             (await (wait-exit watcher))
             """);
-        Assert.Equal(["""reason (:error "boom")""", "still here"], Log);
+        Assert.Equal(2, Log.Length);
+        AssertBoom(Log[0]["reason ".Length..]);
+        Assert.Equal("still here", Log[1]);
     }
 
     [Fact]

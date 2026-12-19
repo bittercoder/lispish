@@ -122,7 +122,12 @@ public sealed partial class Evaluator
                             if (list.Count != 2) throw new EvalException("await expects (await task)", list.Position);
                             calledAt = list.Position;
                             // Each await is a reduction of a process, and when its turn is used up it gives way.
-                            if (ProcessSystem.Current is { } turn && turn.Reduce()) await Carry(YieldTurn());
+                            if (ProcessSystem.Current is { } turn)
+                            {
+                                turn.CheckDoom();
+                                if (turn.Reduce()) await Carry(YieldTurn());
+                                turn.CheckDoom();
+                            }
                             var operand = ForAsync(true, () => ExpandWhole(list[1], env));
 
                             // A call of an async function needs no task: its body can be run here.

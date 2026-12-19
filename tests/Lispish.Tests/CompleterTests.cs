@@ -56,7 +56,7 @@ public class CompleterTests
         Assert.Contains(command, Complete(source).Items);
 
     [Fact]
-    public void ReplCommandsAreNotSuggestedElsewhere() => Assert.DoesNotContain("exit", Complete("(list (ex").Items);
+    public void ReplCommandsAreNotSuggestedElsewhere() => Assert.DoesNotContain("quit", Complete("(list (qu").Items);
 
     [Theory]
     [InlineData("")]

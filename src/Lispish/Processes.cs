@@ -17,6 +17,20 @@ public sealed record PidValue(long Id) : AtomBase
     public override string ToSyntax() => $"#<pid {Id}>";
 }
 
+/// <summary>What a monitor is known by. Refs are equal if they are the same monitor.</summary>
+public sealed record RefValue(long Id) : AtomBase
+{
+    public override string ToString() => ToSyntax();
+
+    public override string ToSyntax() => $"#<ref {Id}>";
+}
+
+/// <summary>Thrown in a process that is to end, with the reason, which is not an error of the program.</summary>
+internal sealed class ProcessExit(SExprBase reason) : Exception("the process was ended")
+{
+    public SExprBase Reason { get; } = reason;
+}
+
 /// <summary>What waiting for a message gives when none that was wanted arrived in time. A program never sees it.</summary>
 internal sealed record ReceiveTimeout : AtomBase
 {
@@ -232,6 +246,17 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
         else pending.SetResult(message!);
     }
 
+    /// <summary>Ends the wait that is going on, if there is one, with the exit that is to end the process.</summary>
+    public void Interrupt(ProcessExit exit)
+    {
+        lock (_gate)
+        {
+            if (!_waiting) return;
+        }
+
+        if (_pending is { } pending) Finish(pending, null, exit);
+    }
+
     /// <summary>Gives up waiting, for a process that is ending.</summary>
     public void Close()
     {
@@ -309,6 +334,34 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
     }
 
     public PidValue Pid { get; } = pid;
+
+    // Who is linked to this process and who watches it. Only the scheduler's thread looks at these, and most processes
+    // have none, so they are made when there is one.
+    private Relations? _relations;
+    private SExprBase? _doom;
+
+    public sealed class Relations
+    {
+        public readonly HashSet<LispishProcess> Links = [];
+        public readonly Dictionary<long, LispishProcess> Watchers = []; // monitors of this process, by ref
+        public readonly Dictionary<long, LispishProcess> Watching = []; // monitors that this process made, by ref
+        public bool Trapping;
+    }
+
+    public Relations Related => _relations ??= new();
+
+    public Relations? RelatedIfAny => _relations;
+
+    /// <summary>Why the process is to end, set by a signal, which the process gives way to where it next waits.</summary>
+    public SExprBase? Doom => Volatile.Read(ref _doom);
+
+    public void SetDoom(SExprBase reason) => Interlocked.CompareExchange(ref _doom, reason, null);
+
+    /// <summary>Gives way to a signal that has ended the process.</summary>
+    public void CheckDoom()
+    {
+        if (Doom is { } reason) throw new ProcessExit(reason);
+    }
 
     public Mailbox Mailbox { get; } = mailbox;
 
@@ -389,14 +442,172 @@ internal sealed class ProcessSystem
         }
         catch (Exception error)
         {
-            reason = new List([new KeywordValue("error"), new StringValue(error.Message)]);
-            _evaluator.ReportCrash(process.Pid, error);
+            if (ExitOf(error) is { } exit)
+            {
+                reason = exit.Reason;
+            }
+            else
+            {
+                reason = new List([new KeywordValue("error"), new StringValue(error.Message)]);
+                _evaluator.ReportCrash(process.Pid, error);
+            }
         }
         finally
         {
+            // A signal that came as the process was finishing is the reason it ended, as if it had been seen at once.
+            if (process.Doom is { } doom && reason is KeywordValue { Name: "normal" }) reason = doom;
             _processes.TryRemove(process.Pid.Id, out _);
             process.End(reason);
+            Ended(process, reason);
         }
+    }
+
+    // An exit may come wrapped in what a call that failed adds to it.
+    private static ProcessExit? ExitOf(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+            if (e is ProcessExit exit) return exit;
+        return null;
+    }
+
+    private static readonly KeywordValue Normal = new("normal"), Killed = new("killed"), Kill = new("kill");
+
+    // ---- links, monitors and signals. These are only done on the scheduler's thread.
+
+    private long _lastRef;
+
+    /// <summary>Links two processes, so that when either ends the other is told, or ended.</summary>
+    public void Link(LispishProcess from, LispishProcess to)
+    {
+        if (from == to) return;
+        if (to.Reason is not null)
+        {
+            // There is no one to link to, which is a signal that the process was not there.
+            Signal(from, to.Pid, new KeywordValue("noproc"), kill: false);
+            from.CheckDoom();
+            return;
+        }
+
+        from.Related.Links.Add(to);
+        to.Related.Links.Add(from);
+    }
+
+    public void Unlink(LispishProcess from, LispishProcess to)
+    {
+        from.RelatedIfAny?.Links.Remove(to);
+        to.RelatedIfAny?.Links.Remove(from);
+    }
+
+    /// <summary>Makes the process tell the watcher, with a message, when it ends.</summary>
+    public RefValue Monitor(LispishProcess watcher, LispishProcess target)
+    {
+        var reference = new RefValue(Interlocked.Increment(ref _lastRef));
+        if (target.Reason is not null)
+        {
+            watcher.Mailbox.Post(Down(reference, target.Pid, new KeywordValue("noproc")));
+            return reference;
+        }
+
+        target.Related.Watchers[reference.Id] = watcher;
+        watcher.Related.Watching[reference.Id] = target;
+        return reference;
+    }
+
+    public void Demonitor(LispishProcess watcher, RefValue reference)
+    {
+        if (watcher.RelatedIfAny is not { } related || !related.Watching.Remove(reference.Id, out var target)) return;
+        target.RelatedIfAny?.Watchers.Remove(reference.Id);
+    }
+
+    private static List Down(RefValue reference, PidValue pid, SExprBase reason) =>
+        new([new KeywordValue("down"), reference, pid, reason]);
+
+    // What an ending tells those that are linked to it and those that watch it.
+    private void Ended(LispishProcess process, SExprBase reason)
+    {
+        if (process.RelatedIfAny is not { } related) return;
+        foreach (var other in related.Links)
+        {
+            other.RelatedIfAny?.Links.Remove(process);
+            Signal(other, process.Pid, reason, kill: false);
+        }
+
+        foreach (var (id, watcher) in related.Watchers)
+        {
+            watcher.RelatedIfAny?.Watching.Remove(id);
+            watcher.Mailbox.Post(Down(new RefValue(id), process.Pid, reason));
+        }
+
+        foreach (var (id, target) in related.Watching) target.RelatedIfAny?.Watchers.Remove(id);
+        related.Links.Clear();
+        related.Watchers.Clear();
+        related.Watching.Clear();
+    }
+
+    /// <summary>
+    /// An exit signal to a process. One that traps exits is sent it as a message, as (:exit pid reason). Others end with
+    /// its reason, unless it is normal, which they ignore. A kill ends even one that traps, with the reason killed.
+    /// </summary>
+    public void Signal(LispishProcess target, PidValue from, SExprBase reason, bool kill)
+    {
+        if (target.Reason is not null) return;
+        if (kill)
+        {
+            Doom(target, Killed);
+            return;
+        }
+
+        // A kill that came along a link has done its work, and what is left of it is that the process was killed.
+        if (reason is KeywordValue { Name: "kill" }) reason = Killed;
+        if (target.RelatedIfAny is { Trapping: true })
+        {
+            target.Mailbox.Post(new List([new KeywordValue("exit"), from, reason]));
+            return;
+        }
+
+        if (reason is KeywordValue { Name: "normal" }) return;
+        Doom(target, reason);
+    }
+
+    private static void Doom(LispishProcess target, SExprBase reason)
+    {
+        target.SetDoom(reason);
+        target.Mailbox.Interrupt(new ProcessExit(reason));
+    }
+
+    /// <summary>
+    /// Sends an exit signal from any thread: where the processes run, the signal is sent at once, and elsewhere it is
+    /// sent from there, after what is running.
+    /// </summary>
+    public void Exit(PidValue target, SExprBase reason)
+    {
+        var from = Current?.Pid ?? new PidValue(0);
+        var kill = reason is KeywordValue { Name: "kill" };
+        if (Current is not null)
+            Deliver();
+        else
+            _scheduler.Post(Deliver);
+
+        void Deliver()
+        {
+            if (target.Target is { } process) Signal(process, from, reason, kill);
+        }
+    }
+
+    /// <summary>Whether exit signals are made into messages for the process, and what it was.</summary>
+    public static bool TrapExits(LispishProcess process, bool trap)
+    {
+        var before = process.Related.Trapping;
+        process.Related.Trapping = trap;
+        return before;
+    }
+
+    /// <summary>Starts a process that is linked to the one that starts it, so that neither can end unseen by the other.</summary>
+    public PidValue SpawnLinked(LispishProcess parent, SExprBase function, SExprBase[] arguments)
+    {
+        var pid = Spawn(function, arguments);
+        Link(parent, pid.Target!);
+        return pid;
     }
 
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
