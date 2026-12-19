@@ -47,6 +47,27 @@ belongs to the class and is called as `Name:Method`.
 Types are written as .NET names, such as `System.Text.StringBuilder`, or as `string`, `int`, `long`, `bool`,
 `double`, `float`, `decimal`, `byte`, `char`, `short`, `object`, `guid`, `datetime` and `void`.
 
+## Constructors
+
+A `constructor` names the object first, as a method does. There can be several, told apart by their parameters.
+`(:base argument...)`, written before the body, gives the arguments to the base class's constructor.
+
+```lisp
+(defclass Animal
+  (property Name string)
+  (constructor (this (name string))
+    (set! (.Name this) name))
+  (constructor (this)
+    (set! (.Name this) "anonymous")))
+
+(defclass Dog
+  (:extends Animal)
+  (constructor (this) (:base "Rex")))
+
+(list (.Name (new Animal)) (.Name (new Dog)))
+;=> ("anonymous" "Rex")
+```
+
 ## Properties
 
 A property can have its own accessors: `get`, `set` and `init`. An indexer is a property called `Item` whose
@@ -63,6 +84,15 @@ accessors take an index.
 (set! (.Fahrenheit t) 212)
 (.Celsius t)
 ;=> 100.0
+```
+
+```lisp
+(defclass Squares
+  (property Item string
+    (get (this (index int)) (.ToString (* index index)))))
+
+(.Item (new Squares) 3)
+;=> "9"
 ```
 
 ## Base classes and interfaces
@@ -105,7 +135,20 @@ The members inside the clause take their types from the base or interface, so yo
 ;error> base can only be used in the methods of a class
 ```
 
-Every abstract member has to be implemented.
+Where the base class or interface has several overloads of a method, write the types to choose one.
+
+```lisp
+(defclass Shouter
+  (:extends System.IO.StringWriter
+    (Write (this (value string)) (base .Write this (.ToUpper value)))))
+
+(define w (new Shouter))
+(.Write w "hi")
+(.ToString w)
+;=> "HI"
+```
+
+Every abstract member has to be implemented. A class can also be [closed](unions.md#closed-hierarchies) to extension.
 
 ## Redefining
 

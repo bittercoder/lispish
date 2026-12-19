@@ -94,4 +94,11 @@ module's private helpers.
 ```
 
 A class in a module is in a .NET namespace named after the module, as the last line shows, so two modules may each
-define a `Basket`.
+define a `Basket`. A class in a file without a module is in the namespace `LispishDefined`. An importer gets a class as
+it was when the module loaded; defining it again makes a new .NET type.
+
+## Errors in a module
+
+An [error](error-messages.md) in a module's code is shown with the module's file and source, however far away the call
+that led to it. So that an exported function blames the code that called it instead, check its arguments with
+[`check-arg`](raising-errors.md).
