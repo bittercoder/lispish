@@ -21,6 +21,9 @@ public sealed class PlaygroundSession
     /// <summary>The module that input is being evaluated in, for a prompt, or null at the top level.</summary>
     public string? ModuleName => _state.ModuleName;
 
+    /// <summary>What could be typed at the cursor, from what the session has defined and what .NET has.</summary>
+    public Completions Complete(string text, int cursor) => _state.Completer.Complete(text, cursor);
+
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset() => _state = new State(this);
 
@@ -121,10 +124,13 @@ public sealed class PlaygroundSession
                 UnhandledAsyncError = error => Fail(error, "Unhandled error in an async function:\n")
             };
             Unavailable.In(_evaluator);
+            Completer = new Completer(_evaluator);
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false);
         }
 
         public string? ModuleName { get; private set; }
+
+        public Completer Completer { get; }
 
         public void Emit(OutputKind kind, string text) => Emit(new PlaygroundOutput(kind, text));
 
