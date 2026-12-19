@@ -50,20 +50,26 @@ public sealed partial class Evaluator
 
     private void DefineAtoms()
     {
-        DefineBuiltin("immutable?", args => Boolean(One("immutable?", args) is var value && IsImmutable(value)));
-        DefineBuiltin("atom", args => new AtomCell(One("atom", args)));
-        DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell));
-        DefineBuiltin("deref", args => Cell("deref", One("deref", args), 0).Value);
+        DefineBuiltin("immutable?", args => Boolean(One("immutable?", args) is var value && IsImmutable(value)),
+            signature: "x", doc: "True if x can be shared between processes, because nothing in it can be changed.");
+        DefineBuiltin("atom", args => new AtomCell(One("atom", args)),
+            signature: "value", doc: "Makes an atom, a cell that holds one value and can be read and changed from any process. The value should be immutable.");
+        DefineBuiltin("atom?", args => Boolean(One("atom?", args) is AtomCell),
+            signature: "x", doc: "True if x is an atom.");
+        DefineBuiltin("deref", args => Cell("deref", One("deref", args), 0).Value,
+            signature: "atom", doc: "The value an atom holds.");
         DefineBuiltin("reset!", args => args.Count == 2
             ? Reset(Cell("reset!", args[0], 0), args[1])
-            : throw new EvalException("reset! takes an atom and a value", default));
+            : throw new EvalException("reset! takes an atom and a value", default),
+            signature: "atom value", doc: "Puts the value in the atom, and gives it.");
         DefineBuiltin("compare-and-set!", args =>
         {
             if (args.Count != 3) throw new EvalException("compare-and-set! takes an atom, the value it should hold, and a new one", default);
             var cell = Cell("compare-and-set!", args[0], 0);
             var current = cell.Value;
             return Boolean(current.Equals(args[1]) && cell.CompareAndSet(current, args[2]));
-        });
+        },
+            signature: "atom expected value", doc: "Puts the value in the atom if it holds the expected one, and says whether it did.");
 
         // (swap! atom f arg...) puts (f value arg...) in the atom, and gives that. If another process changed the atom while f
         // ran, f is run again on what it holds now, so f should have no effect of its own.
@@ -80,7 +86,7 @@ public sealed partial class Evaluator
                 var value = Invoke(args[1], call, at);
                 if (cell.CompareAndSet(old, value)) return value;
             }
-        }));
+        }) { Signature = "atom f & args", Doc = "Puts (f value args...) in the atom, and gives that. If another process changed the atom while f ran, f is run again on what it holds now, so f should have no effect of its own." });
     }
 
     private static SExprBase Reset(AtomCell cell, SExprBase value)

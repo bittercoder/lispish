@@ -64,10 +64,14 @@ public sealed partial class Evaluator
             var map = MapValue.Empty.Items.ToBuilder();
             for (var i = 0; i < args.Count; i += 2) map[args[i]] = args[i + 1];
             return new MapValue(map.ToImmutable());
-        });
-        DefineBuiltin("set", args => new SetValue(args.ToImmutableHashSet()));
-        DefineBuiltin("hash-map?", args => Boolean(One("hash-map?", args) is MapValue));
-        DefineBuiltin("set?", args => Boolean(One("set?", args) is SetValue));
+        },
+            signature: "& keys-and-values", doc: "Makes an immutable map from keys and values in pairs, as in (hash-map :a 1 :b 2). It is the same as {:a 1 :b 2}.");
+        DefineBuiltin("set", args => new SetValue(args.ToImmutableHashSet()),
+            signature: "& items", doc: "Makes an immutable set of the items, each held once. It is the same as #{1 2 3}.");
+        DefineBuiltin("hash-map?", args => Boolean(One("hash-map?", args) is MapValue),
+            signature: "x", doc: "True if x is an immutable map.");
+        DefineBuiltin("set?", args => Boolean(One("set?", args) is SetValue),
+            signature: "x", doc: "True if x is an immutable set.");
 
         DefineBuiltin("assoc", args =>
         {
@@ -76,12 +80,14 @@ public sealed partial class Evaluator
             var map = Map("assoc", args[0], 0).Items.ToBuilder();
             for (var i = 1; i < args.Count; i += 2) map[args[i]] = args[i + 1];
             return new MapValue(map.ToImmutable());
-        });
+        },
+            signature: "map & keys-and-values", doc: "Gives another map with the keys given the values, in pairs. The map is left as it is.");
         DefineBuiltin("dissoc", args =>
         {
             if (args.Count < 1) throw new EvalException("dissoc takes a map, then keys", default);
             return new MapValue(Map("dissoc", args[0], 0).Items.RemoveRange(args.Skip(1)));
-        });
+        },
+            signature: "map & keys", doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
         {
             if (args.Count < 1) throw new EvalException("conj takes a map or set, then what to add", default);
@@ -102,28 +108,34 @@ public sealed partial class Evaluator
                 default:
                     throw new EvalException($"conj: expected a map or set, got {args[0].ToSyntax()}", default);
             }
-        });
+        },
+            signature: "coll & items", doc: "Gives a map with entries added, each a vector of a key and a value, or a set with items added. The original is left as it is.");
         DefineBuiltin("disj", args =>
         {
             if (args.Count < 1) throw new EvalException("disj takes a set, then what to remove", default);
             return args[0] is SetValue set
                 ? new SetValue(set.Items.Except(args.Skip(1)))
                 : throw new EvalException($"disj: expected a set, got {args[0].ToSyntax()}", default);
-        });
-        DefineBuiltin("keys", args => new List([.. Map("keys", One("keys", args), 0).Items.Keys]));
-        DefineBuiltin("vals", args => new List([.. Map("vals", One("vals", args), 0).Items.Values]));
+        },
+            signature: "set & items", doc: "Gives another set without the items. The set is left as it is.");
+        DefineBuiltin("keys", args => new List([.. Map("keys", One("keys", args), 0).Items.Keys]),
+            signature: "map", doc: "A list of the keys of an immutable map, in no set order.");
+        DefineBuiltin("vals", args => new List([.. Map("vals", One("vals", args), 0).Items.Values]),
+            signature: "map", doc: "A list of the values of an immutable map, in no set order.");
         DefineBuiltin("map-get", args =>
             args[0] switch
             {
                 MapValue map => map.Items.TryGetValue(args[1], out var value) ? value : args[2],
                 _ => args[2]
-            });
+            },
+            signature: "coll key default", doc: "The value for the key in an immutable map, or the default if it is not one or has no such key.");
         DefineBuiltin("map-has?", args => Boolean(args[0] switch
         {
             MapValue map => map.Items.ContainsKey(args[1]),
             SetValue set => set.Items.Contains(args[1]),
             _ => false
-        }));
+        }),
+            signature: "coll x", doc: "True if an immutable map has the key, or an immutable set the item. It is false for anything else.");
     }
 
     // ---- evaluating the literals #(...), {...} and #{...}: what they hold is code, as it is in Clojure
