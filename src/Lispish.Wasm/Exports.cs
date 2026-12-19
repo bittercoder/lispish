@@ -78,8 +78,12 @@ public static partial class Exports
     public static string Complete(string source, int cursor, bool all)
     {
         var found = Repl.Complete(source, Math.Clamp(cursor, 0, source.Length), all);
-        return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)) }, JsonSerializerOptions.Web);
+        return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)), kinds = found.Items.Select((_, i) => found.Kind(i)) }, JsonSerializerOptions.Web);
     }
+
+    /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>
+    [JSExport]
+    public static string Documentation(string name, string source) => Repl.Documentation(name, source) ?? "";
 
     /// <summary>The highlighted parts of the text, as JSON: an array of {start, length, class}.</summary>
     [JSExport]

@@ -144,6 +144,17 @@ public sealed class Completer(Evaluator evaluator)
         return found;
     }
 
+    /// <summary>
+    /// All there is to say of a name: how it is written, what kind it is and then its doc. The text may define it, in which
+    /// case its first line is given. Null if nothing is known of the name.
+    /// </summary>
+    public string? Documentation(string name, string? text = null)
+    {
+        if (text is not null && Written(text, -1).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
+        if (evaluator.Describe(name) is not var (kind, _) || evaluator.Brief(name) is not { } brief) return null;
+        return $"{brief}\n{kind}" + (evaluator.DocOf(name) is { } doc ? $"\n\n{doc}" : "");
+    }
+
     // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.
     private string? Describe(string name)
     {

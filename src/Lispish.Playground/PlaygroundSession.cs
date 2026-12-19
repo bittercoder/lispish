@@ -24,6 +24,9 @@ public sealed class PlaygroundSession
     /// <summary>What could be typed at the cursor, from what the session has defined and what .NET has.</summary>
     public Completions Complete(string text, int cursor, bool all = false) => _state.Completer.Complete(text, cursor, all);
 
+    /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
+    public string? Documentation(string name, string text) => _state.Completer.Documentation(name, text);
+
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset() => _state = new State(this);
 

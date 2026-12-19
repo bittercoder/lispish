@@ -112,6 +112,28 @@ public class CompleterTests
     }
 
     [Fact]
+    public void ANameCanBeDocumentedInFull()
+    {
+        var evaluator = new Evaluator();
+        var completer = new Completer(evaluator);
+        var map = completer.Documentation("map")!;
+        Assert.StartsWith("(map f coll & colls)", map);
+        Assert.Contains("function", map.Split('\n')[1]);
+        Assert.Contains("Gives a lazy sequence of f called", map);
+        Assert.Contains("(if test then [else])", completer.Documentation("if"));
+        Assert.Null(completer.Documentation("not-a-name"));
+        Assert.Equal("(define (squarer x)", completer.Documentation("squarer", "(define (squarer x)\n  (* x x))")?.Split('\n')[0]);
+    }
+
+    [Fact]
+    public void AClassOfTheTextOffersItsStaticMembers()
+    {
+        var (replaced, items) = Complete("(defclass Counter (static Make (n) Counter 1) (static Zero () Counter 0) (method Bump (this) void 1))\n(Counter:");
+        Assert.Equal("", replaced);
+        Assert.Equal(["Make", "Zero"], items);
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]
