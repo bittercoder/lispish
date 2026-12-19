@@ -1,6 +1,7 @@
 ; How str shows a value. Add a method to say how one of your own types is shown:
 ; (defmethod to-str ((p point)) ...)
-(defgeneric to-str (x))
+(defgeneric to-str (x)
+  "How str shows x. Add a method to say how a type of your own is shown.")
 
 (defmethod to-str (x) (System.String:Concat "" x))
 

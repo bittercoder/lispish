@@ -57,7 +57,9 @@ public sealed partial class Evaluator
                 ? string.Join(" ", closure.Written())
                 : value is BuiltinFunction builtin
                     ? builtin.Signature ?? (builtin.Async is { } async ? string.Join(" ", async.Written()) : null)
-                    : null;
+                    : value is GenericFunction { Parameters: { } written }
+                        ? string.Join(" ", written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax()))
+                        : null;
             return (NameKindOf(value), parameters is null ? null : $"({name}{(parameters.Length > 0 ? " " + parameters : "")})");
         }
 
@@ -80,6 +82,8 @@ public sealed partial class Evaluator
                     ClosureValue closure => closure.Doc,
                     MacroValue macro => macro.Doc,
                     BuiltinFunction builtin => builtin.Doc ?? builtin.Async?.Doc,
+                    GenericFunction generic => generic.Doc,
+                    ProtocolValue protocol => protocol.Doc,
                     _ => null
                 };
         return null;

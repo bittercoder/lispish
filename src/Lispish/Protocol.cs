@@ -10,6 +10,9 @@ public sealed record ProtocolValue : AtomBase
         (Name, Functions) = (name, functions);
 
     public string Name { get; }
+
+    /// <summary>What it is for, if that was written.</summary>
+    public string? Doc { get; init; }
     public ImmutableArray<GenericFunction> Functions { get; }
 
     public bool Equals(ProtocolValue? other) => ReferenceEquals(this, other);

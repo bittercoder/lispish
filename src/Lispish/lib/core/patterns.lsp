@@ -16,16 +16,16 @@
 ; is rewritten: the body is evaluated with the parts of the pattern, and gives the pattern it stands for, which can use other
 ; patterns written this way. The patterns that it ends up as are the ones that the compiler knows, which are or, and, not,
 ; ? (a test of the value), app (a pattern of what a function gives), == (equal to a value), dict and the records and types.
-(define pattern-expanders (mutable-dict))
+(define %pattern-expanders (mutable-dict))
 
 (define (%pattern-check-name name)
-  (when (some (lambda (h) (equals h name)) (append match-core-heads (list "list" "quote")))
+  (when (some (lambda (h) (equals h name)) (append %match-core-heads (list "list" "quote")))
     (%union-fail "defpattern" (str name " is a pattern that match has"))))
 
 (defmacro defpattern (name params & body)
   "Defines a pattern for match: the body is given the parts of the pattern, and gives the pattern that it stands for."
   `(do (%pattern-check-name ,(str name))
-     (put! pattern-expanders ,(str name) (lambda ,params ,@body))
+     (put! %pattern-expanders ,(str name) (lambda ,params ,@body))
      ',name))
 
 ; A list pattern (a b & rest) as the constructors that it is made of, a head and a tail, or the empty list.
@@ -47,8 +47,8 @@
 (define (%match-expand pattern)
   (let (head (%match-head pattern))
     (cond (not head) pattern
-          (get pattern-expanders head)
-          (%match-expand (apply (get pattern-expanders head) (rest pattern)))
+          (get %pattern-expanders head)
+          (%match-expand (apply (get %pattern-expanders head) (rest pattern)))
           (equals head "list") (%match-list-pattern (rest pattern))
           (equals head "quote") (list '== pattern)
           (equals head "?")
@@ -95,13 +95,13 @@
 
 ; The patterns that the compiler knows, which every other pattern is rewritten to. A name cannot be given to a pattern
 ; of another kind, and defpattern cannot redefine them.
-(define match-core-heads (list "or" "and" "not" "?" "app" "==" "dict" "%cons" "%empty"))
+(define %match-core-heads (list "or" "and" "not" "?" "app" "==" "dict" "%cons" "%empty"))
 
-(define (%match-core? pattern) (and (%match-head pattern) (some (lambda (h) (equals h (%match-head pattern))) match-core-heads) true))
+(define (%match-core? pattern) (and (%match-head pattern) (some (lambda (h) (equals h (%match-head pattern))) %match-core-heads) true))
 
 ; Whether a pattern is a case that defunion recorded, which a type is not.
 (define (%match-union-case? pattern)
-  (and (%match-head pattern) (not (%match-core? pattern)) (get case-unions (%match-head pattern)) true))
+  (and (%match-head pattern) (not (%match-core? pattern)) (get %case-unions (%match-head pattern)) true))
 
 ; Whether a pattern names a record that defrecord made, other than as a case of a union.
 (define (%match-plain-record? pattern)
@@ -112,7 +112,7 @@
 
 ; What is known of a record pattern: the name of its union, or nil, then its fields.
 (define (%match-info pattern)
-  (or (get case-unions (%match-head pattern)) (cons nil (record-fields (%match-head pattern)))))
+  (or (get %case-unions (%match-head pattern)) (cons nil (record-fields (%match-head pattern)))))
 
 ; (or pattern...) fits what any of the patterns does.
 (define (%match-or? pattern) (equals (%match-head pattern) "or"))

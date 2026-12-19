@@ -27,6 +27,15 @@
         separator (if (empty? options) "" (second options)))
     `(join ,separator (map (lambda (,name) (str ,@(%fstr-parts parts))) (cached-seq ,coll)))))
 
+; (fstr part...) puts its parts together as str does. A list that starts with a keyword is a directive:
+;   (:fmt "N2" x)             x with a .NET format string
+;   (:pr x)                   x as it would be written
+;   (:left 8 part...)         the parts padded to a width; also :right and :center
+;   (:when test part...)      the parts, if test is true
+;   (:if test then else)      one part or the other
+;   (:each (x coll) part...)  the parts for each item; (x coll :sep ", ") puts something between
+;   (:lines part...)          the parts, each on its own line
+; Anything else is an expression, and its value is shown.
 (defmacro fstr (& parts)
   "Makes a string like str, with directives, which are lists that start with a keyword, such as (:fmt \"N2\" x) and (:each (x coll :sep \", \") part...)."
   `(str ,@(%fstr-parts parts)))

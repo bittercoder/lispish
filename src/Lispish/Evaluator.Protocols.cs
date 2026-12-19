@@ -6,7 +6,10 @@ public sealed partial class Evaluator
 {
     private void DefineProtocols()
     {
-        _sequenceProtocol = new ProtocolValue("seq", [_empty, _first, _rest]);
+        _sequenceProtocol = new ProtocolValue("seq", [_empty, _first, _rest])
+        {
+            Doc = "What a sequence is: it has empty?, first and rest. A list, a vector, a string and a lazy sequence are, and so is a type of yours that has methods for all three."
+        };
         _global.Define("seq", _sequenceProtocol);
 
         DefineBuiltin("satisfies?", args =>

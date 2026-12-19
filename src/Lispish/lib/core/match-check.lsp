@@ -47,7 +47,7 @@
         (equals family "list") (list (list "empty") (list "cons" 'head 'tail))
         (.StartsWith family "record ")
         (list (cons (.Substring family 7) (record-fields (.Substring family 7))))
-        :else (get union-cases family)))
+        :else (get %union-cases family)))
 
 (define (%match-exhaustive? rows n)
   (if (= n 0)
@@ -98,7 +98,7 @@
                                   (first (first pair)) " is a case of " (first (second pair))))))
     (when-let (twice (%union-first-duplicate (map (lambda (p) (str (first p))) covering)))
       (%union-fail "match" (str twice " is matched twice")))
-    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (get union-cases union))))
+    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (get %union-cases union))))
       (when (and (not catch-all?) (not (empty? missing)))
         (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))
 

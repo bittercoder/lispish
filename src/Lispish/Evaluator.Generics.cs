@@ -4,11 +4,11 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    // (defgeneric name (parameter...)) binds a generic function with no methods in the current scope.
+    // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
     private static Symbol EvalDefgeneric(List form, Environment env)
     {
-        if (form.Count != 3 || form[2] is not List parameters)
-            throw new EvalException("defgeneric expects (defgeneric name (parameter...))", form.Position);
+        if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
+            throw new EvalException("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form.Position);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
@@ -16,7 +16,7 @@ public sealed partial class Evaluator
         RequireBindable(name);
         RequireParameterNames(parameters, "defgeneric");
         env.Define(name.Name, new GenericFunction(name.Name, parameters.Count)
-            { Parameters = parameters, DefinedAt = form.Position });
+            { Parameters = parameters, DefinedAt = form.Position, Doc = form.Count == 4 ? ((StringValue)form[3]).Value : null });
         return name;
     }
 

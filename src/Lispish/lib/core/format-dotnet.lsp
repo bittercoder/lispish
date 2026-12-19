@@ -36,6 +36,12 @@
               (%interpolation-options (rest options) `(,@bindings ,@option) culture)
               :else (%format-fail "$: expected (name value) or :culture, got " (pr-str option))))))
 
+; ($ template) formats the template, with expressions in the braces, as C#'s $"..." has:
+;   ($ "{name} has {(+ n 1)} new")
+;   ($ (name "sam") (total 1234.5) "{name} owes {total,10:N2}")
+;   ($ :culture culture "{total:N2}")
+; The bindings are made in order, as by let. The template has to be written out, as the expressions in it are read
+; when the code is expanded. A name followed by a colon is a name and a format, so write (do Math:PI) for a member.
 (defmacro $ (& parts)
   "Formats a string template with expressions in its braces, as C# $\"...\" does: ($ \"{name} has {(+ n 1)} new\"). Bindings and :culture may come before the template."
   (when (empty? parts) (%format-fail "$ needs a template"))

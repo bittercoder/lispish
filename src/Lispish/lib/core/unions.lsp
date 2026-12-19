@@ -3,18 +3,18 @@
 ; A union is a type that is exactly one of its cases, each a record. These say what each union and case is, so that match
 ; can check that every case is dealt with, and read the fields of each. They are filled in as defunion is expanded, so
 ; that what follows it in the same file already knows. A case is known by its name alone, so no two unions share one.
-(define union-cases (mutable-dict))
+(define %union-cases (mutable-dict))
 
 ; the name of a union -> its cases, each a list of the case's name and fields
-(define case-unions (mutable-dict))
+(define %case-unions (mutable-dict))
 
 ; the name of a case -> a list of its union's name and the case's fields
 
 ; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
 (define (%union-forget name)
-  (doseq (c (get union-cases (str name)))
-    (.Remove case-unions (first c)))
-  (.Remove union-cases (str name)))
+  (doseq (c (get %union-cases (str name)))
+    (.Remove %case-unions (first c)))
+  (.Remove %union-cases (str name)))
 
 (define (%union-fail who message) (raise-error (str who ": " message)))
 
@@ -47,7 +47,7 @@
   (unless (empty? cases)
     (let (c (first cases))
       (%union-check-case c seen)
-      (let (owner (get case-unions (str (first c))))
+      (let (owner (get %case-unions (str (first c))))
         (when (and owner (not (equals (first owner) (str name))))
           (%union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
       (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
@@ -71,7 +71,7 @@
       (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
           ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
-          (let (old (map first (get union-cases (str name))))
+          (let (old (map first (get %union-cases (str name))))
             (%union-forget name)
             `(do ,@(map (lambda (c) `(forget-record ,c)) old)
                (defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members)))
@@ -86,9 +86,9 @@
 (define (%union-define-records name cases)
   (%union-check-cases name cases '())
   (%union-forget name)
-  (put! union-cases (str name) (map (lambda (c) (map str c)) cases))
+  (put! %union-cases (str name) (map (lambda (c) (map str c)) cases))
   (doseq (c cases)
-    (put! case-unions (str (first c)) (cons (str name) (map str (rest c)))))
+    (put! %case-unions (str (first c)) (cons (str name) (map str (rest c)))))
   (let (x (gensym "x"))
     `(do ,@(map (lambda (c) `(defrecord ,(first c) ,(rest c))) cases)
        (define (,(symbol (str name "?")) ,x)

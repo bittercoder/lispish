@@ -171,6 +171,11 @@ public class GenericFunctionTests
     [InlineData("(defgeneric f (n)) (defmethod f (n) (first (map f (list n)))) (f 1)")]
     public void UnboundedRecursion_IsReported(string source) => Fails("Call depth exceeded 100", source);
 
+    [Fact]
+    public void ADocStringSaysWhatAGenericFunctionDoes() =>
+        Assert.Equal("\"(area shape)\\nThe area of shape.\"",
+            Eval("(defgeneric area (shape) \"The area of shape.\") (doc-string 'area)"));
+
     [Theory]
     [InlineData("(area 1)", "area: no method for argument types (int)")]
     [InlineData("(kind (rect 1 2))", "kind: no method for argument types (rect)")]
@@ -191,8 +196,8 @@ public class GenericFunctionTests
     [InlineData("(defmethod area ((s)) 1)", "defmethod: expected a parameter name or (name type), got (s)")]
     [InlineData("(defmethod area ((s 1)) 1)", "defmethod: expected a parameter name or (name type), got (s 1)")]
     [InlineData("(defmethod collide (a a) 1)", "defmethod: duplicate parameter: a")]
-    [InlineData("(defgeneric g)", "defgeneric expects (defgeneric name (parameter...))")]
-    [InlineData("(defgeneric g (a) 1)", "defgeneric expects (defgeneric name (parameter...))")]
+    [InlineData("(defgeneric g)", "defgeneric expects (defgeneric name (parameter...) [\"doc\"])")]
+    [InlineData("(defgeneric g (a) 1)", "defgeneric expects (defgeneric name (parameter...) [\"doc\"])")]
     [InlineData("(defgeneric 1 (a))", "defgeneric: expected a symbol to name the function, got 1")]
     [InlineData("(defgeneric g (1))", "defgeneric: parameters must be symbols, got 1")]
     [InlineData("(defgeneric g (a a))", "defgeneric: duplicate parameter: a")]

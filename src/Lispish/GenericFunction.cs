@@ -34,6 +34,9 @@ public sealed record GenericFunction : AtomBase
 
     internal SourcePosition DefinedAt { get; init; }
 
+    /// <summary>What it does, if that was written.</summary>
+    public string? Doc { get; init; }
+
     /// <summary>The protocol it is a function of, if a program's <c>defprotocol</c> made it.</summary>
     internal string? ProtocolName { get; init; }
 

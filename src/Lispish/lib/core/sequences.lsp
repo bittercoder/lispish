@@ -3,7 +3,8 @@
 ; A .NET collection is enumerated again by every call to empty?, first and rest, which loses or repeats the items of
 ; one that can only be read once. What walks a collection with those calls reads it through this, which enumerates it
 ; once and remembers what it gave.
-(defgeneric cached-seq (coll))
+(defgeneric cached-seq (coll)
+  "Gives coll as a sequence that walks it once and remembers what it gave, so that a .NET collection that can be read only once is safe to walk with first and rest.")
 
 (defmethod cached-seq (coll) coll)
 
@@ -74,7 +75,8 @@
 (define append concat)
 
 ; How many items: nil has none, and a string has its characters.
-(defgeneric count (x))
+(defgeneric count (x)
+  "How many items x has: nil has none, and a string has its characters.")
 
 (defmethod count (x) (System.Linq.Enumerable:Count x))
 
@@ -91,7 +93,8 @@
 (defmethod count ((x enumerable)) (.Count x))
 
 ; Whether flatten goes into a value: only lists and lazy sequences, not strings or .NET collections.
-(defgeneric nested? (x))
+(defgeneric nested? (x)
+  "Whether flatten goes into x, which it does for lists and lazy sequences, but not strings or .NET collections.")
 
 (defmethod nested? (x) false)
 

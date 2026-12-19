@@ -3,7 +3,8 @@
 (define (%format-fail & parts) (throw (new System.FormatException (apply str parts))))
 
 ; x shown with a .NET format string, the same way wherever the program runs
-(defgeneric net-format (spec x))
+(defgeneric net-format (spec x)
+  "Shows x with a .NET format string such as N2, the same way wherever the program runs. Add a method for a type of your own.")
 
 (defmethod net-format (spec x)
   (System.String:Format System.Globalization.CultureInfo:InvariantCulture (str "{0:" spec "}") x))

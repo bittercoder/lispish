@@ -14,17 +14,19 @@ public sealed partial class Evaluator : ISequenceProtocol
 
     private void DefineSequenceProtocol()
     {
-        _empty = DefineSequenceAccessor("empty?", sequence => Boolean(!sequence.TryUncons(out _, out _)));
-        _first = DefineSequenceAccessor("first", sequence =>
+        _empty = DefineSequenceAccessor("empty?", "True if coll is nil or has no items. A type of your own is a sequence when it has this, first and rest.", sequence => Boolean(!sequence.TryUncons(out _, out _)));
+        _first = DefineSequenceAccessor("first", "The first item of coll, or nil if there is none.", sequence =>
             sequence.TryUncons(out var first, out _) ? first : NilValue.Instance);
-        _rest = DefineSequenceAccessor("rest", sequence =>
+        _rest = DefineSequenceAccessor("rest", "Everything but the first item of coll, which is () if there is none.", sequence =>
             sequence.TryUncons(out _, out var rest) ? (SExprBase)rest : List.Empty);
     }
 
-    private GenericFunction DefineSequenceAccessor(string name, Func<ISequence, SExprBase> body)
+    private GenericFunction DefineSequenceAccessor(string name, string doc, Func<ISequence, SExprBase> body)
     {
         var generic = new GenericFunction(name, 1)
         {
+            Parameters = new List(new Symbol("coll")),
+            Doc = doc,
             ArityError = $"{name} takes exactly one argument",
             NoMethodError = args => NotAList(args[0], name, 0)
         };
