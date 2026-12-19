@@ -232,3 +232,59 @@ test('the characters that draw a frame are told apart, to be drawn the height of
     assert.deepEqual(rules('┌─╭╰').map(([, name]) => name), ['tl', 'h', 'arc', 'bl']);
     assert.deepEqual(rules(''), []);
 });
+
+test('what the editor asks is answered by a worker of its own, apart from the one that runs code', async () => {
+    const lispish = runtime();
+    lispish.run('(f)', () => { });
+    const runner = worker();
+    const incomplete = lispish.isIncomplete('(f');
+    const helper = worker();
+    assert.notEqual(helper, runner);
+    assert.deepEqual(helper.sent[0].method, 'IsIncomplete');
+    assert.equal(runner.sent.length, 1);
+    helper.say({ type: 'done', id: helper.sent[0].id, result: true });
+    assert.equal(await incomplete, true);
+    lispish.highlight('(f)');
+    lispish.format('(f)', 60);
+    lispish.complete('(f', 2);
+    assert.equal(FakeWorker.all.length, 2);
+    assert.deepEqual(helper.sent.map(m => m.method), ['IsIncomplete', 'Highlight', 'Format', 'Complete']);
+});
+
+test('stopping a run leaves the worker that answers the editor alone', async () => {
+    const lispish = runtime();
+    const run = lispish.run('(loop)', () => { });
+    worker().say({ type: 'ready' });
+    worker().say({ type: 'started', id: worker().sent[0].id });
+    lispish.highlight('(f)');
+    const helper = worker();
+    run.stop();
+    await assert.rejects(run.done, Stopped);
+    assert.equal(helper.terminated, false);
+    lispish.highlight('(g)');
+    assert.equal(helper.sent.length, 2);
+});
+
+test('a helper that breaks fails what it was asked, and is replaced by the next question', async () => {
+    const lispish = runtime();
+    const asked = lispish.highlight('(f)');
+    const first = worker();
+    first.say({ type: 'error', id: first.sent[0].id, message: 'boom' });
+    await assert.rejects(asked, /boom/);
+    assert.equal(first.terminated, true);
+    const again = lispish.highlight('(f)');
+    assert.equal(FakeWorker.all.length, 2);
+    const second = worker();
+    second.onerror({ message: 'gone' });
+    await assert.rejects(again, /gone/);
+    assert.equal(second.terminated, true);
+});
+
+test('the helper being ready does not change the state of the runtime', () => {
+    const lispish = runtime();
+    const states = [];
+    lispish.subscribe(state => states.push(state));
+    lispish.highlight('(f)');
+    worker().say({ type: 'ready' });
+    assert.deepEqual(states, ['idle']);
+});

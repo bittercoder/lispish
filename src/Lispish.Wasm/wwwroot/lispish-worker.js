@@ -5,10 +5,40 @@
 //        Output can also follow 'done', from code that was not awaited.
 import { limitOutput } from './output-limit.js';
 
+// What this worker is for, which is what it gets ready to do: 'runner' or 'helper'.
+const role = new URL(import.meta.url).searchParams.get('role');
+
 const loading = load();
 loading.then(
     () => postMessage({ type: 'ready' }),
     error => postMessage({ type: 'failed', message: String(error?.message ?? error) }));
+
+// The first time the runtime does each thing it is slow, as it gets to know the code, and so what is first asked of it
+// would be slow if it had not been done once already. It is done once the runtime is loaded and before it is asked
+// anything, so that whoever types is not the one who waits.
+const warm = loading.then(warmUp, () => { });
+
+async function warmUp(lispish) {
+    const sample = '(define (square x) (* x x))\n(define-union shape (circle r) (square-of s))\n'
+        + '(println (map square (range 5)) "text" 1.5 \\a)\n(let ((xs (list 1 2 3))) (reduce + xs))\n(unknown-name 1';
+    try {
+        if (role === 'helper') {
+            for (const code of [sample, sample.slice(0, 40), '(']) {
+                lispish.IsIncomplete(code);
+                lispish.Highlight(code);
+                lispish.Format(code, 60);
+                lispish.Complete?.(code, code.length, false);
+            }
+            lispish.Complete?.('(ma', 3, false);
+            lispish.Complete?.('(System.IO.File:Wri', 19, false);
+        } else {
+            await lispish.RunAsync(sample, () => { });
+            await lispish.RunAsync('(+ 1 2)', () => { });
+        }
+    } catch {
+        // Not being warm is only being slow.
+    }
+}
 
 async function load() {
     const { dotnet } = await import('./_framework/dotnet.js');
@@ -32,6 +62,7 @@ addEventListener('message', async ({ data: { id, method, args, cancel } }) => {
     let lispish;
     try {
         lispish = await loading;
+        await warm;
     } catch {
         return; // said already
     }

@@ -9,7 +9,9 @@ export class Stopped extends Error {
     }
 }
 
-const newWorker = () => new Worker(new URL('./lispish-worker.js', import.meta.url), { type: 'module' });
+// The role says what the worker will be asked, so that it can get ready for that: 'runner' runs code, and 'helper' answers
+// what the editor asks.
+const newWorker = role => new Worker(new URL(`./lispish-worker.js?role=${role}`, import.meta.url), { type: 'module' });
 
 export function createRuntime({ createWorker = newWorker } = {}) {
     let worker = null;
@@ -26,7 +28,7 @@ export function createRuntime({ createWorker = newWorker } = {}) {
 
     function start() {
         if (worker) return;
-        worker = createWorker();
+        worker = createWorker('runner');
         worker.onmessage = ({ data }) => receive(data);
         worker.onerror = event => {
             if (state !== 'ready') fail(event.message || 'The runtime could not be loaded');
@@ -104,6 +106,45 @@ export function createRuntime({ createWorker = newWorker } = {}) {
 
     const call = (method, ...args) => request(++lastId, method, args);
 
+    // What the editor asks while someone types, which does not depend on what has been run, is answered by a worker of
+    // its own, so that it is not kept waiting by code that is running, and is not lost when that is stopped. It is
+    // started by the first question, and replaced by the next if it breaks.
+    let helper = null;
+    const helping = new Map(); // id to what was asked of the helper, until it is answered
+
+    function dismissHelper(message) {
+        helper?.terminate();
+        if (helper) helper.onmessage = helper.onerror = null;
+        helper = null;
+        const waiting = [...helping.values()];
+        helping.clear();
+        for (const { reject } of waiting) reject(new Error(message));
+    }
+
+    function help(method, ...args) {
+        if (!helper) {
+            helper = createWorker('helper');
+            helper.onmessage = ({ data: { type, id, result, message } }) => {
+                const asked = helping.get(id);
+                if (type === 'failed') dismissHelper(message);
+                else if (type === 'done' || type === 'error') {
+                    helping.delete(id);
+                    if (type === 'done') asked?.resolve(result);
+                    else {
+                        asked?.reject(new Error(message));
+                        dismissHelper(message);
+                    }
+                }
+            };
+            helper.onerror = event => dismissHelper(event.message || 'The runtime could not be loaded');
+        }
+        return new Promise((resolve, reject) => {
+            const id = ++lastId;
+            helping.set(id, { resolve, reject });
+            helper.postMessage({ id, method, args });
+        });
+    }
+
     function execute(method, source, onOutput) {
         const id = ++lastId;
         listeners.set(id, onOutput);
@@ -144,10 +185,10 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         replRun: (source, onOutput) => execute('ReplRunAsync', source, onOutput),
         replReset: () => call('ReplReset'),
         replModuleName: () => call('ReplModuleName'),
-        isIncomplete: source => call('IsIncomplete', source),
-        format: (source, width) => call('Format', source, width),
+        isIncomplete: source => help('IsIncomplete', source),
+        format: (source, width) => help('Format', source, width),
         /** What could be typed at the cursor: {start, items}, the items taking the place of the text from start. */
-        complete: async (source, cursor, all = false) => JSON.parse(await call('Complete', source, cursor, all)),
-        highlight: async source => JSON.parse(await call('Highlight', source)),
+        complete: async (source, cursor, all = false) => JSON.parse(await help('Complete', source, cursor, all)),
+        highlight: async source => JSON.parse(await help('Highlight', source)),
     };
 }

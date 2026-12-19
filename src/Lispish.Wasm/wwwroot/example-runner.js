@@ -1,4 +1,7 @@
-// When an example runs: when it appears or is reset, when asked to by the keyboard, and when its code has been edited and the typing pauses. The page is reached
+// When an example runs: when it appears or is reset, when asked to by the keyboard, and when its code has been edited and the typing
+// pauses, which is for a moment only. A run that is going when the code is edited is waited for, and only the last edit
+// is then run, so that typing does not run code that is out of date; but a run that has gone on for a second is ended, as
+// ending it costs the runtime. The page is reached
 // only through the view, so that this can be tested without one:
 //   source()           the code as it is now
 //   status(text)       what to say beside the buttons
@@ -7,13 +10,17 @@
 import { Stopped } from './lispish-client.js';
 import { createSlowness } from './slow.js';
 
-export function createExampleRunner(runtime, view, { pause = 500, slow = 2000, now = () => performance.now() } = {}) {
+export function createExampleRunner(
+    runtime, view, { pause = 30, patience = 1000, slow = 2000, now = () => performance.now() } = {}) {
     let state;
     let run = null; // the last run, kept so that what it left running is still heard from, and can be stopped
     let ran = null; // the code that the output is of
     let generation = 0; // goes up when what is being done is no longer wanted
     let busy = false;
     let waiting = null; // the pause after an edit
+    let queued = false; // whether an edit is waiting for the run that is going to end
+    let impatient = null; // how long it waits
+    let queuedSource = null; // the code that is known to be finished, and is waiting
     let message = '';
     let began = null; // when the run being timed began, once the runtime is there to run it
     let touched = false; // whether anything has been run or edited
@@ -38,6 +45,11 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000, n
         message = said;
         offerStop(busy && state !== 'loading');
         say();
+        if (!busy && queued) {
+            queued = false;
+            clearTimeout(impatient);
+            runEdited();
+        }
     }
 
     // Ends what is being done, by ending the worker it is done in.
@@ -89,24 +101,40 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000, n
         }
     }
 
-    // What an edit leads to: nothing while the code is unfinished, and otherwise a run of it.
-    async function runEdited() {
+    // What an edit leads to: nothing while the code is unfinished, and otherwise a run of it, once a run that is going
+    // has ended or has gone on for too long.
+    async function runEdited(force = false) {
         const source = view.source();
         if (source === ran) return;
-        if (busy) halt();
-        const mine = ++generation;
-        // Busy while asking too: what an earlier run left going can hold up the answer, and Stop has to be offered.
-        setBusy(true);
+        const before = generation;
         let incomplete;
         try {
             incomplete = await runtime.isIncomplete(source);
         } catch {
-            if (generation === mine) setBusy(false);
             return;
         }
-        if (generation !== mine || view.source() !== source) return;
-        if (incomplete) setBusy(false, 'Unfinished');
-        else start(source);
+        if (generation !== before || view.source() !== source) return;
+        if (incomplete) {
+            if (!busy) setBusy(false, 'Unfinished');
+        } else if (!busy) {
+            start(source);
+        } else if (force) {
+            halt();
+            start(source);
+        } else {
+            queued = true;
+            queuedSource = source;
+            clearTimeout(impatient);
+            impatient = setTimeout(() => {
+                queued = false;
+                if (!busy) return;
+                // The code has not changed since it was asked about, or it is asked about again.
+                if (view.source() === queuedSource) {
+                    halt();
+                    start(queuedSource);
+                } else runEdited(true);
+            }, patience);
+        }
     }
 
     runtime.subscribe(next => {
@@ -121,6 +149,8 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000, n
     function runNow(quiet = false) {
         touched = true;
         clearTimeout(waiting);
+        clearTimeout(impatient);
+        queued = false;
         const source = view.source();
         if (busy) {
             if (source === ran) return;
@@ -141,11 +171,16 @@ export function createExampleRunner(runtime, view, { pause = 500, slow = 2000, n
         run: runNow,
         stop() {
             clearTimeout(waiting);
+            clearTimeout(impatient);
+            queued = false;
             halt();
             setBusy(false, 'Stopped');
         },
         /** For when the page has put the original code back. */
         reset() {
+            clearTimeout(waiting);
+            clearTimeout(impatient);
+            queued = false;
             if (busy) halt();
             view.clear();
             setBusy(false);
