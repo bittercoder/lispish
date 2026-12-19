@@ -194,6 +194,104 @@ the message.
 ;=> :normal
 ```
 
+## Names
+
+`(register :name pid)` gives a process a name, and then `(send :name message)` sends to it, without the pid. The name
+is free again when the process ends, so a process that is started again can take it. `(whereis :name)` gives the pid,
+or nil, `(unregister :name)` frees it, and `(registered)` lists the names. A name can be given to one process and a
+process can have one name.
+
+```lisp
+(define logger
+  (spawn (async-lambda ()
+           (receive m (println "log:" m)))))
+
+(register :logger logger)
+(send :logger :hello)
+(await (wait-exit logger))
+;out> log: :hello
+;=> :normal
+```
+
+## Servers
+
+A process that keeps some state and answers requests is a server, and `defserver` writes the loop for it. `(init
+(params) body...)` gives the first state, from the arguments the server is started with. A `(call pattern state
+body...)` clause answers a request that a process makes with `(call server request)` and waits for, and a `(tell pattern
+state body...)` clause takes a message that `(tell server message)` sends and does not wait for. The patterns are those
+of [`match`](pattern-matching.md), `state` is the name that the clause gives to the state, and what a clause gives is
+`(reply value new-state)`, `(noreply new-state)` or `(stop-server reason new-state)`.
+
+```lisp
+(defserver counter
+  (init (start) start)
+  (call :get n (reply n n))
+  (call (list :add k) n (reply :ok (+ n k)))
+  (tell :reset n (noreply 0)))
+
+(define c (spawn counter 10))
+
+(define client
+  (spawn (async-lambda ()
+           (println (await (call c (list :add 5))))
+           (println (await (call c :get)))
+           (tell c :reset)
+           (println (await (call c :get))))))
+
+(await (wait-exit client))
+;out> :ok
+;out> 15
+;out> 0
+;=> :normal
+```
+
+The server is the function `counter`, as a process is any function, so it is started with `spawn`, or `spawn-link`. A
+server that gets a request that no clause fits crashes, as does one with an error in a clause, and the process that
+called it gets an error, since it was waiting for the answer. A call that has no answer in 5 seconds is an error too, or
+in the number of milliseconds that is its last argument. A server is called by its name if it has one, and a message
+that is not a call or a tell goes to a `(info pattern state body...)` clause, and is dropped if there is none. The
+clauses may `await`.
+
+## Supervisors
+
+A supervisor starts processes, linked to itself, and starts one again when it ends, so that a program keeps going
+through the crashes that it does not expect. `(child id function argument...)` says how to start one, and
+`(supervisor strategy children option...)` is the function of the process that does:
+
+- `:one-for-one` starts again only the child that ended.
+- `:one-for-all` ends the others as well and starts them all again, for children that cannot do without each other.
+- `:rest-for-one` starts again the child that ended and those that were started after it.
+
+A child is started again whatever the reason it ended for. `(transient child)` is one that is started again only if
+it crashed, and `(temporary child)` is one that is never started again. If a supervisor has had to start children again
+more than `:max-restarts` times, 3 unless the options say, in `:per` milliseconds, 5000, it gives up, as what it
+restarts is not going to work, and ends its children and itself with the reason `:shutdown`. A supervisor that is
+told to end, as by `(exit supervisor :shutdown)`, or whose own parent ends, ends its children first.
+`(call supervisor :which-children)` gives the id and pid of each that is running.
+
+```lisp
+(define-async (worker name)
+  (println "started" name)
+  (receive :never nil))
+
+(define manager
+  (spawn (async-lambda ()
+           (let (sup (spawn supervisor :one-for-one (list (child :a worker :a))))
+             (await (System.Threading.Tasks.Task:Delay 100))
+             (let (a (second (first (await (call sup :which-children)))))
+               (exit a :boom)
+               (await (System.Threading.Tasks.Task:Delay 100))
+               (exit sup :shutdown))))))
+
+(await (wait-exit manager))
+;out> started :a
+;out> started :a
+;=> :normal
+```
+
+A supervisor can be the child of another, which is how a program is made into a tree, with what can fail often at the
+bottom of it.
+
 ## What is sent
 
 A message is copied where it could be changed, so that two processes never hold the same thing. A `dict` or a
@@ -229,7 +327,6 @@ object is passed on as it is, so what happens to it is up to the program.
 - A signal ends a process at once, wherever it waits. What it was waiting for goes on without it, such as a .NET task,
   and the code it was running stops where it next awaits.
 - A `try` does not catch the end of its process, as it is not an error, but its `finally` runs.
-- There are no supervisors yet, only what one is made of: links, `trap-exit` and monitors.
 
 A program that hosts the evaluator ends every process, and the thread that runs them, with `evaluator.StopProcesses()`.
 The thread also ends by itself when no process is alive.

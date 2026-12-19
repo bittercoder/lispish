@@ -62,6 +62,29 @@ const tests = {
         assert.ok(output.some(([kind, text]) => kind === 'printed' && text === 'pong\n'), JSON.stringify(output));
         assert.equal(output.some(([kind]) => kind === 'error'), false, JSON.stringify(output));
     },
+    async 'servers and supervisors run in the browser'() {
+        const output = await once(`
+            (defserver counter
+              (init (n) n)
+              (call :get n (reply n n))
+              (tell :bump n (noreply (+ n 1))))
+            (define-async (worker) (receive :never nil))
+            (define me (spawn (async-lambda ()
+                                (let (sup (spawn supervisor :one-for-one (list (child :c counter 5))))
+                                  (await (System.Threading.Tasks.Task:Delay 50))
+                                  (let (c (second (first (await (call sup :which-children)))))
+                                    (tell c :bump)
+                                    (System.Console:WriteLine (str "n=" (await (call c :get))))
+                                    (exit c :boom)
+                                    (await (System.Threading.Tasks.Task:Delay 50))
+                                    (let (c2 (second (first (await (call sup :which-children)))))
+                                      (System.Console:WriteLine (str "again n=" (await (call c2 :get)))))
+                                    (exit sup :shutdown))))))
+            (await (wait-exit me))`);
+        const printed = output.filter(([kind]) => kind === 'printed').map(([, text]) => text).join('');
+        assert.equal(printed, 'n=6\nagain n=5\n', JSON.stringify(output));
+        assert.equal(output.some(([kind]) => kind === 'error'), false, JSON.stringify(output));
+    },
     async 'await on a delay resumes'() {
         const output = await once('(await (System.Threading.Tasks.Task:Delay 20)) (System.Console:WriteLine "after")');
         assert.ok(output.some(([kind, text]) => kind === 'printed' && text === 'after\n'), JSON.stringify(output));
