@@ -613,13 +613,13 @@ public class ProcessTests : IDisposable
             """);
         for (var i = 0; i < 30; i++)
         {
-            await _evaluator.EvalAllAsync($"(send p {i})").WaitAsync(TimeSpan.FromSeconds(10));
+            await _evaluator.EvalAllAsync($"(send p {i})").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             var until = DateTime.UtcNow.AddSeconds(10);
-            while (Volatile.Read(ref _ticks) < i + 1 && DateTime.UtcNow < until) await Task.Delay(2);
+            while (Volatile.Read(ref _ticks) < i + 1 && DateTime.UtcNow < until) await Task.Delay(2, TestContext.Current.CancellationToken);
         }
 
-        await _evaluator.EvalAllAsync("(send p -1)").WaitAsync(TimeSpan.FromSeconds(10));
-        await _evaluator.EvalAllAsync("(await (wait-exit p))").WaitAsync(TimeSpan.FromSeconds(10));
+        await _evaluator.EvalAllAsync("(send p -1)").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await _evaluator.EvalAllAsync("(await (wait-exit p))").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(["found"], Log);
         Assert.Equal(31, Volatile.Read(ref _ticks)); // once for each message, and not again for those before it
     }
@@ -638,7 +638,7 @@ public class ProcessTests : IDisposable
             _evaluator.StopProcesses();
         }
 
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Empty(_crashes);
     }
 

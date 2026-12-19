@@ -234,7 +234,7 @@ public class MultiThreadTests : IDisposable
             _evaluator.StopProcesses();
         }
 
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Empty(_crashes);
     }
 
