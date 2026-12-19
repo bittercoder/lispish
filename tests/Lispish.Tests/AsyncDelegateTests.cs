@@ -86,7 +86,7 @@ public partial class AsyncTests
         var reported = new TaskCompletionSource<Exception>();
         var evaluator = new Evaluator { UnhandledAsyncError = reported.SetResult };
         Run(evaluator, Setup + Calls + source);
-        var error = Assert.IsType<EvalException>(await reported.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        var error = Assert.IsType<EvalException>(await reported.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.Equal("Unbound symbol: nope", error.Detail);
     }
 
