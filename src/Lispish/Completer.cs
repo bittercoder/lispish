@@ -1,8 +1,14 @@
 namespace Lispish;
 
-/// <summary>What could be typed at the cursor: any of the items, in place of the text from Start to the cursor.</summary>
-public sealed record Completions(int Start, IReadOnlyList<string> Items)
+/// <summary>
+/// What could be typed at the cursor: any of the items, in place of the text from Start to the cursor. Each item may
+/// have a description, in the same order, to say what it is.
+/// </summary>
+public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOnlyList<string?>? Details = null)
 {
+    /// <summary>What the item is, or null if nothing is known of it.</summary>
+    public string? Detail(int index) => Details is not null && index < Details.Count ? Details[index] : null;
+
     public static Completions None { get; } = new(0, []);
 }
 
@@ -37,7 +43,7 @@ public sealed class Completer(Evaluator evaluator)
                 .ToList();
             return dotted.Count == 0
                 ? Matching(start + dot + 1, token[(dot + 1)..], children)
-                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)));
+                : Matching(start, token, dotted.Concat(children.Select(child => token[..(dot + 1)] + child)), Describe);
         }
 
         // A REPL command is only recognised when it is the whole line.
@@ -45,7 +51,14 @@ public sealed class Completer(Evaluator evaluator)
             ? evaluator.GlobalNames().Concat(ReplCommands)
             : evaluator.GlobalNames();
         names = names.Concat(DotNet.Children(""));
-        return Matching(start, token, names);
+        return Matching(start, token, names, Describe);
+    }
+
+    // What a name at the top level is, in a few words: the parameters of a function, and otherwise its kind.
+    private string? Describe(string name)
+    {
+        if (ReplCommands.Contains(name) && evaluator.Describe(name) is null) return "REPL command";
+        return evaluator.Describe(name) is var (kind, signature) ? signature ?? kind.Replace('-', ' ') : null;
     }
 
     private Completions Members(int start, string typeName, string typed)
@@ -58,7 +71,7 @@ public sealed class Completer(Evaluator evaluator)
     }
 
     // The names that begin with what has been typed. There is nothing to add if the only one has been typed in full.
-    private static Completions Matching(int start, string typed, IEnumerable<string> names)
+    private static Completions Matching(int start, string typed, IEnumerable<string> names, Func<string, string?>? describe = null)
     {
         string[] items =
         [
@@ -67,6 +80,8 @@ public sealed class Completer(Evaluator evaluator)
                 .Distinct()
                 .Order(StringComparer.Ordinal)
         ];
-        return items is [var only] && only == typed || items.Length == 0 ? Completions.None : new(start, items);
+        return items is [var only] && only == typed || items.Length == 0
+            ? Completions.None
+            : new(start, items, describe is null ? null : [.. items.Select(describe)]);
     }
 }
