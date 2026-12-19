@@ -19,6 +19,9 @@ public sealed partial class Evaluator
     public Action<PidValue, Exception> ProcessCrashed { get; set; } = (pid, error) =>
         Console.Error.WriteLine($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
+    /// <summary>How many threads run the processes, which is one unless this says. Set it before the first process starts.</summary>
+    public int ProcessThreads { get; set; } = 1;
+
     /// <summary>Ends every process, and the thread that runs them, for a program that is finished with them.</summary>
     public void StopProcesses() => _processes?.Stop();
 
