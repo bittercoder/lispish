@@ -28,6 +28,10 @@ public class EvaluatorLeakTests
     public void WhatAnEvaluatorUsedDoesNotKeepIt(string code) => AssertFreed(() => Discard(code, stop: false));
 
     [Fact]
+    public void ADisposedEvaluatorThatDefinedAClassWithMethodsIsFreed() => AssertFreed(() => Discard(
+        "(defclass Calc (static Add ((a int) (b int)) int (+ a b))) (Calc:Add 2 3)", dispose: true));
+
+    [Fact]
     public void FormsThatOutliveTheirEvaluatorsDoNotKeepThem()
     {
         var forms = Parser.ParseAll("(define n 1) (when true (+ n 1))");
@@ -35,15 +39,17 @@ public class EvaluatorLeakTests
         GC.KeepAlive(forms);
     }
 
-    private static WeakReference Discard(string code, bool stop) => Discard(Parser.ParseAll(code), stop);
+    private static WeakReference Discard(string code, bool stop = false, bool dispose = false) =>
+        Discard(Parser.ParseAll(code), stop, dispose);
 
     // Not inlined, so that nothing in the caller's frame keeps the evaluator alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference Discard(IReadOnlyList<SExprBase> forms, bool stop)
+    private static WeakReference Discard(IReadOnlyList<SExprBase> forms, bool stop, bool dispose = false)
     {
         var evaluator = new Evaluator();
         foreach (var form in forms) evaluator.Eval(form);
         if (stop) evaluator.StopProcesses();
+        if (dispose) evaluator.Dispose();
         return new WeakReference(evaluator);
     }
 

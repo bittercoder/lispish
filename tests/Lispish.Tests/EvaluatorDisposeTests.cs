@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Lispish.Tests;
 
 /// <summary>A disposed evaluator runs no more code, and nothing in .NET calls into it.</summary>
@@ -34,5 +36,26 @@ public class EvaluatorDisposeTests
         evaluator.Dispose();
 
         Assert.False(evaluator.HasLiveProcesses);
+    }
+
+    private const string Calc = """
+        (defclass Calc
+          (static Add ((a int) (b int)) int (+ a b))
+          (static Touch () void (raise-error "ran")))
+        """;
+
+    [Fact]
+    public void AClassMethodNoLongerCallsInOnceDisposed()
+    {
+        var evaluator = new Evaluator();
+        var type = (Type)((DotNetObject)evaluator.EvalAll(Calc + " (typeof Calc)")).Value!;
+        var add = type.GetMethod("Add")!;
+        var touch = type.GetMethod("Touch")!;
+        Assert.Equal(5, add.Invoke(null, [2, 3]));
+        evaluator.Dispose();
+
+        var thrown = Assert.Throws<TargetInvocationException>(() => add.Invoke(null, [2, 3]));
+        Assert.IsType<ObjectDisposedException>(thrown.InnerException);
+        touch.Invoke(null, []); // a method that returns nothing does nothing, as a callback must not throw
     }
 }
