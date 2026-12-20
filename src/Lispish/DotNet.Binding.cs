@@ -250,8 +250,13 @@ internal static partial class DotNet
     /// </summary>
     private static SExprBase Invoke(
         IEnumerable<MethodBase> methods, object? receiver, IReadOnlyList<SExprBase> args, string name,
-        Type[]? typeArguments = null) =>
-        Call(Choose(Applicable(methods, args, typeArguments), args, name, methods), receiver, name);
+        Type[]? typeArguments = null)
+    {
+        var all = methods as MethodBase[] ?? methods.ToArray();
+        return Call(TryResolve(all, args, typeArguments, name, out var chosen)
+            ? chosen
+            : Choose([], args, name, all), receiver, name);
+    }
 
     private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
@@ -329,8 +334,7 @@ internal static partial class DotNet
         var methods = value is not null || type is null ? [] : members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
             .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
             .ToArray<MethodBase>();
-        var own = Applicable(methods, rest, typeArguments);
-        if (own.Count > 0) return Call(Choose(own, rest, dotted, methods), receiver, dotted);
+        if (TryResolve(methods, rest, typeArguments, dotted, out var own)) return Call(own, receiver, dotted);
 
         // As in C#, an extension method is used only if no member of the object's own can be.
         var extensions = IsExtensionTarget(args[0], receiver) ? Extensions(name, imports) : [];
@@ -341,7 +345,7 @@ internal static partial class DotNet
                 return Call(Choose(candidates, all, dotted, extensions), null, dotted);
         }
 
-        if (methods.Length > 0) Choose(own, rest, dotted, methods); // which says why none of them will do
+        if (methods.Length > 0) Choose([], rest, dotted, methods); // which says why none of them will do
         if (receiver is null) throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default);
         if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");

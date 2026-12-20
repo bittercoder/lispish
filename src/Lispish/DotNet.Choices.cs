@@ -1,0 +1,123 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using System.Reflection;
+using System.Text;
+
+namespace Lispish;
+
+// Which overload a call means depends only on the kinds of its arguments, not on their values, but for how far an
+// integer is in range and whether a character is a single UTF-16 one. So the overload chosen for a group of methods is
+// kept, with the shape of the arguments that chose it, and the next call with that shape need only check it.
+internal static partial class DotNet
+{
+    private const int MaxChoices = 20_000;
+
+    private static readonly ConcurrentDictionary<ChoiceKey, MethodBase> Choices = new();
+    private static int _choiceCount;
+
+    // What of an argument decides how it converts: the type of the .NET value it is, and for a number or a character
+    // which ranges it fits.
+    private readonly record struct Shape(Type? Type, int Fits);
+
+    private sealed class ChoiceKey : IEquatable<ChoiceKey>
+    {
+        private readonly MethodBase[] _methods;
+        private readonly Type[]? _typeArguments;
+        private readonly Shape[] _shapes;
+        private readonly int _hash;
+
+        private ChoiceKey(MethodBase[] methods, Type[]? typeArguments, Shape[] shapes)
+        {
+            (_methods, _typeArguments, _shapes) = (methods, typeArguments, shapes);
+            var hash = new HashCode();
+            foreach (var method in methods) hash.Add(method);
+            foreach (var shape in shapes) hash.Add(shape);
+            if (typeArguments is not null) foreach (var type in typeArguments) hash.Add(type);
+            _hash = hash.ToHashCode();
+        }
+
+        // Null if an argument is of a kind that the shape can't say how it will convert: a list or a function, say.
+        public static ChoiceKey? For(MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments)
+        {
+            if (methods.Length < 2 && typeArguments is null) return null; // one method has nothing to choose between
+            var shapes = new Shape[args.Count];
+            for (var i = 0; i < shapes.Length; i++)
+            {
+                if (ShapeOf(args[i]) is not { } shape) return null;
+                shapes[i] = shape;
+            }
+
+            return new ChoiceKey(methods, typeArguments, shapes);
+        }
+
+        public bool Equals(ChoiceKey? other) => other is not null && _hash == other._hash
+            && SameItems(_shapes, other._shapes)
+            && SameItems(_methods, other._methods)
+            && (_typeArguments is null ? other._typeArguments is null
+                : other._typeArguments is not null && SameItems(_typeArguments, other._typeArguments));
+
+        public override bool Equals(object? obj) => Equals(obj as ChoiceKey);
+
+        public override int GetHashCode() => _hash;
+    }
+
+    // Not a span's SequenceEqual, which refuses an array that is really of a more derived type, as reflection's are.
+    private static bool SameItems<T>(T[] a, T[] b)
+    {
+        if (a.Length != b.Length) return false;
+        for (var i = 0; i < a.Length; i++)
+            if (!EqualityComparer<T>.Default.Equals(a[i], b[i]))
+                return false;
+        return true;
+    }
+
+    private static Shape? ShapeOf(SExprBase value)
+    {
+        if (IsList(value) || IsFunction(value) || value is TypedValue) return null;
+        var natural = Natural(value);
+        if (natural is SExprBase) return null;
+        return natural switch
+        {
+            null => new Shape(null, 0),
+            byte or long => new Shape(natural.GetType(), Fits(new BigInteger(Convert.ToInt64(natural)))),
+            BigInteger n => new Shape(typeof(BigInteger), Fits(n)),
+            char c => new Shape(typeof(char), Rune.TryCreate(c, out _) ? 1 : 0),
+            Rune => new Shape(typeof(Rune), 0),
+            _ => new Shape(natural.GetType(), 0)
+        };
+    }
+
+    // Which of the integral types an integer fits, and whether it fits a decimal.
+    private static int Fits(BigInteger n)
+    {
+        var fits = 0;
+        for (var i = 0; i < Integrals.Length; i++)
+            if (n >= Integrals[i].Min && n <= Integrals[i].Max)
+                fits |= 1 << i;
+        return BigInteger.Abs(n) <= (BigInteger)decimal.MaxValue ? fits | 1 << Integrals.Length : fits;
+    }
+
+    /// <summary>
+    /// Chooses which of the methods the arguments mean, remembering it for arguments of the same shape. False if none
+    /// of them can take the arguments.
+    /// </summary>
+    private static bool TryResolve(
+        MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments, string name, out Candidate chosen)
+    {
+        var key = ChoiceKey.For(methods, args, typeArguments);
+        if (key is not null && Choices.TryGetValue(key, out var known) && Match(known, args) is { } cached)
+        {
+            chosen = cached;
+            return true;
+        }
+
+        var applicable = Applicable(methods, args, typeArguments);
+        chosen = null!;
+        if (applicable.Count == 0) return false;
+
+        chosen = Choose(applicable, args, name, methods);
+        if (key is not null && Volatile.Read(ref _choiceCount) < MaxChoices && Choices.TryAdd(key, chosen.Method))
+            Interlocked.Increment(ref _choiceCount);
+        return true;
+    }
+}

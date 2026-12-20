@@ -166,7 +166,7 @@ internal static partial class DotNet
 
     private readonly record struct ClosedKey(MethodInfo Definition, Type[] Arguments) : IEquatable<ClosedKey>
     {
-        public bool Equals(ClosedKey other) => Definition == other.Definition && Arguments.AsSpan().SequenceEqual(other.Arguments);
+        public bool Equals(ClosedKey other) => Definition == other.Definition && SameItems(Arguments, other.Arguments);
 
         public override int GetHashCode()
         {
