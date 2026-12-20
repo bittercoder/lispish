@@ -314,3 +314,19 @@
     box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
     pointer-events: none;
 }
+
+.lispish-signature {
+    padding: 2px 8px;
+    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--lispish-muted);
+}
+
+.lispish-signature-next {
+    color: var(--lispish-text);
+    background: none;
+    font-weight: 700;
+    text-decoration: underline;
+}

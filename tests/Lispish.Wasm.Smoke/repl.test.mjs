@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, createHistory, historyStep, kindMark, overflow, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, createHistory, historyStep, kindMark, overflow, signatureParts, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -82,4 +82,12 @@ test('each kind of name has a short mark, and what is not known has none', () =>
     assert.equal(kindMark('something-new'), '·');
     assert.equal(kindMark(null), '');
     assert.equal(kindMark(undefined), '');
+});
+
+test('a signature is cut into what comes before the parameter being written, that parameter, and what follows', () => {
+    const call = { label: '(f a b)', parameters: [[3, 4], [5, 6]], active: 1 };
+    assert.deepEqual(signatureParts(call), ['(f a ', 'b', ')']);
+    assert.deepEqual(signatureParts({ ...call, active: 0 }), ['(f ', 'a', ' b)']);
+    assert.deepEqual(signatureParts({ ...call, active: 5 }), ['(f a b)', '', '']); // no such parameter: nothing marked
+    assert.deepEqual(signatureParts({ label: '(f)', parameters: [], active: 0 }), ['(f)', '', '']);
 });

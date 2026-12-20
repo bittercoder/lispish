@@ -51,6 +51,16 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task Signature_ShowsTheCallAtTheCursor_IncludingWhatTheSessionDefined()
+    {
+        await Run("(define (frobnicate x y) x)");
+        var help = _session.Signature("(frobnicate 1 ", 14)!;
+        Assert.Equal("(frobnicate x y)", help.Label);
+        Assert.Equal(1, help.Active);
+        Assert.Null(_session.Signature("(frobnicate 1) ", 15));
+    }
+
+    [Fact]
     public void Complete_CanOfferEverything_BeforeAnythingIsTyped()
     {
         Assert.Empty(_session.Complete("(", 1).Items);

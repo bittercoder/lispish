@@ -71,8 +71,12 @@ What you see depends on which of these your editor supports.
   exports, the static members of classes you define (`Class:`), the names that the forms around the cursor bind
   (parameters, `let` names, loop variables), and keywords (`:refer`, `:implements` and the like). Names closest to the
   cursor come first, each has a kind, and the chosen item shows its signature and documentation.
-- **Parameter help** for the function being called, shown after a space or `(`. A function held in a parameter or
-  `let` has none.
+- **Parameter help** for the function being called, shown after a space or `(`, with the parameter you are on marked.
+  It covers special forms (`if`, `let`, `try`...) and the forms inside `defclass`, `definterface` and `reify` too,
+  and a form with two ways of being written, such as `define`, shows both, the one that fits first. A function held
+  in a parameter or `let` has none.
+- **Class bodies** list the forms that can be written there (`property`, `method`, `static`, `constructor`, `event`,
+  `:extends`, `:implements`, `:attributes`) when you type `(`, and the parameters of a method are completed in its body.
 - **Parameter names** written before the arguments of calls to known functions. They are left out where the argument
   has the same name, and for `& rest` parameters.
 - **Colouring** that tells functions, macros, variables, parameters and types apart, if your colour theme does.

@@ -81,6 +81,15 @@ public static partial class Exports
         return JsonSerializer.Serialize(new { start = found.Start, items = found.Items, details = found.Items.Select((_, i) => found.Detail(i)), kinds = found.Items.Select((_, i) => found.Kind(i)) }, JsonSerializerOptions.Web);
     }
 
+    /// <summary>How the call at the cursor is written, as JSON: {label, parameters: [[start, end]...], active}; an empty string if it is in none.</summary>
+    [JSExport]
+    public static string Signature(string source, int cursor)
+    {
+        var found = Repl.Signature(source, Math.Clamp(cursor, 0, source.Length));
+        return found is null ? "" : JsonSerializer.Serialize(
+            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active }, JsonSerializerOptions.Web);
+    }
+
     /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>
     [JSExport]
     public static string Documentation(string name, string source) => Repl.Documentation(name, source) ?? "";

@@ -2,7 +2,7 @@
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, kindMark, stepSelection } from './repl-logic.js';
+import { applyCompletion, kindMark, signatureParts, stepSelection } from './repl-logic.js';
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -43,7 +43,10 @@ export function createEditor(runtime, label) {
     // What the chosen suggestion is and does, beside the list.
     const docs = create('div', { class: 'lispish-completion-docs', role: 'note' });
     docs.hidden = true;
-    const element = create('div', { class: 'lispish-field' }, field, menu, docs);
+    // How the call that the cursor is in is written, under the input, with the next parameter marked.
+    const signatureLine = create('div', { class: 'lispish-signature', 'aria-live': 'off' });
+    signatureLine.hidden = true;
+    const element = create('div', { class: 'lispish-field' }, field, signatureLine, menu, docs);
 
     let state;
     let spans = [];
@@ -110,6 +113,24 @@ export function createEditor(runtime, label) {
         }
         if (input.value === source && formatted !== null && formatted !== source) set(formatted);
         return formatted !== null;
+    }
+
+    let signing = 0; // goes up with each request, so that an answer that is no longer wanted is dropped
+    async function showSignature() {
+        const mine = ++signing;
+        const { selectionStart: cursor, selectionEnd, value } = input;
+        if (!runtime.signature || state !== 'ready' || cursor !== selectionEnd) return void (signatureLine.hidden = true);
+        let call = null;
+        try {
+            call = await runtime.signature(value, cursor);
+        } catch {
+            // stopped, or the runtime has gone: there is nothing to show
+        }
+        if (mine !== signing) return;
+        signatureLine.hidden = !call;
+        if (!call) return signatureLine.replaceChildren();
+        const [before, next, after] = signatureParts(call);
+        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after);
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is
@@ -275,6 +296,11 @@ export function createEditor(runtime, label) {
     addEventListener('scroll', () => { if (!menu.hidden) place(); }, true);
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());
+    input.addEventListener('input', showSignature);
+    input.addEventListener('keyup', showSignature); // the cursor moves without the text changing
+    input.addEventListener('click', showSignature);
+    input.addEventListener('focus', showSignature);
+    input.addEventListener('blur', () => { signing++; signatureLine.hidden = true; });
     runtime.subscribe(next => state = next);
     paint();
 
