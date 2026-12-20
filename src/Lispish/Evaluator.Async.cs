@@ -153,11 +153,11 @@ public sealed partial class Evaluator
 
                             return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list.Position));
                         case "if":
-                            CheckIf(list);
+                            CheckIf(list, env);
                             expr = Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
                             continue;
                         case "cond":
-                            CheckCond(list);
+                            CheckCond(list, env);
                             expr = NilValue.Instance;
                             for (var clause = list.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
                             {

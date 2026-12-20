@@ -20,6 +20,13 @@ public sealed partial class Evaluator
             };
         }
 
+        if (EnclosingForms(at) is [var form, ..] && form.First is Symbol { Package: null, Name: "cond" } cond
+            && !env.TryLookup(cond, out _) && form.Rest.Any(item => IsCondWord(item, env))
+            && IsCondWord(new Symbol(name), env))
+            return ExplainCondWords(form, env) with { Title = "Unbound symbol", Primary = new Label(default, $"nothing is named {name}") };
+
+        if (ExplainParameterName(name, env, at) is { } explained) return explained;
+
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),
