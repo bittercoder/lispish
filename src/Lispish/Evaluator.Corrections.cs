@@ -137,7 +137,7 @@ public sealed partial class Evaluator
             return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
 
         if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
-            return (head.ToSyntax(), 1, StaticMethods(type, head.Name));
+            return (head.ToSyntax(), 1, StaticMethods(type, WithoutTypeArguments(head.Name)));
 
         if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
         {
@@ -145,7 +145,7 @@ public sealed partial class Evaluator
             var of = target is { } found && head.Equals(found.Method) && call[1].Equals(found.Written)
                 ? found.Type
                 : TypeOfTarget(call[1], env);
-            if (of is not null) return (head.ToSyntax(), 2, DotNet.InstanceMethods(of, head.Name[1..]).Select(Reflected));
+            if (of is not null) return (head.ToSyntax(), 2, DotNet.InstanceMethods(of, WithoutTypeArguments(head.Name[1..])).Select(Reflected));
         }
 
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
@@ -167,6 +167,10 @@ public sealed partial class Evaluator
         List { Count: > 1 } made when made.First is Symbol { Package: null, Name: "new" } => TypeNamedBy(made[1], env),
         _ => null
     };
+
+    // Empty<System.Int32> is the method Empty.
+    private static string WithoutTypeArguments(string name) =>
+        TypeNames.TrySplitGeneric(name, out var definition, out _) ? definition[..definition.IndexOf('<')] : name;
 
     private static IEnumerable<Parameters> StaticMethods(Type type, string name) =>
         type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == name).Select(Reflected);

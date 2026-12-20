@@ -20,7 +20,7 @@ public sealed partial class Evaluator
     // its type is known even where the source does not say.
     private EvalException WithTargetType(EvalException error, List call, int index, SExprBase target, Environment env)
     {
-        if (target is not (StringValue or DotNetObject or TypedValue) || DotNet.TargetType(target) is not { } type)
+        if (DotNet.TargetType(target) is not { } type)
             return error;
 
         var (method, name) = (new MethodTarget((Symbol)call.First, call[1], type), (Symbol)call[index]);
