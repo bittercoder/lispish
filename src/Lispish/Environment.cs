@@ -14,6 +14,11 @@ internal sealed class Cell(Environment owner, SExprBase value)
     /// <summary>Set for a name the language itself defines, which a module may be referred to take over.</summary>
     public bool Core;
 
+    private WeakReference<Cell>? _weak;
+
+    /// <summary>One weak reference to this binding, for all that remember it.</summary>
+    public WeakReference<Cell> Weak => _weak ??= new(this);
+
     public void S()
     {
         

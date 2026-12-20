@@ -127,16 +127,20 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
     private sealed class TemplateLink(Environment home)
     {
         public readonly Environment Home = home;
-        public Cell? Cell;
+        public WeakReference<Cell>? Cell;
     }
 
+    // Held weakly, as the symbols of the core library outlive the evaluators that run them, and a binding leads to its
+    // evaluator.
     internal Cell? GlobalCell
     {
-        get => _link as Cell ?? (_link as TemplateLink)?.Cell;
+        get => (_link as WeakReference<Cell> ?? (_link as TemplateLink)?.Cell) is { } held && held.TryGetTarget(out var cell)
+            ? cell
+            : null;
         set
         {
-            if (_link is TemplateLink template) template.Cell = value;
-            else _link = value;
+            if (_link is TemplateLink template) template.Cell = value?.Weak;
+            else _link = value?.Weak;
         }
     }
 
