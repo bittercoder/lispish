@@ -14,12 +14,17 @@ internal static partial class DotNet
     // that would keep it loaded: only which assemblies to look in is, and weakly.
     private static volatile ConcurrentDictionary<string, Lazy<ExtensionIndex>> _extensions = new();
 
+    // Those of an assembly that may be unloaded, by namespace, which go when it does.
+    private static readonly ConditionalWeakTable<Assembly, ConcurrentDictionary<string, ILookup<string, MethodInfo>>>
+        OthersByAssembly = new();
+
     private sealed record ExtensionIndex(ILookup<string, MethodInfo> Kept, WeakReference<Assembly>[] Others)
     {
         public IEnumerable<MethodInfo> Named(string space, string name) => Others.Length == 0
             ? Kept[name]
             : Kept[name].Concat(Others.SelectMany(other => other.TryGetTarget(out var assembly)
-                ? ExtensionMethods(ExportedTypes(assembly), space).Where(m => m.Name == name)
+                ? OthersByAssembly.GetOrCreateValue(assembly)
+                    .GetOrAdd(space, s => ExtensionMethods(ExportedTypes(assembly), s).ToLookup(m => m.Name, StringComparer.Ordinal))[name]
                 : []));
     }
 
