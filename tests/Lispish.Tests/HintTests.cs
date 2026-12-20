@@ -333,7 +333,8 @@ public sealed class HintTests : IDisposable
 
     [Theory]
     [InlineData("(define a 1) (define b 2) (define (add a b) (+ a b)) (add a 10 b 20)", "(add 10 20)")]
-    [InlineData("(define id 1) (defrecord Order (id)) (Order id 7)", "(Order 7)")]
+    [InlineData("(define id 1) (define total 2) (defrecord Order (id total)) (Order id 7 total 8)", "(Order 7 8)")]
+    [InlineData("(define (greet name) name) (define name \"Bob\") (greet name \"!\")", null)]
     [InlineData("(define a 1) (define b 2) (define (f) (define (add a b) a) (add a 5 b 2)) (f)", "(add 5 2)")]
     [InlineData("(define a 1) (define (add a b) a) (add a a a a)", null)]
     [InlineData("(define (add a b) a) (add 1 2 3 4)", null)]
@@ -344,6 +345,16 @@ public sealed class HintTests : IDisposable
         if (corrected is null) Assert.Null(diagnostic.Hint);
         else Assert.EndsWith($"\n\n    {corrected}", diagnostic.Hint);
     }
+
+    [Fact]
+    public void A_default_that_cannot_be_read_back_does_not_stop_the_error_being_shown() =>
+        Assert.Equal("Wrong number of arguments",
+            Explains("(defmacro make (n o) `(lambda (,n &optional (,o ,+)) ,n)) (define g (make x f)) (g 1 2 3 4)").Title);
+
+    [Fact]
+    public void A_class_may_be_redefined_with_its_parts_named() =>
+        Assert.Equal("(defclass C (property X System.Int32))",
+            Explains("(defclass C) (defclass name C (property X System.Int32))").Expected);
 
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()

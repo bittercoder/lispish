@@ -106,8 +106,6 @@ internal static class Packages
             new XElement("PropertyGroup",
                 new XElement("TargetFramework", framework),
                 new XElement("EnableDynamicLoading", true),
-                // A newer version's file can have the size and time of the one already there, and must still be copied.
-                new XElement("SkipCopyUnchangedFiles", false),
                 new XElement("RestoreRootConfigDirectory", folder)),
             new XElement("ItemGroup", references.Select(r => new XElement("PackageReference",
                 new XAttribute("Include", r.Key), new XAttribute("Version", r.Value))))).Save(project);
@@ -118,7 +116,14 @@ internal static class Packages
         File.Delete(built);
         // NuGet would otherwise keep what it chose last time, as the project has not changed.
         if (floating) Dotnet(["restore", project, "--force", "--no-http-cache", "-nologo"], directory);
-        Dotnet(["build", project, "-o", Path.Combine(directory, "out"), "-nologo"], directory);
+        // A newer version's file can have the size and time of the one already there, and must still be copied. It is
+        // only when what was restored has changed, as files that another process has loaded cannot be written over.
+        var restored = Path.Combine(directory, "obj", "project.assets.json");
+        var copied = Path.Combine(directory, "copied");
+        var changed = floating && !(File.Exists(copied) && File.ReadAllText(copied) == File.ReadAllText(restored));
+        string[] build = ["build", project, "-o", Path.Combine(directory, "out"), "-nologo"];
+        Dotnet(changed ? [.. build, "-p:SkipCopyUnchangedFiles=false"] : build, directory);
+        if (floating) File.Copy(restored, copied, overwrite: true);
         File.WriteAllText(built, "");
         return assembly;
     }

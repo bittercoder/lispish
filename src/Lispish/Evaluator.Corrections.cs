@@ -237,9 +237,20 @@ public sealed partial class Evaluator
     // parameter's name has to be there before a value, in order, for this to be what was meant.
     private static string? NamedInPairs(string signature, SourcePosition at)
     {
-        if (Parser.ParseAll(signature) is not [List taken] || EnclosingForms(at, itself: true) is not [var call, ..]
-            || taken.Count < 2 || call.Count != 2 * taken.Count - 1)
+        // With one pair, a variable that is passed first looks just the same, so there have to be two.
+        if (EnclosingForms(at, itself: true) is not [var call, ..] || call.Count < 5 || call.Count % 2 == 0)
             return null;
+
+        List taken;
+        try
+        {
+            if (Parser.ParseAll(signature) is not [List read] || call.Count != 2 * read.Count - 1) return null;
+            taken = read;
+        }
+        catch (ParseException)
+        {
+            return null; // a default, such as a function, may be shown as what cannot be read
+        }
 
         var (names, items) = (taken.ToArray(), call.ToArray());
         var values = new System.Collections.Generic.List<SExprBase> { items[0] };
