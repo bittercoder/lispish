@@ -11,7 +11,7 @@ internal sealed partial class Server
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var offset = CursorOffset(new TextIndex(text), parameters);
         var syntax = Syntax.Of(text);
-        if (InsideCommentOrString(syntax, offset)) return null;
+        if (syntax.InsideCommentOrString(offset)) return null;
         // The call is the innermost list that does not have the cursor on its head.
         for (var list = syntax.ListAround(offset); list is not null; list = list.Parent)
         {
@@ -57,24 +57,6 @@ internal sealed partial class Server
     {
         var signature = FormHelp.MemberForm(text, list)?.Signature ?? Evaluator.SpecialFormOf(name)?.Signature;
         return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
-    }
-
-    private static bool InsideCommentOrString(Syntax syntax, int offset)
-    {
-        if (syntax.Comments.Any(c => c.Start < offset && (offset < c.End || offset == c.End && !c.IsBlock)))
-            return true;
-        return StringAround(syntax.Top, offset);
-    }
-
-    private static bool StringAround(List<Node> nodes, int offset)
-    {
-        foreach (var node in nodes)
-        {
-            if (node.Kind == NodeKind.String && node.Start < offset && offset < node.End) return true;
-            if (node.Kind == NodeKind.List && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
-        }
-
-        return false;
     }
 
     // The name and parameters of what is called: a local or imported definition, else a built-in.

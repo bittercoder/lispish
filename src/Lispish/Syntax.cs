@@ -111,4 +111,19 @@ internal sealed class Syntax
 
         return found;
     }
+
+    /// <summary>Whether the offset is inside a comment or a string.</summary>
+    public bool InsideCommentOrString(int offset) =>
+        Comments.Any(c => c.Start < offset && (offset < c.End || offset == c.End && !c.IsBlock)) || StringAround(Top, offset);
+
+    private static bool StringAround(List<Node> nodes, int offset)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Kind == NodeKind.String && node.Start < offset && offset < node.End) return true;
+            if (node.Kind == NodeKind.List && node.Start < offset && offset <= node.End && StringAround(node.Children, offset)) return true;
+        }
+
+        return false;
+    }
 }

@@ -237,3 +237,34 @@ public class LineEditorCompletionTests
         Assert.Equal("ap 1", editor.ReadLine("> "));
     }
 }
+
+public class LineEditorSignatureTests
+{
+    private static ConsoleKeyInfo Key(char c) => new(c, default, false, false, false);
+    private static ConsoleKeyInfo Enter => new('\r', ConsoleKey.Enter, false, false, false);
+
+    private static SignatureLine? Fake(string text, int cursor) =>
+        text[..cursor].EndsWith("(f ") ? new SignatureLine("(f a b)", [(3, 4), (5, 6)], 1) : null;
+
+    private static string Typed(string typed, bool color, int width = 80)
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. typed.Select(Key), Enter]);
+        new LineEditor(keys.Dequeue, output, () => width, color, signature: Fake).ReadLine("> ");
+        return output.ToString();
+    }
+
+    [Fact]
+    public void TheSignatureIsShownBelowTheLineWhileTheCursorIsInACall()
+    {
+        var shown = Typed("(f ", color: false);
+        Assert.Contains("  (f a ‹b›)", shown);
+    }
+
+    [Fact]
+    public void TheSignatureIsNotShownOutsideACall() => Assert.DoesNotContain("(f a b)", Typed("(g ", color: false));
+
+    [Fact]
+    public void TheParameterBeingWrittenIsInReverseWhereThereIsColour() =>
+        Assert.Contains("(f a \u001b[7mb\u001b[0m)", Typed("(f ", color: true));
+}
