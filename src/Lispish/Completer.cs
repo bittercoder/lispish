@@ -20,15 +20,20 @@ public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOn
 }
 
 /// <summary>Suggests how to finish the name being typed, in source that may well be unfinished.</summary>
-public sealed class Completer(Evaluator evaluator)
+public sealed partial class Completer(Evaluator evaluator)
 {
     private static readonly string[] ReplCommands = ["clear", "exit", "in-module", "more", "quit"];
 
     /// <param name="all">Whether to offer every name when none has been started, as for a key that asks for them.</param>
     public Completions Complete(string text, int cursor, bool all = false)
     {
+        // Inside the braces of a template, what is written is code, so it is completed as code is.
+        if (InTemplate(text, cursor) is { } code) return code.Length == 0 ? Completions.None : Complete(code, cursor, all);
+
         var start = cursor;
         while (start > 0 && !Highlighter.EndsName(text, start - 1)) start--;
+        // A ? before a name gives nil if it is nil, so it is not part of what is being completed.
+        if (start < cursor && text[start] == '?') start++;
 
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
@@ -50,6 +55,8 @@ public sealed class Completer(Evaluator evaluator)
         if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
+        if (!token.Contains(':') && !token.Contains('/') && Chain(text, start, cursor, token) is { } chain) return chain;
+
         var slash = token.IndexOf('/');
         if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]), kind: _ => "function");
 

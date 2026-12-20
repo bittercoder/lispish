@@ -16,6 +16,23 @@ public class CompletionResolveTests
         })["result"]!["items"]!.AsArray();
     }
 
+    [Theory]
+    [InlineData("(System.Environment.CurrentDirectory.Le")]
+    [InlineData("(?System.Environment.CurrentDirectory.Le")]
+    [InlineData("(System.Environment.CurrentDirectory?.Le")]
+    [InlineData("(let (s \"abc\") (?s.Le")]
+    [InlineData("(let (s \"abc\") ($ \"{s?.Le")]
+    public void AChainOfMembersIsCompletedByTheTypeBeforeIt(string text)
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        var items = Complete(client, text, 0, text.Length);
+        var item = Assert.Single(items, i => (string?)i!["label"] == "Length")!;
+        // It replaces what follows the last dot, and so leaves the ? and the rest of the name alone.
+        Assert.Equal(text.Length - 2, (int)item["textEdit"]!["range"]!["start"]!["character"]!);
+        Assert.Equal(text.Length, (int)item["textEdit"]!["range"]!["end"]!["character"]!);
+    }
+
     [Fact]
     public void TheCapabilityIsAdvertised()
     {

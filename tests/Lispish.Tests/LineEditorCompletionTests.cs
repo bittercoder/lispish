@@ -236,6 +236,21 @@ public class LineEditorCompletionTests
             (text, cursor) => Complete(text, cursor, Words), keyWaiting: () => queue.Count > 0);
         Assert.Equal("ap 1", editor.ReadLine("> "));
     }
+
+    // The editor of the terminal's REPL, with the completer it has there.
+    [Theory]
+    [InlineData("(?System.Environment.CurrentDirectory.Le", "(?System.Environment.CurrentDirectory.Length")]
+    [InlineData("(System.Environment.CurrentDirectory?.Le", "(System.Environment.CurrentDirectory?.Length")]
+    [InlineData("($ \"in {System.Environment.CurrentDirectory?.Le", "($ \"in {System.Environment.CurrentDirectory?.Length")]
+    [InlineData("(System.Math.Ma", "(System.Math.Max")]
+    public void TheReplCompletesAChainOfMembers(string typed, string expected)
+    {
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed(typed), Tab, Enter, Enter]);
+        var completer = new Completer(new Evaluator());
+        var editor = new LineEditor(keys.Dequeue, new StringWriter(), () => 120, color: false,
+            (text, cursor) => completer.Complete(text, cursor));
+        Assert.StartsWith(expected, editor.ReadLine("> "));
+    }
 }
 
 public class LineEditorSignatureTests

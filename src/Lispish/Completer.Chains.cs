@@ -1,0 +1,284 @@
+using System.Reflection;
+
+namespace Lispish;
+
+// Completing a.B.C, which stands for members one after another. Nothing is run: the type of each part is found from what
+// the part is declared to be, from the root, which is a variable or a static member, to the one before the cursor.
+public sealed partial class Completer
+{
+    private const BindingFlags InstanceFlags = BindingFlags.Public | BindingFlags.Instance;
+    private const BindingFlags StaticFlags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+    private const int MaxDepth = 8;
+
+    // A part without the ? that passes nil along, which is written after it.
+    private static string Bare(string part) => part.EndsWith('?') ? part[..^1] : part;
+
+    // The parts of a dotted name, each as it is written. The dots inside a generic type's
+    // arguments are not looked at. Null if a part has nothing in it, except that the last may, as it is being typed.
+    private static List<string>? Parts(string name, bool lastMayBeEmpty)
+    {
+        var parts = new List<string>();
+        var start = 0;
+        var depth = 0;
+        for (var i = 0; i <= name.Length; i++)
+        {
+            if (i < name.Length && name[i] == '<') depth++;
+            else if (i < name.Length && name[i] == '>') depth--;
+            else if (i == name.Length || name[i] == '.' && depth == 0)
+            {
+                if (i == name.Length && depth != 0) return null;
+                var part = name[start..i];
+                if (part.Length == 0 && !(lastMayBeEmpty && i == name.Length)) return null;
+                parts.Add(part);
+                start = i + 1;
+            }
+        }
+
+        return parts;
+    }
+
+    // The members that a dotted name being typed could go on to, from the type of what is before the last dot.
+    private Completions? Chain(string text, int start, int cursor, string token)
+    {
+        if (token.TrimStart('?').IndexOf('.') < 0) return null;
+        var name = token.TrimStart('?');
+        if (Parts(name, lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
+
+        var typed = parts[^1];
+        var before = parts[..^1];
+        var from = start + token.Length - typed.Length;
+        if (TypeOfChain(before, text, cursor, 0) is { } type)
+        {
+            var members = InstanceMembers(type).GroupBy(m => m.Name).Select(g => g.First()).ToDictionary(m => m.Name);
+            return Matching(from, typed, members.Keys, name => members[name].Detail, _ => "member") with { Exclusive = true };
+        }
+
+        // The name of a type, so its static members and the types inside it.
+        if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', before)), out var named)
+            || named.ContainsGenericParameters)
+            return null;
+
+        var statics = DotNet.StaticMemberNames(named).ToHashSet();
+        var nested = named.GetNestedTypes(BindingFlags.Public).Select(t => t.Name).Where(n => !statics.Contains(n)).ToHashSet();
+        return Matching(from, typed, statics.Concat(nested), kind: n => nested.Contains(n) ? "type" : "member") with { Exclusive = true };
+    }
+
+    /// <summary>The type of what a dotted name gives, or null if it cannot be told without running it.</summary>
+    private Type? TypeOfChain(List<string> parts, string text, int cursor, int depth)
+    {
+        if (depth > MaxDepth) return null;
+        if (TypeOfVariable(Bare(parts[0]), text, cursor, depth) is { } root) return Walk(root, parts.Skip(1));
+
+        // A static member of the longest start of the name that is a type, and then what follows it. A type is not nil, so
+        // none of its parts is followed by a ?.
+        for (var member = parts.Count - 1; member >= 1; member--)
+        {
+            if (parts.Take(member).Any(part => part.EndsWith('?'))) continue;
+            if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', parts.Take(member))), out var type)) continue;
+            return StaticMemberType(type, Bare(parts[member])) is { } first ? Walk(first, parts.Skip(member + 1)) : null;
+        }
+
+        return null;
+    }
+
+    private static Type? Walk(Type type, IEnumerable<string> names)
+    {
+        Type? current = type;
+        foreach (var written in names)
+        {
+            var name = Bare(written);
+            current = current is null ? null : InstanceMembers(current).FirstOrDefault(m => m.Name == name && m.Type is not null).Type;
+            if (current is null) return null;
+        }
+
+        return current;
+    }
+
+    // What a name is, if it is a variable: a local of the forms around the cursor, then what the text defines, then what
+    // the session has.
+    private Type? TypeOfVariable(string name, string text, int cursor, int depth)
+    {
+        var syntax = Syntax.Of(text);
+        string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
+
+        foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
+        {
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List } bindings, ..]
+                || Word(head) is not ("let" or "if-let" or "when-let"))
+                continue;
+
+            Node? init = null;
+            for (var i = 0; i + 1 < bindings.Children.Count; i += 2)
+                if (bindings.Children[i] is { Kind: NodeKind.Atom } bound && Word(bound) == name && bound.End <= cursor
+                    && bindings.Children[i + 1].End <= cursor)
+                    init = bindings.Children[i + 1];
+            if (init is not null) return TypeOfNode(init, text, cursor, depth + 1);
+        }
+
+        foreach (var top in syntax.Top)
+            if (top.Kind == NodeKind.List && top.End <= cursor && top.Children is [{ Kind: NodeKind.Atom } definer, { Kind: NodeKind.Atom } defined, { } value, ..]
+                && Word(definer) == "define" && Word(defined) == name)
+                return TypeOfNode(value, text, cursor, depth + 1);
+
+        return evaluator.TryGlobalValue(name, out var global) && DotNet.Natural(global) is { } natural and not SExprBase
+            ? natural.GetType()
+            : null;
+    }
+
+    // The type of an expression, as far as it can be told from how it is written.
+    private Type? TypeOfNode(Node node, string text, int cursor, int depth)
+    {
+        if (depth > MaxDepth) return null;
+        string Word(Node n) => text[n.Start..Math.Min(n.End, text.Length)];
+        switch (node.Kind)
+        {
+            case NodeKind.String:
+                return typeof(string);
+            case NodeKind.Atom:
+                var word = Word(node);
+                if (word is "true" or "false") return typeof(bool);
+                if (word.Length > 0 && (char.IsAsciiDigit(word[0]) || word[0] == '-' && word.Length > 1 && char.IsAsciiDigit(word[1])))
+                    return word.Contains('.') ? typeof(double) : typeof(long);
+                return TypeOfName(word, text, cursor, depth);
+            case NodeKind.List when node.Children is [{ Kind: NodeKind.Atom } head, ..]:
+                var call = Word(head);
+                var rest = node.Children;
+                if (call == "$") return typeof(string);
+                if (call == "new" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
+                    return DotNet.TryFindType(evaluator.ExpandGlobalAliases(Word(rest[1])), out var made) ? made : null;
+                if (call is "cast" or "as" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)
+                    return DotNet.TryFindType(evaluator.ExpandGlobalAliases(Word(rest[1])), out var cast) ? cast : null;
+                if (call.Length > 1 && call[0] == '.' && rest.Count > 1 && TypeOfNode(rest[1], text, cursor, depth + 1) is { } owner)
+                    return Walk(owner, [call[1..]]);
+                return TypeOfName(call, text, cursor, depth);
+            default:
+                return null;
+        }
+    }
+
+    // The type of a name written as an expression: a variable, Type:Member, or a dotted chain, with or without a ?.
+    private Type? TypeOfName(string written, string text, int cursor, int depth)
+    {
+        var name = written.TrimStart('?');
+        var colon = name.IndexOf(':');
+        if (colon > 0)
+            return DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type) && !name[(colon + 1)..].Contains(':')
+                ? StaticMemberType(type, name[(colon + 1)..])
+                : null;
+        return Parts(name, lastMayBeEmpty: false) is { } parts ? TypeOfChain(parts, text, cursor, depth + 1) is { } found ? found : null : null;
+    }
+
+    // What a static property, field or method of the type gives. A nested type is not a value, so gives nothing.
+    private static Type? StaticMemberType(Type type, string name)
+    {
+        if (type.ContainsGenericParameters) return null;
+        foreach (var member in type.GetMember(name, StaticFlags))
+        {
+            var given = member switch
+            {
+                FieldInfo field => field.FieldType,
+                PropertyInfo property when property.GetIndexParameters().Length == 0 => property.PropertyType,
+                MethodInfo { IsSpecialName: false } method => method.ReturnType,
+                _ => null
+            };
+            if (Usable(given)) return given;
+        }
+
+        return null;
+    }
+
+    private static bool Usable(Type? type) => type is not null && type != typeof(void) && !type.ContainsGenericParameters && !type.IsByRef && !type.IsPointer;
+
+    // The properties, fields and methods that an object of the type has, each with what it gives.
+    private static IEnumerable<(string Name, Type? Type, string Detail)> InstanceMembers(Type type)
+    {
+        IEnumerable<Type> sources = type.IsInterface ? [type, .. type.GetInterfaces(), typeof(object)] : [type];
+        foreach (var member in sources.SelectMany(t => t.GetMembers(InstanceFlags)))
+        {
+            Type? given;
+            string detail;
+            switch (member)
+            {
+                case FieldInfo field:
+                    (given, detail) = (field.FieldType, Short(field.FieldType));
+                    break;
+                case PropertyInfo property when property.GetIndexParameters().Length == 0:
+                    (given, detail) = (property.PropertyType, Short(property.PropertyType));
+                    break;
+                case MethodInfo { IsSpecialName: false } method:
+                    given = Usable(method.ReturnType) ? method.ReturnType : null;
+                    detail = $"({string.Join(", ", method.GetParameters().Select(p => Short(p.ParameterType)))}) -> {Short(method.ReturnType)}";
+                    break;
+                default:
+                    continue;
+            }
+
+            yield return (member.Name, Usable(given) ? given : null, detail);
+        }
+    }
+
+    private static string Short(Type type) => type == typeof(void) ? "void"
+        : type.IsArray ? Short(type.GetElementType()!) + "[]"
+        : type.IsGenericType ? $"{type.Name[..type.Name.IndexOf('`')]}<{string.Join(", ", type.GetGenericArguments().Select(Short))}>"
+        : type.Name;
+
+    // Whether a string has its closing quote, which a string that is still being typed does not.
+    private static bool Terminated(string text, Node str)
+    {
+        if (str.End - str.Start < 2 || text[str.End - 1] != '"') return false;
+        var slashes = 0;
+        for (var i = str.End - 2; i > str.Start && text[i] == '\\'; i--) slashes++;
+        return slashes % 2 == 0;
+    }
+
+    // Inside the braces of a $ template, where it is being written, the text with all that is not the expression made
+    // blank, so that the expression is where it was written, among the names around it. Null if the cursor is not in the
+    // braces of a template, and an empty string if it is where no name is, as in a width or a format.
+    private static string? InTemplate(string text, int cursor)
+    {
+        if (cursor == 0 || cursor > text.Length) return null;
+        var syntax = Syntax.Of(text);
+        var level = syntax.Top;
+        Node? inside = null;
+        while (true)
+        {
+            var next = level.FirstOrDefault(n => n.Start < cursor
+                && (cursor < n.End || cursor == n.End && (n.Kind == NodeKind.String ? !Terminated(text, n) : !n.Closed)));
+            if (next is null) break;
+            if (next.Kind == NodeKind.String) { inside = next; break; }
+            level = next.Children;
+        }
+
+        if (inside?.Parent is not { } owner) return null;
+        var at = owner.Children.IndexOf(inside);
+        if (at < 1 || owner.Children[at - 1] is not { Kind: NodeKind.Atom } marker || text[marker.Start..marker.End] != "$") return null;
+
+        var open = -1;
+        for (var i = inside.Start + 1; i < cursor; i++)
+        {
+            var c = text[i];
+            if (open < 0)
+            {
+                if (c == '{' && i + 1 < cursor && text[i + 1] == '{') i++;
+                else if (c == '{' && i + 1 <= cursor) open = i + 1;
+                else if (c == '}' && i + 1 < cursor && text[i + 1] == '}') i++;
+            }
+            else if (c == '}')
+            {
+                open = -1;
+            }
+        }
+
+        if (open < 0 || open > cursor) return null;
+
+        // A width or a format follows the expression, after a , or : that is not inside brackets.
+        var depth = 0;
+        for (var i = open; i < cursor; i++)
+        {
+            depth += text[i] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (depth == 0 && text[i] is ',' or ':') return "";
+        }
+
+        return text[..inside.Start] + new string(' ', open - inside.Start) + text[open..cursor];
+    }
+}

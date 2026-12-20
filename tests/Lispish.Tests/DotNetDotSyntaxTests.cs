@@ -143,6 +143,19 @@ public class DotNetDotSyntaxTests
             "(define count 0) (define (hear n) (set! count (+ count n))) (define h (new Lispish.Tests.DotChainHolder)) "
             + "(add! h.Inner.Fired hear) (h.Inner.Fire 1) (remove! h.Inner.Fired hear) (h.Inner.Fire 5) count"));
 
+    // The examples of site/dotnet.md.
+    [Theory]
+    [InlineData("(define text \"lispish\") text.Length", "7")]
+    [InlineData("(define text \"lispish\") (text.Substring 0 4)", "\"lisp\"")]
+    [InlineData("(define text \"lispish\") (text.ToUpper.Substring 4)", "\"ISH\"")]
+    [InlineData("(let (text nil) text?.Length)", "nil")]
+    [InlineData("(let (text nil) ?text.Substring.Length)", "nil")]
+    [InlineData("(let (text \"lispish\") ?text.Length.ToString)", "\"7\"")]
+    [InlineData("(let (s nil) ($ \"{s?.Length}\"))", "\"\"")]
+    [InlineData("(let (s \"abc\") ($ \"{s.Length} {?s.ToUpper}\"))", "\"3 ABC\"")]
+    public void TheDocumentedExamplesGiveWhatIsDocumented(string source, string expected) =>
+        Assert.Equal(expected, Eval(source));
+
     [Fact]
     public void QuotingLeavesTheNameAlone() => Assert.Equal("System.Math.PI", Eval("'System.Math.PI"));
 

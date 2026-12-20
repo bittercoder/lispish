@@ -38,6 +38,9 @@ public sealed partial class Evaluator
         return new List(options.Apply(found, n => n.Values[0].ToSyntax()));
     }
 
+    /// <summary>What a name at the top level is bound to, if it is bound.</summary>
+    internal bool TryGlobalValue(string name, out SExprBase value) => (_replScope ?? _global).TryLookup(name, out value);
+
     /// <summary>A type name with the top level's aliases expanded.</summary>
     internal string ExpandGlobalAliases(string type) => ExpandAliases(type, _global);
 

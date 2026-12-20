@@ -17,6 +17,20 @@ public class ReplTests
 
     private static string Numbers(int from, int to) => string.Join(" ", Enumerable.Range(from, to - from + 1));
 
+    [Theory]
+    [InlineData("(?System.Environment.CurrentDirectory.Le")]
+    [InlineData("(System.Environment.CurrentDirectory?.Le")]
+    [InlineData("(?name.Le")]
+    [InlineData("(name?.Le")]
+    [InlineData("($ \"in {name?.Le")]
+    public async Task Complete_FollowsAChainOfMembers(string source)
+    {
+        await Run("(define name \"abc\")");
+        var found = _session.Complete(source, source.Length);
+        Assert.Contains("Length", found.Items);
+        Assert.Equal(source.Length - 2, found.Start);
+    }
+
     [Fact]
     public async Task Complete_OffersWhatTheSessionHasDefined()
     {

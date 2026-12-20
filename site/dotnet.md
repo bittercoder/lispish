@@ -20,8 +20,8 @@ System.Int32:MaxValue
 
 If you are used to .NET, a dot works in place of the colon: `System.Math.Max` is `System.Math:Max`. The longest start of
 the name that is a type is the type, so a nested type and a generic type work too. It only applies where nothing is bound
-to the name, so a variable or a function with that name wins, and so does one named for the first part of it. Error
-messages and completion still use the colon, and it is the form to use where you want no doubt.
+to the name, so a name you define yourself wins. Error messages still use the colon, and it is the form to use where you
+want no doubt.
 
 ```lisp
 (System.Math.Max 3 7)
@@ -29,6 +29,46 @@ messages and completion still use the colon, and it is the form to use where you
 System.Int32.MaxValue
 ;=> 2147483647
 ```
+
+### Chains
+
+What follows a static member, or a variable, is read with `.Member`, one after another, so `text.Length.ToString` is
+`(.ToString (.Length text))`. In a call the last part is the method and takes the arguments, and the parts before it are
+read.
+
+```lisp
+(define text "lispish")
+text.Length
+;=> 7
+(text.Substring 0 4)
+;=> "lisp"
+(text.ToUpper.Substring 4)
+;=> "ISH"
+System.String.Empty.Length
+;=> 0
+```
+
+If the first part of the name is a variable, it is the root, and otherwise the root is a type's static member. Nil in the
+middle of a chain is an error that says where.
+
+A `?` before a dot gives nil if what is before it is nil, and ends the chain there, without evaluating the arguments.
+A `?` before the whole name does so at every dot.
+
+```lisp
+(let (text nil)
+  text?.Length)
+;=> nil
+(let (text nil)
+  ?text.Substring.Length)
+;=> nil
+(let (text "lispish")
+  ?text.Length.ToString)
+;=> "7"
+```
+
+`set!`, `add!` and `remove!` take a chain as their place: `(set! order.Customer.Name "Ada")`. With `?.` before the last part
+they do nothing if what is before it is nil. A chain can be written inside the braces of `$` too, and the editors,
+the REPLs and the language server complete each part from the type of the one before it.
 
 A static method without arguments is a function, so call it in parentheses. A method is also a value that you can
 pass around.
