@@ -15,7 +15,18 @@ public sealed partial class Evaluator : IDisposable
         if (_disposed) return;
         _disposed = true;
         StopProcesses();
+        lock (_methodIds) DefinedMethods.Release(_methodIds);
     }
+
+    // The entries of this evaluator's named classes, which the classes keep for as long as the process lasts.
+    private readonly System.Collections.Generic.List<int> _methodIds = [];
+
+    internal void Owns(int methodId)
+    {
+        lock (_methodIds) _methodIds.Add(methodId);
+    }
+
+    internal bool IsDisposed => _disposed;
 
     private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
 

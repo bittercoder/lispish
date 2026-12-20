@@ -87,6 +87,7 @@ public sealed partial class Evaluator
         public void Load(ILGenerator il, int function, Func<MethodEntry, MethodEntry> shape)
         {
             var id = DefinedMethods.Register(shape(new MethodEntry(evaluator, functions[function])));
+            evaluator.Owns(id);
             il.Emit(OpCodes.Ldc_I4, id);
             il.Emit(OpCodes.Call, typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.Entry))!);
         }

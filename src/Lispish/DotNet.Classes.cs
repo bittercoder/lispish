@@ -95,13 +95,17 @@ internal static partial class DotNet
     internal static object? CallDefined(
         MethodEntry entry, object? self, object?[] arguments, Type returns, Type?[]? byRef)
     {
+        // What returns nothing may be a callback that nothing catches the errors of, so it does nothing.
+        if (entry.Evaluator is not { IsDisposed: false } evaluator)
+            return returns == typeof(void) ? null : throw Disposed();
+
         var given = arguments.Where((_, i) => !entry.Outputs.Contains(i)).Select(ToLispish);
         if (self is not null) given = given.Prepend(new DotNetObject(self));
-        var result = entry.Evaluator.CallFromDotNet(entry.Function, given.ToArray());
+        var result = evaluator.CallFromDotNet(entry.Function, given.ToArray());
 
         // What the function gave may still have to be made into a delegate, which needs to know whose it is.
         var outer = Evaluator.Current;
-        Evaluator.Current = entry.Evaluator;
+        Evaluator.Current = evaluator;
         try
         {
             return Returned(entry, result, returns, byRef, arguments);
@@ -152,7 +156,7 @@ internal static partial class DotNet
     {
         var shaped = shape?.Invoke(entry) ?? entry;
         if (TaskValue(returns) is not null && shaped.Written.Length == 0)
-            shaped = shaped with { Function = entry.Evaluator.AsyncMethod(shaped.Function) };
+            shaped = shaped with { Function = entry.Evaluator!.AsyncMethod(shaped.Function) };
         if (shaped.Function is not BuiltinFunction { Async: not null }) return shaped;
         if (TaskValue(returns) is null)
         {
@@ -216,9 +220,12 @@ internal static partial class DotNet
         }
     }
 
+    private static ObjectDisposedException Disposed() => new(nameof(Evaluator));
+
     internal static object?[] CallBaseArguments(MethodEntry entry, object?[] arguments, Type[] takes)
     {
-        var result = entry.Evaluator.CallFromDotNet(entry.Function, arguments.Select(ToLispish).ToArray());
+        var evaluator = entry.Evaluator ?? throw Disposed();
+        var result = evaluator.CallFromDotNet(entry.Function, arguments.Select(ToLispish).ToArray());
         var values = result is List list ? list.ToArray() : [];
         return values.Select((value, i) => TryConvert(value, takes[i], out var converted)
             ? converted.Value
