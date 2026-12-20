@@ -32,6 +32,23 @@ public class EvaluatorLeakTests
         "(defclass Calc (static Add ((a int) (b int)) int (+ a b))) (Calc:Add 2 3)", dispose: true));
 
     [Fact]
+    public void ADisposedEvaluatorIsFreedThoughItsDelegateIsHeld()
+    {
+        Delegate? held = null;
+        AssertFreed(() => DiscardKeeping(out held));
+        GC.KeepAlive(held);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference DiscardKeeping(out Delegate held)
+    {
+        var evaluator = new Evaluator();
+        held = EvaluatorDisposeTests.Holder.Keep(evaluator, "(lambda (x) x)");
+        evaluator.Dispose();
+        return new WeakReference(evaluator);
+    }
+
+    [Fact]
     public void FormsThatOutliveTheirEvaluatorsDoNotKeepThem()
     {
         var forms = Parser.ParseAll("(define n 1) (when true (+ n 1))");

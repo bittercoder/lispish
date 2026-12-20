@@ -58,4 +58,35 @@ public class EvaluatorDisposeTests
         Assert.IsType<ObjectDisposedException>(thrown.InnerException);
         touch.Invoke(null, []); // a method that returns nothing does nothing, as a callback must not throw
     }
+
+    [Fact]
+    public void ADelegateNoLongerCallsInOnceDisposed()
+    {
+        var evaluator = new Evaluator();
+        var function = (Func<int, int>)Holder.Keep(evaluator, "(lambda (x) x)");
+        var action = (Action<int>)Holder.KeepAction(evaluator, "(lambda (x) (raise-error \"ran\"))");
+        Assert.Equal(3, function(3));
+        evaluator.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => function(3));
+        action(3); // nothing catches what a callback throws, so one that returns nothing does nothing
+    }
+
+    /// <summary>Takes a delegate from Lispish, as .NET code given a function does.</summary>
+    public static class Holder
+    {
+        [ThreadStatic] private static Delegate? _given;
+
+        public static void Take(Func<int, int> function) => _given = function;
+        public static void TakeAction(Action<int> action) => _given = action;
+
+        internal static Delegate Keep(Evaluator evaluator, string function, string take = "Take")
+        {
+            evaluator.EvalAll($"(Lispish.Tests.EvaluatorDisposeTests+Holder:{take} {function})");
+            return _given!;
+        }
+
+        internal static Delegate KeepAction(Evaluator evaluator, string function) =>
+            Keep(evaluator, function, "TakeAction");
+    }
 }
