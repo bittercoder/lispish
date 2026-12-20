@@ -1,5 +1,5 @@
-// A runnable example: an editor with Run above it, what a run shows, and a bar below with Reset. It runs when it comes near
-// the screen and again as it is edited, and Stop appears when a run takes a while. The page has only
+// A runnable example: an editor, what a run shows, and a bar below with Reset. It runs when it comes near
+// the screen, again as it is edited, and with Ctrl+Enter, and Stop appears when a run takes a while. The page has only
 //   <div class="lispish-example"><pre><code>(+ 1 2)</code></pre></div>
 // which reads well without scripts, and mountExamples() makes each into an editor. All share one runtime, which is
 // not loaded until an example comes near the screen or is used.
@@ -29,12 +29,10 @@ export function mountExample(container, runtime = sharedRuntime()) {
     const stopButton = create('button', { type: 'button', class: 'lispish-stop' }, 'Stop');
     stopButton.hidden = true;
     const resetButton = create('button', { type: 'button', class: 'lispish-reset' }, 'Reset');
-    const runButton = create('button', { type: 'button', class: 'lispish-run', title: 'Run (Ctrl+Enter)' }, '▶ Run');
     const status = create('span', { class: 'lispish-status', role: 'status' });
     const output = create('pre', { class: 'lispish-output', 'aria-label': 'Output' }, ...built?.childNodes ?? []);
 
     container.replaceChildren(
-        create('div', { class: 'lispish-top' }, create('span', { class: 'lispish-lang' }, 'lispish'), runButton),
         editor.element,
         output,
         create('div', { class: 'lispish-bar' }, status, stopButton, resetButton));
@@ -69,10 +67,6 @@ export function mountExample(container, runtime = sharedRuntime()) {
     });
     // There is nothing to reset to until the code has been changed.
     const changed = () => resetButton.disabled = input.value === original;
-    runButton.addEventListener('click', () => {
-        runtime.start();
-        runner.run();
-    });
     resetButton.addEventListener('click', () => {
         editor.set(original);
         changed();

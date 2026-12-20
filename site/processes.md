@@ -348,8 +348,10 @@ pids, `(groups)` is the names of the groups that have any, and `(group-send name
 says how many that was. A process is in a group once, however often it joins, and leaves every group when it ends.
 
 ```lisp
+(define seen (atom {}))
+
 (define-async (listener name)
-  (receive message (println (list name message))))
+  (receive message (swap! seen assoc name message)))
 
 (define a (spawn listener :a))
 (define b (spawn listener :b))
@@ -358,10 +360,11 @@ says how many that was. A process is in a group once, however often it joins, an
 (println (group-send :all :hello))
 (await (wait-exit a))
 (await (wait-exit b))
+(println (get (deref seen) :a))
+(println (get (deref seen) :b))
 ;out> 2
-;out> (:a :hello)
-;out> (:b :hello)
-;=> :normal
+;out> :hello
+;out> :hello
 ```
 
 ## What is sent

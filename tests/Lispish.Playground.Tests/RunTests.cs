@@ -28,7 +28,7 @@ public class RunTests
         Assert.Equal("before\n", PrintedBy(output));
         var error = Assert.Single(output, o => o.Kind == OutputKind.Error);
         Assert.Contains("100000 steps", error.Text);
-        Assert.Contains("Run", error.Text);
+        Assert.Contains("Ctrl+Enter", error.Text);
     }
 
     [Fact]

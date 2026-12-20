@@ -115,7 +115,7 @@ public class ReferenceTests
         var handled = System.Text.RegularExpressions.Regex.Matches(source[start..end], "case \"([^\"]+)\":")
             .Select(m => m.Groups[1].Value).ToHashSet();
         Assert.NotEmpty(handled);
-        Assert.Empty(handled.Where(name => !All.Any(e => e.Name == name && e.Kind == "special-form")));
+        Assert.DoesNotContain(handled, name => !All.Any(e => e.Name == name && e.Kind == "special-form"));
     }
 
     private static string Root

@@ -5,5 +5,9 @@
     <LispishFramework Condition="'$(LispishFramework)' == ''">net11.0</LispishFramework>
     <!-- A program built for one release runs on a machine that has only a later one. -->
     <RollForward>Major</RollForward>
+    <!-- A warning fails the build, so none are left to pile up. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- But for NuGet's audit of packages: an advisory can be published at any time, with no change here. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
 </Project>

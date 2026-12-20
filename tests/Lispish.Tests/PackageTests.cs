@@ -1,11 +1,13 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace Lispish.Tests;
 
 /// <summary>A test that needs the feed's packages, which are skipped where they cannot be made. See <see cref="Feed.Supported"/>.</summary>
 public sealed class PackageFactAttribute : FactAttribute
 {
-    public PackageFactAttribute()
+    public PackageFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         SkipUnless = nameof(Feed.Supported);
         SkipType = typeof(Feed);
@@ -268,7 +270,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
     {
         var host = Path.Combine(feed.Path, name);
         File.WriteAllText(host, script);
-        File.SetUnixFileMode(host, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(host, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         return host;
     }
 

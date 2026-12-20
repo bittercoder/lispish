@@ -71,55 +71,57 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
 
     [Fact]
     public async Task RouteValuesAreArguments() =>
-        Assert.Equal("Hello Bo", await Client.GetStringAsync("/api/hello/Bo"));
+        Assert.Equal("Hello Bo", await Client.GetStringAsync("/api/hello/Bo", TestContext.Current.CancellationToken));
 
     [Fact]
     public async Task ListsAreSentAsJson()
     {
-        var todos = await Client.GetFromJsonAsync<JsonElement>("/api/todos");
+        var todos = await Client.GetFromJsonAsync<JsonElement>("/api/todos", TestContext.Current.CancellationToken);
         Assert.Equal("write tests", todos[0].GetProperty("title").GetString());
     }
 
     [Fact]
     public async Task ARecordIsSentAsJson()
     {
-        var todo = await Client.GetFromJsonAsync<JsonElement>("/api/todos/1");
+        var todo = await Client.GetFromJsonAsync<JsonElement>("/api/todos/1", TestContext.Current.CancellationToken);
         Assert.Equal(1, todo.GetProperty("id").GetInt32());
         Assert.False(todo.GetProperty("done").GetBoolean());
     }
 
     [Fact]
     public async Task NilIsNotFound() =>
-        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/todos/99")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/todos/99", TestContext.Current.CancellationToken)).StatusCode);
 
     [Fact]
     public async Task TheBodyIsReadAsTheTypeOfTheParameter()
     {
-        var response = await Client.PostAsJsonAsync("/api/todos", new { title = "second" });
+        var response = await Client.PostAsJsonAsync("/api/todos", new { title = "second" }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("/api/todos/2", response.Headers.Location?.OriginalString);
-        var made = await Client.GetFromJsonAsync<JsonElement>("/api/todos/2");
+        var made = await Client.GetFromJsonAsync<JsonElement>("/api/todos/2", TestContext.Current.CancellationToken);
         Assert.Equal("second", made.GetProperty("title").GetString());
     }
 
     [Fact]
     public async Task VoidIsNoContent()
     {
-        await Client.PostAsJsonAsync("/api/todos", new { title = "doomed" });
-        var id = (await Client.GetFromJsonAsync<JsonElement>("/api/todos")).GetArrayLength();
-        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/api/todos/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/api/todos/{id}")).StatusCode);
+        await Client.PostAsJsonAsync("/api/todos", new { title = "doomed" }, TestContext.Current.CancellationToken);
+        var id = (await Client.GetFromJsonAsync<JsonElement>("/api/todos", TestContext.Current.CancellationToken)).GetArrayLength();
+        Assert.Equal(HttpStatusCode.NoContent, (await Client.DeleteAsync($"/api/todos/{id}", TestContext.Current.CancellationToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync($"/api/todos/{id}", TestContext.Current.CancellationToken)).StatusCode);
     }
 
     [Fact]
     public async Task QueryStringValuesAreArguments() =>
-        Assert.Equal("ducks:3", await Client.GetStringAsync("/api/search?q=ducks&limit=3"));
+        Assert.Equal("ducks:3", await Client.GetStringAsync("/api/search?q=ducks&limit=3", TestContext.Current.CancellationToken));
 
     [Fact]
-    public async Task ParameterAttributesApply() =>
-        Assert.Equal("curl", await Client.SendAsync(
-            new HttpRequestMessage(HttpMethod.Get, "/api/agent") { Headers = { { "X-Agent", "curl" } } })
-            .ContinueWith(t => t.Result.Content.ReadAsStringAsync().Result));
+    public async Task ParameterAttributesApply()
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/agent") { Headers = { { "X-Agent", "curl" } } };
+        var response = await Client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal("curl", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
 
     [Fact]
     public void MethodAttributesBecomeEndpointMetadata()
@@ -131,7 +133,7 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
 
     [Fact]
     public async Task ResultsAreReturnedAsTheyAre() =>
-        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/missing")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/missing", TestContext.Current.CancellationToken)).StatusCode);
 
     [Fact]
     public void ServicesCanBeConfiguredFromLispish() =>

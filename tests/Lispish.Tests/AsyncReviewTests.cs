@@ -110,7 +110,7 @@ public partial class AsyncTests
         var file = folder.Write("a.lsp", source).Replace("\\", "\\\\");
 
         var error = await Assert.ThrowsAsync<EvalException>(() =>
-            new Evaluator().EvalAllAsync($"(require \"{file}\")").WaitAsync(TimeSpan.FromSeconds(10)));
+            new Evaluator().EvalAllAsync($"(require \"{file}\")").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.Contains("circular reference", error.Detail);
     }
 

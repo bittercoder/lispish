@@ -118,7 +118,7 @@ public sealed class PlaygroundSession
             {
                 state.Emit(OutputKind.Error,
                     $"Stopped: this took more than {stepLimit} steps without finishing. It is run as you type with a limit; "
-                    + "press Run to run it without one.");
+                    + "press Ctrl+Enter (Cmd+Enter on a Mac) to run it without one.");
                 return;
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing

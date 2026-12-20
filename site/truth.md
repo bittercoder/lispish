@@ -93,15 +93,17 @@ or big integer with a float or double, for example.
 ;error> convert one first
 ```
 
-## not= and xor
+## not=, != and xor
 
-`not=` is true when its arguments are not all equal. `xor` is true when exactly one of its two arguments is true.
+`not=` is true when its arguments are not all equal, and `!=` is the same function spelled as in C#. `xor` is true when exactly one of its two arguments is true.
 
 ```lisp
 (not= 1 2)
 ;=> true
 (not= 1 1)
 ;=> false
+(!= 1 2)
+;=> true
 (xor true false)
 ;=> true
 (xor true true)

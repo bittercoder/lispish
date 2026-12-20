@@ -95,7 +95,7 @@ public class ServiceEndpointTests
             """);
         await using var server = await LispishWeb.Start(evaluator);
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
-        Assert.Equal("noon", await client.GetStringAsync($"/now{id}"));
+        Assert.Equal("noon", await client.GetStringAsync($"/now{id}", TestContext.Current.CancellationToken));
     }
 }
 
@@ -122,7 +122,7 @@ public class RequestScopeTests
             """);
         await using var server = await LispishWeb.Start(evaluator);
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
-        Assert.Equal("1 1", await client.GetStringAsync("/tag"));
+        Assert.Equal("1 1", await client.GetStringAsync("/tag", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -135,6 +135,6 @@ public class RequestScopeTests
             """);
         await using var server = await LispishWeb.Start(evaluator);
         using var client = new HttpClient { BaseAddress = server.BaseAddress };
-        Assert.Equal("new", await client.GetStringAsync("/dup"));
+        Assert.Equal("new", await client.GetStringAsync("/dup", TestContext.Current.CancellationToken));
     }
 }
