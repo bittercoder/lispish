@@ -43,7 +43,7 @@ public sealed partial class Evaluator
     private Symbol EvalDefmacro(List form, Environment env)
     {
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
-            throw new EvalException("defmacro expects (defmacro name (parameter...) body...)", form.Position);
+            throw BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env);
         // A module may make its own let, cond, defclass or defmethod, for a program to ask for; see IsRedefined.
         var redefines = name.Name is "let" or "cond" or "defclass" or "defmethod" && env.ModuleName is not null;
         if (SpecialForms.Contains(name.Name) && !redefines)

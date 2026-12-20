@@ -674,7 +674,7 @@ public sealed partial class Evaluator
         if (list.Count < 3 || list[1] is not List parameters)
         {
             var form = ((Symbol)list.First).Name;
-            throw new EvalException($"{form} expects ({form} (parameter...) body...)", list.Position);
+            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env);
         }
 
         var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
@@ -876,7 +876,7 @@ public sealed partial class Evaluator
     // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
     private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
     {
-        var bindings = LetBindings(form);
+        var bindings = LetBindings(form, env);
         var scope = env;
         for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
         {
@@ -891,9 +891,9 @@ public sealed partial class Evaluator
         return (EvalAllButLast(form.Rest.Rest, scope), scope);
     }
 
-    private static List LetBindings(List form) => form.Count >= 2 && form[1] is List bindings
+    private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
-        : throw new EvalException("let expects (let (name value...) body...)", form.Position);
+        : throw BadForm("let expects (let (name value...) body...)", form, env);
 
     // The name at the front of what is left of a let's bindings, which has a value after it.
     private static Symbol LetName(List rest)
@@ -942,7 +942,7 @@ public sealed partial class Evaluator
         }
 
         if (list.Count != 3)
-            throw new EvalException("define expects (define name expression) or (define (name parameter...) body...)", list.Position);
+            throw BadForm("define expects (define name expression) or (define (name parameter...) body...)", list, env);
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 

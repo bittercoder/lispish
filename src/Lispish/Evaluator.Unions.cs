@@ -8,7 +8,7 @@ public sealed partial class Evaluator
     private SExprBase EvalTypeof(List form, Environment env)
     {
         if (form.Count != 2 || form[1] is not Symbol { Package: null } name)
-            throw new EvalException("typeof expects (typeof Type)", form.Position);
+            throw BadForm("typeof expects (typeof Type)", form, env);
         return new DotNetObject(DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position));
     }
 

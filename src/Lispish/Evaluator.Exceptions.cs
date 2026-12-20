@@ -142,7 +142,7 @@ public sealed partial class Evaluator
     // (throw exception) throws a .NET exception, which keeps its identity for whatever catches it.
     private SExprBase EvalThrow(List form, Environment env)
     {
-        if (form.Count != 2) throw new EvalException("throw expects (throw exception)", form.Position);
+        if (form.Count != 2) throw BadForm("throw expects (throw exception)", form, env);
 
         var value = Eval(form[1], env);
         throw value switch

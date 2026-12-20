@@ -258,6 +258,38 @@ public sealed class HintTests : IDisposable
         Assert.Equal(corrected, diagnostic.Expected);
     }
 
+    [Theory]
+    [InlineData("(define name x expr 5)", "(define x 5)")]
+    [InlineData("(define x expr 5)", "(define x 5)")]
+    [InlineData("(let (name x value 1) x)", "(let (x 1) x)")]
+    [InlineData("(let (x 1) body x)", "(let (x 1) x)")]
+    [InlineData("(lambda parameters (x) body x)", "(lambda (x) x)")]
+    [InlineData("((lambda (x) body x) 1)", "(lambda (x) x)")]
+    [InlineData("(defmacro name m (a) a)", "(defmacro m (a) a)")]
+    [InlineData("(cast Type System.Int32 value 1)", "(cast System.Int32 1)")]
+    [InlineData("(as type System.Int32 1)", "(as System.Int32 1)")]
+    [InlineData("(typeof Type System.Int32)", "(typeof System.Int32)")]
+    [InlineData("(define x 1) (set! place x value 5)", "(set! x 5)")]
+    [InlineData("(throw exception (new System.Exception))", "(throw (new System.Exception))")]
+    [InlineData("(do expr 1 expr 2)", "(do 1 2)")]
+    [InlineData("(and expr true expr false)", "(and true false)")]
+    [InlineData("(or expr false)", "(or false)")]
+    [InlineData("(new Type System.Text.StringBuilder)", "(new System.Text.StringBuilder)")]
+    [InlineData("(using (name x value (new System.IO.MemoryStream)) x)", "(using (x (new System.IO.MemoryStream)) x)")]
+    [InlineData("(defrecord name Order fields (id))", "(defrecord Order (id))")]
+    public void Naming_the_parts_of_a_special_form_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("not words to write", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(let (value 1) other)")]
+    [InlineData("(define name 1 2)")]
+    [InlineData("(define value 1) (do value missing)")]
+    public void A_variable_called_as_a_part_is_left_alone(string source) => Assert.Null(Explains(source).Expected);
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
