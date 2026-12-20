@@ -392,6 +392,8 @@ public sealed partial class Evaluator
                         return Result(DotNet.ReadStatic(ExpandAliases(s, s.Home ?? env)));
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
+                        if (DotMember(s, env) is { } dotted)
+                            return Result(DotNet.ReadStatic(ExpandAliases(dotted, s.Home ?? env)));
                         return DotNet.IsMemberName(s.Name)
                             ? Result(DotNet.InstanceMember(
                                 ExpandTypeArguments(s.Name, s.Home ?? env), (s.Home ?? env).Imports()))

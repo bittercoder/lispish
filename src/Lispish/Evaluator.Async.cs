@@ -352,7 +352,7 @@ public sealed partial class Evaluator
             // Eval can no longer see that the struct was read from a member.
             if (form.First is Symbol { Name: "set!" }
                 && resolved.Count > 1 && resolved[1] is DotNetObject { Value: ValueType and not Enum }
-                    or TypedValue { Value: ValueType and not Enum } && IsMemberUse(place[1]))
+                    or TypedValue { Value: ValueType and not Enum } && IsMemberUse(place[1], env))
                 throw CopyOfStruct(head.Name, form.Position);
             items[1] = resolved;
         }

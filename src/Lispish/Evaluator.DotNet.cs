@@ -23,6 +23,40 @@ public sealed partial class Evaluator
         }
     }
 
+    // Type.Member, as a .NET developer would write it, is Type:Member. It is only that where nothing is bound to the name,
+    // and the first part of it is not bound either, so a variable or a function named for a namespace still wins. The
+    // type is the longest start of the name that is one, so System.Environment.SpecialFolder.Desktop is the nested type's
+    // Desktop. The dots inside a generic type's arguments are not looked at.
+    private static Symbol? DotMember(Symbol symbol, Environment env)
+    {
+        var name = symbol.Name;
+        if (symbol.Package is not null || name.Length < 3 || name[0] == '.' || !name.Contains('.')) return null;
+
+        var home = symbol.Home ?? env;
+        if (home.TryLookup(symbol, out _) || home.TryLookup(name[..name.IndexOf('.')], out _)) return null;
+
+        var depth = 0;
+        for (var i = name.Length - 1; i > 0; i--)
+        {
+            switch (name[i])
+            {
+                case '>': depth++; break;
+                case '<': depth--; break;
+                case '.' when depth == 0 && i + 1 < name.Length && (char.IsLetter(name[i + 1]) || name[i + 1] == '_'):
+                    var type = name[..i];
+                    if (DotNet.TryFindType(ExpandAliases(type, home), out _))
+                        return new Symbol(name[(i + 1)..], type) { Position = symbol.Position };
+                    break;
+            }
+        }
+
+        return null;
+    }
+
+    // A place or an expression written Type.Member, as the Type:Member it stands for; anything else as it was.
+    private static SExprBase WithColon(SExprBase written, Environment env) =>
+        written is Symbol { Package: null } symbol && DotMember(symbol, env) is { } member ? member : written;
+
     // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
     private SExprBase EvalSet(List list, Environment env)
     {
@@ -31,7 +65,7 @@ public sealed partial class Evaluator
 
         try
         {
-            switch (list[1])
+            switch (WithColon(list[1], env))
             {
                 case Symbol { Package: null } variable:
                 {
@@ -50,7 +84,7 @@ public sealed partial class Evaluator
                 {
                     var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
-                    if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1]))
+                    if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1], env))
                         throw CopyOfStruct(head.Name, default);
                     var value = Eval(list[2], env);
                     DotNet.WriteMember(head.Name, args, value);
@@ -78,7 +112,7 @@ public sealed partial class Evaluator
 
         try
         {
-            switch (list[1])
+            switch (WithColon(list[1], env))
             {
                 case Symbol { Package: not null } member:
                     DotNet.ChangeStaticEvent(ExpandAliases(member, member.Home ?? env), Eval(list[2], env), add);
@@ -101,9 +135,10 @@ public sealed partial class Evaluator
     }
 
     // Whether an expression reads or calls a .NET member.
-    private static bool IsMemberUse(SExprBase expression) => expression is Symbol { Package: not null }
+    private static bool IsMemberUse(SExprBase expression, Environment env) => expression is Symbol { Package: not null }
         or List { IsEmpty: false, First: Symbol { Package: not null } }
-        || expression is List { IsEmpty: false, First: Symbol head } && DotNet.IsMemberName(head.Name);
+        || expression is Symbol plain && DotMember(plain, env) is not null
+        || expression is List { IsEmpty: false, First: Symbol head } && (DotNet.IsMemberName(head.Name) || DotMember(head, env) is not null);
 
     // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).
     private BuiltinFunction Specialise(Symbol symbol, Environment env)
