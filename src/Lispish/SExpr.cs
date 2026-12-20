@@ -404,6 +404,10 @@ public readonly record struct SourcePosition
 
     // A file that has changed is another source, as positions in the old one still have the old text.
     private static readonly System.Collections.Generic.List<SourceText> Files = [new("", "")];
+    // Files that ship inside the assembly are numbered from here, so that a position in one is told apart by its number
+    // alone. Errors treat such a position as unknown, as they always have for the core library, but it is still a place.
+    private const int EmbeddedFrom = EntryFile - 255;
+    private static readonly System.Collections.Generic.List<SourceText> EmbeddedFiles = [];
     private readonly int _line;
     private readonly int _columnAndFile;
 
@@ -426,7 +430,13 @@ public readonly record struct SourcePosition
     internal int Entry => FileId == EntryFile ? _line >>> LineBits : 0;
 
     /// <summary>The file the code was read from, if it was read from one.</summary>
-    public string? File => FileSource?.Name;
+    public string? File => FileId >= EmbeddedFrom ? null : FileSource?.Name;
+
+    /// <summary>
+    /// What names the source text this is a place in, for a debugger: a file's path, or <see cref="EmbeddedSources"/>'
+    /// id for a file that ships in the assembly. Null for text in no file.
+    /// </summary>
+    public string? SourceId => FileSource?.Name;
 
     internal SourceText? FileSource
     {
@@ -434,6 +444,8 @@ public readonly record struct SourcePosition
         {
             var id = FileId;
             if (id is 0 or EntryFile) return null;
+            if (id >= EmbeddedFrom)
+                lock (EmbeddedFiles) return EmbeddedFiles[id - EmbeddedFrom];
             lock (Files) return Files[id];
         }
     }
@@ -474,10 +486,32 @@ public readonly record struct SourcePosition
         }
     }
 
+    /// <summary>
+    /// Makes the text of a file that ships inside the assembly known, once, for the positions in it to use. Its
+    /// positions are places that a debugger can stop at, but are unknown to errors, which report where the program
+    /// called into it.
+    /// </summary>
+    /// <returns>Its number, or 0 when there is no room for another, so that its positions are not places at all.</returns>
+    internal static int InternEmbedded(string id, string text)
+    {
+        lock (EmbeddedFiles)
+        {
+            for (var i = EmbeddedFiles.Count - 1; i >= 0; i--)
+                if (EmbeddedFiles[i].Name == id && EmbeddedFiles[i].Text == text) return EmbeddedFrom + i;
+            if (EmbeddedFiles.Count >= EntryFile - EmbeddedFrom) return 0;
+            EmbeddedFiles.Add(new SourceText(id, text));
+            return EmbeddedFrom + EmbeddedFiles.Count - 1;
+        }
+    }
+
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
     internal SourcePosition In(int file) => new(Line, Column, file);
 
-    public bool IsKnown => Line > 0;
+    /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
+    public bool IsKnown => Line > 0 && (FileId < EmbeddedFrom || FileId == EntryFile);
+
+    /// <summary>Whether this is a place in some source text, embedded in the assembly or not. A debugger can stop at one.</summary>
+    public bool HasLocation => Line > 0;
 
     public override string ToString() => IsKnown ? $"{Line}:{Column}" : "unknown";
 }

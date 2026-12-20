@@ -5,8 +5,9 @@ internal sealed record CoreFile(string Name, IReadOnlyList<string> Needs, IReadO
 
 /// <summary>
 /// The part of the language that is written in itself: the files in lib/core, embedded in the assembly. A file says what it
-/// uses from the others with a first form (needs name...), and is loaded after those. Its code is given no source
-/// positions, so that an error in it is reported where the program called it.
+/// uses from the others with a first form (needs name...), and is loaded after those. Its code has positions that
+/// errors do not show (see <see cref="SourcePosition.IsKnown"/>), so that an error in it is reported where the program
+/// called it, while a debugger can still stop in it.
 /// </summary>
 internal static class Core
 {
@@ -21,7 +22,9 @@ internal static class Core
     /// <summary>A file read from its source. A first form (needs name...) is not part of its code.</summary>
     public static CoreFile Read(string name, string source)
     {
-        var forms = Parser.ParseAll(source).Select(code => code.MapPositions(_ => default)).ToList();
+        // Positions are kept, as a debugger steps through the file, but errors see them as unknown (SourcePosition.IsKnown).
+        var file = SourcePosition.InternEmbedded(EmbeddedSources.CoreId(name), source);
+        var forms = Parser.ParseAll(source, file, 0).ToList();
         var needs = new List<string>();
         if (forms.Count > 0 && forms[0] is List { Count: > 0 } first && first.First() is Symbol { Name: "needs" })
         {

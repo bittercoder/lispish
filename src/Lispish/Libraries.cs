@@ -21,6 +21,9 @@ internal static class Libraries
         return reader.ReadToEnd();
     }
 
+    /// <summary>The file name of a library, from the path it is known by.</summary>
+    internal static string FileOf(string path) => Path.GetFileName(path);
+
     private static bool Exists(string file) => typeof(Libraries).Assembly.GetManifestResourceInfo(Name(file)) is not null;
 
     private static string Name(string file) => "Lispish.lib." + file;
