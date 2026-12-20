@@ -1,0 +1,32 @@
+
+namespace Lispish;
+
+/// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
+public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> Body) : AtomBase
+{
+    /// <summary>
+    /// What the function does when given exactly two arguments, if that is worth a route of its own: it saves
+    /// allocating an argument array. It must give the same result as <see cref="Body"/> would.
+    /// </summary>
+    public Func<SExprBase, SExprBase, SExprBase>? Binary { get; init; }
+
+    /// <summary>The parameters as written in a call, such as <c>f coll &amp; colls</c>; null if not given.</summary>
+    public string? Signature { get; init; }
+
+    /// <summary>What the function does, whose first line says it in brief; null if not written.</summary>
+    public string? Doc { get; init; }
+
+    /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
+    internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
+
+    /// <summary>Whether it is a .NET member, which a cast written as an argument tells the argument's type.</summary>
+    internal bool TakesTypes { get; init; }
+
+    /// <summary>For an async function, which is called like a built-in, what it runs.</summary>
+    internal ClosureValue? Async { get; init; }
+
+    /// <summary>For an async function, how it is started, given the call that was written.</summary>
+    internal Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase>? Start { get; init; }
+
+    public override string ToSyntax() => Async is null ? $"#<builtin {Name}>" : Async.ToSyntax();
+}

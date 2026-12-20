@@ -1,0 +1,142 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+/// <summary>An error raised while evaluating, carrying the source position of the offending expression.</summary>
+public class EvalException(string message, SourcePosition position, Exception? cause = null)
+    : Exception(position.IsKnown ? $"{message} ({Where(position)})" : message, cause)
+{
+    public SourcePosition Position { get; } = position;
+
+    private static string Where(SourcePosition at)
+    {
+        var place = $"line {at.Line}, column {at.Column}";
+        return at.File is { } file ? $"{file}, {place}" : place;
+    }
+
+    /// <summary>Whether the message already says which macro made the code that failed.</summary>
+    internal bool InExpansion { get; init; }
+
+    /// <summary>What more there is to say than the message does, if anything.</summary>
+    public Diagnostic? Details { get; init; }
+
+    /// <summary>
+    /// Makes <see cref="Details"/> for an error whose parts take some working out, given where the error is.
+    /// </summary>
+    internal Func<SourcePosition, Diagnostic>? Explain { get; init; }
+
+    private Diagnostic? _explained;
+
+    /// <summary>The error in parts, for showing. It is made only when asked for.</summary>
+    public Diagnostic Diagnostic
+    {
+        get
+        {
+            if (_explained is not null) return _explained;
+            var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
+            if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
+                diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(CallAt.IsKnown ? CallAt : Position) };
+            return _explained = diagnostic;
+        }
+    }
+
+    private CallTrace? _trace;
+
+    /// <summary>For an error shown at an argument, the call that was written in, which the trace need not list.</summary>
+    internal SourcePosition CallAt { get; init; }
+
+    /// <summary>
+    /// For an error that blames a parameter of a function called from the core library, where there is nothing to show: the
+    /// function's scope. It is given a position only once it is out of that.
+    /// </summary>
+    internal Environment? Within { get; init; }
+
+    internal bool IsWithin(Environment env)
+    {
+        for (var scope = env; Within is not null && scope is not null; scope = scope.Parent)
+            if (scope == Within) return true;
+        return false;
+    }
+
+    // Called from an exception filter as the error leaves a function, so nothing is done until there is an error. It
+    // returns false, to catch nothing.
+    internal bool LeavingCall(string? function, SourcePosition at)
+    {
+        if (!at.IsKnown) return false; // a call inside the core library
+        (_trace ??= new CallTrace()).Add(function ?? "a function", at);
+        _explained = null;
+        return false;
+    }
+
+    private EvalException? _rethrown; // what this was thrown again from
+
+    /// <summary>
+    /// The same error, to be raised anew. The calls gathered from here on are its own: an error that has been caught can
+    /// be thrown or awaited again, maybe by several threads, and the first one's calls have nothing to do with it.
+    /// </summary>
+    internal EvalException Again(SourcePosition at, bool keepCalls = false)
+    {
+        var again = At(Position.IsKnown ? Position : at);
+        again._trace = keepCalls ? _trace?.Copy() : null;
+        again._rethrown = this;
+        return again;
+    }
+
+    // Called from an exception filter as an error leaves a catch clause. One that throws what was caught straight back
+    // carries on where it was, so it keeps the calls made up to there. It returns false, to catch nothing.
+    internal bool LeavingCatch(Exception caught)
+    {
+        if (_rethrown is null || _rethrown != caught) return false;
+        _trace = _rethrown._trace?.Copy();
+        _explained = null;
+        return false;
+    }
+
+    /// <summary>The message without the position suffix.</summary>
+    public string Detail { get; } = message;
+
+    /// <summary>For a built-in's error about an argument, until the call it was in has been found.</summary>
+    internal Blame? Blame { get; init; }
+
+    /// <summary>An error about one of a built-in's arguments, for whatever called it to place.</summary>
+    internal static EvalException Blaming(string message, Blame blame) => new(message, default) { Blame = blame };
+
+    /// <summary>The same error, about another of the arguments.</summary>
+    internal EvalException Reblame(int argument) =>
+        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
+
+    /// <summary>The same error, saying which macro made the code that failed.</summary>
+    internal EvalException InExpansionOf(string macro)
+    {
+        var suffix = $" (in expansion of {macro})";
+        return new(Detail + suffix, Position, InnerException)
+        {
+            InExpansion = true,
+            Blame = Blame,
+            CallAt = CallAt,
+            Within = Within,
+            _trace = _trace,
+            Details = Details is null ? null : Details with { Title = Details.Title + suffix },
+            Explain = Explain is not { } explain ? null : at => explain(at) is var made
+                ? made with { Title = made.Title + suffix }
+                : made
+        };
+    }
+
+    /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
+    internal EvalException At(SourcePosition at) => 
+        new(Detail, at, InnerException)
+        {
+            InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
+            Within = Within, _trace = _trace
+        };
+
+    /// <summary>The same error, placed at a position, to say more when it is shown.</summary>
+    internal EvalException Explaining(SourcePosition at, Func<SourcePosition, Diagnostic> explain) =>
+        new(Detail, at, InnerException) { Explain = explain, _trace = _trace };
+
+    /// <summary>The same error, placed at a position and saying more.</summary>
+    internal EvalException Placed(SourcePosition at, Diagnostic details) =>
+        new(Detail, at, InnerException) { Details = details, _trace = _trace };
+}

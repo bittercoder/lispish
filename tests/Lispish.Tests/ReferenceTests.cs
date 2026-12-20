@@ -111,7 +111,8 @@ public class ReferenceTests
         var source = File.ReadAllText(Path.Combine(Root, "src/Lispish/Evaluator.cs"));
         var start = source.IndexOf("switch (special.Name)", StringComparison.Ordinal);
         Assert.True(start > 0, "the dispatch of special forms moved: update this test");
-        var end = source.IndexOf("default:", start, StringComparison.Ordinal);
+        var end = source.IndexOf("\n                    }\n", start, StringComparison.Ordinal);
+        Assert.True(end > start, "the dispatch of special forms moved: update this test");
         var handled = System.Text.RegularExpressions.Regex.Matches(source[start..end], "case \"([^\"]+)\":")
             .Select(m => m.Groups[1].Value).ToHashSet();
         Assert.NotEmpty(handled);

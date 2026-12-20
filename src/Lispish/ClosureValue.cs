@@ -1,0 +1,50 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+/// <summary>A user-defined function: its parameters, body, and the environment it was created in.</summary>
+public sealed record ClosureValue(
+    string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
+{
+    /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
+    public string? Doc { get; init; }
+
+    /// <summary>Whether the last parameter takes any remaining arguments, as a list.</summary>
+    public bool IsVariadic { get; init; }
+
+    /// <summary>How many parameters after the required ones are <c>&amp;optional</c>.</summary>
+    public int OptionalCount { get; init; }
+
+    /// <summary>How many parameters, the last ones, are <c>&amp;key</c>.</summary>
+    public int KeyCount { get; init; }
+
+    /// <summary>The default expression of each parameter that has one, in step with <see cref="Parameters"/>.</summary>
+    public ImmutableArray<SExprBase?> Defaults { get; init; } = [];
+
+    /// <summary>How many arguments must be given.</summary>
+    public int Required => Parameters.Length - OptionalCount - KeyCount - (IsVariadic ? 1 : 0);
+
+    /// <summary>Whether any number of arguments beyond the optional ones is accepted.</summary>
+    public bool TakesMore => IsVariadic || KeyCount > 0;
+
+    /// <summary>The parameters as they were written, with their markers and defaults.</summary>
+    public IEnumerable<string> Written()
+    {
+        for (var i = 0; i < Parameters.Length; i++)
+        {
+            if (i == Required && OptionalCount > 0) yield return "&optional";
+            if (i == Required + OptionalCount && IsVariadic) yield return "&";
+            if (i == Required + OptionalCount && KeyCount > 0) yield return "&key";
+            var fallback = Defaults.IsDefaultOrEmpty ? null : Defaults[i];
+            yield return fallback is null ? Parameters[i] : $"({Parameters[i]} {fallback.ToSyntax()})";
+        }
+    }
+
+    /// <summary>Whether it was written as a <c>lambda</c> expression, rather than defined by name.</summary>
+    internal bool IsLambda { get; init; }
+
+    /// <summary>Where its name and parameters, or those of a lambda, were written.</summary>
+    internal SourcePosition DefinedAt { get; init; }
+
+    public override string ToSyntax() => Name is null ? "#<function>" : $"#<function {Name}>";
+}

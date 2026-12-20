@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Lispish;
 
 // What more there is to say when there is nothing that can be called.
@@ -76,4 +78,77 @@ public sealed partial class Evaluator
                 };
             }
         };
+
+    // The stack check covers a host thread too small for the depth limit to be reached, as a browser's is.
+    private void EnterCall(SourcePosition at)
+    {
+        if (_depth >= MaxCallDepth) throw new EvalException($"Call depth exceeded {MaxCallDepth}", at);
+        if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw StackFull(at);
+        _depth++;
+    }
+
+    private static EvalException StackFull(SourcePosition at) => new(
+        $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; " +
+        "a tail call can go on for ever", at);
+
+    private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
+
+    // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
+    // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.
+    internal static EvalException PlaceIn(EvalException error, List? call, SourcePosition at) =>
+        PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
+            ? call[blame.Argument + 1]
+            : null, at);
+
+    private static EvalException PlaceOn(EvalException error, SExprBase? written, SourcePosition at)
+    {
+        if (error.Blame is not { } blame) return error.At(at);
+
+        var mapped = written is { Position.IsKnown: true } && written.Position != at;
+        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped));
+    }
+
+    private static SExprBase CallBuiltin(
+        BuiltinFunction builtin, SExprBase[] args, SourcePosition at, List? call = null)
+    {
+        try
+        {
+            return builtin.Start is { } start ? start(args, at, call) : builtin.Body(args, at);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw PlaceIn(e, call, at); // builtins don't know where they were called from
+        }
+        catch (DivideByZeroException e)
+        {
+            throw DividedByZero(e, args, call, at);
+        }
+        catch (OverflowException e)
+        {
+            throw new EvalException("Numeric overflow", at, e);
+        }
+    }
+
+    private static SExprBase CallBinary(
+        Func<SExprBase, SExprBase, SExprBase> binary, SExprBase left, SExprBase right, List call)
+    {
+        var at = call.Position;
+        try
+        {
+            return binary(left, right);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw PlaceIn(e, call, at);
+        }
+        catch (DivideByZeroException e)
+        {
+            throw DividedByZero(e, [left, right], call, at);
+        }
+        catch (OverflowException e)
+        {
+            throw new EvalException("Numeric overflow", at, e);
+        }
+    }
+
 }

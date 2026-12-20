@@ -1,0 +1,158 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+public sealed partial class Evaluator
+{
+    // (lambda (param...) body...) creates a closure over the current environment.
+    private static SExprBase EvalLambda(List list, Environment env)
+    {
+        if (list.Count < 3 || list[1] is not List parameters)
+        {
+            var form = ((Symbol)list.First).Name;
+            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env);
+        }
+
+        var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
+        return closure with { IsLambda = true, DefinedAt = parameters.Position };
+    }
+
+    private static ClosureValue MakeClosure(
+        string? name, List parameters, List body, Environment env, SourcePosition at)
+    {
+        if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
+        var doc = TakeDoc(ref body);
+
+        var names = ImmutableArray.CreateBuilder<string>(parameters.Count);
+        var defaults = ImmutableArray.CreateBuilder<SExprBase?>(parameters.Count);
+        var (optional, keys, rest) = (0, 0, false);
+        var section = Section.Required;
+        var index = -1;
+        foreach (var parameter in parameters)
+        {
+            index++;
+            if (IsMarker(parameter) && parameter is Symbol marker)
+            {
+                if (IsRestMarker(parameter))
+                {
+                    if (section == Section.Key) throw new EvalException("& and &key cannot be combined", marker.Position);
+                    if (rest || index != parameters.Count - 2) throw BadRestMarker(parameter.Position);
+                    (rest, section) = (true, Section.Rest);
+                    continue;
+                }
+
+                var next = index + 1 < parameters.Count ? parameters[index + 1] : null;
+                section = marker.Name switch
+                {
+                    "&optional" when section == Section.Optional => throw new EvalException("Duplicate &optional", marker.Position),
+                    "&optional" when section != Section.Required => throw new EvalException("&optional must come before & and &key", marker.Position),
+                    "&optional" => Section.Optional,
+                    "&key" when section == Section.Key => throw new EvalException("Duplicate &key", marker.Position),
+                    "&key" => Section.Key,
+                    _ => throw new EvalException($"Unknown parameter marker: {marker.Name}", marker.Position)
+                };
+                if (next is null || IsMarker(next))
+                    throw new EvalException($"{marker.Name} must be followed by a parameter", marker.Position);
+                continue;
+            }
+
+            SExprBase? fallback = null;
+            var written = parameter;
+            if (section is Section.Optional or Section.Key && parameter is List pair)
+            {
+                if (pair.Count != 2) throw new EvalException("A parameter with a default must be (name default)", pair.Position);
+                (written, fallback) = (pair[0], pair[1]);
+            }
+
+            if (written is not Symbol { Package: null } symbol)
+                throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
+            if (names.Contains(symbol.Name))
+                throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, parameters);
+            RequireBindable(symbol);
+            names.Add(symbol.Name);
+            defaults.Add(fallback);
+            if (section == Section.Optional) optional++;
+            else if (section == Section.Key) keys++;
+        }
+
+        return new ClosureValue(name, names.DrainToImmutable(), [..body], env)
+        {
+            IsVariadic = rest, OptionalCount = optional, KeyCount = keys, Defaults = defaults.DrainToImmutable(), Doc = doc
+        };
+    }
+
+    /// <summary>
+    /// A string at the start of a body is its doc if more follows it, as in Clojure; a body of the string alone
+    /// returns it. The body is left without the doc.
+    /// </summary>
+    internal static string? TakeDoc(ref List body)
+    {
+        if (body.Count < 2 || body.First is not StringValue doc) return null;
+        body = body.Rest;
+        return doc.Value;
+    }
+
+    private enum Section { Required, Optional, Key, Rest }
+
+    // (a & more): "&" says that the parameter after it takes any remaining arguments.
+    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
+
+    // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
+    private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
+
+    private static EvalException UnknownMarker(Symbol marker) =>
+        new($"Unknown parameter marker: {marker.Name}", marker.Position);
+
+    private static EvalException BadRestMarker(SourcePosition at) =>
+        new("& must be followed by exactly one parameter name", at);
+
+    // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
+    private Environment Bind(ClosureValue closure, SExprBase[] args, SourcePosition at, List? call = null)
+    {
+        var required = closure.Required;
+        var positional = required + closure.OptionalCount;
+        if (args.Length < required || (!closure.TakesMore && args.Length > positional))
+            throw WrongArity(closure, args.Length, at);
+
+        var scope = new Environment(closure.Environment)
+        {
+            Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at
+        };
+        for (var i = 0; i < required; i++) scope.Bind(closure.Parameters[i], args[i]);
+        for (var i = required; i < positional; i++)
+            scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));
+        if (closure.IsVariadic)
+            scope.Bind(closure.Parameters[^1], new List(args.Length > positional ? args[positional..] : []));
+        if (closure.KeyCount > 0) BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at);
+        return scope;
+    }
+
+    private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope) =>
+        closure.Defaults[index] is { } expression ? Eval(expression, scope) : NilValue.Instance;
+
+    // The arguments after the positional ones are :name value pairs.
+    private void BindKeys(ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at)
+    {
+        var name = closure.Name ?? "the function";
+        var first = closure.Parameters.Length - closure.KeyCount;
+        var known = closure.Parameters[first..];
+        if (pairs.Length % 2 != 0)
+            throw new EvalException($"{name}: keyword arguments must come in :name value pairs", at);
+
+        var given = new Dictionary<string, SExprBase>();
+        for (var i = 0; i < pairs.Length; i += 2)
+        {
+            if (pairs[i] is not KeywordValue keyword)
+                throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at);
+            if (!known.Contains(keyword.Name))
+                throw new EvalException(
+                    $"{name}: unknown keyword {keyword.ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}", at);
+            if (!given.TryAdd(keyword.Name, pairs[i + 1]))
+                throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at);
+        }
+
+        for (var i = first; i < closure.Parameters.Length; i++)
+            scope.Bind(closure.Parameters[i],
+                given.TryGetValue(closure.Parameters[i], out var value) ? value : DefaultOf(closure, i, scope));
+    }
+}
