@@ -61,3 +61,6 @@ nunit-*.xml
 .vs/
 *.user
 BenchmarkDotNet.Artifacts/
+
+# Made by pnpm when it runs the scripts in package.json
+node_modules/
