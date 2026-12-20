@@ -5,7 +5,9 @@ public sealed partial class Evaluator
     /// <summary>A name the evaluator handles itself: how it is written, and what it does. Neither may be left out.</summary>
     public sealed record SpecialForm(string Signature, string Doc);
 
-    // Every special form is here with its doc, and SpecialForms is made from it, so none can be added without one.
+    // Every special form is here with its doc, and SpecialForms is made from it, so none can be added without one. The editor
+    // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
+    // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
     private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
     {
         ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it."),

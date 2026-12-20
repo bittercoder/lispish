@@ -104,6 +104,18 @@ internal static class FormHelp
         return (words.Count > 0 ? words[0] : "", parameters);
     }
 
+    private static readonly HashSet<string> TypeParameters = ["Type", "ReturnType", "Base", "Interface", "KeyType", "ValueType"];
+
+    /// <summary>
+    /// Whether a parameter of a signature is a type, so that only types are offered where it is written. By the convention
+    /// of the signatures, it is named Type, ReturnType, Base or Interface, and for a special form also type in lower case.
+    /// </summary>
+    public static bool IsTypeParameter(string parameter, bool special)
+    {
+        var word = parameter.EndsWith("...", StringComparison.Ordinal) ? parameter[..^3] : parameter;
+        return TypeParameters.Contains(word) || special && word == "type";
+    }
+
     /// <summary>Whether the last parameter takes any number of arguments, so that it stays the one in use.</summary>
     public static bool Repeats(IReadOnlyList<string> parameters) =>
         parameters.Count > 0 && (parameters[^1].StartsWith('&') || parameters[^1].EndsWith("...", StringComparison.Ordinal));

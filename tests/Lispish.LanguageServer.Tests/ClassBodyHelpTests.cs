@@ -149,4 +149,19 @@ public class ClassBodyHelpTests
         var result = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() })["result"]!;
         Assert.Contains(" ", result["capabilities"]!["completionProvider"]!["triggerCharacters"]!.AsArray().Select(t => (string?)t));
     }
+
+    [Fact]
+    public void WhereATypeIsWrittenOnlyTypesAreOffered()
+    {
+        var items = Items("(define (incr x) x)\n(defclass Person)\n(defclass C (property P in|");
+        Assert.DoesNotContain("incr", items.Select(i => (string)i!["label"]!));
+        Assert.DoesNotContain("inc", items.Select(i => (string)i!["label"]!));
+        Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "int")["kind"]);
+        var all = Labels("(define (incr x) x)\n(defclass Person)\n(defclass C (property P |");
+        Assert.Contains("Person", all);
+        Assert.Contains("string", all);
+        Assert.DoesNotContain("incr", all);
+        Assert.DoesNotContain("map", all);
+        Assert.Contains("map", Labels("(defclass C (property P (ma|"));
+    }
 }

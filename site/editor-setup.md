@@ -75,6 +75,8 @@ What you see depends on which of these your editor supports.
   It covers special forms (`if`, `let`, `try`...) and the forms inside `defclass`, `definterface` and `reify` too,
   and a form with two ways of being written, such as `define`, shows both, the one that fits first. A function held
   in a parameter or `let` has none.
+- **Types** are what is suggested where one is written (the type of a `property`, a method's return type or parameter
+  types, `new`, `cast`...), until you start a call with `(`.
 - **Class bodies** list the forms that can be written there (`property`, `method`, `static`, `constructor`, `event`,
   `:extends`, `:implements`, `:attributes`) when you type `(`, and the parameters of a method are completed in its body.
 - **Parameter names** written before the arguments of calls to known functions. They are left out where the argument

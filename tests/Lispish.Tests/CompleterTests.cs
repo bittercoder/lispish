@@ -148,6 +148,87 @@ public class CompleterTests
     }
 
     [Fact]
+    public void WhereATypeIsWritten_OnlyTypesAreOffered()
+    {
+        var (replaced, items) = Complete("(defclass C (property P ");
+        Assert.Equal("", replaced);
+        Assert.Contains("int", items);
+        Assert.Contains("string", items);
+        Assert.Contains("System", items); // to go on to a type of a namespace
+        Assert.DoesNotContain("map", items);
+        Assert.DoesNotContain("if", items);
+        Assert.Contains("int", Complete("(defclass C (property P in").Items);
+        Assert.DoesNotContain("inc", Complete("(defclass C (property P in").Items);
+    }
+
+    [Fact]
+    public void TheTypesTheTextDefinesAreOfferedFirst()
+    {
+        var text = "(defclass Person (property Name string))\n(definterface IShape (property Area double get))\n(defrecord point (x y))\n(defclass C (property P ";
+        var (_, items) = Complete(text);
+        Assert.Equal(["C", "IShape", "Person", "point"], items.Take(4).Order(StringComparer.Ordinal)); // C is the class being written, which may name itself
+        Assert.Equal("class", Kinds(text)["Person"]);
+        Assert.Equal("int", items.Single(i => i == "int"));
+    }
+
+    [Fact]
+    public void ACallInATypesPlace_IsCompletedAsAnyCallIs()
+    {
+        Assert.Contains("map", Complete("(defclass C (property P (ma").Items);
+        Assert.Contains("typeof", Complete("(new (type").Items);
+    }
+
+    [Fact]
+    public void ATypesNamespacesAreDrilledInto() => Assert.Contains("Generic", Complete("(defclass C (property P System.Collections.Gen").Items);
+
+    [Fact]
+    public void TypesAreWrittenAfterTheNameOfAMethodsReturnAndOfAParameter()
+    {
+        Assert.Contains("void", Complete("(defclass C (method M (this) ").Items);
+        Assert.Contains("int", Complete("(defclass C (method M (this (n ").Items);
+        Assert.Contains("int", Complete("(defclass C (static S ((n ").Items);
+        Assert.Contains("string", Complete("(defclass C (event E ").Items);
+        Assert.Contains("string", Complete("(defclass C (:extends ").Items);
+        Assert.DoesNotContain("map", Complete("(defclass C (method M (this (n ").Items);
+    }
+
+    [Fact]
+    public void ThingsThatAreNotTypesStayNormal()
+    {
+        Assert.DoesNotContain("int", Complete("(defclass C (property ").Items); // a name
+        Assert.DoesNotContain("int", Complete("(defclass C (method M (this) void ").Items); // a body
+        Assert.Contains("map", Complete("(defclass C (method M (this) void (ma").Items);
+        Assert.Contains("string", Complete("(new str").Items);
+        Assert.Contains("string", Complete("(cast str").Items);
+        Assert.DoesNotContain("map", Complete("(cast ").Items);
+    }
+
+    [Fact]
+    public void EveryTypePlaceInASignatureIsCompletedWithTypes()
+    {
+        // Any parameter written as Type, ReturnType, Base or the like in a signature takes only types, so that a form
+        // that is added with one is held to it.
+        var cases = Evaluator.SpecialForms.Select(n => (Prefix: "", Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature))
+            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Where(m => !m.Head.StartsWith(':')).Select(m => (Prefix: $"({b.Key} X ", Name: m.Head, m.Signature))));
+        var checkedAny = 0;
+        foreach (var (prefix, name, signature) in cases)
+        foreach (var way in FormHelp.Alternatives(signature))
+        {
+            var parameters = FormHelp.Parse(way).Parameters;
+            for (var i = 0; i < parameters.Count; i++)
+            {
+                if (!FormHelp.IsTypeParameter(parameters[i], special: prefix == "")) continue;
+                var text = $"{prefix}({name} {string.Concat(parameters.Take(i).Select(_ => "x "))}";
+                var items = Complete(text).Items;
+                Assert.True(items.Contains("int") && !items.Contains("map"), $"Only types are offered for '{parameters[i]}' in {way}: {text}");
+                checkedAny++;
+            }
+        }
+
+        Assert.True(checkedAny > 8);
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]

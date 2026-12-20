@@ -21,6 +21,9 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
   forms inside a `defclass`, `definterface` or `reify`, and it follows the cursor as you move it. Inside a class body
   it also lists the options and members that can be written there, and the menu offers them (`(method`,
   `(property`...) as soon as you press space after the name.
+- Where a type is written, such as the type of a `property`, the return type of a `method` or the type in `(new ...)`,
+  only types are suggested: the ones you have defined, `int`, `string` and the other C# names, and the namespaces to go
+  on into. Start a call with `(` and suggestions are of everything again.
 - **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
   already. The terminal REPL has it too.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is

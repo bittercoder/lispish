@@ -38,6 +38,9 @@ internal static partial class DotNet
         ["void"] = typeof(void), ["guid"] = typeof(Guid), ["datetime"] = typeof(DateTime)
     };
 
+    /// <summary>The C# names of types, such as int and string, which can be written wherever a type is named.</summary>
+    public static IEnumerable<string> KeywordNames => Keywords.Keys;
+
     /// <summary>
     /// Finds a public type by its full name in the loaded assemblies. Any such type may be used; this is the one
     /// place to restrict that.

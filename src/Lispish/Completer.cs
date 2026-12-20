@@ -5,7 +5,7 @@ namespace Lispish;
 /// have a description, in the same order, to say what it is.
 /// </summary>
 public sealed record Completions(int Start, IReadOnlyList<string> Items, IReadOnlyList<string?>? Details = null,
-    IReadOnlyList<string?>? Kinds = null)
+    IReadOnlyList<string?>? Kinds = null, bool Exclusive = false)
 {
     /// <summary>
     /// What the item is: function, macro, special-form, value, generic, protocol, record-type, built-in-type, class, member,
@@ -32,14 +32,18 @@ public sealed class Completer(Evaluator evaluator)
 
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
+        // Where a type is written, types are what is offered; a call that gives one is completed as any call is.
+        if (!text[start..cursor].Contains(':') && !text[start..cursor].Contains('/') && !text[start..cursor].Contains('.') && IsTypePlace(text, start))
+            return Types(text, start, cursor) with { Exclusive = true };
+
         // Where a member of a class could be written, its forms are what is offered.
         if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, start, cursor) is { Count: > 0 } members)
             return Matching(start, text[start..cursor], members.Select(m => m.Head).Where(h => !h.StartsWith(':')).Concat(start == cursor ? members.Select(m => m.Head).Where(h => h.StartsWith(':')) : []),
-                name => members.First(m => m.Head == name).Signature, _ => "member-form");
+                name => members.First(m => m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Where a member of a class could be written, with no bracket typed yet, each form is offered with its bracket.
         if (start == cursor && cursor > 0 && char.IsWhiteSpace(text[cursor - 1]) && BodyAround(text, cursor) is { Count: > 0 } body)
-            return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form");
+            return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Numbers and characters are not names.
         if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
@@ -129,6 +133,56 @@ public sealed class Completer(Evaluator evaluator)
         var form = chain[^1];
         if (form.Children.Count > 0 ? form.Children[0].Start != start : form.Start != cursor - 1 || start != cursor) return null;
         return FormHelp.MembersOf(text, chain[^2]);
+    }
+
+    // Whether the token starting at the offset is where a type is written: a parameter of a form that is a type, or the type
+    // of a parameter of a method or an exception, which is written after its name.
+    private static bool IsTypePlace(string text, int start)
+    {
+        var chain = CompletionScope.Around(Syntax.Of(text), start == 0 ? 0 : start);
+        if (chain.Count == 0) return false;
+        var form = chain[^1];
+        if (form.Children.Count == 0 || form.Children[0].Kind != NodeKind.Atom) return false;
+        var index = form.Children.Count(c => c.End <= start);
+        if (index == 0) return false;
+        string Word(Node node) => text[node.Start..node.End];
+
+        // (name Type) in the parameters of a method, a static method, a constructor, or the fields of an exception.
+        if (index == 1 && form.Parent is { Parent: { } owner } parameters && owner.Children is [{ Kind: NodeKind.Atom } ownerHead, ..])
+        {
+            var kind = FormHelp.MemberForm(text, owner)?.Head ?? Word(ownerHead);
+            if (kind is "method" or "static" && owner.Children.Count > 2 && owner.Children[2] == parameters
+                || kind == "constructor" && owner.Children.Count > 1 && owner.Children[1] == parameters
+                || kind == "defexception" && owner.Children.IndexOf(parameters) >= 2)
+                return true;
+        }
+
+        var word = Word(form.Children[0]);
+        var signature = FormHelp.MemberForm(text, form)?.Signature ?? (form.Parent is { } around && FormHelp.MembersOf(text, around).Any(m => m.Head == word)
+            ? FormHelp.MembersOf(text, around).First(m => m.Head == word).Signature : Evaluator.SpecialFormOf(word)?.Signature);
+        if (signature is null) return false;
+        var special = Evaluator.SpecialFormOf(word) is not null && FormHelp.MemberForm(text, form) is null;
+        var ways = FormHelp.Alternatives(signature).Select(a => FormHelp.Parse(a).Parameters).ToList();
+        var firstIsList = form.Children.Count > 1 && index > 1 && form.Children[1].Kind == NodeKind.List;
+        var chosen = ways.FirstOrDefault(w => w.Count > 0 && w[0].StartsWith('(') == firstIsList) ?? ways.FirstOrDefault();
+        if (chosen is null) return false;
+        var at = index - 1;
+        if (at >= chosen.Count) at = FormHelp.Repeats(chosen) ? chosen.Count - 1 : -1;
+        return at >= 0 && FormHelp.IsTypeParameter(chosen[at], special);
+    }
+
+    // The types that could be written: those the text defines, those the session has, the C# names, and the namespaces that hold the rest.
+    private Completions Types(string text, int start, int cursor)
+    {
+        var written = Written(text, start).Where(w => w.Value.Kind is "class" or "record-type" or "protocol").ToDictionary(w => w.Key, w => w.Value);
+        var known = evaluator.TypeNamesInScope().ToDictionary(t => t.Name, t => t.Kind);
+        var keywords = DotNet.KeywordNames.ToHashSet();
+        var roots = DotNet.Children("").ToHashSet();
+        IEnumerable<string> names = [.. written.Keys, .. known.Keys, .. keywords, .. roots];
+        return Matching(start, text[start..cursor], names,
+            name => written.TryGetValue(name, out var line) ? line.Detail : null,
+            name => written.TryGetValue(name, out var line) ? line.Kind : known.TryGetValue(name, out var kind) ? kind : keywords.Contains(name) ? "built-in-type" : "namespace",
+            name => written.ContainsKey(name) ? 0 : known.ContainsKey(name) ? 1 : keywords.Contains(name) ? 2 : 3);
     }
 
     // The forms that could be written next, if the cursor is between the parts of a class body, past its name.
