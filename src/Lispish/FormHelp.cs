@@ -21,9 +21,9 @@ internal static class FormHelp
         "Declares a static method, which is called as Class:Name.", "ReturnType");
     private static readonly Member Event = new("event", "(event Name Type [(add (this handler) body...)] [(remove (this handler) body...)])",
         "Declares an event. Written with add and remove accessors, they decide what subscribing and unsubscribing do.", "Type");
-    private static readonly Member Extends = new(":extends", "(:extends Base member...)", "Derives from a class, with the members that override or add to it.", "Base");
-    private static readonly Member ExtendsInterface = new(":extends", "(:extends Interface...)", "Extends interfaces.", "Interface");
-    private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.", "Interface");
+    private static readonly Member Extends = new(":extends", "(:extends Base member...)", "Derives from a class, with the members that override or add to it.", "Base:class");
+    private static readonly Member ExtendsInterface = new(":extends", "(:extends Interface...)", "Extends interfaces.", "Interface:interface");
+    private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.", "Interface:interface");
     private static readonly Member Attributes = new(":attributes", "(:attributes (Type argument... :Property value...))", "Puts .NET attributes on the class.");
 
     private static readonly Member[] InClass = [Constructor, Event, Method, Property, Static, Attributes, Extends, Implements];
@@ -111,9 +111,23 @@ internal static class FormHelp
         return word.EndsWith("Type", StringComparison.Ordinal) || word is "Base" or "Interface" or "type";
     }
 
+    /// <summary>What a type that is written may be: any type, or only a class, or only an interface.</summary>
+    public enum TypeKind { Any, Class, Interface }
+
+    /// <summary>The name that a declared type parameter is for: a declaration is the name, or the name and ":class" or ":interface".</summary>
+    public static string NameOf(string declared) => declared.Split(':')[0];
+
+    /// <summary>What the parameter may be, if the form declares it to be written as a type, and otherwise null.</summary>
+    public static TypeKind? TypeOf(string parameter, IReadOnlyCollection<string> declared)
+    {
+        var word = parameter.EndsWith("...", StringComparison.Ordinal) ? parameter[..^3] : parameter;
+        var found = declared.FirstOrDefault(d => NameOf(d) == word);
+        return found is null ? null : found.EndsWith(":class", StringComparison.Ordinal) ? TypeKind.Class
+            : found.EndsWith(":interface", StringComparison.Ordinal) ? TypeKind.Interface : TypeKind.Any;
+    }
+
     /// <summary>Whether a parameter of a signature is one that the form declares to be written as a type, so that only types are offered there.</summary>
-    public static bool IsTypeParameter(string parameter, IReadOnlyCollection<string> declared) =>
-        declared.Contains(parameter.EndsWith("...", StringComparison.Ordinal) ? parameter[..^3] : parameter);
+    public static bool IsTypeParameter(string parameter, IReadOnlyCollection<string> declared) => TypeOf(parameter, declared) is not null;
 
     /// <summary>Whether the last parameter takes any number of arguments, so that it stays the one in use.</summary>
     public static bool Repeats(IReadOnlyList<string> parameters) =>

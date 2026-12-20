@@ -33,8 +33,8 @@ public sealed class Completer(Evaluator evaluator)
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
         // Where a type is written, types are what is offered; a call that gives one is completed as any call is.
-        if (!text[start..cursor].Contains(':') && !text[start..cursor].Contains('/') && !text[start..cursor].Contains('.') && IsTypePlace(text, start))
-            return Types(text, start, cursor) with { Exclusive = true };
+        if (!text[start..cursor].Contains(':') && !text[start..cursor].Contains('/') && !text[start..cursor].Contains('.') && IsTypePlace(text, start) is { } typeKind)
+            return Types(text, start, cursor, typeKind) with { Exclusive = true };
 
         // Where a member of a class could be written, its forms are what is offered.
         if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, start, cursor) is { Count: > 0 } members)
@@ -137,14 +137,14 @@ public sealed class Completer(Evaluator evaluator)
 
     // Whether the token starting at the offset is where a type is written: a parameter of a form that is a type, or the type
     // of a parameter of a method or an exception, which is written after its name.
-    private static bool IsTypePlace(string text, int start)
+    private static FormHelp.TypeKind? IsTypePlace(string text, int start)
     {
         var chain = CompletionScope.Around(Syntax.Of(text), start == 0 ? 0 : start);
-        if (chain.Count == 0) return false;
+        if (chain.Count == 0) return null;
         var form = chain[^1];
-        if (form.Children.Count == 0 || form.Children[0].Kind != NodeKind.Atom) return false;
+        if (form.Children.Count == 0 || form.Children[0].Kind != NodeKind.Atom) return null;
         var index = form.Children.Count(c => c.End <= start);
-        if (index == 0) return false;
+        if (index == 0) return null;
         string Word(Node node) => text[node.Start..node.End];
 
         // (name Type) in the parameters of a method, a static method, a constructor, or the fields of an exception.
@@ -154,31 +154,51 @@ public sealed class Completer(Evaluator evaluator)
             if (kind is "method" or "static" && owner.Children.Count > 2 && owner.Children[2] == parameters
                 || kind == "constructor" && owner.Children.Count > 1 && owner.Children[1] == parameters
                 || kind == "defexception" && owner.Children.IndexOf(parameters) >= 2)
-                return true;
+                return FormHelp.TypeKind.Any;
         }
 
         var word = Word(form.Children[0]);
+
+        // The first list of a mutable-dict may give the types of its keys and values: the second is written after the first.
+        if (index == 1 && form.Parent is { } dict && dict.Children is [{ Kind: NodeKind.Atom } dictHead, _, ..] && dict.Children[1] == form
+            && Word(dictHead) == "mutable-dict" && Evaluator.SpecialFormOf("mutable-dict")!.Types.Contains("ValueType")
+            && DotNet.KeywordNames.Contains(word))
+            return FormHelp.TypeKind.Any;
+
         var member = FormHelp.MemberForm(text, form)
             ?? (form.Parent is { } around ? FormHelp.MembersOf(text, around).FirstOrDefault(m => m.Head == word) : null);
         var special = member is null ? Evaluator.SpecialFormOf(word) : null;
         var signature = member?.Signature ?? special?.Signature;
-        if (signature is null) return false;
+        if (signature is null) return null;
         var declared = member?.Types ?? special!.Types;
+
+        // A keyword of the form that is followed by a type, as :base is in (defexception Name [:base Type] (field...)).
+        if (index >= 2 && form.Children[index - 1] is { Kind: NodeKind.Atom } option && Word(option).StartsWith(':'))
+        {
+            var typed = System.Text.RegularExpressions.Regex.Match(signature, System.Text.RegularExpressions.Regex.Escape(Word(option)) + @"\s+([A-Za-z]+)");
+            if (typed.Success && FormHelp.TypeOf(typed.Groups[1].Value, declared) is { } afterKeyword) return afterKeyword;
+        }
+
         var ways = FormHelp.Alternatives(signature).Select(a => FormHelp.Parse(a).Parameters).ToList();
         var firstIsList = form.Children.Count > 1 && index > 1 && form.Children[1].Kind == NodeKind.List;
         var chosen = ways.FirstOrDefault(w => w.Count > 0 && w[0].StartsWith('(') == firstIsList) ?? ways.FirstOrDefault();
-        if (chosen is null) return false;
+        if (chosen is null) return null;
         var at = index - 1;
         if (at >= chosen.Count) at = FormHelp.Repeats(chosen) ? chosen.Count - 1 : -1;
-        return at >= 0 && FormHelp.IsTypeParameter(chosen[at], declared);
+        return at >= 0 ? FormHelp.TypeOf(chosen[at], declared) : null;
     }
 
     // The types that could be written: those the text defines, those the session has, the C# names, and the namespaces that hold the rest.
-    private Completions Types(string text, int start, int cursor)
+    private Completions Types(string text, int start, int cursor, FormHelp.TypeKind kind = FormHelp.TypeKind.Any)
     {
-        var written = Written(text, start).Where(w => w.Value.Kind is "class" or "record-type" or "protocol").ToDictionary(w => w.Key, w => w.Value);
+        var written = Written(text, start).Where(w => kind switch
+            {
+                FormHelp.TypeKind.Class => w.Value.Kind is "class" or "record-type",
+                FormHelp.TypeKind.Interface => w.Value.Kind is "protocol",
+                _ => w.Value.Kind is "class" or "record-type" or "protocol"
+            }).ToDictionary(w => w.Key, w => w.Value);
         var known = evaluator.TypeNamesInScope().ToDictionary(t => t.Name, t => t.Kind);
-        var keywords = DotNet.KeywordNames.ToHashSet();
+        var keywords = kind == FormHelp.TypeKind.Interface ? [] : DotNet.KeywordNames.ToHashSet();
         var roots = DotNet.Children("").ToHashSet();
         IEnumerable<string> names = [.. written.Keys, .. known.Keys, .. keywords, .. roots];
         return Matching(start, text[start..cursor], names,

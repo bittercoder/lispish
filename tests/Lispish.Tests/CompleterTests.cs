@@ -179,6 +179,37 @@ public class CompleterTests
     }
 
     [Fact]
+    public void ABaseIsOnlyAClass_AndAnInterfaceOnlyAnInterface()
+    {
+        var setup = "(defclass Animal)\n(definterface IShape)\n";
+        var bases = Complete(setup + "(defclass C (:extends ").Items;
+        Assert.Contains("Animal", bases);
+        Assert.DoesNotContain("IShape", bases);
+        var interfaces = Complete(setup + "(defclass C (:implements ").Items;
+        Assert.Contains("IShape", interfaces);
+        Assert.DoesNotContain("Animal", interfaces);
+        Assert.Contains("IShape", Complete(setup + "(definterface J (:extends ").Items);
+        Assert.DoesNotContain("Animal", Complete(setup + "(definterface J (:extends ").Items);
+    }
+
+    [Fact]
+    public void ATypeAfterAKeywordOfAForm_IsCompletedWithTypes()
+    {
+        var items = Complete("(defexception MyError :base ").Items;
+        Assert.Contains("int", items);
+        Assert.DoesNotContain("map", items);
+        Assert.Contains("map", Complete("(defexception MyError (ma").Items);
+    }
+
+    [Fact]
+    public void TheTypesOfAMutableDictAreCompletedWithTypes()
+    {
+        Assert.Contains("int", Complete("(mutable-dict (string ").Items);
+        Assert.DoesNotContain("map", Complete("(mutable-dict (string ").Items);
+        Assert.Contains("map", Complete("(mutable-dict (\"a\" (ma").Items);
+    }
+
+    [Fact]
     public void ATypesNamespacesAreDrilledInto() => Assert.Contains("Generic", Complete("(defclass C (property P System.Collections.Gen").Items);
 
     [Fact]
@@ -241,9 +272,9 @@ public class CompleterTests
             var parameters = FormHelp.Alternatives(signature).SelectMany(w => FormHelp.Parse(w).Parameters)
                 .Select(p => p.EndsWith("...", StringComparison.Ordinal) ? p[..^3] : p).ToHashSet();
             var words = System.Text.RegularExpressions.Regex.Split(signature, @"[^A-Za-z]+").ToHashSet();
-            foreach (var type in types) Assert.True(words.Contains(type), $"{name} declares '{type}', which its signature does not have: {signature}");
+            foreach (var type in types.Select(FormHelp.NameOf)) Assert.True(words.Contains(type), $"{name} declares '{type}', which its signature does not have: {signature}");
             foreach (var parameter in parameters.Where(FormHelp.LooksLikeAType))
-                Assert.True(types.Contains(parameter) || NotATypeAfterAll.Contains((name, parameter)), $"{name} has '{parameter}', which looks like a type: declare it, or list it as not one: {signature}");
+                Assert.True(types.Select(FormHelp.NameOf).Contains(parameter) || NotATypeAfterAll.Contains((name, parameter)), $"{name} has '{parameter}', which looks like a type: declare it, or list it as not one: {signature}");
         }
     }
 
