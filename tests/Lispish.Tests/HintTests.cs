@@ -372,6 +372,14 @@ public sealed class HintTests : IDisposable
     }
 
     [Fact]
+    public void A_method_on_nil_says_only_that_the_name_is_unbound()
+    {
+        var diagnostic = Explains("(define (make) nil) (.Substring (make) startIndex 1)");
+        Assert.Equal("Unbound symbol", diagnostic.Title);
+        Assert.Null(diagnostic.Expected);
+    }
+
+    [Fact]
     public void The_target_of_a_method_is_not_evaluated_again_to_explain_an_error()
     {
         var evaluator = new Evaluator();
