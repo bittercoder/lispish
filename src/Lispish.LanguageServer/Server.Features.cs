@@ -200,7 +200,7 @@ internal sealed partial class Server
             var typed = text[from..cursor];
             var range = index.Range(from, cursor);
             // The names of the text and of what it imports are for a name, not for what follows a colon or a slash.
-            var plain = completions.Items.Count == 0 || completions.Start == index.NameStart(cursor);
+            var plain = completions.Items.Count == 0 || completions.Start == index.NameStart(cursor) && typed.Length > 0;
             var own = !plain ? [] : _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
             var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);

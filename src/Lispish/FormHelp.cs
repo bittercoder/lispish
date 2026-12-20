@@ -34,6 +34,15 @@ internal static class FormHelp
     public static IReadOnlyDictionary<string, Member[]> Bodies { get; } =
         new Dictionary<string, Member[]> { ["defclass"] = InClass, ["definterface"] = InInterface, ["reify"] = InReify };
 
+    /// <summary>What can be written in a body, in words: the options, which are keywords, and then the members.</summary>
+    public static string Hint(IEnumerable<Member> body)
+    {
+        var heads = body.Select(m => m.Head).Order(StringComparer.Ordinal).ToList();
+        var options = heads.Where(h => h.StartsWith(':'));
+        var members = heads.Where(h => !h.StartsWith(':'));
+        return string.Join("; ", new[] { ("options", options), ("members", members) }.Where(g => g.Item2.Any()).Select(g => $"{g.Item1}: {string.Join(" ", g.Item2)}"));
+    }
+
     /// <summary>The forms that can be written as a member of a list, or none if it is not a class body or a clause of one.</summary>
     public static IReadOnlyList<Member> MembersOf(string text, Node body)
     {

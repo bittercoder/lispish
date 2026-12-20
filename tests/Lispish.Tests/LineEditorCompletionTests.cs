@@ -244,7 +244,8 @@ public class LineEditorSignatureTests
     private static ConsoleKeyInfo Enter => new('\r', ConsoleKey.Enter, false, false, false);
 
     private static SignatureLine? Fake(string text, int cursor) =>
-        text[..cursor].EndsWith("(f ") ? new SignatureLine("(f a b)", [(3, 4), (5, 6)], 1) : null;
+        text[..cursor].EndsWith("(f ") ? new SignatureLine("(f a b)", [(3, 4), (5, 6)], 1)
+        : text[..cursor].EndsWith("(h ") ? new SignatureLine("(h x)", [(3, 4)], 0, "options: :a; members: b c") : null;
 
     private static string Typed(string typed, bool color, int width = 80)
     {
@@ -259,6 +260,13 @@ public class LineEditorSignatureTests
     {
         var shown = Typed("(f ", color: false);
         Assert.Contains("  (f a ‹b›)", shown);
+    }
+
+    [Fact]
+    public void WhatCanBeWrittenNextIsShownUnderTheSignature()
+    {
+        var shown = Typed("(h ", color: false);
+        Assert.Contains("  (h ‹x›)\r\n  options: :a; members: b c", shown);
     }
 
     [Fact]

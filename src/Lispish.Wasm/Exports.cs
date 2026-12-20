@@ -87,7 +87,7 @@ public static partial class Exports
     {
         var found = Repl.Signature(source, Math.Clamp(cursor, 0, source.Length));
         return found is null ? "" : JsonSerializer.Serialize(
-            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active }, JsonSerializerOptions.Web);
+            new { label = found.Label, parameters = found.Parameters.Select(p => new[] { p.Start, p.End }), active = found.Active, hint = found.Hint }, JsonSerializerOptions.Web);
     }
 
     /// <summary>All that is written of a name that completion offered, or an empty string if nothing is known of it.</summary>

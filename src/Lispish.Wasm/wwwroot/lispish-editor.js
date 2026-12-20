@@ -130,7 +130,8 @@ export function createEditor(runtime, label) {
         signatureLine.hidden = !call;
         if (!call) return signatureLine.replaceChildren();
         const [before, next, after] = signatureParts(call);
-        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after);
+        signatureLine.replaceChildren(before, ...next ? [create('mark', { class: 'lispish-signature-next' }, next)] : [], after,
+            ...call.hint ? [create('div', { class: 'lispish-signature-hint' }, call.hint)] : []);
     }
 
     // Suggestions for the name being typed. As in the terminal, Up and Down choose one, Tab (or Enter, once one is

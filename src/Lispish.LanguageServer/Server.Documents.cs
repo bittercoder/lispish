@@ -32,7 +32,7 @@ internal sealed partial class Server
         ["callHierarchyProvider"] = true,
         ["foldingRangeProvider"] = true,
         ["selectionRangeProvider"] = true,
-        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":"), ["resolveProvider"] = true }
+        ["completionProvider"] = new JsonObject { ["triggerCharacters"] = new JsonArray("(", "/", ":", " "), ["resolveProvider"] = true }
     };
 
     // The text of the document that a request is about.

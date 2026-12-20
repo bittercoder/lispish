@@ -330,3 +330,7 @@
     font-weight: 700;
     text-decoration: underline;
 }
+
+.lispish-signature-hint {
+    white-space: pre-wrap;
+}

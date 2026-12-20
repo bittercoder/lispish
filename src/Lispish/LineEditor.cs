@@ -241,6 +241,13 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
             NewRow();
             output.Write(shown);
+            if (call.Hint is { Length: > 0 } hint)
+            {
+                var hinted = "  " + hint;
+                if (hinted.Length >= columns) hinted = hinted[..(columns - 1)];
+                NewRow();
+                output.Write(color ? $"\u001b[2m{hinted}\u001b[0m" : hinted);
+            }
         }
 
         var first = Math.Max(0, _selected - MenuRows + 1);

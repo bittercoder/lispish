@@ -4,7 +4,8 @@ namespace Lispish;
 /// <param name="Label">The signature, such as "(map f coll &amp; colls)".</param>
 /// <param name="Parameters">Where each parameter is in the label, as a start and an end.</param>
 /// <param name="Active">The parameter that the next argument is, or the last if that one takes the rest.</param>
-public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int End)> Parameters, int Active);
+/// <param name="Hint">What can be written next, where the signature leaves that to the words option and member; else null.</param>
+public sealed record SignatureLine(string Label, IReadOnlyList<(int Start, int End)> Parameters, int Active, string? Hint = null);
 
 /// <summary>Finds the signature of the call that the cursor is inside, in source that may well be unfinished.</summary>
 public sealed class SignatureHelper(Evaluator evaluator)
@@ -43,7 +44,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
                 from += parameter.Length + 1;
             }
 
-            return new SignatureLine(label, ranges, active);
+            // In the body of a class, an interface or an object, what can be written is spelled out, once the name is past.
+            var hint = FormHelp.Bodies.TryGetValue(name, out var body) && active >= (name == "reify" ? 0 : 1) ? FormHelp.Hint(body) : null;
+            return new SignatureLine(label, ranges, active, hint);
         }
 
         return null;

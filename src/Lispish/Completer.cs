@@ -37,6 +37,10 @@ public sealed class Completer(Evaluator evaluator)
             return Matching(start, text[start..cursor], members.Select(m => m.Head).Where(h => !h.StartsWith(':')).Concat(start == cursor ? members.Select(m => m.Head).Where(h => h.StartsWith(':')) : []),
                 name => members.First(m => m.Head == name).Signature, _ => "member-form");
 
+        // Where a member of a class could be written, with no bracket typed yet, each form is offered with its bracket.
+        if (start == cursor && cursor > 0 && char.IsWhiteSpace(text[cursor - 1]) && BodyAround(text, cursor) is { Count: > 0 } body)
+            return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form");
+
         // Numbers and characters are not names.
         if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
         if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
@@ -125,6 +129,16 @@ public sealed class Completer(Evaluator evaluator)
         var form = chain[^1];
         if (form.Children.Count > 0 ? form.Children[0].Start != start : form.Start != cursor - 1 || start != cursor) return null;
         return FormHelp.MembersOf(text, chain[^2]);
+    }
+
+    // The forms that could be written next, if the cursor is between the parts of a class body, past its name.
+    private static IReadOnlyList<FormHelp.Member>? BodyAround(string text, int cursor)
+    {
+        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
+        if (chain.Count == 0 || chain[^1] is not { Children: [{ Kind: NodeKind.Atom } head, ..] } body) return null;
+        var members = FormHelp.MembersOf(text, body);
+        var named = text[head.Start..head.End] is "defclass" or "definterface";
+        return members.Count > 0 && body.Children.Count(c => c.End <= cursor) >= (named ? 2 : 1) ? members : null;
     }
 
     private static readonly HashSet<string> Definers =

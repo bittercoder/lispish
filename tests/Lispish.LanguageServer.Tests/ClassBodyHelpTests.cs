@@ -130,4 +130,23 @@ public class ClassBodyHelpTests
         var help = Help("(if (+ 1 |")!;
         Assert.StartsWith("(+", (string?)help["signatures"]![0]!["label"]);
     }
+
+    [Fact]
+    public void AClassBodyOffersItsFormsAfterASpace()
+    {
+        var items = Items("(defclass MyClass |");
+        var method = items.Single(i => (string?)i!["label"] == "(method");
+        Assert.Equal("(method", (string?)method["textEdit"]!["newText"]);
+        Assert.Equal(0, (int?)method["textEdit"]!["range"]!["start"]!["line"]);
+        Assert.Equal(18, (int?)method["textEdit"]!["range"]!["start"]!["character"]);
+        Assert.Empty(Labels("(if true |"));
+    }
+
+    [Fact]
+    public void SpaceIsATriggerOfCompletion()
+    {
+        using var client = new TestClient();
+        var result = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() })["result"]!;
+        Assert.Contains(" ", result["capabilities"]!["completionProvider"]!["triggerCharacters"]!.AsArray().Select(t => (string?)t));
+    }
 }

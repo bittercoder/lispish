@@ -18,8 +18,9 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
   classes you have defined.
 - While the cursor is inside a call, a line under the input shows how it is written, with the next argument marked
   (reverse video in the terminal, bold and underlined on the page). It covers functions, macros, special forms and the
-  forms inside a `defclass`, `definterface` or `reify`, and it follows the cursor as you move it. Where a class body
-  could have a member, typing `(` lists the forms that can go there.
+  forms inside a `defclass`, `definterface` or `reify`, and it follows the cursor as you move it. Inside a class body
+  it also lists the options and members that can be written there, and the menu offers them (`(method`,
+  `(property`...) as soon as you press space after the name.
 - **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
   already. The terminal REPL has it too.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
