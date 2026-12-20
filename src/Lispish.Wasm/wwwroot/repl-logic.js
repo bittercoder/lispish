@@ -63,3 +63,17 @@ export const applyCompletion = (text, start, cursor, item) =>
 /** Which suggestion Up or Down moves to, going round at the ends. */
 export const stepSelection = (selected, count, key) =>
     (selected + (key === 'ArrowUp' ? -1 : 1) + count) % count;
+
+const marks = {
+    function: 'ƒ', generic: 'ƒ', macro: 'm', 'special-form': 's', value: 'v', local: 'l', keyword: ':', member: '.',
+    'record-type': 'r', class: 'c', 'built-in-type': 'c', type: 'c', protocol: 'i', namespace: 'n', command: '>',
+};
+
+/** A short mark for what a suggestion is: nothing if that is not known, and a dot for a kind that has no mark. */
+export const kindMark = kind => kind ? marks[kind] ?? '·' : '';
+
+/** A signature as three parts: what comes before the parameter that is next to be written, that parameter, and the rest. */
+export function signatureParts({ label, parameters, active }) {
+    const part = parameters[active];
+    return part ? [label.slice(0, part[0]), label.slice(part[0], part[1]), label.slice(part[1])] : [label, '', ''];
+}

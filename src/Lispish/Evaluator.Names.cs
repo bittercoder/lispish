@@ -46,6 +46,11 @@ public sealed partial class Evaluator
     internal IEnumerable<string> GlobalNames() => NamesIn(_replScope ?? _global).Select(n => n.Name)
         .Concat((_replScope ?? _global).Bindings().Select(b => b.Name).Where(n => n.StartsWith('%')));
 
+    /// <summary>The record types and the names that stand for .NET types at the top level, with the kind of each.</summary>
+    internal IEnumerable<(string Name, string Kind)> TypeNamesInScope() => NamesIn(_replScope ?? _global)
+        .Where(n => n.Kind is "record-type" or "type-alias")
+        .Select(n => (n.Name, n.Kind == "type-alias" ? "class" : n.Kind));
+
     /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)
     {

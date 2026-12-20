@@ -43,6 +43,211 @@ public class CompleterTests
     }
 
     [Fact]
+    public void WhatTheTextDefines_IsOffered_ThoughNothingHasBeenEvaluated()
+    {
+        Assert.Contains("squarer", Complete("(define (squarer x) x)\n(define total 3)\n(defrecord point (x y))\n(squ").Items);
+        Assert.Contains("squarer", Complete("(define (squarer x\n(squa").Items); // even where the text does not parse
+        Assert.Contains("total", Complete("(define total 3)\n(tot").Items);
+        Assert.Contains("point", Complete("(defrecord point (x y))\n(poi").Items);
+    }
+
+    [Fact]
+    public void WhatTheTextDefines_IsDescribedByItsFirstLine() =>
+        Assert.Equal("(define (squarer x)", Details("(define (squarer x)\n  (* x x))\n(squa")["squarer"]);
+
+    // What each suggestion is, by name.
+    private static Dictionary<string, string?> Kinds(string source, string setup = "")
+    {
+        var evaluator = new Evaluator();
+        foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
+        var found = new Completer(evaluator).Complete(source, source.Length);
+        return found.Items.Select((item, i) => (item, found.Kind(i))).ToDictionary(p => p.item, p => p.Item2);
+    }
+
+    [Fact]
+    public void EachNameHasAKind()
+    {
+        Assert.Equal("function", Kinds("(ma")["map"]);
+        Assert.Equal("macro", Kinds("(whe")["when"]);
+        Assert.Equal("special-form", Kinds("(quot")["quote"]);
+        Assert.Equal("value", Kinds("(pi", "(define pie 3)")["pie"]);
+        Assert.Equal("command", Kinds("(in-m")["in-module"]);
+        Assert.Equal("function", Kinds("(define (sq x) x)\n(s")["sq"]);
+        Assert.Equal("value", Kinds("(define total 3)\n(to")["total"]);
+        Assert.Equal("record-type", Kinds("(defrecord point (x y))\n(poi")["point"]);
+        Assert.Equal("class", Kinds("(defclass shape)\n(sha")["shape"]);
+        Assert.Equal("member", Kinds("(System.Math:Ab")["Abs"]);
+    }
+
+    [Fact]
+    public void ADotNetName_HasNoKindButNamespaceOrType() => Assert.Equal("namespace", Kinds("(System.Collections.Gen")["Generic"]);
+
+    [Fact]
+    public void TheNamesBoundAroundTheCursor_AreOffered()
+    {
+        Assert.Equal("local", Kinds("(define (area radius) (* ra")["radius"]);
+        Assert.Equal("parameter", Details("(define (area radius) (* ra")["radius"]);
+        Assert.Equal("let name", Details("(let (total 0) (to")["total"]);
+        Assert.DoesNotContain("radius", Complete("(define (area radius) radius)\n(ra").Items);
+        Assert.Equal("local", Kinds("(define (f map) (ma")["map"]); // hiding the built-in
+    }
+
+    [Fact]
+    public void Keywords_AreOfferedFromTheFormsAroundTheCursorAndFromTheText()
+    {
+        Assert.Equal(":ref", Complete("(require \"lib.lsp\" :ref").Replaced);
+        Assert.Contains(":refer", Complete("(require \"lib.lsp\" :ref").Items);
+        Assert.Contains(":implements", Complete("(defclass shape (:imp").Items);
+        Assert.Contains(":priority", Complete("(define job (list :priority 1))\n(get job :pri").Items);
+        Assert.Equal("keyword", Kinds("(match x :el")[":else"]);
+        Assert.DoesNotContain(Complete("(re").Items, i => i.StartsWith(':'));
+    }
+
+    [Fact]
+    public void WhatIsNearerComesFirst_ThenWhatMatchesInCase()
+    {
+        var (_, items) = Complete("(define max-width 1)\n(define (f maxi) (ma");
+        Assert.Equal(["maxi", "max-width"], items.Take(2));
+        Assert.True(items.ToList().IndexOf("map") > 1);
+    }
+
+    [Fact]
+    public void ANameCanBeDocumentedInFull()
+    {
+        var evaluator = new Evaluator();
+        var completer = new Completer(evaluator);
+        var map = completer.Documentation("map")!;
+        Assert.StartsWith("(map f coll & colls)", map);
+        Assert.Contains("function", map.Split('\n')[1]);
+        Assert.Contains("Gives a lazy sequence of f called", map);
+        Assert.Contains("(if test then [else])", completer.Documentation("if"));
+        Assert.Null(completer.Documentation("not-a-name"));
+        Assert.Equal("(define (squarer x)", completer.Documentation("squarer", "(define (squarer x)\n  (* x x))")?.Split('\n')[0]);
+    }
+
+    [Fact]
+    public void AClassOfTheTextOffersItsStaticMembers()
+    {
+        var (replaced, items) = Complete("(defclass Counter (static Make (n) Counter 1) (static Zero () Counter 0) (method Bump (this) void 1))\n(Counter:");
+        Assert.Equal("", replaced);
+        Assert.Equal(["Make", "Zero"], items);
+    }
+
+    [Fact]
+    public void AClassBodyOffersItsFormsBeforeABracketIsTyped()
+    {
+        var (replaced, items) = Complete("(defclass C ", "");
+        Assert.Equal("", replaced);
+        Assert.Contains("(method", items);
+        Assert.Contains("(property", items);
+        Assert.Contains("(:implements", items);
+        Assert.Equal("(method Name (this parameter...) ReturnType body...)", Details("(defclass C ")["(method"]);
+        Assert.Contains("(method", Complete("(defclass C (property P int)\n  ").Items);
+        Assert.DoesNotContain("(method", Complete("(defclass ").Items); // the name comes first
+        Assert.Empty(Complete("(if true ").Items);
+    }
+
+    [Fact]
+    public void WhereATypeIsWritten_OnlyTypesAreOffered()
+    {
+        var (replaced, items) = Complete("(defclass C (property P ");
+        Assert.Equal("", replaced);
+        Assert.Contains("int", items);
+        Assert.Contains("string", items);
+        Assert.Contains("System", items); // to go on to a type of a namespace
+        Assert.DoesNotContain("map", items);
+        Assert.DoesNotContain("if", items);
+        Assert.Contains("int", Complete("(defclass C (property P in").Items);
+        Assert.DoesNotContain("inc", Complete("(defclass C (property P in").Items);
+    }
+
+    [Fact]
+    public void TheTypesTheTextDefinesAreOfferedFirst()
+    {
+        var text = "(defclass Person (property Name string))\n(definterface IShape (property Area double get))\n(defrecord point (x y))\n(defclass C (property P ";
+        var (_, items) = Complete(text);
+        Assert.Equal(["C", "IShape", "Person", "point"], items.Take(4).Order(StringComparer.Ordinal)); // C is the class being written, which may name itself
+        Assert.Equal("class", Kinds(text)["Person"]);
+        Assert.Equal("int", items.Single(i => i == "int"));
+    }
+
+    [Fact]
+    public void ACallInATypesPlace_IsCompletedAsAnyCallIs()
+    {
+        Assert.Contains("map", Complete("(defclass C (property P (ma").Items);
+        Assert.Contains("typeof", Complete("(new (type").Items);
+    }
+
+    [Fact]
+    public void ATypesNamespacesAreDrilledInto() => Assert.Contains("Generic", Complete("(defclass C (property P System.Collections.Gen").Items);
+
+    [Fact]
+    public void TypesAreWrittenAfterTheNameOfAMethodsReturnAndOfAParameter()
+    {
+        Assert.Contains("void", Complete("(defclass C (method M (this) ").Items);
+        Assert.Contains("int", Complete("(defclass C (method M (this (n ").Items);
+        Assert.Contains("int", Complete("(defclass C (static S ((n ").Items);
+        Assert.Contains("string", Complete("(defclass C (event E ").Items);
+        Assert.Contains("string", Complete("(defclass C (:extends ").Items);
+        Assert.DoesNotContain("map", Complete("(defclass C (method M (this (n ").Items);
+    }
+
+    [Fact]
+    public void ThingsThatAreNotTypesStayNormal()
+    {
+        Assert.DoesNotContain("int", Complete("(defclass C (property ").Items); // a name
+        Assert.DoesNotContain("int", Complete("(defclass C (method M (this) void ").Items); // a body
+        Assert.Contains("map", Complete("(defclass C (method M (this) void (ma").Items);
+        Assert.Contains("string", Complete("(new str").Items);
+        Assert.Contains("string", Complete("(cast str").Items);
+        Assert.DoesNotContain("map", Complete("(cast ").Items);
+    }
+
+    [Fact]
+    public void EveryTypePlaceInASignatureIsCompletedWithTypes()
+    {
+        // Any parameter written as Type, ReturnType, Base or the like in a signature takes only types, so that a form
+        // that is added with one is held to it.
+        var cases = Evaluator.SpecialForms.Select(n => (Prefix: "", Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature, Types: Evaluator.SpecialFormOf(n)!.Types))
+            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Where(m => !m.Head.StartsWith(':')).Select(m => (Prefix: $"({b.Key} X ", Name: m.Head, m.Signature, m.Types))));
+        var checkedAny = 0;
+        foreach (var (prefix, name, signature, types) in cases)
+        foreach (var way in FormHelp.Alternatives(signature))
+        {
+            var parameters = FormHelp.Parse(way).Parameters;
+            for (var i = 0; i < parameters.Count; i++)
+            {
+                if (!FormHelp.IsTypeParameter(parameters[i], types)) continue;
+                var text = $"{prefix}({name} {string.Concat(parameters.Take(i).Select(_ => "x "))}";
+                var items = Complete(text).Items;
+                Assert.True(items.Contains("int") && !items.Contains("map"), $"Only types are offered for '{parameters[i]}' in {way}: {text}");
+                checkedAny++;
+            }
+        }
+
+        Assert.True(checkedAny > 8);
+    }
+
+    // Parameters that are named like a type but are not written as one: none yet. A form that has one says so here.
+    private static readonly HashSet<(string Form, string Parameter)> NotATypeAfterAll = [];
+
+    [Fact]
+    public void EveryDeclaredTypeIsInTheSignature_AndEveryParameterLikeATypeIsDeclared()
+    {
+        var forms = Evaluator.SpecialForms.Select(n => (Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature, Types: Evaluator.SpecialFormOf(n)!.Types))
+            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Select(m => (Name: $"{b.Key}/{m.Head}", m.Signature, m.Types))));
+        foreach (var (name, signature, types) in forms)
+        {
+            var parameters = FormHelp.Alternatives(signature).SelectMany(w => FormHelp.Parse(w).Parameters)
+                .Select(p => p.EndsWith("...", StringComparison.Ordinal) ? p[..^3] : p).ToHashSet();
+            var words = System.Text.RegularExpressions.Regex.Split(signature, @"[^A-Za-z]+").ToHashSet();
+            foreach (var type in types) Assert.True(words.Contains(type), $"{name} declares '{type}', which its signature does not have: {signature}");
+            foreach (var parameter in parameters.Where(FormHelp.LooksLikeAType))
+                Assert.True(types.Contains(parameter) || NotATypeAfterAll.Contains((name, parameter)), $"{name} has '{parameter}', which looks like a type: declare it, or list it as not one: {signature}");
+        }
+    }
+
+    [Fact]
     public void ADotNetName_HasNoDescription() => Assert.Null(Details("(System.Collections.Gen")["Generic"]);
 
     [Fact]

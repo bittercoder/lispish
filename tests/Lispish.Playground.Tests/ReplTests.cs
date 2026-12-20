@@ -35,6 +35,32 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task Complete_SaysWhatKindEachIs()
+    {
+        await Run("(define (frobnicate x) x)");
+        Assert.Equal("function", _session.Complete("(frob", 5).Kind(0));
+        Assert.Equal("local", _session.Complete("(define (f frobs) (frob", 23).Kind(0));
+    }
+
+    [Fact]
+    public async Task Documentation_GivesAllThatIsWrittenOfAName()
+    {
+        await Run("(define (frobnicate x) \"Frobs x.\\nAt length.\" x)");
+        Assert.Equal("(frobnicate x)\nfunction\n\nFrobs x.\nAt length.", _session.Documentation("frobnicate", ""));
+        Assert.Null(_session.Documentation("not-a-name", ""));
+    }
+
+    [Fact]
+    public async Task Signature_ShowsTheCallAtTheCursor_IncludingWhatTheSessionDefined()
+    {
+        await Run("(define (frobnicate x y) x)");
+        var help = _session.Signature("(frobnicate 1 ", 14)!;
+        Assert.Equal("(frobnicate x y)", help.Label);
+        Assert.Equal(1, help.Active);
+        Assert.Null(_session.Signature("(frobnicate 1) ", 15));
+    }
+
+    [Fact]
     public void Complete_CanOfferEverything_BeforeAnythingIsTyped()
     {
         Assert.Empty(_session.Complete("(", 1).Items);

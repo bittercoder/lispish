@@ -87,6 +87,52 @@ public class LineEditorCompletionTests
         Assert.Contains("> apple  a ve", output.ToString());
     }
 
+    [Fact]
+    public void WhatEachSuggestionIsIsMarkedBeforeItsName()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => new Completions(0, ["apple", "apricot"], null, ["function", null]));
+        editor.ReadLine("> ");
+        Assert.Contains("> ƒ apple", output.ToString());
+        Assert.Contains("    apricot", output.ToString()); // not known: no mark, but the names stay in line
+    }
+
+    [Fact]
+    public void WhatIsWrittenOfTheChosenSuggestionIsShownBelowTheList()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Down, Enter, Enter]);
+        var asked = new List<(string, string)>();
+        var editor = new LineEditor(keys.Dequeue, output, () => 80, color: false,
+            (text, cursor) => new Completions(0, ["apple", "apricot"]), null, null,
+            (name, text) =>
+            {
+                asked.Add((name, text));
+                return $"({name} x)\nfunction\n\nDoes {name}.";
+            });
+        editor.ReadLine("> ");
+        var shown = output.ToString();
+        Assert.Contains("  (apple x)", shown);
+        Assert.Contains("  Does apricot.", shown); // after Down
+        Assert.Equal([("apple", "a"), ("apricot", "a")], asked.Distinct());
+    }
+
+    [Fact]
+    public void TheDocumentationIsCutToTheWidth_AndToAFewLines()
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. Typed("a"), Enter]);
+        var editor = new LineEditor(keys.Dequeue, output, () => 12, color: false,
+            (text, cursor) => new Completions(0, ["apple"]), null, null,
+            (name, text) => string.Join("\n", Enumerable.Range(1, 20).Select(i => $"line {i} is long")));
+        editor.ReadLine("> ");
+        Assert.Contains("  line 1 is\r\n", output.ToString());
+        Assert.DoesNotContain("line 1 is l", output.ToString()); // cut at the width less one
+        Assert.DoesNotContain("line 9", output.ToString());
+    }
+
     private static readonly string[] Words = ["apple", "apricot", "banana"];
 
     private static string? Line(params ConsoleKeyInfo[][] keys) => Read(Words, 80, keys).Lines.Single();
@@ -190,4 +236,43 @@ public class LineEditorCompletionTests
             (text, cursor) => Complete(text, cursor, Words), keyWaiting: () => queue.Count > 0);
         Assert.Equal("ap 1", editor.ReadLine("> "));
     }
+}
+
+public class LineEditorSignatureTests
+{
+    private static ConsoleKeyInfo Key(char c) => new(c, default, false, false, false);
+    private static ConsoleKeyInfo Enter => new('\r', ConsoleKey.Enter, false, false, false);
+
+    private static SignatureLine? Fake(string text, int cursor) =>
+        text[..cursor].EndsWith("(f ") ? new SignatureLine("(f a b)", [(3, 4), (5, 6)], 1)
+        : text[..cursor].EndsWith("(h ") ? new SignatureLine("(h x)", [(3, 4)], 0, "options: :a; members: b c") : null;
+
+    private static string Typed(string typed, bool color, int width = 80)
+    {
+        var output = new StringWriter();
+        var keys = new Queue<ConsoleKeyInfo>([.. typed.Select(Key), Enter]);
+        new LineEditor(keys.Dequeue, output, () => width, color, signature: Fake).ReadLine("> ");
+        return output.ToString();
+    }
+
+    [Fact]
+    public void TheSignatureIsShownBelowTheLineWhileTheCursorIsInACall()
+    {
+        var shown = Typed("(f ", color: false);
+        Assert.Contains("  (f a ‹b›)", shown);
+    }
+
+    [Fact]
+    public void WhatCanBeWrittenNextIsShownUnderTheSignature()
+    {
+        var shown = Typed("(h ", color: false);
+        Assert.Contains("  (h ‹x›)\r\n  options: :a; members: b c", shown);
+    }
+
+    [Fact]
+    public void TheSignatureIsNotShownOutsideACall() => Assert.DoesNotContain("(f a b)", Typed("(g ", color: false));
+
+    [Fact]
+    public void TheParameterBeingWrittenIsInReverseWhereThereIsColour() =>
+        Assert.Contains("(f a \u001b[7mb\u001b[0m)", Typed("(f ", color: true));
 }

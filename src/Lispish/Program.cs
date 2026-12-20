@@ -30,9 +30,12 @@ static void Run()
     var color = string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("NO_COLOR"));
     var evaluator = new Evaluator();
     var completer = new Completer(evaluator);
+    var signatures = new SignatureHelper(evaluator);
     var editor = new LineEditor(() => Console.ReadKey(intercept: true), Console.Out, () => Console.WindowWidth, color,
         (text, cursor) => completer.Complete(text, cursor), () => Console.KeyAvailable,
-        completeAll: (text, cursor) => completer.Complete(text, cursor, all: true));
+        completeAll: (text, cursor) => completer.Complete(text, cursor, all: true),
+        document: (name, text) => completer.Documentation(name, text),
+        signature: (text, cursor) => signatures.At(text, cursor));
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
     Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);

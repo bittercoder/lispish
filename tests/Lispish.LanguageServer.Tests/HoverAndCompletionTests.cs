@@ -98,6 +98,25 @@ public class HoverAndCompletionTests
         Assert.Contains(items, i => (string?)i!["label"] == "filter");
     }
 
+    private static int? KindOf(JsonArray items, string label) => (int?)items.Single(i => (string?)i!["label"] == label)!["kind"];
+
+    [Fact]
+    public void ItemsHaveTheKindOfWhatTheyAre()
+    {
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, "(define total 3)\n(defrecord point (x y))\n(define (area r) r)\n(ma");
+        var items = client.Request("textDocument/completion", At(3, 3))["result"]!["items"]!.AsArray();
+        Assert.Equal(3, KindOf(items, "map")); // function
+
+        client.Open(Uri, "(define total 3)\n(defrecord point (x y))\n(to");
+        Assert.Equal(6, KindOf(client.Request("textDocument/completion", At(2, 3))["result"]!["items"]!.AsArray(), "total")); // variable
+        client.Open(Uri, "(defrecord point (x y))\n(poi");
+        Assert.Equal(22, KindOf(client.Request("textDocument/completion", At(1, 4))["result"]!["items"]!.AsArray(), "point")); // struct
+        client.Open(Uri, "(quot");
+        Assert.Equal(14, KindOf(client.Request("textDocument/completion", At(0, 5))["result"]!["items"]!.AsArray(), "quote")); // keyword
+    }
+
     [Fact]
     public void OffersNothingWhereNoNameIsBeingTyped()
     {

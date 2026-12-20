@@ -83,6 +83,26 @@ test('completions are asked for at the cursor, and come back as a start and item
     assert.deepEqual(await asked, { start: 1, items: ['for', 'format'], details: ['macro', null] });
 });
 
+test('the documentation of a name is asked for with the text it may be defined in', async () => {
+    const lispish = runtime();
+    const asked = lispish.documentation('map', '(ma');
+    const { method, args } = worker().sent[0];
+    assert.deepEqual([method, args], ['Documentation', ['map', '(ma']]);
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '(map f coll)\nfunction' });
+    assert.equal(await asked, '(map f coll)\nfunction');
+});
+
+test('how the call at the cursor is written is asked for, and is nothing outside a call', async () => {
+    const lispish = runtime();
+    const asked = lispish.signature('(map ', 5);
+    assert.deepEqual([worker().sent[0].method, worker().sent[0].args], ['Signature', ['(map ', 5]]);
+    worker().say({ type: 'done', id: worker().sent[0].id, result: '{"label":"(map f coll)","parameters":[[5,6],[7,11]],"active":0,"hint":null}' });
+    assert.deepEqual(await asked, { label: '(map f coll)', parameters: [[5, 6], [7, 11]], active: 0, hint: null });
+    const none = lispish.signature('x ', 2);
+    worker().say({ type: 'done', id: worker().sent[1].id, result: '' });
+    assert.equal(await none, null);
+});
+
 test('stop kills the worker, and the next run has another', async () => {
     const lispish = runtime();
     const run = lispish.run('(loop)', () => { });

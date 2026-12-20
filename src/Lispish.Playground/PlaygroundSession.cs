@@ -24,6 +24,12 @@ public sealed class PlaygroundSession
     /// <summary>What could be typed at the cursor, from what the session has defined and what .NET has.</summary>
     public Completions Complete(string text, int cursor, bool all = false) => _state.Completer.Complete(text, cursor, all);
 
+    /// <summary>How the call that the cursor is in is written, or null if it is in none that is known.</summary>
+    public SignatureLine? Signature(string text, int cursor) => _state.Signatures.At(text, cursor);
+
+    /// <summary>All that is written of a name that completion offered: how it is written, what kind it is and what it does.</summary>
+    public string? Documentation(string name, string text) => _state.Completer.Documentation(name, text);
+
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
     public void Reset() => _state = new State(this);
 
@@ -139,6 +145,7 @@ public sealed class PlaygroundSession
             };
             Unavailable.In(_evaluator);
             Completer = new Completer(_evaluator);
+            Signatures = new SignatureHelper(_evaluator);
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false);
         }
 
@@ -147,6 +154,7 @@ public sealed class PlaygroundSession
         public void LimitSteps(long? steps) => _evaluator.LimitSteps(steps);
 
         public Completer Completer { get; }
+        public SignatureHelper Signatures { get; }
 
         public void Emit(OutputKind kind, string text) => Emit(new PlaygroundOutput(kind, text));
 

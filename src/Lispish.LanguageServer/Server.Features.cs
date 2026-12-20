@@ -191,26 +191,66 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
         var completions = new Completer(Evaluator).Complete(text, cursor);
+        if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
+            completions = statics;
         var start = completions.Items.Count > 0 ? completions.Start : index.NameStart(cursor);
-        if (start is { } from && from < cursor)
+        if (start is { } from && (from < cursor || completions.Items.Count > 0))
         {
             var typed = text[from..cursor];
             var range = index.Range(from, cursor);
-            var own = _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
+            // The names of the text and of what it imports are for a name, not for what follows a colon or a slash.
+            var plain = completions.Items.Count == 0 || completions.Start == index.NameStart(cursor) && typed.Length > 0 && !completions.Exclusive;
+            var own = !plain ? [] : _definedNames.GetValueOrDefault(uri, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
-            foreach (var name in completions.Items.Concat(own).Concat(ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
+            var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
+            var order = 0;
+            foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames(uri, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
-                    ["kind"] = 3, // function: the commonest thing to call
-                    ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
+                    ["sortText"] = $"{order++:D5}", // the order the completer ranked them in
+                    ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
+                    ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 });
         }
 
         return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
     }
+
+    // The static members of a class that another file of the workspace defines, for a name such as Class:Mem being typed.
+    private Completions? ClassStatics(string uri, string text, TextIndex index, int cursor)
+    {
+        if (index.NameStart(cursor) is not { } from || _workspace.Find(uri) is not { } file) return null;
+        var token = text[from..cursor];
+        var colon = token.IndexOf(':');
+        if (colon <= 0 || token.IndexOf(':', colon + 1) >= 0) return null;
+        var syntaxOf = new Dictionary<string, Syntax>();
+        if (ClassForm(file, token[..colon], syntaxOf) is not { } owner) return null;
+        var typed = token[(colon + 1)..];
+        string[] names =
+        [
+            .. ClassMembers(owner.Text, owner.Form, "static").Where(s => s.Children.Count > 1).Select(s => Word(owner.Text, s.Children[1]))
+                .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase)).Distinct().Order(StringComparer.Ordinal)
+        ];
+        return names.Length == 0 ? null : new Completions(from + colon + 1, names, null, [.. names.Select(_ => "member")]);
+    }
+
+    // The number that a language client knows an item's kind by. Without a kind, a name is most likely something to call.
+    private static int ItemKind(string? kind) => kind switch
+    {
+        "special-form" or "macro" or "command" or "member-form" => 14, // keyword
+        "value" or "local" => 6, // variable
+        "record-type" => 22, // struct
+        "class" or "built-in-type" or "type" => 7,
+        "protocol" => 8, // interface
+        "namespace" => 9, // module
+        "member" => 2, // method
+        "keyword" => 12, // value
+        _ => 3 // function
+    };
 
     // The names that a document's requires bring in: alias/name for each export once an alias and slash are typed, else the :refer names.
     private IEnumerable<string> ImportedNames(string uri, string typed)
