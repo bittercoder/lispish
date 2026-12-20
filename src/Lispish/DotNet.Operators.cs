@@ -8,19 +8,42 @@ internal static partial class DotNet
     /// <summary>Applies an operator, such as <c>op_Addition</c>, to operands at least one of which is a .NET object.</summary>
     public static bool TryOperator(string method, out SExprBase result, params SExprBase[] operands)
     {
-        var methods = operands.Select(Natural)
-            .Where(o => o is not null and not SExprBase)
-            .Select(o => o!.GetType())
-            .Distinct()
-            .SelectMany(t => OperatorsOf(t, method))
-            .Distinct()
-            .Where(m => Match(m, operands) is not null)
-            .ToArray<MethodBase>();
-
         result = null!;
-        if (methods.Length == 0) return false;
-        result = Invoke(methods, null, operands, method);
+        var methods = OperatorGroup(method, operands);
+        if (methods.Length == 0 || !TryResolve(methods, operands, null, method, out var chosen)) return false;
+        result = Call(chosen, null, method);
         return true;
+    }
+
+    // The operators of that name on the types of the .NET operands, kept for the same types as the last call had.
+    private static MethodBase[] OperatorGroup(string method, SExprBase[] operands)
+    {
+        var types = new List<Type>(operands.Length);
+        foreach (var operand in operands)
+            if (Natural(operand) is { } natural and not SExprBase && !types.Contains(natural.GetType()))
+                types.Add(natural.GetType());
+        if (types.Count == 0) return [];
+        if (!types.TrueForAll(IsFixed)) return Gather(method, types);
+        var key = new OperatorKey(method, types.ToArray());
+        return OperatorGroups.GetOrAdd(key, static k => Gather(k.Name, k.Types));
+    }
+
+    private static MethodBase[] Gather(string method, IEnumerable<Type> types) =>
+        types.SelectMany(t => OperatorsOf(t, method)).Distinct().ToArray<MethodBase>();
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<OperatorKey, MethodBase[]> OperatorGroups = new();
+
+    private sealed record OperatorKey(string Name, Type[] Types)
+    {
+        public bool Equals(OperatorKey? other) => other is not null && Name == other.Name && SameItems(Types, other.Types);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(Name);
+            foreach (var type in Types) hash.Add(type);
+            return hash.ToHashCode();
+        }
     }
 
     /// <summary>
