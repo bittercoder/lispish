@@ -582,7 +582,7 @@ public sealed partial class Evaluator
             ValueTask task => task.AsTask(),
             _ when awaited.GetType() is { IsGenericType: true } type
                 && type.GetGenericTypeDefinition() == typeof(ValueTask<>) =>
-                (Task)type.GetMethod(nameof(ValueTask<int>.AsTask))!.Invoke(awaited, null)!,
+                DotNet.AsTask(awaited),
             _ => null
         };
     }
@@ -593,7 +593,7 @@ public sealed partial class Evaluator
         for (var type = task.GetType(); type is not null; type = type.BaseType)
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
                 return type.GetGenericArguments()[0].FullName != "System.Threading.Tasks.VoidTaskResult"
-                    ? DotNet.ToLispish(type.GetProperty(nameof(Task<int>.Result))!.GetValue(task))
+                    ? DotNet.ToLispish(DotNet.ResultOfTask(task, type))
                     : NilValue.Instance;
         return NilValue.Instance;
     }

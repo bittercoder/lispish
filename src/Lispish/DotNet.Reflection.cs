@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Lispish;
@@ -134,6 +135,34 @@ internal static partial class DotNet
             return null;
         }
     }
+
+    private static readonly ConcurrentDictionary<Type, Func<Task, Evaluator?, Task>> ConvertResults = new();
+    private static readonly ConcurrentDictionary<Type, MethodInfo> FromResults = new();
+    private static readonly ConcurrentDictionary<Type, Func<object, Task>> ValueTaskConversions = new();
+    private static readonly ConcurrentDictionary<Type, Func<Task, object?>> TaskResults = new();
+
+    // Waits for a task, and converts what it gave to the type.
+    private static Func<Task, Evaluator?, Task> ConvertResultFor(Type value) => ConvertResults.GetOrAdd(value, static v =>
+        typeof(DotNet).GetMethod(nameof(ConvertResult), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(v).CreateDelegate<Func<Task, Evaluator?, Task>>());
+
+    private static MethodInfo FromResultFor(Type value) => FromResults.GetOrAdd(value, static v =>
+        typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(v));
+
+    /// <summary>The task that a <c>ValueTask&lt;T&gt;</c> of any T stands for.</summary>
+    internal static Task AsTask(object valueTask) => ValueTaskConversions.GetOrAdd(valueTask.GetType(), static type =>
+    {
+        var parameter = Expression.Parameter(typeof(object));
+        return Expression.Lambda<Func<object, Task>>(Expression.Call(
+            Expression.Convert(parameter, type), nameof(ValueTask<int>.AsTask), null), parameter).Compile();
+    })(valueTask);
+
+    /// <summary>The result of a task of a type, which may be private to .NET, so that only reflection can say it.</summary>
+    internal static object? ResultOfTask(Task task, Type taskType) => TaskResults.GetOrAdd(taskType, static type =>
+    {
+        var getter = type.GetProperty(nameof(Task<int>.Result))!.GetMethod!;
+        return task => getter.Invoke(task, null);
+    })(task);
 
     private readonly record struct ClosedKey(MethodInfo Definition, Type[] Arguments) : IEquatable<ClosedKey>
     {

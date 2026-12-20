@@ -182,8 +182,7 @@ internal static partial class DotNet
             var pending = Evaluator.TaskOf(result);
             if (pending is not null && returns == typeof(ValueTask)) return new ValueTask(pending);
             if (pending is not null && value != typeof(void) && !typeof(Task<>).MakeGenericType(value).IsInstanceOfType(pending))
-                pending = (Task)typeof(DotNet).GetMethod(nameof(ConvertResult), BindingFlags.NonPublic | BindingFlags.Static)!
-                    .MakeGenericMethod(value).Invoke(null, [pending, evaluator ?? Evaluator.Current])!;
+                pending = ConvertResultFor(value)(pending, evaluator ?? Evaluator.Current);
             if (pending is not null)
                 return definition == typeof(ValueTask<>) ? Activator.CreateInstance(returns, pending) : pending;
 
@@ -192,7 +191,7 @@ internal static partial class DotNet
             if (returns == typeof(ValueTask)) return default(ValueTask);
             return definition == typeof(ValueTask<>)
                 ? Activator.CreateInstance(returns, inner)
-                : typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(value).Invoke(null, [inner]);
+                : FromResultFor(value).Invoke(null, [inner]);
         });
     }
 

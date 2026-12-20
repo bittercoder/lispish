@@ -51,7 +51,11 @@ internal static partial class DotNet
         if (Keywords.TryGetValue(name, out type!)) return true;
 
         if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
-            return TryMakeGeneric(definition, arguments, out type);
+        {
+            if (!TryMakeGeneric(definition, arguments, out type)) return false;
+            Types[name] = type;
+            return true;
+        }
 
         // Misses are not remembered, as an assembly loaded later may have the type.
         var metadataName = MetadataName(name);

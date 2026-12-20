@@ -996,10 +996,17 @@ internal static class MessageCopy
         _ => item
     };
 
+    // How a collection of a type is copied, found once as reflection is slow.
+    private sealed record CopyPlan(System.Reflection.PropertyInfo? Comparer, System.Reflection.MethodInfo? Add);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, CopyPlan> CopyPlans = new();
+
     private static object Copy(object value, int depth)
     {
         var type = value.GetType();
-        var comparer = type.GetProperty("Comparer")?.GetValue(value);
+        var plan = CopyPlans.GetOrAdd(type, static t => new CopyPlan(
+            t.GetProperty("Comparer"), typeof(System.Collections.IDictionary).IsAssignableFrom(t) ? null : t.GetMethod(nameof(HashSet<int>.Add))));
+        var comparer = plan.Comparer?.GetValue(value);
         var copy = comparer is null ? Activator.CreateInstance(type)! : Activator.CreateInstance(type, comparer)!;
         if (value is System.Collections.IDictionary dictionary)
         {
@@ -1008,8 +1015,7 @@ internal static class MessageCopy
             return copy;
         }
 
-        var add = type.GetMethod(nameof(HashSet<int>.Add))!;
-        foreach (var item in (System.Collections.IEnumerable)value) add.Invoke(copy, [CopyOf(item, depth)]);
+        foreach (var item in (System.Collections.IEnumerable)value) plan.Add!.Invoke(copy, [CopyOf(item, depth)]);
         return copy;
     }
 }

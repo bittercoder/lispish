@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -12,7 +13,12 @@ internal static partial class DotNet
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
-    private static MethodInfo? Signature(Type type) =>
+    private static readonly ConcurrentDictionary<Type, MethodInfo?> Signatures = new();
+
+    private static MethodInfo? Signature(Type type) => !IsFixed(type) ? FindSignature(type)
+        : Signatures.GetOrAdd(type, static t => FindSignature(t));
+
+    private static MethodInfo? FindSignature(Type type) =>
         typeof(Delegate).IsAssignableFrom(type) && !type.IsAbstract ? type.GetMethod("Invoke") : null;
 
     private static bool TryConvertToDelegate(SExprBase function, Type target, out Converted converted)
@@ -74,11 +80,28 @@ internal static partial class DotNet
                 : FromDelegate(result, returns);
         };
 
+        return DelegateFactory(type, signature)(call);
+    }
+
+    // Compiling is slow, and a function made afresh, such as one written inside a loop, would otherwise compile again
+    // each time. So what is compiled is a factory for the delegate type, which any function's call can be given to.
+    private static readonly ConcurrentDictionary<Type, Func<Func<object?[], object?>, Delegate>> DelegateFactories = new();
+
+    private static Func<Func<object?[], object?>, Delegate> DelegateFactory(Type type, MethodInfo signature) =>
+        IsFixed(type)
+            ? DelegateFactories.GetOrAdd(type, static (t, s) => CompileFactory(t, s), signature)
+            : CompileFactory(type, signature);
+
+    private static Func<Func<object?[], object?>, Delegate> CompileFactory(Type type, MethodInfo signature)
+    {
+        var returns = signature.ReturnType;
+        var call = Expression.Parameter(typeof(Func<object?[], object?>));
         var parameters = signature.GetParameters().Select(p => Expression.Parameter(p.ParameterType)).ToArray();
-        Expression body = Expression.Invoke(Expression.Constant(call),
+        Expression body = Expression.Invoke(call,
             Expression.NewArrayInit(typeof(object), parameters.Select(p => Expression.Convert(p, typeof(object)))));
         body = returns == typeof(void) ? Expression.Block(typeof(void), body) : Expression.Convert(body, returns);
-        return Expression.Lambda(type, body, parameters).Compile();
+        return Expression.Lambda<Func<Func<object?[], object?>, Delegate>>(
+            Expression.Convert(Expression.Lambda(type, body, parameters), typeof(Delegate)), call).Compile();
     }
 
     // Nothing waits for an async function given to a delegate that returns nothing. C# would end the process if it
