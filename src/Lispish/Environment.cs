@@ -18,11 +18,6 @@ internal sealed class Cell(Environment owner, SExprBase value)
 
     /// <summary>One weak reference to this binding, for all that remember it.</summary>
     public WeakReference<Cell> Weak => _weak ??= new(this);
-
-    public void S()
-    {
-        
-    }
 }
 
 /// <summary>The class that methods were written in, which is only known once it has been made.</summary>
