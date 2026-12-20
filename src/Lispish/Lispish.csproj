@@ -10,6 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lispish.Playground" />
     <InternalsVisibleTo Include="lispish-lsp" />
+    <InternalsVisibleTo Include="lispish-dap" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />
   </ItemGroup>

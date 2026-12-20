@@ -3,6 +3,7 @@
     <Project Path="src/Lispish/Lispish.csproj" />
     <Project Path="src/Lispish.Playground/Lispish.Playground.csproj" />
     <Project Path="src/Lispish.LanguageServer/Lispish.LanguageServer.csproj" />
+    <Project Path="src/Lispish.DebugAdapter/Lispish.DebugAdapter.csproj" />
     <Project Path="src/Lispish.Site/Lispish.Site.csproj" />
     <Project Path="src/Lispish.Wasm/Lispish.Wasm.csproj" />
     <Project Path="src/Lispish.Web/Lispish.Web.csproj" />
@@ -13,6 +14,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />
     <Project Path="tests/Lispish.LanguageServer.Tests/Lispish.LanguageServer.Tests.csproj" />
+    <Project Path="tests/Lispish.DebugAdapter.Tests/Lispish.DebugAdapter.Tests.csproj" />
     <Project Path="tests/Lispish.Playground.Tests/Lispish.Playground.Tests.csproj" />
     <Project Path="tests/Lispish.Site.Tests/Lispish.Site.Tests.csproj" />
     <Project Path="tests/Lispish.Web.Tests/Lispish.Web.Tests.csproj" />

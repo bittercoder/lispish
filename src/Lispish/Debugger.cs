@@ -53,7 +53,8 @@ public sealed class DebugFrame
     public IReadOnlyList<(string Name, SExprBase Value)> LocalValues() => [.. Env.Locals()];
 
     /// <summary>Evaluates code in the frame's scope.</summary>
-    public SExprBase Evaluate(Evaluator evaluator, SExprBase code) => evaluator.EvalInScope(code, Env);
+    public SExprBase Evaluate(Evaluator evaluator, SExprBase code) =>
+        Debugger.Quietly(() => evaluator.EvalInScope(code, Env));
 }
 
 public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFrame> frames)
@@ -77,6 +78,7 @@ public sealed class Debugger : IDisposable
     private volatile bool _pause;
 
     [ThreadStatic] private static ThreadState? t_state;
+    [ThreadStatic] private static bool t_quiet;
 
     public Debugger(Evaluator evaluator)
     {
@@ -98,6 +100,21 @@ public sealed class Debugger : IDisposable
         if (set.Count == 0) copy.Remove(source);
         else copy[source] = set;
         _breakpoints = copy;
+    }
+
+    /// <summary>Runs code that is not to be stopped in, as an expression a person asks the value of while stopped.</summary>
+    public static T Quietly<T>(Func<T> code)
+    {
+        var outer = t_quiet;
+        t_quiet = true;
+        try
+        {
+            return code();
+        }
+        finally
+        {
+            t_quiet = outer;
+        }
     }
 
     /// <summary>Stops at the next line any thread reaches.</summary>
@@ -131,11 +148,15 @@ public sealed class Debugger : IDisposable
     private ThreadState State() => t_state is { } s && s.Owner == this ? s : t_state = new ThreadState(this);
 
     // A function has been called, from a call written at this place.
-    internal void Enter(ClosureValue function) => State().Stack.Add(new Activation(function));
+    internal void Enter(ClosureValue function)
+    {
+        if (!t_quiet) State().Stack.Add(new Activation(function));
+    }
 
     // A tail call: the function takes the place of the one that made it, so there is no more to see of that one.
     internal void Replace(ClosureValue function)
     {
+        if (t_quiet) return;
         var top = State().Stack[^1];
         top.Function = function;
         top.Last = default;
@@ -143,6 +164,7 @@ public sealed class Debugger : IDisposable
 
     internal void Leave()
     {
+        if (t_quiet) return;
         var stack = State().Stack;
         if (stack.Count > 1) stack.RemoveAt(stack.Count - 1);
     }
@@ -150,6 +172,7 @@ public sealed class Debugger : IDisposable
     // A list is about to be evaluated, in this scope.
     internal void Evaluating(List list, Environment env)
     {
+        if (t_quiet) return;
         var state = State();
         var top = state.Stack[^1];
         var at = list.Position;

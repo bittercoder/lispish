@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(LispishFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>lispish-dap</AssemblyName>
+    <RootNamespace>Lispish.DebugAdapter</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Lispish.DebugAdapter.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The framing is the same as the Language Server Protocol's. -->
+    <Compile Include="..\Lispish.LanguageServer\JsonRpc.cs" Link="JsonRpc.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lispish\Lispish.csproj" />
+  </ItemGroup>
+
+</Project>

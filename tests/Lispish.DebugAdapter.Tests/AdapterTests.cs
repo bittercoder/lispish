@@ -1,0 +1,261 @@
+using System.IO.Pipelines;
+using System.Text.Json.Nodes;
+using Lispish.DebugAdapter;
+using Lispish.LanguageServer;
+
+namespace Lispish.DebugAdapter.Tests;
+
+/// <summary>A client of the adapter: sends requests, and keeps the events that arrive while it waits for an answer.</summary>
+internal sealed class Client : IDisposable
+{
+    private readonly JsonRpc _toAdapter, _fromAdapter;
+    private readonly List<JsonNode> _events = [];
+    private readonly Task<int> _running;
+    private int _seq;
+
+    public Client()
+    {
+        Pipe requests = new(), replies = new();
+        _toAdapter = new JsonRpc(Stream.Null, requests.Writer.AsStream());
+        _fromAdapter = new JsonRpc(replies.Reader.AsStream(), Stream.Null);
+        var adapter = new Adapter(new JsonRpc(requests.Reader.AsStream(), replies.Writer.AsStream()));
+        _running = Task.Run(adapter.Run);
+    }
+
+    public JsonNode Request(string command, JsonObject? arguments = null)
+    {
+        var seq = ++_seq;
+        _toAdapter.Write(new JsonObject
+        {
+            ["seq"] = seq, ["type"] = "request", ["command"] = command, ["arguments"] = arguments ?? [],
+        });
+        while (true)
+        {
+            var message = Next();
+            if (message["type"]!.GetValue<string>() == "response" && message["request_seq"]!.GetValue<int>() == seq)
+                return message;
+            _events.Add(message);
+        }
+    }
+
+    public JsonNode Event(string name)
+    {
+        while (true)
+        {
+            if (_events.FindIndex(e => e["event"]?.GetValue<string>() == name) is >= 0 and var found)
+            {
+                var result = _events[found];
+                _events.RemoveAt(found);
+                return result;
+            }
+            _events.Add(Next());
+        }
+    }
+
+    public IEnumerable<string> Output() =>
+        _events.Where(e => e["event"]?.GetValue<string>() == "output").Select(e => e["body"]!["output"]!.GetValue<string>());
+
+    private JsonNode Next()
+    {
+        var read = Task.Run(_fromAdapter.Read);
+        if (!read.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException("The adapter said nothing for 20 seconds");
+        return read.Result ?? throw new EndOfStreamException();
+    }
+
+    public void Dispose()
+    {
+        try { Request("disconnect"); } catch (Exception) { /* it has gone */ }
+    }
+}
+
+public sealed class AdapterTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("lispish-dap").FullName;
+    private readonly Client _client = new();
+
+    public void Dispose()
+    {
+        _client.Dispose();
+        Directory.Delete(_folder, true);
+    }
+
+    private string Program(string text)
+    {
+        var path = Path.Combine(_folder, "program.lsp");
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private static string Repository()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "Lispish.slnx"))) return d.FullName;
+        throw new InvalidOperationException("The repository was not found");
+    }
+
+    private void Start(string program, JsonObject? launch = null, params (string Source, int[] Lines)[] breakpoints)
+    {
+        _client.Request("initialize", new JsonObject { ["adapterID"] = "lispish" });
+        _client.Event("initialized");
+        launch ??= [];
+        launch["program"] = program;
+        Assert.True(_client.Request("launch", launch)["success"]!.GetValue<bool>());
+        foreach (var (source, lines) in breakpoints)
+            _client.Request("setBreakpoints", new JsonObject
+            {
+                ["source"] = new JsonObject { ["path"] = source },
+                ["breakpoints"] = new JsonArray([..lines.Select(l => (JsonNode)new JsonObject { ["line"] = l })]),
+            });
+        _client.Request("configurationDone");
+    }
+
+    private JsonNode Top()
+    {
+        var frames = _client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["body"]!["stackFrames"]!.AsArray();
+        return frames[0]!;
+    }
+
+    private const string Add = "(define (add a b)\n  (+ a b))\n(define x (add 1 2))\n(println x)\n";
+
+    [Fact]
+    public void AStoppedProgramShowsItsFramesAndLocals()
+    {
+        var path = Program(Add);
+        Start(path, null, (path, [2]));
+
+        var stopped = _client.Event("stopped");
+        Assert.Equal("breakpoint", stopped["body"]!["reason"]!.GetValue<string>());
+        var frames = _client.Request("stackTrace")["body"]!["stackFrames"]!.AsArray();
+        Assert.Equal(["add", "<top-level>"], frames.Select(f => f!["name"]!.GetValue<string>()));
+        Assert.Equal(2, frames[0]!["line"]!.GetValue<int>());
+
+        var frame = frames[0]!["id"]!.GetValue<int>();
+        var scope = _client.Request("scopes", new JsonObject { ["frameId"] = frame })["body"]!["scopes"]![0]!;
+        var variables = _client.Request("variables", new JsonObject { ["variablesReference"] = scope["variablesReference"]!.GetValue<int>() })
+            ["body"]!["variables"]!.AsArray();
+        Assert.Equal(["a=1", "b=2"], variables.Select(v => $"{v!["name"]}={v["value"]}"));
+
+        var evaluated = _client.Request("evaluate", new JsonObject { ["expression"] = "(* a 10)", ["frameId"] = frame });
+        Assert.Equal("10", evaluated["body"]!["result"]!.GetValue<string>());
+
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void SteppingMovesTheStop()
+    {
+        var path = Program(Add);
+        Start(path, null, (path, [3]));
+        _client.Event("stopped");
+        _client.Request("stepIn");
+        var stopped = _client.Event("stopped");
+        Assert.Equal("step", stopped["body"]!["reason"]!.GetValue<string>());
+        Assert.Equal("add", Top()["name"]!.GetValue<string>());
+        _client.Request("stepOut");
+        _client.Event("stopped");
+        Assert.Equal(4, Top()["line"]!.GetValue<int>());
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void StoppingOnEntryStopsAtTheFirstLine()
+    {
+        var path = Program(Add);
+        Start(path, new JsonObject { ["stopOnEntry"] = true });
+        Assert.Equal("entry", _client.Event("stopped")["body"]!["reason"]!.GetValue<string>());
+        Assert.Equal(1, Top()["line"]!.GetValue<int>());
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void AnErrorIsShownAndEndsTheProgram()
+    {
+        var path = Program("(define a 1)\n(nope)\n");
+        Start(path);
+        _client.Event("terminated");
+        Assert.Contains(_client.Output(), line => line.Contains("nope"));
+    }
+
+    [Fact]
+    public void AListIsOpenedIntoItsItems()
+    {
+        var path = Program("(define (f xs)\n  (first xs))\n(f '(7 8))\n");
+        Start(path, null, (path, [2]));
+        _client.Event("stopped");
+        var frame = Top()["id"]!.GetValue<int>();
+        var scope = _client.Request("scopes", new JsonObject { ["frameId"] = frame })["body"]!["scopes"]![0]!;
+        var xs = _client.Request("variables", new JsonObject { ["variablesReference"] = scope["variablesReference"]!.GetValue<int>() })
+            ["body"]!["variables"]![0]!;
+        var items = _client.Request("variables", new JsonObject { ["variablesReference"] = xs["variablesReference"]!.GetValue<int>() })
+            ["body"]!["variables"]!.AsArray();
+        Assert.Equal(["[0]=7", "[1]=8"], items.Select(v => $"{v!["name"]}={v["value"]}"));
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void ABreakpointInTheCoreLibraryShowsItsEmbeddedSource()
+    {
+        var path = Program("(second '(1 2 3))\n");
+        const string core = "lispish-embedded:/core/lists.lsp";
+        Start(path, null, (core, [3]));
+
+        _client.Event("stopped");
+        var top = Top();
+        Assert.Equal("second", top["name"]!.GetValue<string>());
+        var source = top["source"]!;
+        Assert.Equal(core, source["path"]!.GetValue<string>());
+        var content = _client.Request("source", new JsonObject { ["sourceReference"] = source["sourceReference"]!.GetValue<int>() })
+            ["body"]!["content"]!.GetValue<string>();
+        Assert.Contains("(define (second coll)", content);
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void ASourceRootThatHasTheSameTextStandsForTheEmbeddedFile()
+    {
+        var path = Program("(second '(1 2 3))\n");
+        var root = Path.Combine(Repository(), "src", "Lispish");
+        var real = Path.Combine(root, "lib", "core", "lists.lsp");
+        // A breakpoint set in the real file stops in the embedded code.
+        Start(path, new JsonObject { ["lispishSourceRoot"] = root }, (real, [3]));
+
+        _client.Event("stopped");
+        var top = Top();
+        Assert.Equal("second", top["name"]!.GetValue<string>());
+        Assert.Equal(real, top["source"]!["path"]!.GetValue<string>());
+        Assert.Null(top["source"]!["sourceReference"]);
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void SteppingDoesNotGoIntoTheCoreLibraryUnlessAsked()
+    {
+        var path = Program("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        Start(path, null, (path, [2]));
+        _client.Event("stopped");
+        _client.Request("stepIn");
+        _client.Event("stopped");
+        Assert.Equal(3, Top()["line"]!.GetValue<int>());
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void SteppingCanGoIntoTheCoreLibrary()
+    {
+        var path = Program("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
+        Start(path, new JsonObject { ["stepIntoCore"] = true }, (path, [2]));
+        _client.Event("stopped");
+        _client.Request("stepIn");
+        _client.Event("stopped");
+        Assert.Equal("second", Top()["name"]!.GetValue<string>());
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+}

@@ -1,0 +1,394 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Lispish.LanguageServer;
+
+namespace Lispish.DebugAdapter;
+
+/// <summary>
+/// A Debug Adapter Protocol server for a Lispish program: it runs the program, and stops it at the breakpoints it is
+/// given and as it is stepped. The program is one thread that waits, while stopped, for a request to go on.
+/// </summary>
+internal sealed class Adapter(JsonRpc rpc)
+{
+    private const int ThreadId = 1;
+    private readonly object _writing = new();
+    private int _seq;
+
+    private Evaluator? _evaluator;
+    private Debugger? _debugger;
+    private string _program = "";
+    private string[] _arguments = [];
+    private bool _stopOnEntry, _entered;
+    private Thread? _thread;
+    private bool _running;
+
+    private Stop? _stop;
+    private readonly SemaphoreSlim _resume = new(0);
+    private Resume _next;
+    private readonly object _stopping = new(); // only one thread is stopped at a time
+
+    // What a stop shows, which is dropped as soon as the program goes on.
+    private readonly List<Func<IReadOnlyList<(string Name, SExprBase Value)>>> _references = [];
+
+    // Embedded files, and where a checkout has the same text: by id, and by that path.
+    private readonly Dictionary<string, string> _pathOf = [];
+    private readonly Dictionary<string, string> _idOf = [];
+    private readonly Dictionary<string, int> _referenceOf = [];
+    private readonly List<string> _referenced = [];
+
+    /// <summary>Handles requests until the client disconnects. Returns the exit code.</summary>
+    public int Run()
+    {
+        while (rpc.Read() is { } message)
+        {
+            if (message["type"]?.GetValue<string>() != "request") continue;
+            var command = message["command"]!.GetValue<string>();
+            var arguments = message["arguments"] as JsonObject ?? [];
+            try
+            {
+                var body = Handle(command, arguments, out var done);
+                Respond(message, true, body);
+                AfterResponse(command);
+                if (done) return 0;
+            }
+            catch (Exception e) when (e is EvalException or ParseException or ArgumentException or IOException
+                                          or InvalidOperationException or KeyNotFoundException)
+            {
+                Respond(message, false, new JsonObject { ["error"] = new JsonObject { ["id"] = 1, ["format"] = e.Message } },
+                    e.Message);
+            }
+        }
+        return 0;
+    }
+
+    /// <summary>A writer for what the program prints, which is sent as output events.</summary>
+    public TextWriter ProgramOutput(string category) => new EventWriter(this, category);
+
+    private JsonObject? Handle(string command, JsonObject a, out bool done)
+    {
+        done = false;
+        switch (command)
+        {
+            case "initialize":
+                return new JsonObject
+                {
+                    ["supportsConfigurationDoneRequest"] = true,
+                    ["supportsEvaluateForHovers"] = true,
+                    ["supportsTerminateRequest"] = true,
+                };
+            case "launch": Launch(a); return null;
+            case "attach": throw new InvalidOperationException("lispish-dap launches the program itself, so it cannot attach to one");
+            case "setBreakpoints": return SetBreakpoints(a);
+            case "setExceptionBreakpoints": return new JsonObject();
+            case "configurationDone": return null; // the program starts once this has been answered (AfterResponse)
+            case "threads":
+                return new JsonObject { ["threads"] = new JsonArray(new JsonObject { ["id"] = ThreadId, ["name"] = "main" }) };
+            case "stackTrace": return StackTrace();
+            case "scopes": return Scopes(a);
+            case "variables": return Variables(a);
+            case "evaluate": return Evaluate(a);
+            case "source": return Source(a);
+            case "continue": Go(Resume.Continue); return new JsonObject { ["allThreadsContinued"] = true };
+            case "next": Go(Resume.StepOver); return null;
+            case "stepIn": Go(Resume.StepIn); return null;
+            case "stepOut": Go(Resume.StepOut); return null;
+            case "pause": _debugger?.Pause(); return null;
+            case "terminate":
+            case "disconnect":
+                done = true;
+                if (_stop is not null) Go(Resume.Continue);
+                return null;
+            default: throw new InvalidOperationException($"{command} is not supported");
+        }
+    }
+
+    private void AfterResponse(string command)
+    {
+        switch (command)
+        {
+            case "initialize": Send("initialized"); break;
+            case "configurationDone": StartProgram(); break;
+        }
+    }
+
+    // --- launching ---
+
+    private void Launch(JsonObject a)
+    {
+        _program = Path.GetFullPath(a["program"]?.GetValue<string>()
+            ?? throw new ArgumentException("launch needs a program: the path of the file to run"));
+        if (!File.Exists(_program)) throw new IOException($"There is no file {_program}");
+        _arguments = a["args"] is JsonArray args ? [..args.Select(x => x!.GetValue<string>())] : [];
+        _stopOnEntry = a["stopOnEntry"]?.GetValue<bool>() ?? false;
+        if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
+
+        _evaluator = new Evaluator();
+        _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
+        _debugger.Stopped += OnStopped;
+        if (a["lispishSourceRoot"]?.GetValue<string>() is { Length: > 0 } root) MapSourceRoot(root);
+    }
+
+    // A checkout's copy of an embedded file stands for it if its text is the same, so that what is set in the file is
+    // what is stopped at. If it is not the same, the lines would not be those of the code that runs.
+    private void MapSourceRoot(string root)
+    {
+        foreach (var id in EmbeddedSources.All())
+        {
+            var relative = id[EmbeddedSources.Scheme.Length..].TrimStart('/');
+            var path = Path.GetFullPath(Path.Combine(root, "lib", relative.StartsWith("lib/", StringComparison.Ordinal) ? relative[4..] : relative));
+            if (!File.Exists(path)) continue;
+            var embedded = EmbeddedSources.Read(id);
+            if (embedded?.ReplaceLineEndings("\n") == File.ReadAllText(path).ReplaceLineEndings("\n"))
+            {
+                _pathOf[id] = path;
+                _idOf[path] = id;
+            }
+            else Output("console", $"{path} is not the file that is embedded as {id}, so that is shown instead.\n");
+        }
+    }
+
+    private void StartProgram()
+    {
+        if (_evaluator is null || _running) return;
+        _running = true;
+        if (_stopOnEntry) _debugger!.Pause();
+        _thread = new Thread(RunProgram, maxStackSize: 256 * 1024 * 1024) { IsBackground = true, Name = "lispish program" };
+        _thread.Start();
+    }
+
+    private void RunProgram()
+    {
+        var code = 0;
+        try
+        {
+            _evaluator!.DefineArguments(_arguments);
+            _evaluator.EvalFile(_program);
+        }
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            Output("stderr", DiagnosticRenderer.Render(e, false) + "\n");
+            code = 1;
+        }
+        Send("exited", new JsonObject { ["exitCode"] = code });
+        Send("terminated");
+    }
+
+    // --- stopping ---
+
+    // Runs on the thread of the program, which waits here for a request to go on.
+    private Resume OnStopped(Stop stop)
+    {
+        lock (_stopping)
+        {
+            _references.Clear();
+            _stop = stop;
+            var reason = stop.Reason switch
+            {
+                StopReason.Breakpoint => "breakpoint",
+                StopReason.Pause when !_entered => "entry",
+                StopReason.Pause => "pause",
+                _ => "step",
+            };
+            _entered = true;
+            Send("stopped", new JsonObject { ["reason"] = reason, ["threadId"] = ThreadId, ["allThreadsStopped"] = true });
+            _resume.Wait();
+            _stop = null;
+            return _next;
+        }
+    }
+
+    private void Go(Resume how)
+    {
+        if (_stop is null) throw new InvalidOperationException("The program is not stopped");
+        _next = how;
+        _references.Clear();
+        _resume.Release();
+    }
+
+    private JsonObject StackTrace()
+    {
+        var frames = new JsonArray();
+        if (_stop is { } stop)
+            for (var i = 0; i < stop.Frames.Count; i++)
+            {
+                var f = stop.Frames[i];
+                var frame = new JsonObject
+                {
+                    ["id"] = i + 1, ["name"] = f.Name, ["line"] = f.Line, ["column"] = Math.Max(f.Column, 1),
+                    ["presentationHint"] = f.IsLibrary ? "subtle" : "normal",
+                };
+                if (SourceOf(f.Source) is { } source)
+                {
+                    frame["source"] = source;
+                    if (f.IsLibrary) source["presentationHint"] = "deemphasize";
+                }
+                frames.Add(frame);
+            }
+        return new JsonObject { ["stackFrames"] = frames, ["totalFrames"] = frames.Count };
+    }
+
+    private JsonObject? SourceOf(string? id)
+    {
+        if (id is null) return null;
+        if (!EmbeddedSources.IsEmbedded(id))
+            return new JsonObject { ["name"] = Path.GetFileName(id), ["path"] = id };
+        var name = Path.GetFileName(id);
+        if (_pathOf.TryGetValue(id, out var path)) return new JsonObject { ["name"] = name, ["path"] = path };
+        if (!_referenceOf.TryGetValue(id, out var reference))
+        {
+            _referenced.Add(id);
+            _referenceOf[id] = reference = _referenced.Count;
+        }
+        return new JsonObject { ["name"] = name, ["path"] = id, ["sourceReference"] = reference };
+    }
+
+    private JsonObject Source(JsonObject a)
+    {
+        var id = a["source"] is JsonObject s ? IdOf(s) : null;
+        if (a["sourceReference"]?.GetValue<int>() is > 0 and var r && r <= _referenced.Count) id = _referenced[r - 1];
+        var text = id is null ? null : EmbeddedSources.Read(id) ?? (File.Exists(id) ? File.ReadAllText(id) : null);
+        return new JsonObject { ["content"] = text ?? throw new IOException("There is no such source"), ["mimeType"] = "text/x-lispish" };
+    }
+
+    // What a source from the client is called in the debugger: its path, or an embedded file's id.
+    private string? IdOf(JsonObject source)
+    {
+        if (source["sourceReference"]?.GetValue<int>() is > 0 and var r && r <= _referenced.Count) return _referenced[r - 1];
+        var path = source["path"]?.GetValue<string>();
+        if (path is null || EmbeddedSources.IsEmbedded(path)) return path;
+        var full = Path.GetFullPath(path);
+        return _idOf.GetValueOrDefault(full, full);
+    }
+
+    private JsonObject SetBreakpoints(JsonObject a)
+    {
+        var source = IdOf(a["source"] as JsonObject ?? throw new ArgumentException("setBreakpoints needs a source")) 
+            ?? throw new ArgumentException("setBreakpoints needs the path of a source");
+        var lines = a["breakpoints"] is JsonArray list
+            ? list.Select(b => b!["line"]!.GetValue<int>()).ToList()
+            : a["lines"] is JsonArray l ? l.Select(x => x!.GetValue<int>()).ToList() : [];
+        _debugger?.SetBreakpoints(source, lines);
+        return new JsonObject
+        {
+            ["breakpoints"] = new JsonArray([..lines.Select(line => (JsonNode)new JsonObject { ["verified"] = true, ["line"] = line })]),
+        };
+    }
+
+    // --- looking at what is stopped ---
+
+    private JsonObject Scopes(JsonObject a)
+    {
+        var frame = FrameOf(a);
+        var scopes = new JsonArray();
+        if (frame is not null)
+            scopes.Add(new JsonObject
+            {
+                ["name"] = "Locals", ["variablesReference"] = Reference(() => frame.LocalValues()), ["expensive"] = false,
+            });
+        return new JsonObject { ["scopes"] = scopes };
+    }
+
+    private DebugFrame? FrameOf(JsonObject a) =>
+        a["frameId"]?.GetValue<int>() is { } id && _stop is { } stop && id >= 1 && id <= stop.Frames.Count
+            ? stop.Frames[id - 1] : null;
+
+    private int Reference(Func<IReadOnlyList<(string Name, SExprBase Value)>> children)
+    {
+        _references.Add(children);
+        return _references.Count;
+    }
+
+    private JsonObject Variables(JsonObject a)
+    {
+        var id = a["variablesReference"]!.GetValue<int>();
+        var variables = new JsonArray();
+        if (id >= 1 && id <= _references.Count)
+            foreach (var (name, value) in _references[id - 1]())
+                variables.Add(Variable(name, value));
+        return new JsonObject { ["variables"] = variables };
+    }
+
+    private JsonObject Variable(string name, SExprBase value)
+    {
+        var variable = new JsonObject { ["name"] = name, ["value"] = Show(value), ["type"] = Inspect.TypeOf(value) };
+        if (Inspect.Children(value) is { } children) variable["variablesReference"] = Reference(() => children);
+        else variable["variablesReference"] = 0;
+        return variable;
+    }
+
+    private static string Show(SExprBase value)
+    {
+        var text = value.ToSyntax();
+        return text.Length <= 300 ? text : text[..300] + "…";
+    }
+
+    private JsonObject Evaluate(JsonObject a)
+    {
+        var evaluator = _evaluator ?? throw new InvalidOperationException("There is no program");
+        var code = Parser.Parse(a["expression"]!.GetValue<string>());
+        var result = FrameOf(a) is { } frame
+            ? frame.Evaluate(evaluator, code)
+            : Debugger.Quietly(() => evaluator.Eval(code));
+        var reply = new JsonObject { ["result"] = Show(result) };
+        reply["variablesReference"] = Inspect.Children(result) is { } children ? Reference(() => children) : 0;
+        return reply;
+    }
+
+    // --- sending ---
+
+    private void Respond(JsonNode request, bool success, JsonObject? body, string? message = null)
+    {
+        var response = new JsonObject
+        {
+            ["type"] = "response", ["request_seq"] = request["seq"]!.GetValue<int>(),
+            ["command"] = request["command"]!.GetValue<string>(), ["success"] = success,
+        };
+        if (message is not null) response["message"] = message;
+        if (body is not null) response["body"] = body;
+        Write(response);
+    }
+
+    private void Send(string name, JsonObject? body = null)
+    {
+        var message = new JsonObject { ["type"] = "event", ["event"] = name };
+        if (body is not null) message["body"] = body;
+        Write(message);
+    }
+
+    private void Write(JsonObject message)
+    {
+        lock (_writing)
+        {
+            message["seq"] = ++_seq;
+            rpc.Write(message);
+        }
+    }
+
+    internal void Output(string category, string text) =>
+        Send("output", new JsonObject { ["category"] = category, ["output"] = text });
+
+    private sealed class EventWriter(Adapter adapter, string category) : TextWriter
+    {
+        private readonly StringBuilder _line = new();
+        public override Encoding Encoding => Encoding.UTF8;
+
+        public override void Write(char value)
+        {
+            _line.Append(value);
+            if (value == '\n') Flush();
+        }
+
+        public override void Write(string? value)
+        {
+            foreach (var c in value ?? "") Write(c);
+        }
+
+        public override void Flush()
+        {
+            if (_line.Length == 0) return;
+            var text = _line.ToString();
+            _line.Clear();
+            adapter.Output(category, text);
+        }
+    }
+}
