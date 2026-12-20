@@ -7,9 +7,12 @@ namespace Lispish.Tests;
 /// <summary>Converting to float or double rounds once, to the nearest value, with ties to even.</summary>
 public class FloatingRoundingTests
 {
-    private static SExprBase Eval(string source) => new Evaluator().Eval(Parser.Parse(source));
-    private static float ToFloat(string value) => ((FloatValue)Eval($"(float {value})")).Value;
-    private static double ToDouble(string value) => ((DoubleValue)Eval($"(double {value})")).Value;
+    // One for each test: loading the core library for every conversion is slow enough to starve other tests.
+    private readonly Evaluator _evaluator = new();
+
+    private SExprBase Eval(string source) => _evaluator.Eval(Parser.Parse(source));
+    private float ToFloat(string value) => ((FloatValue)Eval($"(float {value})")).Value;
+    private double ToDouble(string value) => ((DoubleValue)Eval($"(double {value})")).Value;
     private static BigInteger Two(int power) => BigInteger.Pow(2, power);
 
     // 2^60 + 2^36 + 1 is just over halfway between two floats. Rounding to double first loses the + 1.

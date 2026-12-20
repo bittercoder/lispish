@@ -5,13 +5,16 @@ namespace Lispish.Tests;
 
 public class RatioConversionTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    // One for each test: loading the core library for every conversion is slow enough to starve other tests.
+    private readonly Evaluator _evaluator = new();
+
+    private string Eval(string source) => _evaluator.Eval(Parser.Parse(source)).ToSyntax();
 
     private static BigInteger Ten(int power) => BigInteger.Pow(10, power);
     private static BigInteger Two(int power) => BigInteger.Pow(2, power);
 
-    private static double ToDouble(BigInteger numerator, BigInteger denominator) =>
-        ((DoubleValue)new Evaluator().Eval(new List(new Symbol("double"), Numbers.Ratio(numerator, denominator)))).Value;
+    private double ToDouble(BigInteger numerator, BigInteger denominator) =>
+        ((DoubleValue)_evaluator.Eval(new List(new Symbol("double"), Numbers.Ratio(numerator, denominator)))).Value;
 
     [Fact]
     public void BothPartsTooLargeForADouble()
@@ -68,8 +71,8 @@ public class RatioConversionTests
     public void ComparisonArithmeticAndCastsUseTheFixedConversion(string template, string expected) =>
         Assert.Equal(expected, Eval(template.Replace("R", $"{Ten(400)}/{Ten(400) + 1}")));
 
-    private static decimal ToDecimal(BigInteger numerator, BigInteger denominator) =>
-        ((DecimalValue)new Evaluator().Eval(new List(new Symbol("decimal"), Numbers.Ratio(numerator, denominator)))).Value;
+    private decimal ToDecimal(BigInteger numerator, BigInteger denominator) =>
+        ((DecimalValue)_evaluator.Eval(new List(new Symbol("decimal"), Numbers.Ratio(numerator, denominator)))).Value;
 
     [Fact]
     public void Decimal_PartsTooLargeForADecimal()
