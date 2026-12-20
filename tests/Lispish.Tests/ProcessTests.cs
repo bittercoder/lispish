@@ -127,6 +127,22 @@ public class ProcessTests : IDisposable
             """));
 
     [Fact]
+    public async Task AProcessThatReturnsATaskLastsAsLongAsTheTask()
+    {
+        await Run("""
+            (define p (spawn (async-lambda () (log "started") (gate))))
+            (await (logged "started"))
+            """);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Equal("true", await Run("(process-alive? p)"));
+        Assert.Equal("(false :normal)", await Run("""
+            (open-gate)
+            (define reason (await (wait-exit p)))
+            (list (process-alive? p) reason)
+            """));
+    }
+
+    [Fact]
     public async Task ExitReasonIsNilWhileTheProcessIsAlive() =>
         Assert.Equal("(nil true :normal false)", await Run("""
             (define p (spawn (async-lambda () (receive :go nil))))

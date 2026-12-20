@@ -552,7 +552,13 @@ internal sealed class ProcessSystem
         try
         {
             var result = _evaluator.Call(function, arguments);
-            if (Evaluator.TaskOf(result) is { } task) await task;
+            // A task that is the result is part of the work: the process lasts as long as it does, and what it throws is
+            // the process's crash. That goes on for a task that gives a task, as an async function that returns one does.
+            while (Evaluator.TaskOf(result) is { } task)
+            {
+                await task;
+                result = Evaluator.ResultOf(task);
+            }
         }
         catch (Exception error)
         {
