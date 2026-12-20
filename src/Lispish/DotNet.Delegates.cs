@@ -69,8 +69,14 @@ internal static partial class DotNet
         var returns = signature.ReturnType;
 
         var wrap = TaskResult(returns).Wrap;
+        // Not the evaluator or the function, which the delegate must not hold once the evaluator is disposed.
+        var link = evaluator.LinkForDotNet(function);
         Func<object?[], object?> call = args =>
         {
+            // What returns nothing may be a callback that nothing catches the errors of, so it does nothing.
+            if (!link.TryGet(out var evaluator, out var function))
+                return returns == typeof(void) ? null : throw Disposed();
+
             var result = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
             if (returns == typeof(void) && function is BuiltinFunction { Async: not null })
                 Report(evaluator, Evaluator.TaskOf(result)!);
