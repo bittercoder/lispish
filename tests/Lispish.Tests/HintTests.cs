@@ -180,6 +180,26 @@ public sealed class HintTests : IDisposable
     public void A_value_alone_in_parentheses_says_to_leave_them_off(string source, string hint) =>
         Assert.Equal(hint, Explains(source).Hint);
 
+    [Theory]
+    [InlineData("(if (= 1 2) then (5) else (4))", "(if (= 1 2) 5 4)")]
+    [InlineData("(if true then 5)", "(if true 5)")]
+    [InlineData("(if false then 5)", "(if false 5)")]
+    [InlineData("(if true 5 else 4)", "(if true 5 4)")]
+    [InlineData("(if test true then 1 else 2)", "(if true 1 2)")]
+    [InlineData("(define (f) (if true then (g) else 2)) (f)", "(if true (g) 2)")]
+    [InlineData("(await ((async-lambda () (if true then 1 else 2))))", "(if true 1 2)")]
+    public void Naming_the_parts_of_if_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("if expects (if test then) or (if test then else)", diagnostic.Title);
+        Assert.Contains("given by position", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Fact]
+    public void The_parts_of_if_may_be_the_names_of_variables() =>
+        Assert.Equal("2", new Evaluator().EvalAll("(define then 1) (define else 2) (if false then else)").ToSyntax());
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
