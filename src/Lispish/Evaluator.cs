@@ -527,10 +527,16 @@ public sealed partial class Evaluator
                 }
 
                 var args = new SExprBase[list.Count - 1];
-                var count = 0;
-                var takesTypes = callee is BuiltinFunction { TakesTypes: true };
-                foreach (var argument in list.Rest)
-                    args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
+                if (callee is BuiltinFunction { TakesTypes: true })
+                {
+                    EvalMemberArguments(list, args, env);
+                }
+                else
+                {
+                    var count = 0;
+                    foreach (var argument in list.Rest) args[count++] = Eval(argument, env);
+                }
+
                 // apply is replaced by the call it describes. Its arguments are then not the ones written.
                 var call = list;
                 while ((object)callee == _apply)
@@ -608,6 +614,22 @@ public sealed partial class Evaluator
             if (entered is not null) _depth--;
             debugged?.Leave();
             if (expandingOutside is { } nested) _nestedExpansions = nested;
+        }
+    }
+
+    // The arguments of a .NET member, in which a cast also says which type the member is given. It is apart from Eval so
+    // that the try costs other calls nothing.
+    private void EvalMemberArguments(List call, SExprBase[] args, Environment env)
+    {
+        var count = 0;
+        try
+        {
+            foreach (var argument in call.Rest) args[count++] = EvalArgument(argument, env);
+        }
+        // count has passed the argument that failed, so with more than one, the first has been evaluated.
+        catch (EvalException e) when (count > 1 && IsUnboundMethodArgument(call, count, env))
+        {
+            throw WithTargetType(e, call, count, args[0], env);
         }
     }
 

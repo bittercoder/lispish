@@ -128,7 +128,8 @@ public sealed partial class Evaluator
 
     // What may take the arguments of a call, and how many items come before them: one of these, or for a .NET member,
     // each of those with its name.
-    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(List call, Environment env)
+    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(
+        List call, Environment env, MethodTarget? target = null)
     {
         if (call.First is not Symbol head) return null;
 
@@ -136,10 +137,16 @@ public sealed partial class Evaluator
             return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
 
         if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
-            return (head.ToSyntax(), 1, Members(type, head.Name, BindingFlags.Static));
+            return (head.ToSyntax(), 1, StaticMethods(type, WithoutTypeArguments(head.Name)));
 
-        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1 && TypeOfTarget(call[1], env) is { } of)
-            return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
+        {
+            // What was found by evaluating is for the call that was being made, which may not be the one in the source.
+            var of = target is { } found && head.Equals(found.Method) && call[1].Equals(found.Written)
+                ? found.Type
+                : TypeOfTarget(call[1], env);
+            if (of is not null) return (head.ToSyntax(), 2, DotNet.InstanceMethods(of, WithoutTypeArguments(head.Name[1..])).Select(Reflected));
+        }
 
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
     }
@@ -161,8 +168,12 @@ public sealed partial class Evaluator
         _ => null
     };
 
-    private static IEnumerable<Parameters> Members(Type type, string name, BindingFlags kind) =>
-        type.GetMethods(BindingFlags.Public | kind).Where(m => m.Name == name).Select(Reflected);
+    // Empty<System.Int32> is the method Empty.
+    private static string WithoutTypeArguments(string name) =>
+        TypeNames.TrySplitGeneric(name, out var definition, out _) ? definition[..definition.IndexOf('<')] : name;
+
+    private static IEnumerable<Parameters> StaticMethods(Type type, string name) =>
+        type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == name).Select(Reflected);
 
     private static Parameters Reflected(MethodBase method)
     {
@@ -173,9 +184,10 @@ public sealed partial class Evaluator
     }
 
     // A name that was written in a call as if to say which parameter a value is for.
-    private static Diagnostic? ExplainParameterName(string name, Environment env, SourcePosition at)
+    private static Diagnostic? ExplainParameterName(
+        string name, Environment env, SourcePosition at, MethodTarget? target)
     {
-        if (EnclosingForms(at) is not [var call, ..] || Called(call, env) is not var (called, skip, all)) return null;
+        if (EnclosingForms(at) is not [var call, ..] || Called(call, env, target) is not var (called, skip, all)) return null;
 
         var named = all.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
         if (named.Count == 0) return null;

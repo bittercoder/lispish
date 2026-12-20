@@ -356,6 +356,63 @@ public sealed class HintTests : IDisposable
         Assert.Equal("(defclass C (property X System.Int32))",
             Explains("(defclass C) (defclass name C (property X System.Int32))").Expected);
 
+    [Theory]
+    [InlineData("(define (make) \"hello\") (.Substring (make) startIndex 1)", "(.Substring (make) 1)")]
+    [InlineData("(define (make) (new System.Text.StringBuilder)) (.Append (make) value 1)", "(.Append (make) 1)")]
+    [InlineData("(.Substring (.ToUpper \"hello\") startIndex 1 length 2)", "(.Substring (.ToUpper \"hello\") 1 2)")]
+    [InlineData("(define (make) \"hello\") (define (f) (.Substring (make) startIndex 1)) (f)", "(.Substring (make) 1)")]
+    [InlineData("(define (make) \"hello\") (await ((async-lambda () (.Substring (make) startIndex 1))))", "(.Substring (make) 1)")]
+    [InlineData("(define (make) \"hello\") (await ((async-lambda () (.Substring (await (System.Threading.Tasks.Task:FromResult (make))) startIndex 1))))", "(.Substring (await (System.Threading.Tasks.Task:FromResult (make))) 1)")]
+    [InlineData("(define (make) (new System.Collections.Generic.List<System.String>)) (.Add (cast System.Collections.Generic.IList<System.String> (make)) item \"a\")", "(.Add (cast System.Collections.Generic.IList<System.String> (make)) \"a\")")]
+    [InlineData("(define (make) 5) (.ToString (make) provider nil)", "(.ToString (make) nil)")]
+    [InlineData("(define (make) true) (.CompareTo (make) value false)", "(.CompareTo (make) false)")]
+    [InlineData("(define (make) #\\a) (.CompareTo (make) value #\\b)", "(.CompareTo (make) #\\b)")]
+    public void The_type_a_method_was_to_be_called_on_is_found_from_the_object(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(define (make) (new System.Collections.Generic.List<System.Int32>)) (.ConvertAll<System.String> (make) converter str)", "(.ConvertAll<System.String> (make) str)")]
+    [InlineData("(System.Linq.Enumerable:Repeat<System.Int32> element 1 3)", "(System.Linq.Enumerable:Repeat<System.Int32> 1 3)")]
+    public void A_method_written_with_type_arguments_is_found_by_its_name(string source, string corrected) =>
+        Assert.Equal(corrected, Explains(source).Expected);
+
+    [Theory]
+    [InlineData("(define (make) \"hello\") (-> (make) (.Substring startIndex 1 length 2))")]
+    [InlineData("(doto (new System.Text.StringBuilder) (.Insert index 0 value \"x\"))")]
+    public void A_step_that_leaves_its_target_to_a_macro_is_not_shown_corrected(string source) =>
+        Assert.Null(Explains(source).Expected);
+
+    [Fact]
+    public void A_name_in_a_macro_of_a_module_is_looked_up_in_that_module()
+    {
+        var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define helper \"x\")\n"
+            + "(defmacro shout () `(.Concat \"a\" helpr))");
+        var diagnostic = Explains($"(require {new StringValue(path).ToSyntax()} :refer (shout)) (shout)");
+        Assert.Contains("helper", diagnostic.Hint);
+    }
+
+    [Fact]
+    public void A_method_on_nil_says_only_that_the_name_is_unbound()
+    {
+        var diagnostic = Explains("(define (make) nil) (.Substring (make) startIndex 1)");
+        Assert.Equal("Unbound symbol", diagnostic.Title);
+        Assert.Null(diagnostic.Expected);
+    }
+
+    [Fact]
+    public void The_target_of_a_method_is_not_evaluated_again_to_explain_an_error()
+    {
+        var evaluator = new Evaluator();
+        var error = Fails("(define made (new System.Text.StringBuilder)) "
+            + "(define (make) (.Append made \"x\") made) (.Append (make) value 1)", evaluator);
+        Assert.NotNull(error.Diagnostic.Expected);
+        Assert.Equal("\"x\"", evaluator.EvalAll("(.ToString made)").ToSyntax());
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
