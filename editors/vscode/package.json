@@ -13,7 +13,8 @@
   ],
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:lispish"
+    "onLanguage:lispish",
+    "onDebugResolve:lispish"
   ],
   "contributes": {
     "languages": [
@@ -123,6 +124,19 @@
               "description": "An unused local or unused private definition."
             }
           }
+        },
+        "lispish.debug.command": {
+          "type": "string",
+          "default": "lispish-dap",
+          "description": "The debug adapter's executable. To run it from a source checkout use dotnet, with the project in lispish.debug.args."
+        },
+        "lispish.debug.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Arguments for the debug adapter, such as [\"run\", \"--project\", \"src/Lispish.DebugAdapter\", \"--no-launch-profile\"] for dotnet."
         }
       }
     },
@@ -130,6 +144,83 @@
       {
         "command": "lispish.restartServer",
         "title": "Lispish: Restart Language Server"
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "lispish"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "lispish",
+        "label": "Lispish",
+        "languages": [
+          "lispish"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The .lsp file to run.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Arguments for the program, as *args*.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "The folder to run in.",
+                "default": "${workspaceFolder}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Stop at the first line.",
+                "default": false
+              },
+              "stepIntoCore": {
+                "type": "boolean",
+                "description": "Whether stepping goes into the language's own library, which is written in Lispish. A breakpoint set in it always stops.",
+                "default": false
+              },
+              "lispishSourceRoot": {
+                "type": "string",
+                "description": "The folder of the Lispish source (src/Lispish) to show the language's own library from, as files you can edit and set breakpoints in. Used only for a file with the same text as the embedded one.",
+                "default": ""
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "lispish",
+            "request": "launch",
+            "name": "Run this file",
+            "program": "${file}",
+            "stopOnEntry": false
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Lispish: Run a file",
+            "description": "Run and debug a .lsp file",
+            "body": {
+              "type": "lispish",
+              "request": "launch",
+              "name": "Run ${1:file}",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
       }
     ]
   },

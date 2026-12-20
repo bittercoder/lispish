@@ -83,6 +83,7 @@ and, for a macro, what a call of it expands to.
 - [Formatting code](formatter.md): `lispish fmt`
 - [Editor setup](editor-setup.md): the language server and VS Code
 - [Editor warnings](editor-warnings.md): what the language server warns about
+- [Debugging](debugging.md): breakpoints, stepping and inspecting a program, including the language's own library
 
 ### Lisp for C# developers
 

@@ -5,6 +5,7 @@ getting-started.md
 formatter.md
 editor-setup.md
 editor-warnings.md
+debugging.md
 [Lisp for C# developers]
 s-expressions.md
 forms.md

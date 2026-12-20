@@ -41,7 +41,31 @@ async function activate(context) {
       )
     )
   );
+  registerDebugging(context);
   await start();
+}
+
+// The debug adapter, lispish-dap, is run as a program that VS Code speaks to over standard input and output.
+function registerDebugging(context) {
+  context.subscriptions.push(
+    vscode.debug.registerDebugAdapterDescriptorFactory("lispish", {
+      createDebugAdapterDescriptor() {
+        const config = vscode.workspace.getConfiguration("lispish.debug");
+        return new vscode.DebugAdapterExecutable(config.get("command"), config.get("args"));
+      },
+    }),
+    // Debugging with no launch.json runs the file that is open.
+    vscode.debug.registerDebugConfigurationProvider("lispish", {
+      resolveDebugConfiguration(folder, configuration) {
+        if (!configuration.type && !configuration.request && !configuration.name) {
+          const editor = vscode.window.activeTextEditor;
+          if (!editor || editor.document.languageId !== "lispish") return undefined;
+          return { type: "lispish", request: "launch", name: "Run this file", program: "${file}" };
+        }
+        return configuration;
+      },
+    })
+  );
 }
 
 function deactivate() {

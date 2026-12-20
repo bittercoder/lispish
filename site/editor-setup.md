@@ -42,6 +42,10 @@ give the full path in the `lispish.server.command` setting. To run the server fr
 
 After changing either, run **Lispish: Restart Language Server** from the command palette.
 
+## Debugging
+
+The VS Code extension also debugs: set a breakpoint in a `.lsp` file and press F5. See [debugging](debugging.md).
+
 ## Other editors and coding agents
 
 Point the client at the `lispish-lsp` command, with `.lsp` files as language `lispish`. For Neovim 0.11 or later:
