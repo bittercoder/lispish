@@ -26,6 +26,8 @@ public partial class AsyncTests
     [InlineData("(define h (new Lispish.Tests.Holder)) (set! (.Number h) (await (later 5))) (.Number h)", "5")]
     [InlineData("(set! Lispish.Tests.Holder:Shared (await (later 7))) Lispish.Tests.Holder:Shared", "7")]
     [InlineData("(System.Math.Max 3 (await (later 7)))", "7")]
+    [InlineData("(let (s \"abc\") (s.Substring 1 (await (later 1))))", "\"b\"")]
+    [InlineData("(let (s nil) (s?.Substring (await (later 1))))", "nil")]
     [InlineData("(set! Lispish.Tests.Holder.Shared (await (later 8))) Lispish.Tests.Holder.Shared", "8")]
     [InlineData("(define h (new Lispish.Tests.Holder)) (set! (.Number (await (later h))) 6) (.Number h)", "6")]
     [InlineData("(define h (new Lispish.Tests.Holder)) (add! (.Raised h) (await (A:Ready (lambda (s e) (note \"x\"))))) "

@@ -23,31 +23,61 @@ public sealed partial class Evaluator
         }
     }
 
-    // Type.Member, as a .NET developer would write it, is Type:Member. It is only that where nothing is bound to the name,
-    // and the first part of it is not bound either, so a variable or a function named for a namespace still wins. The
-    // type is the longest start of the name that is one, so System.Environment.SpecialFolder.Desktop is the nested type's
-    // Desktop. The dots inside a generic type's arguments are not looked at.
-    private static Symbol? DotMember(Symbol symbol, Environment env)
+    // A name written with dots that nothing is bound to, read as the chain of members it stands for.
+    private sealed record Link(string Name, bool NullSafe);
+
+    private sealed record Chain(string Written, Symbol Root, Link[] Links, bool StaticRoot);
+
+    // Type.Member, as a .NET developer would write it, is Type:Member, and what follows is read with .Member, one after
+    // another: System.Environment.CurrentDirectory.Length is (.Length System.Environment:CurrentDirectory). The root is a
+    // variable, if the first part of the name is bound, and otherwise the static member of the longest start of the name
+    // that is a type, so System.Environment.SpecialFolder.Desktop is the nested type's Desktop. The dots inside a generic
+    // type's arguments are not looked at. A name that is itself bound is never read this way.
+    //
+    // A ? after a part, as in a?.B, gives nil if what is before it is nil, ending the chain, and a ? before the name
+    // does so at every part.
+    private static Chain? DotChain(Symbol symbol, Environment env)
     {
-        var name = symbol.Name;
-        if (symbol.Package is not null || name.Length < 3 || name[0] == '.' || !name.Contains('.')) return null;
+        var written = symbol.Name;
+        if (symbol.Package is not null || written.Length < 3 || written[0] == '.' || !written.Contains('.')) return null;
 
         var home = symbol.Home ?? env;
-        if (home.TryLookup(symbol, out _) || home.TryLookup(name[..name.IndexOf('.')], out _)) return null;
+        if (home.TryLookup(symbol, out _)) return null;
 
+        var everyLink = written[0] == '?';
+        var name = everyLink ? written[1..] : written;
+        var parts = new System.Collections.Generic.List<(string Text, bool Safe)>();
+        var start = 0;
         var depth = 0;
-        for (var i = name.Length - 1; i > 0; i--)
+        for (var i = 0; i <= name.Length; i++)
         {
-            switch (name[i])
+            if (i < name.Length && name[i] == '<') depth++;
+            else if (i < name.Length && name[i] == '>') depth--;
+            else if (i == name.Length || name[i] == '.' && depth == 0)
             {
-                case '>': depth++; break;
-                case '<': depth--; break;
-                case '.' when depth == 0 && i + 1 < name.Length && (char.IsLetter(name[i + 1]) || name[i + 1] == '_'):
-                    var type = name[..i];
-                    if (DotNet.TryFindType(ExpandAliases(type, home), out _))
-                        return new Symbol(name[(i + 1)..], type) { Position = symbol.Position };
-                    break;
+                var text = name[start..i];
+                var safe = i < name.Length && text.EndsWith('?');
+                if (safe) text = text[..^1];
+                if (text.Length == 0 || parts.Count > 0 && !char.IsLetter(text[0]) && text[0] != '_') return null;
+                parts.Add((text, safe));
+                start = i + 1;
             }
+        }
+
+        Link[] LinksFrom(int first) => parts.Skip(first)
+            .Select((part, n) => new Link(part.Text, everyLink || parts[first + n - 1].Safe)).ToArray();
+
+        if (home.TryLookup(parts[0].Text, out _))
+            return new Chain(written, new Symbol(parts[0].Text) { Position = symbol.Position }, LinksFrom(1), false);
+
+        for (var member = parts.Count - 1; member >= 1; member--)
+        {
+            if (parts.Take(member).Any(part => part.Safe)) continue;
+
+            var type = string.Join('.', parts.Take(member).Select(part => part.Text));
+            if (DotNet.TryFindType(ExpandAliases(type, home), out _))
+                return new Chain(written, new Symbol(parts[member].Text, type) { Position = symbol.Position },
+                    LinksFrom(member + 1), true);
         }
 
         return null;
@@ -55,7 +85,64 @@ public sealed partial class Evaluator
 
     // A place or an expression written Type.Member, as the Type:Member it stands for; anything else as it was.
     private static SExprBase WithColon(SExprBase written, Environment env) =>
-        written is Symbol { Package: null } symbol && DotMember(symbol, env) is { } member ? member : written;
+        written is Symbol { Package: null } symbol && DotChain(symbol, env) is { Links.Length: 0 } chain ? chain.Root : written;
+
+    private static List Quoted(SExprBase value) => new(new Symbol("quote"), value);
+
+    private static EvalException NilIn(Chain chain, Link link, SourcePosition at) => new(
+        $".{link.Name} was read from nil in {chain.Written}; write ?. to give nil along", at);
+
+    // The value after the first "count" links of a chain, or null where a ?. stopped it at a nil.
+    private SExprBase? WalkChain(Chain chain, int count, Environment env, SourcePosition at)
+    {
+        var value = Eval(chain.Root, env);
+        for (var i = 0; i < count; i++)
+        {
+            var link = chain.Links[i];
+            if (value is NilValue)
+                return link.NullSafe ? null : throw NilIn(chain, link, at);
+
+            value = Eval(List.Cons(new Symbol("." + link.Name) { Position = at }, new List(Quoted(value)), at), env);
+        }
+
+        return value;
+    }
+
+    private SExprBase EvalChain(Chain chain, SourcePosition at, Environment env) =>
+        WalkChain(chain, chain.Links.Length, env, at) ?? NilValue.Instance;
+
+    // (a.B.Method argument...): the last part is called with the arguments and the others are read. This is the call
+    // as (.Method a.B argument...), or nil where a ?. stopped the chain, so that code that waits can go on from there.
+    private SExprBase ChainCall(Chain chain, List call, Environment env)
+    {
+        var receiver = WalkChain(chain, chain.Links.Length - 1, env, call.Position);
+        if (receiver is null) return NilValue.Instance;
+
+        var last = chain.Links[^1];
+        if (receiver is NilValue)
+            return last.NullSafe ? NilValue.Instance : throw NilIn(chain, last, call.Position);
+
+        var arguments = new SExprBase[call.Count];
+        arguments[0] = Quoted(receiver);
+        for (var i = 1; i < call.Count; i++) arguments[i] = call[i];
+        return List.Cons(new Symbol("." + last.Name) { Position = call.Position }, new List(arguments), call.Position);
+    }
+
+    private SExprBase EvalChainCall(Chain chain, List call, Environment env) => Eval(ChainCall(chain, call, env), env);
+
+    // The object that the last part of a place such as a.B.C is set on, or null where a ?. stopped the chain.
+    private SExprBase? PlaceOwner(Chain chain, SourcePosition at, Environment env)
+    {
+        var owner = WalkChain(chain, chain.Links.Length - 1, env, at);
+        var last = chain.Links[^1];
+        if (owner is NilValue) return last.NullSafe ? null : throw NilIn(chain, last, at);
+
+        // Reading a struct from a member gives a copy, so changing it would change nothing else.
+        if (owner is DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }
+            && (chain.StaticRoot || chain.Links.Length > 1))
+            throw CopyOfStruct("." + last.Name, default);
+        return owner;
+    }
 
     // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
     private SExprBase EvalSet(List list, Environment env)
@@ -67,6 +154,13 @@ public sealed partial class Evaluator
         {
             switch (WithColon(list[1], env))
             {
+                case Symbol { Package: null } written when DotChain(written, env) is { } chain:
+                {
+                    if (PlaceOwner(chain, list.Position, env) is not { } owner) return NilValue.Instance;
+                    var value = Eval(list[2], env);
+                    DotNet.WriteMember("." + chain.Links[^1].Name, [owner], value);
+                    return value;
+                }
                 case Symbol { Package: null } variable:
                 {
                     var value = Eval(list[2], env);
@@ -114,6 +208,10 @@ public sealed partial class Evaluator
         {
             switch (WithColon(list[1], env))
             {
+                case Symbol { Package: null } written when DotChain(written, env) is { } chain:
+                    if (PlaceOwner(chain, list.Position, env) is { } owner)
+                        DotNet.ChangeEvent("." + chain.Links[^1].Name, [owner], Eval(list[2], env), add);
+                    break;
                 case Symbol { Package: not null } member:
                     DotNet.ChangeStaticEvent(ExpandAliases(member, member.Home ?? env), Eval(list[2], env), add);
                     break;
@@ -137,8 +235,8 @@ public sealed partial class Evaluator
     // Whether an expression reads or calls a .NET member.
     private static bool IsMemberUse(SExprBase expression, Environment env) => expression is Symbol { Package: not null }
         or List { IsEmpty: false, First: Symbol { Package: not null } }
-        || expression is Symbol plain && DotMember(plain, env) is not null
-        || expression is List { IsEmpty: false, First: Symbol head } && (DotNet.IsMemberName(head.Name) || DotMember(head, env) is not null);
+        || expression is Symbol plain && DotChain(plain, env) is not null
+        || expression is List { IsEmpty: false, First: Symbol head } && (DotNet.IsMemberName(head.Name) || DotChain(head, env) is not null);
 
     // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).
     private BuiltinFunction Specialise(Symbol symbol, Environment env)

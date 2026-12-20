@@ -242,6 +242,13 @@ public sealed partial class Evaluator
 
                 if (list.Position.IsKnown) calledAt = list.Position;
 
+                if (head is Symbol { Package: null } dotted && dotted.Name.Contains('.')
+                    && DotChain(dotted, env) is { Links.Length: > 0 } called)
+                {
+                    expr = ChainCall(called, list, env);
+                    continue;
+                }
+
                 var evaluated = await Carry(EvalAsync(head, env, tail: false));
                 if (evaluated is MacroValue macro)
                 {

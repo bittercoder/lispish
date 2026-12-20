@@ -392,8 +392,7 @@ public sealed partial class Evaluator
                         return Result(DotNet.ReadStatic(ExpandAliases(s, s.Home ?? env)));
                     case Symbol s:
                         if ((s.Home ?? env).TryLookup(s, out var value)) return Result(value);
-                        if (DotMember(s, env) is { } dotted)
-                            return Result(DotNet.ReadStatic(ExpandAliases(dotted, s.Home ?? env)));
+                        if (DotChain(s, env) is { } chain) return Result(EvalChain(chain, s.Position, env));
                         return DotNet.IsMemberName(s.Name)
                             ? Result(DotNet.InstanceMember(
                                 ExpandTypeArguments(s.Name, s.Home ?? env), (s.Home ?? env).Imports()))
@@ -491,6 +490,10 @@ public sealed partial class Evaluator
                 }
 
                 if (list.Position.IsKnown) calledAt = list.Position;
+
+                if (head is Symbol { Package: null } dotted && dotted.Name.Contains('.')
+                    && DotChain(dotted, env) is { Links.Length: > 0 } called)
+                    return Result(EvalChainCall(called, list, env));
 
                 var callee = Eval(head, env);
                 if (callee is MacroValue macro)
