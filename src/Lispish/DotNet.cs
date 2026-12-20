@@ -161,7 +161,6 @@ internal static partial class DotNet
     {
         var at = symbol.Position;
         var type = StaticType(symbol);
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
         string name;
         Type[]? typeArguments;
         try
@@ -173,7 +172,7 @@ internal static partial class DotNet
             throw e.At(at);
         }
 
-        var members = type.GetMember(name, flags);
+        var members = StaticMembersOf(type, name);
         try
         {
             foreach (var member in members)

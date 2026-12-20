@@ -18,10 +18,7 @@ internal static partial class DotNet
         bool Expanded, int Omitted)
     {
         // The positions of the out and ref parameters, whose values the call gives back.
-        public int[] Outputs { get; } = Method.GetParameters()
-            .Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
-            .Select(p => p.Position)
-            .ToArray();
+        public int[] Outputs { get; } = ProfileOf(Method).Outputs;
     }
 
     // An out parameter takes no argument. (A ref one does, and so does an in one.)
@@ -140,24 +137,19 @@ internal static partial class DotNet
     // Null when the method can't be given these arguments, or isn't of a kind that can be called.
     private static Candidate? Match(MethodBase method, IReadOnlyList<SExprBase> args)
     {
-        if (method.ContainsGenericParameters) return null;
-        var parameters = method.GetParameters();
-        // Spans can be passed, but not by reference.
-        if (parameters.Any(p => ValueType(p) is { IsPointer: true }
-                || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType))))
-            return null;
+        var profile = ProfileOf(method);
+        if (profile.ContainsGenericParameters || !profile.CanBeCalled) return null;
 
-        return Match(method, parameters, args, expanded: false)
-            ?? (parameters is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute))
-                ? Match(method, parameters, args, expanded: true)
-                : null);
+        return Match(method, profile, args, expanded: false)
+            ?? (profile.HasParamArray ? Match(method, profile, args, expanded: true) : null);
     }
 
     private static Candidate? Match(
-        MethodBase method, ParameterInfo[] parameters, IReadOnlyList<SExprBase> args, bool expanded)
+        MethodBase method, MethodProfile profile, IReadOnlyList<SExprBase> args, bool expanded)
     {
+        var parameters = profile.Parameters;
         var fixedCount = expanded ? parameters.Length - 1 : parameters.Length;
-        if (!expanded && args.Count > parameters.Count(p => !IsOutOnly(p))) return null;
+        if (!expanded && args.Count > profile.Inputs.Length) return null;
 
         var arguments = new object?[parameters.Length];
         var given = new Converted[args.Count];
@@ -383,11 +375,7 @@ internal static partial class DotNet
             : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
         .ToArray();
 
-    private static IEnumerable<PropertyInfo> Indexers(Type type, string name) => (type.IsInterface
-            ? type.GetInterfaces().Prepend(type)
-            : [type])
-        .SelectMany(t => t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        .Where(p => p.Name == name && p.GetIndexParameters().Length > 0);
+    private static PropertyInfo[] Indexers(Type type, string name) => ProfileOf(type).Indexers(name);
 
     /// <summary>Makes an object of the type with whichever public constructor best fits the arguments.</summary>
     public static SExprBase Construct(Type type, IReadOnlyList<SExprBase> args)
@@ -396,7 +384,7 @@ internal static partial class DotNet
             throw new EvalException($"{NameOfDefinition(type)} needs type arguments", default);
 
         var name = $"new {NameOf(type)}";
-        var constructors = type.IsAbstract ? [] : type.GetConstructors();
+        var constructors = type.IsAbstract ? [] : ConstructorsOf(type);
         // A struct can be made with no arguments even though it declares no such constructor.
         if (type.IsValueType && args.Count == 0 && !constructors.Any(c => c.GetParameters().Length == 0))
             return Guard(name, () => ToLispish(Activator.CreateInstance(type)));
@@ -409,8 +397,7 @@ internal static partial class DotNet
     public static void WriteStatic(Symbol symbol, SExprBase value)
     {
         var type = StaticType(symbol);
-        var member = type
-            .GetMember(symbol.Name, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+        var member = StaticMembersOf(type, symbol.Name)
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo)
             ?? throw UnknownMember(type, symbol.Name, true, default,
                 $"{symbol.Package} has no public static member named {symbol.Name}");
@@ -439,7 +426,7 @@ internal static partial class DotNet
             return;
         }
 
-        if (indices.Length > 0 && Indexers(type, name).ToList() is { Count: > 0 } indexers)
+        if (indices.Length > 0 && Indexers(type, name) is { Length: > 0 } indexers)
         {
             var setters = indexers.Select(p => p.GetSetMethod()).OfType<MethodInfo>().ToArray<MethodBase>();
             if (setters.Length == 0) throw new EvalException($"{dotted} cannot be set", default);

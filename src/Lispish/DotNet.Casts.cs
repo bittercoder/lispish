@@ -143,10 +143,9 @@ internal static partial class DotNet
     {
         var source = value.GetType();
         var conversion = new[] { source, target }
-            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
-            .FirstOrDefault(m => m.Name is "op_Implicit" or "op_Explicit"
-                && target.IsAssignableFrom(m.ReturnType)
-                && m.GetParameters() is [var from] && from.ParameterType.IsAssignableFrom(source));
+            .SelectMany(ConversionsOf)
+            .FirstOrDefault(m => target.IsAssignableFrom(m.ReturnType)
+                && ProfileOf(m).Parameters is [var from] && from.ParameterType.IsAssignableFrom(source));
         result = conversion is null ? null : Guard("cast", () => conversion.Invoke(null, [value]));
         return conversion is not null;
     }
@@ -159,21 +158,6 @@ internal static partial class DotNet
     internal static IEnumerable<MethodInfo> InstanceMethods(Type type, string name) =>
         InstanceMembersOf(type, name).OfType<MethodInfo>();
 
-    // An interface doesn't report the members of those it extends.
-    private static MemberInfo[] InstanceMembersOf(Type type, string name)
-    {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-        var members = type.GetMember(name, flags);
-        if (members.Length > 0) return members;
-
-        // A class doesn't report the default implementations it gets from an interface.
-        if (!type.IsInterface)
-            return type.GetInterfaces().SelectMany(i => i.GetMember(name, flags))
-                .Where(m => m is MethodInfo { IsAbstract: false }
-                    || m is PropertyInfo property && property.GetAccessors().All(a => !a.IsAbstract))
-                .ToArray();
-
-        var inherited = type.GetInterfaces().SelectMany(i => i.GetMember(name, flags)).ToArray();
-        return inherited.Length > 0 ? inherited : typeof(object).GetMember(name, flags);
-    }
+    // The public instance members of a name, which for an interface include those of the interfaces it extends.
+    private static MemberInfo[] InstanceMembersOf(Type type, string name) => ProfileOf(type).Instance(name);
 }

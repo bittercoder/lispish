@@ -27,21 +27,14 @@ internal static partial class DotNet
             return given is null ? method : null;
 
         var arguments = given ?? Infer(definition, args, emptyTarget);
-        if (arguments is null || arguments.Length != definition.GetGenericArguments().Length) return null;
-        try
-        {
-            return definition.MakeGenericMethod(arguments);
-        }
-        catch (ArgumentException) // the arguments don't meet its constraints
-        {
-            return null;
-        }
+        return arguments is null || arguments.Length != ProfileOf(definition).GenericArity
+            ? null
+            : CloseOver(definition, arguments);
     }
 
     private static Type[]? Infer(MethodInfo method, IReadOnlyList<SExprBase> args, bool emptyTarget)
     {
-        var parameters = method.GetParameters();
-        var inputs = parameters.Where(p => !IsOutOnly(p)).ToArray();
+        var inputs = ProfileOf(method).Inputs;
         var expands = inputs is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
 
         var pairs = new System.Collections.Generic.List<(Type Wanted, Type Given)>();
@@ -68,7 +61,7 @@ internal static partial class DotNet
             pairs.Add((wanted, given));
         }
 
-        var found = new Type?[method.GetGenericArguments().Length];
+        var found = new Type?[ProfileOf(method).GenericArity];
         // Types inside others, such as the T of IEnumerable<T>, can only be what they are, so they are settled first.
         // An argument that is just T may yet be converted.
         foreach (var (wanted, given) in pairs.OrderBy(p => p.Wanted.IsGenericMethodParameter))

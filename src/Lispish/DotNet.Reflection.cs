@@ -1,0 +1,150 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+
+namespace Lispish;
+
+// What reflection says about a type or a method, kept so that a call is not worked out afresh each time it is made.
+// Reflection allocates a new array for most of what it is asked, and the answers don't change for a loaded type.
+internal static partial class DotNet
+{
+    private const BindingFlags InstanceFlags = BindingFlags.Public | BindingFlags.Instance;
+    private const BindingFlags StaticFlags = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+
+    private static readonly ConcurrentDictionary<Type, TypeProfile> TypeProfiles = new();
+    private static readonly ConcurrentDictionary<MethodBase, MethodProfile> MethodProfiles = new();
+    private static readonly ConcurrentDictionary<ClosedKey, MethodInfo?> ClosedMethods = new();
+
+    // A type that is still being made, or built from one, can be given more members, so nothing is remembered of it.
+    private static readonly Type RuntimeTypeType = typeof(object).GetType();
+
+    private static bool IsFixed(Type type) => type.GetType() == RuntimeTypeType;
+
+    private static TypeProfile ProfileOf(Type type) => IsFixed(type)
+        ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
+        : new TypeProfile(type);
+
+    /// <summary>The answers that are asked of a type again and again. A name's answer is found the first time.</summary>
+    private sealed class TypeProfile(Type type)
+    {
+        private readonly ConcurrentDictionary<string, MemberInfo[]> _instance = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, MemberInfo[]> _static = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, PropertyInfo[]> _indexers = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, MethodInfo[]> _operators = new(StringComparer.Ordinal);
+        private readonly Lazy<ConstructorInfo[]> _constructors = new(type.GetConstructors);
+        private readonly Lazy<MethodInfo[]> _conversions = new(() => type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(m => m.Name is "op_Implicit" or "op_Explicit").ToArray());
+
+        public MemberInfo[] Instance(string name) => _instance.GetOrAdd(name, n => FindInstanceMembers(type, n));
+
+        public MemberInfo[] Static(string name) => _static.GetOrAdd(name, n => type.GetMember(n, StaticFlags));
+
+        public PropertyInfo[] Indexers(string name) => _indexers.GetOrAdd(name, n => FindIndexers(type, n));
+
+        // The operators of a name, such as op_Addition, that the type declares or inherits.
+        public MethodInfo[] Operators(string name) => _operators.GetOrAdd(name, n => type.GetMethods(StaticFlags)
+            .Where(m => m.Name == n && m.IsSpecialName && !m.ContainsGenericParameters).ToArray());
+
+        public ConstructorInfo[] Constructors => _constructors.Value;
+
+        public MethodInfo[] Conversions => _conversions.Value;
+    }
+
+    // An interface doesn't report the members of those it extends.
+    private static MemberInfo[] FindInstanceMembers(Type type, string name)
+    {
+        var members = type.GetMember(name, InstanceFlags);
+        if (members.Length > 0) return members;
+
+        // A class doesn't report the default implementations it gets from an interface.
+        if (!type.IsInterface)
+            return type.GetInterfaces().SelectMany(i => i.GetMember(name, InstanceFlags))
+                .Where(m => m is MethodInfo { IsAbstract: false }
+                    || m is PropertyInfo property && property.GetAccessors().All(a => !a.IsAbstract))
+                .ToArray();
+
+        var inherited = type.GetInterfaces().SelectMany(i => i.GetMember(name, InstanceFlags)).ToArray();
+        return inherited.Length > 0 ? inherited : typeof(object).GetMember(name, InstanceFlags);
+    }
+
+    private static PropertyInfo[] FindIndexers(Type type, string name) => (type.IsInterface
+            ? type.GetInterfaces().Prepend(type)
+            : [type])
+        .SelectMany(t => t.GetProperties(InstanceFlags))
+        .Where(p => p.Name == name && p.GetIndexParameters().Length > 0)
+        .ToArray();
+
+    private static MemberInfo[] StaticMembersOf(Type type, string name) => ProfileOf(type).Static(name);
+
+    private static MethodInfo[] OperatorsOf(Type type, string name) => ProfileOf(type).Operators(name);
+
+    private static ConstructorInfo[] ConstructorsOf(Type type) => ProfileOf(type).Constructors;
+
+    private static MethodInfo[] ConversionsOf(Type type) => ProfileOf(type).Conversions;
+
+    /// <summary>What a method's parameters are, and what is made of them whenever it is called.</summary>
+    private sealed class MethodProfile(MethodBase method)
+    {
+        // Shared, as reflection would otherwise copy them each time, so none of these may be changed.
+        public ParameterInfo[] Parameters { get; } = method.GetParameters();
+
+        // The parameters that take an argument: all but the out-only ones.
+        public ParameterInfo[] Inputs { get; } = method.GetParameters().Where(p => !IsOutOnly(p)).ToArray();
+
+        // The positions of the out and ref parameters, whose values the call gives back.
+        public int[] Outputs { get; } = method.GetParameters()
+            .Where(p => p.ParameterType.IsByRef && (p.IsOut || !p.IsIn))
+            .Select(p => p.Position)
+            .ToArray();
+
+        public bool ContainsGenericParameters { get; } = method.ContainsGenericParameters;
+
+        public bool HasParamArray { get; } = method.GetParameters() is [.., var last] && last.IsDefined(typeof(ParamArrayAttribute));
+
+        // Spans can be passed, but not by reference, and pointers not at all.
+        public bool CanBeCalled { get; } = !method.GetParameters().Any(p => ValueType(p) is { IsPointer: true }
+            || ValueType(p).IsByRefLike && (p.ParameterType.IsByRef || !IsSpan(p.ParameterType)));
+
+        public bool UsesSpans { get; } = method.GetParameters().Any(p => IsSpan(p.ParameterType))
+            || method is MethodInfo { ReturnType: var returns } && IsSpan(returns);
+
+        public int GenericArity { get; } = method is MethodInfo { IsGenericMethodDefinition: true } definition
+            ? definition.GetGenericArguments().Length
+            : 0;
+    }
+
+    private static MethodProfile ProfileOf(MethodBase method) => IsFixed(method.DeclaringType ?? typeof(object))
+        ? MethodProfiles.GetOrAdd(method, static m => new MethodProfile(m))
+        : new MethodProfile(method);
+
+    // The generic method with its type arguments, or null if they don't meet its constraints.
+    private static MethodInfo? CloseOver(MethodInfo definition, Type[] arguments)
+    {
+        if (!arguments.All(IsFixed)) return MakeClosed(definition, arguments);
+        return ClosedMethods.GetOrAdd(new ClosedKey(definition, arguments), static key => MakeClosed(key.Definition, key.Arguments));
+    }
+
+    private static MethodInfo? MakeClosed(MethodInfo definition, Type[] arguments)
+    {
+        try
+        {
+            return definition.MakeGenericMethod(arguments);
+        }
+        catch (ArgumentException) // the arguments don't meet its constraints
+        {
+            return null;
+        }
+    }
+
+    private readonly record struct ClosedKey(MethodInfo Definition, Type[] Arguments) : IEquatable<ClosedKey>
+    {
+        public bool Equals(ClosedKey other) => Definition == other.Definition && Arguments.AsSpan().SequenceEqual(other.Arguments);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(Definition);
+            foreach (var argument in Arguments) hash.Add(argument);
+            return hash.ToHashCode();
+        }
+    }
+}

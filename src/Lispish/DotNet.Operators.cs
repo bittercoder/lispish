@@ -12,8 +12,7 @@ internal static partial class DotNet
             .Where(o => o is not null and not SExprBase)
             .Select(o => o!.GetType())
             .Distinct()
-            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy))
-            .Where(m => m.Name == method && m.IsSpecialName && !m.ContainsGenericParameters)
+            .SelectMany(t => OperatorsOf(t, method))
             .Distinct()
             .Where(m => Match(m, operands) is not null)
             .ToArray<MethodBase>();

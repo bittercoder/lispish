@@ -14,9 +14,7 @@ internal static partial class DotNet
         && type.GetGenericTypeDefinition() is var definition
         && (definition == typeof(Span<>) || definition == typeof(ReadOnlySpan<>));
 
-    private static bool UsesSpans(MethodBase method) =>
-        method.GetParameters().Any(p => IsSpan(p.ParameterType))
-        || method is MethodInfo { ReturnType: var returns } && IsSpan(returns);
+    private static bool UsesSpans(MethodBase method) => ProfileOf(method).UsesSpans;
 
     // The array that a value gives a span parameter. A string gives characters to read, but not to write.
     private static bool TryConvertToSpan(SExprBase value, Type span, out Converted converted)
@@ -101,7 +99,7 @@ internal static partial class DotNet
     private static object? InvokeStub(MethodBase method, object? receiver, object?[] arguments, string name)
     {
         // Compiled code has no notion of an argument left to its default.
-        var parameters = method.GetParameters();
+        var parameters = ProfileOf(method).Parameters;
         for (var i = 0; i < arguments.Length; i++)
             if (arguments[i] == Type.Missing)
                 arguments[i] = parameters[i].DefaultValue;
