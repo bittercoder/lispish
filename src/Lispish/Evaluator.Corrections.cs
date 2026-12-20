@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace Lispish;
 
 // Working out what was probably meant by code that failed, to show it written correctly. All of this is done only when
@@ -124,39 +126,85 @@ public sealed partial class Evaluator
         };
     }
 
+    // What may take the arguments of a call, and how many items come before them: one of these, or for a .NET member,
+    // each of those with its name.
+    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(List call, Environment env)
+    {
+        if (call.First is not Symbol head) return null;
+
+        if (head is { Package: null, Name: "new" } && call.Count > 1 && TypeNamedBy(call[1], env) is { } made)
+            return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
+
+        if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
+            return (head.ToSyntax(), 1, Members(type, head.Name, BindingFlags.Static));
+
+        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1 && TypeOfTarget(call[1], env) is { } of)
+            return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+
+        return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
+    }
+
+    private static Type? TypeNamedBy(SExprBase code, Environment env) =>
+        code is Symbol name && DotNet.TryFindType(ExpandAliases(name.ToSyntax(), env), out var type) ? type : null;
+
+    // The type of what a member is called on, where that is known without evaluating anything.
+    private static Type? TypeOfTarget(SExprBase code, Environment env) => code switch
+    {
+        StringValue => typeof(string),
+        Symbol name when env.TryLookup(name, out var value) => value switch
+        {
+            StringValue => typeof(string),
+            DotNetObject { Value: { } inner } => inner.GetType(),
+            _ => null
+        },
+        List { Count: > 1 } made when made.First is Symbol { Package: null, Name: "new" } => TypeNamedBy(made[1], env),
+        _ => null
+    };
+
+    private static IEnumerable<Parameters> Members(Type type, string name, BindingFlags kind) =>
+        type.GetMethods(BindingFlags.Public | kind).Where(m => m.Name == name).Select(Reflected);
+
+    private static Parameters Reflected(MethodBase method)
+    {
+        var all = method.GetParameters();
+        var names = all.Select(p => p.Name ?? "").ToArray();
+        var spread = all.Length > 0 && all[^1].IsDefined(typeof(ParamArrayAttribute));
+        return new(names, all.Count(p => !p.IsOptional) - (spread ? 1 : 0), spread ? int.MaxValue : all.Length, []);
+    }
+
     // A name that was written in a call as if to say which parameter a value is for.
     private static Diagnostic? ExplainParameterName(string name, Environment env, SourcePosition at)
     {
-        if (EnclosingForms(at) is not [var call, ..] || call.First is not Symbol head
-            || ParametersOf(head, env) is not { } takes
-            || !(takes.Positional.Contains(name) || takes.Keys.Contains(name)))
-            return null;
+        if (EnclosingForms(at) is not [var call, ..] || Called(call, env) is not var (called, skip, all)) return null;
 
-        var corrected = WithoutNames(call, takes, env);
+        var named = all.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
+        if (named.Count == 0) return null;
+
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),
-            Text = $"{name} is the name of a parameter of {head.ToSyntax()}, not something to write before its "
-                + (takes.Keys.Contains(name)
+            Text = $"{name} is the name of a parameter of {called}, not something to write before its "
+                + (named[0].Keys.Contains(name)
                     ? $"value. It is an &key parameter, so write :{name}."
                     : "value. Arguments are given by position."),
             ExpectedIntro = "Did you mean:",
-            Expected = corrected
+            // Of a member with several methods, the first that the values would fit.
+            Expected = named.Select(t => WithoutNames(call, t, env, skip)).FirstOrDefault(c => c is not null)
         };
     }
 
     // The call with each parameter's name taken from before its value, or changed to a keyword for &key. It is only
     // given if every name was where its value would then go, and the number of arguments is one the function takes.
-    private static string? WithoutNames(List call, Parameters takes, Environment env)
+    private static string? WithoutNames(List call, Parameters takes, Environment env, int skip = 1)
     {
         var items = call.ToArray();
-        var kept = new System.Collections.Generic.List<SExprBase> { items[0] };
+        var kept = items.Take(skip).ToList();
         var (positional, changed) = (0, false);
 
         bool Names(SExprBase item, string[] names) =>
             item is Symbol { Package: null } symbol && names.Contains(symbol.Name) && !env.TryLookup(symbol, out _);
 
-        for (var i = 1; i < items.Length; i++)
+        for (var i = skip; i < items.Length; i++)
         {
             var followed = i + 1 < items.Length && !Names(items[i + 1], takes.Positional);
             if (followed && Names(items[i], takes.Keys))

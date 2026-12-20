@@ -244,6 +244,20 @@ public sealed class HintTests : IDisposable
     public void A_macro_given_a_parameter_name_in_place_of_a_value_says_so() =>
         Assert.Contains("name of a parameter of m", Explains("(defmacro m (a) a) (m a)").Text);
 
+    [Theory]
+    [InlineData("(System.Math:Max val1 1 val2 2)", "(System.Math:Max 1 2)")]
+    [InlineData("(new System.Version major 1 minor 2)", "(new System.Version 1 2)")]
+    [InlineData("(.Substring \"hello\" startIndex 1 length 2)", "(.Substring \"hello\" 1 2)")]
+    [InlineData("(define s \"hello\") (.Substring s startIndex 1)", "(.Substring s 1)")]
+    [InlineData("(.Append (new System.Text.StringBuilder) value 1)", "(.Append (new System.Text.StringBuilder) 1)")]
+    [InlineData("(System.Math:Abs value)", null)]
+    public void Naming_a_parameter_of_a_dotnet_member_says_arguments_go_by_position(string source, string? corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
