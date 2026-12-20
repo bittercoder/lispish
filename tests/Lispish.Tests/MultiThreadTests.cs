@@ -8,6 +8,7 @@ namespace Lispish.Tests;
 /// processes spread over four threads, and look for what only runs in parallel can break: signals that cross threads,
 /// links made as one of the two ends, and the evaluator itself being used by several threads at once.
 /// </summary>
+[Collection(RunsAloneCollection.Name)]
 public class MultiThreadTests : IDisposable
 {
     private readonly Evaluator _evaluator = new() { ProcessThreads = 4 };

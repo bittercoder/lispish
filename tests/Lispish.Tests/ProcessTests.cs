@@ -7,6 +7,7 @@ namespace Lispish.Tests;
 /// Processes: spawn, send, self and receive, with selective receive and a timeout. Every process runs on one thread of
 /// its own, which is what makes these deterministic.
 /// </summary>
+[Collection(RunsAloneCollection.Name)]
 public class ProcessTests : IDisposable
 {
     private const string Messages = """
