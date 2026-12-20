@@ -9,7 +9,7 @@ public class WebEvaluatorLeakTests
     public void ADiscardedWebEvaluatorIsFreed()
     {
         var made = Discard();
-        for (var i = 0; i < 10 && made.IsAlive; i++)
+        for (var i = 0; i < 4 && made.IsAlive; i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();

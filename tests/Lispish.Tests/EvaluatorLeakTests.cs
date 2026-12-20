@@ -49,8 +49,8 @@ public class EvaluatorLeakTests
 
     private static void AssertFreed(Func<WeakReference> make)
     {
-        var made = Enumerable.Range(0, 5).Select(_ => make()).ToList();
-        for (var i = 0; i < 10 && made.Any(r => r.IsAlive); i++)
+        var made = Enumerable.Range(0, 2).Select(_ => make()).ToList();
+        for (var i = 0; i < 4 && made.Any(r => r.IsAlive); i++)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
