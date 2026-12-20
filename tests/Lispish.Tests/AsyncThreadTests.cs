@@ -171,7 +171,7 @@ public class AsyncThreadTests : IDisposable
     [Fact]
     public void TheCallDepth_IsNotCarriedAcrossThreads()
     {
-        var evaluator = new Evaluator { MaxCallDepth = 20 };
+        using var evaluator = new Evaluator { MaxCallDepth = 20 };
         Task<object> task = null!;
         SExprBase Evaluate(string source) =>
             Parser.ParseAll(source).Aggregate((SExprBase)NilValue.Instance, (_, e) => evaluator.Eval(e));

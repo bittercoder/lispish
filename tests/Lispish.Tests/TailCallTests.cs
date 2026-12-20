@@ -12,7 +12,7 @@ public class TailCallTests
 
     private static string Eval(int maxDepth, string source)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();

@@ -7,7 +7,7 @@ public class DotNetOverloadCacheTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -45,7 +45,7 @@ public class DotNetOverloadCacheTests
     [Fact]
     public void AnAmbiguousCallStaysAnErrorWhenItIsRepeated()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         for (var i = 0; i < 3; i++)
             Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(System.BitConverter:GetBytes \"x\")")));
     }

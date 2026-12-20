@@ -6,7 +6,7 @@ public class DotNetByRefTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -72,7 +72,11 @@ public class ByRefFixture
 
 public class DotNetReflectByRefTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.ParseAll(source)[0]).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.ParseAll(source)[0]).ToSyntax();
+    }
 
     [Theory]
     [InlineData("Two", "(#<method (Two System.Int32 out System.Int32 out System.Int32) System.Void>)")]
@@ -82,8 +86,12 @@ public class DotNetReflectByRefTests
         Assert.Equal(expected, Eval($"(reflect Lispish.Tests.ByRefFixture :match \"{method}\")"));
 
     [Fact]
-    public void TheModeIsPartOfTheParameter() => Assert.Equal(
+    public void TheModeIsPartOfTheParameter()
+    {
+        using var own = new Evaluator();
+        Assert.Equal(
         "((x System.Int32) (a System.Int32 :out) (b System.Int32 :out))",
-        new Evaluator().Eval(Parser.ParseAll(
+        own.Eval(Parser.ParseAll(
             "(dotnet-member-params (first (reflect Lispish.Tests.ByRefFixture :match \"Two\")))")[0]).ToSyntax());
+    }
 }

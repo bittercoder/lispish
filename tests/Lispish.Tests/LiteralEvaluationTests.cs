@@ -7,7 +7,7 @@ public class LiteralEvaluationTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -59,7 +59,7 @@ public class LiteralEvaluationTests
     [Fact]
     public async Task AnAwaitInALiteralIsWaitedFor()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Define("later", args => Evaluator.FromDotNet(Task.FromResult((int)((IntValue)args[0]).Value)));
         Assert.Equal("{:a 5}", (await evaluator.EvalAllAsync(
             "(define-async (f) {:a (await (later 5))}) (await (f))")).ToSyntax());

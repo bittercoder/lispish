@@ -4,7 +4,11 @@ namespace Lispish.Tests;
 
 public class EvaluatorTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     [InlineData("42", "42")]
@@ -127,7 +131,7 @@ public class DefineTests
 {
     private static List<string> Run(params string[] sources)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         return sources.Select(s => evaluator.Eval(Parser.Parse(s)).ToSyntax()).ToList();
     }
 
@@ -163,14 +167,15 @@ public class DefineTests
     [InlineData("(define x undefined-name)", "Unbound symbol")]
     public void Define_Errors(string source, string message)
     {
-        var e = Assert.Throws<EvalException>(() => new Evaluator().Eval(Parser.Parse(source)));
+        using var own = new Evaluator();
+        var e = Assert.Throws<EvalException>(() => own.Eval(Parser.Parse(source)));
         Assert.Contains(message, e.Message);
     }
 
     [Fact]
     public void FailedDefine_LeavesTheNameUnbound()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(define y (/ 1 0))")));
         Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("y")));
     }
@@ -178,8 +183,11 @@ public class DefineTests
 
 public class IfTests
 {
-    private static string Eval(string source, Evaluator? evaluator = null) =>
-        (evaluator ?? new Evaluator()).Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source, Evaluator? evaluator = null)
+    {
+        using var own = new Evaluator();
+        return (evaluator ?? own).Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     [InlineData("(if true 1 2)", "1")]
@@ -210,7 +218,7 @@ public class IfTests
     [Fact]
     public void TheTestIsEvaluatedExactlyOnce()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Eval("(define n 0)", evaluator);
         Assert.Equal("1", Eval("(if (define n 1) n 2)", evaluator)); // define returns a symbol, which is true
     }
@@ -245,7 +253,7 @@ public class LambdaTests
 {
     private static List<string> Run(params string[] sources)
     {
-        var evaluator = new Evaluator { MaxCallDepth = 200 };
+        using var evaluator = new Evaluator { MaxCallDepth = 200 };
         return sources.Select(s => evaluator.Eval(Parser.Parse(s)).ToSyntax()).ToList();
     }
 
@@ -332,7 +340,7 @@ public class LambdaTests
     [Fact]
     public void Lambda_ErrorsReportTheCallPosition()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.Parse("(define (f x) x)"));
         var e = Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("\n  (f 1 2)")));
         Assert.Equal(new SourcePosition(2, 3), e.Position);
@@ -367,7 +375,7 @@ public class LambdaTests
     [Fact]
     public void DepthIsRestoredAfterAnError()
     {
-        var evaluator = new Evaluator { MaxCallDepth = 5 };
+        using var evaluator = new Evaluator { MaxCallDepth = 5 };
         evaluator.Eval(Parser.Parse("(define (f n) (if n (+ 1 (f n)) 0))"));
         for (var i = 0; i < 3; i++)
             Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(f 1)")));

@@ -23,7 +23,11 @@ public sealed class FormatCommandTests : IDisposable
     private int Run(string input, params string[] args) =>
         FormatCommand.Run(args, new StringReader(input), _output, _errors);
 
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     [InlineData("(format-code \"(do\\n(a))\")", "\"(do\\n  (a))\\n\"")]

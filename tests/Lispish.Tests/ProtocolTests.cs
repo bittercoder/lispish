@@ -2,8 +2,15 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-public class ProtocolTests
+public class ProtocolTests : IDisposable
 {
+    private readonly System.Collections.Generic.List<Evaluator> _made = [];
+
+    public void Dispose()
+    {
+        foreach (var evaluator in _made) evaluator.Dispose();
+    }
+
     private const string Definitions = """
         (defrecord circle (radius))
         (defrecord countdown (n))
@@ -25,10 +32,11 @@ public class ProtocolTests
           (rest (c) (countdown (- (countdown-n c) 1))))
         """;
 
-    private static Evaluator Load()
+    private Evaluator Load()
     {
         var evaluator = new Evaluator { MaxCallDepth = 100 };
         foreach (var expression in Parser.ParseAll(Definitions)) evaluator.Eval(expression);
+        _made.Add(evaluator);
         return evaluator;
     }
 
@@ -39,9 +47,9 @@ public class ProtocolTests
         return result.ToSyntax();
     }
 
-    private static string Eval(string source) => Eval(Load(), source);
+    private string Eval(string source) => Eval(Load(), source);
 
-    private static void Fails(string message, string source)
+    private void Fails(string message, string source)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));
         Assert.Equal(message, error.Detail);

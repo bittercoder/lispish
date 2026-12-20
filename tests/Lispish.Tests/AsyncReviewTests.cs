@@ -33,8 +33,10 @@ public partial class AsyncTests
             $"{Resource}(defclass T (method M (this) {returns} {body})) (define-async (f) (await (.M (new T)))) (f)"));
 
     [Fact]
-    public void ALoopWithAUsing_OutsideAnAsyncFunction_IsStillSynchronous() =>
-        Assert.Equal("1", Run(new Evaluator(), Resource + """
+    public void ALoopWithAUsing_OutsideAnAsyncFunction_IsStillSynchronous()
+    {
+        using var own = new Evaluator();
+        Assert.Equal("1", Run(own, Resource + """
             (define (plain n) (new Lispish.Tests.Disposed log n))
             (define (f) (doseq (x '(1)) (using (a (plain "a")) (note "b"))))
             (defclass T (method M (this) void (doseq (x '(1)) (using (a (plain "a")) nil))))
@@ -44,6 +46,7 @@ public partial class AsyncTests
             (dotimes (i 1) (using (a (plain "a")) nil))
             1
             """).ToSyntax());
+    }
 
     [Theory]
     [InlineData("doseq (x '(1))")]
@@ -53,7 +56,8 @@ public partial class AsyncTests
         using var folder = new ScriptFolder();
         var file = folder.Write("a.lsp", "(await (Lispish.Tests.Awaitables:Nothing))").Replace("\\", "\\\\");
 
-        await new Evaluator().EvalAllAsync($"({loop} (load \"{file}\"))");
+        using var own = new Evaluator();
+        await own.EvalAllAsync($"({loop} (load \"{file}\"))");
     }
 
     [Fact]
@@ -63,7 +67,7 @@ public partial class AsyncTests
     [Fact]
     public async Task AnAsyncMethodThatGivesADelegate_CanBeCalledFromDotNet()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var made = Run(evaluator, Setup + """
             (defclass T
               (method M (this) System.Threading.Tasks.Task<System.Func<int,int>>
@@ -91,7 +95,7 @@ public partial class AsyncTests
         folder.Write("a.lsp", $"(await (Lispish.Tests.Threads:Gate \"{gate}\"))");
         var require = $"(require \"{file.Replace("\\", "\\\\")}\")";
 
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var first = TaskFrom(evaluator, $"(define-async (f) {require} 1) (f)");
         var second = TaskFrom(evaluator, $"(define-async (g) {require} 2) (g)");
         Threads.Open(gate);
@@ -109,8 +113,9 @@ public partial class AsyncTests
         using var folder = new ScriptFolder();
         var file = folder.Write("a.lsp", source).Replace("\\", "\\\\");
 
+        using var own = new Evaluator();
         var error = await Assert.ThrowsAsync<EvalException>(() =>
-            new Evaluator().EvalAllAsync($"(require \"{file}\")").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            own.EvalAllAsync($"(require \"{file}\")").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.Contains("circular reference", error.Detail);
     }
 
@@ -120,7 +125,7 @@ public partial class AsyncTests
         using var folder = new ScriptFolder();
         var gate = Guid.NewGuid().ToString();
         var file = folder.Write("a.lsp", $"(await (Lispish.Tests.Threads:Gate \"{gate}\"))").Replace("\\", "\\\\");
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var first = evaluator.EvalAllAsync($"(require \"{file}\")");
         var second = evaluator.EvalAllAsync(
             $"(require \"{file}\") System.Environment:CurrentManagedThreadId");
@@ -140,8 +145,10 @@ public partial class AsyncTests
     [InlineData("(let (y 1) (defmacro w () `(await (System.Threading.Tasks.Task:FromResult ,y))) (w))")]
     public async Task AMacroThatMakesAnAwait_WorksAtTheTopLevel(string source)
     {
-        Assert.Equal("1", Run(new Evaluator(), source).ToSyntax());
-        Assert.Equal("1", (await new Evaluator().EvalAllAsync(source)).ToSyntax());
+        using var own = new Evaluator();
+        Assert.Equal("1", Run(own, source).ToSyntax());
+        using var own2 = new Evaluator();
+        Assert.Equal("1", (await own2.EvalAllAsync(source)).ToSyntax());
     }
 
     [Theory]

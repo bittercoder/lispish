@@ -41,7 +41,7 @@ public partial class AsyncTests
     // What the task that the last expression gives comes to, written as Lispish would.
     private static async Task<string> Eval(string source, int maxDepth = 10_000)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         var result = await TaskFrom(evaluator, Setup + source);
         return ToLispish(result).ToSyntax();
     }
@@ -108,7 +108,7 @@ public partial class AsyncTests
     [Fact]
     public void AsyncFunctions_ArePrintedAndNamedAsFunctions()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Assert.Equal("#<function f>", Run(evaluator, "(define-async (f) 1) f").ToSyntax());
         Assert.Equal("#<function g>", Run(evaluator, "(let (g (async-lambda () 1)) g)").ToSyntax());
         Assert.Equal("#<function>", Run(evaluator, "(async-lambda () 1)").ToSyntax());
@@ -117,7 +117,7 @@ public partial class AsyncTests
     [Fact]
     public async Task ACallDoesNotWaitForTheTasksItAwaits()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var task = TaskFrom(evaluator, """
             (define source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
             (define-async (f) (+ 1 (await (.Task source))))
@@ -161,7 +161,7 @@ public partial class AsyncTests
     [Fact]
     public async Task AnErrorInAnAsyncFunction_IsInItsTask()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var task = TaskFrom(evaluator, "(define-async (f) (await (System.Threading.Tasks.Task:Delay 1)) (nope)) (f)");
         var error = await Assert.ThrowsAsync<EvalException>(() => task);
         Assert.Equal("Unbound symbol: nope", error.Detail);
@@ -191,7 +191,8 @@ public partial class AsyncTests
     {
         var error = await Assert.ThrowsAsync<EvalException>(async () =>
         {
-            if (Run(new Evaluator(), Setup + source) is DotNetObject { Value: Task task }) await task;
+            using var own = new Evaluator();
+            if (Run(own, Setup + source) is DotNetObject { Value: Task task }) await task;
         });
         Assert.StartsWith(Outside, error.Detail);
     }
@@ -199,7 +200,7 @@ public partial class AsyncTests
     [Fact]
     public async Task AMacroDefinedAgain_IsLookedAtAgain()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Run(evaluator, Setup + "(defmacro m () 1) (define-async (f) (m))");
         Assert.Equal(1L, await TaskFrom(evaluator, "(f)"));
         Run(evaluator, "(defmacro m () '(await (A:Later 2)))");
@@ -212,7 +213,10 @@ public partial class AsyncTests
             "(define-async (f n) (if (= n 0) :done (when true (await (f (- n 1)))))) (f 20000)"));
 
     [Fact]
-    public void MacroexpandAll_LeavesTheParametersOfAnAsyncLambda() =>
+    public void MacroexpandAll_LeavesTheParametersOfAnAsyncLambda()
+    {
+        using var own = new Evaluator();
         Assert.Equal("(async-lambda (when) (when 1))",
-            Run(new Evaluator(), "(macroexpand-all '(async-lambda (when) (when 1)))").ToSyntax());
+            Run(own, "(macroexpand-all '(async-lambda (when) (when 1)))").ToSyntax());
+    }
 }

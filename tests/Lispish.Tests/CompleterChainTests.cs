@@ -8,7 +8,7 @@ public class CompleterChainTests
     // The cursor is where the | is, or at the end.
     private static Completions Found(string source, string setup = "")
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
         var cursor = source.IndexOf('|');
         if (cursor < 0) cursor = source.Length;

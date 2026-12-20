@@ -7,7 +7,7 @@ public class LetTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -69,6 +69,9 @@ public class ReplControlFormTests
     [InlineData("(an", "and")]
     [InlineData("(con", "cond")]
     [InlineData("(le", "let")]
-    public void TheNewFormsAreCompleted(string typed, string name) =>
-        Assert.Contains(name, new Completer(new Evaluator()).Complete(typed, typed.Length).Items);
+    public void TheNewFormsAreCompleted(string typed, string name)
+    {
+        using var own = new Evaluator();
+        Assert.Contains(name, new Completer(own).Complete(typed, typed.Length).Items);
+    }
 }

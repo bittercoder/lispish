@@ -51,7 +51,7 @@ public class ThreadSafetyTests
     {
         for (var round = 0; round < 20; round++)
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             Together(t =>
             {
                 for (var i = 0; i < 200; i++)
@@ -94,7 +94,7 @@ public class ThreadSafetyTests
     {
         for (var round = 0; round < 20; round++)
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             Together(t =>
             {
                 for (var i = 0; i < 100; i++)
@@ -109,7 +109,7 @@ public class ThreadSafetyTests
     {
         for (var round = 0; round < 20; round++)
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             Eval(evaluator, "(defgeneric f (a)) (defmethod f (a) 0)");
             Together(t =>
             {
@@ -127,7 +127,7 @@ public class ThreadSafetyTests
     {
         for (var round = 0; round < 30; round++)
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             Counter.Reset();
             Eval(evaluator,
                 "(define (from n) (lazy-seq (if (< n 200) (do (Lispish.Tests.Counter:Next) (cons n (from (+ n 1))))))) "
@@ -140,7 +140,7 @@ public class ThreadSafetyTests
     [Fact]
     public void Fresh_names_are_all_different()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var names = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
         Together(_ =>
         {
@@ -152,7 +152,7 @@ public class ThreadSafetyTests
     [Fact]
     public void Macros_can_be_expanded_at_once()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Eval(evaluator, "(defmacro fail () `(/ 1 0))");
         Together(t =>
         {

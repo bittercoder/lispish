@@ -6,8 +6,11 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public sealed class BlameTests
 {
-    private static EvalException Fails(string source) =>
-        Assert.Throws<EvalException>(() => new Evaluator().EvalAll(source));
+    private static EvalException Fails(string source)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => own.EvalAll(source));
+    }
 
     // Where the underline starts, and what is written under it.
     private static void Blames(string source, int line, int column, string? label)
@@ -125,7 +128,8 @@ public sealed class BlameTests
     public async Task Code_that_awaits_blames_the_argument_too(string body, int line, int column)
     {
         var source = $"(define x \"a\")\n(define-async (f)\n{body})\n(await (f))";
-        var inner = await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(source));
+        using var own = new Evaluator();
+        var inner = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(source));
         Assert.Equal("Type mismatch", inner.Diagnostic.Title);
         Assert.Equal((line + 2, column), (inner.Position.Line, inner.Position.Column));
     }

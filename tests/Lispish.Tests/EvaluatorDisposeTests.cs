@@ -9,7 +9,7 @@ public class EvaluatorDisposeTests
     [Fact]
     public async Task ADisposedEvaluatorRunsNoMoreCode()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var function = evaluator.EvalAll("(define f (lambda () 1)) f");
         evaluator.Dispose();
 
@@ -22,7 +22,7 @@ public class EvaluatorDisposeTests
     [Fact]
     public void DisposingTwiceDoesNothingMore()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Dispose();
         evaluator.Dispose();
     }
@@ -30,7 +30,7 @@ public class EvaluatorDisposeTests
     [Fact]
     public void DisposingEndsProcesses()
     {
-        var evaluator = new Evaluator { ProcessThreads = 1 };
+        using var evaluator = new Evaluator { ProcessThreads = 1 };
         evaluator.EvalAll("(define p (spawn (async-lambda () (receive :never nil))))");
         Assert.True(evaluator.HasLiveProcesses);
         evaluator.Dispose();
@@ -47,7 +47,7 @@ public class EvaluatorDisposeTests
     [Fact]
     public void AClassMethodNoLongerCallsInOnceDisposed()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var type = (Type)((DotNetObject)evaluator.EvalAll(Calc + " (typeof Calc)")).Value!;
         var add = type.GetMethod("Add")!;
         var touch = type.GetMethod("Touch")!;
@@ -62,7 +62,7 @@ public class EvaluatorDisposeTests
     [Fact]
     public void ADelegateNoLongerCallsInOnceDisposed()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var function = (Func<int, int>)Holder.Keep(evaluator, "(lambda (x) x)");
         var action = (Action<int>)Holder.KeepAction(evaluator, "(lambda (x) (raise-error \"ran\"))");
         Assert.Equal(3, function(3));
@@ -106,7 +106,7 @@ public class EvaluatorDisposeTests
         var others = 0;
         Action other = () => others++;
         bell.Rang += other;
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Define("bell", _ => Evaluator.FromDotNet(bell));
         evaluator.EvalAll("""
             (define b (bell))

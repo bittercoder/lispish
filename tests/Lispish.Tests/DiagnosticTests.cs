@@ -9,8 +9,11 @@ public sealed class DiagnosticTests : IDisposable
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    private static EvalException Fails(string source, Evaluator? evaluator = null) =>
-        Assert.Throws<EvalException>(() => (evaluator ?? new Evaluator()).EvalAll(source));
+    private static EvalException Fails(string source, Evaluator? evaluator = null)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => (evaluator ?? own).EvalAll(source));
+    }
 
     [Fact]
     public void An_error_without_a_richer_diagnostic_has_its_detail_and_position()
@@ -36,7 +39,8 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void A_parse_error_has_a_diagnostic()
     {
-        var error = Assert.Throws<ParseException>(() => new Evaluator().EvalAll("(a"));
+        using var own = new Evaluator();
+        var error = Assert.Throws<ParseException>(() => own.EvalAll("(a"));
         Assert.Equal("Parse error", error.Diagnostic.Title);
         Assert.Equal("Unterminated list, missing ')'", error.Diagnostic.Primary!.Text);
         Assert.Equal("(a", error.Diagnostic.Source!.Text);
@@ -52,7 +56,7 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void A_function_of_an_earlier_entry_keeps_its_own_text()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (f) nope)");
         var error = Fails("(f)", evaluator);
         Assert.Equal("(define (f) nope)", SourceStore.Find(error.Position)!.Text);
@@ -61,7 +65,7 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void Text_that_has_been_dropped_is_not_mistaken_for_another()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (f) nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
         var error = Fails("(f)", evaluator);
@@ -73,7 +77,8 @@ public sealed class DiagnosticTests : IDisposable
     public void The_text_of_a_file_is_kept()
     {
         var path = _folder.Write("a.lsp", "\n  nope");
-        var error = Assert.Throws<EvalException>(() => new Evaluator().EvalAll($"(load \"{path}\")"));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => own.EvalAll($"(load \"{path}\")"));
         var source = SourceStore.Find(error.Position)!;
         Assert.Equal((path, "\n  nope"), (source.Name, source.Text));
     }
@@ -81,7 +86,7 @@ public sealed class DiagnosticTests : IDisposable
     [Fact]
     public void A_file_loaded_again_after_changing_keeps_both_texts()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var path = _folder.Write("a.lsp", "(define (f) nope)");
         evaluator.EvalAll($"(load \"{path}\")");
         _folder.Write("a.lsp", "(define (g) other)");

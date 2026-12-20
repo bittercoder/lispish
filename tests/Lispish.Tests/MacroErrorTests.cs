@@ -7,7 +7,7 @@ public class MacroErrorTests
 {
     private static EvalException Fail(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         return Assert.Throws<EvalException>(() =>
         {
             foreach (var expression in Parser.ParseAll(source)) evaluator.Eval(expression);

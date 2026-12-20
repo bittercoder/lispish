@@ -11,7 +11,7 @@ public class SequenceEqualityTests
 
     private static SExprBase Eval(string expression)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var e in Parser.ParseAll(Definitions + expression)) result = evaluator.Eval(e);
         return result;

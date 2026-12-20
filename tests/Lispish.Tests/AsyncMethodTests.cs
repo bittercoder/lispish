@@ -62,7 +62,7 @@ public partial class AsyncTests
     [InlineData("(await (A:Nothing)) \"x\"", "A task of System.Int32 was expected, but its result was \"x\"")]
     public async Task AnErrorInAnAsyncMethod_FaultsItsTask(string body, string message)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var task = TaskOfRun(evaluator, $"{Setup}(defclass T (method M (this) System.Threading.Tasks.Task<int> {body})) (.M (new T))");
         var error = await Assert.ThrowsAsync<EvalException>(() => task);
         Assert.Equal(message, error.Detail);
@@ -78,7 +78,8 @@ public partial class AsyncTests
     [InlineData("(defclass T (constructor (this) (await (A:Nothing))))", "a constructor returns nothing")]
     public void AwaitInAMethodThatDoesNotReturnATask_IsAnError(string source, string which)
     {
-        var error = Assert.Throws<EvalException>(() => Run(new Evaluator(), Setup + source));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => Run(own, Setup + source));
         Assert.Equal($"await can only be used in a method that returns a Task or ValueTask, and {which}", error.Detail);
         Assert.True(error.Position.IsKnown);
     }
@@ -86,7 +87,8 @@ public partial class AsyncTests
     [Fact]
     public void AwaitInAMethodWithARefParameter_IsAnError()
     {
-        var error = Assert.Throws<EvalException>(() => Run(new Evaluator(), Setup
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => Run(own, Setup
             + "(defclass T (:implements Lispish.Tests.IRefTask (M (this x) (await (A:Nothing)))))"));
         Assert.Equal("await cannot be used in a method with out or ref parameters", error.Detail);
     }

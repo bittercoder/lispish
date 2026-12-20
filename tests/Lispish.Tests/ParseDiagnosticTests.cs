@@ -4,8 +4,12 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public class ParseDiagnosticTests
 {
-    private static string Render(string source) => DiagnosticRenderer.Render(
-        Assert.Throws<ParseException>(() => new Evaluator().EvalAll(source)));
+    private static string Render(string source)
+    {
+        using var own = new Evaluator();
+        return DiagnosticRenderer.Render(
+        Assert.Throws<ParseException>(() => own.EvalAll(source)));
+    }
 
     private static string Text(string text) => text.ReplaceLineEndings("\n");
 
@@ -125,7 +129,8 @@ public class ParseDiagnosticTests
     {
         var folder = new ScriptFolder();
         var path = folder.Write("bad.lsp", "#!/usr/bin/env lispish\n(a\n  (b)\n(c)\n");
-        var error = Assert.Throws<EvalException>(() => new Evaluator().EvalAll($"(load \"{path}\")"));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => own.EvalAll($"(load \"{path}\")"));
         var shown = DiagnosticRenderer.Render(error);
         Assert.Contains("bad.lsp:2:1", shown);
         Assert.Contains("3 │   (b)\n  │      - a ) is probably missing here", shown);

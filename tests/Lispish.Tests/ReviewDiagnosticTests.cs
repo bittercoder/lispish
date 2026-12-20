@@ -6,8 +6,11 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public sealed class ReviewDiagnosticTests
 {
-    private static EvalException Fails(string source) =>
-        Assert.Throws<EvalException>(() => new Evaluator().EvalAll(source));
+    private static EvalException Fails(string source)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => own.EvalAll(source));
+    }
 
     private const string Positive = "(define (f x) (check-arg x (> x 0) \"positive\") x)\n";
 
@@ -30,7 +33,8 @@ public sealed class ReviewDiagnosticTests
     public async Task A_function_tail_called_by_core_is_still_placed_in_async_code(string call)
     {
         var source = Positive + "(define-async (g x) (check-arg x (> x 0) \"positive\") x)\n" + call;
-        var error = await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(source));
+        using var own = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(source));
         Assert.True(error.Position.IsKnown);
         Assert.Contains("^", DiagnosticRenderer.Render(error), StringComparison.Ordinal);
     }
@@ -51,11 +55,14 @@ public sealed class ReviewDiagnosticTests
     [InlineData("(put! slots 10 1)")]
     [InlineData("(has? slots 10)")]
     [InlineData("(get slots 10)")]
-    public void A_dotnet_exception_can_still_be_caught_by_its_type(string call) =>
-        Assert.Equal(":caught", new Evaluator()
+    public void A_dotnet_exception_can_still_be_caught_by_its_type(string call)
+    {
+        using var own = new Evaluator();
+        Assert.Equal(":caught", own
             .EvalAll($"(define slots (new Lispish.Tests.ReviewDiagnosticTests+Slots))\n" +
                      $"(try {call} (catch System.ArgumentOutOfRangeException e :caught))")
             .ToSyntax());
+    }
 
     [Theory]
     [InlineData("(define (f x) (raise-error \"no\" :blame x))\n(f s)")]
@@ -64,7 +71,7 @@ public sealed class ReviewDiagnosticTests
     [InlineData("(define (f x) (raise-error \"no\" :blame x :actual x))\n(f (list 1 s))")]
     public void Raising_an_error_does_not_read_a_lazy_sequence(string call)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.EvalAll("(define reads (new System.Collections.Generic.List<object>))\n" +
                           "(define s (map (lambda (x) (.Add reads x) x) (list 1 2 3)))");
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(call));
@@ -104,7 +111,8 @@ public sealed class ReviewDiagnosticTests
     [Fact]
     public async Task Thrown_again_from_its_catch_in_async_code_it_keeps_its_calls()
     {
-        var error = await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(
+        using var own = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(
             "(define (f) nope)\n" +
             "(define-async (g) (try (await (System.Threading.Tasks.Task:Delay 1)) (list (f)) (catch System.Exception e (throw e))))\n" +
             "(await (g))"));
@@ -114,7 +122,8 @@ public sealed class ReviewDiagnosticTests
     [Fact]
     public async Task Awaited_twice_a_task_does_not_gather_calls()
     {
-        var error = await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(
+        using var own = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(
             "(define (f) nope)\n" +
             "(define-async (g) (await (System.Threading.Tasks.Task:Delay 1)) (list (f)))\n" +
             "(define t (g))\n" +

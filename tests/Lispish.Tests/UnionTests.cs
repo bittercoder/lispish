@@ -17,7 +17,7 @@ public class UnionTests
 
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(Shape + source)) result = evaluator.Eval(expression);
         return result.ToSyntax();

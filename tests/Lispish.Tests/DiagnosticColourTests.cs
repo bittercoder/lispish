@@ -10,7 +10,7 @@ public class DiagnosticColourTests
 
     private static Diagnostic Fail()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var error = Assert.Throws<EvalException>(() =>
         {
             foreach (var expression in SourceStore.Parse(Code, null)) evaluator.Eval(expression);

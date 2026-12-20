@@ -7,7 +7,7 @@ public class DoTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -26,6 +26,9 @@ public class DoTests
         "done", Eval("(define (f n) (do 'x (if (= n 0) 'done (f (- n 1))))) (f 10000)", maxDepth: 1));
 
     [Fact]
-    public void IsCompleted() =>
-        Assert.Contains("do", new Completer(new Evaluator()).Complete("(d", 2).Items);
+    public void IsCompleted()
+    {
+        using var own = new Evaluator();
+        Assert.Contains("do", new Completer(own).Complete("(d", 2).Items);
+    }
 }

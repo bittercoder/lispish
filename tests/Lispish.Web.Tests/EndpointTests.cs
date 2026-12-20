@@ -62,6 +62,7 @@ public sealed class ServerFixture : IAsyncLifetime
     {
         Client?.Dispose();
         if (_server is not null) await _server.DisposeAsync();
+        Evaluator?.Dispose();
     }
 }
 
@@ -145,7 +146,7 @@ public class EndpointErrorTests
     [Fact]
     public async Task AnErrorInAnEndpoint_IsShownWithItsSource()
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
             (defendpoints FailingEndpoints
               (get "/fails" () string

@@ -6,7 +6,7 @@ public class DotNetStaticMethodTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -64,7 +64,7 @@ public class DotNetInstanceMemberTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -107,7 +107,7 @@ public class DotNetConstructionTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -144,7 +144,7 @@ public class DotNetSetTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -203,7 +203,7 @@ public class DotNetClosedGenericTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -230,7 +230,8 @@ public class DotNetClosedGenericTests
     [Fact]
     public void StaticMethodsAreCompleted()
     {
-        var completions = new Completer(new Evaluator()).Complete("(System.Math:Sq", 15);
+        using var own = new Evaluator();
+        var completions = new Completer(own).Complete("(System.Math:Sq", 15);
         Assert.Equal(["Sqrt"], completions.Items);
     }
 }

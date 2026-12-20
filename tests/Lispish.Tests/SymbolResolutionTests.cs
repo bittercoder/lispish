@@ -12,7 +12,11 @@ public class SymbolResolutionTests
         return result;
     }
 
-    private static string Run(string source) => Run(new Evaluator(), source).ToSyntax();
+    private static string Run(string source)
+    {
+        using var own = new Evaluator();
+        return Run(own, source).ToSyntax();
+    }
 
     [Fact]
     public void RedefiningAGlobalIsSeenByFunctionsThatAlreadyUsedIt() =>
@@ -37,7 +41,9 @@ public class SymbolResolutionTests
     public void OneParsedExpressionGivesEachEvaluatorItsOwnGlobals()
     {
         var expression = Parser.Parse("x");
-        var (one, two) = (new Evaluator(), new Evaluator());
+        using var own = new Evaluator();
+        using var own2 = new Evaluator();
+        var (one, two) = (own, own2);
         Run(one, "(define x 1)");
         Run(two, "(define x 2)");
         Assert.Equal("1", one.Eval(expression).ToSyntax());
@@ -49,7 +55,9 @@ public class SymbolResolutionTests
     public void ABindingThatDoesNotExistInAnotherEvaluatorStaysUnbound()
     {
         var expression = Parser.Parse("x");
-        var (one, two) = (new Evaluator(), new Evaluator());
+        using var own = new Evaluator();
+        using var own2 = new Evaluator();
+        var (one, two) = (own, own2);
         Run(one, "(define x 1)");
         one.Eval(expression);
         var error = Assert.Throws<EvalException>(() => two.Eval(expression));
@@ -59,7 +67,7 @@ public class SymbolResolutionTests
     [Fact]
     public void EvaluatingASymbolDoesNotChangeItsEqualityOrHash()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Run(evaluator, "(define x 1)");
         var used = Parser.Parse("x");
         var fresh = Parser.Parse("x");

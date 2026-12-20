@@ -6,7 +6,11 @@ namespace Lispish.Tests;
 // promoting to big integers and demoting back exactly where the general path does.
 public class IntegerArithmeticTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     [InlineData("(+ 9223372036854775806 1)", "9223372036854775807")]
@@ -72,13 +76,20 @@ public class SmallIntegerTests
     public void OtherIntegersHaveTheRightValue(long n) => Assert.Equal(n, Numbers.Int(n).Value);
 
     [Fact]
-    public void ArithmeticOnSmallIntegersGivesTheSharedValue() =>
-        Assert.Same(Numbers.Int(5), new Evaluator().Eval(Parser.Parse("(+ 2 3)")));
+    public void ArithmeticOnSmallIntegersGivesTheSharedValue()
+    {
+        using var own = new Evaluator();
+        Assert.Same(Numbers.Int(5), own.Eval(Parser.Parse("(+ 2 3)")));
+    }
 }
 
 public class IntegerComparisonTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     [InlineData("(< 1 2)", "true")]

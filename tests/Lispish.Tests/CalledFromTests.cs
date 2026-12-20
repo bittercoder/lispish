@@ -6,8 +6,11 @@ namespace Lispish.Tests;
 [TestClass(DisableParallelization = true)]
 public sealed class CalledFromTests
 {
-    private static EvalException Fails(string source, Evaluator? evaluator = null) =>
-        Assert.Throws<EvalException>(() => (evaluator ?? new Evaluator()).EvalAll(source));
+    private static EvalException Fails(string source, Evaluator? evaluator = null)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => (evaluator ?? own).EvalAll(source));
+    }
 
     private static string[] Trace(EvalException error) =>
     [
@@ -71,7 +74,8 @@ public sealed class CalledFromTests
     [Fact]
     public void Recursion_without_end_has_a_short_trace()
     {
-        var error = Fails("(define (deep n) (+ 1 (deep n)))\n(deep 1)", new Evaluator { MaxCallDepth = 200 });
+        using var own = new Evaluator { MaxCallDepth = 200 };
+        var error = Fails("(define (deep n) (+ 1 (deep n)))\n(deep 1)", own);
         Assert.Equal(["deep 1:23 x199", "deep 2:1"], Trace(error));
     }
 
@@ -87,7 +91,8 @@ public sealed class CalledFromTests
     [Fact]
     public async Task A_call_from_an_async_function_is_listed()
     {
-        var error = await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(
+        using var own = new Evaluator();
+        var error = await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(
             "(define (f) nope)\n(define-async (g) (await (System.Threading.Tasks.Task:Delay 1)) (list (f)))\n(await (g))"));
         Assert.Contains("f 2:71", Trace(error));
     }

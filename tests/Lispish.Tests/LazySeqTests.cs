@@ -8,7 +8,7 @@ public class LazySeqTests
 
     private static string Eval(string source, int maxDepth = 100)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -51,7 +51,7 @@ public class LazySeqTests
     [Fact]
     public void TheBodyRunsOnlyOnce()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         // A symbol bound after the sequence is made shows when the body looks it up: only on first use.
         foreach (var source in new[] { "(define s (lazy-seq (list x)))", "(define x 1)" })
             evaluator.Eval(Parser.Parse(source));
@@ -89,7 +89,7 @@ public class LazySeqTests
     [Fact]
     public void AFailedBody_CanBeRetried()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.Parse("(define s (lazy-seq (list y)))"));
         Assert.Throws<EvalException>(() => evaluator.Eval(Parser.Parse("(first s)")));
         evaluator.Eval(Parser.Parse("(define y 3)"));

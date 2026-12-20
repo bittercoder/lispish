@@ -4,7 +4,11 @@ namespace Lispish.Tests;
 
 public class ComparisonTests
 {
-    private static string Eval(string source) => new Evaluator().Eval(Parser.Parse(source)).ToSyntax();
+    private static string Eval(string source)
+    {
+        using var own = new Evaluator();
+        return own.Eval(Parser.Parse(source)).ToSyntax();
+    }
 
     [Theory]
     // chaining
@@ -185,7 +189,7 @@ public class ComparisonTests
     [InlineData("(= f g)")]
     public void AFunctionEqualsItself(string comparison)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.Parse("(define f (lambda () 1))"));
         evaluator.Eval(Parser.Parse("(define g f)"));
         Assert.Equal("true", evaluator.Eval(Parser.Parse(comparison)).ToSyntax());
@@ -194,7 +198,7 @@ public class ComparisonTests
     [Fact]
     public void TerminatingRecursion_Factorial()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.Parse("(define (fact n) (if (<= n 1) 1 (* n (fact (- n 1)))))"));
         Assert.Equal("15511210043330985984000000N", evaluator.Eval(Parser.Parse("(fact 25)")).ToSyntax());
     }

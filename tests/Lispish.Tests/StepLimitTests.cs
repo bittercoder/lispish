@@ -2,14 +2,22 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-public class StepLimitTests
+public class StepLimitTests : IDisposable
 {
+    private readonly System.Collections.Generic.List<Evaluator> _made = [];
+
+    public void Dispose()
+    {
+        foreach (var evaluator in _made) evaluator.Dispose();
+    }
+
     private const string Forever = "(define (spin n) (spin (+ n 1)))";
 
-    private static Evaluator Limited(long steps)
+    private Evaluator Limited(long steps)
     {
         var evaluator = new Evaluator();
         evaluator.LimitSteps(steps);
+        _made.Add(evaluator);
         return evaluator;
     }
 
@@ -23,7 +31,7 @@ public class StepLimitTests
     [Fact]
     public void WithNoLimit_ACountedLoopRunsToTheEnd()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Assert.Equal("100000", Eval(evaluator, "(define (count n) (if (< n 100000) (count (+ n 1)) n)) (count 0)").ToSyntax());
     }
 

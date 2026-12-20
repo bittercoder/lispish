@@ -18,7 +18,7 @@ public class GenericFunctionTests
 
     private static string Eval(string source, int maxDepth = 100)
     {
-        var evaluator = new Evaluator { MaxCallDepth = maxDepth };
+        using var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(Definitions + source)) result = evaluator.Eval(expression);
         return result.ToSyntax();

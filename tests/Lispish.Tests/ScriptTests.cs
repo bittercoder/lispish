@@ -21,7 +21,7 @@ public sealed class ScriptFolder : IDisposable
     public (int Code, string Log, string Errors) Run(string file, params string[] args)
     {
         var errors = new StringWriter();
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.Parse("(define log (new System.Text.StringBuilder))"));
         var code = Script.Run(System.IO.Path.Combine(Path, file), args, errors, evaluator);
         return (code, evaluator.Eval(Parser.Parse("(.ToString log)")) is StringValue s ? s.Value : "", errors.ToString());

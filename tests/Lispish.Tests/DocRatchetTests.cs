@@ -15,7 +15,7 @@ public class DocRatchetTests
 
     private static List<string> Undocumented()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var names = ((StringValue)evaluator.Eval(Parser.ParseAll("(join \" \" (map (lambda (n) (str (lispish-name-name n))) (names :function :macro)))").First())).Value.Split(' ');
         return
         [

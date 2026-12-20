@@ -9,8 +9,11 @@ public sealed class HintTests : IDisposable
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
-    private static EvalException Fails(string source, Evaluator? evaluator = null) =>
-        Assert.Throws<EvalException>(() => (evaluator ?? new Evaluator()).EvalAll(source));
+    private static EvalException Fails(string source, Evaluator? evaluator = null)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => (evaluator ?? own).EvalAll(source));
+    }
 
     private static Diagnostic Explains(string source) => Fails(source).Diagnostic;
 
@@ -50,7 +53,8 @@ public sealed class HintTests : IDisposable
     [Fact]
     public void An_unbound_symbol_with_no_position_still_says_its_name()
     {
-        var error = Assert.Throws<EvalException>(() => new Evaluator().Eval(new Symbol("nope")));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => own.Eval(new Symbol("nope")));
         Assert.Contains("nothing is named nope", DiagnosticRenderer.Render(error), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -64,7 +68,7 @@ public sealed class HintTests : IDisposable
     [Fact]
     public void A_name_that_a_loaded_module_exports_says_how_to_require_it()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define (shout s) s)");
         evaluator.EvalAll($"(require \"{path}\")");
         var hint = Fails("(shout \"a\")", evaluator).Diagnostic.Hint;
@@ -197,8 +201,11 @@ public sealed class HintTests : IDisposable
     }
 
     [Fact]
-    public void The_parts_of_if_may_be_the_names_of_variables() =>
-        Assert.Equal("2", new Evaluator().EvalAll("(define then 1) (define else 2) (if false then else)").ToSyntax());
+    public void The_parts_of_if_may_be_the_names_of_variables()
+    {
+        using var own = new Evaluator();
+        Assert.Equal("2", own.EvalAll("(define then 1) (define else 2) (if false then else)").ToSyntax());
+    }
 
     [Theory]
     [InlineData("(define (add a b) (+ a b)) (add a 1 b 2)", "(add 1 2)")]
@@ -406,7 +413,7 @@ public sealed class HintTests : IDisposable
     [Fact]
     public void The_target_of_a_method_is_not_evaluated_again_to_explain_an_error()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var error = Fails("(define made (new System.Text.StringBuilder)) "
             + "(define (make) (.Append made \"x\") made) (.Append (make) value 1)", evaluator);
         Assert.NotNull(error.Diagnostic.Expected);

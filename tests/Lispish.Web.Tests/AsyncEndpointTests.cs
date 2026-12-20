@@ -5,7 +5,7 @@ public class AsyncEndpointTests
     [Fact]
     public async Task EndpointsThatReturnTasksCanAwait()
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
             (define-async (greet name)
               (await (System.Threading.Tasks.Task:Delay 1))

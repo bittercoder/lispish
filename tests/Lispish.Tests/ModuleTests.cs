@@ -259,7 +259,7 @@ public sealed class ModuleTests : IDisposable
     {
         Module("m.lsp", "acme.m", "pub", "(define (pub) 1) (define secret 42)");
         var output = new StringWriter();
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.ParseAll($"(require \"{Path.Combine(_folder.Path, "m.lsp")}\" :as m)")[0]);
         Repl.Run(new StringReader("secret\n(in-module acme.m)\nsecret\n(define extra 7)\n(in-module)\nextra\n"), output, evaluator);
         var text = output.ToString();

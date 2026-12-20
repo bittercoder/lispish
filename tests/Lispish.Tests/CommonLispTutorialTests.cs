@@ -27,7 +27,7 @@ public class CommonLispTutorialTests
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "common-lisp-tutorial-forms.json");
         var forms = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path))!;
         total = forms.Length;
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(expression);
         var failed = new List<int>();
         reasons = new Dictionary<int, string>();
@@ -55,7 +55,7 @@ public class CommonLispTutorialTests
     [Fact]
     public void A_dotted_pair_is_made_by_cons_and_read_by_car_and_cdr()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var e in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(e);
         SExprBase Run(string source) => Parser.ParseAll(source).Select(evaluator.Eval).Last();
         Assert.Equal("b", Run("(cdr (cons 'a 'b))").ToSyntax());
