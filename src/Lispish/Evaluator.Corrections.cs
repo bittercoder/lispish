@@ -142,7 +142,9 @@ public sealed partial class Evaluator
         if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
         {
             // What was found by evaluating is for the call that was being made, which may not be the one in the source.
-            var of = target is { } found && head.Equals(found.Method) ? found.Type : TypeOfTarget(call[1], env);
+            var of = target is { } found && head.Equals(found.Method) && call[1].Equals(found.Written)
+                ? found.Type
+                : TypeOfTarget(call[1], env);
             if (of is not null) return (head.ToSyntax(), 2, DotNet.InstanceMethods(of, head.Name[1..]).Select(Reflected));
         }
 

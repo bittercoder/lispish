@@ -371,6 +371,21 @@ public sealed class HintTests : IDisposable
         Assert.Equal(corrected, diagnostic.Expected);
     }
 
+    [Theory]
+    [InlineData("(define (make) \"hello\") (-> (make) (.Substring startIndex 1 length 2))")]
+    [InlineData("(doto (new System.Text.StringBuilder) (.Insert index 0 value \"x\"))")]
+    public void A_step_that_leaves_its_target_to_a_macro_is_not_shown_corrected(string source) =>
+        Assert.Null(Explains(source).Expected);
+
+    [Fact]
+    public void A_name_in_a_macro_of_a_module_is_looked_up_in_that_module()
+    {
+        var path = _folder.Write("strings.lsp", "(module strings (export shout))\n(define helper \"x\")\n"
+            + "(defmacro shout () `(.Concat \"a\" helpr))");
+        var diagnostic = Explains($"(require {new StringValue(path).ToSyntax()} :refer (shout)) (shout)");
+        Assert.Contains("helper", diagnostic.Hint);
+    }
+
     [Fact]
     public void A_method_on_nil_says_only_that_the_name_is_unbound()
     {
