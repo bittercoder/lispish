@@ -10,6 +10,7 @@ namespace Lispish.Web.Tests;
 public sealed class ExampleFixture : IAsyncLifetime
 {
     private RunningServer? _server;
+    private Evaluator? _evaluator;
     public HttpClient Client { get; private set; } = null!;
 
     public async ValueTask InitializeAsync()
@@ -19,9 +20,9 @@ public sealed class ExampleFixture : IAsyncLifetime
             directory = directory.Parent;
         var source = File.ReadAllText(Path.Combine(directory!.FullName, "examples", "todo-api", "todo.lsp"));
 
-        var evaluator = LispishWeb.NewEvaluator();
-        evaluator.EvalAll(Regex.Replace(source, @"^\(serve .*\)\s*$", "", RegexOptions.Multiline));
-        _server = await LispishWeb.Start(evaluator);
+        _evaluator = LispishWeb.NewEvaluator();
+        _evaluator.EvalAll(Regex.Replace(source, @"^\(serve .*\)\s*$", "", RegexOptions.Multiline));
+        _server = await LispishWeb.Start(_evaluator);
         Client = new HttpClient { BaseAddress = _server.BaseAddress };
     }
 
@@ -29,6 +30,7 @@ public sealed class ExampleFixture : IAsyncLifetime
     {
         Client?.Dispose();
         if (_server is not null) await _server.DisposeAsync();
+        _evaluator?.Dispose();
     }
 }
 

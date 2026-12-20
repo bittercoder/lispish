@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -15,7 +14,6 @@ public sealed partial class Evaluator
     // By the form, so that evaluating it again doesn't make another class. A macro makes a new form each time it is
     // expanded, so a class is also shared by forms that are written alike and mean the same types. Each form keeps its
     // own functions, as symbols that are written alike can stand for different things.
-    private readonly ConditionalWeakTable<List, ConcurrentDictionary<string, Reified>> _reified = new();
     private readonly ConcurrentDictionary<(string, string), Reified> _reifiedByText = new();
 
     private sealed class FieldBodies(TypeBuilder builder) : IFieldBodies
@@ -43,7 +41,7 @@ public sealed partial class Evaluator
             .ToList();
         var types = string.Join(";", clauses.Select(c => reader.ClauseType(c).AssemblyQualifiedName));
 
-        var byForm = _reified.GetValue(form, _ => new());
+        var byForm = PerEvaluator<List, ConcurrentDictionary<string, Reified>>.GetOrAdd(form, this, static _ => new());
         if (!byForm.TryGetValue(types, out var made))
         {
             made = Make(form, types, reader);
@@ -87,8 +85,9 @@ public sealed partial class Evaluator
             }
 
             FieldBodies? bodies = null;
-            var (_, type) = DotNet.DefineClass("reify", null, "Reified", _ => spec,
+            var (typeName, type) = DotNet.DefineClass(LoadContext(), "reify", null, "Reified", _ => spec,
                 builder => bodies = new FieldBodies(builder));
+            Made(typeName);
             made = new Reified(type, reader.Functions, bodies!.Entries);
             if (key is { } unknown) _reifiedByText.TryAdd(unknown, made);
         });

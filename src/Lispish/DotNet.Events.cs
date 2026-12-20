@@ -36,5 +36,7 @@ internal static partial class DotNet
             (add ? found.AddMethod! : found.RemoveMethod!).Invoke(receiver, [converted.Value]);
             return true;
         });
+        // A handler that calls into an evaluator is taken off again when that is disposed.
+        if (IsFunction(handler)) Evaluator.Current?.Subscribed(found, receiver, (Delegate)converted.Value, add);
     }
 }

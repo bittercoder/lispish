@@ -128,6 +128,7 @@ public sealed partial class Evaluator
     // The evaluator being run is known to .NET code that calls back into it, which is why Current is set.
     private SExprBase EvalIn(SExprBase expr, Environment env)
     {
+        ThrowIfDisposed();
         var outer = Current;
         Current = this;
         try

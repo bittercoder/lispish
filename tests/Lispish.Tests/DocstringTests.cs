@@ -3,18 +3,26 @@ using Lispish;
 namespace Lispish.Tests;
 
 [TestClass(DisableParallelization = true)]
-public class DocstringTests
+public class DocstringTests : IDisposable
 {
-    private static Evaluator Run(string source)
+    private readonly System.Collections.Generic.List<Evaluator> _made = [];
+
+    public void Dispose()
+    {
+        foreach (var evaluator in _made) evaluator.Dispose();
+    }
+
+    private Evaluator Run(string source)
     {
         var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll(source)) evaluator.Eval(expression);
+        _made.Add(evaluator);
         return evaluator;
     }
 
     private static string Last(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -89,13 +97,16 @@ public class SpecialFormTableTests
     }
 
     [Fact]
-    public void ADocOfASpecialForm_IsFound() =>
-        Assert.StartsWith("Evaluates then if test is true", new Evaluator().DocOf("if"));
+    public void ADocOfASpecialForm_IsFound()
+    {
+        using var own = new Evaluator();
+        Assert.StartsWith("Evaluates then if test is true", own.DocOf("if"));
+    }
 
     [Fact]
     public void Doc_OfASpecialForm_SaysHowItIsWritten()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Assert.StartsWith("(if test then [else])\nEvaluates then", ((StringValue)evaluator.Eval(Parser.ParseAll("(doc-string 'if)").First())).Value);
     }
 }
@@ -105,7 +116,7 @@ public class AsyncDocstringTests
     [Fact]
     public void AnAsyncFunction_KeepsADocAndShowsItsParameters()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var e in Parser.ParseAll("(define-async (fetch url) \"Gets the page.\" url)")) evaluator.Eval(e);
         Assert.Equal("Gets the page.", evaluator.DocOf("fetch"));
         var found = new Completer(evaluator).Complete("(fet", 4);

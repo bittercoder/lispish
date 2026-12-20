@@ -297,3 +297,36 @@ var evaluator = new Evaluator
     SharingWarning = message => Console.Error.WriteLine(message)
 };
 ```
+
+## Disposing of an evaluator
+
+Dispose of an `Evaluator` that you are finished with. Without that it may never be freed, as .NET keeps the methods of
+its classes, and its event handlers, for as long as the process.
+
+```csharp
+using Lispish;
+
+using var evaluator = new Evaluator();
+evaluator.EvalAll("(defclass Greeter (static Hello () string \"hello\"))");
+```
+
+Disposing it:
+
+- ends its [processes](processes.md), and it runs no more code: `EvalAll`, `Call` and the like throw
+  `ObjectDisposedException`. Code that another thread is already running is not interrupted.
+- removes the handlers that `add!` gave to events.
+- cuts its delegates and class methods from it. Calling one throws `ObjectDisposedException`, except that one that
+  returns nothing does nothing, as nothing would catch what a timer or event handler threw.
+- unloads the .NET types it made, once your program holds no object of theirs.
+
+The types are loaded in a collectible assembly load context that belongs to the evaluator. Some tools can't use those,
+such as ones that compile code against your types while the program runs. Set
+`DefaultAssemblyLoadContext = AssemblyLoadContextKind.Default` on the evaluator, or say so for one class, and its types
+last as long as the process. A class there can't use one that is in a collectible context.
+
+```lisp no-run
+(defclass Note
+  (:assembly-load-context :default)
+  (property Text string))
+```
+

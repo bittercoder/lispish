@@ -17,6 +17,14 @@ public static class DefinedMethods
         }
     }
 
+    // The numbers are built into the classes, so an entry that is let go of keeps its place.
+    internal static void Release(IEnumerable<int> ids)
+    {
+        lock (Entries)
+            foreach (var id in ids)
+                Entries[id] = Entries[id] with { Evaluator = null, Function = NilValue.Instance };
+    }
+
     /// <summary>The function that a method of a named class stands for.</summary>
     public static object Entry(int id)
     {
@@ -59,7 +67,7 @@ public static class DefinedMethods
 }
 
 /// <summary>A function, and how a .NET method's parameters are given to it.</summary>
-internal sealed record MethodEntry(Evaluator Evaluator, SExprBase Function)
+internal sealed record MethodEntry(Evaluator? Evaluator, SExprBase Function)
 {
     /// <summary>The positions of parameters that are only written, which the function isn't given.</summary>
     public int[] Outputs { get; init; } = [];

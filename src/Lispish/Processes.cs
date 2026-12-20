@@ -914,6 +914,8 @@ internal sealed class ProcessSystem
     }
 
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
+    public bool HasAny => !_processes.IsEmpty;
+
     public void Stop()
     {
         _names.Clear();

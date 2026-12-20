@@ -13,11 +13,17 @@ public sealed class RaiseErrorTests : IDisposable
     private const string Withdraw =
         "(define (withdraw amount)\n  (check-arg amount (> amount 0) \"a positive number\")\n  amount)\n";
 
-    private static EvalException Fails(string source) =>
-        Assert.Throws<EvalException>(() => new Evaluator().EvalAll(source));
+    private static EvalException Fails(string source)
+    {
+        using var own = new Evaluator();
+        return Assert.Throws<EvalException>(() => own.EvalAll(source));
+    }
 
-    private static async Task<EvalException> FailsAsync(string source) =>
-        await Assert.ThrowsAsync<EvalException>(() => new Evaluator().EvalAllAsync(source));
+    private static async Task<EvalException> FailsAsync(string source)
+    {
+        using var own = new Evaluator();
+        return await Assert.ThrowsAsync<EvalException>(() => own.EvalAllAsync(source));
+    }
 
     private static string Show(EvalException error) => DiagnosticRenderer.Render(error);
 
@@ -49,8 +55,11 @@ public sealed class RaiseErrorTests : IDisposable
     }
 
     [Fact]
-    public void A_requirement_that_holds_does_nothing() =>
-        Assert.Equal("3", new Evaluator().EvalAll(Withdraw + "(withdraw 3)").ToSyntax());
+    public void A_requirement_that_holds_does_nothing()
+    {
+        using var own = new Evaluator();
+        Assert.Equal("3", own.EvalAll(Withdraw + "(withdraw 3)").ToSyntax());
+    }
 
     [Fact]
     public void Every_part_can_be_given()
@@ -142,7 +151,8 @@ public sealed class RaiseErrorTests : IDisposable
     [Fact]
     public void It_is_caught_like_any_error()
     {
-        var result = new Evaluator().EvalAll(Withdraw + "(try (withdraw -1) (catch System.Exception e (.Detail e)))");
+        using var own = new Evaluator();
+        var result = own.EvalAll(Withdraw + "(try (withdraw -1) (catch System.Exception e (.Detail e)))");
         Assert.Equal("\"withdraw: expected a positive number, got -1\"", result.ToSyntax());
     }
 
@@ -156,8 +166,9 @@ public sealed class RaiseErrorTests : IDisposable
     {
         const string source =
             "(defexception Short (By))\n(define (f x)\n  (raise-error nil :blame x :exception (new Short \"Not enough\" 3)))\n";
+        using var own = new Evaluator();
         Assert.Equal("3",
-            new Evaluator().EvalAll(source + "(try (f 1) (catch Short e (.By e)))").ToSyntax());
+            own.EvalAll(source + "(try (f 1) (catch Short e (.By e)))").ToSyntax());
         var error = Fails(source + "(f 1)");
         Assert.Equal("Not enough", error.Detail);
         Assert.Equal((4, 4), At(error));
@@ -171,7 +182,8 @@ public sealed class RaiseErrorTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "bank.lsp"), "(module bank (export withdraw))\n" + Withdraw);
         var path = Path.Combine(_folder, "main.lsp");
         File.WriteAllText(path, main);
-        var error = Assert.Throws<EvalException>(() => new Evaluator().EvalAll($"(load \"{path}\")"));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => own.EvalAll($"(load \"{path}\")"));
         Assert.EndsWith("main.lsp", error.Diagnostic.Primary!.At.File);
         Assert.Equal((2, column), At(error));
         Assert.Contains("^ ", Show(error));
@@ -230,10 +242,13 @@ public sealed class RaiseErrorTests : IDisposable
             .Diagnostic.Calls.Select(c => c.Function));
 
     [Fact]
-    public void Caught_inside_the_function_it_already_names_the_caller_s_line() =>
-        Assert.Equal("\"f: expected nothing, got 1 (line 2, column 4)\"", new Evaluator().EvalAll(
+    public void Caught_inside_the_function_it_already_names_the_caller_s_line()
+    {
+        using var own = new Evaluator();
+        Assert.Equal("\"f: expected nothing, got 1 (line 2, column 4)\"", own.EvalAll(
             "(define (f x) (try (check-arg x false \"nothing\") (catch System.Exception e (.Message e))))\n(f 1)")
             .ToSyntax());
+    }
 
     [Fact]
     public void A_sequence_read_later_still_blames_the_caller() =>

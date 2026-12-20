@@ -6,7 +6,7 @@ public class DotNetImportTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -55,7 +55,7 @@ public class DotNetImportTests
     [Fact]
     public void MembersOfAnAliasAreCompleted()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.Eval(Parser.ParseAll("(import System.Math :as M)")[0]);
         Assert.Equal(["Sqrt"], new Completer(evaluator).Complete("(M:Sq", 5).Items);
     }
@@ -65,7 +65,7 @@ public class DotNetMethodAliasTests
 {
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return result.ToSyntax();

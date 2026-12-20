@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -11,7 +12,7 @@ internal static partial class DotNet
 
     // The types of the values each defined exception's constructor takes after the message, which a type derived from
     // it has to pass on.
-    private static readonly ConcurrentDictionary<Type, Type[]> DefinedExceptions = new();
+    private static readonly ConditionalWeakTable<Type, Type[]> DefinedExceptions = new();
 
     private static int _definitions;
 
@@ -21,9 +22,14 @@ internal static partial class DotNet
     /// no fields at all can also be made with no arguments. Returns the name that finds the type, which is not its own
     /// name, so that only code that has been given it can refer to the type.
     /// </summary>
-    public static string DefineException(string name, Type baseType, IReadOnlyList<(string Name, Type Type)> fields)
+    public static string DefineException(string name, Type baseType, IReadOnlyList<(string Name, Type Type)> fields,
+        bool collectible)
     {
-        var inherited = DefinedExceptions.GetValueOrDefault(baseType, []);
+        if (!collectible
+            && fields.Select(f => f.Type).Prepend(baseType).FirstOrDefault(t => t.IsCollectible) is { } used)
+            throw CollectibleTypes.CannotUse(used.Name);
+
+        var inherited = DefinedExceptions.TryGetValue(baseType, out var known) ? known : [];
         var passedOn = new[] { typeof(string) }.Concat(inherited).ToArray();
         var plain = BaseConstructor(baseType, passedOn)
             ?? throw Lacks(baseType, "a message");
@@ -32,7 +38,7 @@ internal static partial class DotNet
 
         // A module of its own, so that a name can be defined again.
         var module = AssemblyBuilder
-            .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), AssemblyBuilderAccess.Run)
+            .DefineDynamicAssembly(new AssemblyName(DefinedAssemblyName), collectible ? AssemblyBuilderAccess.RunAndCollect : AssemblyBuilderAccess.Run)
             .DefineDynamicModule(DefinedAssemblyName);
         var builder = module.DefineType(name, TypeAttributes.Public | TypeAttributes.Class, baseType);
         var backing = fields.Select(field => DefineReadOnlyProperty(builder, field.Name, field.Type)).ToArray();
@@ -44,7 +50,7 @@ internal static partial class DotNet
             DefineConstructor(builder, [], empty, 0, backing, inner: false);
 
         var type = builder.CreateType();
-        DefinedExceptions[type] = [..inherited, ..fields.Select(f => f.Type)];
+        DefinedExceptions.AddOrUpdate(type, [..inherited, ..fields.Select(f => f.Type)]);
         var key = $"{name}#{Interlocked.Increment(ref _definitions)}";
         Types[key] = type;
         return key;

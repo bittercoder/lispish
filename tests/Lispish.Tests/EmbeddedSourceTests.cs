@@ -35,7 +35,8 @@ public class EmbeddedSourceTests
     [Fact]
     public void AnErrorInCoreIsStillShownAtTheCall()
     {
-        var error = Assert.Throws<EvalException>(() => new Evaluator().Eval(Parser.Parse("(first 1 2 3)")));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => own.Eval(Parser.Parse("(first 1 2 3)")));
         Assert.True(!error.Position.HasLocation || error.Position.IsKnown);
     }
 }

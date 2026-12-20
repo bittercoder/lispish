@@ -246,7 +246,8 @@ public class LineEditorCompletionTests
     public void TheReplCompletesAChainOfMembers(string typed, string expected)
     {
         var keys = new Queue<ConsoleKeyInfo>([.. Typed(typed), Tab, Enter, Enter]);
-        var completer = new Completer(new Evaluator());
+        using var own = new Evaluator();
+        var completer = new Completer(own);
         var editor = new LineEditor(keys.Dequeue, new StringWriter(), () => 120, color: false,
             (text, cursor) => completer.Complete(text, cursor));
         Assert.StartsWith(expected, editor.ReadLine("> "));

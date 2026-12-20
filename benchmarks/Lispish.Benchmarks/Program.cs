@@ -28,7 +28,7 @@ BenchmarkSwitcher.FromAssembly(typeof(EvaluatorBenchmarks).Assembly).Run(args);
 public class EvaluatorBenchmarks
 {
     private Evaluator _evaluator = null!;
-    private SExprBase _fib = null!, _loop = null!, _floatLoop = null!, _lazy = null!, _generic = null!;
+    private SExprBase _fib = null!, _loop = null!, _floatLoop = null!, _lazy = null!, _generic = null!, _macros = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -48,6 +48,7 @@ public class EvaluatorBenchmarks
             (defmethod area ((s rect)) (* (rect-width s) (rect-height s)))
             (define c (circle 2))
             (define r (rect 3 4))
+            (define (count-small n acc) (if (= n 0) acc (count-small (- n 1) (cond (< n 5) (+ acc 1) :else (and true acc)))))
             (define (areas n acc) (if (= n 0) acc (areas (- n 1) (+ acc (area c) (area r)))))
             """))
             _evaluator.Eval(form);
@@ -57,6 +58,7 @@ public class EvaluatorBenchmarks
         _floatLoop = Parser.Parse("(sum-floats 100000 0.0)");
         _lazy = Parser.Parse("(first (drop 2000 (filter big? (map (lambda (n) (+ n 1)) (numbers-from 0)))))");
         _generic = Parser.Parse("(areas 20000 0)");
+        _macros = Parser.Parse("(count-small 100000 0)");
     }
 
     [Benchmark] public SExprBase Fib22() => _evaluator.Eval(_fib);
@@ -64,4 +66,7 @@ public class EvaluatorBenchmarks
     [Benchmark] public SExprBase TailLoopDoubles() => _evaluator.Eval(_floatLoop);
     [Benchmark] public SExprBase LazyPipeline() => _evaluator.Eval(_lazy);
     [Benchmark] public SExprBase GenericDispatch() => _evaluator.Eval(_generic);
+    [Benchmark] public SExprBase MacroLoop() => _evaluator.Eval(_macros);
+    [Benchmark] public SExprBase NewMacroCall() => _evaluator.Eval(Parser.Parse("(when true 1)"));
+    [Benchmark] public Evaluator NewEvaluator() => new();
 }

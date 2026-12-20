@@ -8,7 +8,7 @@ public class DotNetQueryOptionTests
 
     private static string[] Items(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
         return [.. ((List)result).Select(x => x.ToSyntax())];

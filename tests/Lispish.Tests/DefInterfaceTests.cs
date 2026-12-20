@@ -8,7 +8,7 @@ public class DefInterfaceTests
 
     private static Type Made(string source, string name)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.EvalAll(source);
         return Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes())
             .Last(t => t.Name == name);

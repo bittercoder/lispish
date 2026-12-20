@@ -31,7 +31,12 @@ public sealed class PlaygroundSession
     public string? Documentation(string name, string text) => _state.Completer.Documentation(name, text);
 
     /// <summary>Starts again, with nothing defined. What was left running is no longer heard from.</summary>
-    public void Reset() => _state = new State(this);
+    public void Reset()
+    {
+        var old = _state;
+        _state = new State(this);
+        old.Dispose();
+    }
 
     /// <summary>Whether the text stops inside a list, string or comment, so that more lines should be read.</summary>
     public static bool IsIncomplete(string source)
@@ -150,6 +155,8 @@ public sealed class PlaygroundSession
         }
 
         public string? ModuleName { get; private set; }
+
+        public void Dispose() => _evaluator.Dispose();
 
         public void LimitSteps(long? steps) => _evaluator.LimitSteps(steps);
 

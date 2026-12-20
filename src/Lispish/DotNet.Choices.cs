@@ -61,6 +61,12 @@ internal static partial class DotNet
         public override int GetHashCode() => _hash;
     }
 
+    // A choice that holds a type that may be unloaded is not kept.
+    private static bool MayUnload(MethodBase[] methods, IReadOnlyList<SExprBase> args, Type[]? typeArguments) =>
+        methods.Any(MayUnload)
+        || args.Any(a => ShapeOf(a) is { Type.IsCollectible: true })
+        || typeArguments is not null && typeArguments.Any(t => t.IsCollectible);
+
     // Not a span's SequenceEqual, which refuses an array that is really of a more derived type, as reflection's are.
     private static bool SameItems<T>(T[] a, T[] b)
     {
@@ -116,7 +122,7 @@ internal static partial class DotNet
         if (applicable.Count == 0) return false;
 
         chosen = Choose(applicable, args, name, methods);
-        if (key is not null && Volatile.Read(ref _choiceCount) < MaxChoices && Choices.TryAdd(key, chosen.Method))
+        if (key is not null && !MayUnload(methods, args, typeArguments) && Volatile.Read(ref _choiceCount) < MaxChoices && Choices.TryAdd(key, chosen.Method))
             Interlocked.Increment(ref _choiceCount);
         return true;
     }

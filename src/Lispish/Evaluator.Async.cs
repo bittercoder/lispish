@@ -13,7 +13,6 @@ public sealed partial class Evaluator
 {
     // Whether a list has an await in it, which means expanding its macros to find out, so is remembered. A macro that
     // is defined later may change the answer.
-    private readonly ConditionalWeakTable<List, Awaiting> _awaiting = new();
     private int _macroGeneration;
 
     private sealed record Awaiting(bool Value, int Generation);
@@ -604,10 +603,10 @@ public sealed partial class Evaluator
     private bool Awaits(List code, Environment env)
     {
         var generation = Volatile.Read(ref _macroGeneration);
-        if (_awaiting.TryGetValue(code, out var known) && known.Generation == generation) return known.Value;
+        if (PerEvaluator<List, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
 
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
-        _awaiting.AddOrUpdate(code, new Awaiting(found, generation));
+        PerEvaluator<List, Awaiting>.Set(code, this, new Awaiting(found, generation));
         return found;
     }
 

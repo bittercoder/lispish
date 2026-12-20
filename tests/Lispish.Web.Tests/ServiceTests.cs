@@ -6,13 +6,17 @@ namespace Lispish.Web.Tests;
 public class ServiceTests
 {
     // Defined classes are shared by every evaluator in the process, so each test gets its own names: Counter1, Plain1...
-    private sealed class Served(RunningServer server, string id) : IAsyncDisposable
+    private sealed class Served(Evaluator evaluator, RunningServer server, string id) : IAsyncDisposable
     {
         public IServiceProvider Services => server.Services;
         public object Get(string name) => Services.GetRequiredService(
             Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes()).Single(t => t.Name == name + id));
         public int CountOf(object counter) => (int)counter.GetType().GetProperty("Count")!.GetValue(counter)!;
-        public ValueTask DisposeAsync() => server.DisposeAsync();
+        public async ValueTask DisposeAsync()
+        {
+            await server.DisposeAsync();
+            evaluator.Dispose();
+        }
     }
 
     private static async Task<Served> Serve(string id, string program)
@@ -20,7 +24,7 @@ public class ServiceTests
         var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll($"(defclass Counter (property Count int)) (defclass Plain) {program}"
             .Replace("Counter", "Counter" + id).Replace("Plain", "Plain" + id));
-        return new Served(await LispishWeb.Start(evaluator), id);
+        return new Served(evaluator, await LispishWeb.Start(evaluator), id);
     }
 
     [Fact]
@@ -70,7 +74,7 @@ public class ServiceTests
     [Fact]
     public async Task AnUnknownLifetimeIsRejectedWithAUsefulMessage()
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("(defclass Plain)");
         var error = Assert.ThrowsAny<Exception>(() => evaluator.EvalAll("(service Plain :forever)"));
         Assert.Contains("expected :singleton, :scoped or :transient", error.Message);
@@ -87,7 +91,7 @@ public class ServiceEndpointTests
     [InlineData("H", ":transient")]
     public async Task AnEndpointIsGivenWhatAFactoryMakes(string id, string lifetime)
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll($"""
             (defclass Clock{id} (method Now (this) string "noon"))
             (service Clock{id} {lifetime} (lambda (provider) (new Clock{id})))
@@ -105,7 +109,7 @@ public class RequestScopeTests
     [Fact]
     public async Task MiddlewareAndTheEndpointShareAScopedService()
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
             (import Microsoft.AspNetCore.Builder)
             (import Microsoft.Extensions.DependencyInjection)
@@ -128,7 +132,7 @@ public class RequestScopeTests
     [Fact]
     public async Task RedefiningEndpointsServesTheNewOnesOnly()
     {
-        var evaluator = LispishWeb.NewEvaluator();
+        using var evaluator = LispishWeb.NewEvaluator();
         evaluator.EvalAll("""
             (defendpoints Dup1 (get "/dup" () string "old"))
             (defendpoints Dup1 (get "/dup" () string "new"))

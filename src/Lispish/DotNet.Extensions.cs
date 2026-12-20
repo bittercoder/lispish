@@ -10,8 +10,23 @@ internal static partial class DotNet
     private const string Linq = "System.Linq";
 
     // The extension methods of each namespace by name. Finding them means looking at every type, so they are kept,
-    // until an assembly loaded later might have added to them.
-    private static volatile ConcurrentDictionary<string, Lazy<ILookup<string, MethodInfo>>> _extensions = new();
+    // until an assembly loaded later might have added to them. Those of an assembly that may be unloaded are not, as
+    // that would keep it loaded: only which assemblies to look in is, and weakly.
+    private static volatile ConcurrentDictionary<string, Lazy<ExtensionIndex>> _extensions = new();
+
+    // Those of an assembly that may be unloaded, by namespace, which go when it does.
+    private static readonly ConditionalWeakTable<Assembly, ConcurrentDictionary<string, ILookup<string, MethodInfo>>>
+        OthersByAssembly = new();
+
+    private sealed record ExtensionIndex(ILookup<string, MethodInfo> Kept, WeakReference<Assembly>[] Others)
+    {
+        public IEnumerable<MethodInfo> Named(string space, string name) => Others.Length == 0
+            ? Kept[name]
+            : Kept[name].Concat(Others.SelectMany(other => other.TryGetTarget(out var assembly)
+                ? OthersByAssembly.GetOrCreateValue(assembly)
+                    .GetOrAdd(space, s => ExtensionMethods(ExportedTypes(assembly), s).ToLookup(m => m.Name, StringComparer.Ordinal))[name]
+                : []));
+    }
 
     private static MethodBase[] Extensions(string name, string[] imports)
     {
@@ -19,15 +34,26 @@ internal static partial class DotNet
         var cache = _extensions;
         return imports.Prepend(Linq)
             .Distinct()
-            .SelectMany(space => cache.GetOrAdd(space, s => new(() => IndexExtensions(s))).Value[name])
+            .SelectMany(space => cache.GetOrAdd(space, s => new(() => IndexExtensions(s))).Value.Named(space, name))
             .ToArray<MethodBase>();
     }
 
-    private static ILookup<string, MethodInfo> IndexExtensions(string space) => PublicTypes()
+    private static ExtensionIndex IndexExtensions(string space)
+    {
+        var methods = ExtensionMethods(PublicTypes(), space).ToList();
+        return new(
+            methods.Where(m => !m.IsCollectible).ToLookup(m => m.Name, StringComparer.Ordinal),
+            methods.Where(m => m.IsCollectible)
+                .Select(m => m.Module.Assembly)
+                .Distinct()
+                .Select(assembly => new WeakReference<Assembly>(assembly))
+                .ToArray());
+    }
+
+    private static IEnumerable<MethodInfo> ExtensionMethods(IEnumerable<Type> types, string space) => types
         .Where(t => t.Namespace == space && t.IsDefined(typeof(ExtensionAttribute), false))
         .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
-        .Where(m => m.IsDefined(typeof(ExtensionAttribute), false))
-        .ToLookup(m => m.Name, StringComparer.Ordinal);
+        .Where(m => m.IsDefined(typeof(ExtensionAttribute), false));
 
     // The extension methods that can take the target and the arguments after it, and what to pass them. A nil target
     // is the empty list where a collection is wanted, and null where one is not.

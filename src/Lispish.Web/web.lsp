@@ -46,6 +46,8 @@
 ; (defendpoints Name option... (verb route (parameter...) ReturnType body...)...) defines a class of endpoints.
 ;   option: (:prefix "/api") puts that in front of every route
 ;           (:attributes ...) puts attributes on the class
+;           (:assembly-load-context :default) keeps the class for as long as the process, which endpoints need and a
+;           web evaluator does anyway
 ;   verb:   get, post, put, delete, patch, head or options
 ;   route:  "/todos/{id}", whose values are given to the parameters of the same name
 ;   parameter: (name Type [(:attributes (FromHeader :Name "X-Agent"))]); one that is not in the route is read from the
@@ -56,8 +58,13 @@
         is-attributes (lambda (clause) (equals (first clause) :attributes))
         prefixes (map (lambda (clause) `(RoutePrefix ,(second clause))) (filter is-option clauses))
         written (append-all (map rest (filter is-attributes clauses)))
-        endpoints (filter (lambda (clause) (not (or (is-option clause) (is-attributes clause)))) clauses))
+        is-context (lambda (clause) (equals (first clause) :assembly-load-context))
+        contexts (filter is-context clauses)
+        endpoints (filter (lambda (clause) (not (or (is-option clause) (is-attributes clause) (is-context clause)))) clauses))
+    (when (not (empty? (filter (lambda (clause) (equals (second clause) :collectible)) contexts)))
+      (raise-error "defendpoints: endpoints need the default assembly load context"))
     `(defclass ,name
+       ,@contexts
        (:attributes ,@prefixes ,@written)
        ,@(map endpoint-member endpoints))))
 

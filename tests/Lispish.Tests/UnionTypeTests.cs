@@ -58,7 +58,7 @@ public class UnionTypeTests
     [Fact]
     public void ACSharpCodeCanUseWhatLispishMade()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var form in Parser.ParseAll($"(defunion Named {Cat} {Dog})")) evaluator.Eval(form);
         var type = Evaluator.DefinedAssemblies().SelectMany(a => a.GetTypes()).Last(t => t.Name.StartsWith("Named"));
         var union = Activator.CreateInstance(type, new Dog("Rex"));

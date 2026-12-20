@@ -12,7 +12,7 @@ public class MatchPatternTests
 
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(Shapes + source)) result = evaluator.Eval(expression);
         return result.ToSyntax();

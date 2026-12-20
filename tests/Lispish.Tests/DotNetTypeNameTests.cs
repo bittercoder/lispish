@@ -19,5 +19,9 @@ public class DotNetTypeNameTests
     [InlineData("(reflect System.Collections.Generic.List<> :instance)")]
     [InlineData("(reflect System.Collections.Generic.Dictionary<,> :instance)")]
     [InlineData("(reflect System.Net.Mail.MailAddress)")] // in a framework library that nothing here has loaded
-    public void TheTypeIsFound(string source) => new Evaluator().Eval(Parser.ParseAll(source)[0]);
+    public void TheTypeIsFound(string source)
+    {
+        using var own = new Evaluator();
+        own.Eval(Parser.ParseAll(source)[0]);
+    }
 }

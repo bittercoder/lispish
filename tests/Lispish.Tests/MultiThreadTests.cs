@@ -46,11 +46,18 @@ public class MultiThreadTests : IDisposable
     // ---- the setting
 
     [Fact]
-    public void ThereIsOneThreadPerCoreUnlessItIsSaid() => Assert.Equal(System.Environment.ProcessorCount, new Evaluator().ProcessThreads);
+    public void ThereIsOneThreadPerCoreUnlessItIsSaid()
+    {
+        using var own = new Evaluator();
+        Assert.Equal(System.Environment.ProcessorCount, own.ProcessThreads);
+    }
 
     [Fact]
-    public void AtLeastOneThreadIsNeeded() =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Evaluator().ProcessThreads = 0);
+    public void AtLeastOneThreadIsNeeded()
+    {
+        using var own = new Evaluator();
+        Assert.Throws<ArgumentOutOfRangeException>(() => own.ProcessThreads = 0);
+    }
 
     [Fact]
     public async Task ThreadsCannotBeChangedOnceProcessesHaveStarted()

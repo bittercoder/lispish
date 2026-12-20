@@ -56,7 +56,8 @@ public class CoreLoadingTests
         var failures = new List<string>();
         foreach (var file in Core.Files)
         {
-            try { _ = new Evaluator(Core.Closure(file.Name).SelectMany(f => f.Forms).ToList()); }
+            
+            try { using var evaluator = new Evaluator(Core.Closure(file.Name).SelectMany(f => f.Forms).ToList()); }
             catch (Exception e) { failures.Add($"{file.Name}: {e.Message}"); }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));

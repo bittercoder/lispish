@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -17,22 +18,23 @@ public sealed partial class Evaluator
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defclass");
 
         var reader = new TypeReader(this, env, "defclass");
-        var closed = form.Rest.Rest.Any(m => m is List { IsEmpty: false, First: KeywordValue { Name: "closed" } });
+        var (context, members) = TakeLoadContext(form.Rest.Rest, "defclass");
+        var closed = members.Any(m => m is List { IsEmpty: false, First: KeywordValue { Name: "closed" } });
         if (closed && !DotNet.HasClosedTypes)
             throw new EvalException("defclass: closed classes need .NET 11 or later", form.Position);
         Define(form, "defclass", () =>
         {
             var scope = new ClassScope();
-            var (key, type) = DotNet.DefineClass("defclass", env.ModuleName, name.Name,
+            var (key, type) = DotNet.DefineClass(LoadContext(context), "defclass", env.ModuleName, name.Name,
                 builder =>
                 {
                     reader.Names[name.Name] = builder;
-                    return reader.ReadClass(form.Rest.Rest);
+                    return reader.ReadClass(members);
                 },
                 _ => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)), closed);
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", scope.Type.Assembly);
-            env.DefineAlias(name.Name, key);
+            env.DefineAlias(name.Name, Made(key));
         });
         return name;
     }
@@ -53,7 +55,10 @@ public sealed partial class Evaluator
     /// <summary>The assemblies of <see cref="DefinedAssemblies"/>, without the classes redefined here since.</summary>
     public IEnumerable<Assembly> CurrentAssemblies()
     {
-        lock (_replacedClasses) return [.. DefinedAssemblies().Where(a => !_replacedClasses.Contains(a))];
+        // Not those of other evaluators' own contexts, which go when they do.
+        lock (_replacedClasses)
+            return [.. DefinedAssemblies().Where(a => !_replacedClasses.Contains(a)
+                && (!a.IsCollectible || AssemblyLoadContext.GetLoadContext(a) == _collectible))];
     }
 
     // The functions of a class's methods, which is where base and raise-event can be used.
@@ -87,6 +92,7 @@ public sealed partial class Evaluator
         public void Load(ILGenerator il, int function, Func<MethodEntry, MethodEntry> shape)
         {
             var id = DefinedMethods.Register(shape(new MethodEntry(evaluator, functions[function])));
+            evaluator.Owns(id);
             il.Emit(OpCodes.Ldc_I4, id);
             il.Emit(OpCodes.Call, typeof(DefinedMethods).GetMethod(nameof(DefinedMethods.Entry))!);
         }

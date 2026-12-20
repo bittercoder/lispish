@@ -37,8 +37,11 @@ public partial class AsyncTests
     [Theory]
     [InlineData("(C:Which (async-lambda () 1))", "\"task\"")]
     [InlineData("(C:Best (async-lambda () 1))", "\"task of object\"")]
-    public void AnAsyncFunction_PrefersTheDelegateThatGivesATask(string source, string expected) =>
-        Assert.Equal(expected, Run(new Evaluator(), Calls + source).ToSyntax());
+    public void AnAsyncFunction_PrefersTheDelegateThatGivesATask(string source, string expected)
+    {
+        using var own = new Evaluator();
+        Assert.Equal(expected, Run(own, Calls + source).ToSyntax());
+    }
 
     [Fact]
     public async Task TaskRun_TakesAnAsyncFunction() =>
@@ -51,7 +54,8 @@ public partial class AsyncTests
     [InlineData("(C:Sync (async-lambda () 1))")]
     public void AnAsyncFunction_MustFitTheDelegate(string source)
     {
-        var error = Assert.Throws<EvalException>(() => Run(new Evaluator(), Calls + source));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => Run(own, Calls + source));
         Assert.StartsWith("No Lispish.Tests.Callers:", error.Detail);
     }
 
@@ -69,7 +73,8 @@ public partial class AsyncTests
     [InlineData("(C:Start (async-lambda () (await (A:Nothing)) (nope)))")]
     public async Task AnErrorInADelegate_FaultsItsTask(string source)
     {
-        var task = TaskOfRun(new Evaluator(), Setup + Calls + source);
+        using var own = new Evaluator();
+        var task = TaskOfRun(own, Setup + Calls + source);
         var error = await Assert.ThrowsAsync<EvalException>(() => task);
         Assert.Equal("Unbound symbol: nope", error.Detail);
     }
@@ -84,7 +89,7 @@ public partial class AsyncTests
     public async Task AnErrorInAnAsyncEventHandler_IsReported(string source)
     {
         var reported = new TaskCompletionSource<Exception>();
-        var evaluator = new Evaluator { UnhandledAsyncError = reported.SetResult };
+        using var evaluator = new Evaluator { UnhandledAsyncError = reported.SetResult };
         Run(evaluator, Setup + Calls + source);
         var error = Assert.IsType<EvalException>(await reported.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         Assert.Equal("Unbound symbol: nope", error.Detail);
@@ -93,7 +98,7 @@ public partial class AsyncTests
     [Fact]
     public async Task AnAsyncEventHandler_Runs()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var task = TaskFrom(evaluator, """
             (define source (new System.Threading.Tasks.TaskCompletionSource<System.Int32>))
             (define h (new Lispish.Tests.Holder))

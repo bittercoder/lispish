@@ -73,7 +73,8 @@ public partial class AsyncTests
     {
         var error = await Assert.ThrowsAsync<EvalException>(async () =>
         {
-            if (Run(new Evaluator(), source) is DotNetObject { Value: Task task }) await task;
+            using var own = new Evaluator();
+            if (Run(own, source) is DotNetObject { Value: Task task }) await task;
         });
         Assert.Equal(message, error.Detail);
     }

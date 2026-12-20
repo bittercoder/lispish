@@ -10,7 +10,8 @@ public class DiagnosticRendererTests
     {
         try
         {
-            (evaluator ?? new Evaluator()).EvalAll(source);
+            using var own = new Evaluator();
+            (evaluator ?? own).EvalAll(source);
         }
         catch (Exception e) when (e is EvalException or ParseException)
         {
@@ -101,7 +102,7 @@ public class DiagnosticRendererTests
     [Fact]
     public void Text_that_is_gone_leaves_only_the_place()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         evaluator.EvalAll("(define (f) nope)");
         for (var i = 0; i < SourceStore.MaxEntries; i++) evaluator.EvalAll("1");
         Assert.Equal(Text("""

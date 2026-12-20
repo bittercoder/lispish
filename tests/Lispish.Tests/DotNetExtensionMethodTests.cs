@@ -7,7 +7,7 @@ namespace Lispish.Tests
     {
         private static string Eval(string source)
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             SExprBase result = NilValue.Instance;
             foreach (var expression in Parser.ParseAll(source)) result = evaluator.Eval(expression);
             return result.ToSyntax();
@@ -74,7 +74,7 @@ namespace Lispish.Tests
         [Fact]
         public void QueriesRunAfterTheCallThatMadeThemHasReturned()
         {
-            var evaluator = new Evaluator();
+            using var evaluator = new Evaluator();
             var query = evaluator.Eval(Parser.ParseAll("(.Select (list 1) (=> x (+ x 1)))")[0]);
             var items = (System.Collections.IEnumerable)((DotNetObject)query).Value;
             Assert.Equal(2L, Assert.Single(items.Cast<object>()));

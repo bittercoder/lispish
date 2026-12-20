@@ -10,7 +10,8 @@ public class StackDepthTests
         {
             try
             {
-                new Evaluator().EvalAll(source);
+                using var own = new Evaluator();
+                own.EvalAll(source);
             }
             catch (EvalException e)
             {

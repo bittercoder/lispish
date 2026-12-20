@@ -12,7 +12,7 @@ public class AsyncMatchTests
 
     private static async Task<string> Run(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         return (await evaluator.EvalAllAsync(Setup + "\n" + source).WaitAsync(TimeSpan.FromSeconds(30))).ToSyntax();
     }
 

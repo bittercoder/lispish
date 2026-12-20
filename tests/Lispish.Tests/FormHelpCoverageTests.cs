@@ -65,7 +65,7 @@ public class FormHelpCoverageTests
     [Fact]
     public void EveryMacroWithKeywordsOfItsOwnIsAMacro()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var name in Completer.MacroKeywords.Keys)
             Assert.True(evaluator.Describe(name) is ("macro", _), $"{name} has keywords listed but is not a macro");
     }

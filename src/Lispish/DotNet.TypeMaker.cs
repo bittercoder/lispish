@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -194,10 +195,10 @@ internal static partial class DotNet
     /// Makes a public interface. <paramref name="describe"/> is given the interface being made and its type
     /// parameters, which its members can mention.
     /// </summary>
-    public static string DefineInterface(string? space, string name, IReadOnlyList<string> typeParameters,
+    public static string DefineInterface(AssemblyLoadContext context, string? space, string name, IReadOnlyList<string> typeParameters,
         Func<Type, Type[], TypeSpec> describe, Func<IMethodBodies> bodies)
     {
-        var assembly = new NewAssembly(space, name,
+        var assembly = new NewAssembly(context, space, name,
             TypeAttributes.Public | TypeAttributes.Interface | TypeAttributes.Abstract, typeParameters.Count);
         var builder = assembly.Builder;
         Type[] parameters = typeParameters.Count == 0

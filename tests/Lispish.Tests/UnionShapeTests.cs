@@ -8,23 +8,27 @@ namespace Lispish.Tests;
 /// <c>(defunion Name :struct Type...)</c> makes a struct union, as C# 15's <c>union</c> is, and every union Lispish
 /// makes has C#'s non-boxing members: <c>HasValue</c>, and a <c>TryGetValue</c> for each case type.
 /// </summary>
-public class UnionShapeTests
+public class UnionShapeTests : IDisposable
 {
+    private readonly Evaluator _evaluator = new();
+
+    public void Dispose() => _evaluator.Dispose();
+
     private const string Struct = "(defunion Num :struct System.Int64 System.String) ";
     private const string Class = "(defunion Num System.Int64 System.String) ";
 
     // The type that the source made, as the program sees it, as tests run side by side and make types of the same name.
-    internal static Type TypeOfNum(string source)
+    // The evaluator is the caller's, which disposes it when it is finished with the type.
+    internal static Type TypeOfNum(Evaluator evaluator, string source)
     {
-        var evaluator = new Evaluator();
         object? last = null;
         foreach (var form in Parser.ParseAll(source + " (typeof Num)")) last = evaluator.Eval(form);
         return (Type)((DotNetObject)last!).Value!;
     }
 
-    private static Type Made(string source)
+    private Type Made(string source)
     {
-        return TypeOfNum(source);
+        return TypeOfNum(_evaluator, source);
     }
 
     [Theory]
@@ -141,7 +145,8 @@ public class UnionBodyTests
     [Fact]
     public void CSharpCanCallTheMembers()
     {
-        var type = UnionShapeTests.TypeOfNum(Num(":struct"));
+        using var evaluator = new Evaluator();
+        var type = UnionShapeTests.TypeOfNum(evaluator, Num(":struct"));
         var union = Activator.CreateInstance(type, 5L)!;
         Assert.Equal("n5", type.GetMethod("Describe")!.Invoke(union, null));
         Assert.Equal("<n5>", type.GetProperty("Label")!.GetValue(union));

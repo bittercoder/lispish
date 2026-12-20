@@ -7,7 +7,7 @@ public class CompleterTests
     // The cursor is where the | is, or at the end.
     private static (string Replaced, IReadOnlyList<string> Items) Complete(string source, string setup = "")
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
         var cursor = source.IndexOf('|');
         if (cursor < 0) cursor = source.Length;
@@ -19,7 +19,7 @@ public class CompleterTests
     // What each suggestion is said to be, by name.
     private static Dictionary<string, string?> Details(string source, string setup = "")
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
         var found = new Completer(evaluator).Complete(source, source.Length);
         return found.Items.Select((item, i) => (item, found.Detail(i))).ToDictionary(p => p.item, p => p.Item2);
@@ -58,7 +58,7 @@ public class CompleterTests
     // What each suggestion is, by name.
     private static Dictionary<string, string?> Kinds(string source, string setup = "")
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var expression in Parser.ParseAll(setup)) evaluator.Eval(expression);
         var found = new Completer(evaluator).Complete(source, source.Length);
         return found.Items.Select((item, i) => (item, found.Kind(i))).ToDictionary(p => p.item, p => p.Item2);
@@ -114,7 +114,7 @@ public class CompleterTests
     [Fact]
     public void ANameCanBeDocumentedInFull()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var completer = new Completer(evaluator);
         var map = completer.Documentation("map")!;
         Assert.StartsWith("(map f coll & colls)", map);
@@ -284,7 +284,7 @@ public class CompleterTests
     [Fact]
     public void WhenAskedForAll_NamesAreOfferedBeforeAnythingIsTyped()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var completer = new Completer(evaluator);
         Assert.Empty(completer.Complete("(", 1).Items);
         var found = completer.Complete("(", 1, all: true);
@@ -298,7 +298,8 @@ public class CompleterTests
     [Fact]
     public void WhenAskedForAll_NothingIsOfferedInAStringOrAComment()
     {
-        var completer = new Completer(new Evaluator());
+        using var own = new Evaluator();
+        var completer = new Completer(own);
         Assert.Empty(completer.Complete("(str \"a ", 8, all: true).Items);
         Assert.Empty(completer.Complete("; ", 2, all: true).Items);
     }
@@ -423,8 +424,9 @@ public class CompleterTests
     [Fact]
     public void MembersOfAGenericTypeWithNoTypeArgumentsCannotBeRead()
     {
+        using var own = new Evaluator();
         var error = Assert.Throws<EvalException>(
-            () => new Evaluator().Eval(Parser.ParseAll("System.Collections.Generic.Comparer<>:Default")[0]));
+            () => own.Eval(Parser.ParseAll("System.Collections.Generic.Comparer<>:Default")[0]));
         Assert.Contains("needs type arguments", error.Message);
     }
 

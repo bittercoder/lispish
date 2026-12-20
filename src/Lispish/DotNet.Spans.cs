@@ -104,7 +104,7 @@ internal static partial class DotNet
             if (arguments[i] == Type.Missing)
                 arguments[i] = parameters[i].DefaultValue;
 
-        var stub = Guard(name, () => Stubs.GetOrAdd(method, Compile));
+        var stub = Guard(name, () => MayUnload(method) ? Compile(method) : Stubs.GetOrAdd(method, Compile));
         try
         {
             return stub(receiver, arguments);

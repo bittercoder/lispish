@@ -69,9 +69,11 @@ public sealed partial class Evaluator
 
         try
         {
-            string Make() => DotNet.DefineException(name.Name, baseType, fields);
+            // The core library's are shared by every evaluator, so they stay.
+            var collectible = !_loadingCore && DefaultAssemblyLoadContext == AssemblyLoadContextKind.Collectible;
+            string Make() => DotNet.DefineException(name.Name, baseType, fields, collectible);
             env.DefineAlias(name.Name,
-                _loadingCore ? CoreExceptions.GetOrAdd(name.Name, _ => new Lazy<string>(Make)).Value : Make());
+                _loadingCore ? CoreExceptions.GetOrAdd(name.Name, _ => new Lazy<string>(Make)).Value : Made(Make()));
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {

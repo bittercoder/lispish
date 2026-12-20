@@ -16,9 +16,10 @@ internal static partial class DotNet
     private static readonly ConcurrentDictionary<ClosedKey, MethodInfo?> ClosedMethods = new();
 
     // A type that is still being made, or built from one, can be given more members, so nothing is remembered of it.
+    // Nor of one that may be unloaded, which remembering it would prevent.
     private static readonly Type RuntimeTypeType = typeof(object).GetType();
 
-    private static bool IsFixed(Type type) => type.GetType() == RuntimeTypeType;
+    private static bool IsFixed(Type type) => type.GetType() == RuntimeTypeType && !type.IsCollectible;
 
     private static TypeProfile ProfileOf(Type type) => IsFixed(type)
         ? TypeProfiles.GetOrAdd(type, static t => new TypeProfile(t))
@@ -138,14 +139,19 @@ internal static partial class DotNet
             : 0;
     }
 
-    private static MethodProfile ProfileOf(MethodBase method) => IsFixed(method.DeclaringType ?? typeof(object))
+    private static MethodProfile ProfileOf(MethodBase method) =>
+        IsFixed(method.DeclaringType ?? typeof(object)) && !MayUnload(method)
         ? MethodProfiles.GetOrAdd(method, static m => new MethodProfile(m))
         : new MethodProfile(method);
+
+    // A method inherited by a type that may be unloaded keeps that type loaded, though its own type stays.
+    private static bool MayUnload(MethodBase method) =>
+        method.IsCollectible || method.ReflectedType is { IsCollectible: true };
 
     // The generic method with its type arguments, or null if they don't meet its constraints.
     private static MethodInfo? CloseOver(MethodInfo definition, Type[] arguments)
     {
-        if (!arguments.All(IsFixed)) return MakeClosed(definition, arguments);
+        if (MayUnload(definition) || !arguments.All(IsFixed)) return MakeClosed(definition, arguments);
         return ClosedMethods.GetOrAdd(new ClosedKey(definition, arguments), static key => MakeClosed(key.Definition, key.Arguments));
     }
 

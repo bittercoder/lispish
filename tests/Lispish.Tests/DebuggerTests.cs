@@ -40,7 +40,7 @@ public sealed class DebuggerTests : IDisposable
     public void ABreakpointStopsInTheFunctionWithItsLocals()
     {
         var path = Write(Program);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
         IReadOnlyList<(string Name, string Value)>? locals = null;
@@ -62,7 +62,7 @@ public sealed class DebuggerTests : IDisposable
     public void AStopHappensOnceEachTimeTheLineIsReached()
     {
         var path = Write(Program);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
         Assert.Equal(["Breakpoint add program.lsp:2", "Breakpoint add program.lsp:2"], Run(evaluator, path, debugger));
@@ -72,7 +72,7 @@ public sealed class DebuggerTests : IDisposable
     public void StepOverStaysInTheFunctionAndMovesToTheNextLine()
     {
         var path = Write(Program);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
         Assert.Equal(
@@ -84,7 +84,7 @@ public sealed class DebuggerTests : IDisposable
     public void StepInEntersTheCalledFunction()
     {
         var path = Write(Program);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
         Assert.Equal(
@@ -96,7 +96,7 @@ public sealed class DebuggerTests : IDisposable
     public void StepOutReturnsToTheCaller()
     {
         var path = Write(Program);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
         var stops = Run(evaluator, path, debugger, Resume.StepOut, Resume.Continue);
@@ -107,7 +107,7 @@ public sealed class DebuggerTests : IDisposable
     [Fact]
     public void WithNoBreakpointsTheProgramRunsOn()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         var stopped = false;
         debugger.Stopped += _ => { stopped = true; return Resume.Continue; };
@@ -119,7 +119,7 @@ public sealed class DebuggerTests : IDisposable
     public void SteppingInToTheLibraryIsSkippedUnlessAsked()
     {
         var path = Write("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
         Assert.Equal(
@@ -131,7 +131,7 @@ public sealed class DebuggerTests : IDisposable
     public void SteppingInToTheLibraryCanBeAskedFor()
     {
         var path = Write("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator) { StepIntoLibrary = true };
         debugger.SetBreakpoints(path, [2]);
         var stops = Run(evaluator, path, debugger, Resume.StepIn, Resume.Continue);
@@ -142,7 +142,7 @@ public sealed class DebuggerTests : IDisposable
     public void ABreakpointInTheLibraryStopsEvenWhenNotSteppingIntoIt()
     {
         var path = Write("(define a 1)\n(second '(1 2 3))\n");
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints("lispish-embedded:/core/lists.lsp", [3]);
         var stops = Run(evaluator, path, debugger);
@@ -166,7 +166,7 @@ public sealed class DebuggerAsyncTests : IDisposable
     // Each stop as "name line (frame names)", answering with the script, then Continue.
     private static List<string> Run(string path, Action<Debugger> setup, params Resume[] script)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         setup(debugger);
         var stops = new List<string>();
@@ -258,7 +258,7 @@ public sealed class DebuggerProcessTests : IDisposable
     public void AProcessKeepsItsOwnFramesAcrossTheTurnsOthersTake()
     {
         var path = Write(TwoWorkers);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
         var stops = new List<(string Frames, long? Pid, string Name, IReadOnlyList<string> Others)>();
@@ -284,7 +284,7 @@ public sealed class DebuggerProcessTests : IDisposable
     public void TheThreadsShowWhereEachProcessWaits()
     {
         var path = Write(TwoWorkers);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
         IReadOnlyList<DebugThread>? threads = null;
@@ -303,7 +303,7 @@ public sealed class DebuggerProcessTests : IDisposable
     public void AStopInAProcessSaysWhatTheProcessIs()
     {
         var path = Write(TwoWorkers);
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
         DebugProcess? process = null;
@@ -324,7 +324,7 @@ public sealed class DebuggerProcessTests : IDisposable
     public void TheProgramsOwnStopsAreNotInAProcess()
     {
         var path = Write("(define x 1)\n(define y 2)\n");
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [2]);
         Stop? seen = null;

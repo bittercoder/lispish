@@ -12,7 +12,7 @@ public class RecordTests
 
     private static string Eval(string source)
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         SExprBase result = NilValue.Instance;
         foreach (var expression in Parser.ParseAll(Definitions + source)) result = evaluator.Eval(expression);
         return result.ToSyntax();
@@ -85,7 +85,7 @@ public class RecordTests
     [Fact]
     public void EqualRecords_HaveEqualHashCodes()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         foreach (var e in Parser.ParseAll(Definitions)) evaluator.Eval(e);
         var lazy = evaluator.Eval(Parser.Parse("(circle (lazy-seq '(1)))"));
         var plain = evaluator.Eval(Parser.Parse("(circle '(1))"));

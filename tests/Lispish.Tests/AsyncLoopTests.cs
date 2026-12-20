@@ -49,14 +49,15 @@ public partial class AsyncTests
     [InlineData("(define (f) (doseq (x '(1)) (await (A:Done)))) (f)")]
     public void ALoopThatAwaits_OutsideAnAsyncFunction_IsAnError(string source)
     {
-        var error = Assert.Throws<EvalException>(() => Run(new Evaluator(), Setup + source));
+        using var own = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => Run(own, Setup + source));
         Assert.StartsWith(Outside, error.Detail);
     }
 
     [Fact]
     public async Task ALoop_IsLookedAtAgain_WhenAMacroIsDefinedAgain()
     {
-        var evaluator = new Evaluator();
+        using var evaluator = new Evaluator();
         Run(evaluator, Setup + "(defmacro m () 1) (define-async (f) (dotimes (i 1) (m)))");
         await TaskFrom(evaluator, "(f)");
         Run(evaluator, "(defmacro m () '(await (A:Later 2)))");
@@ -75,6 +76,9 @@ public partial class AsyncTests
     [InlineData("(awaits? '(do (when x (await x))))", "true")]
     [InlineData("(awaits? '(do (using (a b) c)))", "false")]
     [InlineData("(awaits? '(do (lambda () (await x))))", "false")]
-    public void Awaits_SaysWhetherCodeHasAnAwait(string source, string expected) =>
-        Assert.Equal(expected, Run(new Evaluator(), source).ToSyntax());
+    public void Awaits_SaysWhetherCodeHasAnAwait(string source, string expected)
+    {
+        using var own = new Evaluator();
+        Assert.Equal(expected, Run(own, source).ToSyntax());
+    }
 }

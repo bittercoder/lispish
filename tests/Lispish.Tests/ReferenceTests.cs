@@ -5,7 +5,13 @@ namespace Lispish.Tests;
 /// <summary>What the reference of the language's names is made from: for each, its kind, signature, doc and where it is from.</summary>
 public class ReferenceTests
 {
-    private static readonly IReadOnlyList<ReferenceEntry> All = new Evaluator().Reference();
+    private static IReadOnlyList<ReferenceEntry> Referenced()
+    {
+        using var evaluator = new Evaluator();
+        return evaluator.Reference();
+    }
+
+    private static readonly IReadOnlyList<ReferenceEntry> All = Referenced();
 
     private static ReferenceEntry Entry(string name) => All.Single(e => e.Name == name && e.Kind != "record-type");
 

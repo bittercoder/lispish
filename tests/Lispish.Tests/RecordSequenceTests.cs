@@ -2,8 +2,15 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-public class RecordSequenceTests
+public class RecordSequenceTests : IDisposable
 {
+    private readonly System.Collections.Generic.List<Evaluator> _made = [];
+
+    public void Dispose()
+    {
+        foreach (var evaluator in _made) evaluator.Dispose();
+    }
+
     private const string Definitions = """
         (defrecord range-seq (from to))
         (defmethod empty? ((r range-seq)) (>= (range-seq-from r) (range-seq-to r)))
@@ -14,14 +21,15 @@ public class RecordSequenceTests
         (defrecord plain (a))
         """;
 
-    private static Evaluator Load(string definitions, int maxDepth = 100)
+    private Evaluator Load(string definitions, int maxDepth = 100)
     {
         var evaluator = new Evaluator { MaxCallDepth = maxDepth };
         foreach (var expression in Parser.ParseAll(definitions)) evaluator.Eval(expression);
+        _made.Add(evaluator);
         return evaluator;
     }
 
-    private static string Eval(string source, int maxDepth = 100)
+    private string Eval(string source, int maxDepth = 100)
     {
         var evaluator = Load(Definitions, maxDepth);
         SExprBase result = NilValue.Instance;
@@ -29,7 +37,7 @@ public class RecordSequenceTests
         return result.ToSyntax();
     }
 
-    private static void Fails(string message, string source)
+    private void Fails(string message, string source)
     {
         var error = Assert.Throws<EvalException>(() => Eval(source));
         Assert.Equal(message, error.Detail);
