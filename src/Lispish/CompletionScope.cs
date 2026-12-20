@@ -6,6 +6,16 @@ namespace Lispish;
 /// </summary>
 internal static class CompletionScope
 {
+    /// <summary>
+    /// The special forms and macros that name what the forms inside them can see, which <see cref="Locals"/> looks for. A test
+    /// asks of each special form that it is here, or is said to bind nothing, so that a new one has to be thought about.
+    /// </summary>
+    public static readonly IReadOnlySet<string> BindingForms = new HashSet<string>
+    {
+        "lambda", "async-lambda", "=>", "define", "define-async", "defmacro", "defpattern", "defmethod", "let", "using",
+        "if-let", "when-let", "doseq", "dotimes", "try", "defclass", "definterface", "reify", "extend",
+    };
+
     /// <summary>The lists that the cursor is inside, outermost first.</summary>
     public static List<Node> Around(Syntax syntax, int cursor)
     {
@@ -62,6 +72,17 @@ internal static class CompletionScope
                     if (child.Kind == NodeKind.List && child.Children is [{ Kind: NodeKind.Atom } definer, var named, ..]
                         && Word(definer) is "define" or "define-async")
                         Add(named.Kind == NodeKind.List ? named.Children.FirstOrDefault() ?? named : named, "defined in the form around", hoisted: true);
+
+            // The members of a class, an interface or an object, and the methods that a protocol is extended with.
+            var parent = depth > 0 ? chain[depth - 1] : null;
+            var parentHead = parent?.Children is [{ Kind: NodeKind.Atom } ph, ..] ? Word(ph) : null;
+            if (FormHelp.MemberForm(text, form)?.Head is { } member)
+            {
+                if (member is "method" or "static") Parameters(at(2), "parameter");
+                else if (member == "constructor") Parameters(at(1), "parameter");
+            }
+            else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
+                Parameters(at(1), "parameter");
 
             switch (head)
             {

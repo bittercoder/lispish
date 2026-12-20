@@ -19,29 +19,44 @@ internal sealed partial class Server
             var head = list.Children[0];
             if (offset <= head.End) continue; // on the name itself: the call is the one around it
             var name = text[head.Start..head.End];
-            if (ParametersOf(uri, text, head, name) is not { } found) return null;
+            var written = ParametersOf(uri, text, head, name) is { } found
+                ? [(found.Name, found.Parameters)]
+                : FormSignatures(text, list, name);
+            // Not a call that is known: the call around it is the one that is being written, if there is one.
+            if (written.Count == 0) continue;
 
+            // Of two ways of writing a form, the one that fits is the one whose first part is a list if the first argument is.
+            var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
+            var chosen = Math.Max(0, written.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
             var active = list.Children.Skip(1).Count(c => c.End < offset);
-            var shown = found.Parameters;
-            if (shown.Count > 0 && shown[^1].StartsWith('&')) active = Math.Min(active, shown.Count - 1);
-            var label = "(" + string.Join(" ", new[] { found.Name }.Concat(shown)) + ")";
-            var labels = new JsonArray();
-            var from = found.Name.Length + 2;
-            foreach (var parameter in shown)
+            var signatures = new JsonArray();
+            foreach (var (written_name, shown) in written)
             {
-                labels.Add(new JsonObject { ["label"] = new JsonArray(from, from + parameter.Length) });
-                from += parameter.Length + 1;
+                var label = "(" + string.Join(" ", new[] { written_name }.Concat(shown)) + ")";
+                var labels = new JsonArray();
+                var from = written_name.Length + 2;
+                foreach (var parameter in shown)
+                {
+                    labels.Add(new JsonObject { ["label"] = new JsonArray(from, from + parameter.Length) });
+                    from += parameter.Length + 1;
+                }
+
+                signatures.Add(new JsonObject { ["label"] = label, ["parameters"] = labels });
             }
 
-            return new JsonObject
-            {
-                ["signatures"] = new JsonArray(new JsonObject { ["label"] = label, ["parameters"] = labels }),
-                ["activeSignature"] = 0,
-                ["activeParameter"] = active
-            };
+            var chosenParameters = written[chosen].Parameters;
+            if (FormHelp.Repeats(chosenParameters)) active = Math.Min(active, chosenParameters.Count - 1);
+            return new JsonObject { ["signatures"] = signatures, ["activeSignature"] = chosen, ["activeParameter"] = active };
         }
 
         return null;
+    }
+
+    // How a member of a class body or a special form is written, in each way that its signature gives.
+    private List<(string Name, List<string> Parameters)> FormSignatures(string text, Node list, string name)
+    {
+        var signature = FormHelp.MemberForm(text, list)?.Signature ?? Evaluator.SpecialFormOf(name)?.Signature;
+        return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
     }
 
     private static bool InsideCommentOrString(Syntax syntax, int offset)

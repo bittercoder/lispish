@@ -1,0 +1,133 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class ClassBodyHelpTests
+{
+    private const string Uri = "file:///a.lsp";
+
+    // The cursor is where the | is.
+    private static (string Text, int Line, int Character) Split(string textWithCursor)
+    {
+        var offset = textWithCursor.IndexOf('|');
+        var text = textWithCursor.Remove(offset, 1);
+        return (text, text[..offset].Count(c => c == '\n'), offset - (text[..offset].LastIndexOf('\n') + 1));
+    }
+
+    private static JsonArray Items(string textWithCursor)
+    {
+        var (text, line, character) = Split(textWithCursor);
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        return client.Request("textDocument/completion", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(line, character)
+        })["result"]!["items"]!.AsArray();
+    }
+
+    private static List<string> Labels(string textWithCursor) => [.. Items(textWithCursor).Select(i => (string)i!["label"]!)];
+
+    private static JsonNode? Help(string textWithCursor)
+    {
+        var (text, line, character) = Split(textWithCursor);
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        return client.Request("textDocument/signatureHelp", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(line, character)
+        })["result"];
+    }
+
+    [Fact]
+    public void AClassBodyOffersTheFormsOfItsMembers()
+    {
+        var labels = Labels("(defclass MyClass (|");
+        Assert.Equal(["constructor", "event", "method", "property", "static", ":attributes", ":extends", ":implements"], labels.Order(StringComparer.Ordinal).OrderBy(l => l.StartsWith(':')));
+        Assert.DoesNotContain("map", labels);
+    }
+
+    [Fact]
+    public void WhatIsTypedNarrowsTheForms()
+    {
+        Assert.Equal(["method"], Labels("(defclass MyClass (me|"));
+        Assert.Equal(["property"], Labels("(defclass MyClass (method Foo (this) void 1)\n  (pro|"));
+    }
+
+    [Fact]
+    public void EachFormIsDescribedByHowItIsWritten()
+    {
+        var method = Items("(defclass MyClass (me|").Single();
+        Assert.Equal(14, (int?)method["kind"]); // keyword
+        var resolved = (string?)method["data"]?["name"];
+        Assert.Equal("method", resolved);
+    }
+
+    [Fact]
+    public void ABaseClassClauseOffersTheSameForms() =>
+        Assert.Contains("property", Labels("(defclass MyClass (:extends Base (pr|"));
+
+    [Fact]
+    public void InterfaceAndReifyBodiesOfferTheirsToo()
+    {
+        Assert.Contains(":extends", Labels("(definterface IShape (|"));
+        Assert.Contains("property", Labels("(definterface IShape (|"));
+        Assert.DoesNotContain("method", Labels("(definterface IShape (|"));
+        Assert.Contains("method", Labels("(reify (|"));
+    }
+
+    [Fact]
+    public void OutsideAClassNothingIsOfferedWhereNoNameIsStarted()
+    {
+        Assert.Empty(Labels("(|"));
+        Assert.Empty(Labels("(define (f) (|"));
+    }
+
+    [Fact]
+    public void AnExpressionInAMethodBodyOffersNamesNotMemberForms()
+    {
+        var labels = Labels("(defclass MyClass (method Foo (this) void (ma|");
+        Assert.Contains("map", labels);
+        Assert.DoesNotContain("method", labels);
+    }
+
+    [Fact]
+    public void AMembersFormShowsHowItIsWritten()
+    {
+        var help = Help("(defclass MyClass (method Foo |")!;
+        Assert.Equal("(method Name (this parameter...) ReturnType body...)", (string?)help["signatures"]![0]!["label"]);
+        Assert.Equal(1, (int?)help["activeParameter"]);
+    }
+
+    [Fact]
+    public void ASpecialFormShowsHowItIsWritten()
+    {
+        var help = Help("(if true |")!;
+        Assert.Equal("(if test then [else])", (string?)help["signatures"]![0]!["label"]);
+        Assert.Equal(1, (int?)help["activeParameter"]);
+        Assert.Equal(2, (int?)Help("(if true 1 |")!["activeParameter"]);
+    }
+
+    [Fact]
+    public void ARepeatedPartStaysActive() => Assert.Equal(0, (int?)Help("(do 1 2 3 |")!["activeParameter"]);
+
+    [Fact]
+    public void AFormWithTwoWaysToWriteItShowsTheOneThatFits()
+    {
+        var plain = Help("(define x |")!;
+        Assert.Equal(0, (int?)plain["activeSignature"]);
+        var function = Help("(define (f a) |")!;
+        Assert.Equal(1, (int?)function["activeSignature"]);
+        Assert.Equal(2, function["signatures"]!.AsArray().Count);
+    }
+
+    [Fact]
+    public void ACallInsideASpecialFormShowsTheCall()
+    {
+        var help = Help("(if (+ 1 |")!;
+        Assert.StartsWith("(+", (string?)help["signatures"]![0]!["label"]);
+    }
+}

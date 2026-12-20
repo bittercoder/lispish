@@ -32,6 +32,11 @@ public sealed class Completer(Evaluator evaluator)
 
         if (start < cursor && text[start] == ':' && !text[start..cursor].Skip(1).Contains(':')) return Keywords(text, start, cursor);
 
+        // Where a member of a class could be written, its forms are what is offered.
+        if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, start, cursor) is { Count: > 0 } members)
+            return Matching(start, text[start..cursor], members.Select(m => m.Head).Where(h => !h.StartsWith(':')).Concat(start == cursor ? members.Select(m => m.Head).Where(h => h.StartsWith(':')) : []),
+                name => members.First(m => m.Head == name).Signature, _ => "member-form");
+
         // Numbers and characters are not names.
         if (start == cursor ? !all : text[start] is '#' || char.IsAsciiDigit(text[start])) return Completions.None;
         if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
@@ -74,28 +79,28 @@ public sealed class Completer(Evaluator evaluator)
             name => written.TryGetValue(name, out var line) ? line.Kind == "local" ? 0 : 1 : 2);
     }
 
-    // The keywords that forms take, by the word that starts the form, and what each does.
-    private static readonly Dictionary<string, (string Keyword, string Detail)[]> FormKeywords = new()
+    // Keywords of macros, which are written in the macro's own code and so are not in its signature.
+    internal static readonly Dictionary<string, string[]> MacroKeywords = new()
     {
-        ["require"] = [(":as", "an alias for the module's names"), (":refer", "names to use without the alias"), (":rename", "names to use under another name")],
-        ["load"] = [(":as", "an alias for the module's names"), (":refer", "names to use without the alias")],
-        ["import"] = [(":as", "an alias for the type"), (":refer", "names to use without the type")],
-        ["defclass"] = [(":extends", "the base class"), (":implements", "interfaces the class implements"), (":attributes", ".NET attributes"), (":struct", "a value type")],
-        ["definterface"] = [(":extends", "interfaces this one extends"), (":attributes", ".NET attributes")],
-        ["defunion"] = [(":struct", "a value type"), (":members", "members shared by every case")],
-        ["cond"] = [(":else", "the case that is taken when no other is")],
-        ["case"] = [(":else", "the case that is taken when no other is")],
-        ["match"] = [(":when", "a guard on the pattern"), (":else", "the case that is taken when no other is")],
+        ["match"] = [":when", ":else"],
     };
 
     // The keywords that could be meant: those the forms around the cursor take, and those written elsewhere in the text.
-    private static Completions Keywords(string text, int start, int cursor)
+    private Completions Keywords(string text, int start, int cursor)
     {
         var syntax = Syntax.Of(text);
         var offered = new Dictionary<string, string?>();
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
-            if (form.Children is [{ Kind: NodeKind.Atom } head, ..] && FormKeywords.TryGetValue(text[head.Start..head.End], out var known))
-                foreach (var (keyword, detail) in known) offered.TryAdd(keyword, detail);
+        {
+            if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]) continue;
+            var word = text[head.Start..head.End];
+            // What a form is written with follows from its signature, which a special form cannot be without.
+            var signature = Evaluator.SpecialFormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
+            if (signature is not null)
+                foreach (var keyword in FormHelp.KeywordsIn(signature)) offered.TryAdd(keyword, null);
+            foreach (var member in FormHelp.MembersOf(text, form).Where(m => m.Head.StartsWith(':'))) offered.TryAdd(member.Head, member.Signature);
+            foreach (var keyword in MacroKeywords.GetValueOrDefault(word, [])) offered.TryAdd(keyword, null);
+        }
 
         void Gather(IEnumerable<Node> nodes)
         {
@@ -109,6 +114,17 @@ public sealed class Completer(Evaluator evaluator)
 
         Gather(syntax.Top);
         return Matching(start, text[start..cursor], offered.Keys, name => offered[name], _ => "keyword");
+    }
+
+    // The forms that can be written where a list's first word is being typed, if that list is in a class body.
+    private static IReadOnlyList<FormHelp.Member>? MemberFormsAt(string text, int start, int cursor)
+    {
+        var syntax = Syntax.Of(text);
+        var chain = CompletionScope.Around(syntax, cursor);
+        if (chain.Count < 2) return null;
+        var form = chain[^1];
+        if (form.Children.Count > 0 ? form.Children[0].Start != start : form.Start != cursor - 1 || start != cursor) return null;
+        return FormHelp.MembersOf(text, chain[^2]);
     }
 
     private static readonly HashSet<string> Definers =

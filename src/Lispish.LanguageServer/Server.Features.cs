@@ -240,7 +240,7 @@ internal sealed partial class Server
     // The number that a language client knows an item's kind by. Without a kind, a name is most likely something to call.
     private static int ItemKind(string? kind) => kind switch
     {
-        "special-form" or "macro" or "command" => 14, // keyword
+        "special-form" or "macro" or "command" or "member-form" => 14, // keyword
         "value" or "local" => 6, // variable
         "record-type" => 22, // struct
         "class" or "built-in-type" or "type" => 7,

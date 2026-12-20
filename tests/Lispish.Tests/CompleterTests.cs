@@ -99,7 +99,7 @@ public class CompleterTests
         Assert.Contains(":refer", Complete("(require \"lib.lsp\" :ref").Items);
         Assert.Contains(":implements", Complete("(defclass shape (:imp").Items);
         Assert.Contains(":priority", Complete("(define job (list :priority 1))\n(get job :pri").Items);
-        Assert.Equal("keyword", Kinds("(cond (x 1) :el")[":else"]);
+        Assert.Equal("keyword", Kinds("(match x :el")[":else"]);
         Assert.Empty(Complete("(re").Items.Where(i => i.StartsWith(':')));
     }
 

@@ -29,7 +29,7 @@ public class KeywordCompletionTests
         Assert.Contains(":refer", Labels("(require \"lib.lsp\" :re"));
         Assert.Contains(":as", Labels("(require \"lib.lsp\" :"));
         Assert.Contains(":implements", Labels("(defclass shape (:imp"));
-        Assert.Contains(":else", Labels("(cond (x 1) :el"));
+        Assert.Contains(":else", Labels("(match x :el"));
     }
 
     [Fact]

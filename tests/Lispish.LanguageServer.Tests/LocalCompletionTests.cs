@@ -96,3 +96,39 @@ public class LocalCompletionTests
         Assert.True(order.IndexOf("map") > 1); // built in
     }
 }
+
+public class MemberLocalCompletionTests
+{
+    private const string Uri = "file:///a.lsp";
+
+    private static List<string> Labels(string textWithCursor)
+    {
+        var offset = textWithCursor.IndexOf('|');
+        var text = textWithCursor.Remove(offset, 1);
+        using var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        return [.. client.Request("textDocument/completion", new System.Text.Json.Nodes.JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(Uri),
+            ["position"] = TestClient.Position(text[..offset].Count(c => c == '\n'), offset - (text[..offset].LastIndexOf('\n') + 1))
+        })["result"]!["items"]!.AsArray().Select(i => (string)i!["label"]!)];
+    }
+
+    [Theory]
+    [InlineData("(defclass C (method Scale (this (factor double)) double (* fac|")]
+    [InlineData("(defclass C (static Make ((factor double)) C (fac|")]
+    [InlineData("(defclass C (constructor (this (factor double)) (fac|")]
+    [InlineData("(defclass C (property P int (get (this) (th|")]
+    [InlineData("(defclass C (property P int (set (this value) (val|")]
+    [InlineData("(defclass C (:implements System.IDisposable (Dispose (this factor) (fac|")]
+    [InlineData("(definterface I (Area (this factor) double (fac|")]
+    [InlineData("(extend Shape Drawable (draw (this factor) (fac|")]
+    [InlineData("(define o (reify (method Scale (this factor) double (fac|")]
+    public void AMembersParametersAreOfferedInItsBody(string text)
+    {
+        var typed = text[(text.LastIndexOf('(') + 1)..^1];
+        var want = typed switch { "th" => "this", "val" => "value", _ => "factor" };
+        Assert.Contains(want, Labels(text));
+    }
+}
