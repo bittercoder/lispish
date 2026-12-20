@@ -126,7 +126,7 @@ public sealed partial class Evaluator
         // What a list starts with is what it is, unless a name comes after: (function go (self)).
         if (at == 0 && next is not Symbol) return false;
         // A name is written before a name: (method name Go ...), not (catch Exception name (str name)).
-        if (word is "name" or "Name" && (next is not Symbol || TypeNamedBy(next, env) is not null)) return false;
+        if (word is "name" or "Name" && next is not Symbol) return false;
         // (property type System.String get) declares a property called type.
         if (clause.Declares && at == 1
             && (TypeNamedBy(next, env) is not null || next is Symbol { Name: "get" or "set" or "init" }))
@@ -142,7 +142,6 @@ public sealed partial class Evaluator
             + $"of {form}, not words to write. The parts are given by position.";
     }
 
-    // Adds what was probably meant to an error from reading a form with clauses.
     // Adds what was probably meant to an error about how a form with clauses is written. Errors from running code
     // that is in it keep what they have to say. It is worked out only when the error is shown.
     private static EvalException WithClauseWords(EvalException error, List form, Environment env)

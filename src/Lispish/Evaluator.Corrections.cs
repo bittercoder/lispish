@@ -233,9 +233,40 @@ public sealed partial class Evaluator
         return corrected.Length > MaxCorrection ? null : corrected;
     }
 
+    // Names that are also variables are evaluated like any argument, so only their number gives them away. Each
+    // parameter's name has to be there before a value, in order, for this to be what was meant.
+    private static string? NamedInPairs(string signature, SourcePosition at)
+    {
+        // With one pair, a variable that is passed first looks just the same, so there have to be two.
+        if (EnclosingForms(at, itself: true) is not [var call, ..] || call.Count < 5 || call.Count % 2 == 0)
+            return null;
+
+        List taken;
+        try
+        {
+            if (Parser.ParseAll(signature) is not [List read] || call.Count != 2 * read.Count - 1) return null;
+            taken = read;
+        }
+        catch (ParseException)
+        {
+            return null; // a default, such as a function, may be shown as what cannot be read
+        }
+
+        var (names, items) = (taken.ToArray(), call.ToArray());
+        var values = new System.Collections.Generic.List<SExprBase> { items[0] };
+        for (var i = 1; i < names.Length; i++)
+        {
+            if (names[i] is not Symbol name || !name.Equals(items[2 * i - 1]) || name.Equals(items[2 * i])) return null;
+            values.Add(Unwrapped(items[2 * i]));
+        }
+
+        var corrected = new List([.. values]).ToSyntax();
+        return corrected.Length > MaxCorrection ? null : corrected;
+    }
+
     // The lists, as they are in the source, around what is at a position, the innermost first. The first has it as one
     // of its items. There are none if the source is not kept.
-    private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at)
+    private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at, bool itself = false)
     {
         var found = new System.Collections.Generic.List<List>();
         if (!at.IsKnown || SourceStore.Find(at) is not { } source) return found;
@@ -255,9 +286,15 @@ public sealed partial class Evaluator
         bool Holds(SExprBase code)
         {
             if (code is not List list) return false;
+            if (itself && list.Position.Line == at.Line && list.Position.Column == at.Column)
+            {
+                found.Add(list);
+                return true;
+            }
+
             foreach (var item in list)
             {
-                if ((item.Position.Line != at.Line || item.Position.Column != at.Column) && !Holds(item)) continue;
+                if ((itself || item.Position.Line != at.Line || item.Position.Column != at.Column) && !Holds(item)) continue;
                 found.Add(list);
                 return true;
             }
