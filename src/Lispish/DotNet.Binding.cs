@@ -355,6 +355,13 @@ internal static partial class DotNet
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
     }
 
+    // The type whose members .Member would be looked for on, if the first argument has any.
+    internal static Type? TargetType(SExprBase target)
+    {
+        var receiver = Natural(target);
+        return receiver is null or SExprBase ? null : MemberType(target, receiver);
+    }
+
     // Lists, nil and .NET values can be the first argument of an extension method.
     private static bool IsExtensionTarget(SExprBase target, object? receiver) =>
         receiver is not null || IsList(target) || target is NilValue or TypedValue { Value: null };

@@ -521,8 +521,16 @@ public sealed partial class Evaluator
                 var args = new SExprBase[list.Count - 1];
                 var count = 0;
                 var takesTypes = callee is BuiltinFunction { TakesTypes: true };
-                foreach (var argument in list.Rest)
-                    args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
+                try
+                {
+                    foreach (var argument in list.Rest)
+                        args[count++] = takesTypes ? EvalArgument(argument, env) : Eval(argument, env);
+                }
+                // count has passed the argument that failed, so with more than one, the first has been evaluated.
+                catch (EvalException e) when (takesTypes && count > 1 && IsUnboundMethodArgument(list, count, env))
+                {
+                    throw WithTargetType(e, list, count, args[0], env);
+                }
                 // apply is replaced by the call it describes. Its arguments are then not the ones written.
                 var call = list;
                 while ((object)callee == _apply)

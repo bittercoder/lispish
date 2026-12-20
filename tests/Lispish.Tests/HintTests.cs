@@ -356,6 +356,28 @@ public sealed class HintTests : IDisposable
         Assert.Equal("(defclass C (property X System.Int32))",
             Explains("(defclass C) (defclass name C (property X System.Int32))").Expected);
 
+    [Theory]
+    [InlineData("(define (make) \"hello\") (.Substring (make) startIndex 1)", "(.Substring (make) 1)")]
+    [InlineData("(define (make) (new System.Text.StringBuilder)) (.Append (make) value 1)", "(.Append (make) 1)")]
+    [InlineData("(.Substring (.ToUpper \"hello\") startIndex 1 length 2)", "(.Substring (.ToUpper \"hello\") 1 2)")]
+    [InlineData("(define (make) \"hello\") (define (f) (.Substring (make) startIndex 1)) (f)", "(.Substring (make) 1)")]
+    public void The_type_a_method_was_to_be_called_on_is_found_from_the_object(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Fact]
+    public void The_target_of_a_method_is_not_evaluated_again_to_explain_an_error()
+    {
+        var evaluator = new Evaluator();
+        var error = Fails("(define made (new System.Text.StringBuilder)) "
+            + "(define (make) (.Append made \"x\") made) (.Append (make) value 1)", evaluator);
+        Assert.NotNull(error.Diagnostic.Expected);
+        Assert.Equal("\"x\"", evaluator.EvalAll("(.ToString made)").ToSyntax());
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

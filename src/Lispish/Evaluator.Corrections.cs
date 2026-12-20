@@ -128,7 +128,8 @@ public sealed partial class Evaluator
 
     // What may take the arguments of a call, and how many items come before them: one of these, or for a .NET member,
     // each of those with its name.
-    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(List call, Environment env)
+    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(
+        List call, Environment env, MethodTarget? target = null)
     {
         if (call.First is not Symbol head) return null;
 
@@ -138,8 +139,12 @@ public sealed partial class Evaluator
         if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
             return (head.ToSyntax(), 1, Members(type, head.Name, BindingFlags.Static));
 
-        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1 && TypeOfTarget(call[1], env) is { } of)
-            return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
+        {
+            // What was found by evaluating is for the call that was being made, which may not be the one in the source.
+            var of = target is { } found && head.Equals(found.Method) ? found.Type : TypeOfTarget(call[1], env);
+            if (of is not null) return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+        }
 
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
     }
@@ -173,9 +178,10 @@ public sealed partial class Evaluator
     }
 
     // A name that was written in a call as if to say which parameter a value is for.
-    private static Diagnostic? ExplainParameterName(string name, Environment env, SourcePosition at)
+    private static Diagnostic? ExplainParameterName(
+        string name, Environment env, SourcePosition at, MethodTarget? target)
     {
-        if (EnclosingForms(at) is not [var call, ..] || Called(call, env) is not var (called, skip, all)) return null;
+        if (EnclosingForms(at) is not [var call, ..] || Called(call, env, target) is not var (called, skip, all)) return null;
 
         var named = all.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
         if (named.Count == 0) return null;
