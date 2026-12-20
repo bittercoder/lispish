@@ -137,6 +137,9 @@ curl http://localhost:5050/notes -H 'Content-Type: application/json' -d '{"text"
 # {"id":1,"text":"milk"}
 ```
 
+The web host keeps every class for as long as the process, as what serves them needs that. It can't serve a class
+that is in a [collectible context](embedding.md#disposing-of-an-evaluator).
+
 JSON names start with a lower-case letter. A body that is not valid JSON is a 400.
 
 Use classes rather than [records](records.md), lists or other Lispish values: those are not turned into the JSON you
