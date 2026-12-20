@@ -3,6 +3,7 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>cl-format, which takes Common Lisp's ~ directives.</summary>
+[TestClass(DisableParallelization = true)]
 public class ClFormatTests
 {
     private static string Eval(string source)

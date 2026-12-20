@@ -19,7 +19,7 @@ public sealed partial class Evaluator
     {
         var how = ((Symbol)form.First).Name;
         if (form.Count != 3 || form[1] is not Symbol { Package: null } name)
-            throw new EvalException($"{how} expects ({how} Type value)", form.Position);
+            throw BadForm($"{how} expects ({how} Type value)", form, env);
 
         var type = DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position);
         var value = Eval(form[2], env);

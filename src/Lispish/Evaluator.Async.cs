@@ -184,7 +184,7 @@ public sealed partial class Evaluator
                             expr = await Carry(EvalAllButLastAsync(list.Rest, env));
                             continue;
                         case "let":
-                            var bindings = LetBindings(list);
+                            var bindings = LetBindings(list, env);
                             var scope = env;
                             for (var pair = bindings; !pair.IsEmpty; pair = pair.Rest.Rest)
                             {
@@ -200,7 +200,7 @@ public sealed partial class Evaluator
                         case "try":
                             return await Carry(EvalTryAsync(list, env));
                         case "using":
-                            return await Carry(UsingAsync(UsingBindings(list), list.Rest.Rest, env));
+                            return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
                         // These evaluate some of what they hold, once each and in order, so that can be done first.
                         case "throw" when list.Count == 2:
                         case "cast" or "as" when list.Count == 3:
@@ -275,7 +275,7 @@ public sealed partial class Evaluator
     // EvalTry, for one with an await in it. Nothing in it is in tail position, as the clauses have still to apply.
     private async ValueTask<SExprBase> EvalTryAsync(List form, Environment env)
     {
-        var (body, catches, final) = ReadTry(form, env);
+        var (body, catches, final) = Reading(form, env, ReadTry);
         // Patterns are matched without waiting.
         foreach (var clause in catches)
             if (MentionsAwait(clause.Pattern))

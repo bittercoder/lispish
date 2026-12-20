@@ -114,7 +114,7 @@ public sealed partial class Evaluator
     private SExprBase EvalBase(List form, Environment env)
     {
         if (form.Count < 3 || form[1] is not Symbol { Package: null } method || !DotNet.IsMemberName(method.Name))
-            throw new EvalException("base expects (base .Method object argument...)", form.Position);
+            throw WithClauseWords(new EvalException("base expects (base .Method object argument...)", form.Position), form, env);
 
         var type = EnclosingClass(form, env, "base");
         var args = form.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
@@ -131,7 +131,8 @@ public sealed partial class Evaluator
     private SExprBase EvalRaiseEvent(List form, Environment env)
     {
         if (form.Count < 3 || form[2] is not Symbol { Package: null } name)
-            throw new EvalException("raise-event expects (raise-event object Name argument...)", form.Position);
+            throw WithClauseWords(
+                new EvalException("raise-event expects (raise-event object Name argument...)", form.Position), form, env);
 
         var type = EnclosingClass(form, env, "raise-event");
         var target = Eval(form[1], env);

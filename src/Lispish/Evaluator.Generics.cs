@@ -72,7 +72,7 @@ public sealed partial class Evaluator
                 throw new EvalException(
                     $"{form}: parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
-                throw new EvalException($"{form}: duplicate parameter: {symbol.Name}", symbol.Position);
+                throw DuplicateParameter($"{form}: duplicate parameter: {symbol.Name}", symbol, parameters);
             RequireBindable(symbol);
             names.Add(symbol.Name);
         }

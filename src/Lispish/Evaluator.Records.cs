@@ -10,7 +10,7 @@ public sealed partial class Evaluator
     private Symbol EvalDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
-            throw new EvalException("defrecord expects (defrecord name (field...))", form.Position);
+            throw BadForm("defrecord expects (defrecord name (field...))", form, env);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form[1].Position);

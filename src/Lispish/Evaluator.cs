@@ -135,6 +135,10 @@ public class EvalException(string message, SourcePosition position, Exception? c
             Within = Within, _trace = _trace
         };
 
+    /// <summary>The same error, placed at a position, to say more when it is shown.</summary>
+    internal EvalException Explaining(SourcePosition at, Func<SourcePosition, Diagnostic> explain) =>
+        new(Detail, at, InnerException) { Explain = explain, _trace = _trace };
+
     /// <summary>The same error, placed at a position and saying more.</summary>
     internal EvalException Placed(SourcePosition at, Diagnostic details) =>
         new(Detail, at, InnerException) { Details = details, _trace = _trace };
@@ -408,16 +412,16 @@ public sealed partial class Evaluator
                                 "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
-                        case "defexception": return Result(EvalDefexception(list, env));
-                        case "defclass" when !IsRedefined(special, env): return Result(EvalDefclass(list, env));
-                        case "definterface": return Result(EvalDefinterface(list, env));
-                        case "reify": return Result(EvalReify(list, env));
+                        case "defexception": return Result(Reading(list, env, EvalDefexception));
+                        case "defclass" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefclass));
+                        case "definterface": return Result(Reading(list, env, EvalDefinterface));
+                        case "reify": return Result(Reading(list, env, EvalReify));
                         case "base": return Result(EvalBase(list, env));
                         case "raise-event": return Result(EvalRaiseEvent(list, env));
-                        case "defgeneric": return Result(EvalDefgeneric(list, env));
-                        case "defmethod" when !IsRedefined(special, env): return Result(EvalDefmethod(list, env));
-                        case "defprotocol": return Result(EvalDefprotocol(list, env));
-                        case "extend": return Result(EvalExtend(list, env));
+                        case "defgeneric": return Result(Reading(list, env, EvalDefgeneric));
+                        case "defmethod" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefmethod));
+                        case "defprotocol": return Result(Reading(list, env, EvalDefprotocol));
+                        case "extend": return Result(Reading(list, env, EvalExtend));
                         case "defmacro": return Result(EvalDefmacro(list, env));
                         case "macroexpand-1":
                         case "macroexpand":
@@ -674,7 +678,7 @@ public sealed partial class Evaluator
         if (list.Count < 3 || list[1] is not List parameters)
         {
             var form = ((Symbol)list.First).Name;
-            throw new EvalException($"{form} expects ({form} (parameter...) body...)", list.Position);
+            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env);
         }
 
         var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
@@ -731,7 +735,7 @@ public sealed partial class Evaluator
             if (written is not Symbol { Package: null } symbol)
                 throw new EvalException($"Parameters must be symbols, got {parameter.ToSyntax()}", parameter.Position);
             if (names.Contains(symbol.Name))
-                throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
+                throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, parameters);
             RequireBindable(symbol);
             names.Add(symbol.Name);
             defaults.Add(fallback);
@@ -876,7 +880,7 @@ public sealed partial class Evaluator
     // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
     private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
     {
-        var bindings = LetBindings(form);
+        var bindings = LetBindings(form, env);
         var scope = env;
         for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
         {
@@ -891,9 +895,9 @@ public sealed partial class Evaluator
         return (EvalAllButLast(form.Rest.Rest, scope), scope);
     }
 
-    private static List LetBindings(List form) => form.Count >= 2 && form[1] is List bindings
+    private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
-        : throw new EvalException("let expects (let (name value...) body...)", form.Position);
+        : throw BadForm("let expects (let (name value...) body...)", form, env);
 
     // The name at the front of what is left of a let's bindings, which has a value after it.
     private static Symbol LetName(List rest)
@@ -942,7 +946,7 @@ public sealed partial class Evaluator
         }
 
         if (list.Count != 3)
-            throw new EvalException("define expects (define name expression) or (define (name parameter...) body...)", list.Position);
+            throw BadForm("define expects (define name expression) or (define (name parameter...) body...)", list, env);
         if (list[1] is not Symbol { Package: null } name)
             throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
 

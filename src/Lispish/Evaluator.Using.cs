@@ -5,11 +5,11 @@ public sealed partial class Evaluator
     // (using (name value...) body...) is let for things that must be disposed of, which happens to each, last first,
     // however the body is left. In an async function a using is always evaluated by UsingAsync, whether or not it
     // awaits anything itself.
-    private SExprBase EvalUsing(List form, Environment env) => Using(UsingBindings(form), form.Rest.Rest, env);
+    private SExprBase EvalUsing(List form, Environment env) => Using(UsingBindings(form, env), form.Rest.Rest, env);
 
-    private static List UsingBindings(List form) => form.Count >= 2 && form[1] is List bindings
+    private static List UsingBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
-        : throw new EvalException("using expects (using (name value...) body...)", form.Position);
+        : throw BadForm("using expects (using (name value...) body...)", form, env);
 
     private SExprBase Using(List bindings, List body, Environment env)
     {
