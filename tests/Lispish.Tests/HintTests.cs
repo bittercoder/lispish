@@ -334,7 +334,7 @@ public sealed class HintTests : IDisposable
     [Theory]
     [InlineData("(define a 1) (define b 2) (define (add a b) (+ a b)) (add a 10 b 20)", "(add 10 20)")]
     [InlineData("(define id 1) (defrecord Order (id)) (Order id 7)", "(Order 7)")]
-    [InlineData("(define a 1) (define (f) (define (add a b) a) (add a 5 b 2)) (f)", "(add 5 2)")]
+    [InlineData("(define a 1) (define b 2) (define (f) (define (add a b) a) (add a 5 b 2)) (f)", "(add 5 2)")]
     [InlineData("(define a 1) (define (add a b) a) (add a a a a)", null)]
     [InlineData("(define (add a b) a) (add 1 2 3 4)", null)]
     public void Names_that_are_also_variables_are_found_by_there_being_too_many_arguments(string source, string? corrected)

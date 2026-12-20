@@ -283,7 +283,7 @@ public sealed partial class Evaluator
 
             foreach (var item in list)
             {
-                if ((item.Position.Line != at.Line || item.Position.Column != at.Column) && !Holds(item)) continue;
+                if ((itself || item.Position.Line != at.Line || item.Position.Column != at.Column) && !Holds(item)) continue;
                 found.Add(list);
                 return true;
             }
