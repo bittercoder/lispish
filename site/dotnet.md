@@ -18,6 +18,18 @@ System.Int32:MaxValue
 ;=> 7
 ```
 
+If you are used to .NET, a dot works in place of the colon: `System.Math.Max` is `System.Math:Max`. The longest start of
+the name that is a type is the type, so a nested type and a generic type work too. It only applies where nothing is bound
+to the name, so a variable or a function with that name wins, and so does one named for the first part of it. Error
+messages and completion still use the colon, and it is the form to use where you want no doubt.
+
+```lisp
+(System.Math.Max 3 7)
+;=> 7
+System.Int32.MaxValue
+;=> 2147483647
+```
+
 A static method without arguments is a function, so call it in parentheses. A method is also a value that you can
 pass around.
 
