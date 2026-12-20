@@ -5,5 +5,7 @@
     <LispishFramework Condition="'$(LispishFramework)' == ''">net11.0</LispishFramework>
     <!-- A program built for one release runs on a machine that has only a later one. -->
     <RollForward>Major</RollForward>
+    <!-- A warning fails the build, so none are left to pile up. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>
