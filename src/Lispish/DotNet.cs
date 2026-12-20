@@ -29,6 +29,10 @@ internal static partial class DotNet
 {
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
+    // The names that were not found, each with how many assemblies had been loaded when it was looked for.
+    private static readonly ConcurrentDictionary<string, int> Misses = new();
+    private static int _assemblies;
+
     // The C# names for types, which can be written wherever a type is named.
     private static readonly Dictionary<string, Type> Keywords = new()
     {
@@ -57,12 +61,18 @@ internal static partial class DotNet
             return true;
         }
 
-        // Misses are not remembered, as an assembly loaded later may have the type.
+        // A miss is remembered only until an assembly is loaded, as that may have the type.
+        var generation = Volatile.Read(ref _assemblies);
+        if (Misses.TryGetValue(name, out var missed) && missed == generation) return false;
         var metadataName = MetadataName(name);
         if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
         {
             LoadFramework();
-            if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type)) return false;
+            if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
+            {
+                if (Misses.Count < 10_000) Misses[name] = generation;
+                return false;
+            }
         }
 
         Types[name] = type;
@@ -318,6 +328,7 @@ internal static partial class DotNet
     // until the replacement is read.
     static DotNet() => AppDomain.CurrentDomain.AssemblyLoad += (_, _) =>
     {
+        Interlocked.Increment(ref _assemblies);
         _children = new(IndexChildren);
         _extensions = new();
     };
