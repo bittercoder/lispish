@@ -256,7 +256,7 @@ internal sealed class Workspace
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
         {
-            if (Uri.TryCreate(new Uri(folder), Uri.EscapeUriString(require.Target), out var candidate)
+            if (Uri.TryCreate(new Uri(folder), EscapePath(require.Target), out var candidate)
                 && _files.TryGetValue(candidate.AbsoluteUri, out var found))
                 return found;
             if (!require.ByName) break;
@@ -270,6 +270,10 @@ internal sealed class Workspace
         var module = require.Target[..^4].Replace('/', '.');
         return _files.Values.FirstOrDefault(f => f.ModuleName == module);
     }
+
+    /// <summary>A path as part of a URI: escaped, but for the characters that have a meaning in one.</summary>
+    private static string EscapePath(string path) =>
+        ":/?#[]@!$&'()*+,;=".Aggregate(Uri.EscapeDataString(path), (escaped, c) => escaped.Replace(Uri.HexEscape(c), c.ToString()));
 
     /// <summary>Every file that requires a file, with the require.</summary>
     public IEnumerable<(FileInfo File, RequireInfo Require)> Importers(FileInfo target) =>

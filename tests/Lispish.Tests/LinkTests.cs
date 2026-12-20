@@ -141,8 +141,8 @@ public class LinkTests : IDisposable
                                                (log "exit" (equals from child) reason))))))
             (await (wait-exit parent))
             """);
-        Assert.Equal(1, Log.Length);
-        AssertBoom(Log[0]["exit true ".Length..]);
+        var line = Assert.Single(Log);
+        AssertBoom(line["exit true ".Length..]);
     }
 
     [Fact]
