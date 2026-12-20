@@ -25,6 +25,10 @@ public sealed partial class Evaluator
             && IsCondWord(new Symbol(name), env))
             return ExplainCondWords(form, env) with { Title = "Unbound symbol", Primary = new Label(default, $"nothing is named {name}") };
 
+        foreach (var around in EnclosingForms(at).Take(2))
+            if ((ExplainPartWords(around, env, name) ?? ExplainClauseWords(around, env, name)) is { } parts)
+                return parts with { Primary = new Label(default, $"nothing is named {name}") };
+
         if (ExplainParameterName(name, env, at) is { } explained) return explained;
 
         return new Diagnostic("Unbound symbol")

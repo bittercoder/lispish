@@ -258,6 +258,79 @@ public sealed class HintTests : IDisposable
         Assert.Equal(corrected, diagnostic.Expected);
     }
 
+    [Theory]
+    [InlineData("(define name x expr 5)", "(define x 5)")]
+    [InlineData("(define x expr 5)", "(define x 5)")]
+    [InlineData("(let (name x value 1) x)", "(let (x 1) x)")]
+    [InlineData("(let (x 1) body x)", "(let (x 1) x)")]
+    [InlineData("(lambda parameters (x) body x)", "(lambda (x) x)")]
+    [InlineData("((lambda (x) body x) 1)", "(lambda (x) x)")]
+    [InlineData("(defmacro name m (a) a)", "(defmacro m (a) a)")]
+    [InlineData("(cast Type System.Int32 value 1)", "(cast System.Int32 1)")]
+    [InlineData("(as type System.Int32 1)", "(as System.Int32 1)")]
+    [InlineData("(typeof Type System.Int32)", "(typeof System.Int32)")]
+    [InlineData("(define x 1) (set! place x value 5)", "(set! x 5)")]
+    [InlineData("(throw exception (new System.Exception))", "(throw (new System.Exception))")]
+    [InlineData("(do expr 1 expr 2)", "(do 1 2)")]
+    [InlineData("(and expr true expr false)", "(and true false)")]
+    [InlineData("(or expr false)", "(or false)")]
+    [InlineData("(new Type System.Text.StringBuilder)", "(new System.Text.StringBuilder)")]
+    [InlineData("(using (name x value (new System.IO.MemoryStream)) x)", "(using (x (new System.IO.MemoryStream)) x)")]
+    [InlineData("(defrecord name Order fields (id))", "(defrecord Order (id))")]
+    public void Naming_the_parts_of_a_special_form_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("not words to write", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(let (value 1) other)")]
+    [InlineData("(define name 1 2)")]
+    [InlineData("(define value 1) (do value missing)")]
+    public void A_variable_called_as_a_part_is_left_alone(string source) => Assert.Null(Explains(source).Expected);
+
+    [Theory]
+    [InlineData("(define (add parameter a parameter b) a)", "(a b)")]
+    [InlineData("(lambda (parameter a parameter b) a)", "(a b)")]
+    [InlineData("(defmacro m (parameter a parameter b) a)", "(a b)")]
+    [InlineData("(defgeneric area (parameter a parameter b))", "(defgeneric area (a b))")]
+    [InlineData("(defgeneric name area parameters (shape))", "(defgeneric area (shape))")]
+    [InlineData("(defgeneric area (s)) (defmethod name area parameters (s) body 1)", "(defmethod area (s) 1)")]
+    [InlineData("(defprotocol name P (function go parameters (self)))", "(defprotocol P (go (self)))")]
+    [InlineData("(defprotocol P (go (self))) (extend type string protocol P (function go parameters (self) body 1))", "(extend string P (go (self) 1))")]
+    [InlineData("(defexception Name Oops fields (id))", "(defexception Oops (id))")]
+    [InlineData("(try 1 (catch type System.Exception name e 2))", "(try 1 (catch System.Exception e 2))")]
+    [InlineData("(try body 1 (finally body 2))", "(try 1 (finally 2))")]
+    [InlineData("(defclass name Point (property name X type System.Int32))", "(defclass Point (property X System.Int32))")]
+    [InlineData("(defclass C (method name Go parameters (this) type System.Int32 body 1))", "(defclass C (method Go (this) System.Int32 1))")]
+    [InlineData("(definterface name I (Go (this) ReturnType System.Int32))", "(definterface I (Go (this) System.Int32))")]
+    [InlineData("(reify (:implements interface System.IDisposable (Dispose parameters (this) body 1)))", "(reify (:implements System.IDisposable (Dispose (this) 1)))")]
+    public void Naming_the_parts_of_a_form_with_clauses_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("not words to write", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(defclass C (property name System.String get) (property Y Nope))")]
+    [InlineData("(defclass C (constructor (this (name System.String))) (property Y Nope))")]
+    [InlineData("(defgeneric area (parameter) 5)")]
+    public void Members_and_parameters_called_as_parts_are_left_alone(string source) =>
+        Assert.Null(Explains(source).Expected);
+
+    [Theory]
+    [InlineData("(try (prnt \"x\") (catch System.IO.IOException name (str name)))")]
+    [InlineData("(try 1 (catch Nope name (str name)))")]
+    [InlineData("(defclass C (property type System.String get) (property Y Nope))")]
+    [InlineData("(defclass C (method name (this) Nope 1))")]
+    [InlineData("(defgeneric area (parameter x) 5)")]
+    [InlineData("(let (conn (opn) name 1 value 2) conn)")]
+    [InlineData("(defclass C (event Name System.EventHandler) (method Go (this) System.Void (raise-event this Name this System.EventArgs:Empty))) (define c (new C)) (add! (.Name c) (lambda (s e) (boom))) (.Go c)")]
+    public void An_error_that_is_not_about_part_names_is_not_shown_as_one(string source) =>
+        Assert.DoesNotContain("not words to write", Explains(source).Text ?? "");
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

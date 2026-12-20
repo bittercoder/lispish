@@ -8,7 +8,10 @@ public sealed partial class Evaluator
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
             throw new EvalException("new expects (new Type argument...)", list.Position);
 
-        var type = DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position);
+        var written = ExpandAliases(name.Name, name.Home ?? env);
+        if (name.Name is "Type" or "type" && !DotNet.TryFindType(written, out _))
+            throw BadForm("new expects (new Type argument...)", list, env);
+        var type = DotNet.FindType(written, name.Position);
         var args = list.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
         try
         {
@@ -24,7 +27,7 @@ public sealed partial class Evaluator
     private SExprBase EvalSet(List list, Environment env)
     {
         const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
-        if (list.Count != 3) throw new EvalException(usage, list.Position);
+        if (list.Count != 3) throw BadForm(usage, list, env);
 
         try
         {
@@ -71,7 +74,7 @@ public sealed partial class Evaluator
     {
         var form = add ? "add!" : "remove!";
         var usage = $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
-        if (list.Count != 3) throw new EvalException(usage, list.Position);
+        if (list.Count != 3) throw BadForm(usage, list, env);
 
         try
         {
