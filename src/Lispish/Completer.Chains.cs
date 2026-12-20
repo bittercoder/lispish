@@ -193,7 +193,7 @@ public sealed partial class Completer
     private static Type? StaticMemberType(Type type, string name)
     {
         if (type.ContainsGenericParameters) return null;
-        foreach (var member in type.GetMember(name, StaticFlags))
+        foreach (var member in DotNet.StaticMembers(type, name))
         {
             // A method that takes arguments gives nothing until it is called, so there is nothing to go on from.
             var given = member switch

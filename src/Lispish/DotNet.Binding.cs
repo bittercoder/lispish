@@ -331,9 +331,7 @@ internal static partial class DotNet
             throw new EvalException($"{name} is an event; use add! or remove!", default);
 
         // Methods, and the getters of indexers, which take arguments as methods do.
-        var methods = value is not null || type is null ? [] : members.OfType<MethodInfo>().Where(m => !m.IsSpecialName)
-            .Concat(Indexers(type, name).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
-            .ToArray<MethodBase>();
+        var methods = value is not null || type is null ? [] : ProfileOf(type).Callable(name);
         if (TryResolve(methods, rest, typeArguments, dotted, out var own)) return Call(own, receiver, dotted);
 
         // As in C#, an extension method is used only if no member of the object's own can be.

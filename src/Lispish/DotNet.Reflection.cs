@@ -29,6 +29,7 @@ internal static partial class DotNet
     {
         private readonly ConcurrentDictionary<string, MemberInfo[]> _instance = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, MemberInfo[]> _static = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, MethodBase[]> _callable = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, PropertyInfo[]> _indexers = new(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, MethodInfo[]> _operators = new(StringComparer.Ordinal);
         private readonly Lazy<ConstructorInfo[]> _constructors = new(type.GetConstructors);
@@ -38,6 +39,13 @@ internal static partial class DotNet
         public MemberInfo[] Instance(string name) => _instance.GetOrAdd(name, n => FindInstanceMembers(type, n));
 
         public MemberInfo[] Static(string name) => _static.GetOrAdd(name, n => type.GetMember(n, StaticFlags));
+
+        // The methods that .Name may call, and the getters of indexers, which take arguments as methods do. The same
+        // array each time, so that a choice among them can be recognised.
+        public MethodBase[] Callable(string name) => _callable.GetOrAdd(name, n => Instance(n).OfType<MethodInfo>()
+            .Where(m => !m.IsSpecialName)
+            .Concat(Indexers(n).Select(p => p.GetGetMethod()).OfType<MethodInfo>())
+            .ToArray<MethodBase>());
 
         public PropertyInfo[] Indexers(string name) => _indexers.GetOrAdd(name, n => FindIndexers(type, n));
 
@@ -75,6 +83,9 @@ internal static partial class DotNet
         .ToArray();
 
     private static MemberInfo[] StaticMembersOf(Type type, string name) => ProfileOf(type).Static(name);
+
+    /// <summary>The public static members of a name, including those inherited, as <c>Type:Member</c> reads them.</summary>
+    internal static MemberInfo[] StaticMembers(Type type, string name) => StaticMembersOf(type, name);
 
     private static MethodInfo[] OperatorsOf(Type type, string name) => ProfileOf(type).Operators(name);
 

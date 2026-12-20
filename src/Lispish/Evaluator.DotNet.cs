@@ -160,8 +160,7 @@ public sealed partial class Evaluator
     {
         if (root.Name.Contains('<') || root.Package is null) return [];
         var type = DotNet.FindType(ExpandAliases(root.Package, env), at);
-        return type.ContainsGenericParameters ? [] : MethodsOnly(type.GetMember(root.Name,
-            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.FlattenHierarchy));
+        return type.ContainsGenericParameters ? [] : MethodsOnly(DotNet.StaticMembers(type, root.Name));
     }
 
     private static System.Reflection.MethodInfo[] InstanceMethods(Type type, string name) =>
