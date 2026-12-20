@@ -27,7 +27,6 @@ public sealed partial class Evaluator
     // What each call of a macro expanded to, so that a function's body is only expanded once. The macro is kept too:
     // redefining it makes a new value, and calls are then expanded again. A macro that asked awaits? may give different
     // code for a call that can be suspended, so that is kept too.
-    private readonly ConditionalWeakTable<List, Expansion> _expansions = new();
 
     // Generation is given where the macro asked awaits?, as a macro defined later may change the answer.
     private sealed record Expansion(MacroValue Macro, SExprBase Code, int? Generation, bool? ForAsync);
@@ -259,7 +258,7 @@ public sealed partial class Evaluator
     {
         var generation = Volatile.Read(ref _macroGeneration);
         var forAsync = _expandForAsync;
-        if (_expansions.TryGetValue(call, out var known) && known.Macro == (object)macro
+        if (FormCache<Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
 
@@ -291,7 +290,7 @@ public sealed partial class Evaluator
             (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
         }
 
-        _expansions.AddOrUpdate(call, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));
+        FormCache<Expansion>.Set(call, this, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));
         return code;
     }
 
