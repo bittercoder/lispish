@@ -99,6 +99,15 @@ public sealed class Feed : IDisposable
         if (process.ExitCode != 0) throw new InvalidOperationException(output);
     }
 
+    /// <summary>Gives the assemblies in a package a time that is the same for every package.</summary>
+    public void Stamp(string id, string version)
+    {
+        using var package = System.IO.Compression.ZipFile.Open(
+            System.IO.Path.Combine(Path, "feed", $"{id}.{version}.nupkg"), System.IO.Compression.ZipArchiveMode.Update);
+        foreach (var entry in package.Entries.Where(e => e.FullName.EndsWith(".dll", StringComparison.Ordinal)))
+            entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    }
+
     public (int Code, string Log, string Errors) Run(string source)
     {
         var name = $"{Guid.NewGuid():N}.lsp";
@@ -213,9 +222,13 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         string Source(string version) =>
             $$"""namespace {{feed.Id}}; public static class Floating { public static string Version => "{{version}}"; }""";
 
+        // The two assemblies are the same size, and may well be stamped with the same time, as deterministic packages
+        // are. Neither says that they differ, so here they are always given the same time.
         feed.Pack(id, "1.0.0", Source("1.0.0"));
+        feed.Stamp(id, "1.0.0");
         Assert.Equal((0, "1.0.0", ""), Feed.Finish(feed.Start(script)));
         feed.Pack(id, "1.1.0", Source("1.1.0"));
+        feed.Stamp(id, "1.1.0");
         Assert.Equal((0, "1.1.0", ""), Feed.Finish(feed.Start(script)));
     }
 

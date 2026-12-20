@@ -106,6 +106,8 @@ internal static class Packages
             new XElement("PropertyGroup",
                 new XElement("TargetFramework", framework),
                 new XElement("EnableDynamicLoading", true),
+                // A newer version's file can have the size and time of the one already there, and must still be copied.
+                new XElement("SkipCopyUnchangedFiles", false),
                 new XElement("RestoreRootConfigDirectory", folder)),
             new XElement("ItemGroup", references.Select(r => new XElement("PackageReference",
                 new XAttribute("Include", r.Key), new XAttribute("Version", r.Value))))).Save(project);
