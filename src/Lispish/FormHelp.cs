@@ -9,21 +9,21 @@ namespace Lispish;
 internal static class FormHelp
 {
     /// <summary>A form that is written inside a class body: its head, how it is written, and what it does.</summary>
-    public sealed record Member(string Head, string Signature, string Doc);
+    public sealed record Member(string Head, string Signature, string Doc, params string[] Types);
 
     private static readonly Member Property = new("property", "(property Name Type [get] [set] [accessor...])",
-        "Declares a property. With only a name and a type it stores a value; accessors, written (get (this) body...) and (set (this value) body...), compute it.");
+        "Declares a property. With only a name and a type it stores a value; accessors, written (get (this) body...) and (set (this value) body...), compute it.", "Type");
     private static readonly Member Constructor = new("constructor", "(constructor (this parameter...) [(:base argument...)] body...)",
         "Declares a constructor. (:base argument...), written before the body, gives the arguments to the base class's constructor.");
     private static readonly Member Method = new("method", "(method Name (this parameter...) ReturnType body...)",
-        "Declares an instance method. A parameter is a name, or (name Type).");
+        "Declares an instance method. A parameter is a name, or (name Type).", "ReturnType");
     private static readonly Member Static = new("static", "(static Name (parameter...) ReturnType body...)",
-        "Declares a static method, which is called as Class:Name.");
+        "Declares a static method, which is called as Class:Name.", "ReturnType");
     private static readonly Member Event = new("event", "(event Name Type [(add (this handler) body...)] [(remove (this handler) body...)])",
-        "Declares an event. Written with add and remove accessors, they decide what subscribing and unsubscribing do.");
-    private static readonly Member Extends = new(":extends", "(:extends Base member...)", "Derives from a class, with the members that override or add to it.");
-    private static readonly Member ExtendsInterface = new(":extends", "(:extends Interface...)", "Extends interfaces.");
-    private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.");
+        "Declares an event. Written with add and remove accessors, they decide what subscribing and unsubscribing do.", "Type");
+    private static readonly Member Extends = new(":extends", "(:extends Base member...)", "Derives from a class, with the members that override or add to it.", "Base");
+    private static readonly Member ExtendsInterface = new(":extends", "(:extends Interface...)", "Extends interfaces.", "Interface");
+    private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.", "Interface");
     private static readonly Member Attributes = new(":attributes", "(:attributes (Type argument... :Property value...))", "Puts .NET attributes on the class.");
 
     private static readonly Member[] InClass = [Constructor, Event, Method, Property, Static, Attributes, Extends, Implements];
@@ -104,17 +104,16 @@ internal static class FormHelp
         return (words.Count > 0 ? words[0] : "", parameters);
     }
 
-    private static readonly HashSet<string> TypeParameters = ["Type", "ReturnType", "Base", "Interface", "KeyType", "ValueType"];
-
-    /// <summary>
-    /// Whether a parameter of a signature is a type, so that only types are offered where it is written. By the convention
-    /// of the signatures, it is named Type, ReturnType, Base or Interface, and for a special form also type in lower case.
-    /// </summary>
-    public static bool IsTypeParameter(string parameter, bool special)
+    /// <summary>The words that a parameter is written as when it looks like a type, for the test that holds each to being declared.</summary>
+    public static bool LooksLikeAType(string parameter)
     {
         var word = parameter.EndsWith("...", StringComparison.Ordinal) ? parameter[..^3] : parameter;
-        return TypeParameters.Contains(word) || special && word == "type";
+        return word.EndsWith("Type", StringComparison.Ordinal) || word is "Base" or "Interface" or "type";
     }
+
+    /// <summary>Whether a parameter of a signature is one that the form declares to be written as a type, so that only types are offered there.</summary>
+    public static bool IsTypeParameter(string parameter, IReadOnlyCollection<string> declared) =>
+        declared.Contains(parameter.EndsWith("...", StringComparison.Ordinal) ? parameter[..^3] : parameter);
 
     /// <summary>Whether the last parameter takes any number of arguments, so that it stays the one in use.</summary>
     public static bool Repeats(IReadOnlyList<string> parameters) =>

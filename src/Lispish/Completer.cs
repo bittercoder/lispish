@@ -158,17 +158,19 @@ public sealed class Completer(Evaluator evaluator)
         }
 
         var word = Word(form.Children[0]);
-        var signature = FormHelp.MemberForm(text, form)?.Signature ?? (form.Parent is { } around && FormHelp.MembersOf(text, around).Any(m => m.Head == word)
-            ? FormHelp.MembersOf(text, around).First(m => m.Head == word).Signature : Evaluator.SpecialFormOf(word)?.Signature);
+        var member = FormHelp.MemberForm(text, form)
+            ?? (form.Parent is { } around ? FormHelp.MembersOf(text, around).FirstOrDefault(m => m.Head == word) : null);
+        var special = member is null ? Evaluator.SpecialFormOf(word) : null;
+        var signature = member?.Signature ?? special?.Signature;
         if (signature is null) return false;
-        var special = Evaluator.SpecialFormOf(word) is not null && FormHelp.MemberForm(text, form) is null;
+        var declared = member?.Types ?? special!.Types;
         var ways = FormHelp.Alternatives(signature).Select(a => FormHelp.Parse(a).Parameters).ToList();
         var firstIsList = form.Children.Count > 1 && index > 1 && form.Children[1].Kind == NodeKind.List;
         var chosen = ways.FirstOrDefault(w => w.Count > 0 && w[0].StartsWith('(') == firstIsList) ?? ways.FirstOrDefault();
         if (chosen is null) return false;
         var at = index - 1;
         if (at >= chosen.Count) at = FormHelp.Repeats(chosen) ? chosen.Count - 1 : -1;
-        return at >= 0 && FormHelp.IsTypeParameter(chosen[at], special);
+        return at >= 0 && FormHelp.IsTypeParameter(chosen[at], declared);
     }
 
     // The types that could be written: those the text defines, those the session has, the C# names, and the namespaces that hold the rest.

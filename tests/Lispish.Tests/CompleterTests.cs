@@ -100,7 +100,7 @@ public class CompleterTests
         Assert.Contains(":implements", Complete("(defclass shape (:imp").Items);
         Assert.Contains(":priority", Complete("(define job (list :priority 1))\n(get job :pri").Items);
         Assert.Equal("keyword", Kinds("(match x :el")[":else"]);
-        Assert.Empty(Complete("(re").Items.Where(i => i.StartsWith(':')));
+        Assert.DoesNotContain(Complete("(re").Items, i => i.StartsWith(':'));
     }
 
     [Fact]
@@ -208,16 +208,16 @@ public class CompleterTests
     {
         // Any parameter written as Type, ReturnType, Base or the like in a signature takes only types, so that a form
         // that is added with one is held to it.
-        var cases = Evaluator.SpecialForms.Select(n => (Prefix: "", Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature))
-            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Where(m => !m.Head.StartsWith(':')).Select(m => (Prefix: $"({b.Key} X ", Name: m.Head, m.Signature))));
+        var cases = Evaluator.SpecialForms.Select(n => (Prefix: "", Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature, Types: Evaluator.SpecialFormOf(n)!.Types))
+            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Where(m => !m.Head.StartsWith(':')).Select(m => (Prefix: $"({b.Key} X ", Name: m.Head, m.Signature, m.Types))));
         var checkedAny = 0;
-        foreach (var (prefix, name, signature) in cases)
+        foreach (var (prefix, name, signature, types) in cases)
         foreach (var way in FormHelp.Alternatives(signature))
         {
             var parameters = FormHelp.Parse(way).Parameters;
             for (var i = 0; i < parameters.Count; i++)
             {
-                if (!FormHelp.IsTypeParameter(parameters[i], special: prefix == "")) continue;
+                if (!FormHelp.IsTypeParameter(parameters[i], types)) continue;
                 var text = $"{prefix}({name} {string.Concat(parameters.Take(i).Select(_ => "x "))}";
                 var items = Complete(text).Items;
                 Assert.True(items.Contains("int") && !items.Contains("map"), $"Only types are offered for '{parameters[i]}' in {way}: {text}");
@@ -226,6 +226,25 @@ public class CompleterTests
         }
 
         Assert.True(checkedAny > 8);
+    }
+
+    // Parameters that are named like a type but are not written as one: none yet. A form that has one says so here.
+    private static readonly HashSet<(string Form, string Parameter)> NotATypeAfterAll = [];
+
+    [Fact]
+    public void EveryDeclaredTypeIsInTheSignature_AndEveryParameterLikeATypeIsDeclared()
+    {
+        var forms = Evaluator.SpecialForms.Select(n => (Name: n, Signature: Evaluator.SpecialFormOf(n)!.Signature, Types: Evaluator.SpecialFormOf(n)!.Types))
+            .Concat(FormHelp.Bodies.SelectMany(b => b.Value.Select(m => (Name: $"{b.Key}/{m.Head}", m.Signature, m.Types))));
+        foreach (var (name, signature, types) in forms)
+        {
+            var parameters = FormHelp.Alternatives(signature).SelectMany(w => FormHelp.Parse(w).Parameters)
+                .Select(p => p.EndsWith("...", StringComparison.Ordinal) ? p[..^3] : p).ToHashSet();
+            var words = System.Text.RegularExpressions.Regex.Split(signature, @"[^A-Za-z]+").ToHashSet();
+            foreach (var type in types) Assert.True(words.Contains(type), $"{name} declares '{type}', which its signature does not have: {signature}");
+            foreach (var parameter in parameters.Where(FormHelp.LooksLikeAType))
+                Assert.True(types.Contains(parameter) || NotATypeAfterAll.Contains((name, parameter)), $"{name} has '{parameter}', which looks like a type: declare it, or list it as not one: {signature}");
+        }
     }
 
     [Fact]
