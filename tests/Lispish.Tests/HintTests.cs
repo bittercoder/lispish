@@ -200,6 +200,27 @@ public sealed class HintTests : IDisposable
     public void The_parts_of_if_may_be_the_names_of_variables() =>
         Assert.Equal("2", new Evaluator().EvalAll("(define then 1) (define else 2) (if false then else)").ToSyntax());
 
+    [Theory]
+    [InlineData("(define (add a b) (+ a b)) (add a 1 b 2)", "(add 1 2)")]
+    [InlineData("(defrecord Order (id total)) (Order id 1 total (+ 1 1))", "(Order 1 (+ 1 1))")]
+    [InlineData("(defgeneric area (shape)) (area shape 1)", "(area 1)")]
+    [InlineData("(define (add a b) (+ a b)) (add a b)", null)]
+    [InlineData("(map f coll)", null)]
+    [InlineData("(define (f a &key b) a) (f 1 b 2)", "(f 1 :b 2)")]
+    public void Naming_a_parameter_in_a_call_says_arguments_go_by_position(string source, string? corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("Unbound symbol", diagnostic.Title);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(define (add a b) (+ a b)) (add totl 1)")]
+    [InlineData("(define (add a b) (+ a b)) (+ a 1)")]
+    public void A_name_that_is_no_parameter_of_the_function_called_is_only_unbound(string source) =>
+        Assert.Null(Explains(source).Text);
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

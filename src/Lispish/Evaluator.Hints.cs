@@ -20,6 +20,8 @@ public sealed partial class Evaluator
             };
         }
 
+        if (ExplainParameterName(name, env, at) is { } explained) return explained;
+
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),

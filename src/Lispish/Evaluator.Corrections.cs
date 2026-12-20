@@ -49,6 +49,98 @@ public sealed partial class Evaluator
         };
     }
 
+    // What a function takes: the names given by position, how few and how many of those it takes, and its &key names.
+    private sealed record Parameters(string[] Positional, int Required, int Most, string[] Keys);
+
+    private static Parameters Listed(IEnumerable<string> written, bool allRequired = true)
+    {
+        var all = written.ToArray();
+        var names = all.Where(n => !n.StartsWith('&')).ToArray();
+        var rest = Array.IndexOf(all, "&");
+        return rest < 0
+            ? new(names, allRequired ? names.Length : 0, names.Length, [])
+            : new(names, rest, int.MaxValue, []);
+    }
+
+    private static Parameters? ParametersOf(Symbol head, Environment env)
+    {
+        if (!env.TryLookup(head, out var function)) return null;
+        return function switch
+        {
+            ClosureValue closure => new(
+                [.. closure.Parameters.Take(closure.Parameters.Length - closure.KeyCount)],
+                closure.Required,
+                closure.IsVariadic ? int.MaxValue : closure.Parameters.Length - closure.KeyCount,
+                [.. closure.Parameters.Skip(closure.Parameters.Length - closure.KeyCount)]),
+            GenericFunction { Parameters: { } written } => Listed(
+                written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
+            BuiltinFunction { Signature: { } signature } => Listed(signature.Split(' ')),
+            BuiltinFunction when env.TryLookupType(head.Name, out var record) => Listed(record.Fields),
+            _ => null
+        };
+    }
+
+    // A name that was written in a call as if to say which parameter a value is for.
+    private static Diagnostic? ExplainParameterName(string name, Environment env, SourcePosition at)
+    {
+        if (EnclosingForms(at) is not [var call, ..] || call.First is not Symbol head
+            || ParametersOf(head, env) is not { } takes
+            || !(takes.Positional.Contains(name) || takes.Keys.Contains(name)))
+            return null;
+
+        var corrected = WithoutNames(call, takes, env);
+        return new Diagnostic("Unbound symbol")
+        {
+            Primary = new Label(default, $"nothing is named {name}"),
+            Text = $"{name} is the name of a parameter of {head.ToSyntax()}, not something to write before its "
+                + (takes.Keys.Contains(name)
+                    ? $"value. It is an &key parameter, so write :{name}."
+                    : "value. Arguments are given by position."),
+            ExpectedIntro = "Did you mean:",
+            Expected = corrected
+        };
+    }
+
+    // The call with each parameter's name taken from before its value, or changed to a keyword for &key. It is only
+    // given if every name was where its value would then go, and the number of arguments is one the function takes.
+    private static string? WithoutNames(List call, Parameters takes, Environment env)
+    {
+        var items = call.ToArray();
+        var kept = new System.Collections.Generic.List<SExprBase> { items[0] };
+        var (positional, changed) = (0, false);
+
+        bool Names(SExprBase item, string[] names) =>
+            item is Symbol { Package: null } symbol && names.Contains(symbol.Name) && !env.TryLookup(symbol, out _);
+
+        for (var i = 1; i < items.Length; i++)
+        {
+            var followed = i + 1 < items.Length && !Names(items[i + 1], takes.Positional);
+            if (followed && Names(items[i], takes.Keys))
+            {
+                kept.Add(new KeywordValue(((Symbol)items[i]).Name));
+                kept.Add(Unwrapped(items[++i]));
+                changed = true;
+                continue;
+            }
+
+            if (followed && Names(items[i], takes.Positional))
+            {
+                if (positional >= takes.Positional.Length || takes.Positional[positional] != ((Symbol)items[i]).Name)
+                    return null;
+                changed = true;
+                continue;
+            }
+
+            if (Names(items[i], takes.Positional)) return null;
+            kept.Add(Unwrapped(items[i]));
+            positional++;
+        }
+
+        if (!changed || positional < takes.Required || positional > takes.Most) return null;
+        var corrected = new List([.. kept]).ToSyntax();
+        return corrected.Length > MaxCorrection ? null : corrected;
+    }
+
     // The lists, as they are in the source, around what is at a position, the innermost first. The first has it as one
     // of its items. There are none if the source is not kept.
     private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at)
