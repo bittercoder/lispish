@@ -66,6 +66,9 @@ A `?` before the whole name does so at every dot.
 ;=> "7"
 ```
 
+The colon form takes both: `?System.Math:Asinh` is allowed, and `System.Environment:CurrentDirectory.Length` is a chain from
+the static member.
+
 `set!`, `add!` and `remove!` take a chain as their place: `(set! order.Customer.Name "Ada")`. With `?.` before the last part
 they do nothing if what is before it is nil. A chain can be written inside the braces of `$` too, and the editors,
 the REPLs and the language server complete each part from the type of the one before it.

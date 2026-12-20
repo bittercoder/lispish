@@ -40,8 +40,11 @@ public sealed partial class Completer
     // The members that a dotted name being typed could go on to, from the type of what is before the last dot.
     private Completions? Chain(string text, int start, int cursor, string token)
     {
-        if (token.TrimStart('?').IndexOf('.') < 0) return null;
         var name = token.TrimStart('?');
+        // Type:Member.A.B: what follows the colon is a chain from a static member.
+        var colon = name.IndexOf(':');
+        if (colon > 0) return name.IndexOf(':', colon + 1) < 0 ? ColonChain(start, token, name, colon) : null;
+        if (name.IndexOf('.') < 0 || colon >= 0) return null;
         if (Parts(name, lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
 
         var typed = parts[^1];
@@ -61,6 +64,19 @@ public sealed partial class Completer
         var statics = DotNet.StaticMemberNames(named).ToHashSet();
         var nested = named.GetNestedTypes(BindingFlags.Public).Select(t => t.Name).Where(n => !statics.Contains(n)).ToHashSet();
         return Matching(from, typed, statics.Concat(nested), kind: n => nested.Contains(n) ? "type" : "member") with { Exclusive = true };
+    }
+
+    // What can follow the parts after the member in Type:Member.A.B, where the last is being typed. Null if there is only
+    // the member, which is completed from the type's static members.
+    private Completions? ColonChain(int start, string token, string name, int colon)
+    {
+        if (Parts(name[(colon + 1)..], lastMayBeEmpty: true) is not { Count: > 1 } parts) return null;
+
+        var typed = parts[^1];
+        if (TypeOfName(name[..colon] + ":" + string.Join('.', parts[..^1]), "", 0, 0) is not { } type) return null;
+
+        var members = InstanceMembers(type).GroupBy(m => m.Name).Select(g => g.First()).ToDictionary(m => m.Name);
+        return Matching(start + token.Length - typed.Length, typed, members.Keys, name => members[name].Detail, _ => "member") with { Exclusive = true };
     }
 
     /// <summary>The type of what a dotted name gives, or null if it cannot be told without running it.</summary>
@@ -162,9 +178,14 @@ public sealed partial class Completer
         var name = written.TrimStart('?');
         var colon = name.IndexOf(':');
         if (colon > 0)
-            return DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type) && !name[(colon + 1)..].Contains(':')
-                ? StaticMemberType(type, name[(colon + 1)..])
-                : null;
+        {
+            var rest = name[(colon + 1)..];
+            if (!DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type) || rest.Contains(':')
+                || Parts(rest, lastMayBeEmpty: false) is not { } chain)
+                return null;
+            return StaticMemberType(type, Bare(chain[0])) is { } first ? Walk(first, chain.Skip(1)) : null;
+        }
+
         return Parts(name, lastMayBeEmpty: false) is { } parts ? TypeOfChain(parts, text, cursor, depth + 1) is { } found ? found : null : null;
     }
 
@@ -296,7 +317,14 @@ public sealed partial class Completer
         if (colon > 0)
         {
             member = name[(colon + 1)..];
-            if (DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type)) found = Methods(type, member, isStatic: true);
+            if (Parts(member, lastMayBeEmpty: false) is { Count: > 1 } chain)
+            {
+                // Type:Member.A.Method: the method is the last part, of what the parts before it give.
+                member = chain[^1];
+                if (TypeOfName(name[..colon] + ":" + string.Join('.', chain[..^1]), text, cursor, 0) is { } given)
+                    found = Methods(given, member, isStatic: false);
+            }
+            else if (DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type)) found = Methods(type, member, isStatic: true);
         }
         else if (name.Length > 1 && name[0] == '.')
         {

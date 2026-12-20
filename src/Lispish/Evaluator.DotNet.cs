@@ -38,31 +38,17 @@ public sealed partial class Evaluator
     // does so at every part.
     private static Chain? DotChain(Symbol symbol, Environment env)
     {
+        if (symbol.Package is { } package) return QualifiedChain(symbol, package);
+
         var written = symbol.Name;
-        if (symbol.Package is not null || written.Length < 3 || written[0] == '.' || !written.Contains('.')) return null;
+        if (written.Length < 3 || written[0] == '.' || !written.Contains('.')) return null;
 
         var home = symbol.Home ?? env;
         if (home.TryLookup(symbol, out _)) return null;
 
         var everyLink = written[0] == '?';
-        var name = everyLink ? written[1..] : written;
-        var parts = new System.Collections.Generic.List<(string Text, bool Safe)>();
-        var start = 0;
-        var depth = 0;
-        for (var i = 0; i <= name.Length; i++)
-        {
-            if (i < name.Length && name[i] == '<') depth++;
-            else if (i < name.Length && name[i] == '>') depth--;
-            else if (i == name.Length || name[i] == '.' && depth == 0)
-            {
-                var text = name[start..i];
-                var safe = i < name.Length && text.EndsWith('?');
-                if (safe) text = text[..^1];
-                if (text.Length == 0 || parts.Count > 0 && !char.IsLetter(text[0]) && text[0] != '_') return null;
-                parts.Add((text, safe));
-                start = i + 1;
-            }
-        }
+        if (DotParts(everyLink ? written[1..] : written) is not { } parts) return null;
+        if (parts.Skip(1).Any(part => !char.IsLetter(part.Text[0]) && part.Text[0] != '_')) return null;
 
         Link[] LinksFrom(int first) => parts.Skip(first)
             .Select((part, n) => new Link(part.Text, everyLink || parts[first + n - 1].Safe)).ToArray();
@@ -83,9 +69,54 @@ public sealed partial class Evaluator
         return null;
     }
 
+    // Type:Member written with a ? before it, or with parts after the member as in Type:Member.A.B, which are read as
+    // the chain they stand for. The ? has no meaning for the type, but is allowed so that it can start any name.
+    private static Chain? QualifiedChain(Symbol symbol, string package)
+    {
+        if (symbol.IsInternal || package.Length == 0) return null;
+        var everyLink = package[0] == '?';
+        if (!everyLink && !symbol.Name.Contains('.')) return null;
+        if (DotParts(symbol.Name) is not { } parts || parts.Skip(1).Any(part => !char.IsLetter(part.Text[0]) && part.Text[0] != '_')) return null;
+        if (!everyLink && parts.Count == 1) return null;
+
+        var root = new Symbol(parts[0].Text, everyLink ? package[1..] : package) { Position = symbol.Position };
+        var links = parts.Skip(1).Select((part, n) => new Link(part.Text, everyLink || parts[n].Safe)).ToArray();
+        return new Chain(symbol.ToSyntax(), root, links, true);
+    }
+
+    // Whether a symbol could be a chain, which is quick to tell, as most symbols are not.
+    private static bool MayBeChain(Symbol symbol) => symbol.Package is { Length: > 0 } package
+        ? package[0] == '?' || symbol.Name.Contains('.')
+        : symbol.Name.Contains('.');
+
+    // The parts of a name that are divided by dots, not counting those inside a generic type's arguments, each with
+    // whether a ? follows it, as in a?.B. Null if a part has nothing in it.
+    private static System.Collections.Generic.List<(string Text, bool Safe)>? DotParts(string name)
+    {
+        var parts = new System.Collections.Generic.List<(string Text, bool Safe)>();
+        var start = 0;
+        var depth = 0;
+        for (var i = 0; i <= name.Length; i++)
+        {
+            if (i < name.Length && name[i] == '<') depth++;
+            else if (i < name.Length && name[i] == '>') depth--;
+            else if (i == name.Length || name[i] == '.' && depth == 0)
+            {
+                var text = name[start..i];
+                var safe = i < name.Length && text.EndsWith('?');
+                if (safe) text = text[..^1];
+                if (text.Length == 0) return null;
+                parts.Add((text, safe));
+                start = i + 1;
+            }
+        }
+
+        return parts;
+    }
+
     // A place or an expression written Type.Member, as the Type:Member it stands for; anything else as it was.
     private static SExprBase WithColon(SExprBase written, Environment env) =>
-        written is Symbol { Package: null } symbol && DotChain(symbol, env) is { Links.Length: 0 } chain ? chain.Root : written;
+        written is Symbol symbol && MayBeChain(symbol) && DotChain(symbol, env) is { Links.Length: 0 } chain ? chain.Root : written;
 
     private static List Quoted(SExprBase value) => new(new Symbol("quote"), value);
 
@@ -154,7 +185,7 @@ public sealed partial class Evaluator
         {
             switch (WithColon(list[1], env))
             {
-                case Symbol { Package: null } written when DotChain(written, env) is { } chain:
+                case Symbol written when MayBeChain(written) && DotChain(written, env) is { } chain:
                 {
                     if (PlaceOwner(chain, list.Position, env) is not { } owner) return NilValue.Instance;
                     var value = Eval(list[2], env);
@@ -208,7 +239,7 @@ public sealed partial class Evaluator
         {
             switch (WithColon(list[1], env))
             {
-                case Symbol { Package: null } written when DotChain(written, env) is { } chain:
+                case Symbol written when MayBeChain(written) && DotChain(written, env) is { } chain:
                     if (PlaceOwner(chain, list.Position, env) is { } owner)
                         DotNet.ChangeEvent("." + chain.Links[^1].Name, [owner], Eval(list[2], env), add);
                     break;
@@ -235,7 +266,7 @@ public sealed partial class Evaluator
     // Whether an expression reads or calls a .NET member.
     private static bool IsMemberUse(SExprBase expression, Environment env) => expression is Symbol { Package: not null }
         or List { IsEmpty: false, First: Symbol { Package: not null } }
-        || expression is Symbol plain && DotChain(plain, env) is not null
+        || expression is Symbol plain && MayBeChain(plain) && DotChain(plain, env) is not null
         || expression is List { IsEmpty: false, First: Symbol head } && (DotNet.IsMemberName(head.Name) || DotChain(head, env) is not null);
 
     // Name<Type>, where Name is bound to a generic .NET method, such as by (define Name System.Enum:TryParse).

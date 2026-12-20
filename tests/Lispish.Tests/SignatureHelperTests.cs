@@ -147,4 +147,11 @@ public class SignatureHelperTests
         Assert.Null(Help("(System.Math.NoSuch "));
         Assert.Null(Help("(No.Such.Thing "));
     }
+
+    [Theory]
+    [InlineData("(?System.Math:Max ")]
+    [InlineData("(System.Environment:CurrentDirectory.Replace ")]
+    [InlineData("(?System.Environment:CurrentDirectory?.Replace ")]
+    public void AColonFormWithAQuestionMarkOrAChainShowsItsMethod(string source) =>
+        Assert.NotNull(Help(source));
 }

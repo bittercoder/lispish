@@ -156,6 +156,33 @@ public class DotNetDotSyntaxTests
     public void TheDocumentedExamplesGiveWhatIsDocumented(string source, string expected) =>
         Assert.Equal(expected, Eval(source));
 
+    // The colon form takes a ? before it, and a chain after the member, as the dot form does.
+    [Theory]
+    [InlineData("(?System.Math:Asinh 32)", "(System.Math:Asinh 32)")]
+    [InlineData("?System.Math:PI", "System.Math:PI")]
+    [InlineData("System.Environment:CurrentDirectory.Length", "(.Length System.Environment:CurrentDirectory)")]
+    [InlineData("?System.Environment:CurrentDirectory.Length", "(.Length System.Environment:CurrentDirectory)")]
+    [InlineData("System.Environment:CurrentDirectory?.Length", "(.Length System.Environment:CurrentDirectory)")]
+    [InlineData("(System.Environment:CurrentDirectory.Replace \"/\" \"|\")", "(.Replace System.Environment:CurrentDirectory \"/\" \"|\")")]
+    [InlineData("System.String:Empty.Length", "0")]
+    [InlineData("Lispish.Tests.StaticFixture:Nothing?.Length", "nil")]
+    [InlineData("?Lispish.Tests.StaticFixture:Nothing.Length", "nil")]
+    [InlineData("(?System.Math:Max 3 7)", "7")]
+    public void TheColonFormTakesAQuestionMarkAndAChain(string source, string expected) =>
+        Assert.Equal(Eval(expected), Eval(source));
+
+    [Fact]
+    public void ANilInAColonChainIsStillAnErrorWithoutAQuestionMark() =>
+        Assert.StartsWith(".Length was read from nil", Fails("Lispish.Tests.StaticFixture:Nothing.Length"));
+
+    [Fact]
+    public void SetWorksThroughAColonChain() =>
+        Assert.Equal("6", Eval("(set! Lispish.Tests.DotHolder:Current.Number 6) Lispish.Tests.DotHolder:Current.Number"));
+
+    [Fact]
+    public void AnUnknownTypeBehindAQuestionMarkIsStillReportedByName() =>
+        Assert.Equal("Unknown .NET type: No.Such", Fails("?No.Such:Thing"));
+
     [Fact]
     public void QuotingLeavesTheNameAlone() => Assert.Equal("System.Math.PI", Eval("'System.Math.PI"));
 

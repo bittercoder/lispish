@@ -55,7 +55,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (cursor > 0 && Highlighter.Classify(text[..cursor])[cursor - 1] is Style.Text or Style.Comment) return Completions.None;
 
         var token = text[start..cursor];
-        if (!token.Contains(':') && !token.Contains('/') && Chain(text, start, cursor, token) is { } chain) return chain;
+        if (!token.Contains('/') && Chain(text, start, cursor, token) is { } chain) return chain;
 
         var slash = token.IndexOf('/');
         if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]), kind: _ => "function");

@@ -151,4 +151,16 @@ public class CompleterChainTests
     [Fact]
     public void NamespacesAreStillOfferedWhereNoTypeIsYet() =>
         Assert.Contains("Generic", Complete("(System.Collections.Gen").Items);
+
+    [Theory]
+    [InlineData("(?System.Math:Ma", "Max", "Ma")]
+    [InlineData("(System.Environment:CurrentDirectory.Le", "Length", "Le")]
+    [InlineData("(?System.Environment:CurrentDirectory?.Le", "Length", "Le")]
+    [InlineData("($ \"{(System.Environment:CurrentDirectory.Length.To", "ToString", "To")]
+    public void TheColonFormIsCompletedWithAQuestionMarkAndAChain(string source, string item, string replaced)
+    {
+        var (written, items) = Complete(source);
+        Assert.Contains(item, items);
+        Assert.Equal(replaced, written);
+    }
 }

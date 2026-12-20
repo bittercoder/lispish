@@ -10,6 +10,13 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var offset = CursorOffset(new TextIndex(text), parameters);
+        // In the braces of a template, what is written is code.
+        if (Completer.InTemplate(text, offset) is { } code)
+        {
+            if (code.Length == 0) return null;
+            text = code;
+        }
+
         var syntax = Syntax.Of(text);
         if (syntax.InsideCommentOrString(offset)) return null;
         // The call is the innermost list that does not have the cursor on its head.
@@ -23,7 +30,11 @@ internal sealed partial class Server
                 ? [(found.Name, found.Parameters)]
                 : FormSignatures(text, list, name);
             // Not a call that is known: the call around it is the one that is being written, if there is one.
-            if (written.Count == 0) continue;
+            if (written.Count == 0)
+            {
+                if (new Completer(Evaluator).MethodsNamed(name, text, offset, list) is { } method) return DotNetSignatures(method, list, offset);
+                continue;
+            }
 
             // Of two ways of writing a form, the one that fits is the one whose first part is a list if the first argument is.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
@@ -50,6 +61,30 @@ internal sealed partial class Server
         }
 
         return null;
+    }
+
+    // A .NET method, with a signature for each of its overloads, the first with room for the argument being written chosen.
+    private static JsonObject DotNetSignatures((string Name, List<List<string>> Overloads, int Skip) method, Node list, int offset)
+    {
+        var written = Math.Max(0, list.Children.Skip(1).Count(c => c.End < offset) - method.Skip);
+        var chosen = method.Overloads.FindIndex(o => o.Count > written || o.Count > 0 && o[^1].StartsWith("& "));
+        if (chosen < 0) chosen = method.Overloads.Count - 1;
+        var signatures = new JsonArray();
+        foreach (var shown in method.Overloads)
+        {
+            var labels = new JsonArray();
+            var from = method.Name.Length + 2;
+            foreach (var parameter in shown)
+            {
+                labels.Add(new JsonObject { ["label"] = new JsonArray(from, from + parameter.Length) });
+                from += parameter.Length + 1;
+            }
+
+            signatures.Add(new JsonObject { ["label"] = $"({method.Name}{(shown.Count > 0 ? " " : "")}{string.Join(" ", shown)})", ["parameters"] = labels });
+        }
+
+        var active = Math.Min(written, Math.Max(method.Overloads[chosen].Count - 1, 0));
+        return new JsonObject { ["signatures"] = signatures, ["activeSignature"] = chosen, ["activeParameter"] = active };
     }
 
     // How a member of a class body or a special form is written, in each way that its signature gives.

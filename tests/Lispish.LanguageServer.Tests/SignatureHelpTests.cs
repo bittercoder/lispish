@@ -147,4 +147,22 @@ public class SignatureHelpTests
     [InlineData("(define (f a) 1)\n; (f |)")] // in a comment
     [InlineData("(define x 1)\n(x |)")] // a variable is not a function
     public void NoHelpWhereThereIsNoCall(string text) => Assert.Null(Help(text));
+
+    [Fact]
+    public void ADotNetMethodOfAChainShowsEachOverloadAndTheOneThatFits()
+    {
+        var help = Help("(let (s \"abc\") (s?.Substring 1 |")!;
+        var signatures = help["signatures"]!.AsArray().Select(x => (string?)x!["label"]).ToList();
+        Assert.Contains("(Substring startIndex:Int32)", signatures);
+        Assert.Contains("(Substring startIndex:Int32 length:Int32)", signatures);
+        Assert.Equal("(Substring startIndex:Int32 length:Int32)", signatures[(int)help["activeSignature"]!]);
+        Assert.Equal(1, (int?)help["activeParameter"]);
+    }
+
+    [Theory]
+    [InlineData("(System.Math.CopySign.TryFormat |")]
+    [InlineData("(?System.Math:Max |")]
+    [InlineData("($ \"{(System.Math.Max |")]
+    public void ADotNetMethodHasHelpHoweverItIsWritten(string text) =>
+        Assert.NotNull(Help(text));
 }

@@ -242,7 +242,7 @@ public sealed partial class Evaluator
 
                 if (list.Position.IsKnown) calledAt = list.Position;
 
-                if (head is Symbol { Package: null } dotted && dotted.Name.Contains('.')
+                if (head is Symbol dotted && MayBeChain(dotted)
                     && DotChain(dotted, env) is { Links.Length: > 0 } called)
                 {
                     expr = ChainCall(called, list, env);
