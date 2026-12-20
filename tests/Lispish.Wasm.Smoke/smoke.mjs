@@ -64,6 +64,13 @@ const tests = {
             (.Greet (new Greeter "Ada"))`);
         assert.deepEqual(output.at(-1), ['value', '"Hello Ada"']);
     },
+    async 'the REPL can be reset after it has defined a class'() {
+        await repl('(defclass Gone (property X System.Int32))');
+        await repl('(new Gone)');
+        lispish.ReplReset();
+        assert.deepEqual(await repl('(defclass Gone (property Y System.Int32)) (.Y (new Gone))'), [
+            ['value', 'Gone'], ['value', '0']]);
+    },
     async 'processes run on the browser\'s one thread'() {
         const output = await once(`
             (define server (spawn (async-lambda ()
