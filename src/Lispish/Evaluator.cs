@@ -246,6 +246,11 @@ public sealed partial class Evaluator
     /// </summary>
     public int MaxCallDepth { get; init; } = 10_000;
 
+    // Set while a debugger is attached. Costs a check of this at each call when it is not.
+    internal Debugger? Debugger { get; set; }
+
+    internal SExprBase EvalInScope(SExprBase code, Environment env) => EvalIn(code, env);
+
     private long _steps;
     private long _stepLimit = long.MaxValue;
 
@@ -361,6 +366,8 @@ public sealed partial class Evaluator
         SourcePosition enteredAt = default;
         SourcePosition enteredFrom = default; // the last call written in the program that entered a function
 
+        Debugger? debugged = null; // the debugger that was told of this function's entry, so that it is told of its exit
+
         var expansions = 0; // since a function was last called
         int? expandingOutside = null; // what _nestedExpansions was, if this evaluation has changed it
 
@@ -398,6 +405,7 @@ public sealed partial class Evaluator
 
                 Step();
                 var list = (List)expr;
+                Debugger?.Evaluating(list, env);
                 var head = list.First;
                 if (head is Symbol { Package: null } special)
                 {
@@ -558,7 +566,13 @@ public sealed partial class Evaluator
                 {
                     EnterCall(list.Position);
                     (entered, enteredAt) = (closure, list.Position);
+                    if (Debugger is { } debugger)
+                    {
+                        debugger.Enter(closure);
+                        debugged = debugger;
+                    }
                 }
+                else debugged?.Replace(closure);
 
                 expandingOutside ??= _nestedExpansions;
                 _nestedExpansions = 0;
@@ -592,6 +606,7 @@ public sealed partial class Evaluator
         finally
         {
             if (entered is not null) _depth--;
+            debugged?.Leave();
             if (expandingOutside is { } nested) _nestedExpansions = nested;
         }
     }

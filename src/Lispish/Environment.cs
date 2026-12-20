@@ -269,6 +269,24 @@ public sealed class Environment(Environment? parent = null)
         }
     }
 
+    /// <summary>What is bound in the scopes of a function call, nearest first, but not in the global or module scope around them.</summary>
+    internal IEnumerable<(string Name, SExprBase Value)> Locals()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var scope = this; scope?.Parent is not null; scope = scope.Parent)
+        {
+            if (scope._bindings is not null)
+            {
+                foreach (var (name, cell) in scope._bindings)
+                    if (seen.Add(name)) yield return (name, cell.Value);
+                continue;
+            }
+
+            for (var i = 0; i < scope._count; i++)
+                if (seen.Add(scope._names![i])) yield return (scope._names[i], scope._values![i]);
+        }
+    }
+
     /// <summary>The names of the record types known in this scope and those around it.</summary>
     public IEnumerable<string> TypeNames()
     {
