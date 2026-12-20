@@ -331,6 +331,20 @@ public sealed class HintTests : IDisposable
     public void An_error_that_is_not_about_part_names_is_not_shown_as_one(string source) =>
         Assert.DoesNotContain("not words to write", Explains(source).Text ?? "");
 
+    [Theory]
+    [InlineData("(define a 1) (define b 2) (define (add a b) (+ a b)) (add a 10 b 20)", "(add 10 20)")]
+    [InlineData("(define id 1) (defrecord Order (id)) (Order id 7)", "(Order 7)")]
+    [InlineData("(define a 1) (define (f) (define (add a b) a) (add a 5 b 2)) (f)", "(add 5 2)")]
+    [InlineData("(define a 1) (define (add a b) a) (add a a a a)", null)]
+    [InlineData("(define (add a b) a) (add 1 2 3 4)", null)]
+    public void Names_that_are_also_variables_are_found_by_there_being_too_many_arguments(string source, string? corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("Wrong number of arguments", diagnostic.Title);
+        if (corrected is null) Assert.Null(diagnostic.Hint);
+        else Assert.EndsWith($"\n\n    {corrected}", diagnostic.Hint);
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

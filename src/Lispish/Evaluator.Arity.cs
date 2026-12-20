@@ -13,7 +13,16 @@ public sealed partial class Evaluator
     }
 
     private static EvalException WrongArity(string message, SourcePosition at, Takes signature, int given) =>
-        new(message, at) { Explain = _ => ExplainArity(signature, given) };
+        new(message, at)
+        {
+            Explain = where => NamedInPairs(signature.Written, where) is { } corrected
+                ? ExplainArity(signature, given) with
+                {
+                    Hint = "Arguments are given by position, without the names of the parameters. "
+                        + $"Did you mean:\n\n    {corrected}"
+                }
+                : ExplainArity(signature, given)
+        };
 
     private static Diagnostic ExplainArity(Takes signature, int given)
     {
