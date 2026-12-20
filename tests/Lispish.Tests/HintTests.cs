@@ -221,6 +221,17 @@ public sealed class HintTests : IDisposable
     public void A_name_that_is_no_parameter_of_the_function_called_is_only_unbound(string source) =>
         Assert.Null(Explains(source).Text);
 
+    [Theory]
+    [InlineData("(cond test false result 1 test true result 2)", "(cond false 1 true 2)")]
+    [InlineData("(cond false (1) else (2))", "(cond false 1 true 2)")]
+    [InlineData("(cond true then 5)", "(cond true 5)")]
+    public void Naming_the_parts_of_cond_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("cond takes a test and then its result", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

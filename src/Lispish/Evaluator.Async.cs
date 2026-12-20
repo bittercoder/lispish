@@ -157,7 +157,7 @@ public sealed partial class Evaluator
                             expr = Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
                             continue;
                         case "cond":
-                            CheckCond(list);
+                            CheckCond(list, env);
                             expr = NilValue.Instance;
                             for (var clause = list.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
                             {

@@ -49,6 +49,36 @@ public sealed partial class Evaluator
         };
     }
 
+    // A word written in cond as if it said what a part is, or else, as other languages end with.
+    private static bool IsCondWord(SExprBase code, Environment env) =>
+        code is Symbol { Package: null, Name: "test" or "result" or "then" or "else" } word
+        && !env.TryLookup(word, out _);
+
+    private static EvalException BadCond(List form, Environment env) =>
+        new("cond expects pairs of a test and a result", form.Position)
+        {
+            Explain = form.Rest.Any(item => IsCondWord(item, env)) ? _ => ExplainCondWords(form, env) : null
+        };
+
+    private static Diagnostic ExplainCondWords(List form, Environment env)
+    {
+        var kept = new System.Collections.Generic.List<SExprBase>();
+        foreach (var item in form)
+        {
+            if (!IsCondWord(item, env)) kept.Add(Unwrapped(item));
+            else if (((Symbol)item).Name == "else") kept.Add(BooleanValue.True);
+        }
+
+        var corrected = kept.Count >= 3 && kept.Count % 2 == 1 ? new List([.. kept]).ToSyntax() : null;
+        return new Diagnostic("cond expects pairs of a test and a result")
+        {
+            Text = "cond takes a test and then its result, over and over, with no words to say which is which. "
+                + "For a result when no other test is true, make the last test true.",
+            ExpectedIntro = "Did you mean:",
+            Expected = corrected?.Length > MaxCorrection ? null : corrected
+        };
+    }
+
     // What a function takes: the names given by position, how few and how many of those it takes, and its &key names.
     private sealed record Parameters(string[] Positional, int Required, int Most, string[] Keys);
 
