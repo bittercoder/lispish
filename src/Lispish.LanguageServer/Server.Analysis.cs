@@ -79,6 +79,7 @@ internal sealed partial class Server
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
         UnusedDefinitions(file, resolver, Add);
+        UnawaitedTasks(text, syntax, opaque, Add);
         if (expansion is not null) AnalyseExpansion(expansion, Add);
         return result;
     }
@@ -107,6 +108,51 @@ internal sealed partial class Server
         UndefinedNames(file, expansion.Text, syntax, uses, opaque, Mapped, expansion);
         DotNetNames(file, uses, resolver, opaque, Mapped);
         WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
+    }
+
+    // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is
+    // what the body returns, and as any other it is dropped; either way nothing waits for it, which is seldom meant.
+    // Only calls of what the file defines are known, and only the statements themselves are looked at.
+    private static void UnawaitedTasks(string text, Syntax syntax, List<TextRange> opaque, Report add)
+    {
+        var asyncNames = new HashSet<string>();
+        void Collect(List<Node> nodes)
+        {
+            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            {
+                if (node.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } name, ..] }, ..]
+                    && text[head.Start..head.End] == "define-async")
+                    asyncNames.Add(text[name.Start..name.End]);
+                Collect(node.Children);
+            }
+        }
+
+        void Check(List<Node> nodes)
+        {
+            foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+            {
+                if (opaque.Any(o => o.Start == node.Start)) continue;
+                if (node.Children is [{ Kind: NodeKind.Atom } head, var parameters, .. var body]
+                    && text[head.Start..head.End] is var kind && (kind == "async-lambda" || kind == "define-async")
+                    && parameters.Kind == NodeKind.List)
+                {
+                    // A define-async names the function first, so its own name is not a parameter.
+                    var names = parameters.Children.Skip(kind == "define-async" ? 1 : 0).Select(c => text[c.Start..c.End]).ToHashSet();
+                    foreach (var statement in body)
+                    {
+                        if (statement is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } callee, ..] }
+                            && text[callee.Start..callee.End] is var called && asyncNames.Contains(called) && !names.Contains(called))
+                            add(new TextRange(statement.Start, statement.End),
+                                $"'{called}' gives a task that is not awaited: use await, or keep the task", Warning, "unawaited-task");
+                    }
+                }
+
+                Check(node.Children);
+            }
+        }
+
+        Collect(syntax.Top);
+        if (asyncNames.Count > 0) Check(syntax.Top);
     }
 
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false);

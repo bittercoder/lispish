@@ -10,7 +10,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "unknown-type", "unknown-member", "unused"];
+    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "unknown-type", "unknown-member", "unused", "unawaited-task"];
 
     private bool _inlayHintsEnabled = true;
     private Dictionary<string, int> _severities = [];

@@ -122,6 +122,18 @@
               ],
               "default": "hint",
               "description": "An unused local or unused private definition."
+            },
+            "unawaited-task": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A call to an async function whose task is neither awaited nor kept."
             }
           }
         },

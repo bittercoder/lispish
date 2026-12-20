@@ -9,6 +9,7 @@ your code. It is cautious, so a file with no warnings is not proof that every na
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `unknown-type` | A .NET type that does not exist | warning |
 | `unknown-member` | A static member that does not exist | warning |
+| `unawaited-task` | A call to an async function whose task is dropped | warning |
 | `unused` | An unused local, or an unused private definition | hint |
 
 Change a severity, or turn one `off`, with the [settings](editor-setup.md).
@@ -61,6 +62,21 @@ parameters:
 
 Uses of such a macro are checked as if written out. Other macros are not looked into: what is inside their calls goes
 unchecked, and a top-level call of one, which might define anything, turns off `undefined-symbol` for that file.
+
+## Dropped tasks
+
+A call to a function that the file defines with `define-async` gives a task. If it is a statement of a `define-async`
+or `async-lambda` body, and so is either returned without `await` or dropped when it is not the last, nothing waits
+for it, as with CS4014 in C#. Wrap it in `await`, or keep it with `define`.
+
+```lisp
+(define-async (run)
+  (handle "a")   ; reported: a task that nothing waits for
+  (await (handle "b")))
+```
+
+Only statements of the body are looked at, and only functions defined in the same file. Returning a task from a plain
+function, or passing one on in a call, is not reported, as that may well be meant.
 
 ## Unused names
 
