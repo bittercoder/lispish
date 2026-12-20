@@ -77,9 +77,11 @@ internal static partial class DotNet
     /// A method that takes arguments is used where its result was wanted: a.B.C, where B is such a method. Says that it
     /// has to be called first, and shows the call that was probably meant.
     /// </summary>
-    internal static EvalException NeedsCalling(string called, string next, string example,
+    internal static EvalException NeedsCalling(string called, string? next, string example,
         IEnumerable<MethodBase> methods, SourcePosition at) =>
-        new($"{called} is a method that takes arguments, so .{next} cannot be used on it until it is called", at)
+        new(next is null
+            ? $"{called} is a method that takes arguments, so it has to be called with them"
+            : $"{called} is a method that takes arguments, so .{next} cannot be used on it until it is called", at)
         {
             Explain = _ =>
             {
@@ -90,8 +92,10 @@ internal static partial class DotNet
                     signatures = [.. signatures.Take(MaxSignatures), $"and {signatures.Count - MaxSignatures} more"];
                 return new Diagnostic("A method has to be called before its result can be used")
                 {
-                    Text = $"{called} is a method that takes arguments, so it gives nothing until it is called. .{next} takes a member "
-                        + $"of what comes before the dot, which here is the method itself, not its result.\n\nCall the method first, then use .{next} on what it gives:\n\n    {example}",
+                    Text = next is null
+                        ? $"{called} is a method, and a method gives something only once it is called, with its arguments:\n\n    {example}"
+                        : $"{called} is a method that takes arguments, so it gives nothing until it is called. .{next} takes a member "
+                            + $"of what comes before the dot, which here is the method itself, not its result.\n\nCall the method first, then use .{next} on what it gives:\n\n    {example}",
                     ExpectedIntro = $"{called} can be called with:",
                     Expected = signatures.Count == 0 ? null : string.Join('\n', signatures)
                 };

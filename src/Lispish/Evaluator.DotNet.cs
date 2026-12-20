@@ -178,7 +178,9 @@ public sealed partial class Evaluator
     private static EvalException NeedsCalling(Chain chain, int at, System.Reflection.MethodInfo[] methods, List? call, SourcePosition position)
     {
         var parts = DotParts(chain.Written.TrimStart('?'))!;
-        var prefix = string.Join('.', parts.Take(parts.Count - chain.Links.Length + at + 1).Select(p => p.Text));
+        // As written, with the ? that passes nil along, except after the method itself, which is where the call is made.
+        var shown = parts.Take(parts.Count - chain.Links.Length + at + 1).ToList();
+        var prefix = string.Join('.', shown.Select((p, n) => p.Text + (p.Safe && n < shown.Count - 1 ? "?" : "")));
         var shortest = methods.OrderBy(m => m.GetParameters().Length).ThenBy(m => string.Join(' ', m.GetParameters().Select(p => p.Name)), StringComparer.Ordinal).First();
         var expression = $"({prefix}{string.Concat(shortest.GetParameters().Select(p => $" <{p.Name}>"))})";
         for (var i = at + 1; i < chain.Links.Length; i++)
@@ -187,7 +189,8 @@ public sealed partial class Evaluator
             expression = $"(.{chain.Links[i].Name} {expression}{arguments})";
         }
 
-        return DotNet.NeedsCalling(prefix, chain.Links[at + 1].Name, expression, methods, position);
+        // The method may be the last part, read as a value, with nothing after it to use its result.
+        return DotNet.NeedsCalling(prefix, at + 1 < chain.Links.Length ? chain.Links[at + 1].Name : null, expression, methods, position);
     }
 
     private SExprBase EvalChain(Chain chain, SourcePosition at, Environment env) =>

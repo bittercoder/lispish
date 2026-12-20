@@ -55,7 +55,7 @@ public class DotNetChainMethodTests
     [InlineData("(System.Math.Acos.CompareTo.ToString 1.0)", "(.ToString (.CompareTo (System.Math.Acos <d>)) 1.0)")]
     [InlineData("(System.Math.Acos.ToString.Length)", "(.Length (.ToString (System.Math.Acos <d>)))")]
     [InlineData("(let (s \"abc\") (s.Substring.Length))", "(.Length (s.Substring <startIndex>))")]
-    [InlineData("(let (s \"abc\") s?.Substring.Length)", "(.Length (s.Substring <startIndex>))")]
+    [InlineData("(let (s \"abc\") s?.Substring.Length)", "(.Length (s?.Substring <startIndex>))")]
     [InlineData("(let (s \"abc\") (s.Trim.Substring.ToUpper 1))", "(.ToUpper (s.Trim.Substring <startIndex>) 1)")]
     [InlineData("(let (s \"abc\") (s.PadLeft.Length 5))", "(.Length (s.PadLeft <totalWidth>) 5)")]
     public void TheErrorShowsTheCallThatWasMeant(string source, string example) =>
@@ -81,4 +81,16 @@ public class DotNetChainMethodTests
     [Fact]
     public void APropertyOrFieldIsNeverBlamed() =>
         Assert.Equal("1", Eval("(let (s \"abc\") s.Length.ToString.Length)"));
+
+    // A method that needs arguments, read as a value with nothing after it, is not part of a chain, but is as wrong.
+    [Theory]
+    [InlineData("(let (s \"abc\") s.Substring)", "s.Substring", "(s.Substring <startIndex>)")]
+    [InlineData("(let (s \"abc\") s?.PadLeft)", "s?.PadLeft", "(s?.PadLeft <totalWidth>)")]
+    [InlineData("(let (s \"abc\") (list s.Substring))", "s.Substring", "(s.Substring <startIndex>)")]
+    public void AMethodThatNeedsArgumentsReadAsAValueSaysItHasToBeCalled(string source, string called, string example)
+    {
+        var (detail, explained) = Fails(source);
+        Assert.Equal($"{called} is a method that takes arguments, so it has to be called with them", detail);
+        Assert.Contains(example, explained.Text);
+    }
 }
