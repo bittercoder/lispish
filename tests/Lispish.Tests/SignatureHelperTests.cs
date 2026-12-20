@@ -87,4 +87,64 @@ public class SignatureHelperTests
         Assert.Null(Help("(if true ")!.Hint);
         Assert.Null(Help("(defclass ")?.Hint); // the name comes first
     }
+
+    // .NET methods: the parameters of the overload that fits what has been written, as name:Type.
+    [Fact]
+    public void AMethodOfAChainShowsItsParameters()
+    {
+        var help = Help("(System.Math.CopySign.TryFormat ")!;
+        Assert.StartsWith("(TryFormat destination:Span<Char> charsWritten:Int32& format:ReadOnlySpan<Char> provider:IFormatProvider", help.Label);
+        Assert.Equal(0, help.Active);
+        Assert.Equal("destination:Span<Char>", help.Label[help.Parameters[0].Start..help.Parameters[0].End]);
+        Assert.Equal(1, Help("(System.Math.CopySign.TryFormat dest ")!.Active);
+    }
+
+    [Theory]
+    [InlineData("(System.Math.Max ")]
+    [InlineData("(System.Math:Max ")]
+    public void AStaticMethodShowsItsParametersWhicheverWayItIsWritten(string source)
+    {
+        var help = Help(source)!;
+        Assert.StartsWith("(Max ", help.Label);
+        Assert.Contains("overloads", help.Hint);
+        Assert.Equal(1, Help(source + "1 ")!.Active);
+    }
+
+    [Theory]
+    [InlineData("(?System.Environment.CurrentDirectory.Replace \"a\" ", 1)]
+    [InlineData("(System.Environment.CurrentDirectory?.Replace ", 0)]
+    [InlineData("(let (s \"abc\") (s?.Substring 1 ", 1)]
+    [InlineData("(let (s \"abc\") (?s.Substring ", 0)]
+    public void ANilSafeChainShowsTheMethodAtItsEnd(string source, int active)
+    {
+        var help = Help(source)!;
+        Assert.Equal(active, help.Active);
+        Assert.DoesNotContain("this", help.Label);
+    }
+
+    [Fact]
+    public void TheOverloadThatTakesWhatIsWrittenIsShown()
+    {
+        Assert.Equal("(Substring startIndex:Int32)", Help("(let (s \"abc\") (s.Substring ")!.Label);
+        Assert.Equal("(Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (s.Substring 1 ")!.Label);
+    }
+
+    [Fact]
+    public void AnInstanceMemberWrittenWithADotFirstSkipsTheObject()
+    {
+        Assert.Equal("(Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (.Substring s 1 ")!.Label);
+        Assert.Equal(1, Help("(let (s \"abc\") (.Substring s 1 ")!.Active);
+    }
+
+    [Fact]
+    public void ACallInTheBracesOfATemplateIsHelpedToo() =>
+        Assert.StartsWith("(Substring ", Help("(let (s \"abc\") ($ \"{(s.Substring ")!.Label);
+
+    [Fact]
+    public void WhatIsNotAMethodHasNoHelp()
+    {
+        Assert.Null(Help("(System.Math.PI "));
+        Assert.Null(Help("(System.Math.NoSuch "));
+        Assert.Null(Help("(No.Such.Thing "));
+    }
 }

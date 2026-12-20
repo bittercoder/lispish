@@ -12,6 +12,9 @@ public sealed class SignatureHelper(Evaluator evaluator)
 {
     public SignatureLine? At(string text, int cursor)
     {
+        // In the braces of a template, what is written is code.
+        if (Completer.InTemplate(text, cursor) is { } code) return code.Length == 0 ? null : At(code, cursor);
+
         var syntax = Syntax.Of(text);
         if (syntax.InsideCommentOrString(cursor)) return null;
         var typing = cursor;
@@ -28,7 +31,11 @@ public sealed class SignatureHelper(Evaluator evaluator)
             if (locals.Contains(name)) return null;
 
             var ways = WaysOf(text, syntax, list, name);
-            if (ways.Count == 0) continue;
+            if (ways.Count == 0)
+            {
+                if (new Completer(evaluator).MethodsNamed(name, text, cursor, list) is { } method) return DotNetLine(method, list, cursor);
+                continue;
+            }
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
@@ -50,6 +57,24 @@ public sealed class SignatureHelper(Evaluator evaluator)
         }
 
         return null;
+    }
+
+    // A call of a .NET method, as the overload that has room for the argument being written, or else the one with most.
+    private static SignatureLine DotNetLine((string Name, List<List<string>> Overloads, int Skip) method, Node list, int cursor)
+    {
+        var written = Math.Max(0, list.Children.Skip(1).Count(c => c.End < cursor) - method.Skip);
+        var chosen = method.Overloads.FirstOrDefault(o => o.Count > written || o.Count > 0 && o[^1].StartsWith("& ")) ?? method.Overloads[^1];
+        var label = $"({method.Name}{(chosen.Count > 0 ? " " : "")}{string.Join(" ", chosen)})";
+        var from = method.Name.Length + 2;
+        var ranges = new List<(int, int)>();
+        foreach (var parameter in chosen)
+        {
+            ranges.Add((from, from + parameter.Length));
+            from += parameter.Length + 1;
+        }
+
+        var hint = method.Overloads.Count > 1 ? $"{method.Overloads.Count} overloads" : null;
+        return new SignatureLine(label, ranges, Math.Min(written, Math.Max(chosen.Count - 1, 0)), hint);
     }
 
     // The ways that the call is written: a form of a class body, what the text or the session defines, or a special form.

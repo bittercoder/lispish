@@ -234,7 +234,7 @@ public sealed partial class Completer
     // Inside the braces of a $ template, where it is being written, the text with all that is not the expression made
     // blank, so that the expression is where it was written, among the names around it. Null if the cursor is not in the
     // braces of a template, and an empty string if it is where no name is, as in a width or a format.
-    private static string? InTemplate(string text, int cursor)
+    internal static string? InTemplate(string text, int cursor)
     {
         if (cursor == 0 || cursor > text.Length) return null;
         var syntax = Syntax.Of(text);
@@ -280,5 +280,51 @@ public sealed partial class Completer
         }
 
         return text[..inside.Start] + new string(' ', open - inside.Start) + text[open..cursor];
+    }
+
+    /// <summary>
+    /// The overloads of the .NET method that the head of a call names, each as its parameters written name:Type, fewest
+    /// first, and how many of the call's arguments are the object rather than parameters. Null if the head names no method.
+    /// </summary>
+    internal (string Name, List<List<string>> Overloads, int Skip)? MethodsNamed(string word, string text, int cursor, Node call)
+    {
+        var name = word.TrimStart('?');
+        var colon = name.IndexOf(':');
+        IEnumerable<MethodInfo> found = [];
+        var member = "";
+        var skip = 0;
+        if (colon > 0)
+        {
+            member = name[(colon + 1)..];
+            if (DotNet.TryFindType(evaluator.ExpandGlobalAliases(name[..colon]), out var type)) found = Methods(type, member, isStatic: true);
+        }
+        else if (name.Length > 1 && name[0] == '.')
+        {
+            (member, skip) = (name[1..], 1);
+            if (call.Children.Count > 1 && TypeOfNode(call.Children[1], text, cursor, 0) is { } owner) found = Methods(owner, member, isStatic: false);
+        }
+        else if (Parts(name, lastMayBeEmpty: false) is { Count: > 1 } parts)
+        {
+            member = parts[^1];
+            var before = parts[..^1];
+            if (TypeOfChain(before, text, cursor, 0) is { } value) found = Methods(value, member, isStatic: false);
+            else if (!before.Any(part => part.EndsWith('?'))
+                && DotNet.TryFindType(evaluator.ExpandGlobalAliases(string.Join('.', before)), out var named))
+                found = Methods(named, member, isStatic: true);
+        }
+
+        var overloads = found
+            .Select(m => m.GetParameters().Select(p => (p.GetCustomAttribute<ParamArrayAttribute>() is null ? "" : "& ") + $"{p.Name}:{Short(p.ParameterType)}").ToList())
+            .DistinctBy(p => string.Join(' ', p))
+            .OrderBy(p => p.Count).ThenBy(p => string.Join(' ', p), StringComparer.Ordinal)
+            .ToList();
+        return overloads.Count == 0 ? null : (member, overloads, skip);
+    }
+
+    private static IEnumerable<MethodInfo> Methods(Type type, string name, bool isStatic)
+    {
+        if (type.ContainsGenericParameters) return [];
+        IEnumerable<Type> sources = type.IsInterface && !isStatic ? [type, .. type.GetInterfaces(), typeof(object)] : [type];
+        return sources.SelectMany(t => t.GetMethods(isStatic ? StaticFlags : InstanceFlags)).Where(m => m.Name == name && !m.IsSpecialName);
     }
 }
