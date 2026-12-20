@@ -45,9 +45,12 @@ internal static partial class DotNet
         private readonly string _assemblyName;
         private readonly string _name;
         private readonly int _number;
+        private readonly AssemblyLoadContext _context;
 
-        public NewAssembly(string? space, string name, TypeAttributes attributes, int arity = 0)
+        public NewAssembly(AssemblyLoadContext context, string? space, string name, TypeAttributes attributes,
+            int arity = 0)
         {
+            _context = context;
             space ??= ClassNamespace;
             string typeName;
             lock (ClassNames)
@@ -74,7 +77,8 @@ internal static partial class DotNet
             Builder.CreateType();
             var path = Path.Combine(SavedClasses.Value, _assemblyName + ".dll");
             _assembly.Save(path);
-            return AssemblyLoadContext.Default.LoadFromAssemblyPath(path).GetType(Builder.FullName!)!;
+            if (!_context.IsCollectible) CollectibleTypes.RequireNoneUsedBy(path);
+            return _context.LoadFromAssemblyPath(path).GetType(Builder.FullName!)!;
         }
 
         /// <summary>Gives the name to find the loaded type by.</summary>
@@ -88,9 +92,15 @@ internal static partial class DotNet
         }
     }
 
+    /// <summary>Forgets names that types were published under.</summary>
+    public static void ForgetTypes(IEnumerable<string> names)
+    {
+        foreach (var name in names) Types.TryRemove(name, out _);
+    }
+
     /// <summary>The assemblies that <c>defclass</c> has made, which tools that scan assemblies need to be told of.</summary>
     public static IEnumerable<Assembly> DefinedAssemblies() =>
-        AssemblyLoadContext.Default.Assemblies.Where(a => a.GetName().Name?.StartsWith(ClassNamespace + ".") == true);
+        AssemblyLoadContext.All.SelectMany(context => context.Assemblies).Where(a => a.GetName().Name?.StartsWith(ClassNamespace + ".") == true);
 
     internal static object? CallDefined(
         MethodEntry entry, object? self, object?[] arguments, Type returns, Type?[]? byRef)

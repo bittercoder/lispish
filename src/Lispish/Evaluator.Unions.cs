@@ -88,7 +88,7 @@ public sealed partial class Evaluator
         {
             var reader = new TypeReader(this, env, "defunion");
             var scope = new ClassScope();
-            var (key, type) = DotNet.DefineUnion(env.ModuleName, name.Name, cases, isStruct,
+            var (key, type) = DotNet.DefineUnion(LoadContext(), env.ModuleName, name.Name, cases, isStruct,
                 members.Count == 0 ? null : builder =>
                 {
                     reader.Names[name.Name] = builder;
@@ -97,7 +97,7 @@ public sealed partial class Evaluator
                 builder => new NamedBodies(this, EvalMethods(reader.Functions, env, scope)));
             scope.Type = type;
             Replace($"{env.ModuleName}.{name.Name}", type.Assembly);
-            env.DefineAlias(name.Name, key);
+            env.DefineAlias(name.Name, Made(key));
         });
         return name;
     }

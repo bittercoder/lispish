@@ -18,18 +18,19 @@ public sealed partial class Evaluator
         foreach (var part in bare.Split('.').Concat(typeParameters))
             RequireIdentifier(part, written, "definterface");
 
+        var (context, members) = TakeLoadContext(form.Rest.Rest, "definterface");
         var reader = new TypeReader(this, env, "definterface");
         Define(form, "definterface", () =>
         {
-            var key = DotNet.DefineInterface(env.ModuleName, bare, typeParameters,
+            var key = DotNet.DefineInterface(LoadContext(context), env.ModuleName, bare, typeParameters,
                 (builder, parameters) =>
                 {
                     for (var i = 0; i < parameters.Length; i++) reader.Names[typeParameters[i]] = parameters[i];
                     reader.Names[written.Name] = parameters.Length == 0 ? builder : builder.MakeGenericType(parameters);
-                    return reader.ReadInterface(form.Rest.Rest);
+                    return reader.ReadInterface(members);
                 },
                 () => new NamedBodies(this, reader.Functions.Select(f => Eval(f, env)).ToArray()));
-            env.DefineAlias(bare, key);
+            env.DefineAlias(bare, Made(key));
         });
         return name;
     }

@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -37,12 +38,12 @@ internal static partial class DotNet
     /// non-boxing members, it keeps a case that is a value type as itself, and has <c>HasValue</c> and a
     /// <c>TryGetValue</c> for each case, which read it without boxing.
     /// </summary>
-    public static (string Key, Type Type) DefineUnion(string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false,
+    public static (string Key, Type Type) DefineUnion(AssemblyLoadContext context, string? space, string name, IReadOnlyList<Type> cases, bool isStruct = false,
         Func<Type, TypeSpec>? describe = null, Func<TypeBuilder, IMethodBodies>? bodies = null)
     {
         var attributes = TypeAttributes.Public | TypeAttributes.Sealed
             | (isStruct ? TypeAttributes.SequentialLayout | TypeAttributes.BeforeFieldInit : TypeAttributes.Class);
-        var assembly = new NewAssembly(space, name, attributes);
+        var assembly = new NewAssembly(context, space, name, attributes);
         var builder = assembly.Builder;
         if (isStruct) builder.SetParent(typeof(ValueType));
         builder.AddInterfaceImplementation(UnionInterface!);

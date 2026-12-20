@@ -21,6 +21,7 @@ public sealed partial class Evaluator : IDisposable
         lock (_methodIds) DefinedMethods.Release(_methodIds);
         foreach (var (link, _) in _links) link.Cut();
         Unsubscribe();
+        UnloadTypes();
     }
 
     // The entries of this evaluator's named classes, which the classes keep for as long as the process lasts.

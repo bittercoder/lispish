@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -11,7 +12,8 @@ internal static partial class DotNet
         typeof(object).Assembly.GetType("System.Runtime.CompilerServices.IsClosedTypeAttribute");
 
     // What Lispish made closed: the module, and the classes that have extended it since.
-    private static readonly Dictionary<Type, (string Space, System.Collections.Generic.List<Type> Cases)> MadeClosed = new();
+    // Weakly, as the types of a disposed evaluator are unloaded.
+    private static readonly ConditionalWeakTable<Type, Tuple<string, System.Collections.Generic.List<Type>>> MadeClosed = new();
 
     /// <summary>Whether the runtime has closed classes, which it has from .NET 11.</summary>
     public static bool HasClosedTypes => ClosedAttributeType is not null;
@@ -22,7 +24,7 @@ internal static partial class DotNet
     public static IReadOnlyList<Type> ClosedCases(Type type)
     {
         lock (MadeClosed)
-            if (MadeClosed.TryGetValue(type, out var made)) return [.. made.Cases];
+            if (MadeClosed.TryGetValue(type, out var made)) return [.. made.Item2];
         try
         {
             return [.. type.Assembly.GetTypes().Where(t => t.BaseType == type)];
@@ -59,9 +61,9 @@ internal static partial class DotNet
             if (!MadeClosed.TryGetValue(baseType, out var made))
                 throw new EvalException(
                     $"{what}: {NameOf(baseType)} is a closed class, which only its own assembly can extend", default);
-            if (made.Space != space)
+            if (made.Item1 != space)
                 throw new EvalException(
-                    $"{what}: {NameOf(baseType)} is a closed class, which only {made.Space} can extend", default);
+                    $"{what}: {NameOf(baseType)} is a closed class, which only {made.Item1} can extend", default);
         }
     }
 
@@ -69,8 +71,8 @@ internal static partial class DotNet
     {
         lock (MadeClosed)
         {
-            if (closed) MadeClosed[type] = (space, []);
-            if (IsClosed(baseType) && MadeClosed.TryGetValue(baseType, out var made)) made.Cases.Add(type);
+            if (closed) MadeClosed.AddOrUpdate(type, Tuple.Create(space, new System.Collections.Generic.List<Type>()));
+            if (IsClosed(baseType) && MadeClosed.TryGetValue(baseType, out var made)) made.Item2.Add(type);
         }
     }
 

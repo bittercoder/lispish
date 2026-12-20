@@ -4,6 +4,8 @@ using Lispish;
 namespace Lispish.Tests;
 
 // Evaluators on several threads share what is kept of types and methods, and must each get what they would alone.
+// It runs alone, as it loads copies of this assembly, which other tests would find beside the real types.
+[Collection(RunsAloneCollection.Name)]
 public class DotNetCacheThreadTests
 {
     private const string Program = """

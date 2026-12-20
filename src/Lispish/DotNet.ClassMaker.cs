@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -260,10 +261,10 @@ internal static partial class DotNet
     /// Makes a public class. <paramref name="describe"/> is given the class being made, which its members can
     /// mention, and <paramref name="bodies"/> says how its methods find their functions.
     /// </summary>
-    public static (string Key, Type Type) DefineClass(string what, string? space, string name, Func<Type, TypeSpec> describe,
+    public static (string Key, Type Type) DefineClass(AssemblyLoadContext context, string what, string? space, string name, Func<Type, TypeSpec> describe,
         Func<TypeBuilder, IMethodBodies> bodies, bool closed = false)
     {
-        var assembly = new NewAssembly(space, name,
+        var assembly = new NewAssembly(context, space, name,
             TypeAttributes.Public | TypeAttributes.Class | (closed ? TypeAttributes.Abstract : 0));
         var builder = assembly.Builder;
         var spec = describe(builder);

@@ -14,9 +14,11 @@ public class AssemblyLoadContextTests
     [Theory]
     [InlineData("(defclass Plain (property X int)) (.X (new Plain)) (typeof Plain)")]
     [InlineData("(defclass Calc (static Add ((a int) (b int)) int (+ a b))) (Calc:Add 2 3) (Calc:Add 4 5) (typeof Calc)")]
-    [InlineData("(defclass Box () (:method size (this) 2)) (.size (new Box)) (.ToString (new Box)) (typeof Box)")]
-    [InlineData("(definterface IShape (method Area () int)) (typeof IShape)")]
-    [InlineData("(defunion shape (dot) (box side)) (match (box 1) (box s) s (dot) 0) (.GetType (box 1))")]
+    [InlineData("(defclass Box (:extends System.Object (ToString (this) \"box\"))) (.ToString (new Box)) (typeof Box)")]
+    [InlineData("(definterface IShape (Area (this) int)) (typeof IShape)")]
+#if NET11_0_OR_GREATER
+    [InlineData("(defunion either System.String System.Int32) (typeof either)")]
+#endif
     [InlineData("(defexception Oops ()) (try (raise-error \"no\") (catch Oops e 1) (catch System.Exception e 2)) (typeof Oops)")]
     [InlineData("(define o (reify (:implements System.IDisposable (Dispose (this) nil)))) (.Dispose o) (.GetType o)")]
     [InlineData("(defclass Item (property X int)) (define items (System.Linq.Enumerable:ToList (list (new Item)))) (.Count items) (typeof Item)")]
@@ -54,7 +56,7 @@ public class AssemblyLoadContextTests
 
     [Theory]
     [InlineData("(defclass Kept (:assembly-load-context :default) (property X int)) (typeof Kept)", false)]
-    [InlineData("(definterface IKept (:assembly-load-context :default) (method Area () int)) (typeof IKept)", false)]
+    [InlineData("(definterface IKept (:assembly-load-context :default) (Area (this) int)) (typeof IKept)", false)]
     [InlineData("(defclass Gone (:assembly-load-context :collectible) (property X int)) (typeof Gone)", true)]
     public void AFormCanSayWhichContext(string code, bool collectible)
     {

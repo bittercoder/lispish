@@ -57,7 +57,7 @@ internal static partial class DotNet
         if (TypeNames.TrySplitGeneric(name, out var definition, out var arguments))
         {
             if (!TryMakeGeneric(definition, arguments, out type)) return false;
-            Types[name] = type;
+            if (!type.IsCollectible) Types[name] = type;
             return true;
         }
 
@@ -76,7 +76,8 @@ internal static partial class DotNet
             }
         }
 
-        Types[name] = type;
+        // What may be unloaded is not remembered, as that would keep it loaded.
+        if (!type.IsCollectible) Types[name] = type;
         return true;
     }
 
@@ -207,7 +208,8 @@ internal static partial class DotNet
             throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
 
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
-            return StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
+            return type.IsCollectible ? MethodFunction(symbol, members, typeArguments)
+            : StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
 
         throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
     }

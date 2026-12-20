@@ -85,8 +85,9 @@ public sealed partial class Evaluator
             }
 
             FieldBodies? bodies = null;
-            var (_, type) = DotNet.DefineClass("reify", null, "Reified", _ => spec,
+            var (typeName, type) = DotNet.DefineClass(LoadContext(), "reify", null, "Reified", _ => spec,
                 builder => bodies = new FieldBodies(builder));
+            Made(typeName);
             made = new Reified(type, reader.Functions, bodies!.Entries);
             if (key is { } unknown) _reifiedByText.TryAdd(unknown, made);
         });

@@ -28,7 +28,8 @@ public static class LispishWeb
     /// <summary>An evaluator that also has the web forms, such as <c>defendpoints</c>, <c>serve</c> and the hooks.</summary>
     public static Evaluator NewEvaluator()
     {
-        var evaluator = new Evaluator();
+        // Wolverine compiles code against the endpoint classes, which it can't for ones that may be unloaded.
+        var evaluator = new Evaluator { DefaultAssemblyLoadContext = AssemblyLoadContextKind.Default };
         var state = States.GetOrCreateValue(evaluator);
 
         // (configure-services (lambda (services) ...)) is run with the IServiceCollection before the server is built.
