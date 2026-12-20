@@ -547,6 +547,7 @@ internal sealed class ProcessSystem
     private async Task Run(LispishProcess process, SExprBase function, SExprBase[] arguments)
     {
         Running.Value = process;
+        _evaluator.Debugger?.BeginProcess(process.Pid.Id);
         SExprBase reason = new KeywordValue("normal");
         try
         {
@@ -575,6 +576,7 @@ internal sealed class ProcessSystem
             // A signal that came as the process was finishing is the reason it ended, as if it had been seen at once.
             if (process.Doom is { } doom && reason is KeywordValue { Name: "normal" }) reason = doom;
             _processes.TryRemove(process.Pid.Id, out _);
+            _evaluator.Debugger?.EndProcess(process.Pid.Id);
             ReleaseName(process);
             if (process.End(reason)) Ended(process, reason);
         }
@@ -705,6 +707,12 @@ internal sealed class ProcessSystem
     private static SExprBase Describe(LispishProcess process, bool messages)
     {
         if (messages) return new List([.. process.Mailbox.Snapshot()]);
+        return DotNet.MakeDictionary(null, null, Entries(process));
+    }
+
+    /// <summary>What <c>process-info</c> tells of a process, as pairs.</summary>
+    internal static System.Collections.Generic.List<(SExprBase, SExprBase)> Entries(LispishProcess process)
+    {
         var related = process.RelatedIfAny;
         var reason = process.Reason;
         SExprBase status = new KeywordValue(reason is not null ? "exited" : Current == process ? "running"
@@ -723,8 +731,11 @@ internal sealed class ProcessSystem
             (new KeywordValue("mailbox-length"), new IntValue(process.Mailbox.Count)),
             (new KeywordValue("reductions"), new IntValue(process.Reductions)),
         };
-        return DotNet.MakeDictionary(null, null, entries);
+        return entries;
     }
+
+    /// <summary>The name a process was registered under, if it is alive and has one.</summary>
+    public string? NameOf(long pid) => _processes.TryGetValue(pid, out var process) ? process.Name : null;
 
     // ---- groups
 

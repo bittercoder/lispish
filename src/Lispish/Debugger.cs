@@ -57,10 +57,21 @@ public sealed class DebugFrame
         Debugger.Quietly(() => evaluator.EvalInScope(code, Env));
 }
 
-public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFrame> frames)
+/// <summary>What there is to know of a process, as <c>process-info</c> gives it, when a program is stopped in one.</summary>
+public sealed record DebugProcess(long Pid, string? Name, string Status, IReadOnlyList<(string Name, SExprBase Value)> Details);
+
+/// <summary>A line of control: the program's own, or a process. Where it is, if the program is not stopped in it, is where it waits.</summary>
+public sealed record DebugThread(int Id, string Name, long? Pid, IReadOnlyList<DebugFrame> Frames);
+
+public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFrame> frames, DebugProcess? process = null)
 {
     public StopReason Reason { get; } = reason;
+
+    /// <summary>1 for the program's own thread, and 1 more than the pid for a process.</summary>
     public int ThreadId { get; } = threadId;
+
+    /// <summary>The process that is stopped, if one is.</summary>
+    public DebugProcess? Process { get; } = process;
 
     /// <summary>The code that is running, then each call waiting for it, innermost first.</summary>
     public IReadOnlyList<DebugFrame> Frames { get; } = frames;
@@ -77,7 +88,7 @@ public sealed class Debugger : IDisposable
     private volatile Dictionary<string, HashSet<int>> _breakpoints = [];
     private volatile bool _pause;
 
-    [ThreadStatic] private static ThreadState? t_state;
+    [ThreadStatic] private static Flow? t_flow;
     [ThreadStatic] private static bool t_quiet;
 
     public Debugger(Evaluator evaluator)
@@ -128,38 +139,119 @@ public sealed class Debugger : IDisposable
     internal static string? SourceOf(SourcePosition at) =>
         !at.HasLocation ? null : at.SourceId ?? SourceStore.Find(at)?.Name;
 
-    private sealed class Activation(ClosureValue? function)
+    internal sealed class Activation(ClosureValue? function)
     {
         public ClosureValue? Function = function;
-        public SourcePosition At;
-        public Environment? Env;
-        public (string? Source, int Line) Last;
+        public SourcePosition At, UserAt; // where it last was, and where in a program, rather than in the library
+        public Environment? Env, UserEnv;
+        // The line last reached, and the last in the language's own library: code it expands to comes between a
+        // program's lines, and must not make a line that carries on seem a new one.
+        public (string? Source, int Line) Last, LastInLibrary;
+
+        public Activation Copy() =>
+            new(Function) { At = At, Env = Env, UserAt = UserAt, UserEnv = UserEnv, Last = Last, LastInLibrary = LastInLibrary };
     }
 
-    private sealed class ThreadState(Debugger owner)
+    /// <summary>
+    /// What one line of control has: its calls, and where it is being stepped from. The program has one, each process
+    /// has one, and so does each async function that has been called, from the calls that were waiting where it began.
+    /// The evaluator takes it with the code across a wait, as it does what else a thread knows of the code.
+    /// </summary>
+    internal sealed class Flow(Debugger owner, long process, string label)
     {
         public readonly Debugger Owner = owner;
-        public readonly List<Activation> Stack = [new(null)];
+        public readonly long Process = process; // the pid it belongs to, or 0 for the program's own
+        public readonly string Label = label;
+        public Flow? Parent;
+        public List<Activation> Stack = [new(null)];
         public Resume? Mode;
         public int OriginDepth;
         public (string? Source, int Line) Origin;
     }
 
-    private ThreadState State() => t_state is { } s && s.Owner == this ? s : t_state = new ThreadState(this);
+    internal static object? CurrentFlow => t_flow;
+
+    // What the code that runs next on this thread belongs to. Which flow a process or the program is in, as Threads
+    // shows it, is the last that began and has not ended: it is not changed by going back to one.
+    internal static void SetFlow(object? flow) => t_flow = (Flow?)flow;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<long, Flow> _latest = [];
+
+    private Flow State() => t_flow is { } s && s.Owner == this ? s : NewFlow(0, "<top-level>");
+
+    private Flow NewFlow(long process, string label)
+    {
+        var flow = new Flow(this, process, label);
+        t_flow = flow;
+        _latest[process] = flow;
+        return flow;
+    }
+
+    // The code that runs next on this thread is a process. Called as it starts, where nothing of it has been seen.
+    internal void BeginProcess(long pid) => NewFlow(pid, $"process {pid}");
+
+    internal void EndProcess(long pid) => _latest.TryRemove(pid, out _);
+
+    // An async function is called. It runs as far as its first wait, on this thread, and then on whichever thread it
+    // resumes on, while the code that called it carries on. So it has a line of control of its own, which starts with
+    // the calls that were waiting. Gives the one that was running, to be put back when the call has returned.
+    internal object? BeginAsync(ClosureValue function)
+    {
+        var parent = t_quiet ? null : State();
+        if (parent is null) return null;
+        var child = new Flow(this, parent.Process, parent.Label)
+        {
+            Stack = [..parent.Stack.Select(a => a.Copy()), Called(function, parent.Stack[^1])],
+            Parent = parent, Mode = parent.Mode, OriginDepth = parent.OriginDepth, Origin = parent.Origin,
+        };
+        SetFlow(child);
+        _latest[child.Process] = child;
+        return parent;
+    }
+
+    // An async function has finished. What it was is no longer where its process or the program is, but what called it is.
+    internal void EndFlow(object? finished)
+    {
+        if (finished is not Flow flow) return;
+        if (!_latest.TryGetValue(flow.Process, out var latest) || latest != flow) return;
+        if (flow.Parent is { } parent) _latest[flow.Process] = parent;
+        else _latest.TryRemove(flow.Process, out _);
+    }
+
+    internal void ResumeFlow(object? before)
+    {
+        if (before is not null) SetFlow(before);
+    }
 
     // A function has been called, from a call written at this place.
     internal void Enter(ClosureValue function)
     {
-        if (!t_quiet) State().Stack.Add(new Activation(function));
+        if (t_quiet) return;
+        var stack = State().Stack;
+        stack.Add(Called(function, stack[^1]));
     }
+
+    // A function that no line of a program defines, as the library's own, or one that a macro makes of code written in
+    // a program, carries on the line that called it. It is not another time that the line is reached.
+    private static Activation Called(ClosureValue function, Activation caller) =>
+        new(function) { Last = IsLibrary(function.DefinedAt) || IsGensym(function.Name) ? caller.Last : default };
+
+    private static bool IsLibrary(SourcePosition at) => !at.IsKnown;
+
+    // A name that gensym made, as a macro gives a function it defines, such as message__1.
+    private static bool IsGensym(string? name) =>
+        name is not null && name.LastIndexOf("__", StringComparison.Ordinal) is >= 1 and var at && name.Length > at + 2
+        && name.AsSpan(at + 2).IndexOfAnyExceptInRange('0', '9') < 0;
 
     // A tail call: the function takes the place of the one that made it, so there is no more to see of that one.
     internal void Replace(ClosureValue function)
     {
         if (t_quiet) return;
-        var top = State().Stack[^1];
+        var stack = State().Stack;
+        var top = stack[^1];
+        var carriesOn = IsLibrary(function.DefinedAt) || IsGensym(function.Name);
         top.Function = function;
-        top.Last = default;
+        if (!carriesOn) top.Last = top.LastInLibrary = default;
     }
 
     internal void Leave()
@@ -168,6 +260,21 @@ public sealed class Debugger : IDisposable
         var stack = State().Stack;
         if (stack.Count > 1) stack.RemoveAt(stack.Count - 1);
     }
+
+    private static int ThreadIdOf(Flow flow) => flow.Process == 0 ? 1 : (int)(1 + flow.Process);
+
+    /// <summary>
+    /// The program's own line of control and each process, with the calls each has waiting, so that where a process is
+    /// waiting for a message can be seen. What has ended is not listed.
+    /// </summary>
+    public IReadOnlyList<DebugThread> Threads() =>
+    [
+        .._latest.Values.OrderBy(f => f.Process).Select(f => new DebugThread(
+            ThreadIdOf(f), f.Process == 0 ? "main" : $"process {f.Process}{NameOf(f.Process)}",
+            f.Process == 0 ? null : f.Process, Frames(f, actualTop: f == _stopped))),
+    ];
+
+    private string NameOf(long pid) => _evaluator.ProcessName(pid) is { } name ? $" ({name})" : "";
 
     // A list is about to be evaluated, in this scope.
     internal void Evaluating(List list, Environment env)
@@ -178,13 +285,19 @@ public sealed class Debugger : IDisposable
         var at = list.Position;
         top.At = at;
         top.Env = env;
+        if (at.IsKnown)
+        {
+            top.UserAt = at;
+            top.UserEnv = env;
+        }
         if (!at.HasLocation) return;
 
         var key = (SourceOf(at), at.Line);
-        if (key == top.Last) return; // a line stops once, however many forms it has
-        top.Last = key;
-
         var library = EmbeddedSources.IsEmbedded(key.Item1);
+        if (key == (library ? top.LastInLibrary : top.Last)) return; // a line stops once, however many forms it has
+        if (library) top.LastInLibrary = key;
+        else top.Last = key;
+
         StopReason? reason = null;
         if (key.Item1 is { } source && _breakpoints.TryGetValue(source, out var lines) && lines.Contains(at.Line))
             reason = StopReason.Breakpoint;
@@ -205,21 +318,35 @@ public sealed class Debugger : IDisposable
 
         if (reason is not { } why) return;
         _pause = false;
-        var resume = Stopped?.Invoke(new Stop(why, System.Environment.CurrentManagedThreadId, Frames(state))) ?? Resume.Continue;
+        _stopped = state;
+        Resume resume;
+        try
+        {
+            resume = Stopped?.Invoke(new Stop(why, ThreadIdOf(state), Frames(state, actualTop: true), _evaluator.DebugProcess()))
+                ?? Resume.Continue;
+        }
+        finally
+        {
+            _stopped = null;
+        }
         if (resume == Resume.Continue) state.Mode = null;
         else (state.Mode, state.OriginDepth, state.Origin) = (resume, state.Stack.Count, key);
     }
 
-    private static List<DebugFrame> Frames(ThreadState state)
+    private volatile Flow? _stopped; // the flow that is stopped, which is where the code is, not only where it was last in a program
+
+    // Where each call is: for the one that is stopped, where it stopped, and for those waiting, where in a program they
+    // called from, so that the language's own code that they are running in the meantime does not hide it.
+    private static List<DebugFrame> Frames(Flow state, bool actualTop)
     {
         var frames = new List<DebugFrame>();
         for (var i = state.Stack.Count - 1; i >= 0; i--)
         {
             var activation = state.Stack[i];
-            var name = activation.Function is { } f ? f.Name ?? "<lambda>" : "<top-level>";
-            frames.Add(new DebugFrame(
-                name, activation.At, activation.Env ?? new Environment(),
-                EmbeddedSources.IsEmbedded(SourceOf(activation.At))));
+            var actual = actualTop && i == state.Stack.Count - 1 || !activation.UserAt.HasLocation;
+            var (at, env) = actual ? (activation.At, activation.Env) : (activation.UserAt, activation.UserEnv);
+            var name = activation.Function is { } f ? f.Name ?? "<lambda>" : state.Label;
+            frames.Add(new DebugFrame(name, at, env ?? new Environment(), EmbeddedSources.IsEmbedded(SourceOf(at))));
         }
         return frames;
     }

@@ -60,12 +60,15 @@ public sealed partial class Evaluator
         {
             // The depth is that of the thread's stack, so the call only counts until it first has to wait.
             EnterCall(at);
+            // The function has a line of control of its own, which carries on after this call has returned.
+            var caller = Debugger?.BeginAsync(closure);
             try
             {
                 return new DotNetObject(RunAsync(closure, scope, awaitsResult));
             }
             finally
             {
+                Debugger?.ResumeFlow(caller);
                 _depth--;
             }
         }
@@ -78,23 +81,31 @@ public sealed partial class Evaluator
     // .NET code is given what it would be given as an object, and await turns that back.
     private async Task<object?> RunAsync(ClosureValue closure, Environment scope, bool awaitsResult)
     {
-        var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
-        var result = await Carry(EvalAsync(last, scope, tail: true));
-        if (awaitsResult && TaskOf(result) is { } task)
+        var flow = Debugger.CurrentFlow; // that of this call, which began it
+        try
         {
-            try
+            var last = await Carry(EvalAllButLastAsync(closure.Body, scope));
+            var result = await Carry(EvalAsync(last, scope, tail: true));
+            if (awaitsResult && TaskOf(result) is { } task)
             {
-                await Resuming(task);
-            }
-            catch (EvalException e)
-            {
-                throw e.Again(default, keepCalls: true);
+                try
+                {
+                    await Resuming(task);
+                }
+                catch (EvalException e)
+                {
+                    throw e.Again(default, keepCalls: true);
+                }
+
+                result = ResultOf(task);
             }
 
-            result = ResultOf(task);
+            return DotNet.Natural(result);
         }
-
-        return DotNet.Natural(result);
+        finally
+        {
+            Debugger?.EndFlow(flow);
+        }
     }
 
     // Eval for code that may await. It loops in the same way for what is in tail position. "tail" says that the result
@@ -117,6 +128,7 @@ public sealed partial class Evaluator
                 if (expr is not List list || !Awaits(list, env)) return Eval(expr, env);
 
                 Step();
+                Debugger?.Evaluating(list, env);
                 var head = list.First;
                 if (head is Symbol { Package: null } special && SpecialForms.Contains(special.Name)
                     && !IsRedefined(special, env))
@@ -410,6 +422,7 @@ public sealed partial class Evaluator
         ClosureValue closure, SExprBase[] args, SourcePosition at, List? call)
     {
         var scope = Bind(closure, args, at, call);
+        Debugger?.Replace(closure);
         return (await Carry(EvalAllButLastAsync(closure.Body, scope)), scope);
     }
 
@@ -476,19 +489,23 @@ public sealed partial class Evaluator
     private CarriedWork Carry(ValueTask work) => new(work, this);
 
     private readonly record struct ThreadState(
-        Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, Loading? Loader, bool MustNotWait)
+        Evaluator? Evaluator, string? File, SourcePosition? ExpandingAt, Loading? Loader, bool MustNotWait,
+        object? DebugFlow)
     {
         // What the thread running now knows, of the code the evaluator is running. Asked for when a wait starts, which
         // is on the thread that has been running the code.
         public static ThreadState Of(Evaluator evaluator) =>
-            new(evaluator, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+            new(evaluator, _evaluatingFile, _expandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
 
         public static ThreadState OfThread =>
-            new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait);
+            new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
 
-        public void Restore() =>
+        public void Restore()
+        {
             (Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait) =
-            (Evaluator, File, ExpandingAt, Loader, MustNotWait);
+                (Evaluator, File, ExpandingAt, Loader, MustNotWait);
+            if (DebugFlow is not null || Debugger.CurrentFlow is not null) Debugger.SetFlow(DebugFlow);
+        }
 
         // Runs what comes after as if on the thread that waited, then puts back what the thread it runs on had, which
         // may be other Lispish code that completed the work.

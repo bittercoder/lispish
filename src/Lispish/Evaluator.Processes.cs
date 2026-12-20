@@ -14,6 +14,18 @@ public sealed partial class Evaluator
 
     private int _processThreads = 1;
 
+    // What a debugger shows of the process that is running, or null if the code is not in one.
+    internal DebugProcess? DebugProcess()
+    {
+        if (ProcessSystem.Current is not { } process) return null;
+        var entries = ProcessSystem.Entries(process).Select(e => (((KeywordValue)e.Item1).Name, e.Item2)).ToList();
+        entries.Add(("mailbox", new List([.. process.Mailbox.Snapshot()])));
+        var status = entries.First(e => e.Name == "status").Item2 is KeywordValue k ? k.Name : "running";
+        return new DebugProcess(process.Pid.Id, process.Name, status, entries);
+    }
+
+    internal string? ProcessName(long pid) => _processes?.NameOf(pid);
+
     /// <summary>
     /// What is told of a process that ended with an error, which is also its reason for ending. It is written to
     /// standard error unless this is set. It is called on the thread that runs the processes.
