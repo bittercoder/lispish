@@ -34,7 +34,7 @@ public sealed partial class Evaluator
         if (EnclosingForms(at) is not [_, var outer, ..]) return hint;
 
         var corrected = new List([.. outer.Select(Unwrapped)]).ToSyntax();
-        return corrected.Length > MaxCorrection ? hint : $"{hint}\n\n    {corrected}";
+        return corrected.Length > MaxCorrection ? hint : $"{hint}\n\nDid you mean:\n\n    {corrected}";
     }
 
     // The divisor is the first zero after what is divided, or the only argument. It is underlined if it was written.
