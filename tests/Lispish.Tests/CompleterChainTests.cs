@@ -163,4 +163,16 @@ public class CompleterChainTests
         Assert.Contains(item, items);
         Assert.Equal(replaced, written);
     }
+
+    [Theory]
+    [InlineData("(System.Math.Acos.")] // takes arguments, so gives nothing to go on from
+    [InlineData("(System.Math.Max.To")]
+    [InlineData("(let (s \"abc\") (s.Substring.Le")]
+    public void AMethodThatNeedsArgumentsHasNothingAfterItUntilItIsCalled(string source) => Assert.Empty(Complete(source).Items);
+
+    [Theory]
+    [InlineData("(System.IO.Directory.GetCurrentDirectory.Le", "Length")]
+    [InlineData("(System.Guid.NewGuid.ToS", "ToString")]
+    [InlineData("(let (s \"abc\") (s.Trim.To", "ToUpper")]
+    public void AMethodThatTakesNothingIsGoneOnFrom(string source, string item) => Assert.Contains(item, Complete(source).Items);
 }

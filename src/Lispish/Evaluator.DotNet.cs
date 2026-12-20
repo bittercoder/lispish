@@ -123,20 +123,71 @@ public sealed partial class Evaluator
     private static EvalException NilIn(Chain chain, Link link, SourcePosition at) => new(
         $".{link.Name} was read from nil in {chain.Written}; write ?. to give nil along", at);
 
-    // The value after the first "count" links of a chain, or null where a ?. stopped it at a nil.
-    private SExprBase? WalkChain(Chain chain, int count, Environment env, SourcePosition at)
+    // The value after the first "count" links of a chain, or null where a ?. stopped it at a nil. A method that takes
+    // nothing is called, as a property is read, and one that needs arguments has to be called first; "call" is the call that
+    // the chain is the head of, if it is.
+    private SExprBase? WalkChain(Chain chain, int count, Environment env, SourcePosition at, List? call = null)
     {
-        var value = Eval(chain.Root, env);
+        SExprBase value;
+        if (chain.StaticRoot && chain.Links.Length > 0 && StaticMethods(chain.Root, env, at) is { Length: > 0 } methods)
+        {
+            if (!methods.Any(DotNet.TakesNothing)) throw NeedsCalling(chain, -1, methods, call, at);
+            value = Eval(new List(chain.Root) { Position = at }, env);
+        }
+        else
+        {
+            value = Eval(chain.Root, env);
+        }
+
         for (var i = 0; i < count; i++)
         {
             var link = chain.Links[i];
             if (value is NilValue)
                 return link.NullSafe ? null : throw NilIn(chain, link, at);
 
+            if (DotNet.TargetType(value) is { } owner && InstanceMethods(owner, link.Name) is { Length: > 0 } found
+                && !found.Any(DotNet.TakesNothing))
+                throw NeedsCalling(chain, i, found, call, at);
+
             value = Eval(List.Cons(new Symbol("." + link.Name) { Position = at }, new List(Quoted(value)), at), env);
         }
 
         return value;
+    }
+
+    // The static methods of the type that a root names, if it names no field or property: what it is if it is a method.
+    private static System.Reflection.MethodInfo[] StaticMethods(Symbol root, Environment env, SourcePosition at)
+    {
+        if (root.Name.Contains('<') || root.Package is null) return [];
+        var type = DotNet.FindType(ExpandAliases(root.Package, env), at);
+        return type.ContainsGenericParameters ? [] : MethodsOnly(type.GetMember(root.Name,
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.FlattenHierarchy));
+    }
+
+    private static System.Reflection.MethodInfo[] InstanceMethods(Type type, string name) =>
+        name.Contains('<') ? [] : MethodsOnly(type.GetMember(name, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance));
+
+    // The methods among the members of a name, none if there is a field or a property of it.
+    private static System.Reflection.MethodInfo[] MethodsOnly(System.Reflection.MemberInfo[] members) =>
+        members.Any(m => m is System.Reflection.FieldInfo || m is System.Reflection.PropertyInfo p && p.GetIndexParameters().Length == 0)
+            ? []
+            : [.. members.OfType<System.Reflection.MethodInfo>().Where(m => !m.IsSpecialName)];
+
+    // The error for a method of a chain that has to be called, which shows the call: the method with a placeholder for
+    // each of its arguments, and then the parts that follow it, each taken from the one before.
+    private static EvalException NeedsCalling(Chain chain, int at, System.Reflection.MethodInfo[] methods, List? call, SourcePosition position)
+    {
+        var parts = DotParts(chain.Written.TrimStart('?'))!;
+        var prefix = string.Join('.', parts.Take(parts.Count - chain.Links.Length + at + 1).Select(p => p.Text));
+        var shortest = methods.OrderBy(m => m.GetParameters().Length).ThenBy(m => string.Join(' ', m.GetParameters().Select(p => p.Name)), StringComparer.Ordinal).First();
+        var expression = $"({prefix}{string.Concat(shortest.GetParameters().Select(p => $" <{p.Name}>"))})";
+        for (var i = at + 1; i < chain.Links.Length; i++)
+        {
+            var arguments = call is not null && i == chain.Links.Length - 1 ? string.Concat(call.Rest.Select(a => " " + a.ToSyntax())) : "";
+            expression = $"(.{chain.Links[i].Name} {expression}{arguments})";
+        }
+
+        return DotNet.NeedsCalling(prefix, chain.Links[at + 1].Name, expression, methods, position);
     }
 
     private SExprBase EvalChain(Chain chain, SourcePosition at, Environment env) =>
@@ -146,7 +197,7 @@ public sealed partial class Evaluator
     // as (.Method a.B argument...), or nil where a ?. stopped the chain, so that code that waits can go on from there.
     private SExprBase ChainCall(Chain chain, List call, Environment env)
     {
-        var receiver = WalkChain(chain, chain.Links.Length - 1, env, call.Position);
+        var receiver = WalkChain(chain, chain.Links.Length - 1, env, call.Position, call);
         if (receiver is null) return NilValue.Instance;
 
         var last = chain.Links[^1];

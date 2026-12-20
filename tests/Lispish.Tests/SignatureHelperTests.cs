@@ -92,11 +92,11 @@ public class SignatureHelperTests
     [Fact]
     public void AMethodOfAChainShowsItsParameters()
     {
-        var help = Help("(System.Math.CopySign.TryFormat ")!;
+        var help = Help("(System.Math.PI.TryFormat ")!;
         Assert.StartsWith("(TryFormat destination:Span<Char> charsWritten:Int32& format:ReadOnlySpan<Char> provider:IFormatProvider", help.Label);
         Assert.Equal(0, help.Active);
         Assert.Equal("destination:Span<Char>", help.Label[help.Parameters[0].Start..help.Parameters[0].End]);
-        Assert.Equal(1, Help("(System.Math.CopySign.TryFormat dest ")!.Active);
+        Assert.Equal(1, Help("(System.Math.PI.TryFormat dest ")!.Active);
     }
 
     [Theory]
@@ -154,4 +154,8 @@ public class SignatureHelperTests
     [InlineData("(?System.Environment:CurrentDirectory?.Replace ")]
     public void AColonFormWithAQuestionMarkOrAChainShowsItsMethod(string source) =>
         Assert.NotNull(Help(source));
+
+    [Fact]
+    public void AMethodThatNeedsArgumentsIsNotChainedFromSoItsNextPartHasNoHelp() =>
+        Assert.Null(Help("(System.Math.CopySign.TryFormat "));
 }

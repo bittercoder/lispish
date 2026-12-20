@@ -195,11 +195,12 @@ public sealed partial class Completer
         if (type.ContainsGenericParameters) return null;
         foreach (var member in type.GetMember(name, StaticFlags))
         {
+            // A method that takes arguments gives nothing until it is called, so there is nothing to go on from.
             var given = member switch
             {
                 FieldInfo field => field.FieldType,
                 PropertyInfo property when property.GetIndexParameters().Length == 0 => property.PropertyType,
-                MethodInfo { IsSpecialName: false } method => method.ReturnType,
+                MethodInfo { IsSpecialName: false } method when DotNet.TakesNothing(method) => method.ReturnType,
                 _ => null
             };
             if (Usable(given)) return given;
@@ -227,7 +228,7 @@ public sealed partial class Completer
                     (given, detail) = (property.PropertyType, Short(property.PropertyType));
                     break;
                 case MethodInfo { IsSpecialName: false } method:
-                    given = Usable(method.ReturnType) ? method.ReturnType : null;
+                    given = Usable(method.ReturnType) && DotNet.TakesNothing(method) ? method.ReturnType : null;
                     detail = $"({string.Join(", ", method.GetParameters().Select(p => Short(p.ParameterType)))}) -> {Short(method.ReturnType)}";
                     break;
                 default:

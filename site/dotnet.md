@@ -48,6 +48,10 @@ System.String.Empty.Length
 ;=> 0
 ```
 
+A method in a chain that takes no arguments is called, as a property is read, so `System.IO.Directory.GetCurrentDirectory.Length`
+works. A method that needs arguments has to be called first, and using it as a part of a chain says so and shows the call:
+`(System.Math.Acos.CompareTo 10.0)` is an error that suggests `(.CompareTo (System.Math.Acos <d>) 10f)`.
+
 If the first part of the name is a variable, it is the root, and otherwise the root is a type's static member. Nil in the
 middle of a chain is an error that says where.
 

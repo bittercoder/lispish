@@ -73,6 +73,35 @@ internal static partial class DotNet
             }
         };
 
+    /// <summary>
+    /// A method that takes arguments is used where its result was wanted: a.B.C, where B is such a method. Says that it
+    /// has to be called first, and shows the call that was probably meant.
+    /// </summary>
+    internal static EvalException NeedsCalling(string called, string next, string example,
+        IEnumerable<MethodBase> methods, SourcePosition at) =>
+        new($"{called} is a method that takes arguments, so .{next} cannot be used on it until it is called", at)
+        {
+            Explain = _ =>
+            {
+                var signatures = methods
+                    .Select(m => "(" + string.Join(' ', m.GetParameters().Select(p => $"{p.Name}:{p.ParameterType.Name}")) + ")")
+                    .Distinct().OrderBy(s => s.Count(c => c == ':')).ThenBy(s => s, StringComparer.Ordinal).ToList();
+                if (signatures.Count > MaxSignatures)
+                    signatures = [.. signatures.Take(MaxSignatures), $"and {signatures.Count - MaxSignatures} more"];
+                return new Diagnostic("A method has to be called before its result can be used")
+                {
+                    Text = $"{called} is a method that takes arguments, so it gives nothing until it is called. .{next} takes a member "
+                        + $"of what comes before the dot, which here is the method itself, not its result.\n\nCall the method first, then use .{next} on what it gives:\n\n    {example}",
+                    ExpectedIntro = $"{called} can be called with:",
+                    Expected = signatures.Count == 0 ? null : string.Join('\n', signatures)
+                };
+            }
+        };
+
+    /// <summary>Whether a method can be called with no arguments, as every one of its parameters is optional.</summary>
+    internal static bool TakesNothing(MethodBase method) => method.GetParameters()
+        .All(p => p.IsOptional || p.GetCustomAttribute<ParamArrayAttribute>() is not null);
+
     private static string Parameters(MethodBase method) => "(" + string.Join(' ', method.GetParameters()
         .Where(p => !IsOutOnly(p))
         .Select(p => Blame.TypeName(ValueType(p)))) + ")";

@@ -160,7 +160,7 @@ public class SignatureHelpTests
     }
 
     [Theory]
-    [InlineData("(System.Math.CopySign.TryFormat |")]
+    [InlineData("(System.Math.PI.TryFormat |")]
     [InlineData("(?System.Math:Max |")]
     [InlineData("($ \"{(System.Math.Max |")]
     public void ADotNetMethodHasHelpHoweverItIsWritten(string text) =>
