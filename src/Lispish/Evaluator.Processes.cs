@@ -10,7 +10,14 @@ public sealed partial class Evaluator
 
     private ProcessSystem? _processes;
 
-    private ProcessSystem Processes => LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this, _processThreads))!;
+    private ProcessSystem Processes
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return LazyInitializer.EnsureInitialized(ref _processes, () => new ProcessSystem(this, _processThreads))!;
+        }
+    }
 
     private int _processThreads = System.Environment.ProcessorCount;
 

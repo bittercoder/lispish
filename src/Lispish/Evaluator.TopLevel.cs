@@ -30,6 +30,7 @@ public sealed partial class Evaluator
     // Runs as far as the first wait, then puts back what the thread had, and gives the task for the rest.
     private Task<SExprBase> Started(bool mustNotWait, Func<ValueTask<SExprBase>> evaluate)
     {
+        ThrowIfDisposed();
         var outer = (Current, _evaluatingFile, _loader, _mustNotWait);
         // Unless it is from within another, it is an evaluation of its own, so requiring what that one is loading
         // waits for it rather than being a cycle.

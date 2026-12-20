@@ -8,6 +8,7 @@ public sealed partial class Evaluator
     /// <summary>Calls a function for .NET, which may be doing so from any thread, or long after it was given it.</summary>
     internal SExprBase CallFromDotNet(SExprBase function, SExprBase[] args)
     {
+        ThrowIfDisposed();
         var outer = Current;
         Current = this;
         EnterCall(default);
