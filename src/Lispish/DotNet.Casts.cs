@@ -156,6 +156,10 @@ internal static partial class DotNet
         receiver is TypedValue typed && typed.Type != typeof(object) ? typed.Type : value.GetType();
 
     // An interface doesn't report the members of those it extends.
+    // The methods that .Name may call on a value of a type.
+    internal static IEnumerable<MethodInfo> InstanceMethods(Type type, string name) =>
+        InstanceMembersOf(type, name).OfType<MethodInfo>();
+
     private static MemberInfo[] InstanceMembersOf(Type type, string name)
     {
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;

@@ -137,13 +137,13 @@ public sealed partial class Evaluator
             return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
 
         if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
-            return (head.ToSyntax(), 1, Members(type, head.Name, BindingFlags.Static));
+            return (head.ToSyntax(), 1, StaticMethods(type, head.Name));
 
         if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1)
         {
             // What was found by evaluating is for the call that was being made, which may not be the one in the source.
             var of = target is { } found && head.Equals(found.Method) ? found.Type : TypeOfTarget(call[1], env);
-            if (of is not null) return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+            if (of is not null) return (head.ToSyntax(), 2, DotNet.InstanceMethods(of, head.Name[1..]).Select(Reflected));
         }
 
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
@@ -166,8 +166,8 @@ public sealed partial class Evaluator
         _ => null
     };
 
-    private static IEnumerable<Parameters> Members(Type type, string name, BindingFlags kind) =>
-        type.GetMethods(BindingFlags.Public | kind).Where(m => m.Name == name).Select(Reflected);
+    private static IEnumerable<Parameters> StaticMethods(Type type, string name) =>
+        type.GetMethods(BindingFlags.Public | BindingFlags.Static).Where(m => m.Name == name).Select(Reflected);
 
     private static Parameters Reflected(MethodBase method)
     {

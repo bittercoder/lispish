@@ -383,10 +383,17 @@ public sealed partial class Evaluator
         var args = new SExprBase[call.Count - 1];
         var count = 0;
         var takesTypes = callee is BuiltinFunction { TakesTypes: true };
-        foreach (var argument in call.Rest)
-            args[count++] = takesTypes
-                ? await Carry(EvalArgumentAsync(argument, env))
-                : await Carry(EvalAsync(argument, env, tail: false));
+        try
+        {
+            foreach (var argument in call.Rest)
+                args[count++] = takesTypes
+                    ? await Carry(EvalArgumentAsync(argument, env))
+                    : await Carry(EvalAsync(argument, env, tail: false));
+        }
+        catch (EvalException e) when (takesTypes && count > 1 && IsUnboundMethodArgument(call, count, env))
+        {
+            throw WithTargetType(e, call, count, args[0], env);
+        }
 
         var written = call;
         while ((object)callee == _apply)

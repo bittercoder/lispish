@@ -361,6 +361,9 @@ public sealed class HintTests : IDisposable
     [InlineData("(define (make) (new System.Text.StringBuilder)) (.Append (make) value 1)", "(.Append (make) 1)")]
     [InlineData("(.Substring (.ToUpper \"hello\") startIndex 1 length 2)", "(.Substring (.ToUpper \"hello\") 1 2)")]
     [InlineData("(define (make) \"hello\") (define (f) (.Substring (make) startIndex 1)) (f)", "(.Substring (make) 1)")]
+    [InlineData("(define (make) \"hello\") (await ((async-lambda () (.Substring (make) startIndex 1))))", "(.Substring (make) 1)")]
+    [InlineData("(define (make) \"hello\") (await ((async-lambda () (.Substring (await (System.Threading.Tasks.Task:FromResult (make))) startIndex 1))))", "(.Substring (await (System.Threading.Tasks.Task:FromResult (make))) 1)")]
+    [InlineData("(define (make) (new System.Collections.Generic.List<System.String>)) (.Add (cast System.Collections.Generic.IList<System.String> (make)) item \"a\")", "(.Add (cast System.Collections.Generic.IList<System.String> (make)) \"a\")")]
     public void The_type_a_method_was_to_be_called_on_is_found_from_the_object(string source, string corrected)
     {
         var diagnostic = Explains(source);
