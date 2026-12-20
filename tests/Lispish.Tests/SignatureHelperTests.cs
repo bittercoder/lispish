@@ -132,7 +132,7 @@ public class SignatureHelperTests
     [Fact]
     public void AnInstanceMemberWrittenWithADotFirstSkipsTheObject()
     {
-        Assert.Equal("(Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (.Substring s 1 ")!.Label);
+        Assert.Equal("(.Substring startIndex:Int32 length:Int32)", Help("(let (s \"abc\") (.Substring s 1 ")!.Label);
         Assert.Equal(1, Help("(let (s \"abc\") (.Substring s 1 ")!.Active);
     }
 
