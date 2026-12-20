@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-[Collection("Console")]
+[TestClass(DisableParallelization = true)]
 public class PrintResultTests
 {
     [Fact]

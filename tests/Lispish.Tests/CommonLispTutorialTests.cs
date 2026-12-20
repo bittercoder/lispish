@@ -8,6 +8,7 @@ namespace Lispish.Tests;
 /// The indexes that still fail are listed, so progress is ratcheted: a form that was expected to pass must keep
 /// passing, and a form that now passes must be taken off the list.
 /// </summary>
+[TestClass(DisableParallelization = true)]
 public class CommonLispTutorialTests
 {
     // Indexes into common-lisp-tutorial-forms.json of the forms that error today.

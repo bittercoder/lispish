@@ -2,6 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
+[TestClass(DisableParallelization = true)]
 public class DocstringTests
 {
     private static Evaluator Run(string source)

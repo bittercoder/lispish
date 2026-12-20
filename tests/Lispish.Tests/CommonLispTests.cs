@@ -3,6 +3,7 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>The opt-in Common Lisp layer: <c>#'f</c> in the reader, and the common-lisp module.</summary>
+[TestClass(DisableParallelization = true)]
 public class CommonLispTests
 {
     private static string Eval(string source)
