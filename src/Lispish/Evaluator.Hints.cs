@@ -7,7 +7,28 @@ public sealed partial class Evaluator
     private EvalException Unbound(Symbol symbol, Environment env, SourcePosition at) =>
         new(UnboundMessage(symbol, env), at) { Explain = where => ExplainUnbound(symbol.Name, env, where) };
 
-    private Diagnostic ExplainUnbound(string name, Environment env, SourcePosition at)
+    // The .Method that was being called, what it was to be called on as written, and the type that turned out to be.
+    private readonly record struct MethodTarget(Symbol Method, SExprBase Written, Type Type);
+
+    // Whether item index of a call of .Method is a name that nothing has.
+    private static bool IsUnboundMethodArgument(List call, int index, Environment env) =>
+        call.First is Symbol { Package: null } head && head.Name.StartsWith('.')
+        && call[index] is Symbol { Package: null } name && !name.Name.Contains('<')
+        && !(name.Home ?? env).TryLookup(name, out _);
+
+    // The error for such a name, to be explained knowing what the method was to be called on. That has been evaluated, so
+    // its type is known even where the source does not say.
+    private EvalException WithTargetType(EvalException error, List call, int index, SExprBase target, Environment env)
+    {
+        if (DotNet.TargetType(target) is not { } type)
+            return error;
+
+        var (method, name) = (new MethodTarget((Symbol)call.First, call[1], type), (Symbol)call[index]);
+        var scope = name.Home ?? env; // where it was looked for
+        return error.Explaining(error.Position, at => ExplainUnbound(name.Name, scope, at, method));
+    }
+
+    private Diagnostic ExplainUnbound(string name, Environment env, SourcePosition at, MethodTarget? target = null)
     {
         var slash = name.IndexOf('/');
         if (slash > 0 && slash < name.Length - 1 && env.TryLookupModuleAlias(name[..slash], out var module))
@@ -29,7 +50,7 @@ public sealed partial class Evaluator
             if ((ExplainPartWords(around, env, name) ?? ExplainClauseWords(around, env, name)) is { } parts)
                 return parts with { Primary = new Label(default, $"nothing is named {name}") };
 
-        if (ExplainParameterName(name, env, at) is { } explained) return explained;
+        if (ExplainParameterName(name, env, at, target) is { } explained) return explained;
 
         return new Diagnostic("Unbound symbol")
         {
