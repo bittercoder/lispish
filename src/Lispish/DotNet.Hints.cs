@@ -41,7 +41,7 @@ internal static partial class DotNet
     {
         var flags = BindingFlags.Public
             | (isStatic ? BindingFlags.Static | BindingFlags.FlattenHierarchy : BindingFlags.Instance);
-        var names = type.GetMembers(flags)
+        var names = MembersOf(type, flags)
             .Where(m => m is FieldInfo { IsSpecialName: false } or PropertyInfo or EventInfo
                 or MethodInfo { IsSpecialName: false })
             .Select(m => m.Name)

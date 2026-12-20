@@ -215,7 +215,7 @@ public sealed partial class Completer
     private static IEnumerable<(string Name, Type? Type, string Detail)> InstanceMembers(Type type)
     {
         IEnumerable<Type> sources = type.IsInterface ? [type, .. type.GetInterfaces(), typeof(object)] : [type];
-        foreach (var member in sources.SelectMany(t => t.GetMembers(InstanceFlags)))
+        foreach (var member in sources.SelectMany(t => DotNet.MembersOf(t, InstanceFlags)))
         {
             Type? given;
             string detail;
@@ -354,6 +354,7 @@ public sealed partial class Completer
     {
         if (type.ContainsGenericParameters) return [];
         IEnumerable<Type> sources = type.IsInterface && !isStatic ? [type, .. type.GetInterfaces(), typeof(object)] : [type];
-        return sources.SelectMany(t => t.GetMethods(isStatic ? StaticFlags : InstanceFlags)).Where(m => m.Name == name && !m.IsSpecialName);
+        return sources.SelectMany(t => DotNet.MembersOf(t, isStatic ? StaticFlags : InstanceFlags)).OfType<MethodInfo>()
+            .Where(m => m.Name == name && !m.IsSpecialName);
     }
 }

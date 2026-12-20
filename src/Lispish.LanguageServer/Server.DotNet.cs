@@ -9,7 +9,6 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private const BindingFlags StaticMembers = BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy;
 
     private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
@@ -27,11 +26,11 @@ internal sealed partial class Server
             {
                 if (!FrameworkType(qualified.Type, out var type))
                     add(qualified.Range, $"'{qualified.Type}' is not a .NET type", Warning, "unknown-type");
-                else if (!type.ContainsGenericParameters && type.GetMember(member, StaticMembers).Length == 0)
+                else if (!type.ContainsGenericParameters && DotNet.StaticMembers(type, member).Length == 0)
                     add(qualified.Range, $"'{qualified.Type}' has no public static member '{member}'", Warning, "unknown-member");
             }
             else if (ClassOf(file, qualified.Type) is { } statics && !statics.Contains(member)
-                     && typeof(object).GetMember(member, StaticMembers).Length == 0)
+                     && DotNet.StaticMembers(typeof(object), member).Length == 0)
                 add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member");
         }
     }

@@ -44,9 +44,9 @@ internal static class Inspect
     {
         var members = new List<(string, SExprBase)>();
         const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-        foreach (var f in o.GetType().GetFields(flags).OrderBy(f => f.Name, StringComparer.Ordinal))
+        foreach (var f in DotNet.MembersOf(o.GetType(), flags).OfType<FieldInfo>().OrderBy(f => f.Name, StringComparer.Ordinal))
             members.Add((f.Name, Read(() => f.GetValue(o))));
-        foreach (var p in o.GetType().GetProperties(flags).Where(p => p.GetIndexParameters().Length == 0)
+        foreach (var p in DotNet.MembersOf(o.GetType(), flags).OfType<PropertyInfo>().Where(p => p.GetIndexParameters().Length == 0)
                      .OrderBy(p => p.Name, StringComparer.Ordinal))
             members.Add((p.Name, Read(() => p.GetValue(o))));
         return members;

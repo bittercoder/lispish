@@ -36,6 +36,10 @@ internal static partial class DotNet
         private readonly Lazy<MethodInfo[]> _conversions = new(() => type.GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(m => m.Name is "op_Implicit" or "op_Explicit").ToArray());
 
+        private readonly ConcurrentDictionary<BindingFlags, MemberInfo[]> _all = new();
+
+        public MemberInfo[] All(BindingFlags flags) => _all.GetOrAdd(flags, f => type.GetMembers(f));
+
         public MemberInfo[] Instance(string name) => _instance.GetOrAdd(name, n => FindInstanceMembers(type, n));
 
         public MemberInfo[] Static(string name) => _static.GetOrAdd(name, n => type.GetMember(n, StaticFlags));
@@ -86,6 +90,9 @@ internal static partial class DotNet
 
     /// <summary>The public static members of a name, including those inherited, as <c>Type:Member</c> reads them.</summary>
     internal static MemberInfo[] StaticMembers(Type type, string name) => StaticMembersOf(type, name);
+
+    /// <summary>Every public member of a type of the kind the flags ask for. Shared, so it must not be changed.</summary>
+    internal static MemberInfo[] MembersOf(Type type, BindingFlags flags) => ProfileOf(type).All(flags);
 
     private static MethodInfo[] OperatorsOf(Type type, string name) => ProfileOf(type).Operators(name);
 
