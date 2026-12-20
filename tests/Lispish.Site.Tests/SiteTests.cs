@@ -357,6 +357,23 @@ public sealed class SiteTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Output, "search.js")));
     }
 
+    // Nothing in the header may appear or move once the page is painted, or it flickers from page to page.
+    [Fact]
+    public void TheHeader_HasItsPlacesFromTheStart()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        var header = page[page.IndexOf("<header", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.DoesNotContain(" hidden>", header.Replace("aria-label=\"Search results\" hidden>", ""));
+        Assert.Contains("src=\"../logo.svg\" width=\"95\" height=\"30\"", header);
+        Assert.Contains("src=\"../logo-dark.svg\" width=\"95\" height=\"30\"", header);
+        var after = page[(page.IndexOf("</header>", StringComparison.Ordinal) + "</header>".Length)..].TrimStart();
+        Assert.StartsWith("<script>", after);
+        Assert.Contains("dataset.mode", after[..after.IndexOf("</script>", StringComparison.Ordinal)]);
+    }
+
     // Before the page is painted, so that a hidden navigation does not flash open.
     [Fact]
     public void TheNavigationState_IsAppliedBeforeTheStyles()

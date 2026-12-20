@@ -32,5 +32,4 @@ export function mountThemeToggle(button) {
     });
     system.addEventListener('change', label);
     label();
-    button.hidden = false;
 }

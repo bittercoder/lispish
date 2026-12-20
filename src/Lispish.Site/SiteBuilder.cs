@@ -252,13 +252,14 @@ public static class SiteBuilder
             {styles}</head>
             <body>
             <header class="top">
-            <button type="button" class="iconbtn" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true" hidden>{Icons.Menu}</button>
-            <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" alt="Lispish"></a>
+            <button type="button" class="iconbtn needs-script" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true">{Icons.Menu}</button>
+            <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" width="95" height="30" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" width="95" height="30" alt="Lispish"></a>
             <span class="grow"></span>
-            <div class="searchbox" role="search" hidden>{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
+            <div class="searchbox needs-script" role="search">{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
             <span class="grow"></span>
-            <button type="button" class="iconbtn" id="theme" hidden>{Icons.Moon}{Icons.Sun}</button>
+            <button type="button" class="iconbtn needs-script" id="theme">{Icons.Moon}{Icons.Sun}</button>
             {topLinks}</header>
+            <script>{ShowThemeMode}</script>
             <div class="shell">
             <nav class="side" id="side" aria-label="Pages">
             {navigation}</nav>
@@ -297,6 +298,11 @@ public static class SiteBuilder
         "new ResizeObserver(()=>{const now=side.clientWidth>0;if(now&&!shown)place();shown=now}).observe(side);" +
         "addEventListener('pagehide',()=>{if(side.clientWidth)try{sessionStorage.setItem(key,side.scrollTop)}catch{}});" +
         "addEventListener('pageshow',event=>{if(event.persisted)place()})}";
+
+    // The theme button's icon shows the theme that is in use, from the start. theme.js, which comes later, keeps it so.
+    private const string ShowThemeMode =
+        "document.getElementById('theme').dataset.mode=document.documentElement.dataset.theme??" +
+        "(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')";
 
     private static class Icons
     {

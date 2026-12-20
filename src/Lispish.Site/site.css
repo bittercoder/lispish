@@ -108,8 +108,10 @@ code, pre {
     color: var(--ink);
 }
 
-.iconbtn[hidden] {
-    display: none;
+/* What needs a script to work keeps its place without one, unseen. The head's script, which runs before anything is
+   painted, sets data-nav. */
+html:not([data-nav]) .needs-script {
+    visibility: hidden;
 }
 
 svg {
@@ -160,10 +162,6 @@ svg {
     position: relative;
     flex: 0 1 460px;
     width: 100%;
-}
-
-.searchbox[hidden] {
-    display: none;
 }
 
 .searchbox > svg {
