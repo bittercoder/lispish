@@ -172,6 +172,92 @@ public sealed class HintTests : IDisposable
         Assert.Equal(("Not a function", hint), (diagnostic.Title, diagnostic.Hint));
     }
 
+    [Theory]
+    [InlineData("(5)", "Parentheses always mean a call, so (5) calls 5. To give the value itself, write it without them: 5. "
+        + "To make a list of it, use (list 5) or '(5).")]
+    [InlineData("(if false (5) (4))", "Parentheses always mean a call, so (4) calls 4. To give the value itself, write it "
+        + "without them: 4. To make a list of it, use (list 4) or '(4).\n\nDid you mean:\n\n    (if false 5 4)")]
+    public void A_value_alone_in_parentheses_says_to_leave_them_off(string source, string hint) =>
+        Assert.Equal(hint, Explains(source).Hint);
+
+    [Theory]
+    [InlineData("(if (= 1 2) then (5) else (4))", "(if (= 1 2) 5 4)")]
+    [InlineData("(if true then 5)", "(if true 5)")]
+    [InlineData("(if false then 5)", "(if false 5)")]
+    [InlineData("(if true 5 else 4)", "(if true 5 4)")]
+    [InlineData("(if test true then 1 else 2)", "(if true 1 2)")]
+    [InlineData("(define (f) (if true then (g) else 2)) (f)", "(if true (g) 2)")]
+    [InlineData("(await ((async-lambda () (if true then 1 else 2))))", "(if true 1 2)")]
+    public void Naming_the_parts_of_if_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("if expects (if test then) or (if test then else)", diagnostic.Title);
+        Assert.Contains("given by position", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Fact]
+    public void The_parts_of_if_may_be_the_names_of_variables() =>
+        Assert.Equal("2", new Evaluator().EvalAll("(define then 1) (define else 2) (if false then else)").ToSyntax());
+
+    [Theory]
+    [InlineData("(define (add a b) (+ a b)) (add a 1 b 2)", "(add 1 2)")]
+    [InlineData("(defrecord Order (id total)) (Order id 1 total (+ 1 1))", "(Order 1 (+ 1 1))")]
+    [InlineData("(defgeneric area (shape)) (area shape 1)", "(area 1)")]
+    [InlineData("(define (add a b) (+ a b)) (add a b)", null)]
+    [InlineData("(map f coll)", null)]
+    [InlineData("(define (f a &key b) a) (f 1 b 2)", "(f 1 :b 2)")]
+    public void Naming_a_parameter_in_a_call_says_arguments_go_by_position(string source, string? corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Equal("Unbound symbol", diagnostic.Title);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(define (add a b) (+ a b)) (add totl 1)")]
+    [InlineData("(define (add a b) (+ a b)) (+ a 1)")]
+    public void A_name_that_is_no_parameter_of_the_function_called_is_only_unbound(string source) =>
+        Assert.Null(Explains(source).Text);
+
+    [Theory]
+    [InlineData("(cond test false result 1 test true result 2)", "(cond false 1 true 2)")]
+    [InlineData("(cond false (1) else (2))", "(cond false 1 true 2)")]
+    [InlineData("(cond true then 5)", "(cond true 5)")]
+    public void Naming_the_parts_of_cond_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("cond takes a test and then its result", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Fact]
+    public void Naming_a_parameter_of_a_macro_shows_the_call_without_the_names()
+    {
+        var diagnostic = Explains("(defmacro m (a b) `(list ,a ,b)) (m a 1 b 2)");
+        Assert.Equal("Wrong number of arguments", diagnostic.Title);
+        Assert.EndsWith("Did you mean:\n\n    (m 1 2)", diagnostic.Hint);
+    }
+
+    [Fact]
+    public void A_macro_given_a_parameter_name_in_place_of_a_value_says_so() =>
+        Assert.Contains("name of a parameter of m", Explains("(defmacro m (a) a) (m a)").Text);
+
+    [Theory]
+    [InlineData("(System.Math:Max val1 1 val2 2)", "(System.Math:Max 1 2)")]
+    [InlineData("(new System.Version major 1 minor 2)", "(new System.Version 1 2)")]
+    [InlineData("(.Substring \"hello\" startIndex 1 length 2)", "(.Substring \"hello\" 1 2)")]
+    [InlineData("(define s \"hello\") (.Substring s startIndex 1)", "(.Substring s 1)")]
+    [InlineData("(.Append (new System.Text.StringBuilder) value 1)", "(.Append (new System.Text.StringBuilder) 1)")]
+    [InlineData("(System.Math:Abs value)", null)]
+    public void Naming_a_parameter_of_a_dotnet_member_says_arguments_go_by_position(string source, string? corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("name of a parameter", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

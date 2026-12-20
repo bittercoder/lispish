@@ -264,7 +264,14 @@ public sealed partial class Evaluator
             return known.Code;
 
         var scope = new Environment(macro.Environment) { Frame = Frame.Call };
-        Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
+        try
+        {
+            Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
+        }
+        catch (EvalException error)
+        {
+            throw WithNamesHint(error, macro, call, env);
+        }
 
         var outer = (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync);
         // The macro's own code is not for EvalAsync, though what it asks awaits? about is.

@@ -823,14 +823,15 @@ public sealed partial class Evaluator
     // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.
     private SExprBase SelectBranch(List list, Environment env)
     {
-        CheckIf(list);
+        CheckIf(list, env);
         return Branch(list, Eval(list[1], env));
     }
 
-    private static void CheckIf(List list)
+    private static void CheckIf(List list, Environment env)
     {
-        if (list.Count is not (3 or 4))
-            throw new EvalException("if expects (if test then) or (if test then else)", list.Position);
+        // The names of the parts, where the parts should be, are reported even if there are few enough of them.
+        if (list.Count is not (3 or 4) || IsPartName(list[2], env) || list.Count == 4 && IsPartName(list[3], env))
+            throw BadIf(list, env);
     }
 
     private static SExprBase Branch(List list, SExprBase test)
@@ -843,15 +844,15 @@ public sealed partial class Evaluator
     // evaluated in tail position. If none is true the answer is nil.
     private SExprBase SelectClause(List form, Environment env)
     {
-        CheckCond(form);
+        CheckCond(form, env);
         for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
             if (IsTruthy(Eval(clause.First, env))) return clause.Rest.First;
         return NilValue.Instance;
     }
 
-    private static void CheckCond(List form)
+    private static void CheckCond(List form, Environment env)
     {
-        if (form.Count % 2 == 0) throw new EvalException("cond expects pairs of a test and a result", form.Position);
+        if (form.Count % 2 == 0) throw BadCond(form, env);
     }
 
     // (and expr...) and (or expr...) stop at the first value that decides the answer, which is false for "and" and

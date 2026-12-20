@@ -1,0 +1,268 @@
+using System.Reflection;
+
+namespace Lispish;
+
+// Working out what was probably meant by code that failed, to show it written correctly. All of this is done only when
+// an error is shown.
+public sealed partial class Evaluator
+{
+    private const int MaxCorrection = 80; // characters of a corrected form that is worth showing
+
+    // A value that is written as itself.
+    private static bool IsValue(SExprBase code) => code
+        is IntValue or BigIntValue or ByteValue or RatioValue or DecimalValue or FloatValue or DoubleValue
+        or StringValue or CharacterValue or BooleanValue or NilValue;
+
+    // (5), which was most likely meant as 5.
+    private static SExprBase Unwrapped(SExprBase code) =>
+        code is List { Count: 1 } list && IsValue(list.First) ? list.First : code;
+
+    // then or else, written as if it said what follows it. It may be the name of a variable, which is fine.
+    private static bool IsPartName(SExprBase code, Environment env) =>
+        code is Symbol { Package: null, Name: "then" or "else" } name && !env.TryLookup(name, out _);
+
+    private static EvalException BadIf(List list, Environment env)
+    {
+        const string message = "if expects (if test then) or (if test then else)";
+        var named = list.Rest.OfType<Symbol>()
+            .Where(s => s is { Package: null, Name: "test" or "then" or "else" } && !env.TryLookup(s, out _))
+            .ToList();
+        if (!named.Any(s => s.Name != "test")) return new EvalException(message, list.Position);
+
+        return new EvalException(message, list.Position)
+        {
+            Explain = _ =>
+            {
+                var names = named.Select(s => s.Name).Distinct().ToList();
+                var kept = list.Where(item => !named.Any(n => ReferenceEquals(n, item))).ToList();
+                var corrected = kept.Count is 3 or 4 ? new List([.. kept.Select(Unwrapped)]).ToSyntax() : null;
+                var are = names.Count == 1 ? "is the name of a part" : "are the names of parts";
+                return new Diagnostic(message)
+                {
+                    Text = $"{Suggest.Join(names)} {are} of if, not words to write. "
+                        + "The parts are given by position.",
+                    ExpectedIntro = "Did you mean:",
+                    Expected = corrected,
+                    Hint = corrected is not null && kept.Any(item => Unwrapped(item) != item)
+                        ? "Parentheses mean a call, so a value such as 5 is written without them."
+                        : null
+                };
+            }
+        };
+    }
+
+    // A word written in cond as if it said what a part is, or else, as other languages end with.
+    private static bool IsCondWord(SExprBase code, Environment env) =>
+        code is Symbol { Package: null, Name: "test" or "result" or "then" or "else" } word
+        && !env.TryLookup(word, out _);
+
+    private static EvalException BadCond(List form, Environment env) =>
+        new("cond expects pairs of a test and a result", form.Position)
+        {
+            Explain = form.Rest.Any(item => IsCondWord(item, env)) ? _ => ExplainCondWords(form, env) : null
+        };
+
+    private static Diagnostic ExplainCondWords(List form, Environment env)
+    {
+        var kept = new System.Collections.Generic.List<SExprBase>();
+        foreach (var item in form)
+        {
+            if (!IsCondWord(item, env)) kept.Add(Unwrapped(item));
+            else if (((Symbol)item).Name == "else") kept.Add(BooleanValue.True);
+        }
+
+        var corrected = kept.Count >= 3 && kept.Count % 2 == 1 ? new List([.. kept]).ToSyntax() : null;
+        return new Diagnostic("cond expects pairs of a test and a result")
+        {
+            Text = "cond takes a test and then its result, over and over, with no words to say which is which. "
+                + "For a result when no other test is true, make the last test true.",
+            ExpectedIntro = "Did you mean:",
+            Expected = corrected?.Length > MaxCorrection ? null : corrected
+        };
+    }
+
+    // A macro's arguments are not evaluated, so names written in its call are only found out by there being too many.
+    private static EvalException WithNamesHint(EvalException error, MacroValue macro, List call, Environment env)
+    {
+        var takes = Listed(macro.Parameters.Select(p => p.ToSyntax()));
+        if (WithoutNames(call, takes, env) is not { } corrected) return error;
+
+        return error.Placed(error.Position, error.Diagnostic with
+        {
+            Hint = "Arguments are given by position, without the names of the parameters. "
+                + $"Did you mean:\n\n    {corrected}"
+        });
+    }
+
+    // What a function takes: the names given by position, how few and how many of those it takes, and its &key names.
+    private sealed record Parameters(string[] Positional, int Required, int Most, string[] Keys);
+
+    private static Parameters Listed(IEnumerable<string> written, bool allRequired = true)
+    {
+        var all = written.ToArray();
+        var names = all.Where(n => !n.StartsWith('&')).ToArray();
+        var rest = Array.IndexOf(all, "&");
+        return rest < 0
+            ? new(names, allRequired ? names.Length : 0, names.Length, [])
+            : new(names, rest, int.MaxValue, []);
+    }
+
+    private static Parameters? ParametersOf(Symbol head, Environment env)
+    {
+        if (!env.TryLookup(head, out var function)) return null;
+        return function switch
+        {
+            ClosureValue closure => new(
+                [.. closure.Parameters.Take(closure.Parameters.Length - closure.KeyCount)],
+                closure.Required,
+                closure.IsVariadic ? int.MaxValue : closure.Parameters.Length - closure.KeyCount,
+                [.. closure.Parameters.Skip(closure.Parameters.Length - closure.KeyCount)]),
+            MacroValue macro => Listed(macro.Parameters.Select(p => p.ToSyntax())),
+            GenericFunction { Parameters: { } written } => Listed(
+                written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
+            BuiltinFunction { Signature: { } signature } => Listed(signature.Split(' ')),
+            BuiltinFunction when env.TryLookupType(head.Name, out var record) => Listed(record.Fields),
+            _ => null
+        };
+    }
+
+    // What may take the arguments of a call, and how many items come before them: one of these, or for a .NET member,
+    // each of those with its name.
+    private static (string Called, int Skip, IEnumerable<Parameters> Takes)? Called(List call, Environment env)
+    {
+        if (call.First is not Symbol head) return null;
+
+        if (head is { Package: null, Name: "new" } && call.Count > 1 && TypeNamedBy(call[1], env) is { } made)
+            return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
+
+        if (head.Package is { } package && DotNet.TryFindType(ExpandAliases(package, env), out var type))
+            return (head.ToSyntax(), 1, Members(type, head.Name, BindingFlags.Static));
+
+        if (head.Package is null && head.Name.StartsWith('.') && call.Count > 1 && TypeOfTarget(call[1], env) is { } of)
+            return (head.ToSyntax(), 2, Members(of, head.Name[1..], BindingFlags.Instance));
+
+        return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
+    }
+
+    private static Type? TypeNamedBy(SExprBase code, Environment env) =>
+        code is Symbol name && DotNet.TryFindType(ExpandAliases(name.ToSyntax(), env), out var type) ? type : null;
+
+    // The type of what a member is called on, where that is known without evaluating anything.
+    private static Type? TypeOfTarget(SExprBase code, Environment env) => code switch
+    {
+        StringValue => typeof(string),
+        Symbol name when env.TryLookup(name, out var value) => value switch
+        {
+            StringValue => typeof(string),
+            DotNetObject { Value: { } inner } => inner.GetType(),
+            _ => null
+        },
+        List { Count: > 1 } made when made.First is Symbol { Package: null, Name: "new" } => TypeNamedBy(made[1], env),
+        _ => null
+    };
+
+    private static IEnumerable<Parameters> Members(Type type, string name, BindingFlags kind) =>
+        type.GetMethods(BindingFlags.Public | kind).Where(m => m.Name == name).Select(Reflected);
+
+    private static Parameters Reflected(MethodBase method)
+    {
+        var all = method.GetParameters();
+        var names = all.Select(p => p.Name ?? "").ToArray();
+        var spread = all.Length > 0 && all[^1].IsDefined(typeof(ParamArrayAttribute));
+        return new(names, all.Count(p => !p.IsOptional) - (spread ? 1 : 0), spread ? int.MaxValue : all.Length, []);
+    }
+
+    // A name that was written in a call as if to say which parameter a value is for.
+    private static Diagnostic? ExplainParameterName(string name, Environment env, SourcePosition at)
+    {
+        if (EnclosingForms(at) is not [var call, ..] || Called(call, env) is not var (called, skip, all)) return null;
+
+        var named = all.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
+        if (named.Count == 0) return null;
+
+        return new Diagnostic("Unbound symbol")
+        {
+            Primary = new Label(default, $"nothing is named {name}"),
+            Text = $"{name} is the name of a parameter of {called}, not something to write before its "
+                + (named[0].Keys.Contains(name)
+                    ? $"value. It is an &key parameter, so write :{name}."
+                    : "value. Arguments are given by position."),
+            ExpectedIntro = "Did you mean:",
+            // Of a member with several methods, the first that the values would fit.
+            Expected = named.Select(t => WithoutNames(call, t, env, skip)).FirstOrDefault(c => c is not null)
+        };
+    }
+
+    // The call with each parameter's name taken from before its value, or changed to a keyword for &key. It is only
+    // given if every name was where its value would then go, and the number of arguments is one the function takes.
+    private static string? WithoutNames(List call, Parameters takes, Environment env, int skip = 1)
+    {
+        var items = call.ToArray();
+        var kept = items.Take(skip).ToList();
+        var (positional, changed) = (0, false);
+
+        bool Names(SExprBase item, string[] names) =>
+            item is Symbol { Package: null } symbol && names.Contains(symbol.Name) && !env.TryLookup(symbol, out _);
+
+        for (var i = skip; i < items.Length; i++)
+        {
+            var followed = i + 1 < items.Length && !Names(items[i + 1], takes.Positional);
+            if (followed && Names(items[i], takes.Keys))
+            {
+                kept.Add(new KeywordValue(((Symbol)items[i]).Name));
+                kept.Add(Unwrapped(items[++i]));
+                changed = true;
+                continue;
+            }
+
+            if (followed && Names(items[i], takes.Positional))
+            {
+                if (positional >= takes.Positional.Length || takes.Positional[positional] != ((Symbol)items[i]).Name)
+                    return null;
+                changed = true;
+                continue;
+            }
+
+            if (Names(items[i], takes.Positional)) return null;
+            kept.Add(Unwrapped(items[i]));
+            positional++;
+        }
+
+        if (!changed || positional < takes.Required || positional > takes.Most) return null;
+        var corrected = new List([.. kept]).ToSyntax();
+        return corrected.Length > MaxCorrection ? null : corrected;
+    }
+
+    // The lists, as they are in the source, around what is at a position, the innermost first. The first has it as one
+    // of its items. There are none if the source is not kept.
+    private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at)
+    {
+        var found = new System.Collections.Generic.List<List>();
+        if (!at.IsKnown || SourceStore.Find(at) is not { } source) return found;
+
+        try
+        {
+            foreach (var expression in Parser.ParseAll(source.Text))
+                if (Holds(expression)) break;
+        }
+        catch (ParseException)
+        {
+            // What does not parse has no forms to show.
+        }
+
+        return found;
+
+        bool Holds(SExprBase code)
+        {
+            if (code is not List list) return false;
+            foreach (var item in list)
+            {
+                if ((item.Position.Line != at.Line || item.Position.Column != at.Column) && !Holds(item)) continue;
+                found.Add(list);
+                return true;
+            }
+
+            return false;
+        }
+    }
+}
