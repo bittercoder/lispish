@@ -39,9 +39,7 @@ internal static partial class DotNet
 
     private static string? MemberHint(Type type, string name, bool isStatic)
     {
-        var flags = BindingFlags.Public
-            | (isStatic ? BindingFlags.Static | BindingFlags.FlattenHierarchy : BindingFlags.Instance);
-        var names = MembersOf(type, flags)
+        var names = MembersOf(type, isStatic ? StaticFlags : InstanceFlags)
             .Where(m => m is FieldInfo { IsSpecialName: false } or PropertyInfo or EventInfo
                 or MethodInfo { IsSpecialName: false })
             .Select(m => m.Name)

@@ -68,6 +68,7 @@ internal static partial class DotNet
         if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
         {
             LoadFramework();
+            generation = Volatile.Read(ref _assemblies); // what loading the framework added is searched next
             if (!TryFindLoaded(metadataName, out type) && !TryFindNested(metadataName, out type))
             {
                 if (Misses.Count < 10_000) Misses[name] = generation;

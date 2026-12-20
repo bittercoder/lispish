@@ -37,6 +37,13 @@ internal static partial class DotNet
             .Where(m => m.Name is "op_Implicit" or "op_Explicit").ToArray());
 
         private readonly ConcurrentDictionary<BindingFlags, MemberInfo[]> _all = new();
+        private readonly Lazy<Type?> _elementType = new(() => FindElementType(type));
+        private readonly Lazy<(Type, ConstructorInfo)?> _collection = new(() => FindCollection(type));
+
+        // What a list given to a parameter of this type is made into; see ElementTypeFor and CollectionFor.
+        public Type? ElementType => _elementType.Value;
+
+        public (Type Element, ConstructorInfo Constructor)? Collection => _collection.Value;
 
         public MemberInfo[] All(BindingFlags flags) => _all.GetOrAdd(flags, f => type.GetMembers(f));
 

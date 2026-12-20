@@ -9,7 +9,6 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-
     private void DotNetNames(FileInfo file, List<SymbolResolver.Use> uses, SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
         bool Hidden(TextRange range) => opaque.Any(o => o.Start <= range.Start && range.End <= o.End);

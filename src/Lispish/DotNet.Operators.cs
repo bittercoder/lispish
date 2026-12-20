@@ -23,6 +23,7 @@ internal static partial class DotNet
             if (Natural(operand) is { } natural and not SExprBase && !types.Contains(natural.GetType()))
                 types.Add(natural.GetType());
         if (types.Count == 0) return [];
+        if (types.Count == 1) return OperatorsOf(types[0], method);
         if (!types.TrueForAll(IsFixed)) return Gather(method, types);
         var key = new OperatorKey(method, types.ToArray());
         return OperatorGroups.GetOrAdd(key, static k => Gather(k.Name, k.Types));

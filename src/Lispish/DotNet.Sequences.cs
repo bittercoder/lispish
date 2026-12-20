@@ -15,12 +15,7 @@ internal static partial class DotNet
     }
 
     // The element type of the array to make for a parameter, or null if a list should be passed to it as it is.
-    private static Type? ElementTypeFor(Type target) => IsFixed(target)
-        ? ElementTypes.GetOrAdd(target, static t => FindElementType(t))
-        : FindElementType(target);
-
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, Type?> ElementTypes = new();
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, (Type, ConstructorInfo)?> Collections = new();
+    private static Type? ElementTypeFor(Type target) => ProfileOf(target).ElementType;
 
     private static Type? FindElementType(Type target)
     {
@@ -37,9 +32,7 @@ internal static partial class DotNet
 
     // The element type of a collection class, such as List<T> or HashSet<T>, that can be made from a list, along with
     // the constructor that makes it. Null for any other type.
-    private static (Type Element, ConstructorInfo Constructor)? CollectionFor(Type target) => IsFixed(target)
-        ? Collections.GetOrAdd(target, static t => FindCollection(t))
-        : FindCollection(target);
+    private static (Type Element, ConstructorInfo Constructor)? CollectionFor(Type target) => ProfileOf(target).Collection;
 
     private static (Type Element, ConstructorInfo Constructor)? FindCollection(Type target)
     {
