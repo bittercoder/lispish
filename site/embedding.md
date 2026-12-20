@@ -19,12 +19,13 @@ Lispish is built for .NET 11, so your program has to target it too. To use .NET 
 ## Run source and read the result
 
 An `Evaluator` holds the definitions. `EvalAll` evaluates every expression in the text and gives the value of the last.
-What one call defines, the next can use.
+What one call defines, the next can use. It is `IDisposable`, so declare it with `using`, or call `Dispose` when you have
+finished with it: see [Disposing of an evaluator](#disposing-of-an-evaluator).
 
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 evaluator.EvalAll("(define (square x) (* x x))");
 
 var result = evaluator.EvalAll("(square 12)");
@@ -36,7 +37,7 @@ The result is a `SExprBase`. `ToSyntax()` writes it as Lispish would, and matchi
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 
 Console.WriteLine(Describe(evaluator.EvalAll("(+ 1 2)")));            // integer 3
 Console.WriteLine(Describe(evaluator.EvalAll("\"hi\"")));              // string hi
@@ -78,7 +79,7 @@ A lazy sequence runs its code as it is read, which can be for ever, and can thro
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 var sequence = (ISequence)evaluator.EvalAll("(map (lambda (n) (* n 10)) (list 1 2 3))");
 
 while (sequence.TryUncons(out var item, out var rest))
@@ -98,7 +99,7 @@ values, and any other object is kept as itself, so Lispish code can use its memb
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 var greet = evaluator.EvalAll("""
     (define (greet uri times)
       (str (.Host uri) " x" times))
@@ -117,7 +118,7 @@ using Lispish;
 
 var prices = new Dictionary<string, decimal> { ["apple"] = 0.5m };
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 evaluator.Define("price", args => Evaluator.FromDotNet(prices[((StringValue)args[0]).Value]));
 
 var result = evaluator.EvalAll("""(* 4 (price "apple"))""");
@@ -134,7 +135,7 @@ Text that does not parse throws `ParseException`, and an error while running thr
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 try
 {
     evaluator.EvalAll("""(System.Int32:Parse "forty")""");
@@ -165,7 +166,7 @@ The name is optional.
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 try
 {
     foreach (var expression in SourceStore.Parse("(define x 1)\n(+ x y)", "rules"))
@@ -184,7 +185,7 @@ A function written in C# gives more than a message by setting `Details`. The eva
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 evaluator.Define("close-order", args => throw new EvalException("order is closed", default)
 {
     Details = new Diagnostic("Order is closed") { Hint = "Make a new order." }
@@ -234,7 +235,7 @@ thread, or must not block it, use `EvalAsync` (one expression) or `EvalAllAsync`
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 var result = await evaluator.EvalAllAsync("(await (System.Threading.Tasks.Task:Delay 10)) 42");
 Console.WriteLine(result.ToSyntax()); // 42
 ```
@@ -249,7 +250,7 @@ Calling an async function gives a `DotNetObject` holding a `Task<object>`, whose
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 var call = evaluator.EvalAll("(define-async (answer) 42) (answer)");
 
 var answer = await (Task<object>)((DotNetObject)call).Value;
@@ -262,7 +263,7 @@ an error in it is given to `UnhandledAsyncError`. That writes it to standard err
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator
+using var evaluator = new Evaluator
 {
     UnhandledAsyncError = error => Console.Error.WriteLine($"handler failed: {error.Message}")
 };
@@ -291,7 +292,7 @@ These settings are properties of the `Evaluator`. Set them before the program ru
 ```csharp
 using Lispish;
 
-var evaluator = new Evaluator
+using var evaluator = new Evaluator
 {
     SharingCheck = SharingCheck.Strict,
     SharingWarning = message => Console.Error.WriteLine(message)

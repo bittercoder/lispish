@@ -316,7 +316,7 @@ curl -i http://localhost:5000/teapot
 ```csharp
 using Lispish.Web;
 
-var evaluator = LispishWeb.NewEvaluator();
+using var evaluator = LispishWeb.NewEvaluator();
 evaluator.EvalAll("""
     (defendpoints HelloEndpoints
       (get "/hello" () string "hi"))
@@ -328,3 +328,6 @@ server.WaitForShutdown();
 
 `Start` uses a free port if you give no address, and `server.BaseAddress` says which. `server.Services` is the
 application's `IServiceProvider`.
+
+[Dispose of the evaluator](embedding.md#disposing-of-an-evaluator) once the server has stopped, as `using` does here:
+what is declared last, the server, is disposed first.

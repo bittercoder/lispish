@@ -162,7 +162,7 @@ A program that hosts the evaluator can attach a debugger of its own, to build a 
 Protocol server. `Debugger` stops the program on the thread that is running it, and does what the handler returns.
 
 ```csharp
-var evaluator = new Evaluator();
+using var evaluator = new Evaluator();
 var debugger = new Debugger(evaluator) { StepIntoLibrary = false };
 debugger.SetBreakpoints("/path/to/main.lsp", [12, 30]);
 
@@ -177,6 +177,8 @@ debugger.Stopped += stop =>
 
 Script.Run("/path/to/main.lsp", [], Console.Error, evaluator);
 ```
+
+As with any `Evaluator`, [dispose of it](embedding.md#disposing-of-an-evaluator) when you are finished.
 
 The handler runs on the thread of the program, which waits until it returns. To let a person choose, wait in it. A
 debugger that is attached costs a check at each call. Without one there is none to speak of.
