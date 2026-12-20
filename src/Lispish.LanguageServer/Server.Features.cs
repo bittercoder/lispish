@@ -191,8 +191,9 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var cursor = CursorOffset(index, parameters);
         var items = new JsonArray();
+        var uri = (string)parameters!["textDocument"]!["uri"]!;
         var completions = new Completer(Evaluator).Complete(text, cursor);
-        if (completions.Items.Count == 0 && ClassStatics((string)parameters!["textDocument"]!["uri"]!, text, index, cursor) is { } statics)
+        if (completions.Items.Count == 0 && ClassStatics(uri, text, index, cursor) is { } statics)
             completions = statics;
         var start = completions.Items.Count > 0 ? completions.Start : index.NameStart(cursor);
         if (start is { } from && (from < cursor || completions.Items.Count > 0))
@@ -201,17 +202,17 @@ internal sealed partial class Server
             var range = index.Range(from, cursor);
             // The names of the text and of what it imports are for a name, not for what follows a colon or a slash.
             var plain = completions.Items.Count == 0 || completions.Start == index.NameStart(cursor) && typed.Length > 0 && !completions.Exclusive;
-            var own = !plain ? [] : _definedNames.GetValueOrDefault((string)parameters!["textDocument"]!["uri"]!, [])
+            var own = !plain ? [] : _definedNames.GetValueOrDefault(uri, [])
                 .Where(n => n.StartsWith(typed, StringComparison.OrdinalIgnoreCase) && n != typed);
             var kinds = completions.Items.Select((item, i) => (item, kind: completions.Kind(i))).ToDictionary(p => p.item, p => p.kind);
             var order = 0;
-            foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames((string)parameters["textDocument"]!["uri"]!, typed)).Distinct())
+            foreach (var name in completions.Items.Concat(own).Concat(!plain ? [] : ImportedNames(uri, typed)).Distinct())
                 items.Add(new JsonObject
                 {
                     ["label"] = name,
                     ["sortText"] = $"{order++:D5}", // the order the completer ranked them in
                     ["kind"] = ItemKind(kinds.GetValueOrDefault(name)),
-                    ["data"] = new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["name"] = name },
+                    ["data"] = new JsonObject { ["uri"] = uri, ["name"] = name },
                     ["textEdit"] = new JsonObject { ["range"] = range.DeepClone(), ["newText"] = name }
                 });
         }

@@ -61,7 +61,7 @@ public class ClassBodyHelpTests
     public void EachFormIsDescribedByHowItIsWritten()
     {
         var method = Items("(defclass MyClass (me|").Single();
-        Assert.Equal(14, (int?)method["kind"]); // keyword
+        Assert.Equal(14, (int?)method!["kind"]); // keyword
         var resolved = (string?)method["data"]?["name"];
         Assert.Equal("method", resolved);
     }
@@ -136,7 +136,7 @@ public class ClassBodyHelpTests
     {
         var items = Items("(defclass MyClass |");
         var method = items.Single(i => (string?)i!["label"] == "(method");
-        Assert.Equal("(method", (string?)method["textEdit"]!["newText"]);
+        Assert.Equal("(method", (string?)method!["textEdit"]!["newText"]);
         Assert.Equal(0, (int?)method["textEdit"]!["range"]!["start"]!["line"]);
         Assert.Equal(18, (int?)method["textEdit"]!["range"]!["start"]!["character"]);
         Assert.Empty(Labels("(if true |"));
@@ -156,7 +156,7 @@ public class ClassBodyHelpTests
         var items = Items("(define (incr x) x)\n(defclass Person)\n(defclass C (property P in|");
         Assert.DoesNotContain("incr", items.Select(i => (string)i!["label"]!));
         Assert.DoesNotContain("inc", items.Select(i => (string)i!["label"]!));
-        Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "int")["kind"]);
+        Assert.Equal(7, (int?)items.Single(i => (string?)i!["label"] == "int")!["kind"]);
         var all = Labels("(define (incr x) x)\n(defclass Person)\n(defclass C (property P |");
         Assert.Contains("Person", all);
         Assert.Contains("string", all);

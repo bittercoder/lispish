@@ -36,7 +36,7 @@ public class KeywordCompletionTests
     public void AKeywordIsOfferedWhereOneIsStarted_AndWithTheColon()
     {
         var item = Items("(require \"lib.lsp\" :re").Single(i => (string?)i!["label"] == ":refer");
-        Assert.Equal(19, (int?)item["textEdit"]!["range"]!["start"]!["character"]);
+        Assert.Equal(19, (int?)item!["textEdit"]!["range"]!["start"]!["character"]);
         Assert.Equal(":refer", (string?)item["textEdit"]!["newText"]);
         Assert.Equal(12, (int?)item["kind"]); // value
     }
