@@ -46,7 +46,7 @@ public class ClassBodyHelpTests
     public void AClassBodyOffersTheFormsOfItsMembers()
     {
         var labels = Labels("(defclass MyClass (|");
-        Assert.Equal(["constructor", "event", "method", "property", "static", ":attributes", ":extends", ":implements"], labels.Order(StringComparer.Ordinal).OrderBy(l => l.StartsWith(':')));
+        Assert.Equal(["constructor", "event", "field", "method", "property", "static", ":attributes", ":extends", ":implements"], labels.Order(StringComparer.Ordinal).OrderBy(l => l.StartsWith(':')));
         Assert.DoesNotContain("map", labels);
     }
 

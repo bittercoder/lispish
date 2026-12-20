@@ -277,6 +277,8 @@ internal static partial class DotNet
 
         var functions = bodies(builder);
         var fields = DefineMembers(what, name, builder, spec, baseType, functions);
+        foreach (var field in spec.Fields)
+            builder.DefineField(field.Name, field.Type, FieldAttributes.Public | (field.IsStatic ? FieldAttributes.Static : 0));
 
         DefineBaseCalls(builder, baseType);
         DefineConstructors(what, builder, spec, baseType, functions, fields);

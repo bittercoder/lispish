@@ -39,6 +39,9 @@ internal sealed record PropertySpec(string Name, Type? Type, IReadOnlyList<Custo
     public SourcePosition At { get; init; }
 }
 
+/// <summary>A public field of a class.</summary>
+internal sealed record FieldSpec(string Name, Type Type, bool IsStatic, SourcePosition At);
+
 internal sealed record ConstructorSpec(
     IReadOnlyList<ParameterSpec> Parameters,
     IReadOnlyList<CustomAttributeBuilder> Attributes,
@@ -57,6 +60,7 @@ internal sealed record TypeSpec
     public List<MemberSpec> Statics { get; } = [];
     public List<PropertySpec> Properties { get; } = [];
     public List<PropertySpec> Events { get; } = [];
+    public List<FieldSpec> Fields { get; } = [];
     public List<ConstructorSpec> Constructors { get; } = [];
     public bool Closed { get; set; }
 }

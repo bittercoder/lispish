@@ -95,6 +95,29 @@ accessors take an index.
 ;=> "9"
 ```
 
+## Fields
+
+`(field Name Type)` declares a public .NET field, which is read and set as a property is. A field holds a value as it is,
+with no accessors to run, as in C#. With `:static` it belongs to the class, and is written `Class:Name` or `Class.Name`.
+A property is the better choice for what other code will depend on.
+
+```lisp
+(defclass Node
+  (field Value int)
+  (field Next Node)
+  (field Count int :static))
+
+(define head (new Node))
+(set! head.Value 1)
+(set! head.Next (new Node))
+(set! head.Next.Value 2)
+(set! Node:Count 2)
+(list head.Value head.Next.Value head.Next?.Next?.Value Node.Count)
+;=> (1 2 nil 2)
+```
+
+A field cannot be declared in an interface or in `reify`.
+
 ## Base classes and interfaces
 
 `(:extends Base member...)` derives from a class, and `(:implements Interface member...)` implements an interface.

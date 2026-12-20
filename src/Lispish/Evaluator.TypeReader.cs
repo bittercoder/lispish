@@ -50,6 +50,9 @@ public sealed partial class Evaluator
                     case List { IsEmpty: false, First: Symbol { Name: "event" } } declared:
                         ReadEvent(declared, null, inInterface: false);
                         break;
+                    case List { IsEmpty: false, First: Symbol { Name: "field" } } field:
+                        ReadField(field);
+                        break;
                     case List { Count: >= 4, First: Symbol { Name: "method" } } method
                         when method[1] is Symbol { Package: null } name && method[2] is List parameters
                             && method[3] is Symbol returns:
@@ -90,6 +93,8 @@ public sealed partial class Evaluator
                     case List { IsEmpty: false, First: Symbol { Name: "event" } } declared:
                         ReadEvent(declared, null, inInterface: true);
                         break;
+                    case List { IsEmpty: false, First: Symbol { Name: "field" } } field:
+                        throw Fail("an interface cannot have a field", field);
                     case List { Count: >= 5, First: Symbol { Name: "static" } }:
                         ReadStatic((List)member);
                         break;
@@ -285,6 +290,20 @@ public sealed partial class Evaluator
             SExprBase[] items = [lambda, new List(names.ToArray()), .. body];
             Functions.Add(new List(items) { Position = at });
             return Functions.Count - 1;
+        }
+
+        // (field Name Type [:static]) is a public field, which is read and set as a property is.
+        private void ReadField(List form)
+        {
+            if (what == "reify") throw Fail("an object cannot declare a field; use defclass", form);
+
+            var usage = $"a field is (field Name Type) or (field Name Type :static), got {form.ToSyntax()}";
+            if (form.Count is < 3 or > 4 || form[1] is not Symbol { Package: null } name || form[2] is not Symbol written
+                || form.Count == 4 && form[3] is not KeywordValue { Name: "static" })
+                throw Fail(usage, form);
+
+            Claim(name.Name, name);
+            _spec.Fields.Add(new FieldSpec(name.Name, TypeNamed(written), form.Count == 4, form.Position));
         }
 
         // ---- properties and events

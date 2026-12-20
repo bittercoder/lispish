@@ -76,7 +76,7 @@ public class SignatureHelperTests
     public void AClassBodySaysWhatCanBeWrittenInIt()
     {
         var hint = Help("(defclass C ")!.Hint!;
-        Assert.Equal("options: :attributes :extends :implements; members: constructor event method property static", hint);
+        Assert.Equal("options: :attributes :extends :implements; members: constructor event field method property static", hint);
         Assert.Equal("options: :attributes :extends; members: event property static", Help("(definterface I ")!.Hint);
         Assert.Contains("method", Help("(reify ")!.Hint!);
         Assert.Contains("property", hint);

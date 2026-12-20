@@ -13,6 +13,8 @@ internal static class FormHelp
 
     private static readonly Member Property = new("property", "(property Name Type [get] [set] [accessor...])",
         "Declares a property. With only a name and a type it stores a value; accessors, written (get (this) body...) and (set (this value) body...), compute it.", "Type");
+    private static readonly Member Field = new("field", "(field Name Type [:static])",
+        "Declares a public field, which is read and set as a property is. With :static it belongs to the class, and is Class:Name.", "Type");
     private static readonly Member Constructor = new("constructor", "(constructor (this parameter...) [(:base argument...)] body...)",
         "Declares a constructor. (:base argument...), written before the body, gives the arguments to the base class's constructor.");
     private static readonly Member Method = new("method", "(method Name (this parameter...) ReturnType body...)",
@@ -26,7 +28,7 @@ internal static class FormHelp
     private static readonly Member Implements = new(":implements", "(:implements Interface member...)", "Implements an interface. The members inside take their types from it, so only their names are written.", "Interface:interface");
     private static readonly Member Attributes = new(":attributes", "(:attributes (Type argument... :Property value...))", "Puts .NET attributes on the class.");
 
-    private static readonly Member[] InClass = [Constructor, Event, Method, Property, Static, Attributes, Extends, Implements];
+    private static readonly Member[] InClass = [Constructor, Event, Field, Method, Property, Static, Attributes, Extends, Implements];
     private static readonly Member[] InInterface = [Event, Property, Static, Attributes, ExtendsInterface];
     private static readonly Member[] InReify = [Event, Method, Property, Attributes, Extends, Implements];
 

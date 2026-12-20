@@ -35,7 +35,7 @@ public sealed partial class Evaluator
         {
             KeywordValue { Name: "extends" or "implements" } =>
                 new(["base", "interface", "type", "Type", "member"], f => f.Length >= 2) { Item = MemberAt(2) },
-            Symbol { Name: "property" or "event" } => Property,
+            Symbol { Name: "property" or "event" or "field" } => Property,
             Symbol { Name: "method" or "static" } => new(words, ListAt(2, 4)) { Item = ParametersAt(2) },
             Symbol => new(words, ListAt(1, 2)) { Item = ParametersAt(1) },
             _ => null
