@@ -172,6 +172,14 @@ public sealed class HintTests : IDisposable
         Assert.Equal(("Not a function", hint), (diagnostic.Title, diagnostic.Hint));
     }
 
+    [Theory]
+    [InlineData("(5)", "Parentheses always mean a call, so (5) calls 5. To give the value itself, write it without them: 5. "
+        + "To make a list of it, use (list 5) or '(5).")]
+    [InlineData("(if false (5) (4))", "Parentheses always mean a call, so (4) calls 4. To give the value itself, write it "
+        + "without them: 4. To make a list of it, use (list 4) or '(4).\n\n    (if false 5 4)")]
+    public void A_value_alone_in_parentheses_says_to_leave_them_off(string source, string hint) =>
+        Assert.Equal(hint, Explains(source).Hint);
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
