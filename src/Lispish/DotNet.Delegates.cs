@@ -1,16 +1,12 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
 // A Lispish function given to a parameter that takes a delegate is wrapped in one.
 internal static partial class DotNet
 {
-    // One delegate per function and delegate type, so that an event can be unsubscribed from with the same function.
-    private static readonly ConditionalWeakTable<SExprBase, Dictionary<Type, Delegate>> Delegates = new();
-
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     private static readonly ConcurrentDictionary<Type, MethodInfo?> Signatures = new();
@@ -54,20 +50,23 @@ internal static partial class DotNet
 
     private static Delegate DelegateFor(SExprBase function, Type type)
     {
-        var made = Delegates.GetValue(function, _ => new());
+        var evaluator = Evaluator.Current
+            ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
+
+        // One delegate per function and delegate type, so that an event can be unsubscribed from with the same
+        // function. It calls into its evaluator, and a function for a .NET method is shared by them all.
+        var made = PerEvaluator<SExprBase, Dictionary<Type, Delegate>>.GetOrAdd(function, evaluator, static _ => new());
         lock (made)
         {
-            if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(function, type);
+            if (!made.TryGetValue(type, out var existing)) made[type] = existing = MakeDelegate(evaluator, function, type);
             return existing;
         }
     }
 
-    private static Delegate MakeDelegate(SExprBase function, Type type)
+    private static Delegate MakeDelegate(Evaluator evaluator, SExprBase function, Type type)
     {
         var signature = Signature(type)!;
         var returns = signature.ReturnType;
-        var evaluator = Evaluator.Current
-            ?? throw new EvalException("A delegate can only be made while code is being evaluated", default);
 
         var wrap = TaskResult(returns).Wrap;
         Func<object?[], object?> call = args =>

@@ -258,7 +258,7 @@ public sealed partial class Evaluator
     {
         var generation = Volatile.Read(ref _macroGeneration);
         var forAsync = _expandForAsync;
-        if (FormCache<Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
+        if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
 
@@ -290,7 +290,7 @@ public sealed partial class Evaluator
             (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
         }
 
-        FormCache<Expansion>.Set(call, this, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));
+        PerEvaluator<List, Expansion>.Set(call, this, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));
         return code;
     }
 

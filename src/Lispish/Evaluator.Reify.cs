@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
 
 namespace Lispish;
 
@@ -42,7 +41,7 @@ public sealed partial class Evaluator
             .ToList();
         var types = string.Join(";", clauses.Select(c => reader.ClauseType(c).AssemblyQualifiedName));
 
-        var byForm = FormCache<ConcurrentDictionary<string, Reified>>.GetOrAdd(form, this, static _ => new());
+        var byForm = PerEvaluator<List, ConcurrentDictionary<string, Reified>>.GetOrAdd(form, this, static _ => new());
         if (!byForm.TryGetValue(types, out var made))
         {
             made = Make(form, types, reader);

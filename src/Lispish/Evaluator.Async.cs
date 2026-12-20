@@ -603,10 +603,10 @@ public sealed partial class Evaluator
     private bool Awaits(List code, Environment env)
     {
         var generation = Volatile.Read(ref _macroGeneration);
-        if (FormCache<Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
+        if (PerEvaluator<List, Awaiting>.TryGet(code, this, out var known) && known.Generation == generation) return known.Value;
 
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
-        FormCache<Awaiting>.Set(code, this, new Awaiting(found, generation));
+        PerEvaluator<List, Awaiting>.Set(code, this, new Awaiting(found, generation));
         return found;
     }
 

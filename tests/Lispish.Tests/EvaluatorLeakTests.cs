@@ -16,12 +16,33 @@ public class EvaluatorLeakTests
     public void ADiscardedEvaluatorThatRanProcessesIsFreed() => AssertFreed(() => Discard(
         "(define p (spawn (async-lambda () (receive :go nil)))) (send p :go) (define q (spawn (async-lambda () (receive :never nil))))", stop: true));
 
+    // What might be held for good by something that all evaluators share. A class from defclass that has methods is
+    // not here: its type lasts as long as the process does, and its methods call the evaluator that defined it.
+    [Theory]
+    [InlineData("(System.Array:ConvertAll (.ToArray (System.Linq.Enumerable:Range 0 2)) (lambda (x) x))")]
+    [InlineData("(System.Array:ConvertAll (.ToArray (System.Linq.Enumerable:Range 0 2)) System.Math:Abs)")]
+    [InlineData("(define o (reify (:implements System.IDisposable (Dispose (this) nil)))) (.Dispose o)")]
+    [InlineData("(defunion shape (dot) (box side)) (match (box 1) (box s) s (dot) 0)")]
+    [InlineData("(define-async (f) (await (System.Threading.Tasks.Task:FromResult 1))) (.Result (f))")]
+    [InlineData("(defexception Oops ()) (try (raise-error \"no\") (catch System.Exception e 1))")]
+    public void WhatAnEvaluatorUsedDoesNotKeepIt(string code) => AssertFreed(() => Discard(code, stop: false));
+
+    [Fact]
+    public void FormsThatOutliveTheirEvaluatorsDoNotKeepThem()
+    {
+        var forms = Parser.ParseAll("(define n 1) (when true (+ n 1))");
+        AssertFreed(() => Discard(forms, stop: false));
+        GC.KeepAlive(forms);
+    }
+
+    private static WeakReference Discard(string code, bool stop) => Discard(Parser.ParseAll(code), stop);
+
     // Not inlined, so that nothing in the caller's frame keeps the evaluator alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference Discard(string code, bool stop)
+    private static WeakReference Discard(IReadOnlyList<SExprBase> forms, bool stop)
     {
         var evaluator = new Evaluator();
-        foreach (var form in Parser.ParseAll(code)) evaluator.Eval(form);
+        foreach (var form in forms) evaluator.Eval(form);
         if (stop) evaluator.StopProcesses();
         return new WeakReference(evaluator);
     }
