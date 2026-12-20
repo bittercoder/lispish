@@ -111,7 +111,7 @@ public sealed class AdapterTests : IDisposable
 
     private JsonNode Top()
     {
-        var frames = _client.Request("stackTrace", new JsonObject { ["threadId"] = 1 })["body"]!["stackFrames"]!.AsArray();
+        var frames = _client.Request("stackTrace")["body"]!["stackFrames"]!.AsArray();
         return frames[0]!;
     }
 
@@ -229,6 +229,67 @@ public sealed class AdapterTests : IDisposable
         Assert.Equal("second", top["name"]!.GetValue<string>());
         Assert.Equal(real, top["source"]!["path"]!.GetValue<string>());
         Assert.Null(top["source"]!["sourceReference"]);
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    private const string Workers = """
+        (define-async (handle name)
+          (receive :go (println "got" name))
+          (println name))
+        (define a (spawn (async-lambda () (await (handle "a")))))
+        (define b (spawn (async-lambda () (await (handle "b")))))
+        (send b :go)
+        (await (wait-exit b))
+        (send a :go)
+        (await (wait-exit a))
+        """;
+
+    [Fact]
+    public void EachProcessIsAThreadWithTheCallsItIsWaitingIn()
+    {
+        var path = Program(Workers);
+        Start(path, null, (path, [3]));
+        var stopped = _client.Event("stopped");
+        var thread = stopped["body"]!["threadId"]!.GetValue<int>();
+        Assert.StartsWith("Stopped in process", stopped["body"]!["text"]!.GetValue<string>());
+
+        var threads = _client.Request("threads")["body"]!["threads"]!.AsArray();
+        var names = threads.Select(t => t!["name"]!.GetValue<string>()).ToList();
+        Assert.Contains("main", names);
+        Assert.Equal(2, names.Count(n => n.StartsWith("process ")));
+
+        // The other process has not had its message, so it waits in receive, on line 2.
+        var waiting = threads.Single(t => t!["id"]!.GetValue<int>() != thread && t["name"]!.GetValue<string>().StartsWith("process "))!;
+        var frames = _client.Request("stackTrace", new JsonObject { ["threadId"] = waiting["id"]!.GetValue<int>() })
+            ["body"]!["stackFrames"]!.AsArray();
+        Assert.Equal("handle", frames[0]!["name"]!.GetValue<string>());
+        Assert.Equal(2, frames[0]!["line"]!.GetValue<int>());
+
+        _client.Request("continue");
+        _client.Event("stopped"); // the other process, which then has its message
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void AStoppedProcessShowsWhatItIs()
+    {
+        var path = Program(Workers);
+        Start(path, null, (path, [3]));
+        _client.Event("stopped");
+        var top = Top();
+        var scopes = _client.Request("scopes", new JsonObject { ["frameId"] = top["id"]!.GetValue<int>() })["body"]!["scopes"]!.AsArray();
+        Assert.Equal(["Locals"], scopes.Take(1).Select(s => s!["name"]!.GetValue<string>()));
+        var process = scopes.Single(s => s!["name"]!.GetValue<string>().StartsWith("Process "))!;
+        var variables = _client.Request("variables", new JsonObject { ["variablesReference"] = process["variablesReference"]!.GetValue<int>() })
+            ["body"]!["variables"]!.AsArray().ToDictionary(v => v!["name"]!.GetValue<string>(), v => v!["value"]!.GetValue<string>());
+        Assert.Equal(":running", variables["status"]);
+        Assert.Equal("0", variables["mailbox-length"]);
+        Assert.Contains("parent", variables.Keys);
+        Assert.Contains("mailbox", variables.Keys);
+        _client.Request("continue");
+        _client.Event("stopped"); // the other process, which then has its message
         _client.Request("continue");
         _client.Event("terminated");
     }

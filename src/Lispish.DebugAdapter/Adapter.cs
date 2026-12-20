@@ -10,7 +10,6 @@ namespace Lispish.DebugAdapter;
 /// </summary>
 internal sealed class Adapter(JsonRpc rpc)
 {
-    private const int ThreadId = 1;
     private readonly object _writing = new();
     private int _seq;
 
@@ -29,6 +28,7 @@ internal sealed class Adapter(JsonRpc rpc)
 
     // What a stop shows, which is dropped as soon as the program goes on.
     private readonly List<Func<IReadOnlyList<(string Name, SExprBase Value)>>> _references = [];
+    private readonly List<(DebugFrame Frame, long? Pid)> _frames = [];
 
     // Embedded files, and where a checkout has the same text: by id, and by that path.
     private readonly Dictionary<string, string> _pathOf = [];
@@ -81,9 +81,8 @@ internal sealed class Adapter(JsonRpc rpc)
             case "setBreakpoints": return SetBreakpoints(a);
             case "setExceptionBreakpoints": return new JsonObject();
             case "configurationDone": return null; // the program starts once this has been answered (AfterResponse)
-            case "threads":
-                return new JsonObject { ["threads"] = new JsonArray(new JsonObject { ["id"] = ThreadId, ["name"] = "main" }) };
-            case "stackTrace": return StackTrace();
+            case "threads": return Threads();
+            case "stackTrace": return StackTrace(a);
             case "scopes": return Scopes(a);
             case "variables": return Variables(a);
             case "evaluate": return Evaluate(a);
@@ -181,6 +180,7 @@ internal sealed class Adapter(JsonRpc rpc)
         lock (_stopping)
         {
             _references.Clear();
+            _frames.Clear();
             _stop = stop;
             var reason = stop.Reason switch
             {
@@ -190,7 +190,10 @@ internal sealed class Adapter(JsonRpc rpc)
                 _ => "step",
             };
             _entered = true;
-            Send("stopped", new JsonObject { ["reason"] = reason, ["threadId"] = ThreadId, ["allThreadsStopped"] = true });
+            var stopped = new JsonObject { ["reason"] = reason, ["threadId"] = stop.ThreadId, ["allThreadsStopped"] = true };
+            if (stop.Process is { } process)
+                stopped["text"] = $"Stopped in process {process.Pid}{(process.Name is { } name ? $" ({name})" : "")}";
+            Send("stopped", stopped);
             _resume.Wait();
             _stop = null;
             return _next;
@@ -202,28 +205,53 @@ internal sealed class Adapter(JsonRpc rpc)
         if (_stop is null) throw new InvalidOperationException("The program is not stopped");
         _next = how;
         _references.Clear();
+        _frames.Clear();
         _resume.Release();
     }
 
-    private JsonObject StackTrace()
+    // The program's own thread, and each process that is alive, so that where each is waiting can be seen.
+    private JsonObject Threads()
+    {
+        var threads = new JsonArray();
+        var listed = _debugger?.Threads() ?? [];
+        foreach (var thread in listed)
+            threads.Add(new JsonObject { ["id"] = thread.Id, ["name"] = thread.Name });
+        if (listed.All(t => t.Id != 1)) threads.Insert(0, new JsonObject { ["id"] = 1, ["name"] = "main" });
+        return new JsonObject { ["threads"] = threads };
+    }
+
+    private JsonObject StackTrace(JsonObject a)
     {
         var frames = new JsonArray();
-        if (_stop is { } stop)
-            for (var i = 0; i < stop.Frames.Count; i++)
+        var id = a["threadId"]?.GetValue<int>() ?? _stop?.ThreadId ?? 1;
+        IReadOnlyList<DebugFrame> shown = [];
+        long? pid = null;
+        if (_stop is { } stop && stop.ThreadId == id)
+        {
+            shown = stop.Frames;
+            pid = stop.Process?.Pid;
+        }
+        else if (_debugger?.Threads().FirstOrDefault(t => t.Id == id) is { } thread)
+        {
+            shown = thread.Frames;
+            pid = thread.Pid;
+        }
+
+        foreach (var f in shown)
+        {
+            _frames.Add((f, pid));
+            var frame = new JsonObject
             {
-                var f = stop.Frames[i];
-                var frame = new JsonObject
-                {
-                    ["id"] = i + 1, ["name"] = f.Name, ["line"] = f.Line, ["column"] = Math.Max(f.Column, 1),
-                    ["presentationHint"] = f.IsLibrary ? "subtle" : "normal",
-                };
-                if (SourceOf(f.Source) is { } source)
-                {
-                    frame["source"] = source;
-                    if (f.IsLibrary) source["presentationHint"] = "deemphasize";
-                }
-                frames.Add(frame);
+                ["id"] = _frames.Count, ["name"] = f.Name, ["line"] = f.Line, ["column"] = Math.Max(f.Column, 1),
+                ["presentationHint"] = f.IsLibrary ? "subtle" : "normal",
+            };
+            if (SourceOf(f.Source) is { } source)
+            {
+                frame["source"] = source;
+                if (f.IsLibrary) source["presentationHint"] = "deemphasize";
             }
+            frames.Add(frame);
+        }
         return new JsonObject { ["stackFrames"] = frames, ["totalFrames"] = frames.Count };
     }
 
@@ -278,19 +306,35 @@ internal sealed class Adapter(JsonRpc rpc)
 
     private JsonObject Scopes(JsonObject a)
     {
-        var frame = FrameOf(a);
         var scopes = new JsonArray();
-        if (frame is not null)
+        if (EntryOf(a) is { } entry)
+        {
             scopes.Add(new JsonObject
             {
-                ["name"] = "Locals", ["variablesReference"] = Reference(() => frame.LocalValues()), ["expensive"] = false,
+                ["name"] = "Locals", ["variablesReference"] = Reference(() => entry.Frame.LocalValues()), ["expensive"] = false,
             });
+            if (entry.Pid is { } pid)
+                scopes.Add(new JsonObject
+                {
+                    ["name"] = $"Process {pid}", ["variablesReference"] = Reference(() => ProcessDetails(pid)), ["expensive"] = false,
+                });
+        }
         return new JsonObject { ["scopes"] = scopes };
     }
 
-    private DebugFrame? FrameOf(JsonObject a) =>
-        a["frameId"]?.GetValue<int>() is { } id && _stop is { } stop && id >= 1 && id <= stop.Frames.Count
-            ? stop.Frames[id - 1] : null;
+    // What the process is: for the one that is stopped, all that process-info says, and its mailbox. A process that is
+    // waiting is not stopped, and is not safe to ask, so there is only what is known of it from outside.
+    private IReadOnlyList<(string Name, SExprBase Value)> ProcessDetails(long pid)
+    {
+        if (_stop?.Process is { } process && process.Pid == pid) return process.Details;
+        var thread = _debugger?.Threads().FirstOrDefault(t => t.Pid == pid);
+        return [("pid", new IntValue(pid)), ("thread", new StringValue(thread?.Name ?? $"process {pid}"))];
+    }
+
+    private (DebugFrame Frame, long? Pid)? EntryOf(JsonObject a) =>
+        a["frameId"]?.GetValue<int>() is { } id && id >= 1 && id <= _frames.Count ? _frames[id - 1] : null;
+
+    private DebugFrame? FrameOf(JsonObject a) => EntryOf(a)?.Frame;
 
     private int Reference(Func<IReadOnlyList<(string Name, SExprBase Value)>> children)
     {

@@ -71,6 +71,47 @@ A program stops at a breakpoint, or at the first line when it is paused or run w
 What is not yet supported: conditional breakpoints and logpoints, stopping on an exception, attaching to a program that
 is already running, and changing a variable.
 
+## Async functions and processes
+
+Code that waits keeps its own place. An [async function](async.md) that is called has the calls that were waiting
+where it began under it, so that after an `await` the stack still shows who is waiting for it, on whichever thread it
+carries on. A [process](processes.md) is a line of control of its own, however many take turns on the one thread that
+runs them.
+
+- **Threads.** The editor's *Call Stack* lists a thread called `main`, and one for each process that is alive, named
+  with its pid and the name it was registered under, such as `process 3 (worker)`. Select one to see where it is. A
+  process that is waiting in `receive` shows the line of your code that it is waiting at, and the calls above it. This
+  is the quickest way to see what each process of a program is doing.
+- **Stops.** When the program stops in a process, the *Stopped* message says which, and the editor selects its thread.
+  A breakpoint in a function that several processes run stops in each as it reaches it, one at a time, and what is
+  shown is that process's own calls and locals, never another's.
+- **The process itself.** Beside *Locals*, a stopped process has a scope called `Process <pid>`, with what
+  `process-info` tells of it: its `status`, `name`, `parent`, `links`, `monitoring`, `monitored-by`, `trap-exit`,
+  `reductions` and `mailbox-length`, and the `mailbox`, which opens into the messages waiting in it. A message that no
+  `receive` has taken is visible here, which is where a process that waits for ever is often found out.
+
+A stop in a process stops the whole program, as there is only one thread that runs them: the others are paused where
+they were.
+
+```lisp
+(define-async (handle name)
+  (receive :go (println "got" name))   ; a breakpoint on the next line stops in each process as it carries on
+  (println name))
+
+(define a (spawn (async-lambda () (await (handle "a")))))
+(define b (spawn (async-lambda () (await (handle "b")))))
+(send b :go)
+(await (wait-exit b))
+(send a :go)
+(await (wait-exit a))
+```
+
+With a breakpoint on the `println name` line, the program stops first in process `b`, which was sent its message first,
+and `a` shows in the thread list as waiting in `receive`. Then it stops in `a`.
+
+The code that a macro makes, as `receive` makes helper functions for its clauses, is not stepped into as if it were
+yours: a line stops once, however many of these its code goes through.
+
 ## Stopping in the language's own library
 
 Much of the language is written in Lispish. The files of `lib/core` are built into the assembly, and so are the
@@ -139,6 +180,11 @@ Script.Run("/path/to/main.lsp", [], Console.Error, evaluator);
 
 The handler runs on the thread of the program, which waits until it returns. To let a person choose, wait in it. A
 debugger that is attached costs a check at each call. Without one there is none to speak of.
+
+A `Stop` has `Frames`, innermost first, each with the `Locals()` of its scope, and a `ThreadId`: 1 for the program, and
+one more than the pid for a process. When the stop is in a process, `Stop.Process` says what it is, with the
+`Details` that `process-info` gives and its mailbox. `debugger.Threads()` gives every line of control that is alive,
+with the calls each has waiting, and so where each process waits, while the program is stopped.
 
 `EmbeddedSources.Read("lispish-embedded:/core/lists.lsp")` gives the text of one of the library's files, and
 `EmbeddedSources.All()` lists them.
