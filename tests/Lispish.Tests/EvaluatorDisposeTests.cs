@@ -89,4 +89,35 @@ public class EvaluatorDisposeTests
         internal static Delegate KeepAction(Evaluator evaluator, string function) =>
             Keep(evaluator, function, "TakeAction");
     }
+
+    public class Bell
+    {
+        public static event Action? Tolled;
+        public event Action? Rang;
+
+        public static int Tolling => Tolled?.GetInvocationList().Length ?? 0;
+        public int Ringing => Rang?.GetInvocationList().Length ?? 0;
+    }
+
+    [Fact]
+    public void DisposingRemovesTheHandlersThatWereAdded()
+    {
+        var bell = new Bell();
+        var others = 0;
+        Action other = () => others++;
+        bell.Rang += other;
+        var evaluator = new Evaluator();
+        evaluator.Define("bell", _ => Evaluator.FromDotNet(bell));
+        evaluator.EvalAll("""
+            (define b (bell))
+            (define f (lambda () nil))
+            (add! (.Rang b) f)
+            (add! Lispish.Tests.EvaluatorDisposeTests+Bell:Tolled f)
+            """);
+        Assert.Equal((2, 1), (bell.Ringing, Bell.Tolling));
+
+        evaluator.Dispose();
+
+        Assert.Equal((1, 0), (bell.Ringing, Bell.Tolling));
+    }
 }
