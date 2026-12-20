@@ -76,7 +76,7 @@ public class AnalysisDiagnosticsTests
         client.Initialize(ws.RootUri, [ws.RootUri]);
         client.Open("file:///main.lsp", "(require lib :refer (twice) :as l)\n(twice 1)\n(l/thrice 2)\n(l/missing 3)");
         var found = Select(client.Notification("textDocument/publishDiagnostics"), "undefined-symbol");
-        Assert.Empty(found.Where(d => ((string?)d["message"])!.Contains("twice") || ((string?)d["message"])!.Contains("thrice")));
+        Assert.DoesNotContain(found, d => ((string?)d["message"])!.Contains("twice") || ((string?)d["message"])!.Contains("thrice"));
     }
 
     [Fact]
