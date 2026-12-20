@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -61,4 +62,64 @@ public class DotNetCacheThreadTests
         workers.ForEach(t => t.Join());
         Assert.Empty(wrong);
     }
+
+    private static void Race(int workers, Action<int, Action<string>> work, Action? alongside = null)
+    {
+        var wrong = new System.Collections.Concurrent.ConcurrentBag<string>();
+        using var start = new ManualResetEventSlim();
+        var threads = Enumerable.Range(0, workers).Select(n => new Thread(() =>
+        {
+            start.Wait();
+            try { work(n, wrong.Add); }
+            catch (Exception e) { wrong.Add(e.Message); }
+        })).ToList();
+        if (alongside is not null)
+            threads.Add(new Thread(() =>
+            {
+                start.Wait();
+                try { alongside(); }
+                catch (Exception e) { wrong.Add(e.Message); }
+            }));
+        threads.ForEach(t => t.Start());
+        start.Set();
+        threads.ForEach(t => t.Join());
+        Assert.Empty(wrong);
+    }
+
+    // Each load raises the event that clears what was kept of the types that were not found, as the cached lookups run.
+    [Fact]
+    public void AssembliesLoadingWhileEvaluatorsRunChangeNoAnswer()
+    {
+        var expected = Run(Program);
+        var path = typeof(DotNetCacheThreadTests).Assembly.Location;
+        Race(6, (_, wrong) =>
+        {
+            for (var i = 0; i < 60; i++)
+                if (Run(Program) is var answer && answer != expected) wrong(answer);
+        }, () =>
+        {
+            for (var i = 0; i < 40; i++)
+            {
+                var context = new AssemblyLoadContext($"load{i}", isCollectible: true);
+                context.LoadFromAssemblyPath(path);
+                try { Run($"(new No.Such.Type{i % 5})"); }
+                catch (EvalException) { }
+                context.Unload();
+            }
+        });
+    }
+
+    // Classes defined at the same time, each by its own evaluator, are each their own type.
+    [Fact]
+    public void ClassesDefinedOnManyThreadsStayApart() => Race(8, (n, wrong) =>
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            var answer = Run($"""
+                (defclass T (method M (this (x int)) int (+ x {n})))
+                (list (.M (new T) 1) (.M (new T) 2) (.Count (new System.Collections.Generic.List<int> (list 1 2))))
+                """);
+            if (answer != $"({1 + n} {2 + n} 2)") wrong($"thread {n}: {answer}");
+        }
+    });
 }
