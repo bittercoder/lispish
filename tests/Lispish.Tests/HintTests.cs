@@ -290,6 +290,36 @@ public sealed class HintTests : IDisposable
     [InlineData("(define value 1) (do value missing)")]
     public void A_variable_called_as_a_part_is_left_alone(string source) => Assert.Null(Explains(source).Expected);
 
+    [Theory]
+    [InlineData("(define (add parameter a parameter b) a)", "(a b)")]
+    [InlineData("(lambda (parameter a parameter b) a)", "(a b)")]
+    [InlineData("(defmacro m (parameter a parameter b) a)", "(a b)")]
+    [InlineData("(defgeneric area (parameter a parameter b))", "(defgeneric area (a b))")]
+    [InlineData("(defgeneric name area parameters (shape))", "(defgeneric area (shape))")]
+    [InlineData("(defgeneric area (s)) (defmethod name area parameters (s) body 1)", "(defmethod area (s) 1)")]
+    [InlineData("(defprotocol name P (function go parameters (self)))", "(defprotocol P (go (self)))")]
+    [InlineData("(defprotocol P (go (self))) (extend type string protocol P (function go parameters (self) body 1))", "(extend string P (go (self) 1))")]
+    [InlineData("(defexception Name Oops fields (id))", "(defexception Oops (id))")]
+    [InlineData("(try 1 (catch type System.Exception name e 2))", "(try 1 (catch System.Exception e 2))")]
+    [InlineData("(try body 1 (finally body 2))", "(try 1 (finally 2))")]
+    [InlineData("(defclass name Point (property name X type System.Int32))", "(defclass Point (property X System.Int32))")]
+    [InlineData("(defclass C (method name Go parameters (this) type System.Int32 body 1))", "(defclass C (method Go (this) System.Int32 1))")]
+    [InlineData("(definterface name I (Go (this) ReturnType System.Int32))", "(definterface I (Go (this) System.Int32))")]
+    [InlineData("(reify (:implements interface System.IDisposable (Dispose parameters (this) body 1)))", "(reify (:implements System.IDisposable (Dispose (this) 1)))")]
+    public void Naming_the_parts_of_a_form_with_clauses_shows_it_written_without_them(string source, string corrected)
+    {
+        var diagnostic = Explains(source);
+        Assert.Contains("not words to write", diagnostic.Text);
+        Assert.Equal(corrected, diagnostic.Expected);
+    }
+
+    [Theory]
+    [InlineData("(defclass C (property name System.String get) (property Y Nope))")]
+    [InlineData("(defclass C (constructor (this (name System.String))) (property Y Nope))")]
+    [InlineData("(defgeneric area (parameter) 5)")]
+    public void Members_and_parameters_called_as_parts_are_left_alone(string source) =>
+        Assert.Null(Explains(source).Expected);
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

@@ -87,7 +87,7 @@ public sealed partial class Evaluator
             }
             else if (!names.Add(symbol.Name))
             {
-                throw new EvalException($"Duplicate parameter: {symbol.Name}", symbol.Position);
+                throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, pattern);
             }
             else
             {
