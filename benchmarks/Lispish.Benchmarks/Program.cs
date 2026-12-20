@@ -48,7 +48,7 @@ public class EvaluatorBenchmarks
             (defmethod area ((s rect)) (* (rect-width s) (rect-height s)))
             (define c (circle 2))
             (define r (rect 3 4))
-            (define (count-small n acc) (if (= n 0) acc (count-small (- n 1) (cond ((< n 5) (+ acc 1)) (true (and true acc))))))
+            (define (count-small n acc) (if (= n 0) acc (count-small (- n 1) (cond (< n 5) (+ acc 1) :else (and true acc)))))
             (define (areas n acc) (if (= n 0) acc (areas (- n 1) (+ acc (area c) (area r)))))
             """))
             _evaluator.Eval(form);
