@@ -233,6 +233,18 @@ public sealed class HintTests : IDisposable
     }
 
     [Fact]
+    public void Naming_a_parameter_of_a_macro_shows_the_call_without_the_names()
+    {
+        var diagnostic = Explains("(defmacro m (a b) `(list ,a ,b)) (m a 1 b 2)");
+        Assert.Equal("Wrong number of arguments", diagnostic.Title);
+        Assert.EndsWith("Did you mean:\n\n    (m 1 2)", diagnostic.Hint);
+    }
+
+    [Fact]
+    public void A_macro_given_a_parameter_name_in_place_of_a_value_says_so() =>
+        Assert.Contains("name of a parameter of m", Explains("(defmacro m (a) a) (m a)").Text);
+
+    [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {
         var error = Fails("(defgeneric area (s))\n(defmethod area ((s string)) 1)\n(defmethod area ((s list)) 2)\n(area 1)");

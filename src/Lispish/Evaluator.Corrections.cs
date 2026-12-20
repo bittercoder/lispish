@@ -79,6 +79,19 @@ public sealed partial class Evaluator
         };
     }
 
+    // A macro's arguments are not evaluated, so names written in its call are only found out by there being too many.
+    private static EvalException WithNamesHint(EvalException error, MacroValue macro, List call, Environment env)
+    {
+        var takes = Listed(macro.Parameters.Select(p => p.ToSyntax()));
+        if (WithoutNames(call, takes, env) is not { } corrected) return error;
+
+        return error.Placed(error.Position, error.Diagnostic with
+        {
+            Hint = "Arguments are given by position, without the names of the parameters. "
+                + $"Did you mean:\n\n    {corrected}"
+        });
+    }
+
     // What a function takes: the names given by position, how few and how many of those it takes, and its &key names.
     private sealed record Parameters(string[] Positional, int Required, int Most, string[] Keys);
 
@@ -102,6 +115,7 @@ public sealed partial class Evaluator
                 closure.Required,
                 closure.IsVariadic ? int.MaxValue : closure.Parameters.Length - closure.KeyCount,
                 [.. closure.Parameters.Skip(closure.Parameters.Length - closure.KeyCount)]),
+            MacroValue macro => Listed(macro.Parameters.Select(p => p.ToSyntax())),
             GenericFunction { Parameters: { } written } => Listed(
                 written.Select(p => p is List { Count: 2 } typed ? typed[0].ToSyntax() : p.ToSyntax())),
             BuiltinFunction { Signature: { } signature } => Listed(signature.Split(' ')),
