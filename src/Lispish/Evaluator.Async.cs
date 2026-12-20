@@ -275,7 +275,7 @@ public sealed partial class Evaluator
     // EvalTry, for one with an await in it. Nothing in it is in tail position, as the clauses have still to apply.
     private async ValueTask<SExprBase> EvalTryAsync(List form, Environment env)
     {
-        var (body, catches, final) = Reading(form, env, () => ReadTry(form, env));
+        var (body, catches, final) = Reading(form, env, ReadTry);
         // Patterns are matched without waiting.
         foreach (var clause in catches)
             if (MentionsAwait(clause.Pattern))

@@ -135,6 +135,10 @@ public class EvalException(string message, SourcePosition position, Exception? c
             Within = Within, _trace = _trace
         };
 
+    /// <summary>The same error, placed at a position, to say more when it is shown.</summary>
+    internal EvalException Explaining(SourcePosition at, Func<SourcePosition, Diagnostic> explain) =>
+        new(Detail, at, InnerException) { Explain = explain, _trace = _trace };
+
     /// <summary>The same error, placed at a position and saying more.</summary>
     internal EvalException Placed(SourcePosition at, Diagnostic details) =>
         new(Detail, at, InnerException) { Details = details, _trace = _trace };
@@ -408,16 +412,16 @@ public sealed partial class Evaluator
                                 "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
-                        case "defexception": return Result(Reading(list, env, () => EvalDefexception(list, env)));
-                        case "defclass" when !IsRedefined(special, env): return Result(Reading(list, env, () => EvalDefclass(list, env)));
-                        case "definterface": return Result(Reading(list, env, () => EvalDefinterface(list, env)));
-                        case "reify": return Result(Reading(list, env, () => EvalReify(list, env)));
-                        case "base": return Result(Reading(list, env, () => EvalBase(list, env)));
-                        case "raise-event": return Result(Reading(list, env, () => EvalRaiseEvent(list, env)));
-                        case "defgeneric": return Result(Reading(list, env, () => EvalDefgeneric(list, env)));
-                        case "defmethod" when !IsRedefined(special, env): return Result(Reading(list, env, () => EvalDefmethod(list, env)));
-                        case "defprotocol": return Result(Reading(list, env, () => EvalDefprotocol(list, env)));
-                        case "extend": return Result(Reading(list, env, () => EvalExtend(list, env)));
+                        case "defexception": return Result(Reading(list, env, EvalDefexception));
+                        case "defclass" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefclass));
+                        case "definterface": return Result(Reading(list, env, EvalDefinterface));
+                        case "reify": return Result(Reading(list, env, EvalReify));
+                        case "base": return Result(EvalBase(list, env));
+                        case "raise-event": return Result(EvalRaiseEvent(list, env));
+                        case "defgeneric": return Result(Reading(list, env, EvalDefgeneric));
+                        case "defmethod" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefmethod));
+                        case "defprotocol": return Result(Reading(list, env, EvalDefprotocol));
+                        case "extend": return Result(Reading(list, env, EvalExtend));
                         case "defmacro": return Result(EvalDefmacro(list, env));
                         case "macroexpand-1":
                         case "macroexpand":

@@ -12,7 +12,7 @@ public sealed partial class Evaluator
 
     private SExprBase EvalTry(List form, Environment env)
     {
-        var (body, catches, final) = Reading(form, env, () => ReadTry(form, env));
+        var (body, catches, final) = Reading(form, env, ReadTry);
         try
         {
             return EvalBody(body, env);

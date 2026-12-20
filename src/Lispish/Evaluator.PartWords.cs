@@ -47,16 +47,18 @@ public sealed partial class Evaluator
     // Null if no part is named, or taking the names out does not give a form that would do.
     private static Diagnostic? ExplainPartWords(List form, Environment env, string? unbound = null)
     {
-        if (form.IsEmpty || form.First is not Symbol { Package: null } head || !PartsOf.TryGetValue(head.Name, out var parts)
-            // In a binding list, what follows a part's name is taken for a value, so it may be what is unbound.
-            || unbound is not null && !parts.Words.Contains(unbound) && head.Name is not ("let" or "using"))
+        if (form.IsEmpty || form.First is not Symbol { Package: null } head || !PartsOf.TryGetValue(head.Name, out var parts))
             return null;
 
         var named = new System.Collections.Generic.List<string>();
+        var followed = new System.Collections.Generic.List<string>(); // the symbols that words were taken from before
         var bindings = head.Name is "let" or "using";
         var kept = Without(form, from: 1).Select((item, i) =>
             bindings && i == 1 && item is List list ? new List([.. Without(list, from: 0)]) : item).ToArray();
         if (named.Count == 0 || !parts.Fits(kept)) return null;
+        // In a binding list, what follows a part's name is taken for a value, so it too may be what is unbound.
+        if (unbound is not null && !parts.Words.Contains(unbound) && !(bindings && followed.Contains(unbound)))
+            return null;
 
         var corrected = new List([.. kept]).ToSyntax();
         var names = named.Distinct().ToList();
@@ -77,7 +79,10 @@ public sealed partial class Evaluator
             {
                 if (i >= from && i + 1 < items.Length && items[i] is Symbol { Package: null } word
                     && parts.Words.Contains(word.Name) && !env.TryLookup(word, out _))
+                {
                     named.Add(word.Name);
+                    if (items[i + 1] is Symbol next) followed.Add(next.Name);
+                }
                 else
                     left.Add(Unwrapped(items[i]));
             }

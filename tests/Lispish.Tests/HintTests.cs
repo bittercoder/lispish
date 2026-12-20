@@ -320,6 +320,17 @@ public sealed class HintTests : IDisposable
     public void Members_and_parameters_called_as_parts_are_left_alone(string source) =>
         Assert.Null(Explains(source).Expected);
 
+    [Theory]
+    [InlineData("(try (prnt \"x\") (catch System.IO.IOException name (str name)))")]
+    [InlineData("(try 1 (catch Nope name (str name)))")]
+    [InlineData("(defclass C (property type System.String get) (property Y Nope))")]
+    [InlineData("(defclass C (method name (this) Nope 1))")]
+    [InlineData("(defgeneric area (parameter x) 5)")]
+    [InlineData("(let (conn (opn) name 1 value 2) conn)")]
+    [InlineData("(defclass C (event Name System.EventHandler) (method Go (this) System.Void (raise-event this Name this System.EventArgs:Empty))) (define c (new C)) (add! (.Name c) (lambda (s e) (boom))) (.Go c)")]
+    public void An_error_that_is_not_about_part_names_is_not_shown_as_one(string source) =>
+        Assert.DoesNotContain("not words to write", Explains(source).Text ?? "");
+
     [Fact]
     public void A_generic_function_with_no_method_lists_those_it_has()
     {

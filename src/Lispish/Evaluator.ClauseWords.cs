@@ -9,6 +9,9 @@ public sealed partial class Evaluator
     // One sort of list in such a form: the words that name its parts, the shape it needs, and what its items are.
     private sealed record Clause(string[] Words, Func<SExprBase[], bool> Fits)
     {
+        // Whether the item after the first is a name, which a type or get, set or init may follow.
+        public bool Declares { get; init; }
+
         public Func<SExprBase[], int, Clause?> Item { get; init; } = (_, _) => null;
     }
 
@@ -22,7 +25,7 @@ public sealed partial class Evaluator
         f => f.Length >= least && f[at] is List;
 
     private static readonly Clause Property =
-        new(["name", "Name", "type", "Type"], f => f.Length >= 3 && f[1] is Symbol);
+        new(["name", "Name", "type", "Type"], f => f.Length >= 3 && f[1] is Symbol) { Declares = true };
 
     // What is in a class, an interface or a reify, by what it starts with.
     private static Clause? Member(SExprBase[] form)
@@ -73,7 +76,7 @@ public sealed partial class Evaluator
     };
 
     // Null if no part is named in the form or its clauses.
-    private static Diagnostic? ExplainClauseWords(List form, Environment env)
+    private static Diagnostic? ExplainClauseWords(List form, Environment env, string? unbound = null)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head
             || !ClausesOf.TryGetValue(head.Name, out var shape))
@@ -81,7 +84,8 @@ public sealed partial class Evaluator
 
         var named = new System.Collections.Generic.List<string>();
         var corrected = Correct(form, shape).ToSyntax();
-        if (named.Count == 0) return null;
+        // An unbound symbol is only explained by this if it is one of the words.
+        if (named.Count == 0 || unbound is not null && !named.Contains(unbound)) return null;
 
         return new Diagnostic("Unbound symbol")
         {
@@ -97,10 +101,7 @@ public sealed partial class Evaluator
             var kept = new System.Collections.Generic.List<SExprBase>();
             for (var i = 0; i < items.Length; i++)
             {
-                if (i + 1 < items.Length && items[i] is Symbol { Package: null } word
-                    && clause.Words.Contains(word.Name) && !env.TryLookup(word, out _)
-                    // (property name System.String) has a property called name, and no word to take out.
-                    && !(word.Name is "name" or "Name" && TypeNamedBy(items[i + 1], env) is not null))
+                if (items[i] is Symbol { Package: null } word && IsLabel(word.Name, items, i, clause, env))
                     found.Add(word.Name);
                 else
                     kept.Add(items[i]);
@@ -115,6 +116,25 @@ public sealed partial class Evaluator
         }
     }
 
+    // Whether a word is there to say what follows it, rather than being a name that was meant.
+    private static bool IsLabel(string word, SExprBase[] items, int at, Clause clause, Environment env)
+    {
+        if (at + 1 >= items.Length || !clause.Words.Contains(word)) return false;
+
+        var next = items[at + 1];
+        if (env.TryLookup(word, out _)) return false;
+        // What a list starts with is what it is, unless a name comes after: (function go (self)).
+        if (at == 0 && next is not Symbol) return false;
+        // A name is written before a name: (method name Go ...), not (catch Exception name (str name)).
+        if (word is "name" or "Name" && (next is not Symbol || TypeNamedBy(next, env) is not null)) return false;
+        // (property type System.String get) declares a property called type.
+        if (clause.Declares && at == 1
+            && (TypeNamedBy(next, env) is not null || next is Symbol { Name: "get" or "set" or "init" }))
+            return false;
+        // One parameter may be called parameter; it is writing it before each that gives it away.
+        return word != "parameter" || items.Count(item => item is Symbol { Name: "parameter" }) > 1;
+    }
+
     private static string NotWords(IReadOnlyList<string> named, string form)
     {
         var names = named.Distinct().ToList();
@@ -123,22 +143,35 @@ public sealed partial class Evaluator
     }
 
     // Adds what was probably meant to an error from reading a form with clauses.
+    // Adds what was probably meant to an error about how a form with clauses is written. Errors from running code
+    // that is in it keep what they have to say. It is worked out only when the error is shown.
     private static EvalException WithClauseWords(EvalException error, List form, Environment env)
     {
-        if (ExplainClauseWords(form, env) is not { } explained) return error;
+        if (!IsAboutWriting(error.Detail, ((Symbol)form.First).Name)) return error;
         var at = error.Position.IsKnown ? error.Position : form.Position;
-        return error.Placed(at, explained with { Title = error.Detail });
+        return error.Explaining(at, _ => ExplainClauseWords(form, env) is { } explained
+            ? explained with { Title = error.Detail }
+            : error.Diagnostic);
     }
 
-    private static T Reading<T>(List form, Environment env, Func<T> read)
+    private static bool IsAboutWriting(string message, string form) =>
+        message.StartsWith(form + ":", StringComparison.Ordinal)
+        || message.StartsWith(form + " expects", StringComparison.Ordinal)
+        || form == "try" && (message.StartsWith("catch ", StringComparison.Ordinal)
+            || message.StartsWith("Only catch", StringComparison.Ordinal)
+            || message is "Unknown .NET type: type" or "Unknown .NET type: Type" or "Unknown .NET type: pattern");
+
+    private static T Reading<T>(List form, Environment env, Func<List, Environment, T> read)
     {
         try
         {
-            return read();
+            return read(form, env);
         }
         catch (EvalException error)
         {
-            throw WithClauseWords(error, form, env);
+            var explained = WithClauseWords(error, form, env);
+            if (explained == error) throw;
+            throw explained;
         }
     }
 
