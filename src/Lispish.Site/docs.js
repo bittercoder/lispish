@@ -35,7 +35,6 @@ function mountNavigation() {
         }
     };
 
-    toggle.hidden = false;
     toggle.setAttribute('aria-expanded', html.dataset.nav !== 'closed');
     toggle.addEventListener('click', () => set(html.dataset.nav !== 'open'));
     $('#scrim').addEventListener('click', () => set(false));
@@ -51,7 +50,6 @@ function mountNavigation() {
 function mountSearch(root, indexUrl) {
     const box = $('#search');
     const list = $('#results');
-    $('.searchbox').hidden = false;
 
     let index = null;
     let loading = null;

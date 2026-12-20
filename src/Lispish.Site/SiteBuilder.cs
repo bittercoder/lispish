@@ -252,16 +252,18 @@ public static class SiteBuilder
             {styles}</head>
             <body>
             <header class="top">
-            <button type="button" class="iconbtn" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true" hidden>{Icons.Menu}</button>
-            <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" alt="Lispish"></a>
+            <button type="button" class="iconbtn needs-script" id="navtoggle" aria-label="Show or hide the navigation" aria-controls="side" aria-expanded="true">{Icons.Menu}</button>
+            <a class="logo" href="{root}{home}"><img class="logo-light" src="{root}logo.svg" width="95" height="30" alt="Lispish"><img class="logo-dark" src="{root}logo-dark.svg" width="95" height="30" alt="Lispish"></a>
             <span class="grow"></span>
-            <div class="searchbox" role="search" hidden>{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
+            <div class="searchbox needs-script" role="search">{Icons.Search}<input id="search" type="search" placeholder="Search the docs…" autocomplete="off" spellcheck="false" aria-label="Search the docs" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"><kbd>/</kbd><div id="results" role="listbox" aria-label="Search results" hidden></div></div>
             <span class="grow"></span>
-            <button type="button" class="iconbtn" id="theme" hidden>{Icons.Moon}{Icons.Sun}</button>
+            <button type="button" class="iconbtn needs-script" id="theme">{Icons.Moon}{Icons.Sun}</button>
             {topLinks}</header>
+            <script>{ShowThemeMode}</script>
             <div class="shell">
             <nav class="side" id="side" aria-label="Pages">
             {navigation}</nav>
+            <script>{PlaceNavigation}</script>
             <main class="main">
             <article class="article">
             {page.Body}{footer}</article>
@@ -281,6 +283,26 @@ public static class SiteBuilder
         "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}" +
         "{let n='open';try{n=localStorage.getItem('lispish-nav')==='closed'?'closed':'open'}catch{}" +
         "document.documentElement.dataset.nav=matchMedia('(max-width:52em)').matches?'closed':n}";
+
+    // Run as soon as the navigation is there, before it is painted. It is scrolled to where it was left, and then, if the
+    // current page's link is out of sight, so that the link is in the middle. While the navigation is closed it has no
+    // width, so nothing is measured or remembered until it is opened.
+    private const string PlaceNavigation =
+        "{const side=document.getElementById('side'),key='lispish-nav-scroll';" +
+        "const place=()=>{if(!side.clientWidth)return;" +
+        "try{side.scrollTop=+sessionStorage.getItem(key)||0}catch{}" +
+        "const link=side.querySelector('[aria-current]');if(!link)return;" +
+        "const a=link.getBoundingClientRect(),b=side.getBoundingClientRect();" +
+        "if(a.top<b.top||a.bottom>b.bottom)side.scrollTop+=(a.top+a.bottom-b.top-b.bottom)/2};" +
+        "place();let shown=side.clientWidth>0;" +
+        "new ResizeObserver(()=>{const now=side.clientWidth>0;if(now&&!shown)place();shown=now}).observe(side);" +
+        "addEventListener('pagehide',()=>{if(side.clientWidth)try{sessionStorage.setItem(key,side.scrollTop)}catch{}});" +
+        "addEventListener('pageshow',event=>{if(event.persisted)place()})}";
+
+    // The theme button's icon shows the theme that is in use, from the start. theme.js, which comes later, keeps it so.
+    private const string ShowThemeMode =
+        "document.getElementById('theme').dataset.mode=document.documentElement.dataset.theme??" +
+        "(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')";
 
     private static class Icons
     {

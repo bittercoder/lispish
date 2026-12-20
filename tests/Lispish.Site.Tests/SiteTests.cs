@@ -111,6 +111,22 @@ public sealed class SiteTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Output, "site.css")));
     }
 
+    // Run as the navigation is parsed, so that it is where it was left before the page is painted.
+    [Fact]
+    public void EveryPage_PutsTheNavigationWhereItWasLeft_AsSoonAsItIsThere()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        foreach (var page in new[] { "index.html", "guide/a.html" })
+        {
+            var html = Read(page);
+            var after = html[(html.IndexOf("</nav>", StringComparison.Ordinal) + "</nav>".Length)..].TrimStart();
+            Assert.StartsWith("<script>", after);
+            Assert.Contains("lispish-nav-scroll", after[..after.IndexOf("</script>", StringComparison.Ordinal)]);
+        }
+    }
+
     [Fact]
     public void ASampleErrorHasItsFrameDrawnTheHeightOfTheLine()
     {
@@ -339,6 +355,23 @@ public sealed class SiteTests : IDisposable
         Assert.Contains("from '../docs.js'", page);
         Assert.True(File.Exists(Path.Combine(Output, "docs.js")));
         Assert.True(File.Exists(Path.Combine(Output, "search.js")));
+    }
+
+    // Nothing in the header may appear or move once the page is painted, or it flickers from page to page.
+    [Fact]
+    public void TheHeader_HasItsPlacesFromTheStart()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("guide/a.html");
+        var header = page[page.IndexOf("<header", StringComparison.Ordinal)..page.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.DoesNotContain(" hidden>", header.Replace("aria-label=\"Search results\" hidden>", ""));
+        Assert.Contains("src=\"../logo.svg\" width=\"95\" height=\"30\"", header);
+        Assert.Contains("src=\"../logo-dark.svg\" width=\"95\" height=\"30\"", header);
+        var after = page[(page.IndexOf("</header>", StringComparison.Ordinal) + "</header>".Length)..].TrimStart();
+        Assert.StartsWith("<script>", after);
+        Assert.Contains("dataset.mode", after[..after.IndexOf("</script>", StringComparison.Ordinal)]);
     }
 
     // Before the page is painted, so that a hidden navigation does not flash open.
