@@ -111,6 +111,22 @@ public sealed class SiteTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Output, "site.css")));
     }
 
+    // Run as the navigation is parsed, so that it is where it was left before the page is painted.
+    [Fact]
+    public void EveryPage_PutsTheNavigationWhereItWasLeft_AsSoonAsItIsThere()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        foreach (var page in new[] { "index.html", "guide/a.html" })
+        {
+            var html = Read(page);
+            var after = html[(html.IndexOf("</nav>", StringComparison.Ordinal) + "</nav>".Length)..].TrimStart();
+            Assert.StartsWith("<script>", after);
+            Assert.Contains("lispish-nav-scroll", after[..after.IndexOf("</script>", StringComparison.Ordinal)]);
+        }
+    }
+
     [Fact]
     public void ASampleErrorHasItsFrameDrawnTheHeightOfTheLine()
     {

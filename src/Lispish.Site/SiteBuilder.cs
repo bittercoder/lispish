@@ -262,6 +262,7 @@ public static class SiteBuilder
             <div class="shell">
             <nav class="side" id="side" aria-label="Pages">
             {navigation}</nav>
+            <script>{PlaceNavigation}</script>
             <main class="main">
             <article class="article">
             {page.Body}{footer}</article>
@@ -281,6 +282,21 @@ public static class SiteBuilder
         "if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}" +
         "{let n='open';try{n=localStorage.getItem('lispish-nav')==='closed'?'closed':'open'}catch{}" +
         "document.documentElement.dataset.nav=matchMedia('(max-width:52em)').matches?'closed':n}";
+
+    // Run as soon as the navigation is there, before it is painted. It is scrolled to where it was left, and then, if the
+    // current page's link is out of sight, so that the link is in the middle. While the navigation is closed it has no
+    // width, so nothing is measured or remembered until it is opened.
+    private const string PlaceNavigation =
+        "{const side=document.getElementById('side'),key='lispish-nav-scroll';" +
+        "const place=()=>{if(!side.clientWidth)return;" +
+        "try{side.scrollTop=+sessionStorage.getItem(key)||0}catch{}" +
+        "const link=side.querySelector('[aria-current]');if(!link)return;" +
+        "const a=link.getBoundingClientRect(),b=side.getBoundingClientRect();" +
+        "if(a.top<b.top||a.bottom>b.bottom)side.scrollTop+=(a.top+a.bottom-b.top-b.bottom)/2};" +
+        "place();let shown=side.clientWidth>0;" +
+        "new ResizeObserver(()=>{const now=side.clientWidth>0;if(now&&!shown)place();shown=now}).observe(side);" +
+        "addEventListener('pagehide',()=>{if(side.clientWidth)try{sessionStorage.setItem(key,side.scrollTop)}catch{}});" +
+        "addEventListener('pageshow',event=>{if(event.persisted)place()})}";
 
     private static class Icons
     {
