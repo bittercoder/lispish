@@ -286,9 +286,14 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     function edit(start, end, insert) {
         editing = true;
         try {
+            const expected = input.value.slice(0, start) + insert + input.value.slice(end);
             input.setSelectionRange(start, end);
-            const done = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete');
-            if (!done) {
+            if (document.activeElement === input) {
+                if (insert) document.execCommand('insertText', false, insert);
+                else document.execCommand('delete');
+            }
+
+            if (input.value !== expected) {
                 input.setRangeText(insert, start, end, 'end');
                 input.dispatchEvent(new Event('input', { bubbles: true }));
             }

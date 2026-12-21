@@ -22,12 +22,15 @@ function classify(text) {
             while (i < n && text[i] !== '\n') kinds[i++] = COMMENT;
         } else if (c === '"') {
             kinds[i++] = STRING;
-            while (i < n) {
+            let ended = false;
+            while (i < n && !ended) {
                 const d = text[i];
                 kinds[i++] = STRING;
                 if (d === '\\' && i < n) kinds[i++] = STRING;
-                else if (d === '"') break;
+                else ended = d === '"';
             }
+
+            if (!ended) kinds.unfinished = true;
         } else if (c === '#' && text[i + 1] === '|') {
             let depth = 1;
             kinds[i] = kinds[i + 1] = COMMENT;
@@ -43,6 +46,8 @@ function classify(text) {
                     i += 2;
                 } else kinds[i++] = COMMENT;
             }
+
+            if (depth > 0) kinds.unfinished = true;
         } else if (c === '#' && text[i + 1] === '\\' && i + 2 < n) {
             kinds[i + 2] = LITERAL;
             i += 3;
@@ -86,6 +91,8 @@ export function nextIndent(text, cursor) {
  */
 export function indentMode(text, cursor) {
     const kinds = classify(text);
+    // Brackets put at the end of the code would go inside what is not ended, and be taken for part of it.
+    if (kinds.unfinished) return { text, cursor };
     const rows = text.split('\n');
     const stack = [];
     const lines = []; // what each line comes to: { head, closers, tail } or { raw }
@@ -116,6 +123,7 @@ export function indentMode(text, cursor) {
         let trail = last + 1;
         while (trail > start && (kinds[trail - 1] === CODE && (text[trail - 1] === ')' || text[trail - 1] === '}' || isSpace(text[trail - 1])))) trail--;
         const line = { head: '', closers: '', tail: text.slice(stop, end) };
+        const free = []; // whether each character of the head is code, as spaces in a string are not to be trimmed
         const where = [];
         const insideAtStart = start > 0 && kinds[start - 1] !== CODE;
         let indented = insideAtStart;
@@ -128,6 +136,7 @@ export function indentMode(text, cursor) {
                 if (keeps) {
                     stack.pop();
                     line.head += c;
+                    free.push(true);
                 }
                 continue;
             }
@@ -140,11 +149,15 @@ export function indentMode(text, cursor) {
 
             if (kinds[i] === CODE && (c === '(' || c === '{')) stack.push(opening(text, kinds, i, start, line.head.length));
             line.head += c;
+            free.push(kinds[i] === CODE);
         }
 
         where.push(line.head.length);
         const keep = cursorCol >= 0 ? where[Math.min(cursorCol, where.length - 1)] : 0;
-        while (line.head.length > keep && isSpace(line.head.at(-1))) line.head = line.head.slice(0, -1);
+        while (line.head.length > keep && free.at(-1) && isSpace(line.head.at(-1))) {
+            line.head = line.head.slice(0, -1);
+            free.pop();
+        }
         if (cursorCol >= 0) {
             cursorAt = cursorCol <= stop - start
                 ? { li, head: Math.min(where[cursorCol], line.head.length) }

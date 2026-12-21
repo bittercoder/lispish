@@ -128,3 +128,15 @@ test('what it gives is settled: doing it again changes nothing', () => {
         assert.equal(indentMode(once, once.length).text, once, text);
     }
 });
+
+test('text that ends inside a string or a block comment is left alone, so that no brackets pile up in it', () => {
+    shows('(print "he|)', '(print "he|)');
+    shows('(print "he|', '(print "he|');
+    assert.equal(indentMode('(a #| open (', 0).text, '(a #| open (');
+    shows('(print "he"|', '(print "he"|)');
+});
+
+test('spaces at the end of a line inside a string are part of it', () => {
+    assert.equal(indentMode('(f "a  \nb")', 0).text, '(f "a  \nb")');
+    assert.equal(indentMode('(f "a  \nb" ', 0).text, '(f "a  \nb") ');
+});
