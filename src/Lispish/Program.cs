@@ -35,7 +35,8 @@ static void Run()
         (text, cursor) => completer.Complete(text, cursor), () => Console.KeyAvailable,
         completeAll: (text, cursor) => completer.Complete(text, cursor, all: true),
         document: (name, text) => completer.Documentation(name, text),
-        signature: (text, cursor) => signatures.At(text, cursor));
+        signature: (text, cursor) => signatures.At(text, cursor),
+        parinfer: System.Environment.GetEnvironmentVariable("LISPISH_PARINFER") != "off");
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
     Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);

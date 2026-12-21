@@ -8,12 +8,14 @@ namespace Lispish;
 /// Ctrl+E and Ctrl+U move to the start, move to the end and clear, Ctrl+] adds the brackets that finish the forms open at the cursor, and Ctrl+D on an empty line ends the input. Given a
 /// completer, suggestions are listed below the line as it is typed: Up and Down choose one, Tab takes it and Esc closes
 /// the list. Tab also opens it, and so does Ctrl+Space, which lists every name even where none has been started. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
-/// line as usual.
+/// line as usual. With parinfer, the closing brackets that the forms being typed need are put after the cursor as it is typed
+/// (Parinfer's Indent Mode: see <see cref="Lispish.Parinfer"/>), Enter takes the line as it is, and Alt+Enter or Ctrl+J takes it
+/// without those brackets, so that the form goes on to the next line, which starts indented.
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
     Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null,
     Func<string, int, Completions>? completeAll = null, Func<string, string, string?>? document = null,
-    Func<string, int, SignatureLine?>? signature = null)
+    Func<string, int, SignatureLine?>? signature = null, bool parinfer = false)
 {
     private const int MenuRows = 8;
     private const int DocumentationRows = 5;
@@ -36,6 +38,15 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         _line.Clear();
         _cursor = _cursorRow = 0;
         Close();
+        if (parinfer && before.Length > 0)
+        {
+            // A line that goes on from earlier ones starts where the form that is open there has its body.
+            var indent = Parinfer.NextIndent(before, before.Length);
+            _line.Append(indent);
+            _cursor = indent.Length;
+            Infer(before);
+        }
+
         var recalled = _history.Count; // which line of the history is shown; the count means the new one
         var draft = "";
         Draw(prompt, before);
@@ -49,6 +60,10 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             else if (enter)
             {
                 Close();
+                // To go on to another line, the brackets that were put in are left out, so that the form is open.
+                if (parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n')
+                    && _line.ToString(_cursor, _line.Length - _cursor).All(c => c is ')' or '}' or ' '))
+                    _line.Length = _cursor;
                 _cursor = _line.Length;
                 Draw(prompt, before);
                 output.WriteLine();
@@ -138,9 +153,24 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
                 Close();
             }
 
+            if (edited && parinfer) Infer(before);
             if (edited) Suggest(before);
             Draw(prompt, before);
         }
+    }
+
+    // Puts in the closing brackets that the indentation calls for. The lines before this one cannot be changed, so
+    // what they leave open is closed here, after the cursor.
+    private void Infer(string before)
+    {
+        var earlier = before.Length == 0 ? "" : before + "\n";
+        var (result, at) = Parinfer.IndentMode(earlier + _line, earlier.Length + _cursor);
+        var rowStart = result.LastIndexOf('\n') + 1;
+        var row = result[rowStart..];
+        var cursor = Math.Clamp(at - rowStart, 0, row.Length);
+        if (earlier.Length > 0 && Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
+        _line.Clear().Append(row);
+        _cursor = cursor;
     }
 
     private void Insert(char c) => _line.Insert(_cursor++, c);

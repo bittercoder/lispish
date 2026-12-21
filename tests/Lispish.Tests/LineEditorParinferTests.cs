@@ -1,0 +1,51 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+public class LineEditorParinferTests
+{
+    private static ConsoleKeyInfo Key(char c) => new(c, default, false, false, false);
+    private static ConsoleKeyInfo Enter => new('\r', ConsoleKey.Enter, false, false, false);
+    private static ConsoleKeyInfo AltEnter => new('\r', ConsoleKey.Enter, false, true, false);
+    private static ConsoleKeyInfo Left => new('\0', ConsoleKey.LeftArrow, false, false, false);
+    private static ConsoleKeyInfo Backspace => new('\b', ConsoleKey.Backspace, false, false, false);
+
+    private static string? Read(string before, bool parinfer, params ConsoleKeyInfo[] keys)
+    {
+        var queue = new Queue<ConsoleKeyInfo>(keys);
+        return new LineEditor(queue.Dequeue, new StringWriter(), () => 80, color: false, parinfer: parinfer).ReadLine("> ", before);
+    }
+
+    private static ConsoleKeyInfo[] Type(string text) => [.. text.Select(Key)];
+
+    [Fact]
+    public void WithoutParinfer_NothingIsAdded() => Assert.Equal("(foo", Read("", false, [.. Type("(foo"), Enter]));
+
+    [Fact]
+    public void TheBracketsOfAFormAreAddedAsItIsTyped() =>
+        Assert.Equal("(foo (bar 1))", Read("", true, [.. Type("(foo (bar 1"), Enter]));
+
+    [Fact]
+    public void TypingABracketOverOneThatWasAdded_LeavesItAsItIs() =>
+        Assert.Equal("(foo (bar 1))", Read("", true, [.. Type("(foo (bar 1))"), Enter]));
+
+    [Fact]
+    public void TextTypedBeforeTheBrackets_GoesInsideThem() =>
+        Assert.Equal("(foo bar baz)", Read("", true, [.. Type("(foo bar"), .. Type(" baz"), Enter]));
+
+    [Fact]
+    public void BackspaceOverABracketThatOpens_TakesItsBracketToo() =>
+        Assert.Equal("foo", Read("", true, [.. Type("(foo"), Left, Left, Left, Backspace, Enter]));
+
+    [Fact]
+    public void AltEnter_LeavesTheBracketsOffSoThatTheFormContinues() =>
+        Assert.Equal("(defn f (x", Read("", true, [.. Type("(defn f (x"), AltEnter]));
+
+    [Fact]
+    public void ALineThatContinuesAForm_StartsIndentedAndTheBracketsAreAddedForTheWholeForm() =>
+        Assert.Equal("  (* x 2))", Read("(defn f (x)", true, [.. Type("(* x 2"), Enter]));
+
+    [Fact]
+    public void ALineThatContinuesAString_IsNotIndented() =>
+        Assert.Equal("more", Read("(print \"a", true, [.. Type("more"), Enter]));
+}
