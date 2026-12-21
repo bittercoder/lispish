@@ -69,6 +69,18 @@ public static partial class Exports
     [JSExport]
     public static string? Closers(string source, int cursor) => PlaygroundSession.Closers(source, cursor);
 
+    /// <summary>
+    /// What Parinfer makes of the text, as JSON: {text, cursor, success}. The mode is "indent", "paren" or "smart", which
+    /// needs the text as it was before the edit.
+    /// </summary>
+    [JSExport]
+    public static string ApplyParinfer(string mode, string previous, string text, int cursor)
+    {
+        var chosen = mode switch { "paren" => Lispish.Parinfer.Mode.Paren, "smart" => Lispish.Parinfer.Mode.Smart, _ => Lispish.Parinfer.Mode.Indent };
+        var result = Lispish.Parinfer.Apply(chosen, previous.Length == 0 ? null : previous, text, Math.Clamp(cursor, 0, text.Length));
+        return JsonSerializer.Serialize(new { text = result.Text, cursor = result.Cursor, success = result.Success }, JsonSerializerOptions.Web);
+    }
+
     /// <summary>The code formatted to a width, or null if it does not parse.</summary>
     [JSExport]
     public static string? Format(string source, int width) => PlaygroundSession.Format(source, width);

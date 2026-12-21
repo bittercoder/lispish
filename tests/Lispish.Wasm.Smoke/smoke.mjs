@@ -25,6 +25,7 @@ const tests = {
     async 'the brackets that unfinished code is missing are given'() {
         assert.equal(lispish.Closers('(define (f x) (+ x 1\n(g)', 19), '))');
         assert.equal(lispish.Closers('(a)', 3), '');
+        assert.deepEqual(JSON.parse(lispish.ApplyParinfer('indent', '', '(a (b', 5)), { text: '(a (b))', cursor: 5, success: true });
         assert.equal(lispish.Closers('(a "text', 7), null);
     },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {

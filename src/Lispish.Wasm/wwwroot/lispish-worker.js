@@ -26,6 +26,7 @@ async function warmUp(lispish) {
             for (const code of [sample, sample.slice(0, 40), '(']) {
                 lispish.IsIncomplete(code);
                 lispish.Highlight(code);
+                lispish.ApplyParinfer?.('indent', '', code, code.length);
                 lispish.Format(code, 60);
                 lispish.Complete?.(code, code.length, false);
             }
