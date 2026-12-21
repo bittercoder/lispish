@@ -39,18 +39,7 @@ public sealed class PlaygroundSession
     }
 
     /// <summary>Whether the text stops inside a list, string or comment, so that more lines should be read.</summary>
-    public static bool IsIncomplete(string source)
-    {
-        try
-        {
-            Parser.ParseAll(source);
-            return false;
-        }
-        catch (ParseException e)
-        {
-            return Repl.IsIncomplete(e);
-        }
-    }
+    public static bool IsIncomplete(string source) => Repl.IsIncomplete(source);
 
     /// <summary>The closing brackets to type at the cursor to finish what is open there; see <see cref="Brackets.Closers"/>.</summary>
     public static string? Closers(string source, int cursor) => Brackets.Closers(source, cursor);

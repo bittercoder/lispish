@@ -65,9 +65,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var enter = key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n';
             // Where parinfer or an input that is not finished call for it, Enter starts a new line in the input instead of ending it.
             var multiline = incomplete is not null;
-            var goOn = enter && !_chosen && (parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n') && multiline
-                || multiline && (incomplete!(before + (before.Length == 0 ? "" : "\n") + _line)
-                    || parinfer && !AtEnd()));
+            var soft = parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n'); // Alt+Enter or Ctrl+J
+            var goOn = enter && !_chosen && multiline && (soft || incomplete!(Earlier(before) + _line) || parinfer && !AtEnd());
             if (enter && _chosen) Accept();
             else if (goOn)
             {
@@ -83,9 +82,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             {
                 Close();
                 // To go on to another line, the brackets that were put in are left out, so that the form is open.
-                if (parinfer && !multiline && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n')
-                    && _line.ToString(_cursor, _line.Length - _cursor).All(c => c is ')' or '}' or ' '))
-                    _line.Length = _cursor;
+                if (soft && !multiline && AtEnd()) _line.Length = _cursor;
                 _cursor = _line.Length;
                 Draw(prompt, before);
                 output.WriteLine();
@@ -202,15 +199,18 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             return;
         }
 
-        var earlier = before.Length == 0 ? "" : before + "\n";
+        var earlier = before + "\n"; // not empty, which was dealt with above
         var (result, at) = Parinfer.IndentMode(earlier + _line, earlier.Length + _cursor);
         var rowStart = result.LastIndexOf('\n') + 1;
         var row = result[rowStart..];
         var cursor = Math.Clamp(at - rowStart, 0, row.Length);
-        if (earlier.Length > 0 && Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
+        if (Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
         _line.Clear().Append(row);
         _cursor = cursor;
     }
+
+    // The input before the line being edited, with the new line that ends it, or nothing if there is none.
+    private static string Earlier(string before) => before.Length == 0 ? "" : before + "\n";
 
     // Whether nothing but closing brackets and spaces follows the cursor, as at the end of what was typed.
     private bool AtEnd() => _line.ToString(_cursor, _line.Length - _cursor).All(c => c is ')' or '}' or ' ' or '\n' or '\t');
@@ -218,7 +218,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // Starts a new line at the cursor, indented as the form there has its body when parinfer is on.
     private void NewLine(string before)
     {
-        var earlier = before.Length == 0 ? "" : before + "\n";
+        var earlier = Earlier(before);
         var indent = parinfer ? Parinfer.NextIndent(earlier + _line, earlier.Length + _cursor) : "";
         _line.Insert(_cursor, "\n" + indent);
         _cursor += 1 + indent.Length;
@@ -264,7 +264,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         source ??= complete;
         if (source is null) return;
 
-        var earlier = before.Length == 0 ? "" : before + "\n";
+        var earlier = Earlier(before);
         _text = earlier + _line;
         var found = source(_text, earlier.Length + _cursor);
         if (found.Items.Count > 0) _menu = found with { Start = found.Start - earlier.Length };
@@ -295,7 +295,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         var text = _line.ToString();
         _before = before;
-        var earlier = before.Length == 0 ? "" : before + "\n";
+        var earlier = Earlier(before);
         var rows = text.Split('\n');
         var columns = Math.Max(width(), 1);
 
@@ -357,7 +357,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         }
 
         // How the call that the cursor is in is written, with the part to write next marked, whenever there is one.
-        var earlier = _before.Length == 0 ? "" : _before + "\n";
+        var earlier = Earlier(_before);
         if (signature?.Invoke(earlier + _line, earlier.Length + _cursor) is { } call)
         {
             var shown = "  " + call.Label;

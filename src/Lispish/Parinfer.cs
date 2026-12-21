@@ -12,7 +12,7 @@ namespace Lispish;
 public static class Parinfer
 {
     /// <summary>An open bracket: what closes it, the column its form starts at, how far its body is indented, and the column inside it.</summary>
-    public readonly record struct Bracket(char Close, int Col, int Indent, int Inner);
+    public readonly record struct Bracket(char Close, int Col, int Indent);
 
     private enum Kind : byte { Code, String, Comment, Literal }
 
@@ -86,7 +86,7 @@ public static class Parinfer
     {
         var hash = i > lineStart && text[i - 1] == '#' && kinds[i - 1] == Kind.Code;
         var form = col - (hash ? 1 : 0);
-        return new Bracket(CloserOf(text[i]), form, text[i] == '{' && !hash ? 1 : 2, form + (hash ? 2 : 1));
+        return new Bracket(CloserOf(text[i]), form, text[i] == '{' && !hash ? 1 : 2);
     }
 
     /// <summary>The brackets that are open at the cursor, outermost first.</summary>
@@ -139,12 +139,7 @@ public static class Parinfer
             }
         }
 
-        var result = mode switch
-        {
-            Mode.Paren => ParinferEngine.ParenMode(text, options),
-            Mode.Smart => ParinferEngine.SmartMode(text, options),
-            _ => ParinferEngine.IndentMode(text, options),
-        };
+        var result = Run(mode, text, options);
         return result.Success
             ? new Result(result.Text, Offset(result.Text, result.CursorLine ?? line, result.CursorX ?? x), true)
             : new Result(text, cursor, false, result.Error?.Name);
