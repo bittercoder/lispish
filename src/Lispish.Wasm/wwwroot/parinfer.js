@@ -48,7 +48,7 @@ function classify(text) {
             }
 
             if (depth > 0) kinds.unfinished = true;
-        } else if (c === '#' && text[i + 1] === '\\' && i + 2 < n) {
+        } else if (c === '#' && text[i + 1] === '\\' && i + 2 < n && text[i + 2] !== '\n') {
             kinds[i + 2] = LITERAL;
             i += 3;
         } else i++;

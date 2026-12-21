@@ -72,7 +72,7 @@ public static class Parinfer
 
                 unfinished |= depth > 0;
             }
-            else if (c == '#' && i + 2 < n && text[i + 1] == '\\')
+            else if (c == '#' && i + 2 < n && text[i + 1] == '\\' && text[i + 2] != '\n')
             {
                 kinds[i + 2] = Kind.Literal;
                 i += 3;

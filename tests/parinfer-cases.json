@@ -260,6 +260,11 @@
    "name": "spaces in a string stay 2",
    "text": "(f \"a  \nb\" ",
    "expected": "(f \"a  \nb\") "
+  },
+  {
+   "name": "a character that is not finished does not take the new line",
+   "text": "(a #\\\n(b",
+   "expected": "(a #\\)\n(b)"
   }
  ],
  "open": [

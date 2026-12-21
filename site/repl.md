@@ -30,6 +30,11 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - Where a type is written, such as the type of a `property`, the return type of a `method` or the type in `(new ...)`,
   only types are suggested: the ones you have defined, `int`, `string` and the other C# names, and the namespaces to go
   on into. Start a call with `(` and suggestions are of everything again.
+- In the terminal REPL Parinfer is on too (set `LISPISH_PARINFER=off` to turn it off): the brackets that the form you are
+  typing needs appear after the cursor, and typing one over them leaves it as it is. **Enter** takes the line as it
+  is, and **Alt+Enter** or **Ctrl+J** takes it without those brackets, so that the form goes on to the next line, which
+  starts indented. Lines already entered cannot be changed, so a line indented less than the forms before it does not
+  close them: they are closed at the end of that line.
 - **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
   already. The terminal REPL has it too.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
