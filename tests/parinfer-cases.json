@@ -97,9 +97,9 @@
    "expected": ""
   },
   {
-   "name": "unmatched closer dropped 2",
+   "name": "an unmatched closer outside the end of the line is an error",
    "text": "(a} b",
-   "expected": "(a b)"
+   "expected": "(a} b"
   },
   {
    "name": "unmatched closer dropped 3",
@@ -242,9 +242,9 @@
    "expected": "(print \"he‸"
   },
   {
-   "name": "an unfinished block comment is left alone",
+   "name": "an unfinished block comment is comment to the end",
    "text": "(a #| open (",
-   "expected": "(a #| open ("
+   "expected": "(a) #| open ("
   },
   {
    "name": "a finished string is closed after",
@@ -262,9 +262,9 @@
    "expected": "(f \"a  \nb\") "
   },
   {
-   "name": "a character that is not finished does not take the new line",
+   "name": "a backslash at the end of a line is an error",
    "text": "(a #\\\n(b",
-   "expected": "(a #\\)\n(b)"
+   "expected": "(a #\\\n(b"
   }
  ],
  "open": [
@@ -342,8 +342,8 @@
  "paren": [
   {
    "name": "spaces before the closing brackets go",
-   "text": "(foo )",
-   "expected": "(foo)",
+   "text": "(foo )\n‸",
+   "expected": "(foo)\n‸",
    "success": true,
    "forceBalance": false
   },
@@ -390,17 +390,17 @@
    "forceBalance": false
   },
   {
-   "name": "an extra closing bracket is dropped",
+   "name": "an extra closing bracket is an error",
    "text": "(a))",
-   "expected": "(a)",
-   "success": true,
+   "expected": "(a))",
+   "success": false,
    "forceBalance": false
   },
   {
-   "name": "a closing bracket of the wrong kind is dropped",
+   "name": "a closing bracket of the wrong kind is an error",
    "text": "(a})",
-   "expected": "(a)",
-   "success": true,
+   "expected": "(a})",
+   "success": false,
    "forceBalance": false
   },
   {
@@ -425,9 +425,9 @@
    "forceBalance": false
   },
   {
-   "name": "a line that starts with a closing bracket is not moved",
+   "name": "a line that starts with a closing bracket is moved up to the one before",
    "text": "(a\n  b\n)",
-   "expected": "(a\n  b\n)",
+   "expected": "(a\n  b)\n",
    "success": true,
    "forceBalance": false
   },
@@ -444,13 +444,6 @@
    "expected": "(a \"b",
    "success": false,
    "forceBalance": false
-  },
-  {
-   "name": "forms that are not closed are closed when balance is forced",
-   "text": "(a (b",
-   "expected": "(a (b))",
-   "success": true,
-   "forceBalance": true
   },
   {
    "name": "what is balanced is not changed",

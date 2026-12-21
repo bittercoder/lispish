@@ -43,12 +43,12 @@ public class ParinferTests
         return data;
     }
 
-    public static TheoryData<string, string, string, bool, bool> ParenCases()
+    public static TheoryData<string, string, string, bool> ParenCases()
     {
-        var data = new TheoryData<string, string, string, bool, bool>();
+        var data = new TheoryData<string, string, string, bool>();
         foreach (var c in Cases.GetProperty("paren").EnumerateArray())
             data.Add(c.GetProperty("name").GetString()!, c.GetProperty("text").GetString()!, c.GetProperty("expected").GetString()!,
-                c.GetProperty("success").GetBoolean(), c.GetProperty("forceBalance").GetBoolean());
+                c.GetProperty("success").GetBoolean());
         return data;
     }
 
@@ -63,10 +63,10 @@ public class ParinferTests
 
     [Theory]
     [MemberData(nameof(ParenCases))]
-    public void ParenMode_KeepsTheBracketsAndMovesTheLinesToThem(string name, string text, string expected, bool success, bool forceBalance)
+    public void ParenMode_KeepsTheBracketsAndMovesTheLinesToThem(string name, string text, string expected, bool success)
     {
         _ = name;
-        var result = Parinfer.ParenMode(Unmarked(text), CursorOf(text), forceBalance);
+        var result = Parinfer.ParenMode(Unmarked(text), CursorOf(text));
         Assert.Equal(success, result.Success);
         Assert.Equal(expected.Replace(Marker, ""), result.Text);
         if (expected.Contains(Marker, StringComparison.Ordinal)) Assert.Equal(expected.IndexOf(Marker, StringComparison.Ordinal), result.Cursor);

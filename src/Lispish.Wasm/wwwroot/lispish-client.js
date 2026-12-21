@@ -195,8 +195,14 @@ export function createRuntime({ createWorker = newWorker } = {}) {
         signature: async (source, cursor) => JSON.parse(await help('Signature', source, cursor) || 'null'),
         /** All that is written of a name that completion offered, or an empty string if nothing is known of it. */
         documentation: (name, source) => help('Documentation', name, source),
-        /** What Parinfer makes of the text, as {text, cursor, success}. The mode is 'indent', 'paren' or 'smart'; smart needs the text before the edit. */
-        parinfer: async (mode, previous, source, cursor) => JSON.parse(await help('ApplyParinfer', mode, previous, source, cursor)),
+        /**
+         * What Parinfer makes of the text, as {text, cursor, success}. The mode is 'indent', 'paren' or 'smart'; smart is
+         * given the text as it was before the edit, and where the cursor was in it, to know what the edit was.
+         */
+        parinfer: async (mode, previous, source, cursor, previousCursor = -1) =>
+            JSON.parse(await help('ApplyParinfer', mode, previous, source, cursor, previousCursor)),
+        /** The indentation for a new line at the cursor. */
+        parinferIndent: (source, cursor) => help('ParinferIndent', source, cursor),
         highlight: async source => JSON.parse(await help('Highlight', source)),
     };
 }

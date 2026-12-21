@@ -141,8 +141,8 @@ export function mountRepl(container, runtime = createRuntime()) {
         update();
     }
 
-    function newLine() {
-        editor.newLine();
+    async function newLine() {
+        await editor.newLine();
         input.focus();
         input.scrollIntoView({ block: 'nearest' });
     }
@@ -151,18 +151,23 @@ export function mountRepl(container, runtime = createRuntime()) {
     // nothing typed while the runtime is asked is lost, and the line is taken away again if the input was complete.
     async function enter(event) {
         if (running || deciding) return;
-        const source = input.value;
-        if (!source.trim()) {
-            event.preventDefault();
-            return;
-        }
-
         // With Parinfer, the brackets are always there, so the input is always complete: what is typed at the end is
         // evaluated, and what is typed in the middle of the code goes on a line of its own. The key is not left to
         // make the new line, as the brackets would be put back after it.
         const inferred = parinferOn();
         if (inferred) {
             event.preventDefault();
+            await editor.settled(); // so that what was just typed has its brackets
+            if (running || deciding) return;
+        }
+
+        const source = input.value;
+        if (!source.trim()) {
+            event.preventDefault();
+            return;
+        }
+
+        if (inferred) {
             if (!atEndOfInput(source, input.selectionEnd)) return newLine();
         } else input.setSelectionRange(input.selectionEnd, input.selectionEnd); // so that the new line replaces nothing
 
@@ -241,14 +246,14 @@ export function mountRepl(container, runtime = createRuntime()) {
             if (!modified) enter(event);
             else {
                 event.preventDefault();
-                evaluate();
+                editor.settled().then(() => evaluate());
             }
         } else if (!modified && !event.shiftKey && !event.altKey) {
             const direction = historyStep(event.key, input.value, input.selectionStart, input.selectionEnd);
             if (direction && recall(direction)) event.preventDefault();
         }
     });
-    evaluateButton.addEventListener('click', () => { evaluate(); input.focus(); });
+    evaluateButton.addEventListener('click', () => { editor.settled().then(() => evaluate()); input.focus(); });
     newLineButton.addEventListener('click', newLine);
     formatButton.addEventListener('click', async () => {
         input.focus();

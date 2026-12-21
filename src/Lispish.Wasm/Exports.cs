@@ -70,16 +70,20 @@ public static partial class Exports
     public static string? Closers(string source, int cursor) => PlaygroundSession.Closers(source, cursor);
 
     /// <summary>
-    /// What Parinfer makes of the text, as JSON: {text, cursor, success}. The mode is "indent", "paren" or "smart", which
-    /// needs the text as it was before the edit.
+    /// What Parinfer makes of the text, as JSON: {text, cursor, success}. The mode is "indent", "paren" or "smart", which takes
+    /// the text as it was before the edit and where the cursor was in it (or -1) to know what the edit was.
     /// </summary>
     [JSExport]
-    public static string ApplyParinfer(string mode, string previous, string text, int cursor)
+    public static string ApplyParinfer(string mode, string previous, string text, int cursor, int previousCursor)
     {
         var chosen = mode switch { "paren" => Lispish.Parinfer.Mode.Paren, "smart" => Lispish.Parinfer.Mode.Smart, _ => Lispish.Parinfer.Mode.Indent };
-        var result = Lispish.Parinfer.Apply(chosen, previous.Length == 0 ? null : previous, text, Math.Clamp(cursor, 0, text.Length));
+        var result = Lispish.Parinfer.Apply(chosen, previous.Length == 0 ? null : previous, text, cursor, previousCursor < 0 ? null : previousCursor);
         return JsonSerializer.Serialize(new { text = result.Text, cursor = result.Cursor, success = result.Success }, JsonSerializerOptions.Web);
     }
+
+    /// <summary>The indentation for a new line at the cursor.</summary>
+    [JSExport]
+    public static string ParinferIndent(string text, int cursor) => Lispish.Parinfer.NextIndent(text, cursor);
 
     /// <summary>The code formatted to a width, or null if it does not parse.</summary>
     [JSExport]

@@ -80,7 +80,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
     input.addEventListener('keydown', event => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
-            runner.run();
+            editor.settled().then(() => runner.run()); // after what was just typed has its brackets
         }
     });
 

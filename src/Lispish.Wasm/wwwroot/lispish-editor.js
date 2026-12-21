@@ -3,11 +3,10 @@
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
 import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
-import { indentMode, nextIndent } from './parinfer.js';
 
 const parinferKey = 'lispish-parinfer';
 
-/** Whether closing brackets are worked out from the indentation (Parinfer's Indent Mode). On unless it was turned off. */
+/** Whether closing brackets are worked out from the indentation (Parinfer's Smart Mode, run by the runtime). On unless it was turned off. */
 export function parinferOn() {
     try {
         return localStorage.getItem(parinferKey) !== 'off';
@@ -73,6 +72,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     let text = ''; // what is painted
     let asking = false;
     let visible = false;
+    let warm = false; // whether the runtime has answered once, as it is slow to when it is loading, and typing is not to wait for it
 
     // Something after a final newline gives the empty last line its height.
     const paint = () => painted.replaceChildren(...coloured(text, spans), '​');
@@ -94,6 +94,7 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
             asked = text;
             try {
                 const answer = await runtime.highlight(asked);
+                warm = true;
                 if (asked === text) {
                     spans = answer;
                     paint();
@@ -111,12 +112,14 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
 
     function set(value) {
         input.value = value;
+        seen = { value, cursor: input.selectionStart };
         sync();
     }
 
     // For text that is already coloured, as the page was built, until the runtime says otherwise.
     function seed(value, coloured) {
         input.value = text = value;
+        seen = { value, cursor: 0 };
         spans = coloured;
         paint();
     }
@@ -302,23 +305,50 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         }
     }
 
-    // A new line, indented as the body of the form that the cursor is in, when Parinfer is on.
-    function newLine() {
-        const { selectionStart, selectionEnd, value } = input;
-        const indent = parinferOn() ? nextIndent(value, selectionStart) : '';
-        edit(selectionStart, selectionEnd, `\n${indent}`);
+    // A new line, indented as the body of the form that the cursor is in, when Parinfer is on. The line is started at once,
+    // so that a key is never lost to the runtime being asked, and the indentation is added if nothing has been typed since.
+    async function newLine() {
+        const { selectionStart, selectionEnd } = input;
+        edit(selectionStart, selectionEnd, '\n');
+        if (!parinferOn() || !warm) return;
+        const { value, selectionStart: at } = input;
+        let indent = '';
+        try {
+            indent = await runtime.parinferIndent(value, at);
+        } catch {
+            return; // stopped, or the runtime has gone: no indentation
+        }
+
+        if (indent && input.value === value && input.selectionStart === at) edit(at, at, indent);
     }
 
-    // Parinfer: what has been typed is followed by the closing brackets that the indentation calls for.
-    function infer(event) {
-        if (editing || event.isComposing || !parinferOn() || event.inputType?.startsWith('history')) return;
+    // The text and where the cursor was after the last edit that was dealt with, which is what the next one changed.
+    let seen = { value: '', cursor: 0 };
+
+    // Parinfer: what has been typed is followed by the closing brackets that the indentation calls for, and changes to the
+    // indentation of a line move what is inside it. The runtime does it, and an answer for text that has been typed on
+    // from is dropped, as the next edit asks again for all of it.
+    let pending = Promise.resolve(); // the inference that is under way
+    const infer = event => void (pending = inferring(event));
+
+    async function inferring(event) {
         const { value, selectionStart, selectionEnd } = input;
-        if (selectionStart !== selectionEnd) return;
-        const result = indentMode(value, selectionStart);
+        const before = seen;
+        seen = { value, cursor: selectionStart };
+        if (editing || event.isComposing || !parinferOn() || !warm || event.inputType?.startsWith('history')
+            || selectionStart !== selectionEnd) return;
+        let result;
+        try {
+            result = await runtime.parinfer('smart', before.value, value, selectionStart, before.cursor);
+        } catch {
+            return; // stopped, or the runtime has gone: it is left as it is
+        }
+
+        if (!result.success || input.value !== value || input.selectionStart !== selectionStart) return;
         const change = changeBetween(value, result.text);
-        if (!change) return;
-        edit(change.start, change.end, change.insert);
+        if (change) edit(change.start, change.end, change.insert);
         input.setSelectionRange(result.cursor, result.cursor);
+        seen = { value: input.value, cursor: result.cursor };
     }
 
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
@@ -376,6 +406,8 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         input,
         sync,
         newLine,
+        /** Resolves when the brackets for what has been typed are in, which they are a moment after it. */
+        settled: () => pending,
         set,
         closeMenu,
         seed,
