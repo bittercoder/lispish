@@ -1,0 +1,332 @@
+{
+ "marker": "‸",
+ "indent": [
+  {
+   "name": "closes what a line leaves open",
+   "text": "(foo‸",
+   "expected": "(foo‸)"
+  },
+  {
+   "name": "closes nested",
+   "text": "(foo (bar‸",
+   "expected": "(foo (bar‸))"
+  },
+  {
+   "name": "closes a map",
+   "text": "{:a 1‸",
+   "expected": "{:a 1‸}"
+  },
+  {
+   "name": "closes a set",
+   "text": "#{1 2‸",
+   "expected": "#{1 2‸}"
+  },
+  {
+   "name": "closes a vector",
+   "text": "#(1 2‸",
+   "expected": "#(1 2‸)"
+  },
+  {
+   "name": "typing over an inferred bracket",
+   "text": "(foo)‸)",
+   "expected": "(foo)‸"
+  },
+  {
+   "name": "typing over an inner inferred bracket",
+   "text": "(foo (bar)‸))",
+   "expected": "(foo (bar)‸)"
+  },
+  {
+   "name": "a space before the inferred brackets stays",
+   "text": "(foo ‸)",
+   "expected": "(foo ‸)"
+  },
+  {
+   "name": "less indented closes the form",
+   "text": "(defn f [x]\n  (inc x‸",
+   "expected": "(defn f [x]\n  (inc x‸))"
+  },
+  {
+   "name": "less indented closes the inner form",
+   "text": "(a (b\n  c‸",
+   "expected": "(a (b)\n  c‸)"
+  },
+  {
+   "name": "indent 0 closes all",
+   "text": "(a\n(b‸",
+   "expected": "(a)\n(b‸)"
+  },
+  {
+   "name": "more indented is inside",
+   "text": "(a\n b‸",
+   "expected": "(a\n b‸)"
+  },
+  {
+   "name": "more indented twice",
+   "text": "(a\n b\n c‸",
+   "expected": "(a\n b\n c‸)"
+  },
+  {
+   "name": "brackets at the end follow the lines below 1",
+   "text": "(a (b c))\n  d",
+   "expected": "(a (b c)\n  d)"
+  },
+  {
+   "name": "brackets at the end follow the lines below 2",
+   "text": "(a (b c)\n  d)",
+   "expected": "(a (b c)\n  d)"
+  },
+  {
+   "name": "brackets at the end follow the lines below 3",
+   "text": "(a (b c\n  d))",
+   "expected": "(a (b c)\n  d)"
+  },
+  {
+   "name": "mid-line closers stay",
+   "text": "(a (b) c",
+   "expected": "(a (b) c)"
+  },
+  {
+   "name": "mid-line closers stay, extra dropped",
+   "text": "(a (b) c))",
+   "expected": "(a (b) c)"
+  },
+  {
+   "name": "unmatched closer dropped 1",
+   "text": ")",
+   "expected": ""
+  },
+  {
+   "name": "unmatched closer dropped 2",
+   "text": "(a} b",
+   "expected": "(a b)"
+  },
+  {
+   "name": "unmatched closer dropped 3",
+   "text": "(a)\n)",
+   "expected": "(a)\n"
+  },
+  {
+   "name": "blank lines do not close",
+   "text": "(a\n\n; note\n  b",
+   "expected": "(a\n\n; note\n  b)"
+  },
+  {
+   "name": "comment lines do not close",
+   "text": "(a\n   ; note\n  b",
+   "expected": "(a\n   ; note\n  b)"
+  },
+  {
+   "name": "brackets go before a comment",
+   "text": "(foo ; note",
+   "expected": "(foo) ; note"
+  },
+  {
+   "name": "brackets in a comment are not brackets",
+   "text": "(foo) ; (not code",
+   "expected": "(foo) ; (not code"
+  },
+  {
+   "name": "string hides brackets 1",
+   "text": "(f \"a (b\"",
+   "expected": "(f \"a (b\")"
+  },
+  {
+   "name": "string hides brackets 2",
+   "text": "(f \"a\n)b\"",
+   "expected": "(f \"a\n)b\")"
+  },
+  {
+   "name": "string hides brackets 3",
+   "text": "(f \"a\\\"(\"",
+   "expected": "(f \"a\\\"(\")"
+  },
+  {
+   "name": "a string over lines takes no indent",
+   "text": "(f \"x\n  y\" z",
+   "expected": "(f \"x\n  y\" z)"
+  },
+  {
+   "name": "character brackets 1",
+   "text": "(f #\\( #\\)",
+   "expected": "(f #\\( #\\))"
+  },
+  {
+   "name": "character brackets 2",
+   "text": "(f #\\)",
+   "expected": "(f #\\))"
+  },
+  {
+   "name": "block comment hides brackets 1",
+   "text": "(f #| ( |# 1",
+   "expected": "(f #| ( |# 1)"
+  },
+  {
+   "name": "block comment hides brackets 2",
+   "text": "(f #|\n(\n|# 1",
+   "expected": "(f #|\n(\n|# 1)"
+  },
+  {
+   "name": "space before dropped brackets goes",
+   "text": "(foo   )",
+   "expected": "(foo)"
+  },
+  {
+   "name": "space before the cursor stays",
+   "text": "(foo  ‸)",
+   "expected": "(foo  ‸)"
+  },
+  {
+   "name": "trailing space goes after the brackets",
+   "text": "(foo   ",
+   "expected": "(foo)   "
+  },
+  {
+   "name": "cursor in a comment keeps its place 1",
+   "text": "(foo) ; no‸te",
+   "expected": "(foo) ; no‸te"
+  },
+  {
+   "name": "cursor in a comment keeps its place 2",
+   "text": "(foo ; no‸te",
+   "expected": "(foo) ; no‸te"
+  },
+  {
+   "name": "cursor after spaces",
+   "text": "(foo  ‸",
+   "expected": "(foo  ‸)"
+  },
+  {
+   "name": "cursor on a later line 1",
+   "text": "(a\n  b\n‸",
+   "expected": "(a\n  b)\n‸"
+  },
+  {
+   "name": "cursor on a later line 2",
+   "text": "(a (b\n    c)\n‸",
+   "expected": "(a (b\n    c))\n‸"
+  },
+  {
+   "name": "needs nothing 1",
+   "text": "",
+   "expected": ""
+  },
+  {
+   "name": "needs nothing 2",
+   "text": "(a b)",
+   "expected": "(a b)"
+  },
+  {
+   "name": "needs nothing 3",
+   "text": "(defn f [x]\n  (+ x 1))\n\n(f 2)",
+   "expected": "(defn f [x]\n  (+ x 1))\n\n(f 2)"
+  },
+  {
+   "name": "needs nothing 4",
+   "text": "  ; just a comment\n",
+   "expected": "  ; just a comment\n"
+  },
+  {
+   "name": "needs nothing 5",
+   "text": "\"str",
+   "expected": "\"str"
+  },
+  {
+   "name": "an unfinished string is left alone 1",
+   "text": "(print \"he‸)",
+   "expected": "(print \"he‸)"
+  },
+  {
+   "name": "an unfinished string is left alone 2",
+   "text": "(print \"he‸",
+   "expected": "(print \"he‸"
+  },
+  {
+   "name": "an unfinished block comment is left alone",
+   "text": "(a #| open (",
+   "expected": "(a #| open ("
+  },
+  {
+   "name": "a finished string is closed after",
+   "text": "(print \"he\"‸",
+   "expected": "(print \"he\"‸)"
+  },
+  {
+   "name": "spaces in a string stay 1",
+   "text": "(f \"a  \nb\")",
+   "expected": "(f \"a  \nb\")"
+  },
+  {
+   "name": "spaces in a string stay 2",
+   "text": "(f \"a  \nb\" ",
+   "expected": "(f \"a  \nb\") "
+  }
+ ],
+ "open": [
+  {
+   "name": "two open",
+   "text": "(a (b‸",
+   "depth": 2
+  },
+  {
+   "name": "one open",
+   "text": "(a (b)‸",
+   "depth": 1
+  },
+  {
+   "name": "string",
+   "text": "(a \"(b‸",
+   "depth": 1
+  },
+  {
+   "name": "comment",
+   "text": "(a ; (b‸",
+   "depth": 1
+  },
+  {
+   "name": "none",
+   "text": "‸(a)",
+   "depth": 0
+  }
+ ],
+ "nextIndent": [
+  {
+   "name": "defn body",
+   "text": "(defn f [x]‸",
+   "expected": "  "
+  },
+  {
+   "name": "inner",
+   "text": "(foo (bar‸",
+   "expected": "       "
+  },
+  {
+   "name": "map",
+   "text": "{:a 1‸",
+   "expected": " "
+  },
+  {
+   "name": "set",
+   "text": "#{1‸",
+   "expected": "  "
+  },
+  {
+   "name": "closed",
+   "text": "(a)‸",
+   "expected": ""
+  },
+  {
+   "name": "later line",
+   "text": "  (a\n   b‸",
+   "expected": "    "
+  }
+ ],
+ "stable": [
+  "(a (b\n  c",
+  "(f \"x\n  y\" (g",
+  ")) (a}\n  (b",
+  "(foo ; c\n\n  (bar #\\) baz",
+  "{:a (1\n :b 2",
+  "#{1 (2\n   3"
+ ]
+}
