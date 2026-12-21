@@ -172,7 +172,9 @@ return type when none is written, so these endpoints leave it out:
 ```
 
 The first form after the parameters is the return type if it is a symbol that names a type, and the start of the body if
-not, so a body that is just a variable is a body. Write the type for anything but `IResult`.
+not, so a body that is just a variable is a body. Write the type for anything but `IResult`. A name that is a type and a
+variable both is taken for the type, so give such an endpoint a body that is a call. A symbol that is no type, followed by
+more forms, is an error, which catches a return type that is mistyped.
 
 ```sh
 curl http://localhost:5050/half/8

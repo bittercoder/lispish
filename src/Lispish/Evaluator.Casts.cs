@@ -44,12 +44,18 @@ public sealed partial class Evaluator
             : type);
     }
 
+    // Names are read where the macro is called, which is where the aliases and the types that are meant are.
     private void DefineTypeNames() =>
-        DefineBuiltin("type-name?", args => Boolean(One("type-name?", args) switch
+        DefineBuiltin("type-name?", args =>
             {
-                Symbol { Package: null } symbol => DotNet.TryFindType(ExpandGlobalAliases(symbol.Name), out _),
-                StringValue text => DotNet.TryFindType(ExpandGlobalAliases(text.Value), out _),
-                _ => false
-            }),
-            signature: "name", doc: "True if the symbol or string names a type, such as int, System.Guid or a class defined here.");
+                _expansionAsked = true; // a type may be defined after the call was first expanded
+                var scope = _expandingIn ?? _global;
+                return Boolean(One("type-name?", args) switch
+                {
+                    Symbol { Package: null } symbol => DotNet.TryFindType(ExpandAliases(symbol.Name, symbol.Home ?? scope), out _),
+                    StringValue text => DotNet.TryFindType(ExpandAliases(text.Value, scope), out _),
+                    _ => false
+                });
+            },
+            signature: "name", doc: "True if the symbol or string names a type, such as int, System.Guid or a class defined here. Inside a macro, it is read where the macro is called.");
 }

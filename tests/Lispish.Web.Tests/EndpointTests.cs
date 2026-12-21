@@ -152,6 +152,16 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
         Assert.Equal("canned", await Client.GetStringAsync("/api/canned", TestContext.Current.CancellationToken));
 
     [Fact]
+    public void AMistypedReturnTypeIsReportedNotTakenForTheBody()
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        var error = Assert.ThrowsAny<Exception>(() =>
+            evaluator.EvalAll("(defendpoints Typo (get \"/x\" () Sting \"hi\"))"));
+        Assert.Contains("Sting", error.Message);
+        Assert.Contains("not a type", error.Message);
+    }
+
+    [Fact]
     public async Task ResultsAreReturnedAsTheyAre() =>
         Assert.Equal(HttpStatusCode.NotFound, (await Client.GetAsync("/api/missing", TestContext.Current.CancellationToken)).StatusCode);
 

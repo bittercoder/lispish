@@ -35,6 +35,11 @@
         parameters (second (rest clause))
         after (rest (rest (rest clause)))
         typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
+        ; A symbol that is no type, with more after it, can only be a type that was mistyped.
+        checked (if (and (not typed) (not (empty? after)) (symbol? (first after)) (not (empty? (rest after))))
+                    (throw (new System.ArgumentException
+                                (System.String:Concat "defendpoints: " (pr-str (first after)) " is not a type, and a symbol alone does nothing before the rest of a body")))
+                    nil)
         returns (if typed (first after) 'Microsoft.AspNetCore.Http.IResult)
         body (if typed (rest after) after)
         written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))

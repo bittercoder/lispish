@@ -246,6 +246,15 @@ public sealed class ModuleTests : IDisposable
     }
 
     [Fact]
+    public void A_macro_asks_whether_a_name_is_a_type_where_it_is_called()
+    {
+        Module("t.lsp", "acme.types", "f g",
+            "(import System.Text.StringBuilder :as SB) (defmacro kind (x) (if (type-name? x) \"type\" \"value\")) " +
+            "(define (f) (kind SB)) (define (g) (kind nothing-like-a-type))");
+        Assert.Equal((0, "typevalue", ""), Run("(require \"t.lsp\" :as t) (say (t/f)) (say (t/g))"));
+    }
+
+    [Fact]
     public void Modules_lists_the_names_of_the_modules_loaded()
     {
         Module("a.lsp", "acme.b", "x", "(define x 1)");

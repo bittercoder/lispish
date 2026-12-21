@@ -81,6 +81,6 @@
 
   ; With no return type written it is IResult, which gives the status code and body directly.
   (get "/teapot" ()
-    (status 418)))
+      (status 418)))
 
 (serve :urls (or (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))
