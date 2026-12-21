@@ -43,6 +43,43 @@ public class ParinferTests
         return data;
     }
 
+    public static TheoryData<string, string, string, bool, bool> ParenCases()
+    {
+        var data = new TheoryData<string, string, string, bool, bool>();
+        foreach (var c in Cases.GetProperty("paren").EnumerateArray())
+            data.Add(c.GetProperty("name").GetString()!, c.GetProperty("text").GetString()!, c.GetProperty("expected").GetString()!,
+                c.GetProperty("success").GetBoolean(), c.GetProperty("forceBalance").GetBoolean());
+        return data;
+    }
+
+    public static TheoryData<string, string, string, string> SmartCases()
+    {
+        var data = new TheoryData<string, string, string, string>();
+        foreach (var c in Cases.GetProperty("smart").EnumerateArray())
+            data.Add(c.GetProperty("name").GetString()!, c.GetProperty("previous").GetString()!, c.GetProperty("text").GetString()!,
+                c.GetProperty("expected").GetString()!);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ParenCases))]
+    public void ParenMode_KeepsTheBracketsAndMovesTheLinesToThem(string name, string text, string expected, bool success, bool forceBalance)
+    {
+        _ = name;
+        var result = Parinfer.ParenMode(Unmarked(text), CursorOf(text), forceBalance);
+        Assert.Equal(success, result.Success);
+        Assert.Equal(expected.Replace(Marker, ""), result.Text);
+        if (expected.Contains(Marker, StringComparison.Ordinal)) Assert.Equal(expected.IndexOf(Marker, StringComparison.Ordinal), result.Cursor);
+    }
+
+    [Theory]
+    [MemberData(nameof(SmartCases))]
+    public void SmartMode_MovesTheChildrenOfALineThatWasMoved(string name, string previous, string text, string expected)
+    {
+        _ = name;
+        Assert.Equal(expected, Parinfer.SmartMode(previous, Unmarked(text), text.Length).Text);
+    }
+
     [Theory]
     [MemberData(nameof(IndentCases))]
     public void IndentMode_GivesTheBracketsThatTheIndentationCallsFor(string name, string text, string expected)

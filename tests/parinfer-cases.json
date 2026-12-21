@@ -333,5 +333,164 @@
   "(foo ; c\n\n  (bar #\\) baz",
   "{:a (1\n :b 2",
   "#{1 (2\n   3"
+ ],
+ "paren": [
+  {
+   "name": "spaces before the closing brackets go",
+   "text": "(foo )",
+   "expected": "(foo)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a line is moved in to be inside its form",
+   "text": "(a\nb)",
+   "expected": "(a\n b)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a line is moved in past the inner bracket",
+   "text": "(a (b\nc))",
+   "expected": "(a (b\n    c))",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a map's lines are moved in",
+   "text": "{:a 1\n:b 2}",
+   "expected": "{:a 1\n :b 2}",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a set's lines are moved in past the #",
+   "text": "#{1\n2}",
+   "expected": "#{1\n  2}",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a line that is in far enough stays",
+   "text": "(a\n  b)",
+   "expected": "(a\n  b)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a line in is never moved out",
+   "text": "(a\n      b)",
+   "expected": "(a\n      b)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "an extra closing bracket is dropped",
+   "text": "(a))",
+   "expected": "(a)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a closing bracket of the wrong kind is dropped",
+   "text": "(a})",
+   "expected": "(a)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "space at the cursor stays",
+   "text": "(foo  ‸)",
+   "expected": "(foo  ‸)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "lines in a string are not moved",
+   "text": "(f \"a\nb\")",
+   "expected": "(f \"a\nb\")",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "comment lines are not moved",
+   "text": "(a\n; c\n b)",
+   "expected": "(a\n; c\n b)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "a line that starts with a closing bracket is not moved",
+   "text": "(a\n  b\n)",
+   "expected": "(a\n  b\n)",
+   "success": true,
+   "forceBalance": false
+  },
+  {
+   "name": "forms that are not closed are an error",
+   "text": "(a (b)",
+   "expected": "(a (b)",
+   "success": false,
+   "forceBalance": false
+  },
+  {
+   "name": "an unfinished string is an error",
+   "text": "(a \"b",
+   "expected": "(a \"b",
+   "success": false,
+   "forceBalance": false
+  },
+  {
+   "name": "forms that are not closed are closed when balance is forced",
+   "text": "(a (b",
+   "expected": "(a (b))",
+   "success": true,
+   "forceBalance": true
+  },
+  {
+   "name": "what is balanced is not changed",
+   "text": "(defn f [x]\n  (+ x 1))\n\n(f 2)",
+   "expected": "(defn f [x]\n  (+ x 1))\n\n(f 2)",
+   "success": true,
+   "forceBalance": false
+  }
+ ],
+ "smart": [
+  {
+   "name": "a dedented line takes its children with it",
+   "previous": "(defn f\n  (g x\n     y))",
+   "text": "(defn f\n(g x\n     y))",
+   "expected": "(defn f)\n(g x\n   y)"
+  },
+  {
+   "name": "an indented line takes its children with it",
+   "previous": "(a\n  (b x\n     y))",
+   "text": "(a\n      (b x\n     y))",
+   "expected": "(a\n      (b x\n         y))"
+  },
+  {
+   "name": "children of children follow",
+   "previous": "(a\n  (b\n    (c\n      d)))",
+   "text": "(a\n      (b\n    (c\n      d)))",
+   "expected": "(a\n      (b\n        (c\n          d)))"
+  },
+  {
+   "name": "an edit that is not in the indentation moves nothing",
+   "previous": "(a\n  (b x\n     y))",
+   "text": "(a\n  (b xx\n     y))",
+   "expected": "(a\n  (b xx\n     y))"
+  },
+  {
+   "name": "lines that are not children stay",
+   "previous": "(a\n  (b x)\n  c)",
+   "text": "(a\n      (b x)\n  c)",
+   "expected": "(a\n      (b x)\n  c)"
+  },
+  {
+   "name": "no change is Indent Mode",
+   "previous": "(foo",
+   "text": "(foo",
+   "expected": "(foo)"
+  }
  ]
 }

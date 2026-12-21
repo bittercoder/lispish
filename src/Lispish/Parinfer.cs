@@ -15,8 +15,8 @@ namespace Lispish;
 /// </remarks>
 public static class Parinfer
 {
-    /// <summary>An open bracket: what closes it, the column its form starts at, and how far its body is indented.</summary>
-    public readonly record struct Bracket(char Close, int Col, int Indent);
+    /// <summary>An open bracket: what closes it, the column its form starts at, how far its body is indented, and the column inside it.</summary>
+    public readonly record struct Bracket(char Close, int Col, int Indent, int Inner);
 
     private enum Kind : byte { Code, String, Comment, Literal }
 
@@ -89,7 +89,8 @@ public static class Parinfer
     private static Bracket Opening(string text, Kind[] kinds, int i, int lineStart, int col)
     {
         var hash = i > lineStart && text[i - 1] == '#' && kinds[i - 1] == Kind.Code;
-        return new Bracket(CloserOf(text[i]), col - (hash ? 1 : 0), text[i] == '{' && !hash ? 1 : 2);
+        var form = col - (hash ? 1 : 0);
+        return new Bracket(CloserOf(text[i]), form, text[i] == '{' && !hash ? 1 : 2, form + (hash ? 2 : 1));
     }
 
     /// <summary>The brackets that are open at the cursor, outermost first.</summary>
@@ -248,5 +249,194 @@ public static class Parinfer
         }
 
         return (result.ToString(), at);
+    }
+
+    /// <summary>What a mode gives: the text, the cursor, and whether it could be done. If it could not, the text is as it was.</summary>
+    public readonly record struct Result(string Text, int Cursor, bool Success, string? Error = null);
+
+    /// <summary>The modes of Parinfer: which of the brackets and the indentation says how the code is structured.</summary>
+    public enum Mode { Indent, Paren, Smart }
+
+    /// <summary>Applies a mode. Smart Mode needs the text as it was before the edit; the others ignore it.</summary>
+    public static Result Apply(Mode mode, string? previous, string text, int cursor) => mode switch
+    {
+        Mode.Paren => ParenMode(text, cursor),
+        Mode.Smart => previous is null ? Done(IndentMode(text, cursor)) : Done(SmartMode(previous, text, cursor)),
+        _ => Done(IndentMode(text, cursor)),
+    };
+
+    private static Result Done((string Text, int Cursor) done) => new(done.Text, done.Cursor, true);
+
+    /// <summary>
+    /// Paren Mode: the brackets say how the code is structured, and the indentation is made to agree. A line inside a
+    /// form is moved in until it is past the form's bracket, and never moved out; a bracket that matches nothing is
+    /// dropped, and so are the spaces before the brackets at the end of a line, except before the cursor. Forms that are
+    /// not closed, or a string or block comment that is not ended, are an error and leave the text as it was, unless
+    /// <paramref name="forceBalance"/> closes the forms at the end of the last line of code.
+    /// </summary>
+    public static Result ParenMode(string text, int cursor, bool forceBalance = false)
+    {
+        var (kinds, unfinished) = Classify(text);
+        if (unfinished) return new(text, cursor, false, "unfinished-string");
+
+        var rows = text.Split('\n');
+        var stack = new List<Bracket>();
+        var output = new List<string>();
+        var (at, offset) = (cursor, 0);
+        var lastCode = -1;
+        var start = 0;
+        for (var li = 0; li < rows.Length; li++)
+        {
+            var row = rows[li];
+            var end = start + row.Length;
+            var cursorCol = cursor >= start && cursor <= end ? cursor - start : -1;
+            var last = start - 1;
+            for (var i = end - 1; i >= start; i--)
+                if (kinds[i] != Kind.Comment && !(kinds[i] == Kind.Code && (IsSpace(text[i]) || text[i] == '\r'))) { last = i; break; }
+
+            if (last < start)
+            {
+                output.Add(row);
+                if (cursorCol >= 0) at = offset + cursorCol;
+                offset += row.Length + 1;
+                start = end + 1;
+                continue;
+            }
+
+            var trail = last + 1;
+            while (trail > start && kinds[trail - 1] == Kind.Code && (text[trail - 1] is ')' or '}' || IsSpace(text[trail - 1]))) trail--;
+            var head = new StringBuilder();
+            var where = new List<int>();
+            var inside = start > 0 && kinds[start - 1] != Kind.Code;
+            var leading = 0;
+            while (!inside && start + leading <= last && kinds[start + leading] == Kind.Code && IsSpace(text[start + leading])) leading++;
+            var moveIn = 0;
+            if (!inside && stack.Count > 0 && text[start + leading] is not (')' or '}') && kinds[start + leading] != Kind.Comment)
+                moveIn = Math.Max(0, stack[^1].Inner - leading);
+            head.Append(' ', moveIn);
+
+            for (var i = start; i <= last; i++)
+            {
+                where.Add(head.Length);
+                var c = text[i];
+                var isCode = kinds[i] == Kind.Code;
+                if (isCode && c is ')' or '}')
+                {
+                    if (stack.Count > 0 && stack[^1].Close == c)
+                    {
+                        stack.RemoveAt(stack.Count - 1);
+                        head.Append(c);
+                    }
+
+                    continue;
+                }
+
+                // Spaces before the brackets at the end of the line go, unless the cursor is after them.
+                if (isCode && IsSpace(c) && i >= trail && !(cursorCol >= 0 && i < cursor)) continue;
+                if (isCode && c is '(' or '{') stack.Add(Opening(text, kinds, i, start, head.Length));
+                head.Append(c);
+            }
+
+            where.Add(head.Length);
+            var tail = text[(last + 1)..end];
+            if (cursorCol >= 0)
+                at = offset + (cursorCol <= last + 1 - start ? where[cursorCol] : head.Length + (cursorCol - (last + 1 - start)));
+            var shown = head + tail;
+            output.Add(shown);
+            lastCode = li;
+            offset += shown.Length + 1;
+            start = end + 1;
+        }
+
+        if (stack.Count > 0)
+        {
+            if (!forceBalance) return new(text, cursor, false, "unclosed-paren");
+            var closers = new string([.. Enumerable.Reverse(stack).Select(b => b.Close)]);
+            // The brackets go after the code and before any comment, as Indent Mode puts them.
+            var code = output[lastCode];
+            var comment = FindComment(code);
+            var kept = (comment < 0 ? code : code[..comment]).TrimEnd();
+            output[lastCode] = kept + closers + code[kept.Length..];
+        }
+
+        return new(string.Join('\n', output), at, true);
+    }
+
+    // Where the comment at the end of a line of code starts, if it has one.
+    private static int FindComment(string line)
+    {
+        var (kinds, _) = Classify(line);
+        for (var i = 0; i < line.Length; i++) if (kinds[i] == Kind.Comment) return i;
+        return -1;
+    }
+
+    /// <summary>
+    /// Smart Mode: Indent Mode, except that when what was edited is the indentation of a line, the lines inside the
+    /// forms that start on that line are moved by as much, and so are the lines inside those, so that dedenting or
+    /// indenting code takes what is inside it along instead of closing or opening forms. The text as it was before the
+    /// edit says what the edit was.
+    /// </summary>
+    public static (string Text, int Cursor) SmartMode(string previous, string text, int cursor)
+    {
+        var limit = Math.Min(previous.Length, text.Length);
+        var prefix = 0;
+        while (prefix < limit && previous[prefix] == text[prefix]) prefix++;
+        var suffix = 0;
+        while (suffix < limit - prefix && previous[^(1 + suffix)] == text[^(1 + suffix)]) suffix++;
+        var (removed, added) = (previous[prefix..(previous.Length - suffix)], text[prefix..(text.Length - suffix)]);
+        if (prefix == previous.Length && prefix == text.Length || removed.Contains('\n') || added.Contains('\n')
+            || !removed.All(IsSpace) || !added.All(IsSpace))
+            return IndentMode(text, cursor);
+
+        // Only spaces were added or taken out, and they have to be the indentation: nothing but spaces comes before them.
+        var lineStart = text.LastIndexOf('\n', Math.Max(prefix - 1, 0)) + 1;
+        if (prefix > 0 && text[prefix - 1] == '\n') lineStart = prefix;
+        if (!text[lineStart..prefix].All(IsSpace)) return IndentMode(text, cursor);
+
+        var delta = added.Length - removed.Length;
+        var editedLine = text[..prefix].Count(c => c == '\n');
+        var (shifted, moved) = ShiftChildren(text, editedLine, delta, cursor);
+        return IndentMode(shifted, moved);
+    }
+
+    // The lines after one whose indentation was changed by delta, which are inside the forms that start on it, moved by
+    // delta too, and so, in turn, the lines inside the forms that start on those.
+    private static (string Text, int Cursor) ShiftChildren(string text, int editedLine, int delta, int cursor)
+    {
+        var (kinds, _) = Classify(text);
+        var rows = text.Split('\n');
+        var stack = new List<(char Close, int Delta)>();
+        var output = new List<string>();
+        var (start, at) = (0, cursor);
+        for (var li = 0; li < rows.Length; li++)
+        {
+            var row = rows[li];
+            var lineDelta = li == editedLine ? delta : 0;
+            var inside = start > 0 && kinds[start - 1] != Kind.Code;
+            var leading = 0;
+            while (leading < row.Length && IsSpace(row[leading])) leading++;
+            if (li > editedLine && !inside && leading < row.Length && kinds[start + leading] != Kind.Comment
+                && !(kinds[start + leading] == Kind.Code && row[leading] is ')' or '}') && stack.Count > 0 && stack[^1].Delta != 0)
+            {
+                var wanted = stack[^1].Delta;
+                var applied = wanted > 0 ? wanted : -Math.Min(-wanted, leading);
+                row = applied > 0 ? new string(' ', applied) + row : row[-applied..];
+                lineDelta = applied;
+                if (cursor >= start) at += applied;
+            }
+
+            for (var i = start; i < start + rows[li].Length; i++)
+            {
+                if (kinds[i] != Kind.Code) continue;
+                var c = text[i];
+                if (c is '(' or '{') stack.Add((CloserOf(c), lineDelta));
+                else if (c is ')' or '}' && stack.Count > 0 && stack[^1].Close == c) stack.RemoveAt(stack.Count - 1);
+            }
+
+            output.Add(row);
+            start += rows[li].Length + 1;
+        }
+
+        return (string.Join('\n', output), at);
     }
 }
