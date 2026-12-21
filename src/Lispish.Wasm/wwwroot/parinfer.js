@@ -52,9 +52,9 @@ function classify(text) {
 }
 
 // Where an opening bracket's form starts (a # before it belongs to it), and how far in the lines of its body go.
-function opening(text, kinds, i, lineStart) {
+function opening(text, kinds, i, lineStart, col = i - lineStart) {
     const hash = i > lineStart && text[i - 1] === '#' && kinds[i - 1] === CODE;
-    const col = i - lineStart - (hash ? 1 : 0);
+    col -= hash ? 1 : 0;
     return { close: closerOf[text[i]], col, indent: text[i] === '{' && !hash ? 1 : 2 };
 }
 
@@ -134,11 +134,11 @@ export function indentMode(text, cursor) {
 
             if (!indented && significant(i)) {
                 indented = true;
-                const col = i - start;
+                const col = line.head.length; // as it comes out, after any brackets before it are dropped
                 while (stack.length && stack.at(-1).col >= col) lastCode.closers += stack.pop().close;
             }
 
-            if (kinds[i] === CODE && (c === '(' || c === '{')) stack.push({ ...opening(text, kinds, i, start), line: li });
+            if (kinds[i] === CODE && (c === '(' || c === '{')) stack.push(opening(text, kinds, i, start, line.head.length));
             line.head += c;
         }
 
