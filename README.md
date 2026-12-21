@@ -3,7 +3,7 @@
   <img src="brand/logo.svg" alt="Lispish" width="280">
 </picture>
 
-A Lisp for .NET with Clojure-style forms. The documentation is in [site/index.md](site/index.md), which reads as it is on GitHub, and is also built into a site,
+An indulgent, Lisp-derived language on the .NET runtime. The documentation is in [site/index.md](site/index.md), which reads as it is on GitHub, and is also built into a site,
 whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
 ## Common tasks
