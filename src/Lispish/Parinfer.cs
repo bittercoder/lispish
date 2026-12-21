@@ -389,8 +389,7 @@ public static class Parinfer
             return IndentMode(text, cursor);
 
         // Only spaces were added or taken out, and they have to be the indentation: nothing but spaces comes before them.
-        var lineStart = text.LastIndexOf('\n', Math.Max(prefix - 1, 0)) + 1;
-        if (prefix > 0 && text[prefix - 1] == '\n') lineStart = prefix;
+        var lineStart = prefix == 0 ? 0 : text.LastIndexOf('\n', prefix - 1) + 1;
         if (!text[lineStart..prefix].All(IsSpace)) return IndentMode(text, cursor);
 
         var delta = added.Length - removed.Length;

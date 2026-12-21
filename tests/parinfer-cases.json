@@ -491,6 +491,12 @@
    "previous": "(foo",
    "text": "(foo",
    "expected": "(foo)"
+  },
+  {
+   "name": "spaces taken from the start of the first line",
+   "previous": " \nfoo",
+   "text": "\nfoo",
+   "expected": "\nfoo"
   }
  ]
 }
