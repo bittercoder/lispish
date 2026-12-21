@@ -113,7 +113,8 @@ public static class Parinfer
 
     /// <summary>The indentation for a new line at the cursor: that of the body of the form that the cursor is in.</summary>
     public static string NextIndent(string text, int cursor) =>
-        OpenAt(text, cursor) is [.., var form] ? new string(' ', form.Col + form.Indent) : "";
+        Classify(text[..Math.Clamp(cursor, 0, text.Length)]).Unfinished ? "" // a string is not indented
+            : OpenAt(text, cursor) is [.., var form] ? new string(' ', form.Col + form.Indent) : "";
 
     private sealed class Line
     {

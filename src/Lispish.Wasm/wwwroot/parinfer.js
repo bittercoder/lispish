@@ -81,6 +81,7 @@ export function openAt(text, cursor) {
 
 /** The indentation for a new line at the cursor: that of the body of the form that the cursor is in. */
 export function nextIndent(text, cursor) {
+    if (classify(text.slice(0, cursor)).unfinished) return ''; // a string is not indented
     const form = openAt(text, cursor).at(-1);
     return form ? ' '.repeat(form.col + form.indent) : '';
 }

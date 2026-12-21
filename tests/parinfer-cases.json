@@ -319,6 +319,11 @@
    "name": "later line",
    "text": "  (a\n   b‸",
    "expected": "    "
+  },
+  {
+   "name": "inside a string",
+   "text": "(f \"abc‸",
+   "expected": ""
   }
  ],
  "stable": [
