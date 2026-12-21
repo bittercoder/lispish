@@ -44,7 +44,7 @@ helpers. With no file it starts a REPL that has them.
 ## defendpoints
 
 `(defendpoints Name option... clause...)` makes a class of endpoints. Each clause is
-`(verb route (parameter...) ReturnType body...)`, where the verb is `get`, `post`, `put`, `delete`, `patch`, `head` or
+`(verb route (parameter...) [ReturnType] body...)`, where the verb is `get`, `post`, `put`, `delete`, `patch`, `head` or
 `options`, and a parameter is `(name Type)`.
 
 The option `(:prefix "/todos")` goes in front of every route. `(:attributes ...)`, as an option, puts
@@ -148,7 +148,8 @@ would expect. For a list, make a .NET one, such as `System.Collections.Generic.L
 
 ## Result helpers
 
-An endpoint whose return type is `Microsoft.AspNetCore.Http.IResult` chooses the status and body as it runs:
+An endpoint whose return type is `Microsoft.AspNetCore.Http.IResult` chooses the status and body as it runs. It is the
+return type when none is written, so these endpoints leave it out:
 
 | Call | Response |
 | --- | --- |
@@ -162,13 +163,16 @@ An endpoint whose return type is `Microsoft.AspNetCore.Http.IResult` chooses the
 
 ```lisp no-run
 (defendpoints NumberEndpoints
-  (get "/half/{n}" ((n int)) Microsoft.AspNetCore.Http.IResult
+  (get "/half/{n}" ((n int))
     (if (even? n)
         (text (.ToString (/ n 2)))
         (bad-request "the number is odd"))))
 
 (serve :urls "http://localhost:5050")
 ```
+
+The first form after the parameters is the return type if it is a symbol that names a type, and the start of the body if
+not, so a body that is just a variable is a body. Write the type for anything but `IResult`.
 
 ```sh
 curl http://localhost:5050/half/8

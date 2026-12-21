@@ -20,6 +20,8 @@ public sealed class ServerFixture : IAsyncLifetime
         (define configured (new System.Collections.Generic.List<System.Boolean>))
         (configure-services (lambda (services) (.Add configured true)))
 
+        (define canned (Results:Text "canned"))
+
         (defclass Todo (property Id int) (property Title string) (property Done bool))
         (defclass NewTodo (property Title string))
         (define todos (new System.Collections.Generic.List<Todo>))
@@ -47,7 +49,13 @@ public sealed class ServerFixture : IAsyncLifetime
             (:attributes (Authorize :Roles "admin"))
             "hidden")
           (get "/missing" () Microsoft.AspNetCore.Http.IResult
-            (not-found)))
+            (not-found))
+          (get "/half/{n}" ((n int))
+            (if (even? n)
+                (text (.ToString (/ n 2)))
+                (bad-request "the number is odd")))
+          (get "/canned" ()
+            canned))
         """;
 
     public async ValueTask InitializeAsync()
@@ -131,6 +139,17 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
         var secret = endpoints.Single(e => (e as RouteEndpoint)?.RoutePattern.RawText == "/api/secret");
         Assert.Equal("admin", secret.Metadata.GetMetadata<AuthorizeAttribute>()?.Roles);
     }
+
+    [Fact]
+    public async Task AnOmittedReturnTypeIsIResult()
+    {
+        Assert.Equal("2", await Client.GetStringAsync("/api/half/4", TestContext.Current.CancellationToken));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client.GetAsync("/api/half/3", TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ABodyThatIsAVariableIsNotTakenForTheReturnType() =>
+        Assert.Equal("canned", await Client.GetStringAsync("/api/canned", TestContext.Current.CancellationToken));
 
     [Fact]
     public async Task ResultsAreReturnedAsTheyAre() =>

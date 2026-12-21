@@ -28,13 +28,15 @@
     (throw (new System.ArgumentException
                 (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")))))
 
-; (verb route (parameter...) ReturnType [(:attributes ...)] body...) as a static method of the endpoint class.
+; (verb route (parameter...) [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
 (define (endpoint-member clause)
   (let (verb (first clause)
         route (second clause)
         parameters (second (rest clause))
-        returns (second (rest (rest clause)))
-        body (rest (rest (rest (rest clause))))
+        after (rest (rest (rest clause)))
+        typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))
+        returns (if typed (first after) 'Microsoft.AspNetCore.Http.IResult)
+        body (if typed (rest after) after)
         written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))
                      (equals (first (first body)) :attributes))
         extra (if written (rest (first body)) ())
@@ -43,7 +45,7 @@
        (:attributes (,(endpoint-verb-attribute verb) ,route) ,@extra)
        ,@body)))
 
-; (defendpoints Name option... (verb route (parameter...) ReturnType body...)...) defines a class of endpoints.
+; (defendpoints Name option... (verb route (parameter...) [ReturnType] body...)...) defines a class of endpoints.
 ;   option: (:prefix "/api") puts that in front of every route
 ;           (:attributes ...) puts attributes on the class
 ;           (:assembly-load-context :default) keeps the class for as long as the process, which endpoints need and a

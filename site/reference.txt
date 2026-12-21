@@ -70,7 +70,7 @@ guide: values.md keywords.md unions.md pattern-matching.md records.md generics.m
 see: pattern-matching.md match defpattern
 area: types unions patterns match-check match
 kind: built-in-type record-type type-alias
-names: instance? satisfies? record-fields forget-record union-missing union-value
+names: type-name? instance? satisfies? record-fields forget-record union-missing union-value
 [Processes and actors]
 area: processes servers supervisors
 guide: processes.md

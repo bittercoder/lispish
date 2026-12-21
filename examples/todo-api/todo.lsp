@@ -79,8 +79,8 @@
   (get "/whoami" ((agent string (:attributes (FromHeader :Name "X-Agent")))) string
     (System.String:Concat "hello, " agent))
 
-  ; IResult gives the status code and body directly.
-  (get "/teapot" () Microsoft.AspNetCore.Http.IResult
+  ; With no return type written it is IResult, which gives the status code and body directly.
+  (get "/teapot" ()
     (status 418)))
 
 (serve :urls (or (System.Environment:GetEnvironmentVariable "LISPISH_URLS") "http://localhost:5000"))

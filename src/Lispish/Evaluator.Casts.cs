@@ -43,4 +43,13 @@ public sealed partial class Evaluator
             ? typeof(Nullable<>).MakeGenericType(type)
             : type);
     }
+
+    private void DefineTypeNames() =>
+        DefineBuiltin("type-name?", args => Boolean(One("type-name?", args) switch
+            {
+                Symbol { Package: null } symbol => DotNet.TryFindType(ExpandGlobalAliases(symbol.Name), out _),
+                StringValue text => DotNet.TryFindType(ExpandGlobalAliases(text.Value), out _),
+                _ => false
+            }),
+            signature: "name", doc: "True if the symbol or string names a type, such as int, System.Guid or a class defined here.");
 }
