@@ -8,6 +8,12 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 
 - **Enter** evaluates input that is complete, and otherwise starts a new line. **Shift+Enter** always starts a new
   line, and **Ctrl+Enter** (**Cmd+Enter**) always evaluates.
+- **Parinfer** is on by default, here and in the editable examples, and its box under the input turns it off (the page
+  remembers). The closing brackets are put in for you from how the code is indented, as in
+  [Parinfer's Indent Mode](https://shaunlebron.github.io/parinfer/): type `(defn f (x)`, press **Shift+Enter** and
+  the new line is indented inside the form. A line indented less than a form's opening bracket closes that form, and
+  brackets typed at the end of a line are worked out again, so type them or leave them out. Enter, with Parinfer on,
+  evaluates when the cursor is at the end of the input, and starts an indented line when it is in the middle of code.
 - **Up** and **Down** recall earlier input, from the first and last lines of what you are typing.
 - Suggestions for the name you are typing appear above the input, as in the terminal. **Up** and **Down** choose one,
   **Tab** takes it (so does **Enter**, once one is chosen) and **Esc** closes the list. **Ctrl+Space** shows the

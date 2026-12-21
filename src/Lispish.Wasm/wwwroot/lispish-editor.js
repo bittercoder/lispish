@@ -2,7 +2,27 @@
 // painted as soon as the text changes, so that what is typed is never hidden while the colours are being asked for.
 import { rules, segments, shiftSpans } from './highlight.js';
 import { Stopped } from './lispish-client.js';
-import { applyCompletion, kindMark, signatureParts, stepSelection } from './repl-logic.js';
+import { applyCompletion, changeBetween, kindMark, signatureParts, stepSelection } from './repl-logic.js';
+import { indentMode, nextIndent } from './parinfer.js';
+
+const parinferKey = 'lispish-parinfer';
+
+/** Whether closing brackets are worked out from the indentation (Parinfer's Indent Mode). On unless it was turned off. */
+export function parinferOn() {
+    try {
+        return localStorage.getItem(parinferKey) !== 'off';
+    } catch {
+        return true; // storage is not available: the default
+    }
+}
+
+export function setParinfer(on) {
+    try {
+        localStorage.setItem(parinferKey, on ? 'on' : 'off');
+    } catch {
+        // not remembered
+    }
+}
 
 export function create(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
@@ -28,7 +48,7 @@ export const outputLine = (kind, text, spans) => create('span',
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 let editors = 0;
 
-export function createEditor(runtime, label) {
+export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
     const menuId = `lispish-completion-${++editors}`;
     const painted = create('pre', { class: 'lispish-painted', 'aria-hidden': 'true' });
     const input = create('textarea', {
@@ -258,8 +278,42 @@ export function createEditor(runtime, label) {
             return;
         }
         if (!closers || input.value !== value || input.selectionStart !== cursor || input.selectionEnd !== selectionEnd) return;
-        input.setRangeText(closers, cursor, selectionEnd, 'end');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        edit(cursor, selectionEnd, closers);
+    }
+
+    // Replaces part of the text the way typing does, so that undo still works, and the input event that follows says so.
+    let editing = false;
+    function edit(start, end, insert) {
+        editing = true;
+        try {
+            input.setSelectionRange(start, end);
+            const done = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete');
+            if (!done) {
+                input.setRangeText(insert, start, end, 'end');
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        } finally {
+            editing = false;
+        }
+    }
+
+    // A new line, indented as the body of the form that the cursor is in, when Parinfer is on.
+    function newLine() {
+        const { selectionStart, selectionEnd, value } = input;
+        const indent = parinferOn() ? nextIndent(value, selectionStart) : '';
+        edit(selectionStart, selectionEnd, `\n${indent}`);
+    }
+
+    // Parinfer: what has been typed is followed by the closing brackets that the indentation calls for.
+    function infer(event) {
+        if (editing || event.isComposing || !parinferOn() || event.inputType?.startsWith('history')) return;
+        const { value, selectionStart, selectionEnd } = input;
+        if (selectionStart !== selectionEnd) return;
+        const result = indentMode(value, selectionStart);
+        const change = changeBetween(value, result.text);
+        if (!change) return;
+        edit(change.start, change.end, change.insert);
+        input.setSelectionRange(result.cursor, result.cursor);
     }
 
     // Before any other listener of the input's keys, so that a key that the list uses is not also used by them.
@@ -274,6 +328,12 @@ export function createEditor(runtime, label) {
             event.preventDefault();
             event.stopImmediatePropagation();
             close();
+            return;
+        }
+        if (indentOnEnter && event.key === 'Enter' && menu.hidden && !event.isComposing && !event.ctrlKey && !event.metaKey
+            && !event.altKey && parinferOn()) {
+            event.preventDefault();
+            newLine();
             return;
         }
         if (event.isComposing || menu.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -295,6 +355,7 @@ export function createEditor(runtime, label) {
     input.addEventListener('blur', closeMenu);
     addEventListener('resize', closeMenu);
     addEventListener('scroll', () => { if (!menu.hidden) place(); }, true);
+    input.addEventListener('input', infer);
     input.addEventListener('input', sync);
     input.addEventListener('input', () => suggest());
     input.addEventListener('input', showSignature);
@@ -309,6 +370,7 @@ export function createEditor(runtime, label) {
         element,
         input,
         sync,
+        newLine,
         set,
         closeMenu,
         seed,

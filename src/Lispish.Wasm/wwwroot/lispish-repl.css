@@ -70,3 +70,9 @@
 .lispish-repl .lispish-value { color: var(--lispish-muted); }
 .lispish-repl .lispish-error { color: var(--lispish-error); }
 .lispish-repl .lispish-truncated { color: var(--lispish-muted); font-style: italic; }
+
+.lispish-parinfer {
+    margin-left: auto;
+    font-size: 0.85em;
+    cursor: pointer;
+}

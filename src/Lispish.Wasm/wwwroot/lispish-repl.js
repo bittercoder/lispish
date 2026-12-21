@@ -3,9 +3,9 @@
 // and mountRepls() fills it. A REPL has a runtime, and so a worker, to itself: what is defined is kept there, and
 // Stop can only end what runs by ending the worker.
 import { createRuntime, Stopped } from './lispish-client.js';
-import { coloured, create, createEditor, outputLine } from './lispish-editor.js';
+import { coloured, create, createEditor, outputLine, parinferOn, setParinfer } from './lispish-editor.js';
 import { createSlowness } from './slow.js';
-import { createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
+import { atEndOfInput, createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
 
 const limits = { entries: 2000, characters: 200_000 };
 
@@ -14,7 +14,7 @@ export function mountRepls(root = document) {
 }
 
 export function mountRepl(container, runtime = createRuntime()) {
-    const editor = createEditor(runtime, 'Lispish input');
+    const editor = createEditor(runtime, 'Lispish input', { indentOnEnter: false });
     const { input } = editor;
     const promptText = create('span', { class: 'lispish-prompt' });
     const log = create('div', { class: 'lispish-log', role: 'log', 'aria-label': 'REPL output', tabindex: '0' });
@@ -24,6 +24,12 @@ export function mountRepl(container, runtime = createRuntime()) {
     const formatButton = button('Format', 'Lays the input out');
     const stopButton = button('Stop', 'Ends what is running. What has been defined is lost.');
     const resetButton = button('Reset', 'Start again, with nothing defined');
+    const parinferBox = create('input', { type: 'checkbox' });
+    parinferBox.checked = parinferOn();
+    const parinferLabel = create('label', {
+        class: 'lispish-parinfer',
+        title: 'Closing brackets are put in from how the code is indented, as Parinfer does',
+    }, parinferBox, ' Parinfer');
     const status = create('span', { class: 'lispish-status', role: 'status' });
     stopButton.hidden = true;
     const offerStop = createSlowness(shown => stopButton.hidden = !shown);
@@ -31,7 +37,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     container.replaceChildren(
         log,
         create('div', { class: 'lispish-entry' }, promptText, editor.element),
-        create('div', { class: 'lispish-toolbar' }, evaluateButton, newLineButton, formatButton, stopButton, resetButton, status));
+        create('div', { class: 'lispish-toolbar' }, evaluateButton, newLineButton, formatButton, stopButton, resetButton, parinferLabel, status));
 
     const history = createHistory();
     let state;
@@ -136,8 +142,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     }
 
     function newLine() {
-        input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
-        editor.sync();
+        editor.newLine();
         input.focus();
         input.scrollIntoView({ block: 'nearest' });
     }
@@ -152,7 +157,15 @@ export function mountRepl(container, runtime = createRuntime()) {
             return;
         }
 
-        input.setSelectionRange(input.selectionEnd, input.selectionEnd); // so that the new line replaces nothing
+        // With Parinfer, the brackets are always there, so the input is always complete: what is typed at the end is
+        // evaluated, and what is typed in the middle of the code goes on a line of its own. The key is not left to
+        // make the new line, as the brackets would be put back after it.
+        const inferred = parinferOn();
+        if (inferred) {
+            event.preventDefault();
+            if (!atEndOfInput(source, input.selectionEnd)) return newLine();
+        } else input.setSelectionRange(input.selectionEnd, input.selectionEnd); // so that the new line replaces nothing
+
         const at = input.selectionEnd;
         const mine = generation;
         deciding = true;
@@ -165,7 +178,15 @@ export function mountRepl(container, runtime = createRuntime()) {
         }
         deciding = false;
         update();
-        if (incomplete !== false || generation !== mine) return;
+        if (generation !== mine) return;
+        if (inferred) {
+            if (input.value !== source) return; // typed on meanwhile
+            if (incomplete) newLine(); // a string that is not ended
+            else if (incomplete === false) evaluate(source);
+            return;
+        }
+
+        if (incomplete !== false) return;
         const rest = typedAfter(source, at, input.value);
         if (rest !== null) evaluate(source, rest);
     }
@@ -210,7 +231,13 @@ export function mountRepl(container, runtime = createRuntime()) {
         if (event.isComposing) return;
         const modified = event.ctrlKey || event.metaKey;
         if (event.key === 'Enter') {
-            if (event.shiftKey && !modified) return; // a new line, as in any textarea
+            if (event.shiftKey && !modified) { // a new line, as in any textarea, indented if Parinfer is on
+                if (parinferOn()) {
+                    event.preventDefault();
+                    newLine();
+                }
+                return;
+            }
             if (!modified) enter(event);
             else {
                 event.preventDefault();
@@ -229,6 +256,7 @@ export function mountRepl(container, runtime = createRuntime()) {
     });
     stopButton.addEventListener('click', () => { stop(); input.focus(); });
     resetButton.addEventListener('click', reset);
+    parinferBox.addEventListener('change', () => { setParinfer(parinferBox.checked); input.focus(); });
 
     runtime.subscribe((next, message) => {
         state = next;
