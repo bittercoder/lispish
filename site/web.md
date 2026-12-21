@@ -104,7 +104,7 @@ The return type decides the response:
 | `int` | the value is the status code |
 | `void` | 204 No Content |
 | `Wolverine.Http.CreationResponse` | 201 Created, with a `Location` header |
-| `Microsoft.AspNetCore.Http.IResult` | what the [result helper](#result-helpers) says |
+| `Microsoft.AspNetCore.Http.IResult`, which is the type when none is written | what the [result helper](#result-helpers) says |
 | any other, such as a class, `long` or `List<Todo>` | JSON |
 
 Returning `nil`, for a class or a string, is a 404. To send a number as JSON, return it as a `long` or in a class.
