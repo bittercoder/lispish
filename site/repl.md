@@ -10,7 +10,7 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
   line, and **Ctrl+Enter** (**Cmd+Enter**) always evaluates.
 - **Parinfer** is on by default, here and in the editable examples, and its box under the input turns it off (the page
   remembers). The closing brackets are put in for you from how the code is indented, as in
-  [Parinfer's Smart Mode](https://shaunlebron.github.io/parinfer/), which the runtime does (so it starts once the
+  [Parinfer's Smart Mode](parinfer.md), which the runtime does (so it starts once the
   runtime has loaded): type `(defn f (x)`, press **Shift+Enter** and
   the new line is indented inside the form. A line indented less than a form's opening bracket closes that form, and
   brackets typed at the end of a line are worked out again, so type them or leave them out. Indenting or dedenting a

@@ -25,7 +25,7 @@ New to Lisp? Read these in order. They assume that you know C#, and nothing abou
 
 After those, take whichever chapter you need from [all the pages](#all-pages). [Getting started](getting-started.md) says how to
 run the examples and install Lispish.
-There are also guides to [serving web APIs](web.md), [formatting code](formatter.md) and [setting up an editor](editor-setup.md).
+There are also guides to [serving web APIs](web.md), [formatting code](formatter.md), [Parinfer](parinfer.md) and [setting up an editor](editor-setup.md).
 
 ## If you know Clojure
 
@@ -81,6 +81,7 @@ and, for a macro, what a call of it expands to.
 ### Tools
 
 - [Formatting code](formatter.md): `lispish fmt`
+- [Parinfer](parinfer.md): brackets that follow the indentation, in the editors and as functions
 - [Editor setup](editor-setup.md): the language server and VS Code
 - [Editor warnings](editor-warnings.md): what the language server warns about
 - [Debugging](debugging.md): breakpoints, stepping and inspecting a program, including the language's own library

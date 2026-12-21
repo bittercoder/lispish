@@ -3,6 +3,7 @@ index.md
 getting-started.md
 [Tools]
 formatter.md
+parinfer.md
 editor-setup.md
 editor-warnings.md
 debugging.md
