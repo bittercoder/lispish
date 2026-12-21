@@ -77,3 +77,17 @@ export function signatureParts({ label, parameters, active }) {
     const part = parameters[active];
     return part ? [label.slice(0, part[0]), label.slice(part[0], part[1]), label.slice(part[1])] : [label, '', ''];
 }
+
+/** What to replace to turn one text into another: the part in the middle that differs, or null if they are the same. */
+export function changeBetween(before, after) {
+    if (before === after) return null;
+    const limit = Math.min(before.length, after.length);
+    let start = 0;
+    while (start < limit && before[start] === after[start]) start++;
+    let tail = 0;
+    while (tail < limit - start && before.at(-1 - tail) === after.at(-1 - tail)) tail++;
+    return { start, end: before.length - tail, insert: after.slice(start, after.length - tail) };
+}
+
+/** Whether nothing but closing brackets and white space follows the cursor, as it does at the end of what was typed. */
+export const atEndOfInput = (text, cursor) => /^[\s)}]*$/.test(text.slice(cursor));

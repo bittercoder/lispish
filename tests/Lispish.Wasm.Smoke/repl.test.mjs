@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyCompletion, createHistory, historyStep, kindMark, overflow, signatureParts, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
+import { applyCompletion, atEndOfInput, changeBetween, createHistory, historyStep, kindMark, overflow, signatureParts, prompt, stepSelection, typedAfter } from '../../src/Lispish.Wasm/wwwroot/repl-logic.js';
 
 test('history steps back and forward, and keeps what was being typed', () => {
     const history = createHistory();
@@ -90,4 +90,18 @@ test('a signature is cut into what comes before the parameter being written, tha
     assert.deepEqual(signatureParts({ ...call, active: 0 }), ['(f ', 'a', ' b)']);
     assert.deepEqual(signatureParts({ ...call, active: 5 }), ['(f a b)', '', '']); // no such parameter: nothing marked
     assert.deepEqual(signatureParts({ label: '(f)', parameters: [], active: 0 }), ['(f)', '', '']);
+});
+
+test('the change between two texts is the part in the middle that differs', () => {
+    assert.deepEqual(changeBetween('(foo)', '(foo))'), { start: 5, end: 5, insert: ')' });
+    assert.deepEqual(changeBetween('(a (b\n  c', '(a (b)\n  c'), { start: 5, end: 5, insert: ')' });
+    assert.deepEqual(changeBetween('(a)  ', '(a)'), { start: 3, end: 5, insert: '' });
+    assert.deepEqual(changeBetween('abc', 'abc'), null);
+});
+
+test('input is at its end when only brackets and spaces follow the cursor', () => {
+    assert.equal(atEndOfInput('(+ 1 2))', 6), true);
+    assert.equal(atEndOfInput('(+ 1 2) ', 4), false);
+    assert.equal(atEndOfInput('(defn f [x]\n  (inc x))', 11), false);
+    assert.equal(atEndOfInput('(+ 1 2)\n', 7), true);
 });
