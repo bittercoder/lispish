@@ -10,12 +10,16 @@ namespace Lispish;
 /// the list. Tab also opens it, and so does Ctrl+Space, which lists every name even where none has been started. Enter takes a suggestion too once Up or Down has been used, and otherwise ends the
 /// line as usual. With parinfer, the closing brackets that the forms being typed need are put after the cursor as it is typed
 /// (Parinfer's Indent Mode: see <see cref="Lispish.Parinfer"/>), Enter takes the line as it is, and Alt+Enter or Ctrl+J takes it
-/// without those brackets, so that the form goes on to the next line, which starts indented.
+/// without those brackets, so that the form goes on to the next line, which starts indented. Given a way to tell whether the
+/// input is finished (<c>incomplete</c>), the line being edited can be several: Enter on input that is not finished starts a
+/// new line in it (with parinfer, Enter takes the input only at its end, and Alt+Enter or Ctrl+J starts a line anywhere), Up and
+/// Down move between its lines before they recall earlier input, and Home and End are of the line the cursor is in.
 /// </summary>
 public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, Func<int> width, bool color = true,
     Func<string, int, Completions>? complete = null, Func<bool>? keyWaiting = null,
     Func<string, int, Completions>? completeAll = null, Func<string, string, string?>? document = null,
-    Func<string, int, SignatureLine?>? signature = null, bool parinfer = false)
+    Func<string, int, SignatureLine?>? signature = null, bool parinfer = false,
+    Func<string, bool>? incomplete = null, string continuation = "......> ")
 {
     private const int MenuRows = 8;
     private const int DocumentationRows = 5;
@@ -29,6 +33,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private readonly StringBuilder _line = new();
     private int _cursor;
     private int _cursorRow; // how far below the prompt's first row the terminal's cursor was left
+    private string _seen = ""; // the text and cursor before the edit that is being dealt with, which Smart Mode needs
+    private int _seenCursor;
 
     /// <summary>Reads a line, or null at the end of input.</summary>
     /// <param name="prompt">Shown before the line.</param>
@@ -37,6 +43,7 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     {
         _line.Clear();
         _cursor = _cursorRow = 0;
+        (_seen, _seenCursor) = ("", 0);
         Close();
         if (parinfer && before.Length > 0)
         {
@@ -56,12 +63,27 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             var key = readKey();
             var control = key.Modifiers.HasFlag(ConsoleModifiers.Control);
             var enter = key.Key == ConsoleKey.Enter || key.KeyChar is '\r' or '\n';
+            // Where parinfer or an input that is not finished call for it, Enter starts a new line in the input instead of ending it.
+            var multiline = incomplete is not null;
+            var goOn = enter && !_chosen && (parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n') && multiline
+                || multiline && (incomplete!(before + (before.Length == 0 ? "" : "\n") + _line)
+                    || parinfer && !AtEnd()));
             if (enter && _chosen) Accept();
+            else if (goOn)
+            {
+                Close();
+                NewLine(before);
+                if (parinfer) Infer(before);
+                _seen = _line.ToString();
+                _seenCursor = _cursor;
+                Draw(prompt, before);
+                continue;
+            }
             else if (enter)
             {
                 Close();
                 // To go on to another line, the brackets that were put in are left out, so that the form is open.
-                if (parinfer && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n')
+                if (parinfer && !multiline && (key.Modifiers.HasFlag(ConsoleModifiers.Alt) || key.KeyChar == '\n')
                     && _line.ToString(_cursor, _line.Length - _cursor).All(c => c is ')' or '}' or ' '))
                     _line.Length = _cursor;
                 _cursor = _line.Length;
@@ -137,9 +159,11 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
             {
                 if (key.Key == ConsoleKey.LeftArrow) _cursor -= WidthBefore(_cursor);
                 else if (key.Key == ConsoleKey.RightArrow) _cursor += WidthAt(_cursor);
-                else if (key.Key == ConsoleKey.Home || control && key.Key == ConsoleKey.A) _cursor = 0;
-                else if (key.Key == ConsoleKey.End || control && key.Key == ConsoleKey.E) _cursor = _line.Length;
+                else if (key.Key == ConsoleKey.Home || control && key.Key == ConsoleKey.A) _cursor = LineStart();
+                else if (key.Key == ConsoleKey.End || control && key.Key == ConsoleKey.E) _cursor = LineEnd();
                 else if (control && key.Key == ConsoleKey.U) Replace("");
+                else if (key.Key == ConsoleKey.UpArrow && LineStart() > 0) MoveToRow(-1);
+                else if (key.Key == ConsoleKey.DownArrow && LineEnd() < _line.Length) MoveToRow(1);
                 else if (key.Key is ConsoleKey.UpArrow or ConsoleKey.DownArrow)
                 {
                     var next = recalled + (key.Key == ConsoleKey.UpArrow ? -1 : 1);
@@ -155,6 +179,8 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
 
             if (edited && parinfer) Infer(before);
             if (edited) Suggest(before);
+            _seen = _line.ToString();
+            _seenCursor = _cursor;
             Draw(prompt, before);
         }
     }
@@ -163,6 +189,19 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     // what they leave open is closed here, after the cursor.
     private void Infer(string before)
     {
+        if (before.Length == 0)
+        {
+            // All of the input can be changed, so the whole of Smart Mode applies.
+            var done = Parinfer.Apply(Parinfer.Mode.Smart, _seen, _line.ToString(), _cursor, _seenCursor);
+            if (done.Success)
+            {
+                _line.Clear().Append(done.Text);
+                _cursor = done.Cursor;
+            }
+
+            return;
+        }
+
         var earlier = before.Length == 0 ? "" : before + "\n";
         var (result, at) = Parinfer.IndentMode(earlier + _line, earlier.Length + _cursor);
         var rowStart = result.LastIndexOf('\n') + 1;
@@ -171,6 +210,47 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
         if (earlier.Length > 0 && Brackets.Closers(earlier + row, earlier.Length + row.Length) is { Length: > 0 } rest) row += rest;
         _line.Clear().Append(row);
         _cursor = cursor;
+    }
+
+    // Whether nothing but closing brackets and spaces follows the cursor, as at the end of what was typed.
+    private bool AtEnd() => _line.ToString(_cursor, _line.Length - _cursor).All(c => c is ')' or '}' or ' ' or '\n' or '\t');
+
+    // Starts a new line at the cursor, indented as the form there has its body when parinfer is on.
+    private void NewLine(string before)
+    {
+        var earlier = before.Length == 0 ? "" : before + "\n";
+        var indent = parinfer ? Parinfer.NextIndent(earlier + _line, earlier.Length + _cursor) : "";
+        _line.Insert(_cursor, "\n" + indent);
+        _cursor += 1 + indent.Length;
+    }
+
+    // Where the line that the cursor is in starts, and ends, in the input.
+    private int LineStart() => _line.ToString(0, _cursor).LastIndexOf('\n') + 1;
+
+    private int LineEnd()
+    {
+        var next = _line.ToString().IndexOf('\n', _cursor);
+        return next < 0 ? _line.Length : next;
+    }
+
+    // Up or down a line, to the same column or the end of the line if that is not as far.
+    private void MoveToRow(int step)
+    {
+        var text = _line.ToString();
+        var column = _cursor - LineStart();
+        if (step < 0)
+        {
+            var end = LineStart() - 1; // the new line before this one
+            var start = text.LastIndexOf('\n', Math.Max(end - 1, 0)) + 1;
+            if (end == 0) start = 0;
+            _cursor = Math.Min(start + column, end);
+        }
+        else
+        {
+            var start = LineEnd() + 1;
+            var next = text.IndexOf('\n', start);
+            _cursor = Math.Min(start + column, next < 0 ? text.Length : next);
+        }
     }
 
     private void Insert(char c) => _line.Insert(_cursor++, c);
@@ -210,31 +290,53 @@ public sealed class LineEditor(Func<ConsoleKeyInfo> readKey, TextWriter output, 
     private int WidthAt(int i) =>
         i == _line.Length ? 0 : i + 1 < _line.Length && char.IsSurrogatePair(_line[i], _line[i + 1]) ? 2 : 1;
 
-    // Redraws the prompt and line, which may wrap over several rows, and puts the cursor where it belongs.
+    // Redraws the prompt and the lines of the input, each of which may wrap over several rows, and puts the cursor where it belongs.
     private void Draw(string prompt, string before)
     {
-        var line = _line.ToString();
+        var text = _line.ToString();
         _before = before;
-        var shown = !color ? line
-            : before.Length == 0 ? Highlighter.Render(line)
-            : Highlighter.Render(before + "\n" + line, before.Length + 1);
+        var earlier = before.Length == 0 ? "" : before + "\n";
+        var rows = text.Split('\n');
+        var columns = Math.Max(width(), 1);
 
         if (_cursorRow > 0) output.Write($"\u001b[{_cursorRow}A");
         output.Write("\r\u001b[J"); // clear from here to the bottom of the screen
-        output.Write(prompt + shown);
 
-        var columns = Math.Max(width(), 1);
-        var end = prompt.Length + line.Length;
+        // The rows on the screen that the lines before the last one take, and where the cursor is among them.
+        var (screenRows, offset) = (0, 0);
+        var (cursorRow, cursorColumn) = (0, 0);
+        var lastEnd = 0;
+        for (var r = 0; r < rows.Length; r++)
+        {
+            var lead = r == 0 ? prompt : continuation;
+            var row = rows[r];
+            // Each line is coloured as part of the whole, and ends where the text goes on to the next.
+            var shown = !color ? row : Highlighter.Render(earlier + text, earlier.Length + offset);
+            if (color && shown.IndexOf('\n') is var cut and >= 0) shown = shown[..cut] + "\u001b[0m";
+            if (r > 0) output.Write("\r\n");
+            output.Write(lead + shown);
+
+            var width1 = lead.Length + row.Length;
+            if (_cursor >= offset && _cursor <= offset + row.Length && cursorRow == 0 && cursorColumn == 0)
+            {
+                var at = lead.Length + _cursor - offset;
+                (cursorRow, cursorColumn) = (screenRows + at / columns, at % columns);
+            }
+
+            if (r == rows.Length - 1) lastEnd = width1;
+            else screenRows += Math.Max(1, (width1 + columns - 1) / columns);
+            offset += row.Length + 1;
+        }
+
         // A terminal does not move to the next row until something is written there.
-        if (end % columns == 0) output.Write("\r\n");
-        var lastRow = end / columns + DrawMenu(columns, onNewRow: end % columns == 0);
+        if (lastEnd % columns == 0 && lastEnd > 0) output.Write("\r\n");
+        var lastRow = screenRows + lastEnd / columns + DrawMenu(columns, onNewRow: lastEnd % columns == 0 && lastEnd > 0);
 
-        var cursor = prompt.Length + _cursor;
-        _cursorRow = cursor / columns;
-        var up = lastRow - _cursorRow;
+        _cursorRow = cursorRow;
+        var up = lastRow - cursorRow;
         if (up > 0) output.Write($"\u001b[{up}A");
         output.Write('\r');
-        if (cursor % columns > 0) output.Write($"\u001b[{cursor % columns}C");
+        if (cursorColumn > 0) output.Write($"\u001b[{cursorColumn}C");
         output.Flush();
     }
 

@@ -171,6 +171,20 @@ public static class Repl
         }
     }
 
+    /// <summary>Whether the text stops inside a list, map, set or string, so that more of it is to come.</summary>
+    public static bool IsIncomplete(string text)
+    {
+        try
+        {
+            SourceStore.Parse(text);
+            return false;
+        }
+        catch (ParseException e)
+        {
+            return IsIncomplete(e);
+        }
+    }
+
     internal static bool IsIncomplete(ParseException e) =>
         e.Message.StartsWith("Unterminated", StringComparison.Ordinal);
 }
