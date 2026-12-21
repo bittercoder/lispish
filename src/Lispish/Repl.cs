@@ -176,7 +176,7 @@ public static class Repl
     {
         try
         {
-            SourceStore.Parse(text);
+            Parser.ParseAll(text); // not SourceStore.Parse, which would keep the text of every Enter pressed
             return false;
         }
         catch (ParseException e)
