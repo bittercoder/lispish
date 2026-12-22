@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 
@@ -158,6 +159,52 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
 }
 
 /// <summary>
+/// The messages a receive has looked at, in order. One is mostly taken from near the front, when there is a backlog, or
+/// near the back, when a reply is picked out from behind one, so whichever side of it has fewer is what moves up.
+/// </summary>
+internal sealed class HeldMessages
+{
+    private readonly List<SExprBase> _items = [];
+    private int _start; // the places before this are empty
+
+    public int Count => _items.Count - _start;
+
+    public SExprBase this[int index] => _items[_start + index];
+
+    public void AddRange(IEnumerable<SExprBase> messages) => _items.AddRange(messages);
+
+    public List<SExprBase> ToList() => _items.GetRange(_start, Count);
+
+    public void RemoveAll(Predicate<SExprBase> taken)
+    {
+        Compact();
+        _items.RemoveAll(taken);
+    }
+
+    public void RemoveAt(int index)
+    {
+        if (index >= Count - index - 1)
+        {
+            _items.RemoveAt(_start + index);
+            return;
+        }
+
+        var span = CollectionsMarshal.AsSpan(_items)[_start..];
+        span[..index].CopyTo(span[1..]);
+        span[0] = null!; // so that it can be collected
+        _start++;
+        // Dropping the empty places costs as much as there are messages, so it waits until there are as many of them.
+        if (_start >= Count) Compact();
+    }
+
+    private void Compact()
+    {
+        _items.RemoveRange(0, _start);
+        _start = 0;
+    }
+}
+
+/// <summary>
 /// What has been sent to a process and not taken yet. Anything may send; only the process that owns it, which runs on the
 /// scheduler's thread, takes. A message that a receive passes over is held, in order, for the next one to look at first.
 /// </summary>
@@ -176,7 +223,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     public LispishProcess? Owner { get; set; }
 
     // Only on the scheduler's thread.
-    private List<SExprBase>? _held;
+    private HeldMessages? _held;
     private TaskCompletionSource<SExprBase>? _pending;
     private SExprBase? _wanted;
     private Timer? _timer;
@@ -202,7 +249,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
             }
         }
 
-        var held = _held ??= [];
+        var held = _held ??= new();
         held.AddRange(arrived);
         held.RemoveAll(message => tap(message));
     }
@@ -305,7 +352,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     /// <summary>The messages in the mailbox, in the order a receive would look at them. Only on the scheduler's thread.</summary>
     public List<SExprBase> Snapshot()
     {
-        var messages = new List<SExprBase>(_held ?? []);
+        var messages = _held?.ToList() ?? [];
         lock (_gate)
         {
             if (_arrived is not null) messages.AddRange(_arrived);
@@ -367,7 +414,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     // held messages were looked at by the wait that is going on, so when it is woken they are not looked at again.
     private SExprBase? Take(SExprBase wanted, bool heldTested = false)
     {
-        var held = _held ??= [];
+        var held = _held ??= new();
         for (var i = 0; i < held.Count && !heldTested; i++)
         {
             if (Accepts(wanted, held[i]) is not { } taken) continue;
