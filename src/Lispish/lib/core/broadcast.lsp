@@ -165,6 +165,7 @@
 
 (define (ch/sub p topic & args)
   "(ch/sub pub topic [ch] [:keep-open] [:buffer n] [:overflow :block|:slide|:drop]) subscribes to a topic of the pub and gives the channel of the subscription, with the same arguments as ch/tap. Without :buffer, its buffer is (buffer-fn topic) if the pub has a buffer-fn, else 0."
+  (%bc-check-kind "ch/sub" p :pub)
   (let (ports (get p :ports))
     (when (and ports (not (equals topic :other)) (not (some (lambda (t) (equals t topic)) ports)))
       (throw (new System.ArgumentException (str "ch/sub: " (pr-str topic) " is not one of the topics " (pr-str ports))))))

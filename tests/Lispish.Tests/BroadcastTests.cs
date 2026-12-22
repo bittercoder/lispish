@@ -214,6 +214,7 @@ public class BroadcastTests : IDisposable
     {
         await Fails<System.ArgumentException>("(ch/sub (ch/mult (chan)) :x)");
         await Fails<System.ArgumentException>("(ch/tap (ch/pub identity (chan)))");
+        await Fails<System.ArgumentException>("(ch/sub 42 :a)");
     }
 
     [Fact]
