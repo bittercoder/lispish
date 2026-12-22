@@ -43,6 +43,8 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
 
     public static void CheckAddresses(string urls, FlowEndpointOptions options)
     {
+        if (options.Token is { } token && string.IsNullOrWhiteSpace(token))
+            throw new InvalidOperationException("The flow endpoints' token is empty, which would leave them open. Give a token or none.");
         if (options.AllowRemote) return;
         foreach (var url in urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -62,8 +64,8 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         group.MapGet("", () => Json(new List(AsList(evaluator.Call(_registered)).Select(f => evaluator.Call(_info, f)).ToArray())));
         group.MapGet("{id:long}", (long id) => Found(id, fl => Json(evaluator.Call(_inspect, fl))));
         group.MapGet("{id:long}/graph", (long id) => Found(id, fl => Json(evaluator.Call(_graph, fl))));
-        group.MapGet("{id:long}/events", (long id, HttpContext context, int? every) =>
-            Found(id, fl => Events(context, fl, Math.Max(every ?? 250, 10))));
+        group.MapGet("{id:long}/events", (long id, int? every) =>
+            Found(id, fl => new EventStream(this, fl, Math.Max(every ?? 250, 10))));
         group.MapPost("{id:long}/control", async (long id, HttpContext context) =>
         {
             if (!options.AllowControl) return Results.Json(new { error = "control is not enabled" }, statusCode: 403);
@@ -110,7 +112,8 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         if (!options.AllowRemote && !IsLoopbackHost(request.Host.Host))
             return Results.Json(new { error = "the Host is not loopback" }, statusCode: 403);
         if (request.Headers.Origin.ToString() is { Length: > 0 } origin
-            && !(Uri.TryCreate(origin, UriKind.Absolute, out var from) && from.Authority.Equals(request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+            && !(Uri.TryCreate(origin, UriKind.Absolute, out var from) && from.Host.Equals(request.Host.Host, StringComparison.OrdinalIgnoreCase)
+                 && from.Port == (request.Host.Port ?? (request.IsHttps ? 443 : 80))))
             return Results.Json(new { error = "requests from another origin are refused" }, statusCode: 403);
         if (options.Token is { } token)
         {
@@ -123,20 +126,26 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         return await next(context);
     }
 
-    private IResult Events(HttpContext context, SExprBase fl, int every) => new EventStream(this, fl, every);
-
     private sealed class EventStream(FlowEndpoints owner, SExprBase fl, int every) : IResult
     {
         public async Task ExecuteAsync(HttpContext context)
         {
-            var queue = Channel.CreateUnbounded<(string Event, string Data)>();
+            var queue = Channel.CreateBounded<(string Event, string Data)>(new BoundedChannelOptions(4) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
             var callback = new BuiltinFunction("flow-events", (args, _) =>
             {
-                var snapshot = args[0];
-                var status = snapshot is MapValue map && map.Items.TryGetValue(new KeywordValue("status"), out var s) && s is KeywordValue k ? k.Name : "";
-                var final = status is "completed" or "stopped" or "failed";
-                queue.Writer.TryWrite((final ? "final" : "snapshot", FlowJson.Serialize(snapshot)));
-                if (final) queue.Writer.TryComplete();
+                try
+                {
+                    var snapshot = args[0];
+                    var status = snapshot is MapValue map && map.Items.TryGetValue(new KeywordValue("status"), out var s) && s is KeywordValue k ? k.Name : "";
+                    var final = status is "completed" or "stopped" or "failed";
+                    queue.Writer.TryWrite((final ? "final" : "snapshot", FlowJson.Serialize(snapshot)));
+                    if (final) queue.Writer.TryComplete();
+                }
+                catch (Exception e)
+                {
+                    queue.Writer.TryComplete(e);
+                }
+
                 return NilValue.Instance;
             });
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, owner._stopping);
@@ -158,6 +167,10 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             }
             catch (OperationCanceledException)
             {
+            }
+            catch (Exception e) when (!context.RequestAborted.IsCancellationRequested)
+            {
+                await context.Response.WriteAsync($"event: error\ndata: {JsonSerializer.Serialize(e.Message)}\n\n");
             }
             finally
             {

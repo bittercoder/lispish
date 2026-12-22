@@ -261,4 +261,12 @@ public class FlowEndpointTests
         var list = await Json(await host.Client.GetAsync("/_lispish/flows"));
         Assert.Equal(16, list.GetArrayLength());
     }
+
+    [Fact]
+    public async Task An_empty_token_is_refused_rather_than_leaving_the_endpoints_open()
+    {
+        var evaluator = LispishWeb.NewEvaluator();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LispishWeb.Start(evaluator, flows: new FlowEndpointOptions { Token = "" }));
+        evaluator.Dispose();
+    }
 }
