@@ -102,6 +102,8 @@ public sealed partial class Evaluator
         DefineUnionValue();
         DefineRecordFields();
         DefineForgetRecord();
+        DefineRecordOf();
+        DefineCallingModule();
         DefineUnionMissing();
         DefineProcesses();
         DefineChannels();

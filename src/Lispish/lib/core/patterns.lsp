@@ -99,20 +99,31 @@
 
 (define (%match-core? pattern) (and (%match-head pattern) (some (lambda (h) (equals h (%match-head pattern))) %match-core-heads) true))
 
-; Whether a pattern is a case that defunion recorded, which a type is not.
+;  The record that the head of a pattern names where the match is, as record-of describes it, or nil.
+(define (%match-record-of pattern)
+  (when (and (%match-head pattern) (not (%match-core? pattern)))
+    (when-let (record (record-of (first pattern)))
+      (unless (get %union-retired (first record))
+        record))))
+
+(define (%match-union-of record) (get %union-of (first record)))
+
+; Whether a pattern is a case of a union, which a type is not.
 (define (%match-union-case? pattern)
-  (and (%match-head pattern) (not (%match-core? pattern)) (get %case-unions (%match-head pattern)) true))
+  (let (record (%match-record-of pattern))
+    (and record (%match-union-of record) true)))
 
 ; Whether a pattern names a record that defrecord made, other than as a case of a union.
 (define (%match-plain-record? pattern)
-  (and (%match-head pattern) (not (%match-core? pattern)) (not (%match-union-case? pattern))
-       (record-fields (%match-head pattern)) true))
+  (let (record (%match-record-of pattern))
+    (and record (not (%match-union-of record)) true)))
 
-(define (%match-record? pattern) (or (%match-union-case? pattern) (%match-plain-record? pattern)))
+(define (%match-record? pattern) (and (%match-record-of pattern) true))
 
-; What is known of a record pattern: the name of its union, or nil, then its fields.
+; What is known of a record pattern: its union, or nil, then its fields.
 (define (%match-info pattern)
-  (or (get %case-unions (%match-head pattern)) (cons nil (record-fields (%match-head pattern)))))
+  (let (record (%match-record-of pattern))
+    (cons (%match-union-of record) (rest (rest record)))))
 
 ; (or pattern...) fits what any of the patterns does.
 (define (%match-or? pattern) (equals (%match-head pattern) "or"))
@@ -127,7 +138,7 @@
 (define (%match-alternatives pattern)
   (if (%match-or? pattern) (apply concat (map %match-alternatives (rest pattern))) (list pattern)))
 
-; What defunion recorded of the case a pattern names: the name of its union, then its fields.
+; The union and fields of the record a pattern names, once it is known to name every field.
 (define (%match-case pattern)
   (let (info (%match-info pattern))
     (unless (= (count (rest info)) (count (rest pattern)))

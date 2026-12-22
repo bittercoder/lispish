@@ -41,6 +41,55 @@ public sealed class ModuleTests : IDisposable
         Assert.Contains("b", errors);
     }
 
+    private const string Shapes = "(defunion shape (circle radius) (square side))";
+
+    [Fact]
+    public void Two_modules_with_a_union_of_the_same_name_both_check_for_missing_cases()
+    {
+        Module("a.lsp", "a", "area", Shapes + " (define (area s) (match s (circle r) r))");
+        Module("b.lsp", "b", "size", "(defunion shape (blob) (dot)) (define (size s) (match s (blob) 1))");
+        var (code, log, errors) = Run("""
+            (require "a.lsp" :as a)
+            (require "b.lsp" :as b)
+            (try (a/area 1) (catch System.Exception e (say (str (.Message e) "; "))))
+            (try (b/size 1) (catch System.Exception e (say (.Message e))))
+            """);
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Contains("missing square", log);
+        Assert.Contains("missing dot", log);
+    }
+
+    [Fact]
+    public void Two_modules_may_give_a_case_the_same_name()
+    {
+        Module("a.lsp", "a", "f", Shapes + " (define (f) (match (circle 2) (circle r) r (square s) s))");
+        Module("b.lsp", "b", "f", "(defunion drawing (circle x y)) (define (f) (match (circle 3 4) (circle x y) (+ x y)))");
+        Assert.Equal((0, "27", ""), Run("(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) (say (a/f)) (say (b/f))"));
+    }
+
+    [Theory]
+    [InlineData(":as s", "s/")]
+    [InlineData(":refer (circle circle? circle-radius square square? square-side)", "")]
+    public void A_required_unions_cases_are_checked_however_they_are_named(string how, string prefix)
+    {
+        Module("a.lsp", "a", "circle circle? circle-radius square square? square-side", Shapes);
+        var (code, log, errors) = Run($"""
+            (require "a.lsp" {how})
+            (define (f x) (match x ({prefix}circle r) r))
+            (try (f ({prefix}circle 1)) (catch System.Exception e (say (.Message e))))
+            """);
+        Assert.Equal((0, ""), (code, errors));
+        Assert.StartsWith("match: not exhaustive, missing square", log);
+    }
+
+    [Fact]
+    public void Two_modules_with_a_record_of_the_same_name_each_match_their_own_fields()
+    {
+        Module("a.lsp", "a", "f", "(defrecord item (name)) (define (f) (match (item 1) (item n) n))");
+        Module("b.lsp", "b", "f", "(defrecord item (name price)) (define (f) (match (item 2 3) (item n p) (+ n p)))");
+        Assert.Equal((0, "15", ""), Run("(require \"a.lsp\" :as a) (require \"b.lsp\" :as b) (say (a/f)) (say (b/f))"));
+    }
+
     [Fact]
     public void Two_modules_may_define_the_same_name()
     {

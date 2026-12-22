@@ -17,6 +17,9 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>What the function does, whose first line says it in brief; null if not written.</summary>
     public string? Doc { get; init; }
 
+    /// <summary>For the test that defrecord makes, such as <c>circle?</c>, the record type it tests for.</summary>
+    internal RecordType? Tests { get; init; }
+
     /// <summary>For a .NET generic method, the function that calls it with these type arguments.</summary>
     internal Func<Type[], BuiltinFunction>? Specialise { get; init; }
 

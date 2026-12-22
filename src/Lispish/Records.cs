@@ -15,6 +15,11 @@ public sealed class RecordType : LispType
 
     public ImmutableArray<string> Fields { get; }
 
+    private static long _made;
+
+    /// <summary>A number that no other record type has, to tell types of the same name apart in Lispish.</summary>
+    internal long Id { get; } = Interlocked.Increment(ref _made);
+
     /// <summary>How the type's records are written, for a built-in type that has a form of its own.</summary>
     internal Func<RecordValue, string>? Printer { get; init; }
 

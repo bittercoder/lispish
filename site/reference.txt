@@ -73,7 +73,7 @@ see: pattern-matching.md match
 see: custom-patterns.md defpattern
 area: types unions patterns match-check match
 kind: built-in-type record-type type-alias
-names: type-name? instance? satisfies? record-fields forget-record union-missing union-value
+names: type-name? instance? satisfies? record-fields record-of calling-module forget-record union-missing union-value
 [Processes and actors]
 area: processes servers supervisors
 guide: actors.md processes.md process-failure.md servers.md supervisors.md process-sharing.md process-tools.md

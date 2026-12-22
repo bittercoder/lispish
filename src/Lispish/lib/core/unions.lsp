@@ -1,20 +1,49 @@
 (needs binding collections strings)
 
-; A union is a type that is exactly one of its cases, each a record. These say what each union and case is, so that match
-; can check that every case is dealt with, and read the fields of each. They are filled in as defunion is expanded, so
-; that what follows it in the same file already knows. A case is known by its name alone, so no two unions share one.
+;  A union is a type that is exactly one of its cases, each a record. These say which union each case's record belongs to,
+; so that match can check that every case is dealt with. They are filled in as the code that defunion expands to is run.
+; A case is found through the name it has where it is used (see record-of), so unions in different modules stay apart,
+; whatever they or their cases are called.
+
+; the number of a case's record type -> ("union" module union-name cases), each case a list of its name and fields
+(define %union-of (mutable-dict))
+
+; "module/union-name" -> the number and name of each of its cases' records
 (define %union-cases (mutable-dict))
 
-; the name of a union -> its cases, each a list of the case's name and fields
-(define %case-unions (mutable-dict))
+; the numbers of the record types that are no longer records to match, as their union is now one of .NET types
+(define %union-retired (mutable-dict))
 
-; the name of a case -> a list of its union's name and the case's fields
+(define (%union-key name) (str (calling-module) "/" name))
 
-; Forgets the cases of an earlier union of the name, which a new one of that name replaces.
-(define (%union-forget name)
-  (doseq (c (get %union-cases (str name)))
-    (.Remove %case-unions (first c)))
-  (.Remove %union-cases (str name)))
+; The union that a case of the name, as seen from here, belongs to, or nil.
+(define (%union-owner case-name)
+  (when-let (record (record-of (symbol (str case-name))))
+    (when-let (union (get %union-of (first record)))
+      (nth 2 union))))
+
+; Forgets the cases of an earlier union of the key, which a new one replaces.
+(define (%union-forget key)
+  (doseq (c (get %union-cases key))
+    (.Remove %union-of (first c)))
+  (.Remove %union-cases key))
+
+; Stops the cases of a union of records being records, when a union of .NET types replaces it.
+(define (%union-retire key)
+  (doseq (c (get %union-cases key))
+    (put! %union-retired (first c) true)
+    (forget-record (second c)))
+  (%union-forget key))
+
+; Records a union of records, once they are defined, from the test of each case.
+(define (%union-made module name tests)
+  (let (records (map record-of tests)
+        union (list "union" module name (map rest records))
+        key (str module "/" name))
+    (%union-forget key)
+    (put! %union-cases key (map (lambda (r) (take 2 r)) records))
+    (doseq (r records)
+      (put! %union-of (first r) union))))
 
 (define (%union-fail who message) (raise-error (str who ": " message)))
 
@@ -43,21 +72,21 @@
     (when (some (lambda (s) (equals s (str (first c)))) seen)
       (%union-fail "defunion" (str "duplicate case: " (str (first c)))))))
 
-; A union of several cases has a test called name?, and so does each case. So a union's name and another's case cannot
+;  A union of several cases has a test called name?, and so does each case. So a union's name and another's case cannot
 ; be the same, or the second test would replace the first.
 (define (%union-check-name name)
-  (let (owner (get %case-unions (str name)))
-    (when (and owner (not (equals (first owner) (str name))))
-      (%union-fail "defunion" (str name " is already a case of " (first owner))))))
+  (let (owner (%union-owner name))
+    (when (and owner (not (equals owner (str name))))
+      (%union-fail "defunion" (str name " is already a case of " owner)))))
 
 (define (%union-check-cases name cases seen)
   (unless (empty? cases)
     (let (c (first cases))
       (%union-check-case c seen)
-      (let (owner (get %case-unions (str (first c))))
-        (when (and owner (not (equals (first owner) (str name))))
-          (%union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
-      (when (and (not (equals (str (first c)) (str name))) (get %union-cases (str (first c))))
+      (let (owner (%union-owner (first c)))
+        (when (and owner (not (equals owner (str name))))
+          (%union-fail "defunion" (str (first c) " is already a case of " owner))))
+      (when (and (not (equals (str (first c)) (str name))) (get %union-cases (%union-key (first c))))
         (%union-fail "defunion" (str (first c) " is already the name of a union")))
       (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
@@ -80,10 +109,8 @@
       (%union-fail "defunion" "write the members of the union once, in one (:members ...)"))
     (cond (every? symbol? cases)
           ; The old cases' names can be types again, such as long, so they stop being records, but only when this is run.
-          (let (old (map first (get %union-cases (str name))))
-            (%union-forget name)
-            `(do ,@(map (lambda (c) `(forget-record ,c)) old)
-               (defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members)))
+          `(do (%union-retire ,(%union-key name))
+             (defunion-types ,name ,@(if struct? '(:struct) '()) ,@cases ,@members))
           (or struct? (not (empty? members)))
           (%union-fail "defunion" "only a union of .NET types takes :struct or :members")
           (some symbol? cases)
@@ -99,14 +126,11 @@
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-name name)
   (%union-check-cases name cases '())
-  (%union-forget name)
-  (put! %union-cases (str name) (map (lambda (c) (map str c)) cases))
-  (doseq (c cases)
-    (put! %case-unions (str (first c)) (cons (str name) (map str (rest c)))))
   (let (x (gensym "x"))
     `(do ,@(map (lambda (c) `(defrecord ,(first c) ,(rest c))) cases)
        ,@(if (equals (str (first (first cases))) (str name))
              '()
              (list `(define (,(symbol (str name "?")) ,x)
                       (or ,@(map (lambda (c) `(,(symbol (str (first c) "?")) ,x)) cases)))))
+       (%union-made ,(calling-module) ,(str name) (list ,@(map (lambda (c) (symbol (str (first c) "?"))) cases)))
        ',name)))

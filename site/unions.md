@@ -116,7 +116,7 @@ you can write each once. For guards, alternatives and patterns inside patterns, 
 
 ## Names
 
-A case is known by its name alone. Two unions can't share a case name, even in different modules.
+A union belongs to the [module](modules.md) that defines it. Within a module, two unions can't share a case name.
 
 ```lisp
 (defunion shape (circle radius))
@@ -133,5 +133,8 @@ can share its name, as in `(defunion point (point x y))`.
 ;error> defunion: circle is already a case of shape
 ```
 
-Defining a union again replaces its cases, including a union of the same name in another module. A case you leave out
-is still a record.
+Defining a union again in the same module replaces its cases. A case you leave out is still a record.
+
+Two modules can use the same union or case names, and `match` checks each against its own cases. In a pattern, write a
+case's name as your code would call it, such as `s/circle` after `(require "shapes.lsp" :as s)`. If you use `:refer`
+instead, refer the case's test and readers, such as `circle?` and `circle-radius`.

@@ -50,6 +50,33 @@ public sealed partial class Evaluator
     },
             signature: "\"name\"", doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
 
+    // (record-of x) is the record that a name stands for where the macro being expanded was called, as a list of a number
+    // for its type, its name and its fields, or nil. The name is found by its test, name?, which is what the code that match
+    // makes calls, so a record is seen as that code will see it. x can also be such a test itself.
+    private void DefineRecordOf() => DefineBuiltin("record-of", args => args switch
+    {
+        [BuiltinFunction test] => DescribeRecord(test.Tests),
+        [Symbol name] => DescribeRecord(FindRecord(name)),
+        _ => throw new EvalException("record-of expects a name or a record's test", default)
+    },
+            signature: "name", doc: "A list of a number that tells a record type apart, its name and its fields, for the record that name? tests for where the macro being expanded was called, or nil. It also takes the test itself.");
+
+    private RecordType? FindRecord(Symbol name) =>
+        (name.Home ?? _expandingIn ?? _global).TryLookup(name.Name + "?", out var value) && value is BuiltinFunction test
+            ? test.Tests
+            : null;
+
+    private static SExprBase DescribeRecord(RecordType? type) => type is null
+        ? NilValue.Instance
+        : List.Cons(Numbers.Int(type.Id), List.Cons(new StringValue(type.Name),
+            type.Fields.Reverse().Aggregate(List.Empty, (list, field) => List.Cons(new StringValue(field), list))));
+
+    // (calling-module) is the name of the module that the macro being expanded was called in, or "" outside any.
+    private void DefineCallingModule() => DefineBuiltin("calling-module", args => args.Count == 0
+        ? new StringValue(_expandingIn?.ModuleName ?? "")
+        : throw new EvalException("calling-module takes no arguments", default),
+            signature: "", doc: "The name of the module where the macro being expanded was called, or \"\" outside a module.");
+
     // (forget-record "name") stops record-fields from answering for the name, as when a union of records is defined
     // again as a union of types, and a case's name is to be read as a type.
     private void DefineForgetRecord() => DefineBuiltin("forget-record", args => args switch
@@ -70,14 +97,15 @@ public sealed partial class Evaluator
 
     private static void DefineRecordPredicateAndAccessors(RecordType type, Environment env)
     {
-        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string doc) =>
-            env.Define(name, new BuiltinFunction(name, body) { Signature = "x", Doc = doc });
+        void Define(string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string doc,
+            RecordType? tests = null) =>
+            env.Define(name, new BuiltinFunction(name, body) { Signature = "x", Doc = doc, Tests = tests });
 
         var predicate = type.Name + "?";
         Define(predicate, (args, _) => args.Count == 1
             ? Boolean(args[0] is RecordValue record && record.Type == type)
             : throw new EvalException($"{predicate} takes exactly one argument", default),
-            $"True if x is a {type.Name}.");
+            $"True if x is a {type.Name}.", type);
 
         for (var i = 0; i < type.Fields.Length; i++)
         {

@@ -37,17 +37,20 @@
         (equals pattern false) (list "bool" "false" '())
         (equals (%match-head pattern) "%empty") (list "list" "empty" '())
         (equals (%match-head pattern) "%cons") (list "list" "cons" (rest pattern))
-        (%match-union-case? pattern) (list (first (%match-info pattern)) (%match-head pattern) (rest pattern))
-        (%match-plain-record? pattern) (list (str "record " (%match-head pattern)) (%match-head pattern) (rest pattern))
+        ; The name is the record's own, which the pattern may write another way, as alias/name.
+        (%match-record-of pattern)
+        (let (record (%match-record-of pattern))
+          (list (or (%match-union-of record) (list "record" (second record) (rest (rest record))))
+                (second record)
+                (rest pattern)))
         :else nil))
 
 ; The constructors of a family, each a list of its name and what it holds.
 (define (%match-family family)
   (cond (equals family "bool") (list (list "true") (list "false"))
         (equals family "list") (list (list "empty") (list "cons" 'head 'tail))
-        (.StartsWith family "record ")
-        (list (cons (.Substring family 7) (record-fields (.Substring family 7))))
-        :else (get %union-cases family)))
+        (equals (first family) "record") (list (cons (second family) (nth 2 family)))
+        :else (nth 3 family)))
 
 (define (%match-exhaustive? rows n)
   (if (= n 0)
@@ -94,11 +97,11 @@
         union (first (first infos)))
     (doseq (pair (map list records infos))
       (unless (equals (first (second pair)) union)
-        (%union-fail "match" (str (first (first records)) " is a case of " union ", but "
-                                  (first (first pair)) " is a case of " (first (second pair))))))
-    (when-let (twice (%union-first-duplicate (map (lambda (p) (str (first p))) covering)))
+        (%union-fail "match" (str (first (first records)) " is a case of " (nth 2 union) ", but "
+                                  (first (first pair)) " is a case of " (nth 2 (first (second pair)))))))
+    (when-let (twice (%union-first-duplicate (map (lambda (p) (second (%match-record-of p))) covering)))
       (%union-fail "match" (str twice " is matched twice")))
-    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (get %union-cases union))))
+    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (nth 3 union))))
       (when (and (not catch-all?) (not (empty? missing)))
         (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))
 
@@ -115,7 +118,7 @@
             types (filter %match-type? alternatives))
         (when (and (not (empty? records)) (or (not (empty? types)) (some (lambda (p) (equals p nil)) alternatives)))
           (%union-fail "match" (str (if (empty? types) "nil" (first (first types))) " is not a case of "
-                                    (first (%match-info (first records))))))
+                                    (nth 2 (first (%match-info (first records)))))))
         (when-let (twice (%union-first-duplicate (map (lambda (p) (str (first p))) (filter %match-type? covering))))
           (%union-fail "match" (str twice " is matched twice")))
         (unless (empty? records)
