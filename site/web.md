@@ -315,6 +315,42 @@ curl -i http://localhost:5000/teapot
 # HTTP/1.1 418 I'm a teapot
 ```
 
+## Watching flows
+
+A [flow](flows.md) that is running in the server can be watched by a tool that is not the debugger, such as an editor
+panel, through a few endpoints under `/_lispish/flows`. They are off unless you ask for them, because they show the
+inside of the program:
+
+```text
+(serve :urls "http://127.0.0.1:5000" :flows true :flows-token "s3cret" :flows-control true)
+```
+
+From C#, pass `flows: new FlowEndpointOptions { Token = "s3cret", AllowControl = true }` to `LispishWeb.Start`. Every
+flow that `flow/start` has begun in the evaluator is listed, and so are the last 16 that have ended.
+
+| Request | Gives |
+| --- | --- |
+| `GET /_lispish/flows` | `[{"id": 1, "name": "svc", "status": "running"}]` |
+| `GET /_lispish/flows/{id}` | the snapshot of `flow/inspect`, with keywords as plain names |
+| `GET /_lispish/flows/{id}/graph` | `{"name", "mermaid", "mermaidIds", "nodes": [{"id", "kind", "label", "loc"}]}` |
+| `GET /_lispish/flows/{id}/events?every=250` | a Server-Sent Events stream: an `event: snapshot` for each snapshot, then one `event: final` when the flow ends |
+| `POST /_lispish/flows/{id}/control` | `{"action": "pause"}` (or `resume`, `drain`, `stop`) gives `{id, name, status}` |
+
+```text
+curl -H "Authorization: Bearer s3cret" http://127.0.0.1:5000/_lispish/flows
+curl -N -H "Authorization: Bearer s3cret" "http://127.0.0.1:5000/_lispish/flows/1/events?every=500"
+curl -X POST -H "Authorization: Bearer s3cret" -d '{"action":"pause"}' http://127.0.0.1:5000/_lispish/flows/1/control
+```
+
+Security:
+
+- The endpoints are not served at all unless enabled, and answer 404 until then.
+- They are served only on a loopback address. Serving them elsewhere needs `:flows-remote true` (`AllowRemote`), and
+  then you should also set a token, which every request must carry as `Authorization: Bearer token`.
+- Control (`pause`, `resume`, `drain`, `stop`) is a separate switch, `:flows-control true` (`AllowControl`), and is
+  refused with 403 without it.
+- A stream that the client drops, or that the server's stopping ends, unsubscribes at once.
+
 ## Serving from C#
 
 [Embedding Lispish](embedding.md) covers running Lispish from C#. A .NET program that references `src/Lispish.Web` can start the server itself:
