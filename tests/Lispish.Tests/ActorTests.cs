@@ -638,6 +638,16 @@ public class ActorTests : IDisposable
             seen
             """));
 
+    [Theory]
+    [InlineData("(call :get state :when (> state 1) (reply 1 state))", "call")]
+    [InlineData("(tell (list :set n) :when (> n 0) state (noreply n))", "tell")]
+    [InlineData("(info :tick state :when (> state 0) (noreply state))", "info")]
+    public async Task AGuardInAClauseSaysThatThereAreNone(string clause, string kind)
+    {
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Run($"(defserver guarded (init () 1) {clause})"));
+        Assert.Contains($"defserver: a {kind} clause cannot have a :when guard", error.Message);
+    }
+
     // ---- terminate
 
     private const string Db = """

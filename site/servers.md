@@ -36,7 +36,7 @@ You can only `call` from inside a process.
 
 `(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it.
 
-The patterns are those of [`match`](pattern-matching.md), without `:when` guards. `state` names the current state, and
+The patterns are those of [`match`](pattern-matching.md), but a `:when` guard is an error. `state` names the current state, and
 the body can use `await`. It returns one of these:
 
 - `(reply value new-state)` answers a call.
