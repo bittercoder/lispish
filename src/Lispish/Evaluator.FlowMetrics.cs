@@ -9,18 +9,19 @@ public sealed partial class Evaluator
     private readonly object _flowMetricsLock = new();
     private FlowMetrics? _flowMetrics;
 
-    private FlowMetrics FlowMeter()
+    // Gives no meter once the evaluator is disposed, which sets the flag before it takes the lock to dispose the meter.
+    private FlowMetrics? FlowMeter()
     {
-        lock (_flowMetricsLock) return _flowMetrics ??= new FlowMetrics();
+        lock (_flowMetricsLock) return _disposed ? null : _flowMetrics ??= new FlowMetrics();
     }
 
+    // The text of a tag: a name that the graph gave. Anything else is no name, as a tag must stay small.
     private static string Word(SExprBase value) => value switch
     {
         Symbol s => s.Name,
         KeywordValue k => k.Name,
         StringValue s => s.Value,
-        NilValue => "",
-        _ => value.ToSyntax()
+        _ => ""
     };
 
     private static SExprBase Entry(MapValue map, string key) => map.Items[new KeywordValue(key)];
@@ -46,7 +47,7 @@ public sealed partial class Evaluator
                 entries.Add(entry);
             }
 
-            if (!_disposed) FlowMeter().Open(new FlowEntry(id.Value, tags, status, [.. entries]));
+            FlowMeter()?.Open(new FlowEntry(id.Value, tags, status, [.. entries]));
             return NilValue.Instance;
         },
             signature: "id name status nodes", doc: "For flow-run: reports a running flow to the Lispish.Flows meter, with nodes a vector of maps with :id, :kind, :op, :total (workers) and :ns (the state of the node).");
@@ -55,7 +56,7 @@ public sealed partial class Evaluator
         {
             if (args.Count != 2 || args[0] is not IntValue id || args[1] is not VectorValue edges)
                 throw new EvalException("flow/%metrics-edges! takes the id of a flow and a vector of edges", default);
-            var list = edges.Items.Select(i => (MapValue)i)
+            var list = edges.Items.OfType<MapValue>().Where(e => Entry(e, "chan") is ChanValue)
                 .Select(e => (Word(Entry(e, "from")), Word(Entry(e, "to")), (int)((IntValue)Entry(e, "idx")).Value, ((ChanValue)Entry(e, "chan")).Chan))
                 .ToList();
             _flowMetrics?.Bind(id.Value, list);

@@ -138,8 +138,8 @@
   (let (status (cond (deref (get fl :error)) :failed
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed))
-    (reset! (get fl :status) status)
     (flow/%metrics-close! (get fl :id))
+    (reset! (get fl :status) status)
     (offer! (get fl :done) status)))
 
 ; ---- calling a node's function

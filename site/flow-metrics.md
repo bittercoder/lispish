@@ -11,7 +11,7 @@ final count is not kept: read it with `flow/inspect` or `flow/%node-stats` befor
 
 ## Tags
 
-Every measurement has the tags `flow.name` and `flow.id`. The id tells apart two running flows of one name. A node's
+Every measurement but `lispish.flow.running` (which counts all flows together) has the tags `flow.name` and `flow.id`. The id tells apart two running flows of one name. A node's
 measurements add `node.id` (the id in the flattened graph, so `outer/inner` inside a subflow), `node.kind` and
 `node.op`. An edge's add `edge.from`, `edge.to` and `edge.input` (the position of the input of the consumer).
 

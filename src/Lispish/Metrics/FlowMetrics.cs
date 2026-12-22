@@ -87,22 +87,19 @@ internal sealed class FlowMetrics : IDisposable
     /// <summary>Starts reporting a flow. Each node is given its handle for timing, in the <c>:timing</c> atom of its state.</summary>
     public void Open(FlowEntry flow)
     {
+        foreach (var node in flow.Nodes) node.Duration = _duration;
         lock (_lock)
         {
             if (_disposed) return;
+            _running.Add(1);
             _flows = _flows.Add(flow);
         }
-
-        foreach (var node in flow.Nodes) node.Duration = _duration;
-        _running.Add(1);
     }
 
     /// <summary>Gives the channels of a flow's edges, which exist once its nodes have started.</summary>
     public void Bind(long id, IReadOnlyList<(string From, string To, int Input, Chan Chan)> edges)
     {
-        var flow = Find(id);
-        if (flow is null) return;
-        flow.Bind(edges);
+        lock (_lock) Find(id)?.Bind(edges);
     }
 
     public void Close(long id)
