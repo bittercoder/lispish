@@ -1,20 +1,18 @@
 # Tutorial: an order pipeline with channels
 
-This page builds a small program from start to finish: a pipeline that takes orders, turns away the bad ones and prices
-the rest. It is built twice, first with channels and `select` by hand, then with the `ch/` stages, which do the same
-plumbing for you. Every example runs by itself, and the checks on this page run them, so what is shown is what happens.
+Here you'll build a small pipeline that takes orders, rejects the bad ones and prices the rest. You'll write it first
+with [channels](channels.md) and [`select`](channel-select.md), then with [channel stages](channel-stages.md).
 
-The pages that this one draws on are [channels](channels.md), [channel stages](channel-stages.md) and
-[mult and pub](channel-broadcast.md).
+An order is a map such as `{:id 2 :qty 3 :region :us}`. An order with a quantity of zero or less is rejected. The others
+get a `:price`.
 
-An order is a map, `{:id 2 :qty 3 :region :us}`. Orders with a quantity of zero or less are rejected. The others get a
-`:price`.
+## By hand, with channels and select
 
-## 1. By hand, with channels and select
+One `go` block checks the orders and puts each one on `valid` or `rejected`. The script then waits on both with
+`select`.
 
-A [channel](channels.md) is a queue that tasks wait on. One task checks the orders and puts each on `valid` or
-`rejected`; another waits on both with `select`, and takes whichever has something. A closed channel gives `nil`, so
-when one does the task stops waiting on it by putting a channel that never gives anything in its place:
+A take returns `nil` once a channel is closed. When that happens, the loop sets the variable to `nil` and waits on a new
+channel that never gets a value.
 
 ```lisp
 (define orders (to-chan (list {:id 1 :qty 2 :region :eu}
@@ -41,15 +39,15 @@ when one does the task stops waiting on it by putting a channel that never gives
 ;=> ((1 2) (3))
 ```
 
-It works, and it is a lot of plumbing for one decision: every channel is made, closed and watched for by hand, and a
-failure in `checker` would leave `collect` waiting for ever.
+That's a lot of code for one decision. You create, close and watch each channel yourself. If `checker` threw, the two
+channels would never close and `collect` would wait forever.
 
-## 2. With stages
+## With stages
 
-The `ch/` functions ([channel stages](channel-stages.md)) are the common shapes of that plumbing. Each starts its work
-and gives its output channel, so a `->>` chain reads in the order that the data flows. `ch/split` is the check, `ch/map`
-prices the orders on four workers, and a stage that fails closes its input and its output with the error, so nothing
-waits for ever. The split has a buffer of 4 so that it can put an order aside while the other is not being read:
+`ch/split` does the check and `ch/map` prices the orders on four workers. A stage that fails closes its input and output
+with the error, so nothing is left waiting.
+
+The split has a buffer of 4. It can then set rejected orders aside while you're still reading the accepted ones.
 
 ```lisp
 (define (valid? order) (if (> (get order :qty) 0) :ok :rejected))
@@ -63,19 +61,15 @@ waits for ever. The split has a buffer of 4 so that it can put an order aside wh
 (define priced (->> (get ports :ok)
                     (ch/map price :parallel 4)))
 
-(define-async (both)
-  (list (map (lambda (o) (get o :price)) (await (ch/into #() priced)))
-        (map (lambda (o) (get o :id)) (await (ch/into #() (get ports :rejected))))))
-
-(await (both))
+(list (map (lambda (o) (get o :price)) (await (ch/into #() priced)))
+      (map (lambda (o) (get o :id)) (await (ch/into #() (get ports :rejected)))))
 ;=> ((20 30) (3))
 ```
 
-Each stage is a running task with channels that nobody sees, which is the price of the plumbing being done for you: the
-shape of a program like this is found by reading it.
+The stages create the tasks and channels for you, so you can't see them in the code.
 
 ## Where next
 
-[Channels](channels.md) covers buffers and closing, [choosing between channels](channel-select.md) covers timeouts and `alts`, [channel stages](channel-stages.md) every stage
-with its options, [mult and pub](channel-broadcast.md) copying one channel to many, and
-[channels and .NET](channels-dotnet.md) the meeting with `System.Threading.Channels`.
+- [Channel stages](channel-stages.md) lists every stage and option.
+- [Mult and pub](channel-broadcast.md) copy one channel to many.
+- [Channels and .NET](channels-dotnet.md) connects channels to `System.Threading.Channels`.

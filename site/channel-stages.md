@@ -1,8 +1,7 @@
 # Channel stages
 
-The `ch/` functions run the common shapes of a pipeline on [channels](channels.md): map, filter, batch, merge and so on.
-Each starts its work now and gives its output channel, so a `->>` chain reads in the order the data flows. The channel
-being read is always the last argument, and the options are keyword pairs before it.
+The `ch/` functions build a pipeline out of [channels](channels.md): map, filter, batch, merge and more. Each one is a
+*stage*, which starts working as soon as you call it.
 
 ```lisp
 (await (ch/into #() (->> (to-chan (range 1 10))
@@ -11,47 +10,93 @@ being read is always the last argument, and the options are keyword pairs before
 ;=> #(1 9 25 49 81)
 ```
 
-A stage owns its input. It closes its output when the input has closed and drained. If the output is closed, or a stage
-fails, the input is closed too, so the producers upstream see their puts give `false` and stop.
+The channel a stage reads is its last argument, so a `->>` chain reads in the order the data flows. Options are keyword
+pairs before the channel.
+
+A stage owns its input. It closes its output once the input is closed and empty. If the stage fails, or finds its output
+closed when it puts, it closes the input, so producers see their puts return `false`.
 
 ## The stages
 
-| Call | Gives |
-|------|-------|
-| `(ch/map f option... in)` | a channel of `(f item)`; a `nil` result gives no item |
+These stages return channels. A function you give one can return a task, as an `async-lambda` does. The stage awaits it.
+
+| Call | Returns |
+|------|---------|
+| `(ch/map f option... in)` | a channel of `(f item)`. A `nil` result adds nothing |
 | `(ch/filter pred option... in)` | a channel of the items for which `pred` is true |
 | `(ch/mapcat f option... in)` | a channel of the items of each sequence `(f item)` |
-| `(ch/batch n option... in)` | a channel of vectors of `n` items, and the rest at the end; `:timeout ms` emits a partial one |
-| `(ch/distinct option... in)` | a channel of each item the first time it is seen; `:by key-fn` |
-| `(ch/take n in)` | a channel of the first `n` items; then `in` is closed |
-| `(ch/merge option... in...)` | one channel of the items of all the inputs; the options come first |
-| `(ch/split classify :ports #(...) in)` | a map from each port to a channel; `(classify item)` names the port |
-| `(ch/pipe to in)` | puts the items of `in` on `to`, closes it after, and gives `to` |
-| `(ch/each f option... in)` | a task that completes when `in` has drained |
-| `(ch/sink x option... in)` | a task; `x` is a channel to put on, or a function to call |
-| `(ch/reduce f init in)` | a task for the result of reducing the items |
-| `(ch/into coll in)` | a task for `coll` with the items added, in order |
+| `(ch/batch n option... in)` | a channel of vectors of `n` items |
+| `(ch/distinct option... in)` | a channel without repeats. `:by key-fn` compares keys |
+| `(ch/take n option... in)` | a channel of the first `n` items. Then `in` is closed |
+| `(ch/merge option... in...)` | one channel of the items of all the inputs |
+| `(ch/split classify :ports #(...) option... in)` | a map from each port to a channel |
 
-A function given to a stage may be a plain function or one that gives a task, such as an `async-lambda`. The task is awaited.
+`ch/distinct` remembers every key it has seen.
+
+### Batches
+
+`ch/batch` emits what's left as a smaller batch when the input closes. With `:timeout ms`, it also emits a partial batch
+that long after the batch's first item arrived.
+
+```lisp
+(await (ch/into #() (ch/batch 3 (to-chan (range 1 8)))))
+;=> #(#(1 2 3) #(4 5 6) #(7))
+```
+
+### Merging and splitting
+
+`ch/merge` has several inputs, so they all go after the options. `ch/split` calls `(classify item)` to get a port name
+for each item. A name that isn't in `:ports` fails the stage.
+
+```lisp
+(define ports (ch/split (lambda (x) (if (even? x) :even :odd))
+                        :ports #(:even :odd) :buffer 8
+                        (to-chan (range 1 7))))
+
+(list (await (ch/into #() (get ports :even)))
+      (await (ch/into #() (get ports :odd))))
+;=> (#(2 4 6) #(1 3 5))
+```
+
+A port that nothing reads holds back the other ports once its buffer is full.
+
+## Finishing a pipeline
+
+These return a task or a channel you already have.
+
+| Call | What it does |
+|------|--------------|
+| `(ch/each f option... in)` | calls `(f item)` for each item. The task completes once `in` is closed and empty |
+| `(ch/sink x option... in)` | the same, or puts each item on `x` if it's a channel |
+| `(ch/reduce f init in)` | returns a task for the result of reducing the items |
+| `(ch/into coll in)` | returns a task for `coll` with the items added, in order |
+| `(ch/pipe to in)` | puts the items of `in` on `to` and returns `to` |
+
+`ch/pipe` closes `to` when `in` closes, unless you pass `:close-sink false`. `ch/sink` leaves its channel open, unless
+you pass `:close-sink true`.
 
 ## Options
 
-| Option | Meaning |
-|--------|---------|
-| `:parallel n` | `n` workers (`map`, `filter`, `mapcat`, `each`, `sink`) |
-| `:ordered false` | emit in completion order; the default keeps the order of the input |
-| `:buffer n` | the buffer of the output channel; the default is 0, a rendezvous |
-| `:overflow :slide` or `:drop` | what a full buffer does; needs `:buffer` of 1 or more |
-| `:drop-if pred` | skip an item for which `(pred item)` is true, before the function |
-| `:retry n`, `:backoff ms` | call the function again after a failure, waiting between the calls; `:backoff {:initial 10 :factor 2 :max 1000}` grows |
-| `:on-error :skip` | drop an item whose function still fails, instead of failing the stage |
+| Option | Meaning | Stages |
+|--------|---------|--------|
+| `:parallel n` | `n` workers call the function | map, filter, mapcat, each, sink |
+| `:ordered false` | emit results as they finish | map, filter, mapcat |
+| `:buffer n` | buffer of the output channel, 0 by default | those that return channels |
+| `:overflow :slide` or `:drop` | what a full buffer does. Needs `:buffer` of 1 or more | those that return channels |
+| `:drop-if pred` | skip an item if `(pred item)` is true | map, filter, mapcat, each, split |
+| `:retry n` | call a failed function up to `n` more times | map, filter, mapcat, each, sink, split |
+| `:backoff ms` | wait between those calls | map, filter, mapcat, each, sink, split |
+| `:on-error :skip` | drop an item whose function still fails | map, filter, mapcat, each, sink, split |
 
-`:id` and `:label` are accepted and ignored. An option that is not known is an error.
+`:backoff` can also be a map for a growing wait, such as `{:initial 10 :factor 2 :max 1000}`. An unknown option is an
+error.
 
-## Parallel work and order
+`:id` and `:label` name a node in a [flow](flows.md). Stages other than `ch/take` accept and ignore them.
 
-With `:parallel 4` four workers call the function at once. By default the results still come out in the order of the
-input, so a slow item holds back the ones after it, and the buffers keep the workers busy meanwhile.
+### Parallel work and order
+
+With `:parallel 4`, four workers call the function at once. The results still come out in input order, so a slow item
+holds back the ones after it.
 
 ```lisp
 (await (ch/into #() (ch/map (async-lambda (x)
@@ -61,38 +106,27 @@ input, so a slow item holds back the ones after it, and the buffers keep the wor
 ;=> #(1 2 3)
 ```
 
-With `:ordered false` an item is emitted as soon as it is done.
+With `:ordered false`, each result is emitted as soon as it's ready.
 
 ```lisp
 (define gate (chan))
 (define out (ch/map (async-lambda (x) (when (= x 1) (<! gate)) x)
                     :parallel 2 :ordered false (to-chan '(1 2))))
 
-(define-async (first-two)
-  (let (a (<! out))
-    (close! gate)
-    (list a (<! out))))
+(define a (<! out))
+(close! gate)
 
-(await (first-two))
+(list a (<! out))
 ;=> (2 1)
-```
-
-## Batches
-
-`ch/batch` groups items. At the end the rest is emitted as a smaller batch, and with `:timeout ms` a partial batch is
-emitted that long after its first item arrived, so that a quiet source does not hold items back.
-
-```lisp
-(await (ch/into #() (ch/batch 3 (to-chan (range 1 8)))))
-;=> #(#(1 2 3) #(4 5 6) #(7))
 ```
 
 ## Errors
 
-If the function of a stage throws (after any `:retry`, and unless `:on-error :skip`), the stage closes its output with that
-error and closes its input. The results before it are still given; then a take throws the error, and the next stage
-fails the same way, so the error runs down the chain to a terminal `ch/each`, `ch/sink`, `ch/reduce` or `ch/into`, whose
-task throws it. The producers upstream see closed channels and stop.
+A stage fails when its function throws, after any retries and unless you gave `:on-error :skip`. It closes its input,
+and closes its output with the error.
+
+You can still take the earlier results. The next take throws the error. The next stage then fails the same way, so the
+error reaches the `ch/each`, `ch/sink`, `ch/reduce` or `ch/into` at the end, whose task throws it.
 
 ```lisp
 (define source (chan 1))
@@ -101,33 +135,14 @@ task throws it. The producers upstream see closed channels and stop.
         (while (>! source (swap! i inc)) nil)
         :stopped)))
 
-(define-async (run)
-  (let (result (try (await (ch/each (lambda (x) x)
-                                    (->> source
-                                         (ch/map inc)
-                                         (ch/map (lambda (x) (if (= x 5) (throw (new System.InvalidOperationException "no fives")) x)))
-                                         (ch/map str))))
-                 (catch System.Exception e (.Message e))))
-    (list result (await producer))))
+(define result
+  (try (await (ch/each (lambda (x) x)
+                       (->> source
+                            (ch/map inc)
+                            (ch/map (lambda (x) (if (= x 5) (throw (new System.InvalidOperationException "no fives")) x)))
+                            (ch/map str))))
+       (catch System.Exception e (.Message e))))
 
-(await (run))
+(list result (await producer))
 ;=> ("no fives" :stopped)
-```
-
-## Merging and splitting
-
-`ch/merge` is the one stage with its inputs after the options, because it has several. `ch/split` gives a map from port to
-channel, and an item whose class is not a port fails the stage.
-
-```lisp
-(define ports (ch/split (lambda (x) (if (even? x) :even :odd))
-                        :ports #(:even :odd) :buffer 8
-                        (to-chan (range 1 7))))
-
-(define-async (both)
-  (list (await (ch/into #() (get ports :even)))
-        (await (ch/into #() (get ports :odd)))))
-
-(await (both))
-;=> (#(2 4 6) #(1 3 5))
 ```

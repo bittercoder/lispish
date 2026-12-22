@@ -59,8 +59,8 @@ inside a process. It lets `select` wait for a channel and the mailbox at the sam
              (println (select ((<! work) job (list :job job))
                               ((<! control) m (list :told m))))))))
 
-(await (go (<! ready)))
-(await (go (>! work 7)))
+(<! ready)
+(>! work 7)
 (send worker (list :stop :now))
 (await (wait-exit worker))
 ;out> (:job 7)

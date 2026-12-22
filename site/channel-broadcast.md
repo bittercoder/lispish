@@ -1,52 +1,57 @@
 # Sending to many: mult and pub
 
-A channel gives each value to one taker. `ch/mult` and `ch/pub` copy the values of one channel to many.
+`ch/mult` and `ch/pub` copy the values of one [channel](channels.md) to many. A channel on its own gives each value to
+only one taker.
 
 - A **mult** gives every item to all of its **taps**.
-- A **pub** gives each item to the subscribers of its **topic**, which is `(key-fn item)`.
+- A **pub** gives each item to the subscribers of its **topic**. The topic is `(key-fn item)`.
 
-Both take over the source channel: they take from it for as long as it is open. When the source closes, the taps and
-subscriptions close with it, and if it was closed with an error (`(close! ch error)`) they close with that error, so
-their takers see it after draining. If routing fails (the key function of a pub throws, say), the source is closed with
-that error too, so a producer does not wait on a channel nobody takes from.
+Both take from the source channel for as long as it's open. When the source closes, the taps and subscriptions close
+too. If the source was closed with an error, `(close! ch error)`, their takers get that error once they've taken what's
+left.
+
+If routing fails, for example because a pub's key function throws, the source is closed with that error. Producers
+then stop waiting on it.
 
 ## mult
 
-`(ch/mult source)` makes a mult. `(ch/tap mult)` adds a tap and gives its channel. A tap sees only the items taken
-after it was added, and an item taken while there are no taps is dropped.
+`(ch/mult source)` creates a mult. `(ch/tap mult)` adds a tap and returns its channel. A tap gets only the items taken
+after it was added. An item taken while there are no taps is dropped.
 
 ```lisp
 (define source (chan))
 (define m (ch/mult source))
 (define a (ch/tap m :buffer 3))
 (define b (ch/tap m :buffer 3))
-(await (go (doseq (x '(1 2 3)) (>! source x))))
+(doseq (x '(1 2 3)) (>! source x))
 (close! source)
-(await (go (list (doseq-chan (x a) x) (<! b) (<! b) (<! b))))
-;=> (nil 1 2 3)
+(list (<! a) (<! a) (<! b) (<! b))
+;=> (1 2 1 2)
 ```
 
-The mult puts an item to every tap at once and takes the next item only when every tap has accepted it. So a tap that
-is not ready holds back the source and all the other taps. Give a tap a buffer, `:buffer n`, to let it fall behind by
-up to `n` items, or `:overflow :slide` or `:overflow :drop` to let it lose items instead of holding the others back.
+The mult puts an item on every tap at once. It takes the next item only when every tap has accepted this one. A tap
+that isn't ready holds back the source and all the other taps.
+
+Give a tap `:buffer n` to let it fall behind by up to `n` items. Use `:overflow :slide` or `:overflow :drop` to let it
+lose items instead.
 
 | Call | What it does |
 |------|--------------|
-| `(ch/tap mult)` | a new tap, a rendezvous channel |
-| `(ch/tap mult :buffer n)` | a tap with a buffer of `n` |
-| `(ch/tap mult :buffer n :overflow :slide)` | a sliding (or `:drop` for dropping) tap, with a buffer of at least 1 |
-| `(ch/tap mult ch)` | uses the channel `ch` as the tap (its own buffer applies, so `:buffer` and `:overflow` are errors) |
-| `(ch/tap mult ... :keep-open)` | the tap is not closed when the source closes |
-| `(ch/untap mult ch)` | removes the tap, without closing it. A put it was holding up is given up |
+| `(ch/tap mult)` | adds a tap with no buffer |
+| `(ch/tap mult :buffer n)` | adds a tap with a buffer of `n` |
+| `(ch/tap mult :overflow :slide)` | adds a sliding tap, or a dropping one with `:drop`. The buffer is at least 1 |
+| `(ch/tap mult ch)` | uses `ch` as the tap. `:buffer` and `:overflow` are errors |
+| `(ch/tap mult :keep-open)` | leaves the tap open when the source closes |
+| `(ch/untap mult ch)` | removes the tap without closing it, and gives up a put waiting on it |
 | `(ch/untap-all mult)` | removes every tap |
 
-A tap that is closed by its taker is removed when the next item cannot be put to it. A tap added after the source has
-closed is closed at once.
+If a taker closes its tap, the mult removes it at the next item. A tap added after the source has closed is closed at
+once, unless it has `:keep-open`.
 
 ## pub
 
-`(ch/pub key-fn source)` makes a pub. `(ch/sub pub topic)` subscribes to a topic and gives the channel, and several
-subscribers to one topic each get a copy. It has the options of a tap.
+`(ch/pub key-fn source)` creates a pub. `(ch/sub pub topic)` subscribes to a topic and returns a channel. Several
+subscribers to one topic each get a copy.
 
 ```lisp
 (define source (chan))
@@ -54,26 +59,28 @@ subscribers to one topic each get a copy. It has the options of a tap.
 (define odds (ch/sub p :odd :buffer 4))
 (define evens (ch/sub p :even :buffer 4))
 (define everything-else (ch/sub p :other :buffer 4))
-(await (go (doseq (x '(1 2 3 4)) (>! source x))))
-; The last put can finish before the pub has routed the item, so take from the subscribers rather than poll.
-(await (go (list (<! odds) (<! evens) (<! odds) (<! evens) (poll! everything-else))))
+(doseq (x '(1 2 3 4)) (>! source x))
+
+; The last put can finish before the pub has routed the item, so take rather than poll
+(list (<! odds) (<! evens) (<! odds) (<! evens) (poll! everything-else))
 ;=> (1 2 3 4 nil)
 ```
 
-An item whose topic has no subscriber when it arrives goes to the subscribers of the topic `:other`, and otherwise is dropped and
-counted (as is an item whose subscribers all turned out to be closed): `(ch/dropped pub)`. As with a mult, a subscriber that is not ready holds back the source.
+An item whose topic has no subscriber goes to the subscribers of the topic `:other`. With none of those, it's dropped
+and counted. An item is also counted if all its subscribers have closed their channels.
+
+`(ch/dropped pub)` returns the count. As with a mult, a subscriber that isn't ready holds back the source.
+
+`ch/sub` takes the same arguments as `ch/tap`, after the topic. `ch/unsub` ends one subscription, and `ch/unsub-all`
+ends those of one topic or of all topics. Neither closes the channels.
+
+The full form of `ch/pub` takes its options before the source.
 
 ```text
 (ch/pub key-fn [:buffer-fn f] [:ports topics] source)
 ```
 
-`:buffer-fn` is a function from a topic to the buffer of the channels `ch/sub` makes for it (so a busy topic can be
-buffered more), and `:buffer` on `ch/sub` wins over it. `:ports` lists the topics, and `ch/sub` of any other topic
-(except `:other`) is an error, which catches a misspelt topic.
+`:buffer-fn` is a function from a topic to the buffer size of its subscriptions, so you can buffer a busy topic more.
+`:buffer` on `ch/sub` overrides it.
 
-| Call | What it does |
-|------|--------------|
-| `(ch/sub pub topic ...)` | a subscription, with the options of `ch/tap` |
-| `(ch/unsub pub topic ch)` | ends one subscription, without closing it |
-| `(ch/unsub-all pub)`, `(ch/unsub-all pub topic)` | ends all of them, or those of one topic |
-| `(ch/dropped pub)` | how many items had no subscriber |
+`:ports` lists the topics. `ch/sub` of any other topic, except `:other`, throws, which catches a misspelt topic.

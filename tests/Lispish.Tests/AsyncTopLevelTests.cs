@@ -30,6 +30,25 @@ public sealed class AsyncTopLevelTests : IDisposable
     [InlineData("(let (r nil) (try (await (A:Fails)) (catch System.InvalidOperationException e :caught)))", ":caught")]
     public void Eval_waits_at_the_top_level(string source, string expected) => Assert.Equal(expected, Run(source));
 
+    private const string Channel = "(define ch (chan 3)) (offer! ch 1) (offer! ch 2) (close! ch) ";
+
+    // The core library's macros that await work there too, as a macro of the program's does.
+    [Theory]
+    [InlineData("(<! ch)", "1")]
+    [InlineData("(+ (<! ch) (<! ch))", "3")]
+    [InlineData("(define x (<! ch)) x", "1")]
+    [InlineData("(let (out (chan 1)) (list (>! out 5) (<! out)))", "(true 5)")]
+    [InlineData("(select ((<! ch) v v))", "1")]
+    [InlineData("(define seen (atom 0)) (doseq-chan (x ch) (swap! seen + x)) (deref seen)", "3")]
+    [InlineData("(define seen (atom 0)) (dotimes (i 2) (swap! seen + (<! ch))) (deref seen)", "3")]
+    [InlineData("(delay-async 1) :done", ":done")]
+    public async Task The_core_macros_that_await_work_at_the_top_level(string source, string expected)
+    {
+        Assert.Equal(expected, Run(Channel + source));
+        using var other = new Evaluator();
+        Assert.Equal(expected, (await other.EvalAllAsync(Channel + source)).ToSyntax());
+    }
+
     [Fact]
     public void Eval_does_not_wait_for_a_function_that_awaits() =>
         Assert.Throws<EvalException>(() => Run("(define (f) (await (A:Later 1))) (f)"));

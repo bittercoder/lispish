@@ -85,6 +85,15 @@ public class ChannelInteropTests : IDisposable
     }
 
     [Fact]
+    public async Task Completion_finishes_when_a_closed_channel_is_drained_without_the_reader()
+    {
+        var reader = await Get<ChannelReader<object>>("(define c (chan 2)) (offer! c 1) (close! c) (->reader c)");
+        Assert.False(reader.Completion.IsCompleted);
+        await Run("(poll! c)");
+        await reader.Completion.WaitAsync(Limit);
+    }
+
+    [Fact]
     public async Task A_cancelled_wait_to_read_leaves_the_value_for_the_next_read()
     {
         var reader = await Get<ChannelReader<object>>("(define c (chan 1)) (->reader c)");

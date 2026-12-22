@@ -121,7 +121,7 @@ public sealed partial class Evaluator
         foreach (var definition in core) Eval(definition);
         _loadingCore = false;
         _global.MarkCore();
-        _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>()];
+        _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>().Where(m => !AddsWaits(m))];
     }
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
