@@ -82,8 +82,10 @@ function liveHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Lispish
   #main { display: flex; gap: 1rem; align-items: flex-start; }
   #diagram { flex: 1; overflow: auto; }
   #diagram .node { cursor: pointer; }
-  #diagram [data-selected] rect, #diagram [data-selected] polygon, #diagram [data-selected] circle, #diagram [data-selected] path { stroke: var(--vscode-focusBorder); stroke-width: 3px; }
-  #diagram .lf-failing rect, #diagram .lf-failing polygon, #diagram .lf-failing circle, #diagram .lf-failing path { stroke: var(--vscode-errorForeground); stroke-width: 3px; }
+  #diagram [data-selected] rect, #diagram [data-selected] polygon, #diagram [data-selected] circle, #diagram [data-selected] path { stroke: var(--vscode-focusBorder) !important; stroke-width: 3px; }
+  #diagram .lf-failing rect, #diagram .lf-failing polygon, #diagram .lf-failing circle, #diagram .lf-failing path { stroke: var(--vscode-errorForeground) !important; stroke-width: 3px; }
+  #diagram .lf-edge-label { font-size: 12px; fill: var(--vscode-foreground); pointer-events: none; }
+  #fallback th, #fallback td { text-align: left; padding: 1px 8px; }
   #diagram .lf-badge { font-size: 11px; fill: var(--vscode-foreground); text-anchor: end; pointer-events: none; }
   #diagram path.lf-sat-low { stroke: #5a9; }
   #diagram path.lf-sat-mid { stroke: #cb3; }
@@ -111,6 +113,7 @@ function liveHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Lispish
 <p id="empty">No flow is running. Start debugging a Lispish program that starts a flow, or run "Lispish: Attach to flows endpoint".</p>
 <div id="main">
   <div id="diagram" role="img" aria-label="Live flow graph"></div>
+  <div id="fallback" hidden><table id="fallback-nodes"></table><table id="fallback-edges"></table></div>
   <div id="detail" hidden><h4 id="detail-title"></h4><pre id="detail-body"></pre></div>
 </div>
 <div id="tip" hidden></div>
@@ -123,15 +126,8 @@ function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
 
-/** The Mermaid id in the id of an element that Mermaid draws for a node: flowchart-n_route-12 gives n_route. */
-function mermaidIdOfElement(elementId) {
-  const match = /^flowchart-(.+)-\d+$/.exec(elementId ?? "");
-  return match ? match[1] : null;
-}
-
-/** The node of a graph (as lispish/flowGraph gives it) that a drawn element stands for, or null. */
-function nodeForElement(graph, elementId) {
-  const mermaidId = mermaidIdOfElement(elementId);
+/** The node of a graph (as lispish/flowGraph gives it) that a drawn node stands for, by the data-id of its element (the Mermaid id), or null. */
+function nodeForElement(graph, mermaidId) {
   if (!graph || !mermaidId) return null;
   const id = Object.keys(graph.mermaidIds ?? {}).find((key) => graph.mermaidIds[key] === mermaidId);
   return graph.nodes.find((node) => node.id === id) ?? null;
@@ -179,4 +175,4 @@ function vendorMedia(repoRoot, mediaDir, files = fs) {
   return missing;
 }
 
-module.exports = { liveHtml, vendorMedia, MEDIA, makeNonce, panelHtml, mermaidIdOfElement, nodeForElement, debounce, graphMessage, escapeHtml };
+module.exports = { liveHtml, vendorMedia, MEDIA, makeNonce, panelHtml, nodeForElement, debounce, graphMessage, escapeHtml };

@@ -1,24 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as patch from "../media/flow-patch.js";
+import { El } from "./svgDom.mjs";
 
-// A DOM with just what the patcher touches, counting the writes it is given.
-class El {
-  constructor(tag, attrs = {}) { this.tag = tag; this.attrs = { ...attrs }; this.children = []; this._text = ""; this.writes = 0; }
-  getAttribute(n) { return this.attrs[n] ?? null; }
-  setAttribute(n, v) { this.attrs[n] = String(v); this.writes++; }
-  removeAttribute(n) { delete this.attrs[n]; this.writes++; }
-  get textContent() { return this._text; }
-  set textContent(v) { this._text = String(v); this.writes++; }
-  append(c) { this.children.push(c); c.parent = this; }
-  querySelector(sel) { return this.children.find((c) => c.tag === sel) ?? null; }
-}
+// parts as findParts gives them, for a chain n_a -> n_b -> ... with the given edges (data-ids as Mermaid names them).
 function fakeSvg(nodeIds, edgeCount) {
-  const nodes = new Map(nodeIds.map((m) => [m, new El("g", { class: "node default", id: `flowchart-${m}-1` })]));
-  const edgePaths = Array.from({ length: edgeCount }, () => new El("path", { class: "flowchart-link" }));
-  const edgeLabels = Array.from({ length: edgeCount }, () => { const l = new El("g", { class: "edgeLabel" }); l.append(new El("span")); return l; });
+  const nodes = new Map(nodeIds.map((m) => [m, new El("g", { class: "node default", "data-id": m })]));
+  const edges = new Map();
+  for (let i = 0; i < edgeCount; i++) {
+    const label = new El("g", { class: "edgeLabel" });
+    label.append(new El("text"));
+    edges.set(`L_${nodeIds[i]}_${nodeIds[i + 1]}_0`, { group: new El("g"), line: new El("path", { class: "" }), label });
+  }
   const doc = { createElementNS: (_, tag) => new El(tag) };
-  return { nodes, edgePaths, edgeLabels, doc };
+  return { nodes, edges, doc, paths: [...edges.values()].map((e) => e.line), labels: [...edges.values()].map((e) => e.label) };
 }
 const graph = {
   mermaidIds: { a: "n_a", b: "n_b", c: "n_c" },
@@ -32,7 +27,7 @@ test("edges are found in the diagram by their ends, in order, so that two edges 
   const g = { mermaidIds: { a: "n_a", b: "n_b" }, mermaid: "flowchart LR\n  n_a -->|x| n_b\n  n_a --> n_b\n  n_b -->|\"q|r\"| n_a" };
   assert.deepEqual(patch.edgeLines(g.mermaid), [{ from: "n_a", to: "n_b" }, { from: "n_a", to: "n_b" }, { from: "n_b", to: "n_a" }]);
   const edges = [edge("b", "a", 0, 1), edge("a", "b", 0, 1, { port: "p" }), edge("a", "b", 0, 1)];
-  assert.deepEqual(patch.edgeSlots(g, edges), [2, 0, 1]);
+  assert.deepEqual(patch.edgeDataIds(g, edges), ["L_n_b_n_a_0", "L_n_a_n_b_0", "L_n_a_n_b_1"]);
 });
 
 test("a patcher gives each node its class by state, a workers badge and a tooltip", () => {
@@ -62,14 +57,14 @@ test("an edge shows depth/cap and a saturation class, and pulses while items pas
   const p = patch.createPatcher(svg, graph);
   const nodes = { a: node("running"), b: node("running"), c: node("idle") };
   p.apply(state(nodes, [edge("a", "b", 9, 10, { in: 5 }), edge("b", "c", 0, 10, { in: 0 })]));
-  assert.equal(svg.edgeLabels[0].querySelector("span").textContent, "9/10");
-  assert.match(svg.edgePaths[0].attrs.class, /lf-sat-high/);
-  assert.match(svg.edgePaths[1].attrs.class, /lf-sat-empty/);
+  assert.equal(svg.labels[0].querySelector("text").textContent, "9/10");
+  assert.match(svg.paths[0].attrs.class, /lf-sat-high/);
+  assert.match(svg.paths[1].attrs.class, /lf-sat-empty/);
   p.apply(state(nodes, [edge("a", "b", 9, 10, { in: 9 }), edge("b", "c", 0, 10, { in: 0 })]));
-  assert.match(svg.edgePaths[0].attrs.class, /lf-pulse/);
-  assert.doesNotMatch(svg.edgePaths[1].attrs.class, /lf-pulse/);
+  assert.match(svg.paths[0].attrs.class, /lf-pulse/);
+  assert.doesNotMatch(svg.paths[1].attrs.class, /lf-pulse/);
   p.apply(state(nodes, [edge("a", "b", 9, 10, { in: 9 }), edge("b", "c", 0, 10, { in: 0 })]));
-  assert.doesNotMatch(svg.edgePaths[0].attrs.class, /lf-pulse/);
+  assert.doesNotMatch(svg.paths[0].attrs.class, /lf-pulse/);
 });
 
 test("a state that has not changed writes nothing", () => {
@@ -77,7 +72,7 @@ test("a state that has not changed writes nothing", () => {
   const p = patch.createPatcher(svg, graph);
   const s = state({ a: node("running"), b: node("idle"), c: node("idle") }, [edge("a", "b", 1, 10), edge("b", "c", 0, 10)]);
   p.apply(s);
-  const writes = () => [...svg.nodes.values(), ...svg.edgePaths, ...svg.edgeLabels.flatMap((l) => [l, l.children[0]])].reduce((n, e) => n + e.writes + e.children.reduce((m, c) => m + c.writes, 0), 0);
+  const writes = () => [...svg.nodes.values(), ...svg.paths, ...svg.labels.flatMap((l) => [l, l.children[0]])].reduce((n, e) => n + e.writes + e.children.reduce((m, c) => m + c.writes, 0), 0);
   const before = writes();
   assert.equal(p.apply(structuredClone(s)), 0);
   assert.equal(writes(), before);
@@ -122,8 +117,8 @@ test("the structure of a graph is the same until its nodes or edges change", () 
 
 test("a click on a drawn element gives the node id of the graph, however the id is spelled in the mermaid text", () => {
   const g = { mermaidIds: { "slow-path?": "n_slow_path_q", a: "n_a" } };
-  assert.equal(patch.nodeIdOfElement(g, "flowchart-n_slow_path_q-12"), "slow-path?");
-  assert.equal(patch.nodeIdOfElement(g, "flowchart-n_a-0"), "a");
-  assert.equal(patch.nodeIdOfElement(g, "flowchart-zz-0"), null);
+  assert.equal(patch.nodeIdOfElement(g, "n_slow_path_q"), "slow-path?");
+  assert.equal(patch.nodeIdOfElement(g, "n_a"), "a");
+  assert.equal(patch.nodeIdOfElement(g, "zz"), null);
   assert.equal(patch.nodeIdOfElement(g, undefined), null);
 });

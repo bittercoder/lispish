@@ -69,3 +69,11 @@ export function diagnosisText(diagnosis) {
 export function endText(state) {
   return state?.final ? `Flow ${state.status}` : "";
 }
+
+/** A state as rows of strings, for the table that stands in for a drawing that cannot be patched. */
+export function stateRows(state) {
+  return {
+    nodes: Object.entries(state?.nodes ?? {}).map(([id, n]) => [id, n.kind ?? "", n.state, `${n.workers?.[0] ?? 0}/${n.workers?.[1] ?? 0}`, String(n.in ?? 0), String(n.out ?? 0), String(n.errors ?? 0)]),
+    edges: (state?.edges ?? []).map((e) => [e.from, e.port ?? "", e.to, edgeLabel(e)]),
+  };
+}

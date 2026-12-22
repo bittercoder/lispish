@@ -2,9 +2,9 @@
  "name": "twin",
  "mermaid": "flowchart LR\n  n_a([\"a<br/>source\"]):::done\n  n_b[\"b<br/>map\"]:::done\n  n_c[\"c<br/>map\"]:::done\n  n_d[[\"d<br/>sink\"]]:::done\n  n_a -->|0/16| n_b\n  n_b -->|\"slide 3; 0/3\"| n_c\n  n_c -->|0/16| n_d\n  classDef idle fill:#eee,stroke:#999,color:#333\n  classDef running fill:#cfe8ff,stroke:#2b7bd6,color:#123\n  classDef blocked fill:#ffe9b3,stroke:#d69a00,color:#432\n  classDef failed fill:#ffc9c9,stroke:#d62b2b,color:#400\n  classDef done fill:#d4f2d4,stroke:#2b9a2b,color:#042",
  "mermaidIds": {
-  "{c": "n_c",
-  "d": "n_d",
+  "c": "n_c",
   "a": "n_a",
+  "d": "n_d",
   "b": "n_b"
  },
  "mermaidVersion": "13.0.0",

@@ -33,8 +33,8 @@ async function show(message) {
 }
 
 diagram.addEventListener("click", (event) => {
-  const node = event.target.closest?.(".node");
-  if (node?.id) vscode.postMessage({ type: "reveal", elementId: node.id });
+  const mermaidId = event.target.closest?.(".node")?.getAttribute("data-id");
+  if (mermaidId) vscode.postMessage({ type: "reveal", mermaidId });
 });
 
 window.addEventListener("message", ({ data }) => {

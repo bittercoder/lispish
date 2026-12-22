@@ -12,7 +12,7 @@ export function parseFlows(output) {
   return output.split("\n").filter((l) => l.startsWith("@@")).map((line) => {
     const [head, mermaid, ids] = line.split("\t");
     const mermaidIds = {};
-    for (const m of ids.matchAll(/(\S+) "([^"]*)"/g)) mermaidIds[m[1]] = m[2];
+    for (const m of ids.matchAll(/([^\s{}]+) "([^"]*)"/g)) mermaidIds[m[1]] = m[2];
     return { name: head.slice(2), mermaid: JSON.parse(mermaid), mermaidIds };
   });
 }

@@ -63,3 +63,13 @@ test("an ended flow has a banner by how it ended", () => {
   assert.equal(fmt.endText({ status: "failed", final: true }), "Flow failed");
   assert.equal(fmt.endText({ status: "running", final: false }), "");
 });
+
+test("a state reads as table rows, for a drawing that cannot be patched", () => {
+  const rows = fmt.stateRows({
+    nodes: { a: { kind: "source", state: "running", workers: [1, 2], in: 5, out: 4, errors: 0 }, b: { kind: "map", state: "blocked-on-put", workers: [0, 0], in: 4, out: 0, errors: 2 } },
+    edges: [{ from: "a", to: "b", port: "x", depth: 3, cap: 10 }, { from: "b", to: "a", port: null, depth: 0, cap: null }],
+  });
+  assert.deepEqual(rows.nodes, [["a", "source", "running", "1/2", "5", "4", "0"], ["b", "map", "blocked-on-put", "0/0", "4", "0", "2"]]);
+  assert.deepEqual(rows.edges, [["a", "x", "b", "3/10"], ["b", "", "a", "0/∞"]]);
+  assert.deepEqual(fmt.stateRows(null), { nodes: [], edges: [] });
+});

@@ -154,7 +154,7 @@ async function onFlowMessage(state, message) {
     state.ready = true;
     postFlowGraph(state);
   } else if (message.type === "reveal") {
-    const node = flowModel.nodeForElement(state.graph, message.elementId);
+    const node = flowModel.nodeForElement(state.graph, message.mermaidId);
     if (!node) return;
     const range = client.protocol2CodeConverter.asRange(node.range);
     const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(state.uri));

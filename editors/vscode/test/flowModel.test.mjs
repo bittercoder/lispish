@@ -14,17 +14,11 @@ const graph = {
   mermaidIds: { numbers: "n_numbers", "slow-path?": "n_slow_path_q" },
 };
 
-test("the id of a drawn element gives the mermaid id", () => {
-  assert.equal(model.mermaidIdOfElement("flowchart-n_numbers-3"), "n_numbers");
-  assert.equal(model.mermaidIdOfElement("flowchart-n_slow_path_q-12"), "n_slow_path_q");
-  assert.equal(model.mermaidIdOfElement("something-else"), null);
-  assert.equal(model.mermaidIdOfElement(undefined), null);
-});
-
-test("a click on an element finds its node and so its source range", () => {
-  assert.equal(model.nodeForElement(graph, "flowchart-n_slow_path_q-7").id, "slow-path?");
-  assert.equal(model.nodeForElement(graph, "flowchart-n_missing-1"), null);
-  assert.equal(model.nodeForElement(null, "flowchart-n_numbers-1"), null);
+test("a click on a node finds the node of the graph by its Mermaid id and so its source range", () => {
+  assert.equal(model.nodeForElement(graph, "n_slow_path_q").id, "slow-path?");
+  assert.equal(model.nodeForElement(graph, "n_missing"), null);
+  assert.equal(model.nodeForElement(null, "n_numbers"), null);
+  assert.equal(model.nodeForElement(graph, undefined), null);
 });
 
 test("the page is locked down: a nonce, the extension's own files and no remote source", () => {

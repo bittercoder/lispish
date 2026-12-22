@@ -2,8 +2,8 @@
 // graph, and the state of the flow. The graph is drawn once with the documentation site's Mermaid, and each state after
 // that is patched onto the drawing by node id (flow-patch.js); Mermaid does not run again until the graph changes.
 import { mermaidRenderer, scriptLoader } from "./lispish-visuals.js";
-import { createPatcher, findParts, nodeIdOfElement, structureKey } from "./flow-patch.js";
-import { diagnosisText, endText, tooltipLines } from "./flow-format.js";
+import { createPatcher, findParts, isBlind, nodeIdOfElement, structureKey } from "./flow-patch.js";
+import { diagnosisText, endText, stateRows, tooltipLines } from "./flow-format.js";
 
 const vscode = acquireVsCodeApi();
 const mermaidUrl = document.querySelector("meta[name=mermaid-url]")?.content ?? new URL("./mermaid.min.js", import.meta.url).href;
@@ -15,6 +15,8 @@ let key = null; // the flow shown
 let graph = null;
 let drawnKey = null; // the structure that is drawn
 let patcher = null;
+let parts = null; // the drawn parts that the patcher writes to
+let blind = false; // the drawing was not what the panel expects, so a table shows the state
 let latest = null; // the newest state not yet patched
 let state = null;
 let frame = 0;
@@ -46,8 +48,10 @@ function showFlows({ flows, selected: chosen }) {
 }
 
 function clear() {
-  key = graph = patcher = state = latest = null;
+  key = graph = patcher = parts = state = latest = null;
+  blind = false;
   drawnKey = null;
+  $("fallback").hidden = true;
   diagnosisBefore = "";
   $("diagram").replaceChildren();
   $("banner").hidden = true;
@@ -70,14 +74,19 @@ async function showGraph(message) {
     $("banner").hidden = true;
   }
   drawnKey = null; // set once it is drawn, so that a failed drawing is tried again
-  patcher = null;
+  patcher = parts = null;
+  blind = false;
   const mine = ++drawing;
   try {
     const svg = await renderer.render(graph.mermaid, { theme: dark() ? "dark" : "light" });
     if (mine !== drawing) return; // a newer graph came while this drew
     $("diagram").replaceChildren(svg);
     drawnKey = structure;
-    patcher = createPatcher(findParts(svg, graph), graph);
+    parts = findParts(svg, graph);
+    blind = isBlind(parts, graph);
+    $("fallback").hidden = !blind;
+    if (blind) $("notice").textContent = "This diagram is not in the form the panel expects, so the state is shown as a table.";
+    patcher = createPatcher(parts, graph);
     if (state) latest = state;
     schedule();
   } catch (error) {
@@ -103,10 +112,27 @@ function flush() {
   const s = latest;
   latest = null;
   patcher.apply(s);
+  if (blind) showTable(s);
   banner(s);
   setControls();
   $("status").textContent = s.status;
   if (selected) showDetail(selected);
+}
+
+// Without nodes to patch, the state is still shown, as plain tables.
+function showTable(s) {
+  const rows = stateRows(s);
+  const fill = (table, head, body) => {
+    const th = document.createElement("tr");
+    th.append(...head.map((h) => Object.assign(document.createElement("th"), { textContent: h })));
+    table.replaceChildren(th, ...body.map((r) => {
+      const tr = document.createElement("tr");
+      tr.append(...r.map((c) => Object.assign(document.createElement("td"), { textContent: c })));
+      return tr;
+    }));
+  };
+  fill($("fallback-nodes"), ["node", "kind", "state", "workers", "in", "out", "errors"], rows.nodes);
+  fill($("fallback-edges"), ["from", "port", "to", "queue"], rows.edges);
 }
 
 function banner(s) {
@@ -140,13 +166,14 @@ function select(id) {
   svg.querySelectorAll("[data-selected]").forEach((e) => e.removeAttribute("data-selected"));
   selected = id;
   const mermaidId = graph?.mermaidIds[id];
-  svg.querySelector(`[id^="flowchart-${mermaidId}-"]`)?.setAttribute("data-selected", "");
+  parts?.nodes.get(mermaidId)?.setAttribute("data-selected", "");
   showDetail(id);
 }
 
 function nodeAt(event) {
   const el = event.target.closest?.(".node");
-  return el?.id && graph ? nodeIdOfElement(graph, el.id) : null;
+  const mermaidId = el?.getAttribute("data-id");
+  return mermaidId && graph ? nodeIdOfElement(graph, mermaidId) : null;
 }
 
 $("diagram").addEventListener("click", (event) => {

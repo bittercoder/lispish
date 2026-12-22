@@ -79,6 +79,18 @@ second).
 To try it, open `examples/flows/live-demo.lsp` and press F5: it runs for about half a minute, with a slow stage that fills
 the queue before it and a check that fails on every seventh order. Or serve it with the endpoints on, and attach.
 
+The panel patches the drawing that Mermaid made, so it depends on the shape of Mermaid's output. That has been checked against the
+real Mermaid that the site vendors (13.0.0), drawn in headless Chrome: a node, an edge (its line and arrowhead) and an edge label
+are each a `g` with a `data-id` (`n_route`, `L_n_route_n_all_0`, the last number counting the edges between the same two
+nodes), nodes have no `id`, an edge has a label only where the text gives one (the panel adds one for the others), and the colours
+of a node's class are baked into its shapes when it is drawn, so the panel writes them again when the state changes. The drawn SVG
+of four flows (ports, a buffer that slides, a subflow, a snapshot and a plain definition) is kept in
+`editors/vscode/test/fixtures`, and the tests run the patcher against it without a browser. After updating Mermaid or
+changing `scripts/flows.lsp`, run `node editors/vscode/scripts/render-fixtures.mjs` to draw them again (it needs Chrome or
+Chromium and `playwright-core`; set `CHROME_PATH` and `PLAYWRIGHT_CORE` if they are not found), and `npm run test:panel-dom` to
+draw, patch and read back the colours and label texts in the browser (it skips when there is none). If a drawing has none of the
+nodes the panel expects, the panel says so and shows the state as tables instead.
+
 What is tested without VS Code is the logic: the normalising of the two sources' data, the mapping of states to classes and
 labels, the patching of a drawing (against a stand-in for the DOM, which counts writes, with a 200-node flow), the stream
 parser and its reconnecting, the hints' text and placement, and the extension's wiring against a stand-in for the `vscode`
