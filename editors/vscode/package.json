@@ -15,7 +15,8 @@
   "activationEvents": [
     "onLanguage:lispish",
     "onDebugResolve:lispish",
-    "onCommand:lispish.showFlowGraph"
+    "onCommand:lispish.showFlowGraph",
+    "onCommand:lispish.showRunningFlows"
   ],
   "contributes": {
     "languages": [
@@ -181,6 +182,10 @@
         "enablement": "editorLangId == lispish || resourceLangId == lispish"
       },
       {
+        "command": "lispish.showRunningFlows",
+        "title": "Lispish: Show running flows"
+      },
+      {
         "command": "lispish.watchFlow",
         "title": "Lispish: Watch Flow Live",
         "enablement": "config.lispish.flow.live"
@@ -231,6 +236,11 @@
                 "type": "boolean",
                 "description": "Whether stepping goes into the language's own library, which is written in Lispish. A breakpoint set in it always stops.",
                 "default": false
+              },
+              "flowStateIntervalMs": {
+                "type": "number",
+                "description": "The least time, in milliseconds, between samples of a running flow, each sent as a lispish/flowState event when it has changed.",
+                "default": 250
               },
               "lispishSourceRoot": {
                 "type": "string",

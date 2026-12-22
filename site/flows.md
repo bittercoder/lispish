@@ -521,3 +521,5 @@ showing the end, or when you call `(stop-watch handle)` on what `watch` gave.
 `watch` is built on `(flow/subscribe running f :every ms)`, which calls `f` with a snapshot now and at each interval, and once more with
 the snapshot of the end (the last lines of the first example), and gives a function that unsubscribes. It may be called from any
 thread, and nothing is done for a flow that nobody subscribes to.
+
+A flow that runs under the [debugger](debugging.md#debugging-flows) is shown in its *Flows* scope, with its nodes, edges and diagnosis, and its state is sent as events a tool can draw.

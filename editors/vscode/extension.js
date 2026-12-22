@@ -2,8 +2,12 @@ const vscode = require("vscode");
 const path = require("path");
 const { LanguageClient } = require("vscode-languageclient/node");
 const flowModel = require("./flowModel");
+const debugFlows = require("./debugFlows");
 
 let client;
+
+// What running flows tell: see debugFlows.js for the contract. It is what activate returns.
+const flowEvents = debugFlows.createFlowEvents();
 
 function start() {
   const config = vscode.workspace.getConfiguration("lispish.server");
@@ -47,6 +51,13 @@ async function activate(context) {
   registerFlowGraph(context);
   registerDebugging(context);
   await start();
+  return {
+    flows: {
+      onFlowState: flowEvents.onFlowState,
+      onSessionEnded: flowEvents.onSessionEnded,
+      request: (session, command, args) => session.customRequest(command, args),
+    },
+  };
 }
 
 // ---- the flow graph panel
@@ -157,6 +168,11 @@ function registerDebugging(context) {
         return new vscode.DebugAdapterExecutable(config.get("command"), config.get("args"));
       },
     }),
+    // The flowState events of a running flow are passed on to flowEvents.
+    vscode.debug.registerDebugAdapterTrackerFactory("lispish", {
+      createDebugAdapterTracker: (session) => debugFlows.trackerFor(flowEvents, session),
+    }),
+    vscode.commands.registerCommand("lispish.showRunningFlows", showRunningFlows),
     // Debugging with no launch.json runs the file that is open.
     vscode.debug.registerDebugConfigurationProvider("lispish", {
       resolveDebugConfiguration(folder, configuration) {
@@ -169,6 +185,32 @@ function registerDebugging(context) {
       },
     })
   );
+}
+
+// Asks the debug session (the active one, or the only Lispish one) for its running flows, and shows them to pick from.
+async function showRunningFlows() {
+  const session = vscode.debug.activeDebugSession?.type === "lispish" ? vscode.debug.activeDebugSession : undefined;
+  if (!session) {
+    vscode.window.showInformationMessage("Start debugging a Lispish program to see its running flows.");
+    return;
+  }
+  const { flows } = await session.customRequest("lispish/flows");
+  if (flows.length === 0) {
+    vscode.window.showInformationMessage("No flow is running.");
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(flows.map(debugFlows.pickItem), { title: "Running flows", placeHolder: "A flow to show" });
+  if (!picked) return;
+  // The live view is a later package's, which listens to the flowState events. Until then the diagram is shown as text.
+  let graph;
+  try {
+    graph = await session.customRequest("lispish/flowGraph", { id: picked.flow.id });
+  } catch (error) {
+    vscode.window.showInformationMessage(`${picked.flow.name} has ended.`);
+    return;
+  }
+  const document = await vscode.workspace.openTextDocument({ language: "markdown", content: "```mermaid\n" + graph.mermaid + "\n```\n" });
+  await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: true });
 }
 
 function deactivate() {

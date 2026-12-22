@@ -8,7 +8,7 @@ namespace Lispish.DebugAdapter;
 /// A Debug Adapter Protocol server for a Lispish program: it runs the program, and stops it at the breakpoints it is
 /// given and as it is stepped. The program is one thread that waits, while stopped, for a request to go on.
 /// </summary>
-internal sealed class Adapter(JsonRpc rpc)
+internal sealed partial class Adapter(JsonRpc rpc)
 {
     private readonly object _writing = new();
     private int _seq;
@@ -27,7 +27,7 @@ internal sealed class Adapter(JsonRpc rpc)
     private readonly object _stopping = new(); // only one thread is stopped at a time
 
     // What a stop shows, which is dropped as soon as the program goes on.
-    private readonly List<Func<IReadOnlyList<(string Name, SExprBase Value)>>> _references = [];
+    private readonly List<Func<JsonArray>> _references = [];
     private readonly List<(DebugFrame Frame, long? Pid)> _frames = [];
 
     // Embedded files, and where a checkout has the same text: by id, and by that path.
@@ -86,6 +86,9 @@ internal sealed class Adapter(JsonRpc rpc)
             case "scopes": return Scopes(a);
             case "variables": return Variables(a);
             case "evaluate": return Evaluate(a);
+            case "lispish/flows": return Flows();
+            case "lispish/flowGraph": return FlowGraph(a);
+            case "lispish/flowControl": return FlowControl(a);
             case "source": return Source(a);
             case "continue": Go(Resume.Continue); return new JsonObject { ["allThreadsContinued"] = true };
             case "next": Go(Resume.StepOver); return null;
@@ -95,6 +98,7 @@ internal sealed class Adapter(JsonRpc rpc)
             case "terminate":
             case "disconnect":
                 done = true;
+                _watcher?.Dispose();
                 if (_stop is not null) Go(Resume.Continue);
                 return null;
             default: throw new InvalidOperationException($"{command} is not supported");
@@ -124,6 +128,7 @@ internal sealed class Adapter(JsonRpc rpc)
         _evaluator = new Evaluator();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;
+        StartWatching(a["flowStateIntervalMs"]?.GetValue<int>() ?? DefaultFlowStateIntervalMs);
         if (a["lispishSourceRoot"]?.GetValue<string>() is { Length: > 0 } root) MapSourceRoot(root);
     }
 
@@ -168,6 +173,7 @@ internal sealed class Adapter(JsonRpc rpc)
             Output("stderr", DiagnosticRenderer.Render(e, false) + "\n");
             code = 1;
         }
+        _watcher?.Tick(); // a flow that ended with the program is told of before the program is
         Send("exited", new JsonObject { ["exitCode"] = code });
         Send("terminated");
     }
@@ -307,7 +313,8 @@ internal sealed class Adapter(JsonRpc rpc)
     private JsonObject Scopes(JsonObject a)
     {
         var scopes = new JsonArray();
-        if (EntryOf(a) is { } entry)
+        var entered = EntryOf(a);
+        if (entered is { } entry)
         {
             scopes.Add(new JsonObject
             {
@@ -319,6 +326,8 @@ internal sealed class Adapter(JsonRpc rpc)
                     ["name"] = $"Process {pid}", ["variablesReference"] = Reference(() => ProcessDetails(pid)), ["expensive"] = false,
                 });
         }
+        if (RegisteredFlows().Count > 0)
+            scopes.Add(new JsonObject { ["name"] = "Flows", ["variablesReference"] = Raw(FlowVariables), ["expensive"] = false });
         return new JsonObject { ["scopes"] = scopes };
     }
 
@@ -336,20 +345,20 @@ internal sealed class Adapter(JsonRpc rpc)
 
     private DebugFrame? FrameOf(JsonObject a) => EntryOf(a)?.Frame;
 
-    private int Reference(Func<IReadOnlyList<(string Name, SExprBase Value)>> children)
+    private int Reference(Func<IReadOnlyList<(string Name, SExprBase Value)>> children) =>
+        Raw(() => [..children().Select(c => Variable(c.Name, c.Value))]);
+
+    // A reference to variables that are made as they are asked for, and are already in the form that is sent.
+    private int Raw(Func<JsonArray> variables)
     {
-        _references.Add(children);
+        _references.Add(variables);
         return _references.Count;
     }
 
     private JsonObject Variables(JsonObject a)
     {
         var id = a["variablesReference"]!.GetValue<int>();
-        var variables = new JsonArray();
-        if (id >= 1 && id <= _references.Count)
-            foreach (var (name, value) in _references[id - 1]())
-                variables.Add(Variable(name, value));
-        return new JsonObject { ["variables"] = variables };
+        return new JsonObject { ["variables"] = id >= 1 && id <= _references.Count ? _references[id - 1]() : [] };
     }
 
     private JsonObject Variable(string name, SExprBase value)
@@ -360,7 +369,7 @@ internal sealed class Adapter(JsonRpc rpc)
         return variable;
     }
 
-    private static string Show(SExprBase value)
+    internal static string Show(SExprBase value)
     {
         var text = value.ToSyntax();
         return text.Length <= 300 ? text : text[..300] + "…";

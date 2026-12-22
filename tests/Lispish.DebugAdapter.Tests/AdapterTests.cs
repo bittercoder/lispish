@@ -52,6 +52,9 @@ internal sealed class Client : IDisposable
         }
     }
 
+    /// <summary>The events of this name that have arrived, in order, and are kept.</summary>
+    public List<JsonNode> Events(string name) => [.. _events.Where(e => e["event"]?.GetValue<string>() == name)];
+
     public IEnumerable<string> Output() =>
         _events.Where(e => e["event"]?.GetValue<string>() == "output").Select(e => e["body"]!["output"]!.GetValue<string>());
 
@@ -68,7 +71,7 @@ internal sealed class Client : IDisposable
     }
 }
 
-public sealed class AdapterTests : IDisposable
+public sealed partial class AdapterTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("lispish-dap").FullName;
     private readonly Client _client = new();
@@ -79,7 +82,7 @@ public sealed class AdapterTests : IDisposable
         Directory.Delete(_folder, true);
     }
 
-    private string Program(string text)
+    internal string Program(string text)
     {
         var path = Path.Combine(_folder, "program.lsp");
         File.WriteAllText(path, text);
@@ -93,7 +96,7 @@ public sealed class AdapterTests : IDisposable
         throw new InvalidOperationException("The repository was not found");
     }
 
-    private void Start(string program, JsonObject? launch = null, params (string Source, int[] Lines)[] breakpoints)
+    internal void Start(string program, JsonObject? launch = null, params (string Source, int[] Lines)[] breakpoints)
     {
         _client.Request("initialize", new JsonObject { ["adapterID"] = "lispish" });
         _client.Event("initialized");

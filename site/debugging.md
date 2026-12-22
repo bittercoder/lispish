@@ -51,6 +51,7 @@ An editor that was not started from a shell may not have your `PATH`, so you can
 | `cwd` | The folder to run in. |
 | `stopOnEntry` | Stop at the first line of the program. |
 | `stepIntoCore` | Let stepping go into the language's own library. Off by default. |
+| `flowStateIntervalMs` | The least time between samples of a running flow, 250 by default. See [debugging flows](#debugging-flows). |
 | `lispishSourceRoot` | The `src/Lispish` folder of a checkout, to show the language's own library from. |
 
 ## What it can do
@@ -149,6 +150,60 @@ There are two ways, and both can be used together.
 
 The library is loaded before the debugger starts, so a breakpoint cannot stop it while the library itself loads. It
 stops when its functions are called by your program.
+
+## Debugging flows
+
+A [flow](flows.md) that is running is shown by the debugger, whether the program is stopped or not. The debugger reads the
+flows that `flow/start` has registered in the evaluator (`flow/registered`: those running, and the newest 16 that have ended),
+which is also what the web host's flow endpoints read, so the ids are the same.
+
+**The Flows scope.** When a flow is running, a *Flows* scope is offered beside *Locals*, for every frame and when no frame
+is given. Each flow in it is a variable named `name (status)`, such as `demo (running)`, which opens into its `id`, its
+`status`, its `nodes` and its `edges`, and, if it is stuck, `why-stuck`, which says why as `flow/why-stuck` does. A node
+reads `blocked-on-put · 2/2 workers · in 301 out 297` and opens into its kind, state, workers, counts, rates and last
+error. An edge reads `50/50 ▲4 waiting` (the depth over the capacity, then `▲` for puts that wait and `▼` for takes that
+wait) and opens into the whole of what is known of it. The values are those of the moment the scope was opened, and are
+taken again when you step or continue, as any variable is.
+
+**Requests and an event.** The adapter answers three requests of its own and sends one event. Names and payloads use
+camelCase, keywords are strings, and `nil` is `null`.
+
+| Request | Arguments | Answer |
+| --- | --- | --- |
+| `lispish/flows` | none | `{ flows: [{ id, name, status, nodes, diagnosis }] }`, `nodes` being a count and `diagnosis` `{ bottleneck, reason }` or `null` |
+| `lispish/flowGraph` | `{ id }` | `{ id, name, mermaid, mermaidIds, nodes: [{ id, kind, label, loc }] }` (`flow/graph-info`): the diagram of the flow as it is now (`flow/->mermaid` of a snapshot, so each node has the class of its state), the Mermaid id of each node id, and where each node was written as `"file:line"` or `null` |
+| `lispish/flowControl` | `{ id, action }`, the action being `pause`, `resume`, `drain` or `stop` | `{ id, status, requested }`, the status at once afterwards (which may still be the old one: a stop or drain is finished by the workers, once the program runs) and the action asked for |
+
+An id that no running flow has, or another action, is an error response.
+
+`lispish/flowState` is an event with the body of a snapshot (`flow/inspect`, see the [flow specification](flow-spec.md)) as
+JSON: `{ id, name, status, at, order, nodes, edges, diagnosis, final }`. `nodes` is an object from node id (as written, not changed) to its counters
+(`kind`, `op`, `state`, `workers` as `[busy, total]`, `in`, `out`, `dropped`, `errors`, `lastError`, `rate` as `{ in, out }`),
+`edges` an array (`from`, `to`, `port`, `into`, `buffer`, `overflow`, `depth`, `cap`, `pendingPuts`, `pendingTakes`, `closed`,
+`error`, `in`, `out`, `dropped`), and `at` the time in milliseconds since the Unix epoch. The graph is left out; ask for
+it with `lispish/flowGraph`. The adapter samples every flow on a timer, every `flowStateIntervalMs` (250, so at most four a
+second), and sends a flow's state only when it differs from the last it sent, not counting `at` and the rates, which move
+on their own. When a flow ends there is one more with `final: true` and the end status (`completed`, `stopped` or `failed`),
+sent before the program's end is, if the program ends with it. A flow that starts and ends between two samples still gets
+its first and its final event.
+
+**While the program is stopped.** The program stops on the thread that holds the scheduler, so the flow's workers do not
+advance while it is stopped. The adapter does not wait for them: a snapshot only reads atoms and the state of channels, and
+is taken on the adapter's own thread, as `evaluate` is, and a sample is a timer and not `flow/subscribe`, whose calls are made
+by a process that would wait for the scheduler. So the scope, the requests and the event all work at a breakpoint, and show
+the flow as it was held. A control request changes the flow's state at once (a paused flow reads `paused`, a stopped one has
+its channels closed), and the workers act on it, and a stopped flow ends, once the program goes on.
+
+**Limits.** A flow's workers are not threads. A node runs as tasks of the scheduler, not as processes, and a task has no
+pid to give a thread an id, so the *Threads* list shows only the program and its processes, and each node is shown under
+the Flows scope instead. A flow that has ended stays listed, with its end status, until the registry lets it go, and its last state is the final event. The adapter runs the
+program itself, so only the flows of that program are shown.
+
+In VS Code, the extension has a *Lispish: Show running flows* command, which asks the active session for `lispish/flows`
+and shows the diagram of the one you pick. It also passes each `lispish/flowState` event of every Lispish session to
+whoever listens, so that a view of a flow can be built on it: what `activate` returns has
+`flows.onFlowState(listener)`, called with `{ session, state }` (`state` being the body above), `flows.onSessionEnded(listener)`,
+called with the session, and `flows.request(session, command, args)` for the three requests.
 
 ## Errors
 
