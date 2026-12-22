@@ -1,25 +1,37 @@
 # Lazy sequences
 
-Like an `IEnumerable<T>` made with `yield return`, a lazy sequence works out its items as they are asked for.
-
-`map`, `filter`, `take` and `drop` do their work only when an item is asked for, and only once.
+A lazy sequence computes each item when something first reads it, like an `IEnumerable<T>` written with
+`yield return`. Unlike an `IEnumerable<T>`, it remembers its items, so each one is computed once.
 
 ```lisp
 (define squares
-  (map (=> x (do (System.Console:WriteLine x) (* x x)))
+  (map (=> x (do (println "squaring" x) (* x x)))
        (list 1 2 3)))
 
 (first squares)
-;out> 1
+;out> squaring 1
 ;=> 1
 (first squares)
 ;=> 1
 ```
 
-So use `doseq`, not `map`, when you want something to happen for each item.
+`map`, `filter`, `take`, `drop`, `concat`, `flatten` and `range` all return lazy sequences. Use `doseq`, not `map`,
+when you want something to happen for each item.
 
-`lazy-seq` makes your own. Its body runs when the sequence is first read, and returns a sequence or `nil`. That
-allows sequences with no end; take what you need from them.
+An exception from the function is thrown where the item is read, which may be outside your `try`.
+
+```lisp
+(define results (map (=> x (/ 1 x)) (list 0)))
+
+(first results)
+;error> Division by zero
+```
+
+## Making your own
+
+`lazy-seq` delays its body until the sequence is first read. The body returns a sequence or `nil`.
+
+A function that calls itself inside `lazy-seq` makes a sequence with no end.
 
 ```lisp
 (define (numbers-from n)
@@ -31,4 +43,20 @@ allows sequences with no end; take what you need from them.
 ;=> (101 102 103)
 ```
 
-Walking a sequence with tail calls does not use up the stack, however long it is.
+## Endless sequences
+
+Use `take` to get part of an endless sequence. `count`, `last`, `reverse`, `sort` and `reduce` read to the end, so
+they never return for one. Printing one shows the first 100 items and then `...`.
+
+A loop that ends in a [tail call](recursion.md) can walk a sequence of any length. Other recursion stops at 10,000
+calls deep.
+
+```lisp
+(define (find-over limit items)
+  (if (> (first items) limit)
+      (first items)
+      (find-over limit (rest items))))
+
+(find-over 100000 (range))
+;=> 100001
+```

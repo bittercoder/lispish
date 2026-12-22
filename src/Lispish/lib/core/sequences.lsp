@@ -121,5 +121,5 @@
     (loop (cached-seq coll) (list))))
 
 (define (nth n coll)
-  "The item of coll at index n, counting from 0."
-  (first (drop n coll)))
+  "The item of coll at index n, counting from 0, or nil if there is none."
+  (if (neg? n) nil (first (drop n coll))))

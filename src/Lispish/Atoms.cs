@@ -43,9 +43,8 @@ public sealed partial class Evaluator
         MapValue map => map.Items.All(e => IsImmutable(e.Key) && IsImmutable(e.Value)),
         SetValue set => set.Items.All(IsImmutable),
         RecordValue record => record.Values.All(IsImmutable),
-        PairValue pair => IsImmutable(pair.First) && IsImmutable(pair.Second),
         DotNetObject { Value: string or Guid or DateTime or DateTimeOffset or TimeSpan or Uri or Enum } => true,
-        _ => false // a closure inside another function holds its variables, a lazy sequence its progress, and a .NET object anything
+        _ => false // a closure inside another function holds its variables, a lazy sequence its progress, and a pair or a .NET object can be changed
     };
 
     private void DefineAtoms()
