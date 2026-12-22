@@ -33,7 +33,7 @@
   (let (running (flow/start g))
     (await (flow/wait running))
     (let (snapshot (flow/inspect running))
-      (println (str "@@" (get g :name) "\t" (pr-str (flow/->mermaid snapshot)) "\t" (pr-str (flow/mermaid-ids g)))))))
+      (println (str "@@" (get g :name) "\t" (pr-str (flow/->mermaid snapshot :key false)) "\t" (pr-str (flow/mermaid-ids g)))))))
 (await (show triage))
 (await (show orders))
 (await (show twin))

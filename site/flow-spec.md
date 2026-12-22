@@ -636,7 +636,7 @@ a `; ` when it has.
   mapping depends on the graph only, so a UI can compute it from the graph and patch a node by its sanitised id. The
   function is public: `(flow/mermaid-id id)` gives the text for one id, and when collisions matter `(flow/mermaid-ids graph)` gives the map from each id
   (the ids of the nodes in subflows as `outer/inner` symbols too, and the subflow's own id for its cluster) to its text.
-- A node: `<id><open>"<label><br/><detail>"<close>` with the shapes: source `(["..."])`, stage `["..."]`, split and pub
+- A node: `<id><open>"<b><label></b><br/><i><detail></i>"<close>` with the shapes: source `(["..."])`, stage `["..."]`, split and pub
   `{"..."}`, merge `(("..."))`, mult `{{"..."}}`, sink `[["..."]]`. Text is escaped with Mermaid's entity codes: `#` is `#35;`, `"` is `#quot;`, `<` and `>` are `#lt;` and `#gt;`, `&` is `#amp;`, a backtick is `#96;`, a line
   break is `<br/>`. The same escapes apply to edge labels, in which `|` is `#124;` as well.
 - A subflow is `subgraph <mermaid-id>["label"]` ... `end` around its inner nodes (whose ids contain `__`); inner
@@ -645,12 +645,13 @@ a `; ` when it has.
   `blocked` (for `:blocked-on-put` and `:blocked-on-take`), `failed`, `done`. Graphs have no class suffix.
 - Edges: `from --> to`, or `from -->|label| to`. A label of only letters, digits, spaces and `, / * _ . -` is written as it is, and any other
   (a `;` or a bracket, as in a label with an occupancy) in quotes after the escapes: `from -->|"slide 10; 3/16"| to`.
-- A snapshot has a key, unless `:key false` is given, as a column of its own before the flow: `subgraph zkey["State"]`,
-  `direction TB`, a node `zkey_<class>["<class><br/>what it says"]:::<class>` for each of the five classes, a line that
-  chains them with links that are not drawn, `zkey_idle ~~~ zkey_running ~~~ ...`, and `end`. After the edges comes
-  `zkey ~~~ <id>` for each node that no edge ends at, so that the flow follows the key, to its right. The ids start
-  with `zkey`, which no node's id does, as those start with `n_`. A UI that patches the classes of the nodes asks for
-  `:key false`.
+- A snapshot has a key, unless `:key false` is given, as a column of its own before the flow, and the flow is a block of
+  its own beside it. First `subgraph zkey["Key"]`, `direction TB`, a node
+  `zkey_<class>["<b><class></b><br/><i>what it says</i>"]:::<class>` for each of the five classes, a line that chains them
+  with links that are not drawn, `zkey_idle ~~~ zkey_running ~~~ ...`, and `end`. Then the nodes and edges as
+  `subgraph zflow["Flow"]`, `direction LR`, those lines indented by two more spaces, and `end`, and then `zkey ~~~ zflow`,
+  so that the flow follows the key, to its right. The ids start with `zkey` and `zflow`, which no node's id does, as those
+  start with `n_`. A UI that patches the classes of the nodes asks for `:key false`, which has no wrapper either.
 - Then, always, exactly these five lines, in this order, so a UI can patch classes:
 
 ```text
@@ -706,11 +707,11 @@ orders-queue (source) --> parse-order (map x4) --> valid? (filter) --> batch (ba
 
 ```text
 flowchart LR
-  n_orders_queue(["orders-queue<br/>source"])
-  n_parse_order["parse-order<br/>map x4"]
-  n_valid_q["valid?<br/>filter"]
-  n_batch["batch<br/>batch 100"]
-  n_save_batch["save-batch<br/>each"]
+  n_orders_queue(["<b>orders-queue</b><br/><i>source</i>"])
+  n_parse_order["<b>parse-order</b><br/><i>map x4</i>"]
+  n_valid_q["<b>valid?</b><br/><i>filter</i>"]
+  n_batch["<b>batch</b><br/><i>batch 100</i>"]
+  n_save_batch["<b>save-batch</b><br/><i>each</i>"]
   n_orders_queue --> n_parse_order
   n_parse_order --> n_valid_q
   n_valid_q --> n_batch
@@ -768,12 +769,12 @@ drop-spam (each)
 
 ```text
 flowchart LR
-  n_tickets(["tickets<br/>source"])
-  n_route{"route<br/>split :urgent :normal :spam"}
-  n_enrich["enrich<br/>map x4"]
-  n_all(("all<br/>merge"))
-  n_store[["store<br/>sink"]]
-  n_drop_spam["drop-spam<br/>each"]
+  n_tickets(["<b>tickets</b><br/><i>source</i>"])
+  n_route{"<b>route</b><br/><i>split :urgent :normal :spam</i>"}
+  n_enrich["<b>enrich</b><br/><i>map x4</i>"]
+  n_all(("<b>all</b><br/><i>merge</i>"))
+  n_store[["<b>store</b><br/><i>sink</i>"]]
+  n_drop_spam["<b>drop-spam</b><br/><i>each</i>"]
   n_tickets --> n_route
   n_route -->|normal| n_enrich
   n_route -->|urgent| n_all

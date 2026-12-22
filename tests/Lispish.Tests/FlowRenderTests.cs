@@ -88,9 +88,9 @@ public class FlowRenderTests
     public void AMermaidNodeShowsTheFirstSentenceOfItsDocstring()
     {
         var text = Eval(Documented + "(flow/->mermaid documented)");
-        Assert.Contains("src([\"src<br/>source<br/>Where the numbers<br/>come from.\"])", text);
+        Assert.Contains("src([\"<b>src</b><br/><i>source</i><br/>Where the numbers<br/>come from.\"])", text);
         Assert.DoesNotContain("Not the other place", text);
-        Assert.Contains("out[[\"out<br/>sink\"]]", text);
+        Assert.Contains("out[[\"<b>out</b><br/><i>sink</i>\"]]", text);
     }
 
     [Fact]
@@ -105,11 +105,11 @@ public class FlowRenderTests
     public void ALinearGraphAsMermaid() =>
         Assert.Equal(Lines(
             "flowchart LR",
-            "  n_orders_queue([\"orders-queue<br/>source\"])",
-            "  n_parse_order[\"parse-order<br/>map x4\"]",
-            "  n_valid_q[\"valid?<br/>filter\"]",
-            "  n_batch[\"batch<br/>batch 100\"]",
-            "  n_save_batch[\"save-batch<br/>each\"]",
+            "  n_orders_queue([\"<b>orders-queue</b><br/><i>source</i>\"])",
+            "  n_parse_order[\"<b>parse-order</b><br/><i>map x4</i>\"]",
+            "  n_valid_q[\"<b>valid?</b><br/><i>filter</i>\"]",
+            "  n_batch[\"<b>batch</b><br/><i>batch 100</i>\"]",
+            "  n_save_batch[\"<b>save-batch</b><br/><i>each</i>\"]",
             "  n_orders_queue --> n_parse_order",
             "  n_parse_order --> n_valid_q",
             "  n_valid_q --> n_batch",
@@ -155,12 +155,12 @@ public class FlowRenderTests
     public void ABranchingGraphAsMermaid() =>
         Assert.Equal(Lines(
             "flowchart LR",
-            "  n_tickets([\"tickets<br/>source\"])",
-            "  n_route{\"route<br/>split :urgent :normal :spam\"}",
-            "  n_enrich[\"enrich<br/>map x4\"]",
-            "  n_all((\"all<br/>merge\"))",
-            "  n_store[[\"store<br/>sink\"]]",
-            "  n_drop_spam[\"drop-spam<br/>each\"]",
+            "  n_tickets([\"<b>tickets</b><br/><i>source</i>\"])",
+            "  n_route{\"<b>route</b><br/><i>split :urgent :normal :spam</i>\"}",
+            "  n_enrich[\"<b>enrich</b><br/><i>map x4</i>\"]",
+            "  n_all((\"<b>all</b><br/><i>merge</i>\"))",
+            "  n_store[[\"<b>store</b><br/><i>sink</i>\"]]",
+            "  n_drop_spam[\"<b>drop-spam</b><br/><i>each</i>\"]",
             "  n_tickets --> n_route",
             "  n_route -->|normal| n_enrich",
             "  n_route -->|urgent| n_all",
@@ -209,11 +209,11 @@ public class FlowRenderTests
     public void ASnapshotAddsClassesAndOccupancyToMermaid() =>
         Assert.Equal(Lines(
             "flowchart LR",
-            "  n_orders_queue([\"orders-queue<br/>source\"]):::running",
-            "  n_parse_order[\"parse-order<br/>map x4\"]:::running",
-            "  n_valid_q[\"valid?<br/>filter\"]:::blocked",
-            "  n_batch[\"batch<br/>batch 100\"]:::blocked",
-            "  n_save_batch[\"save-batch<br/>each\"]:::done",
+            "  n_orders_queue([\"<b>orders-queue</b><br/><i>source</i>\"]):::running",
+            "  n_parse_order[\"<b>parse-order</b><br/><i>map x4</i>\"]:::running",
+            "  n_valid_q[\"<b>valid?</b><br/><i>filter</i>\"]:::blocked",
+            "  n_batch[\"<b>batch</b><br/><i>batch 100</i>\"]:::blocked",
+            "  n_save_batch[\"<b>save-batch</b><br/><i>each</i>\"]:::done",
             "  n_orders_queue -->|16/16| n_parse_order",
             "  n_parse_order -->|3/16| n_valid_q",
             "  n_valid_q -->|0/*| n_batch",
@@ -221,16 +221,16 @@ public class FlowRenderTests
             Classes), Eval("(flow/->mermaid running :key false)"));
 
     [Fact]
-    public void ASnapshotHasAKeyToTheColoursInMermaid_InAColumnBeforeTheFlow()
+    public void ASnapshotHasAKeyToTheColoursInMermaid_InAColumnBeforeTheFlowWhichIsABlockOfItsOwn()
     {
         var text = Eval("(flow/->mermaid running)");
-        Assert.StartsWith("flowchart LR\n  subgraph zkey[\"State\"]\n    direction TB\n", text);
-        Assert.Contains("    zkey_idle[\"idle<br/>not started\"]:::idle", text);
-        Assert.Contains("    zkey_blocked[\"blocked<br/>waiting to put or take\"]:::blocked", text);
-        Assert.Contains("    zkey_idle ~~~ zkey_running ~~~ zkey_blocked ~~~ zkey_failed ~~~ zkey_done\n  end\n", text);
-        Assert.True(text.IndexOf("zkey_done[", StringComparison.Ordinal) < text.IndexOf("n_orders_queue([", StringComparison.Ordinal), "the key comes first");
-        Assert.Contains("  zkey ~~~ n_orders_queue\n", text);
-        Assert.DoesNotContain("zkey ~~~ n_parse_order", text); // only what nothing feeds
+        Assert.StartsWith("flowchart LR\n  subgraph zkey[\"Key\"]\n    direction TB\n", text);
+        Assert.Contains("    zkey_idle[\"<b>idle</b><br/><i>not started</i>\"]:::idle", text);
+        Assert.Contains("    zkey_blocked[\"<b>blocked</b><br/><i>waiting to put or take</i>\"]:::blocked", text);
+        Assert.Contains("    zkey_idle ~~~ zkey_running ~~~ zkey_blocked ~~~ zkey_failed ~~~ zkey_done\n  end\n  subgraph zflow[\"Flow\"]\n    direction LR\n", text);
+        Assert.Contains("    n_orders_queue([\"<b>orders-queue</b><br/><i>source</i>\"]):::running\n", text);
+        Assert.Contains("    n_parse_order -->|3/16| n_valid_q\n", text);
+        Assert.Contains("  end\n  zkey ~~~ zflow\n  classDef idle", text);
         Assert.Equal(Eval("(flow/->mermaid running :key true)"), text);
     }
 
@@ -263,7 +263,7 @@ public class FlowRenderTests
 
     [Fact]
     public void ANodeThatTheSnapshotDoesNotMentionIsIdle() =>
-        Assert.Contains("n_a([\"a<br/>source\"]):::idle", Eval("""
+        Assert.Contains("n_a([\"<b>a</b><br/><i>source</i>\"]):::idle", Eval("""
             (flow/->mermaid {:status :created :graph (add (flow/graph 'g) 'a (flow/source fn1)) :nodes {} :edges #()})
             """));
 
@@ -338,14 +338,14 @@ public class FlowRenderTests
 
     [Fact]
     public void MermaidTextIsEscaped() =>
-        Assert.Contains("n_a[\"say #quot;hi#quot; #lt;b#gt; #amp; #35;1 [x] (y) {z}#96;<br/>map\"]", Eval("""
+        Assert.Contains("n_a[\"<b>say #quot;hi#quot; #lt;b#gt; #amp; #35;1 [x] (y) {z}#96;</b><br/><i>map</i>\"]", Eval("""
             (flow/->mermaid (-> (flow/graph 'g)
                                 (add 'a (flow/map fn1 :label "say \"hi\" <b> & #1 [x] (y) {z}`"))))
             """));
 
     [Fact]
     public void ANewlineInALabelIsALineBreakInMermaid() =>
-        Assert.Contains("two<br/>lines<br/>map", Eval("""
+        Assert.Contains("<b>two<br/>lines</b><br/><i>map", Eval("""
             (flow/->mermaid (-> (flow/graph 'g) (add 'a (flow/map fn1 :label "two\nlines"))))
             """));
 
@@ -370,12 +370,12 @@ public class FlowRenderTests
     public void ASubflowIsAClusterInMermaid() =>
         Assert.Equal(Lines(
             "flowchart LR",
-            "  n_tickets([\"tickets<br/>source\"])",
+            "  n_tickets([\"<b>tickets</b><br/><i>source</i>\"])",
             "  subgraph n_enrich[\"enrich\"]",
-            "    n_enrich__lookup[\"lookup<br/>map x8\"]",
-            "    n_enrich__normalise[\"normalise<br/>map\"]",
+            "    n_enrich__lookup[\"<b>lookup</b><br/><i>map x8</i>\"]",
+            "    n_enrich__normalise[\"<b>normalise</b><br/><i>map</i>\"]",
             "  end",
-            "  n_store[[\"store<br/>sink\"]]",
+            "  n_store[[\"<b>store</b><br/><i>sink</i>\"]]",
             "  n_tickets --> n_enrich__lookup",
             "  n_enrich__lookup --> n_enrich__normalise",
             "  n_enrich__normalise --> n_store",
@@ -407,7 +407,7 @@ public class FlowRenderTests
 
     [Fact]
     public void ASnapshotColoursInnerNodesByTheirFullIds() =>
-        Assert.Contains("n_enrich__lookup[\"lookup<br/>map x8\"]:::running", Eval("""
+        Assert.Contains("n_enrich__lookup[\"<b>lookup</b><br/><i>map x8</i>\"]:::running", Eval("""
             (flow/->mermaid {:status :running :graph outer :edges #()
                              :nodes {'enrich/lookup {:state :running :in 1 :out 0}}})
             """));

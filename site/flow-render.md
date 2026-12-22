@@ -142,12 +142,12 @@ The text of it is:
 
 ```text
 flowchart LR
-  n_tickets(["tickets<br/>source"])
-  n_route{"route<br/>split :urgent :normal :spam"}
-  n_enrich["enrich<br/>map x4"]
-  n_all(("all<br/>merge"))
-  n_store[["store<br/>sink"]]
-  n_drop_spam["drop-spam<br/>each"]
+  n_tickets(["<b>tickets</b><br/><i>source</i>"])
+  n_route{"<b>route</b><br/><i>split :urgent :normal :spam</i>"}
+  n_enrich["<b>enrich</b><br/><i>map x4</i>"]
+  n_all(("<b>all</b><br/><i>merge</i>"))
+  n_store[["<b>store</b><br/><i>sink</i>"]]
+  n_drop_spam["<b>drop-spam</b><br/><i>each</i>"]
   n_tickets --> n_route
   n_route -->|normal| n_enrich
   n_route -->|urgent| n_all

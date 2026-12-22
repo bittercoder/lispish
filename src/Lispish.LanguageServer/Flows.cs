@@ -552,7 +552,7 @@ internal static class Flows
         var ids = MermaidIds(form);
         var lines = new List<string> { "flowchart LR" };
         foreach (var node in form.Nodes)
-            lines.Add($"  {ids[node.Id]}{Shape(node.Kind, Escape(node.Label) + "<br/>" + Escape(node.Detail))}");
+            lines.Add($"  {ids[node.Id]}{Shape(node.Kind, "<b>" + Escape(node.Label) + "</b><br/><i>" + Escape(node.Detail) + "</i>")}");
         foreach (var node in form.Nodes)
             foreach (var r in node.In)
             {
