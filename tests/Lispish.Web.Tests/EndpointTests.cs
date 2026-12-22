@@ -224,6 +224,7 @@ public class EndpointErrorTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains($"GET {route} gave nil where it needs an IResult", errors.ToString());
+        Assert.Contains("return (not-found) for a missing item", errors.ToString());
         Assert.DoesNotContain("NullReferenceException", errors.ToString());
     }
 }

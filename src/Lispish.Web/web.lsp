@@ -31,7 +31,7 @@
 ; Nil is no result, which ASP.NET would only report as a null reference.
 (define (%endpoint-result value endpoint)
   (if (nil? value)
-      (raise-error (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult. End it with a result helper, such as (ok x) or (not-found)"))
+      (raise-error (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult. End it with a result helper: (ok x) for what you found, or return (not-found) for a missing item"))
       value))
 
 ; (verb route (parameter...) [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
