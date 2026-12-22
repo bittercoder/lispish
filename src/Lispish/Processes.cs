@@ -467,6 +467,11 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
 
     public Mailbox Mailbox { get; } = mailbox;
 
+    private readonly CancellationTokenSource _lifetime = new();
+
+    /// <summary>Cancelled when the process ends, for any reason, so that what it waits on in a channel is withdrawn.</summary>
+    public CancellationToken Lifetime => _lifetime.Token;
+
     /// <summary>Why the process ended, or null while it is running.</summary>
     public SExprBase? Reason => Volatile.Read(ref _reason);
 
@@ -486,6 +491,8 @@ internal sealed class LispishProcess(PidValue pid, Mailbox mailbox)
     /// <summary>Ends the process, which is true if it was this that ended it.</summary>
     public bool End(SExprBase reason)
     {
+        // Before whoever waits for the end is told, so that what it finds is a channel with nothing of the process on it.
+        _lifetime.Cancel();
         lock (this)
         {
             if (_reason is not null) return false;

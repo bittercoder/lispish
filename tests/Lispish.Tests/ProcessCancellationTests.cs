@@ -108,7 +108,7 @@ public class ProcessCancellationTests : IDisposable
             (define ch (chan))
             (define ps (apply list (map (lambda (i) (spawn (async-lambda () (if (even? i) (<! ch) (>! ch i))))) (range 60))))
             (await (parked? ch 30 30 0))
-            (doseq (i (range 60)) (exit (nth ps (mod (* i 7) 60)) :kill))
+            (doseq (i (range 60)) (exit (nth (mod (* i 7) 60) ps) :kill))
             (doseq (p ps) (await (wait-exit p)))
             (list (await (parked? ch 0 0 0)) (get (chan-info ch) :pending-takes) (get (chan-info ch) :pending-puts))
             """));

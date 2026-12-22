@@ -8,7 +8,7 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("alts", args => StartAlts("alts", args, withIndex: false),
             signature: "ops [:priority true] [:default value]",
-            doc: "Waits for the first of several channel operations, and gives a task for [value channel]. Each of ops (a list or vector) is a channel to take from, or a [channel value] pair to put. For a take, value is what was taken, or nil if the channel was closed and drained; for a put it is true, or false if the channel was closed. Exactly one operation happens. When several are ready one is chosen at random, or the first with :priority true. With :default, if none is ready at once the result is [value :default] without waiting. A channel closed with an error throws it.");
+            doc: "Waits for the first of several channel operations, and gives a task for [value channel]. Each of ops (a list or vector) is a channel to take from, or a [channel value] pair to put. For a take, value is what was taken, or nil if the channel was closed and drained; for a put it is true, or false if the channel was closed. Exactly one operation happens, and if the process that started it ends first none does. When several are ready one is chosen at random, or the first with :priority true. With :default, if none is ready at once the result is [value :default] without waiting. A channel closed with an error throws it.");
         DefineBuiltin("%alts", args => StartAlts("%alts", args, withIndex: true),
             signature: "ops [:priority true] [:default value]",
             doc: "Like alts, but gives [index value channel], where index is the position in ops of the operation that happened, or -1 for the default. It is what select expands to.");
@@ -49,7 +49,7 @@ public sealed partial class Evaluator
                 default: throw new EvalException($"{name}: expected :priority or :default, got {args[i].ToSyntax()}", default);
             }
         }
-        var chosen = ChanSelect.Run(ops, priority, useDefault);
+        var chosen = Bound(default, token => ChanSelect.Run(ops, priority, useDefault, token));
         return new DotNetObject(chosen.ContinueWith(static (task, state) =>
         {
             var (ops, channels, withIndex, fallback) = ((List<ChanOp>, List<ChanValue>, bool, SExprBase))state!;

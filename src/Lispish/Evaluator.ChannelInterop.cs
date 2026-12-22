@@ -15,6 +15,21 @@ public sealed partial class Evaluator
                 $"{name}: expected {expected}, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}",
                 new Blame(index, name, expected, index < args.Count ? args[index] : NilValue.Instance));
 
+    // A channel operation started in a process is withdrawn when the process ends, as well as when the caller's own token is
+    // cancelled. A value a withdrawn take had not yet been given stays on the channel; one it had been given is lost with the
+    // process, as a message is.
+    private static Task<T> Bound<T>(CancellationToken user, Func<CancellationToken, Task<T>> start)
+    {
+        var lifetime = ProcessSystem.Current?.Lifetime ?? default;
+        if (!lifetime.CanBeCanceled) return start(user);
+        if (!user.CanBeCanceled) return start(lifetime);
+        var linked = CancellationTokenSource.CreateLinkedTokenSource(user, lifetime);
+        var task = start(linked.Token);
+        task.ContinueWith(static (_, s) => ((CancellationTokenSource)s!).Dispose(), linked,
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        return task;
+    }
+
     private static CancellationToken TokenArgument(string name, IReadOnlyList<SExprBase> args, int index) =>
         index >= args.Count ? CancellationToken.None
         : args[index] is DotNetObject { Value: CancellationToken token } ? token
