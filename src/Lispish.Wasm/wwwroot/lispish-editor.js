@@ -37,10 +37,10 @@ export const coloured = (text, spans) => segments(text, spans).map(([part, cls])
 const ruled = text => rules(text).map(([part, name]) =>
     name ? create('span', { class: `lispish-rule lispish-rule-${name}` }, part) : part);
 
-/** What a run showed, of a kind. An error that says how its parts are coloured is shown that way. */
+/** What a run showed, of a kind. An error that says how its parts are coloured is shown that way; rich output, which gives what it is instead, is shown as its text. */
 export const outputLine = (kind, text, spans) => create('span',
-    { class: spans ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
-    ...spans ? segments(text, spans).map(([part, cls]) =>
+    { class: Array.isArray(spans) ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
+    ...Array.isArray(spans) ? segments(text, spans).map(([part, cls]) =>
         cls ? create('span', { class: `lispish-${cls}` }, ...ruled(part)) : create('span', {}, ...ruled(part))) : [text],
     '\n');
 

@@ -43,6 +43,17 @@ const tests = {
         await once('(define x 1)');
         assert.equal((await once('x'))[0][0], 'error');
     },
+    async 'rich output is given with its plain text, and its media type and bundle in place of the spans'() {
+        const seen = [];
+        await lispish.RunAsync('(update-display "g" (show-mermaid "graph TD; A-->B"))', 0,
+            (kind, text, rich) => seen.push([kind, text, JSON.parse(rich)]));
+        assert.deepEqual(seen, [['rich', 'graph TD; A-->B', {
+            mediaType: 'text/vnd.mermaid', updateId: 'g',
+            bundle: { 'text/plain': 'graph TD; A-->B', 'text/vnd.mermaid': 'graph TD; A-->B' },
+        }]]);
+        assert.equal(seen.length, 1);
+        assert.deepEqual(await once('1'), [['value', '1']]);
+    },
     async 'the REPL keeps what was defined until it is reset'() {
         await repl('(define y 41)');
         assert.deepEqual(await repl('(+ y 1)'), [['value', '42']]);
