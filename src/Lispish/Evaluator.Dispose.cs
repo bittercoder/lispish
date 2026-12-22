@@ -22,6 +22,7 @@ public sealed partial class Evaluator : IDisposable
         lock (_methodIds) DefinedMethods.Release(_methodIds);
         foreach (var (link, _) in _links) link.Cut();
         Unsubscribe();
+        lock (_flowMetricsLock) _flowMetrics?.Dispose();
         UnloadTypes();
     }
 

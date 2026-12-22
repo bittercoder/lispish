@@ -139,6 +139,7 @@
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed))
     (reset! (get fl :status) status)
+    (flow/%metrics-close! (get fl :id))
     (offer! (get fl :done) status)))
 
 ; ---- calling a node's function
@@ -186,10 +187,12 @@
            (await (%frun-wait-gate fl))
            (when (deref (get fl :cancelled)) (throw (get fl :cancelled-error)))
            (reset! failure nil)
-           (try
-             (let (r (f x))
-               (reset! result (check (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
-             (catch System.Exception e (reset! failure e)))
+           (let (started (flow/%time (deref (get ns :timing))))
+             (try
+               (let (r (f x))
+                 (reset! result (check (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
+               (catch System.Exception e (reset! failure e)))
+             (flow/%time! (deref (get ns :timing)) started))
            (let (e (deref failure))
              (cond (nil? e) (reset! done true)
                    (%frun-cancelled? fl e) (throw e)
@@ -455,7 +458,7 @@
 
 (define (%frun-node-state node)
   (hash-map :busy (atom 0) :errors (atom 0) :last-error (atom nil) :pulled (atom 0) :waiting (atom false)
-            :dropped (atom 0) :ended (atom false) :failed (atom false) :object (atom nil)
+            :dropped (atom 0) :ended (atom false) :failed (atom false) :object (atom nil) :timing (atom nil)
             :total (let (k (get node :kind))
                      (cond (equals k :merge) (%flow-count (get node :in))
                            (or (equals k :stage) (equals k :sink)) 0
@@ -471,6 +474,18 @@
     (cond (chan? dl) (hash-map :dl dl :sink nil)
           dl (hash-map :dl (chan 16) :sink dl)
           :else (hash-map :dl nil :sink nil))))
+
+; What the flow meter is told (see FlowMetrics): each node with the atoms of its state, and each edge with its channel.
+(define (%frun-metric-nodes fl)
+  (%flow-vec
+   (map (lambda (id)
+          (let (node (%frun-node fl id) ns (get (get fl :ns) id))
+            (hash-map :id id :kind (get node :kind) :op (get node :op) :ns ns
+                      :total (if (> (get ns :total) 0) (get ns :total) (%frun-eff fl node :parallel)))))
+        (get (get fl :flat) :order))))
+
+(define (%frun-metric-edges fl)
+  (%flow-vec (map (lambda (e) (hash-map :from (get e :from) :to (get e :to) :idx (get e :idx) :chan (%frun-edge-chan fl e))) (get fl :edges))))
 
 (define (flow/start graph & options)
   "(flow/start graph [:name n]) checks the graph, flattens its subflows, makes a channel for each edge, starts every node, and gives the running flow: a map with :kind :running-flow, :id, :name, :graph (the graph as given), :flat (the graph with its subflows inlined, which is what runs) and the state the other flow/ functions use. Pass it to flow/status, pause, resume, drain, stop, wait, result, error and errors."
@@ -499,9 +514,12 @@
                      :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
     (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
     (%frun-keep-flow! fl)
+    (flow/%metrics-open! (get fl :id) (get fl :name) (get fl :status) (%frun-metric-nodes fl))
     (try
       (doseq (id (get flat :order)) (%frun-ensure! fl id))
+      (flow/%metrics-edges! (get fl :id) (%frun-metric-edges fl))
       (catch System.Exception e
+        (flow/%metrics-close! (get fl :id))
         (%frun-shutdown! fl e)
         (throw e)))
     fl))

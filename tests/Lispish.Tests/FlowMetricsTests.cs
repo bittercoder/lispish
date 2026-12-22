@@ -138,7 +138,7 @@ public class FlowMetricsTests : IDisposable
     public async Task The_duration_of_each_item_is_recorded()
     {
         await Run(Helpers + """
-            (define (slow x) (.Sleep System.Threading.Thread 20) x)
+            (define (slow x) (System.Threading.Thread:Sleep 20) x)
             (define g (flow timed
               (in (flow/source src))
               (m (flow/map slow) :in in)
