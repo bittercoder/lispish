@@ -1,13 +1,7 @@
 # The Displayable protocol
 
-A value is shown as more than text if it is *displayable*. That is true of a value of a type that has a method of
-`display-bundle`, and of a value that a hook has been registered for. A host that is given a displayable value asks for
-its bundle, and draws the best form of it that it can. [Showing more than text](displayables.md) is the overview.
-
-## A type that is displayable
-
-A type is displayable if it has a method for `display-bundle` of the `Displayable` protocol, which gives the bundle.
-It must have `text/plain`, and every media type and what it holds must be a string.
+The `Displayable` protocol lets a type of your own be shown as [more than text](displayables.md). Extend the type with
+a `display-bundle` method that returns a map from media types to strings:
 
 ```lisp
 (defrecord point (x y))
@@ -19,11 +13,15 @@ It must have `text/plain`, and every media type and what it holds must be a stri
 
 (point 1 2)
 ;=> (1, 2)
+;as text/html> <b>1</b>, <b>2</b>
 (satisfies? Displayable (point 1 2))
 ;=> true
 ```
 
-A bundle that lacks `text/plain` is an error when the value is shown:
+## The rules for a bundle
+
+Every media type and its data must be a string, and `text/plain` is required. The data of a picture is its bytes in
+[base64](images.md). A bundle that breaks a rule throws when the value is shown:
 
 ```lisp
 (defrecord bare ())
@@ -35,21 +33,12 @@ A bundle that lacks `text/plain` is an error when the value is shown:
 ;error> display-bundle must give a map with text/plain as a string
 ```
 
-## The rules for a bundle
+When a bundle has several forms, [the host picks one](media-types.md#which-form-is-drawn).
 
-`display-bundle` gives a map. Its keys are media types and its values are what the type is shown as, and:
+## Plain data
 
-- it must have `text/plain`, the text for a host that can draw none of the others;
-- every media type, and what it holds, must be a string. The data of a picture is its bytes in base64, as
-  [images](images.md) says;
-- the forms other than the plain text are offered to a host in the order of their names, but with the images last. A
-  picture is a drawing of what the others describe, so a host that can draw the description (a page, which draws Mermaid)
-  takes that, and one that can only show pictures (a terminal) takes those.
-
-## Values that are plain data
-
-A map or a list has no type of its own to extend, so `register-display!` takes a test and a function for the bundle. The
-flow graphs of [drawing a flow](flow-render.md) are shown this way.
+Maps and lists have no type of their own to extend. For these, pass `register-display!` a test and a function that
+returns the bundle.
 
 ```lisp
 (register-display! (lambda (x) (and (hash-map? x) (get x :celsius)))
@@ -62,18 +51,24 @@ flow graphs of [drawing a flow](flow-render.md) are shown this way.
 ;as text/html> <b>21</b> &deg;C
 ```
 
-The test is asked about every value that is shown, so it must be quick and must not throw. Registering the same bundle
-function again replaces its test.
+The test runs on every value that's shown, so keep it quick and don't let it throw. Registered tests are tried before
+the protocol, in the order you registered them. Registering the same bundle function again replaces its earlier test.
 
-## Replacing what was shown
+## Showing a value while a program runs
 
-`update-display` gives a displayable value an id. A host that is told of a display with an id that it has shown before
-replaces the earlier one, as a live view needs to change.
+The REPL and browser pages show the result of what you evaluate. `display!` shows a value at any point. A script run with
+`lispish file.lsp` doesn't show results, so call `display!` there. It prints the plain text.
+
+`update-display` takes an id and a displayable value. A host that already shows something with that id replaces it.
 
 ```lisp
-(update-display "graph" (show-mermaid "graph TD; A-->B"))
-;=> graph TD; A-->B
+(display! (update-display "graph" (show-mermaid "graph TD; A-->B")))
+(display! (update-display "graph" (show-mermaid "graph TD; A-->B-->C")))
+;mermaid> graph TD; A-->B-->C
 ```
 
-`display!` shows a value while a program runs, as a value returned at its end is shown. A host that wants these sets
-`Evaluator.DisplaySink`, and a program that watches a flow uses it to draw each snapshot in the place of the last.
+Only the value itself is shown this way. A displayable inside a list, or passed to `println`, prints as an ordinary
+value.
+
+A C# program that [embeds Lispish](embedding.md) calls `Evaluator.DisplayOf` to get the bundle of a value. It sets
+`Evaluator.DisplaySink` to receive what `display!` shows.

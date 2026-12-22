@@ -1,42 +1,7 @@
 # In a terminal
 
-The REPL draws a displayable value as an image where the terminal supports the
-[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/): Kitty, Ghostty, WezTerm and Rex. It
-looks for them in the environment (`TERM_PROGRAM`, `TERM`, `KITTY_WINDOW_ID`, or a variable that begins `REX_`), and
-draws nothing when output is redirected or when it runs inside tmux or screen, which do not pass the images on.
-
-Pictures are drawn at the pixels the terminal really has, so that text stays sharp. The REPL finds the size of a cell
-from the window (the pixel size the terminal reports with `TIOCGWINSZ`), else by asking the terminal (`CSI 16 t`, then
-`CSI 14 t` for the text area), else it assumes the cells of a screen at twice the density, 20 by 40 pixels. An SVG is
-given a column for each 10 of its pixels, but no more than the terminal has, and is drawn at exactly that many columns
-of pixels: a picture that is too wide is made smaller by the program that draws it, never by the terminal, and one that
-fits is shown without the terminal scaling it at all. A PNG you give, and a Mermaid diagram (which `mmdc` draws at the
-scale of the cells, whatever its width), are scaled by the terminal to the columns it has when they are wider than it. A picture has a blank line above it and a margin of two columns at its left, so that it does not touch the command it answers, and it is scaled to what is left of the width of the terminal. The next output follows below the image. A bundle is drawn from the first form that can be
-made into a PNG, the images before the forms they were drawn from (so that a flow is drawn from its SVG and not from its
-Mermaid, which needs `mmdc`):
-
-* `image/png`, whose data is the PNG in base64, is drawn as it is.
-* `image/jpeg`, `image/gif` and `image/webp` are made into a PNG by `sips`, which macOS has, or by ImageMagick's
-  `magick` (its first frame, for a GIF). Without either, the plain text is shown, with a hint.
-* `image/svg+xml` is made into a PNG by `rsvg-convert` or `resvg` if either is on the path, which draw any SVG with the
-  fonts of the machine; installing one (`brew install librsvg`) is recommended. Without one the REPL draws it itself, with
-  no tool, if it is a document that [`flow/->svg`](flow-render.md) could have written: rectangles, circles, polygons, paths
-  of lines and cubic curves, and text, with colours written as hex digits on each element. Text is drawn anti-aliased in
-  Roboto, whose outlines for ASCII are built in (anything else is a question mark). A picture that uses more (a style
-  sheet, a transform, a gradient, an image) needs one of the tools.
-* `text/vnd.mermaid` is made into a PNG by `mmdc`, the command of
-  [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path, at the scale of the cells.
-
-The tools are run with a time limit and their results are kept, so showing the same diagram again does not run them
-again. Where nothing can draw a form, the plain text is shown, with a hint, once, of what to install, with the commands of
-the package manager that is usual where the REPL is run: on macOS `brew install librsvg` for `rsvg-convert`, on Windows
-`scoop install resvg` or `winget install linebender.resvg`, and everywhere `npm install -g @mermaid-js/mermaid-cli` for
-`mmdc`. A display with
-an id (see `update-display`) deletes the image it drew before and draws the new one below.
-
-Two switches override what is detected. The environment variable `LISPISH_GRAPHICS` is `kitty` to draw regardless of
-what the environment says (but never to redirected output), `off` to never draw, or `auto`. The REPL command
-`(graphics kitty)`, `(graphics off)` or `(graphics auto)` changes it while running, and `(graphics)` says what it is.
+The REPL draws a [displayable value](displayables.md) as an image in a terminal that supports the
+[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/): Kitty, Ghostty, WezTerm and Rex.
 
 ```text
 lispish> (show-mermaid "graph TD; A-->B")
@@ -46,3 +11,43 @@ graphics: off (off)
 lispish> (show-mermaid "graph TD; A-->B")
 graph TD; A-->B
 ```
+
+Only the REPL draws. A script run with `lispish file.lsp` prints plain text.
+
+## Turning graphics on and off
+
+The REPL detects the terminal from `TERM_PROGRAM`, `TERM`, `KITTY_WINDOW_ID` or a variable beginning `REX_`. It draws
+nothing inside tmux or screen, which don't pass images on, or when output is redirected.
+
+Set the `LISPISH_GRAPHICS` environment variable to override detection, or use `(graphics kitty)`, `(graphics off)` or
+`(graphics auto)` in the REPL. `kitty` draws even in an undetected terminal, but never to redirected output. `(graphics)`
+prints the current setting.
+
+## What draws each form
+
+The REPL turns a form into a PNG, trying [images first](media-types.md#which-form-is-drawn):
+
+| Form | Drawn by |
+|---|---|
+| `image/png` | the terminal |
+| `image/jpeg`, `image/gif`, `image/webp` | `sips` (on macOS) or ImageMagick's `magick` |
+| `image/svg+xml` | `rsvg-convert` or `resvg`, or the built-in drawer |
+| `text/vnd.mermaid` | `mmdc`, from [mermaid-cli](https://github.com/mermaid-js/mermaid-cli) |
+
+Install `rsvg-convert` or `resvg` if you show your own SVG. The built-in drawer handles the SVG that
+[`flow/->svg`](flow-render.md) writes: basic shapes, paths made of lines and cubic curves, and text. Colours must be hex
+codes, `black`, `white` or `none`, and only ASCII text is drawn. It can't draw style sheets, transforms, gradients or
+images.
+
+A tool gets 30 seconds, and its picture is kept, so showing it again doesn't run the tool. If nothing can draw a form,
+you see the plain text, and once per session a hint of what to install.
+
+## Size and placement
+
+A picture is drawn under the command, with a two-column margin, and is never wider than the terminal. An SVG gets one
+column for each 10 pixels of its width. PNGs and Mermaid diagrams that are too wide are scaled down by the terminal.
+
+The REPL asks for the size of a character cell, to keep pictures sharp. If it can't find out, it assumes 20 by 40 pixels.
+
+Showing a value with an [id](displayable-protocol.md#showing-a-value-while-a-program-runs) again deletes the earlier
+image and draws the new one below.
