@@ -88,7 +88,7 @@ area: broadcast
 guide: channel-broadcast.md
 names: ch/mult ch/tap ch/untap ch/untap-all ch/pub ch/sub ch/unsub ch/unsub-all ch/dropped
 [Flows]
-area: flow flow-macros
+area: flow flow-macros flow-transform
 guide: flow-spec.md flow-render.md
 names: flow/->ascii flow/->mermaid flow/->dot flow/mermaid-id flow/mermaid-ids flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
 [The program and .NET]

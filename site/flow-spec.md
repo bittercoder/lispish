@@ -739,9 +739,13 @@ definition order: tickets, route, enrich, all, store, drop-spam.
 
 ## Transforms
 
-All transforms are pure: they take a graph and return a new graph and never change the argument. They check only what
-makes the map ill-defined (an unknown id, a duplicate id, a malformed reference), and leave the rest to `validate`, so
-a sequence of edits may pass through invalid states.
+All transforms are pure: they take a graph and return a new graph and never change the argument. Each one checks its
+result with `flow/check` and throws `FlowInvalid` with the problems when the result would not be a valid graph, so
+a transform never hands back a graph that `start` would refuse. An edit that has to pass through an invalid state is
+made in one step: `reconnect` moves an edge, and `replace-node` swaps a node, where a `disconnect` and a `connect`
+would leave a node unbound in between. A transform also refuses what makes the map ill-defined (an unknown id, a
+duplicate id, a malformed reference), each with its own code: `:unknown-node`, `:duplicate-id`, `:has-consumers`,
+`:cannot-splice`, `:duplicate-edge`, `:no-such-edge`, `:not-subflow`, `:bad-subflow`.
 
 ```lisp no-run
 (flow/add-node graph id descriptor :in ref...)   ; appends to :order; :in optional; throws on duplicate id
@@ -749,31 +753,47 @@ a sequence of edits may pass through invalid states.
 (flow/remove-node graph id)                     ; or (flow/remove-node graph id :splice true)
 (flow/connect graph from-ref to-id)             ; appends an edge to to-id's :in; from-ref as an input reference
 (flow/disconnect graph from-ref to-id)          ; removes the edge
+(flow/reconnect graph from-ref to-id new-ref)   ; reads new-ref in place of from-ref, in the same position
 (flow/diff graph-a graph-b)                     ; data, see below
+(flow/diff-summary diff)                        ; the diff as lines of text
+(flow/inline graph id...)                       ; flattens the subflow nodes (all, at any depth, with no ids)
+(flow/outline graph)                            ; a compact summary of a graph
+(flow/add-policy graph match :retry n ...)      ; appends a rule to :policies
+(flow/with-fixture graph {'id1 r1 'id2 r2})   ; replace-node for several nodes, for tests
 ```
 
-- `add-node`: `descriptor` is what a `flow/` function returns. `:in` refs are normalised. `:label`, `:loc` default as
-  in the macros (`:loc` nil).
-- `replace-node`: with a descriptor, the node's `:kind` may change only if the new kind accepts the old inputs
-  (otherwise `validate` will tell); the node keeps `:in`, and every consumer's edge `#(id port)` stays; a port that the new
-  node does not offer is left dangling and reported by `validate`. With a function (`fn?`), only `:fn` is replaced: the
-  test double, as in `(flow/replace-node g 'save-batch (lambda (batch) (swap! saved concat batch)))`. Replacing a source with
+- `add-node`: `descriptor` is what a `flow/` function returns. `:in` refs are normalised. `:label`, `:loc` and `:form`
+  may follow the refs; without them the label is the id and `:loc` and `:form` are nil.
+- `replace-node`: with a descriptor, the node's `:kind` may change only if the new kind accepts the old inputs and
+  consumers (otherwise the transform throws); the node keeps `:in` and its `:label` and `:loc`, but not its `:form`,
+  which described the old node, and every consumer's edge `#(id port)` stays. With anything that is not a descriptor, only
+  `:fn` is replaced and the rest of the node, `:form` included, is kept: the test double, as in
+  `(flow/replace-node g 'save-batch (lambda (batch) (swap! saved concat batch)))`. Replacing a source with
   a channel or sequence works the same.
-- `remove-node`: removes the node and every edge that reads it, so its consumers become unbound (a `validate` error),
-  *unless* `:splice true`, which is allowed for nodes with exactly one input and one unnamed output: each consumer edge is
-  rewired to read the removed node's producer, keeping the consumer's edge options.
-- `connect`: refuses a `to-id` that is not a node, with the unbound-input message. It does not check that the port
-  exists. Connecting twice the same edge is an error.
+- `remove-node`: a node that is still read is an error (`:has-consumers`, naming the consumers), *unless* `:splice true`,
+  which is allowed for nodes with exactly one input and one unnamed output: each consumer edge is
+  rewired to read the removed node's producer, keeping the consumer's edge options. A source, a sink, a split, a pub, a
+  mult and a subflow cannot be spliced. The result must still check, so removing the last reader of a node is an error
+  until the node is removed too (or read by another).
+- `connect`: refuses a `to-id` that is not a node. It does not check that the port
+  exists; the check of the result does. Connecting twice the same edge is an error. `disconnect` refuses an edge that is
+  not there.
 - `diff` returns `{:nodes {:added [ids] :removed [ids] :changed {id {:kind [a b] :form [a b] ...}}}
   :edges {:added [[from port to] ...] :removed [...]} :defaults [a b] :policies [a b]}`, with empty collections omitted
-  (so `(empty? (diff g g))` is true). A node is `:changed` when its map differs after dropping `:fn` and `:loc`
-  from the comparison and comparing `:form` instead; the changed keys are named with `[old new]` pairs. Id order inside
-  vectors is by `:order` of the graph that has the id.
+  (so `(empty? (diff g g))` is true). A node is `:changed` when its map differs after dropping `:fn`, `:loc` and `:in`
+  from the comparison; the changed keys are named with `[old new]` pairs. `:in` is named only when an edge's options
+  or the order of the edges changed with no edge added or removed. Ids are in the `:order` of the graph that has them;
+  `(diff a b)` and `(diff b a)` swap added and removed and flip each pair.
+- `outline` returns a vector, in node order, of `#(id kind inputs)`, where `kind` is the stage op for a stage and the
+  node kind otherwise, and each input is the id read, or `#(id port)`.
 
 **Subflow embedding by transform.** `(flow/add-node g 'enrich (flow/subflow enrichment) :in 'tickets)` embeds with the
 rules of the subflow kind. `(flow/inline g 'enrich)` flattens one subflow node (what `start` does for all), renaming
-`enrich/lookup`; `(flow/inline g 'enrich)` is the inverse of `(flow/outline g ids)`, which wraps a connected set of nodes
-with a single entry and single exit into a subflow node and fails otherwise. Both are pure.
+its inner nodes `enrich/lookup`; `(flow/inline g)` flattens every subflow, at any depth, so a nested one is
+`enrich/inner/lookup`. The edges that fed the subflow feed the inner node of the port they named, keeping their
+options; the consumers of the subflow read the inner node of the output port. An inner `:defaults` entry becomes an
+option of each inner node that takes it and has not got its own, and the inner `:policies` are appended to the outer
+ones, aimed at the prefixed nodes they matched.
 
 A running flow is never edited. To change a flow, transform the graph and start a new flow; live rewiring is out of
 scope for this specification.
@@ -865,7 +885,7 @@ This is the one difference between the modules and it is stated here so that nob
 | C2      | `flow`, `pipeline` macros (`lib/core/flow-macros.lsp`), `form-loc`, id generation; `ch/<op>` follows with the eager stages |
 | C3      | `flow/start`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors`   |
 | C4      | `->ascii`, `->mermaid`, `->dot`, `mermaid-id`, `mermaid-ids`                                      |
-| C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `diff`, `inline`, `outline`   |
+| C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `reconnect`, `diff`, `diff-summary`, `inline`, `outline`, `add-policy`, `with-fixture` |
 | C6      | `inspect`, `why-stuck`                                                                            |
 
 Everything is plain Lispish data: a package may use the others' output in tests only through this page's shapes.

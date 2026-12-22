@@ -156,6 +156,111 @@ from a node:
 ;=> #(numbers route inc println little)
 ```
 
+## Transforming a flow
+
+A flow is a value, so it is changed by making another. The functions in `flow/` that do it take a graph and give a new
+one, leave the first as it was, and check what they return, so a transform that would make a broken flow says why
+instead. The names are in the [specification](flow-spec.md); here are the everyday ones.
+
+```lisp
+(define (shout s) (.ToUpper s))
+
+(flow greet
+  (names (flow/source (list "ann" "bob")))
+  (loud  (flow/map shout) :in names)
+  (show  (flow/sink println) :in loud))
+
+(define audited
+  (flow/add-node greet 'audit (flow/sink println) :in 'loud))
+
+(flow/outline audited)
+;=> #(#(names :source #()) #(loud :map #(names)) #(show :sink #(loud)) #(audit :sink #(loud)))
+(get greet :order)
+;=> #(names loud show)
+```
+
+`flow/diff` says what differs between two graphs, as data that a test can read, and `flow/diff-summary` as text:
+
+```lisp
+(flow pair
+  (xs (flow/source (list 1 2)))
+  (ys (flow/map inc) :in xs)
+  (zs (flow/sink println) :in ys))
+
+(define wider (flow/add-node pair 'more (flow/sink println) :in 'ys))
+
+(get (get (flow/diff pair wider) :nodes) :added)
+;=> #(more)
+(flow/diff-summary (flow/diff pair wider))
+;=> "added node more\nadded edge ys -> more"
+(empty? (flow/diff pair pair))
+;=> true
+```
+
+`flow/remove-node` refuses a node that something still reads, unless `:splice true` joins its neighbours; `flow/connect`,
+`flow/disconnect` and `flow/reconnect` change one edge; `flow/replace-node` swaps a node in place:
+
+```lisp
+(flow chain
+  (xs (flow/source (list 1 2)))
+  (a  (flow/map inc) :in xs)
+  (b  (flow/map inc) :in a)
+  (zs (flow/sink println) :in b))
+
+(flow/outline (flow/remove-node chain 'a :splice true))
+;=> #(#(xs :source #()) #(b :map #(xs)) #(zs :sink #(b)))
+(flow/remove-node chain 'a)
+;error> flow chain: node a: node a is still read by b; remove or reconnect them first, or give :splice true
+```
+
+`flow/inline` flattens a subflow into its graph, naming the inner nodes `outer/inner`:
+
+```lisp
+(define enrichment
+  (flow enrichment
+    (:inputs  {:in lookup})
+    (:outputs {:out tidy})
+    (lookup (flow/map inc))
+    (tidy   (flow/map dec) :in lookup)))
+
+(flow orders
+  (src (flow/source (list 1 2)))
+  (enrich (flow/subflow enrichment) :in src)
+  (out (flow/sink println) :in enrich))
+
+(flow/outline (flow/inline orders))
+;=> #(#(src :source #()) #(enrich/lookup :map #(src)) #(enrich/tidy :map #(enrich/lookup)) #(out :sink #(enrich/tidy)))
+```
+
+### Testing a flow with its ends swapped
+
+A flow is tested by giving it a source of known values and a sink that collects, in place of the real ones.
+`flow/with-fixture` takes a map from node id to the replacement: a sequence or channel for a source, a function or
+channel for a sink. The graph keeps its shape, so only the two ends differ:
+
+```lisp
+(flow greet
+  (names (flow/source (list "ann" "bob")))
+  (loud  (flow/map (lambda (s) (.ToUpper s))) :in names)
+  (show  (flow/sink println) :in loud))
+
+(define saved (atom '()))
+
+(define under-test
+  (flow/with-fixture greet
+    {'names (list "test")
+     'show  (lambda (s) (swap! saved cons s))}))
+
+(get (get (get under-test :nodes) 'names) :fn)
+;=> ("test")
+(empty? (flow/diff greet under-test))
+;=> true
+```
+
+Nothing has run: the replaced flow is data, and starting it is the interpreter's job. The same can be done a node at a
+time with `flow/replace-node`, which takes a descriptor, or just the function a stage runs, as in
+`(flow/replace-node g 'save-batch collect)`.
+
 ## Mistakes
 
 The forms are read when they are expanded, so a slip in the clauses is reported with the line it is on. The graph is
