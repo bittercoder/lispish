@@ -23,9 +23,11 @@ thousands.
 `(wait-exit pid)` gives a task for the reason the process ended, which is `:normal` when its function returned (and it
 gives it at once if the process has ended already).
 
-All processes run on one thread at a time and take turns where they wait, or when they've used up a turn. So a process
-can read and change what it has without another changing it at the same moment, and tests of them are repeatable. (There
-is more on threads in [Inspecting and grouping](process-tools.md).)
+Processes run on a thread for each core, so several can run at the same time. Processes on the same thread take turns
+where they wait, or when they've used up a turn. There is more on threads in [Inspecting and grouping](process-tools.md).
+
+A process can also use [channels](channels.md). See [channels and mailboxes](actors.md#compared-with-what-you-know) for
+when to use which.
 
 ## Receive
 

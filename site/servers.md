@@ -36,6 +36,26 @@ and what a clause gives is `(reply value new-state)`, `(noreply new-state)` or `
 
 The server is the function `counter`, as a process is any function, so it's started with `spawn`, or `spawn-link`.
 
+### Answering on a channel
+
+A request can carry a [channel](channels.md) for its answer. The sender then takes the answer from that channel and
+doesn't need `call`. With [`select`](channel-select.md), it can wait for several answers, or for an answer and a
+timeout.
+
+```lisp
+(sharing-check :strict)
+(defserver numbers
+  (init () 0)
+  (tell (list :next reply) n (do (>! reply (+ n 1)) (noreply (+ n 1)))))
+
+(define server (spawn numbers))
+(define reply (chan 2))
+(tell server (list :next reply))
+(tell server (list :next reply))
+(await (go (list (<! reply) (<! reply))))
+;=> (1 2)
+```
+
 ## When it goes wrong
 
 A server that gets a request that no clause fits crashes, as does one with an error in a clause, and the process that

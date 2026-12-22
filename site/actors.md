@@ -79,8 +79,9 @@ keeping in mind when you decide what a process should own.
   calling a function, and by getting the answer later.
 - **Tasks and `async`:** a task is a value for a result that will arrive. An actor is a long lived thing with state that
   you talk to. They work together, as a process waits for its messages with `await`.
-- **Channels:** a [channel](channels.md) is a place values go through, and it doesn't care who's on either end. An actor
-  is somebody you send to. Both are in Lispish and they mix fine, so use whichever matches the shape of the problem.
+- **Channels:** use a mailbox to send to a particular process. Use a [channel](channels.md) when it doesn't matter who
+  takes each value. A channel can also make the sender wait, while `send` never does. A program can use both, and can
+  [connect them](channel-mailboxes.md).
 
 ## When to reach for it
 

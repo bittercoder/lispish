@@ -23,7 +23,8 @@ buffer, so a put waits until something takes the value.
 `>!` and `<!` wait without blocking the thread. Use them inside `define-async`, `async-lambda` or a `go` block. At the
 top level they're an error, so wrap them in `go`, as in `(await (go (<! ch)))`.
 
-Several tasks and processes can share one channel. A channel is a value, so you can pass it to a function or capture it.
+Several tasks and [processes](processes.md) can share one channel. A channel is a value, so you can pass it to a
+function or capture it. [Channels and mailboxes](actors.md#compared-with-what-you-know) says when to use which.
 
 ## Buffers
 
@@ -134,5 +135,26 @@ was closed first.
 ;=> false
 ```
 
-To wait on several channels at once, see [Choosing between channels](channel-select.md). See also
-[Channels and processes](channel-processes.md) and [Channel functions](channel-functions.md).
+## Looking inside
+
+`(chan-info ch)` returns a map describing a channel. Its keys are `:kind`, `:capacity`, `:count` (the number of
+buffered values), `:pending-puts`, `:pending-takes`, `:closed?`, `:error`, and the totals `:in`, `:out` and `:dropped`.
+
+```lisp
+(define ch (chan 2 :slide))
+(doseq (x '(1 2 3)) (offer! ch x))
+(let (info (chan-info ch))
+  (list (get info :kind) (get info :count) (get info :in) (get info :dropped)))
+;=> (:sliding 2 3 1)
+```
+
+`>!` and `<!` await the tasks that `chan-put` and `chan-take` return. Call those two yourself when you need the tasks,
+for example to wait for several at once. The [reference](reference/channels.md) lists every channel function.
+
+### Limits
+
+A channel can have at most 1,024 puts and 1,024 takes waiting. One more throws an error. Reaching the limit usually
+means that nothing is taking from the channel, or nothing is putting to it.
+
+To wait on several channels at once, see [Choosing between channels](channel-select.md). To move values between a
+channel and a mailbox, see [Connecting channels and mailboxes](channel-mailboxes.md).

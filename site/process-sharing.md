@@ -36,6 +36,25 @@ To keep to what is safe, give a process only values that can't be changed (see `
 process that has to change something shared can hold an `atom`, changed with `swap!`, or ask a [server](servers.md) to
 do it. Gut feel is the server is the better of the two once there's more than one value involved.
 
+A [channel](channels.md) is safe to share, because it only changes through its own operations. You can pass one to
+`spawn`, capture it or send it:
+
+```lisp
+(define lines (chan))
+(define done (chan 3))
+
+(define worker
+  (spawn (async-lambda ()
+           (doseq-chan (line lines)
+             (>! done (str line "!"))))))
+
+(await (go (doseq (x '("a" "b" "c")) (>! lines x))
+           (close! lines)))
+(await (wait-exit worker))
+(list (poll! done) (poll! done) (poll! done))
+;=> ("a!" "b!" "c!")
+```
+
 ## The sharing check
 
 `spawn` looks at its arguments, and at the variables its function uses that were made inside another function, and says

@@ -52,7 +52,7 @@ that's over one, split it.
 
 Work from the top of this list, and stop when the page is within the limits.
 
-1. **Cut.** Remove repetition, and anything another page already covers. Link to that page.
+1. **Cut.** Remove repetition, and anything [another page owns](#one-home-for-each-topic). Link to that page.
 2. **Group.** Put related `##` sections under one broader `##`, and make them `###` headings. Only `##` headings appear
    in the right navigation.
 3. **Split the page.** Move a whole topic to a new page in the same chapter.
@@ -64,7 +64,7 @@ Split by what the reader is trying to do:
 | Basics | What it is, the first example, the common forms |
 | Going further | One page for each larger feature, such as choosing between channels |
 | Using it with something else | How it works with processes, async code or .NET |
-| Lookup | Function tables, options, limits |
+| Lookup | Options and limits. The generated reference lists the functions |
 
 Each new page has to stand alone. Give it a first sentence that says what it's about, define or link the terms it uses,
 and repeat the definitions its examples need. Name it for its topic ("Choosing between channels"), not "Channels,
@@ -78,6 +78,19 @@ After a split:
 - Keep the first page's file name, so that links to it still work.
 - Search the whole repository for links to the headings you moved, and update them.
 - Run `pnpm test`. A broken link or anchor on the site fails it.
+
+## One home for each topic
+
+Explain each topic on one page. Elsewhere, link to it.
+
+Before you write a section, search `site/` for the topic. If another page owns it, add to that page or link to it. When
+you split a page, check the pieces against the neighbouring chapters as well as against each other.
+
+- A feature that joins two topics gets a page only if neither topic can hold it. Name the page for the task:
+  "Connecting channels and mailboxes", not "Channels and processes", which sounds like a second page on processes.
+- Put a recipe with the thing it teaches. A supervised pool of workers belongs with supervisors.
+- When a reader has to choose between two features, say which to use in one place and link there from both.
+- Don't list functions by hand. The generated reference already does, so link to it.
 
 ## Rules for sentences
 

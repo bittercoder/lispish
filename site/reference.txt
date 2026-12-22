@@ -77,7 +77,7 @@ guide: actors.md processes.md process-failure.md servers.md supervisors.md proce
 names: demonitor exit exit-reason group-join group-leave group-members group-send groups link monitor parent pid? process-alive? process-info process-mailbox processes receive-message receive-timeout? register registered self send spawn spawn-link spawn-monitor trap-exit unlink unregister wait-exit whereis
 [Channels]
 area: channels
-guide: channels.md channel-select.md channel-processes.md channels-dotnet.md
+guide: channels.md channel-select.md channel-mailboxes.md channels-dotnet.md
 names: forward mailbox->chan stop-forward alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout ->reader ->writer ->async-seq chan-token chan-from-token from-reader from-async-seq to-writer from-writer
 [Channel stages]
 area: ch

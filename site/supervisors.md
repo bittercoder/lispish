@@ -51,6 +51,31 @@ first. `(call supervisor :which-children)` gives the id and pid of each that is 
 ;=> :normal
 ```
 
+## A pool of workers
+
+Processes that take from the same [channel](channels.md) share the work, and each value goes to only one of them. A
+supervisor can restart a worker that crashes, which keeps the pool going.
+
+The job a worker was doing when it crashed is lost. If a job matters, keep a record of it until it's done.
+
+```lisp
+(define jobs (chan 4))
+(define done (chan 10))
+
+(define-async (pool-worker id)
+  (doseq-chan (job jobs)
+    (>! done (* job job))))
+
+(define pool
+  (spawn supervisor :one-for-one
+         (list (transient (child :w1 pool-worker 1))
+               (transient (child :w2 pool-worker 2)))))
+
+(await (onto-chan! jobs '(1 2 3 4 5 6)))
+(await (go (sort (list (<! done) (<! done) (<! done) (<! done) (<! done) (<! done)))))
+;=> (1 4 9 16 25 36)
+```
+
 ## Trees
 
 A supervisor can be the child of another, which is how a program is made into a tree, with what can fail often at the

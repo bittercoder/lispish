@@ -92,4 +92,16 @@ gives `(pid ref)`, and `(demonitor ref)` stops the message. `ref?` tells whether
 ;=> :normal
 ```
 
+## Channel operations
+
+When a process ends, every `chan-take`, `chan-put`, `alts` or `select` it started on a [channel](channels.md) is
+withdrawn. That includes `<!` and `>!`. It doesn't matter how the process ends: exit, kill, a crash or a linked exit.
+
+A withdrawn operation leaves the channel's queue, so it can't swallow a later value, and the pending counts in
+[`chan-info`](channels.md#looking-inside) go down. If a take had already received a value when the process ended, that
+value is lost, as a message sent to the process would be.
+
+A task created in a process is cancelled when the process ends, even if another process holds it. Share the channel,
+not the task. The [.NET adapters](channels-dotnet.md) use their own cancellation tokens.
+
 Next up are [servers](servers.md), the usual shape for a process that answers requests.

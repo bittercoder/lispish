@@ -126,4 +126,4 @@ waits, the operation is withdrawn, and the task is cancelled.
 | `(->async-seq ch)` | an `IAsyncEnumerable<object>` of the channel |
 | `(chan-token ch)` | a `CancellationToken` cancelled when the channel closes |
 | `(chan-from-token token)` | a channel that closes when the token is cancelled |
-| `(chan-take ch [token])`, `(chan-put ch value [token])` | as in [channel functions](channel-functions.md), cancellable |
+| `(chan-take ch [token])`, `(chan-put ch value [token])` | as in [channels](channels.md), cancellable |

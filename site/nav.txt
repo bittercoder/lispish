@@ -93,8 +93,7 @@ process-tools.md
 [Channels]
 channels.md
 channel-select.md
-channel-processes.md
-channel-functions.md
+channel-mailboxes.md
 channel-stages.md
 channel-broadcast.md
 channels-dotnet.md
