@@ -1,0 +1,177 @@
+// Rich output: the registry of what draws a media type, with a fake document.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import {
+    draw, hasRenderer, hydrate, mermaidRenderer, redraw, registerRenderer, renderers, replaceOrAppend, richOf, sanitise,
+    scriptLoader, showVisual, tableRenderer, themeOf, visualElement,
+} from '../../src/Lispish.Wasm/wwwroot/lispish-visuals.js';
+
+class Node {
+    attributes = [];
+    children = [];
+    textContent = '';
+    constructor(localName = 'pre') { this.localName = localName; this.ownerDocument = fakeDocument; }
+    getAttribute(name) { return this.attributes.find(a => a.name === name)?.value ?? null; }
+    setAttribute(name, value) { this.removeAttribute(name); this.attributes.push({ name, value: String(value) }); }
+    removeAttribute(name) { this.attributes = this.attributes.filter(a => a.name !== name); }
+    replaceChildren(...nodes) {
+        this.children = nodes.filter(n => n instanceof Node);
+        this.textContent = nodes.filter(n => typeof n === 'string').join('');
+    }
+    append(...nodes) { for (const node of nodes) { this.children.push(node); node.parent = this; } }
+    replaceWith(node) { this.parent.children[this.parent.children.indexOf(this)] = node; node.parent = this.parent; }
+    remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
+    set className(value) { this.setAttribute('class', value); }
+    set title(value) { this.setAttribute('title', value); }
+    querySelectorAll(selector) {
+        const wanted = selector.includes('data-state="drawn"') ? n => n.getAttribute('data-state') === 'drawn'
+            : n => n.getAttribute('data-state') === null;
+        return this.children.filter(wanted);
+    }
+    get parentNode() { return this.parent ?? null; }
+    get isConnected() { return true; }
+}
+const fakeDocument = { createElement: tag => new Node(tag) };
+const pane = () => Object.assign(new Node('pre'), { ownerDocument: fakeDocument });
+
+beforeEach(() => renderers.clear());
+
+test('what is drawn is found by the media type, and a text type has nothing to draw', () => {
+    registerRenderer('x/y', { render: () => 1 });
+    assert.ok(hasRenderer('x/y'));
+    assert.ok(!hasRenderer('x/z'));
+    assert.equal(richOf({ mediaType: 'text/plain', bundle: { 'text/plain': 'a' } }, 'a', 'light'), null);
+    assert.equal(richOf({ mediaType: 'x/y', bundle: {} }, 'a'), null);
+    assert.deepEqual(richOf({ mediaType: 'x/y', updateId: 'g', bundle: { 'x/y': 'p' } }, 'a'),
+        { mediaType: 'x/y', payload: 'p', plain: 'a', updateId: 'g' });
+});
+
+test('a visual is as the site writes it, with the plain text only where it differs', () => {
+    const same = visualElement({ mediaType: 'x/y', payload: 'p', plain: 'p', updateId: null }, fakeDocument);
+    assert.deepEqual(same.attributes, [{ name: 'class', value: 'lispish-visual' }, { name: 'data-mime', value: 'x/y' }]);
+    assert.equal(same.textContent, 'p');
+    const other = visualElement({ mediaType: 'x/y', payload: 'p', plain: 'q', updateId: 'g' }, fakeDocument);
+    assert.deepEqual(other.attributes.map(a => a.name), ['class', 'data-mime', 'data-plain', 'data-update-id']);
+});
+
+test('a visual is drawn from its text, again with another theme, and is its text if drawing fails', async () => {
+    const themes = [];
+    registerRenderer('x/y', { label: 'Thing', render: (payload, { theme }) => { themes.push(theme); return Object.assign(new Node('svg'), { id: payload }); } });
+    const element = visualElement({ mediaType: 'x/y', payload: 'p', plain: 'p' }, fakeDocument);
+    await draw(element, 'light');
+    assert.equal(element.getAttribute('data-state'), 'drawn');
+    assert.equal(element.children[0].id, 'p');
+    assert.equal(element.getAttribute('aria-label'), 'Thing');
+    await draw(element, 'dark');
+    assert.deepEqual(themes, ['light', 'dark']);
+    assert.equal(element.children[0].id, 'p'); // from the payload, not from the picture
+
+    registerRenderer('x/bad', { render: () => { throw new Error('nope'); } });
+    const bad = visualElement({ mediaType: 'x/bad', payload: 'src', plain: 'src' }, fakeDocument);
+    await draw(bad, 'light');
+    assert.equal(bad.getAttribute('data-state'), 'failed');
+    assert.equal(bad.textContent, 'src');
+    assert.match(bad.getAttribute('title'), /nope/);
+});
+
+test('hydrate draws those that are not drawn, and redraw those that are', async () => {
+    const seen = [];
+    registerRenderer('x/y', { render: (p, { theme }) => { seen.push(`${p}:${theme}`); return new Node('svg'); } });
+    const root = pane();
+    root.append(visualElement({ mediaType: 'x/y', payload: 'a', plain: 'a' }, fakeDocument));
+    await hydrate(root, 'light');
+    await hydrate(root, 'light'); // already drawn
+    await redraw(root, 'dark');
+    assert.deepEqual(seen, ['a:light', 'a:dark']);
+});
+
+test('output with the id of one shown before takes its place', () => {
+    registerRenderer('x/y', { render: () => new Node('svg') });
+    const output = pane();
+    const rich = (payload, updateId) => ({ mediaType: 'x/y', updateId, bundle: { 'x/y': payload } });
+    showVisual(output, rich('one', 'g'), 'one', 'light');
+    showVisual(output, rich('other', 'h'), 'other', 'light');
+    showVisual(output, rich('two', 'g'), 'two', 'light');
+    assert.equal(output.children.length, 2);
+    assert.equal(output.children[0].getAttribute('data-update-id'), 'g');
+    assert.equal(output.children[1].getAttribute('data-update-id'), 'h');
+    const text = new Node('span');
+    replaceOrAppend(output, text, null);
+    assert.equal(output.children.length, 3);
+});
+
+test('text that is not rich is not a visual', () => {
+    assert.equal(showVisual(pane(), { mediaType: 'text/plain', bundle: { 'text/plain': 'a' } }, 'a', 'light'), null);
+});
+
+test('the theme is the one chosen, or else the system', () => {
+    assert.equal(themeOf({ dataset: {} }, true), 'dark');
+    assert.equal(themeOf({ dataset: {} }, false), 'light');
+    assert.equal(themeOf({ dataset: { theme: 'light' } }, true), 'light');
+});
+
+test('mermaid is drawn strictly, with the theme, from what is loaded once drawing is asked for', async () => {
+    const calls = [];
+    const mermaid = {
+        initialize: options => calls.push(options),
+        render: async (id, text) => ({ svg: `<svg>${text}</svg>` }),
+    };
+    const svg = Object.assign(new Node('svg'), { id: 'made' });
+    globalThis.document = { createElement: () => ({ set innerHTML(v) { this.html = v; }, content: { get firstElementChild() { return Object.assign(svg, { from: this.html }); } } }) };
+    let loads = 0;
+    const renderer = mermaidRenderer(async () => { loads++; return mermaid; });
+    assert.equal(loads, 0);
+    await renderer.render('graph TD; A-->B', { theme: 'dark' });
+    await renderer.render('graph TD; A-->B', { theme: 'light' });
+    assert.deepEqual(calls.map(c => [c.securityLevel, c.theme, c.startOnLoad]), [['strict', 'dark', false], ['strict', 'default', false]]);
+    delete globalThis.document;
+});
+
+test('SVG is drawn without scripts, foreign content, handlers or addresses that leave it', () => {
+    const el = (localName, attrs = {}, ...children) => {
+        const node = new Node(localName);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        children.forEach(c => node.append(c));
+        return node;
+    };
+    const root = el('svg', { viewBox: '0 0 1 1' },
+        el('script'), el('foreignObject'), el('use', { href: '#a' }),
+        el('g', { onclick: 'x()', fill: 'url(http://evil/x)' },
+            el('rect', { fill: 'url(#grad)', 'xlink:href': 'http://evil', style: 'fill:javascript:1' }),
+            el('path', { d: 'M0 0 L1 1' })));
+    sanitise(root);
+    assert.deepEqual(root.children.map(c => c.localName), ['g']);
+    const [g] = root.children;
+    assert.deepEqual(g.attributes, []);
+    assert.deepEqual(g.children[0].attributes, [{ name: 'fill', value: 'url(#grad)' }]);
+    assert.deepEqual(g.children[1].attributes, [{ name: 'd', value: 'M0 0 L1 1' }]);
+});
+
+test('a table is of text, and not of what the text says', () => {
+    globalThis.document = fakeDocument;
+    const table = tableRenderer().render('{"columns":["a"],"rows":[["<b>x</b>"],[2]]}');
+    const [head, body] = table.children;
+    assert.equal(head.children[0].children[0].textContent, 'a');
+    assert.equal(body.children[0].children[0].textContent, '<b>x</b>');
+    assert.equal(body.children[1].children[0].textContent, '2');
+    delete globalThis.document;
+});
+
+test('a script is loaded once, and again after it failed', async () => {
+    const scripts = [];
+    const doc = { createElement: () => { const s = {}; scripts.push(s); return s; }, head: { append() {} } };
+    globalThis.thing = { ok: true };
+    const load = scriptLoader('./a.js', 'thing', doc);
+    const first = load();
+    assert.equal(load(), first);
+    scripts[0].onload();
+    assert.deepEqual(await first, { ok: true });
+    delete globalThis.thing;
+
+    const failing = scriptLoader('./b.js', 'nothing', doc);
+    const attempt = failing();
+    scripts[1].onerror();
+    await assert.rejects(attempt, /could not be loaded/);
+    failing();
+    assert.equal(scripts.length, 3);
+});
