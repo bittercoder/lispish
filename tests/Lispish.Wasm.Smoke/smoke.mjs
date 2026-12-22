@@ -37,6 +37,11 @@ const tests = {
         assert.deepEqual(await once('(+ 1 2)'), [['value', '3']]);
     },
 
+    async 'the types of System.Threading.Channels are found, as the page on channels and .NET uses them'() {
+        assert.deepEqual(await once(`(define sink (System.Threading.Channels.Channel:CreateUnbounded<System.Int32>))
+            (await (to-writer (to-chan '(1 2 3)) (.Writer sink)))
+            (.Count (.Reader sink))`).then(o => o.at(-1)), ['value', '3']);
+    },
     async 'a fresh run prints and returns values'() {
         assert.deepEqual(await once('(System.Console:WriteLine "hi") (+ 1 2)'),
             [['printed', 'hi\n'], ['value', 'nil'], ['value', '3']]);
