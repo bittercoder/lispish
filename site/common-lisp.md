@@ -1,90 +1,148 @@
-# Common Lisp names
+# Lispish for Common Lisp developers
 
-The `common-lisp` module adds the Common Lisp names and shapes of commonly used forms, so that examples from a Common
-Lisp tutorial run. Lispish follows Clojure, so without the module they don't. The module is written in Lispish, ships
-with the language and changes nothing for a program that doesn't require it.
+Lispish is a Lisp, but it follows Clojure's names and shapes more than Common Lisp's. This page lists the differences.
 
-## Asking for it
+To run code from a Common Lisp tutorial, use the [`common-lisp` module](common-lisp-module.md). It adds `defun`,
+`loop`, `defclass` and many other names. The Lispish side of this page is the language without it.
 
-`require` finds the module by name, like any [module](modules.md). Refer the names you want:
+## Definitions
 
-```lisp
-(require common-lisp :refer (defun defparameter mapcar remove-if-not evenp t))
+Use `define` for functions and variables. `set!` assigns a name that exists.
 
-(defparameter *numbers* '(1 2 3 4 5 6))
-(defun square (x) (* x x))
-(mapcar #'square (remove-if-not #'evenp *numbers*))
-;=> (4 16 36)
-```
-
-`#'f` is read as `f`, with or without the module, because you name a function by its symbol in Lispish. A file of your
-own called `common-lisp.lsp` is found before the module.
-
-## What it gives
-
-| Names | Meaning |
-| --- | --- |
-| `defun`, `defparameter`, `defvar` | `define`. `defun` takes `&rest` and ignores a docstring. `defvar` keeps a value the name already has. |
-| `setf` | `set!` for any number of pairs. A place is a defined name, a member such as `(.Capacity sb)`, or an element. |
-| `t`, `let`, `let*`, `cond` | the Common Lisp shapes, shown below |
-| `mapcar`, `funcall`, `1+`, `1-`, `evenp`, `oddp` | `map`, a call, `inc`, `dec`, `even?`, `odd?` |
-| `equal`, `eql` | `equals`. For lists and strings, `eql` is true only if they're one object. |
-| `remove-if`, `remove-if-not`, `every`, `butlast` | `every` takes several lists, as `mapcar` does |
-| `member`, `adjoin`, `union`, `intersection`, `set-difference` | on lists, with `:test` |
-| `concatenate` | to `'string`, `'list` or `'vector` |
-| `null`, `length` | `null` is true of `nil` and `()`. `length` is `count`. |
-| `expt`, `pi`, `log` | `expt` is exact for integers. `(log x base)` takes a base. |
-| `intern` | a symbol with the given name |
-| `dolist`, `dotimes`, `loop`, `return`, `defstruct` | [loops and structures](common-lisp-forms.md) |
-| `make-hash-table`, `gethash`, `make-array`, `aref`, `elt`, `vector-push-extend` | [tables and arrays](common-lisp-forms.md) |
-| `values`, `multiple-value-bind`, `typep`, `typecase`, `type-of`, `cl-typep` | [values and types](common-lisp-forms.md#values-and-types) |
-| `cons`, `car`, `cdr` | [dotted pairs](common-lisp-forms.md#dotted-pairs) |
-| `defclass`, `make-instance`, `slot-value`, `defmethod`, `describe` | [classes and methods](common-lisp-classes.md) |
-
-## Binding and conditions
-
-`let` takes a list of bindings, and makes all the values before it binds any. A `cond` clause holds a test and its
-results. A clause with no result returns the value of the test.
-
-```lisp
-(require common-lisp :refer (let cond t defun))
-
-(defun classify (n)
-  (cond ((< n 0) 'negative)
-        ((= n 0) 'zero)
-        (t 'positive)))
-
-(let ((a 1) (b -5))
-  (list (classify a) (classify b) (classify 0)))
-;=> (positive negative zero)
-```
-
-`defvar` leaves an existing value alone:
-
-```lisp
-(require common-lisp :refer (defvar setf))
-
-(defvar *count* 1)
-(defvar *count* 100)
-(setf *count* (+ *count* 1))
+```compare commonlisp
+(defun square (x)
+  (* x x))
+(square 4)
+---
+(define (square x)
+  (* x x))
+(square 4)
+;=> 16
+===
+(defparameter *count* 1)
+(setf *count* 2)
+---
+(define *count* 1)
+(set! *count* 2)
 *count*
+;=> 2
+===
+(defun f (a &rest more) more)
+---
+(define (f a & more) more)
+(f 1 2 3)
+;=> (2 3)
+===
+(defmacro m (&body body)
+  `(progn ,@body))
+---
+(defmacro m (& body)
+  `(do ,@body))
+(m 1 2)
 ;=> 2
 ```
 
-`let` and `cond` are Lispish's own forms until you refer the module's. The module's apply only to the code you write.
-Macros from elsewhere and the language's library keep their meaning.
+Functions take [`&optional` and `&key`](functions.md#optional-parameters) parameters. Macros don't.
 
-## Where it differs from Common Lisp
+## Forms
 
-- `nil` is false, but `()` is true, as everywhere in Lispish. Test an empty result with `null` or `empty?`.
-- Case is kept: `'Foo` and `'foo` are different symbols.
-- There's no `tagbody` or `go`. Use `while`, `loop` or recursion.
-- `defmacro` takes no `&optional` or `&key` parameters. `&body` is read as `&` in any parameter list.
+`let` and `cond` take their parts flat, without a list around each pair. `let` binds in order, as `let*` does.
 
-`format` is Lispish's own, with or without the module. Given `nil` or `t` first, it reads Common Lisp's `~`
-directives. `t` prints and returns `nil`. It can't write to a stream or string builder.
-
-```lisp
-(format nil "~A scored ~D~%" "Ann" 7)
-;=> "Ann scored 7\n"
+```compare commonlisp
+(let* ((a 1)
+       (b (+ a 1)))
+  b)
+---
+(let (a 1
+      b (+ a 1))
+  b)
+;=> 2
+===
+(cond ((< 5 0) "negative")
+      (t "positive"))
+---
+(cond (< 5 0) "negative"
+      :else "positive")
+;=> "positive"
+===
+(progn (print "a") 2)
+---
+(do (println "a") 2)
+;out> a
+;=> 2
+===
+(mapcar #'1+ '(1 2 3))
+---
+(map inc '(1 2 3))
+;=> (2 3 4)
+===
+(funcall f 1 2)
+---
+(f 1 2)
 ```
+
+A name holds one value, whether it's a function or not. You pass a function by its name and call it like any other.
+`#'f` is read as `f`.
+
+## Values
+
+`true` is `t`. `nil` and `false` are the only false values, so the empty list is true.
+
+```compare commonlisp
+(if '() "yes" "no")
+; returns "no"
+---
+(if '() "yes" "no")
+;=> "yes"
+===
+(eq 'Foo 'foo)
+; returns t
+---
+(equals 'Foo 'foo)
+;=> false
+===
+(equal '(1 2) '(1 2))
+---
+(= '(1 2) '(1 2))
+;=> true
+```
+
+Test for an empty list with `empty?`. Case is kept, so `Foo` and `foo` are different names. A
+[vector](collections.md#vectors) `#(1 2 3)` can't be changed.
+
+`car` and `cdr` work, and `first` and `rest` are the usual names. There are no dotted pairs without the module.
+
+## Errors and cleanup
+
+Errors are .NET exceptions, caught with [`try`](exceptions.md).
+
+```compare commonlisp
+(handler-case (error "boom")
+  (error (e) (format nil "~a" e)))
+---
+(try (raise-error "boom")
+  (catch System.Exception e
+    (.Detail e)))
+;=> "boom"
+===
+(unwind-protect (+ 1 2)
+  (print "done"))
+---
+(try (+ 1 2)
+  (finally (println "done")))
+;out> done
+;=> 3
+```
+
+There are no restarts.
+
+## What works differently
+
+- [Modules](modules.md) take the place of packages.
+- [Records](records.md) take the place of structures, and can't be changed.
+- [Generic functions](generics.md) and [classes](classes.md) take the place of CLOS. Their syntax differs.
+- There's no `loop` macro. Use [recursion](recursion.md), `while` or a [sequence function](sequences.md).
+- There's no `tagbody` or `go`.
+
+The module adds `loop`, [structures](common-lisp-forms.md#structures) and
+[CLOS-style classes](common-lisp-classes.md).

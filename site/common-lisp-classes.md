@@ -1,6 +1,6 @@
 # Common Lisp classes and methods
 
-The [`common-lisp` module](common-lisp.md) has `defclass`, `make-instance` and `defmethod`. A class made this way is a
+The [`common-lisp` module](common-lisp-module.md) has `defclass`, `make-instance` and `defmethod`. A class made this way is a
 .NET class, with an `object` property for each slot.
 
 ## Classes

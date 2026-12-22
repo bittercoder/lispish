@@ -34,7 +34,7 @@ places, in order:
 1. The folder of the file that requires it.
 2. Each folder above that one.
 3. The folder the program was started in.
-4. The modules that ship with the language. There is one, [`common-lisp`](common-lisp.md).
+4. The modules that ship with the language. There is one, [`common-lisp`](common-lisp-module.md).
 
 ```lisp no-run
 (require acme.strings :as s)

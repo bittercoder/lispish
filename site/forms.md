@@ -47,11 +47,10 @@ with [macros](macros.md).
 `if` returns a value, so it does the job of both C#'s `if` statement and its `?:` operator. There's no `return`: a
 function returns the value of its last form.
 
-```csharp
+```compare csharp
+var total = 250;
 var size = total > 100 ? "large" : "small";
-```
-
-```lisp
+---
 (define total 250)
 (define size (if (> total 100) "large" "small"))
 size

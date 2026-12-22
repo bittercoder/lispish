@@ -232,6 +232,34 @@ Inviting the reader to change something works well, since our examples run:
 
 Use it where there is something to see, not on every page.
 
+## Comparing languages
+
+Show two languages side by side, never one block above the other. Use a `compare` fence, with the other language on the
+left and Lispish on the right:
+
+````markdown
+```compare csharp
+var total = price * 3;
+---
+(define total (* price 3))
+===
+x => x * 2
+---
+(=> x (* x 2))
+```
+````
+
+- A line of `---` splits the two sides of a row, and a line of `===` starts the next row. Put one idea in each row, so
+  that the two sides line up.
+- The fence takes `csharp`, `clojure` or `commonlisp`. For another language, add it to the site builder first.
+- Give results with `;=>`, `;out>` or `;error>` on the Lispish side. The tests run a row that has one, on its own, so it
+  has to define what it uses.
+- Check the other side against that language's documentation. Nothing runs it.
+- A `compare` block can't be edited or run by the reader. If there's something worth trying, add a `lisp` example after
+  it that shows more, not the same code again.
+
+This is for comparing languages. C# that calls into Lispish, or hosts it, is ordinary code and uses a `csharp` fence.
+
 ## Forms, lists and tables
 
 - For several forms that each do one thing, give each its own short paragraph that starts with the form:

@@ -45,7 +45,8 @@ If you're new to Lisp, read these in order. They assume you know C#.
 4. [Functions](functions.md) and [quoting](quoting.md).
 
 Then pick any chapter from the sidebar. [Getting started](getting-started.md) shows you how to run the examples and
-install Lispish. If you know Clojure, start with [Lispish for Clojure developers](clojure.md).
+install Lispish. If you know Clojure, start with [Lispish for Clojure developers](clojure.md). There is also a page
+[for Common Lisp developers](common-lisp.md).
 
 You can also go straight to [channels](channels.md), [flows](flows-overview.md), [web APIs](web.md), the
 [formatter](formatter.md), [Parinfer](parinfer.md) or [editor setup](editor-setup.md).

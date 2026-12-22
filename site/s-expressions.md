@@ -5,17 +5,19 @@ a list of s-expressions in parentheses, separated by spaces.
 
 Calls, operators, `if` and declarations are all written as lists, with the thing to do first:
 
-```csharp
+```compare csharp
 Math.Max(3, 7)
-1 + 2 + 3
-name.ToUpper()
-```
-
-```lisp
+---
 (System.Math:Max 3 7)
 ;=> 7
+===
+1 + 2 + 3
+---
 (+ 1 2 3)
 ;=> 6
+===
+"ada".ToUpper()
+---
 (.ToUpper "ada")
 ;=> "ADA"
 ```
@@ -30,14 +32,14 @@ Read `(f a b)` as `f(a, b)`. The opening parenthesis moves in front of the funct
 Operators are functions, so `+` comes first too and takes as many arguments as you give it. There's no operator
 precedence to remember, because the parentheses say what happens first.
 
-```csharp
+```compare csharp
 (2 + 3) * 4
-2 + 3 * 4
-```
-
-```lisp
+---
 (* (+ 2 3) 4)
 ;=> 20
+===
+2 + 3 * 4
+---
 (+ 2 (* 3 4))
 ;=> 14
 ```

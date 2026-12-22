@@ -2,12 +2,10 @@
 
 `(define name value)` gives a value a name. It plays the part of a field, or of a local declared with `var`.
 
-```csharp
+```compare csharp
 var price = 20;
 var total = price * 3;
-```
-
-```lisp
+---
 (define price 20)
 (define total (* price 3))
 total
@@ -22,15 +20,13 @@ that code runs. To define a function, see [Functions](functions.md).
 `let` makes names that last only as long as its body. The names and values go in pairs, and each value can use the
 names before it.
 
-```csharp
+```compare csharp
 {
     var price = 20;
     var total = price * 3;
     return total + 5;
 }
-```
-
-```lisp
+---
 (let (price 20
       total (* price 3))
   (+ total 5))

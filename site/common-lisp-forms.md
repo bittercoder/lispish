@@ -1,6 +1,6 @@
 # Common Lisp loops and data
 
-The [`common-lisp` module](common-lisp.md) gives loops, structures, tables, arrays and type tests their Common Lisp
+The [`common-lisp` module](common-lisp-module.md) gives loops, structures, tables, arrays and type tests their Common Lisp
 shapes. Each example requires the names it uses.
 
 ## Loops

@@ -25,6 +25,11 @@ clojure.md
 clojure-data.md
 clojure-abstractions.md
 clojure-dotnet.md
+[Lispish for Common Lisp developers]
+common-lisp.md
+common-lisp-module.md
+common-lisp-forms.md
+common-lisp-classes.md
 [Values]
 values.md
 numbers.md
@@ -90,9 +95,6 @@ class-members.md
 [Modules]
 modules.md
 loading.md
-common-lisp.md
-common-lisp-forms.md
-common-lisp-classes.md
 [Async]
 async.md
 async-dotnet.md
