@@ -37,7 +37,8 @@ see: resources.md using
 [Control flow and binding]
 area: control binding async errors
 guide: conditionals.md pipelines.md recursion.md macros.md async.md errors.md raising-errors.md
-see: pipelines.md -> ->> => doto
+see: pipelines.md -> ->> doto
+see: lambdas.md =>
 see: recursion.md dotimes while doseq
 see: async.md define-async delay-async
 see: raising-errors.md check-arg
@@ -66,8 +67,9 @@ see: format.md format net-format cj-format printf
 see: common-lisp.md cl-format
 names: display! display-bundle displayed-bundle displayed-update-id displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
 [Types, unions and matching]
-guide: values.md keywords.md unions.md pattern-matching.md records.md generics.md protocols.md
-see: pattern-matching.md match defpattern
+guide: values.md keywords.md unions.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
+see: pattern-matching.md match
+see: custom-patterns.md defpattern
 area: types unions patterns match-check match
 kind: built-in-type record-type type-alias
 names: type-name? instance? satisfies? record-fields forget-record union-missing union-value
