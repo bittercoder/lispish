@@ -290,21 +290,21 @@ public sealed class Chan
         {
             var next = node.Next;
             var take = node.Value;
-            if (!take.Commit.IsActive) Remove(_takes, node);
+            if (!take.Commit.IsActive) _takes.Remove(node);
             else if (!ReferenceEquals(take.Commit, put.Commit))
             {
                 var claim = ChanCommit.TryClaimBoth(put.Commit, take.Commit);
                 if (claim == PairClaim.FirstDead) return Outcome.Done;
                 if (claim == PairClaim.Both)
                 {
-                    Remove(_takes, node);
+                    _takes.Remove(node);
                     _totalIn++;
                     _totalOut++;
                     outbox.Add(take, new ChanTakeResult(ChanTakeStatus.Taken, put.Value));
                     outbox.Add(put, true);
                     return Outcome.Done;
                 }
-                Remove(_takes, node);
+                _takes.Remove(node);
             }
             node = next;
         }
@@ -335,7 +335,7 @@ public sealed class Chan
             if (put.Commit.TryClaim()) outbox.Add(put, false);
             return Outcome.Done;
         }
-        PurgeDead(_puts);
+        PurgeDead(_puts, static p => !p.Commit.IsActive);
         if (_puts.Count >= MaxPending) throw new ChanPendingLimitException(MaxPending, "puts");
         _puts.AddLast(put);
         return Outcome.Parked;
@@ -367,7 +367,7 @@ public sealed class Chan
             {
                 var next = node.Next;
                 var put = node.Value;
-                Remove(_puts, node);
+                _puts.Remove(node);
                 if (put.Commit.TryClaim())
                 {
                     _buffer.Enqueue(put.Value);
@@ -386,12 +386,12 @@ public sealed class Chan
         {
             var next = node.Next;
             var put = node.Value;
-            if (!put.Commit.IsActive) Remove(_puts, node);
+            if (!put.Commit.IsActive) _puts.Remove(node);
             else if (!ReferenceEquals(put.Commit, take.Commit))
             {
                 var claim = ChanCommit.TryClaimBoth(take.Commit, put.Commit);
                 if (claim == PairClaim.FirstDead) return Outcome.Done;
-                Remove(_puts, node);
+                _puts.Remove(node);
                 if (claim == PairClaim.Both)
                 {
                             _totalIn++;
@@ -413,7 +413,7 @@ public sealed class Chan
             if (take.Commit.TryClaim()) outbox.Add(take, new ChanTakeResult(ChanTakeStatus.Empty));
             return Outcome.Done;
         }
-        PurgeDead(_takes);
+        PurgeDead(_takes, static t => !t.Commit.IsActive);
         if (_takes.Count >= MaxPending) throw new ChanPendingLimitException(MaxPending, "takes");
         _takes.AddLast(take);
         return Outcome.Parked;
@@ -422,20 +422,12 @@ public sealed class Chan
     private ChanTakeResult Finished() =>
         _error is null ? new ChanTakeResult(ChanTakeStatus.Closed) : new ChanTakeResult(ChanTakeStatus.Faulted, Error: _error);
 
-    private static void Remove<T>(LinkedList<T> list, LinkedListNode<T> node) => list.Remove(node);
-
-    private static void PurgeDead<T>(LinkedList<T> list) where T : class
+    private static void PurgeDead<T>(LinkedList<T> list, Func<T, bool> isDead)
     {
         for (var node = list.First; node is not null;)
         {
             var next = node.Next;
-            var dead = node.Value switch
-            {
-                ChanPutHandler p => !p.Commit.IsActive,
-                ChanTakeHandler t => !t.Commit.IsActive,
-                _ => false,
-            };
-            if (dead) list.Remove(node);
+            if (isDead(node.Value)) list.Remove(node);
             node = next;
         }
     }
