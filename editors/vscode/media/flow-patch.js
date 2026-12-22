@@ -162,7 +162,7 @@ export function createPatcher(parts, graph) {
   }
 
   /** The text element of an edge's label: the one Mermaid drew, or one added at the middle of the line where it drew none. */
-  function labelOf(dataId, e) {
+  function labelOf(e) {
     if (e.label) return e.label.querySelector("text");
     if (!parts.doc || !e.line) return null;
     const ends = pathEnds(e.line.getAttribute("d"));
@@ -199,7 +199,7 @@ export function createPatcher(parts, graph) {
       if (!drawn?.line) return;
       let b = edgeBound.get(dataId);
       if (!b) {
-        const text = labelOf(dataId, drawn);
+        const text = labelOf(drawn);
         const shown = text?.textContent ?? "";
         // A label that Mermaid drew reads "normal; 0/64" or "slide 10; 0/10" or "0/64": what comes before the occupancy stays.
         const prefix = OCCUPANCY.test(shown) ? (OCCUPANCY.exec(shown)[1] ?? "") : shown ? `${shown}; ` : "";
