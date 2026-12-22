@@ -178,9 +178,22 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     private SExprBase? _wanted;
     private Timer? _timer;
 
+    private Func<SExprBase, bool>[] _taps = []; // replaced whole, so that Post reads it without the lock
+
+    /// <summary>
+    /// Adds a tap: a function that is shown each message as it is posted, from any thread, and says whether it took it,
+    /// in which case the message is not put in the mailbox. A tap must not wait and must not run Lispish code.
+    /// </summary>
+    public void AddTap(Func<SExprBase, bool> tap)
+    {
+        lock (_gate) _taps = [.. _taps, tap];
+    }
+
     /// <summary>Adds a message, from any thread.</summary>
     public void Post(SExprBase message)
     {
+        foreach (var tap in Volatile.Read(ref _taps))
+            if (tap(message)) return;
         bool wake;
         lock (_gate)
         {
