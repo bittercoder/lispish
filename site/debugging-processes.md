@@ -36,7 +36,7 @@ thread it resumes. The helper functions that a macro such as `receive` generates
 ## What a stop pauses
 
 The debugger runs all processes on one thread, so a stop in a process pauses the other processes. Normally they run on
-[a thread per core](process-tools.md#threads).
+[a thread per core](processes.md#threads-and-turns).
 
 A stop doesn't pause everything else. The program's main code, async functions and [flows](debugging-flows.md) that
 aren't running in a process keep going. A stop in the main code leaves processes running too.
