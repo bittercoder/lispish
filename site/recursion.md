@@ -1,6 +1,6 @@
 # Loops and recursion
 
-`dotimes` counts from 0, and `doseq` visits each item of a sequence. Both are for side effects and give `nil`.
+`dotimes` counts from 0, and `doseq` visits each item of a sequence. Use them for side effects. Both return `nil`.
 
 ```lisp
 (dotimes (i 3)
@@ -15,8 +15,10 @@
 ;out> Alan
 ```
 
-To compute something in a loop, write a function that calls itself. A call in **tail position** is the last thing a
-function does, and takes no stack, so this can go on for any number of steps.
+To compute a value in a loop, write a function that calls itself.
+
+A call is in **tail position** when it's the last thing a function does. A tail call takes no stack, so it can repeat
+any number of times.
 
 ```lisp
 (define (sum-to n total)
@@ -28,11 +30,17 @@ function does, and takes no stack, so this can go on for any number of steps.
 ;=> 5000050000
 ```
 
-The branches of `if`, `cond` and `case`, the last expression of `let`, `do`, `when` and `and` or `or`, and a call
-made with `apply` can all be in tail position. So can calls between two functions that call each other. A call
-inside `try` or `using` cannot.
+These can all be in tail position:
 
-In the next version the addition happens after the recursive call returns, so each call waits for the one inside it.
+- the branches of `if`, `cond` and `case`
+- the last expression of `let`, `do`, `when`, `and` and `or`
+- a call made with `apply`
+- calls between two functions that call each other
+
+A call inside `try` or `using` can't be in tail position.
+
+In this version of `sum-to`, the addition happens after the recursive call returns. Each call has to wait for the next
+one, so it isn't a tail call.
 
 ```lisp
 (define (sum-to n)
@@ -44,15 +52,19 @@ In the next version the addition happens after the recursive call returns, so ea
 ;=> 5050
 ```
 
-That is fine for small inputs.
+This is fine for small inputs.
 
 ## Recursion that is too deep
 
-A call that is not in tail position waits for the one inside it, and only so many
-can wait. On your own machine the limit is 10,000, and the error says `Call depth exceeded 10000`, or
-`The stack is full` if each call uses so much of the stack that it runs out first. In the browser the stack is much
-smaller: the limit is a couple of hundred, and the error says `The stack is full`. Both can be caught, but the fix is
-usually to carry a running total in a tail call, or to use a sequence function such as `apply` or [`reduce`](sequences.md#folding-ranges-and-joining).
+Only so many calls can be waiting at once. On your own machine the limit is 10,000, and the error says
+`Call depth exceeded 10000`. If each call uses a lot of stack, the stack can run out first, and the error says
+`The stack is full`.
+
+The browser's stack is much smaller. The limit there is a couple of hundred calls, and the error says
+`The stack is full`.
+
+You can catch both errors, but it's usually better to avoid them. Carry a running total in a tail call, or use a
+sequence function such as `apply` or [`reduce`](sequences.md#folding-ranges-and-joining).
 
 ```lisp
 (define (length-of items so-far)
@@ -63,3 +75,5 @@ usually to carry a running total in a tail call, or to use a sequence function s
 (length-of (apply list (System.Linq.Enumerable:Range 1 5000)) 0)
 ;=> 5000
 ```
+
+
