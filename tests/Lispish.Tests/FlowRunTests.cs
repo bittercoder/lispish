@@ -405,6 +405,104 @@ public class FlowRunTests : IDisposable
             """));
     }
 
+    [Fact]
+    public async Task A_policy_of_the_graph_applies_to_the_nodes_it_matches()
+    {
+        Assert.Equal("(:completed #(1 3))", await Go(Boom + """
+            (define out (chan 10))
+            (define g (flow/add-policy
+                        (flow pol
+                          (src (flow/source (list 1 2 3)))
+                          (m (flow/map boom-on-two) :in src)
+                          (snk (flow/sink out :close-sink true) :in m))
+                        :map :then :skip))
+            (define status (await (flow/wait (flow/start g))))
+            (list status (await (items out)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_sink_that_fails_fails_the_flow_and_stops_the_work_upstream()
+    {
+        Assert.Equal("(:failed snk true)", await Go("""
+            (define g (flow sf
+              (src (flow/source (range 100000)))
+              (snk (flow/sink (lambda (x) (if (= x 3) (raise-error "no more") x))) :in src)))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (list status (.Node (flow/error fl)) (< (get (get (flow/%node-stats fl) 'src) :in) 100))
+            """));
+    }
+
+    [Fact]
+    public async Task A_source_function_that_fails_fails_the_flow()
+    {
+        Assert.Equal("(:failed src)", await Go("""
+            (define g (flow sf
+              (src (flow/source (lambda () (raise-error "source down"))))
+              (snk (flow/sink identity) :in src)))
+            (define fl (flow/start g))
+            (list (await (flow/wait fl)) (.Node (flow/error fl)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_split_that_names_no_port_fails_by_the_policy_of_the_node()
+    {
+        Assert.Equal("(:failed route)", await Go("""
+            (define g (flow sp
+              (src (flow/source (list 1)))
+              (route (flow/split (lambda (x) :nowhere) :ports #(:a :b)) :in src)
+              (sa (flow/sink identity) :in #(route :a))
+              (sb (flow/sink identity) :in #(route :b))))
+            (define fl (flow/start g))
+            (list (await (flow/wait fl)) (.Node (flow/error fl)))
+            """));
+    }
+
+    [Fact]
+    public async Task An_edge_buffer_sizes_the_channel_of_that_edge()
+    {
+        Assert.Equal("(10 3)", await Go("""
+            (define g (flow eb
+              (defaults :buffer 3)
+              (src (flow/source (list 1)))
+              (m (flow/map inc) :in (src :buffer 10))
+              (snk (flow/sink identity) :in m)))
+            (define fl (flow/start g))
+            (await (flow/wait fl))
+            (define edges (flow/%edge-stats fl))
+            (list (get (first edges) :cap) (get (nth 1 edges) :cap))
+            """));
+    }
+
+    [Fact]
+    public async Task Drop_if_skips_items_before_the_operation()
+    {
+        Assert.Equal("(:completed #(2 4))", await Go("""
+            (define out (chan 10))
+            (define g (flow di
+              (src (flow/source (list 1 2 3 4)))
+              (m (flow/map identity :drop-if odd?) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (list (await (flow/wait (flow/start g))) (await (items out)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_parallel_stage_that_is_not_ordered_still_gives_every_item()
+    {
+        Assert.Equal("#(0 1 2 3 4 5 6 7 8 9)", await Go("""
+            (define out (chan 20))
+            (define g (flow up
+              (src (flow/source (range 10)))
+              (m (flow/map identity :parallel 4 :ordered false) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (await (flow/run g))
+            (sorted (await (items out)))
+            """));
+    }
+
     // ---- lifecycle
 
     [Fact]

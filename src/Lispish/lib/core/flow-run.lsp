@@ -320,6 +320,7 @@
                  (do (reset! (get ns :waiting) true)
                    (let (x (await (pull)))
                      (reset! (get ns :waiting) false)
+                     (await (%fr-wait-gate fl))
                      (if (nil? x)
                          (reset! going false)
                          (do (swap! (get ns :pulled) inc)
