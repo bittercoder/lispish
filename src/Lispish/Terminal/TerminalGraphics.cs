@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Xml;
 using System.Text;
 
 namespace Lispish.Terminal;
@@ -164,13 +165,13 @@ public sealed class TerminalGraphics
     {
         try
         {
-            using var reader = System.Xml.XmlReader.Create(new StringReader(svg), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null });
-            if (!reader.ReadToFollowing("svg") && reader.NodeType != System.Xml.XmlNodeType.Element) return null;
+            using var reader = XmlReader.Create(new StringReader(svg), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null });
+            if (!reader.ReadToFollowing("svg") && reader.NodeType != XmlNodeType.Element) return null;
             double? Number(string? text) => text is not null && double.TryParse(text.Trim().Replace("px", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
             var box = reader.GetAttribute("viewBox")?.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
             return box is { Length: 4 } ? Number(box[2]) : Number(reader.GetAttribute("width"));
         }
-        catch (System.Xml.XmlException)
+        catch (XmlException)
         {
             return null;
         }
