@@ -189,6 +189,69 @@ public class ChannelProcessTests : IDisposable
     public async Task Mailbox_chan_outside_a_process_is_an_error() =>
         await Assert.ThrowsAsync<EvalException>(() => Run("(mailbox->chan :x)"));
 
+    [Fact]
+    public async Task Forward_with_tell_tells_the_closing_too() =>
+        Assert.Equal("((:channel-closed true) (:channel-error \"boom\"))", await Run("""
+            (defserver watcher
+              (init (out) out)
+              (tell (list :channel-closed c) out (do (offer! out (list :channel-closed (chan? c))) (noreply out)))
+              (tell (list :channel-error c e) out (do (offer! out (list :channel-error e)) (noreply out)))
+              (tell _ out (noreply out)))
+            (define out (chan 4))
+            (define w (spawn watcher out))
+            (define a (chan 1))
+            (define b (chan 1))
+            (define pa (forward a w :tell true :on-close true))
+            (define pb (forward b w :tell true))
+            (close! a)
+            (await (wait-exit pa))
+            (close! b "boom")
+            (await (wait-exit pb))
+            (await (go (list (<! out) (<! out))))
+            """));
+
+    [Fact]
+    public async Task Forward_to_a_target_that_ended_is_not_a_channel_error() =>
+        Assert.Equal(":normal", await Run("""
+            (define ch (chan 1))
+            (define target (spawn (async-lambda () nil)))
+            (await (wait-exit target))
+            (define pump (forward ch target :on-error :exit))
+            (offer! ch 1)
+            (await (wait-exit pump))
+            """));
+
+    [Fact]
+    public async Task Mailbox_chan_takes_the_matching_messages_that_are_already_in_the_mailbox() =>
+        Assert.Equal("((:tick 1) (:tick 2) :other)", await Run("""
+            (define out (chan 3))
+            (define p (spawn (async-lambda ()
+                               (receive :arm nil)
+                               (let (inbox (mailbox->chan :tick))
+                                 (>! out (<! inbox))
+                                 (>! out (<! inbox))
+                                 (>! out (receive m m))))))
+            (send p (list :tick 1))
+            (send p :other)
+            (send p (list :tick 2))
+            (send p :arm)
+            (await (go (list (<! out) (<! out) (<! out))))
+            """));
+
+    [Fact]
+    public async Task Mailbox_chan_with_no_tags_in_a_collection_takes_everything() =>
+        Assert.Equal(":a", await Run("""
+            (define out (chan 1))
+            (define ready (chan 1))
+            (define p (spawn (async-lambda ()
+                               (let (inbox (mailbox->chan '()))
+                                 (>! ready :ready)
+                                 (>! out (<! inbox))))))
+            (await (chan-take ready))
+            (send p :a)
+            (await (chan-take out))
+            """));
+
     // ---- reply channels
 
     [Fact]

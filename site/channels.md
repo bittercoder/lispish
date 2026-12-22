@@ -197,8 +197,8 @@ mailbox for `receive`. The channel is closed when the process ends.
 ;=> :normal
 ```
 
-A message that comes before `mailbox->chan` has run is in the mailbox already, and stays there, so a process makes its
-channels first. The tags are data, not a function, because they are looked at as the message is sent, by the sender.
+Messages that are in the mailbox already, and have a tag, are put on the channel first, in order. The tags are data,
+not a function, because they are looked at as the message is sent, by the sender.
 
 ### Asking with a channel
 
@@ -353,4 +353,4 @@ vector) is a channel to take from, or a `#(channel value)` pair to put. With `:p
 - A process that is ended while it waits on a channel, as for `<!` outside a `select`, leaves its place in the queue of
   that channel until a value comes to it, and that value is lost. Closing the channel ends the wait. A pump avoids this
   by stopping itself in a `select`, so use `stop-forward` and not `(exit pump :kill)`.
-- `mailbox->chan` looks at tags and not patterns, and a message that arrives before it has run is not seen by it.
+- `mailbox->chan` looks at tags and not patterns.

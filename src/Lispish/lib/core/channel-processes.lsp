@@ -5,27 +5,31 @@
   (if tell? (lambda (v) (tell pid v)) (lambda (v) (send pid v))))
 
 ; Takes from the channel and delivers to the pid, until the channel closes, the target ends, or the pump is stopped.
-; The control channel gets the exit signals of the owner and the pump's stop, and the down message of the target.
+; The control channel gets the exit signals of the owner and the pump's stop, and the down message of the target. A
+; failure to take is the channel's error; delivering does not fail, as sending to an ended process does nothing.
 (define-async (%forward-loop ch control deliver)
   (let (step (try
                (select :priority
                        ((<! control) m (list :stop m))
-                       ((<! ch) v (if (nil? v) (list :closed) (do (deliver v) (list :go)))))
+                       ((<! ch) v (if (nil? v) (list :closed) (list :value v))))
                (catch System.Exception e (list :error (.Message e)))))
-    (if (equals (first step) :go) (await (%forward-loop ch control deliver)) step)))
+    (if (equals (first step) :value)
+        (do (deliver (second step)) (await (%forward-loop ch control deliver)))
+        step)))
 
 (define-async (%forward-pump ch pid tell? on-error on-close)
   (trap-exit true)
-  (let (control (mailbox->chan '(:down :exit)))
+  (let (control (mailbox->chan '(:down :exit))
+        deliver (%forward-deliver pid tell?))
     (monitor pid)
-    (let (step (await (%forward-loop ch control (%forward-deliver pid tell?))))
+    (let (step (await (%forward-loop ch control deliver)))
       (cond
        (equals (first step) :closed)
-       (do (when on-close (send pid (list :channel-closed ch))) :normal)
+       (do (when on-close (deliver (list :channel-closed ch))) :normal)
        (equals (first step) :error)
        (if (equals on-error :exit)
            (exit (list :channel-error (second step)))
-           (do (send pid (list :channel-error ch (second step))) :normal))
+           (do (deliver (list :channel-error ch (second step))) :normal))
        :else :normal))))
 
 ; (forward ch pid [:tell true] [:on-error :message|:exit] [:on-close true]) starts a pump process, linked to the process

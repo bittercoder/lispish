@@ -178,26 +178,41 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
     private SExprBase? _wanted;
     private Timer? _timer;
 
-    private Func<SExprBase, bool>[] _taps = []; // replaced whole, so that Post reads it without the lock
+    private Func<SExprBase, bool>[] _taps = []; // under the lock
 
     /// <summary>
     /// Adds a tap: a function that is shown each message as it is posted, from any thread, and says whether it took it,
-    /// in which case the message is not put in the mailbox. A tap must not wait and must not run Lispish code.
+    /// in which case the message is not put in the mailbox. A tap must not wait and must not run Lispish code. The
+    /// messages that are in the mailbox already are shown to it first, in order. Only on the scheduler's thread.
     /// </summary>
     public void AddTap(Func<SExprBase, bool> tap)
     {
-        lock (_gate) _taps = [.. _taps, tap];
+        SExprBase[] arrived = [];
+        lock (_gate)
+        {
+            if (_closed) return;
+            _taps = [.. _taps, tap];
+            if (_arrived is { Count: > 0 })
+            {
+                arrived = [.. _arrived];
+                _arrived.Clear();
+            }
+        }
+
+        var held = _held ??= [];
+        held.AddRange(arrived);
+        held.RemoveAll(message => tap(message));
     }
 
     /// <summary>Adds a message, from any thread.</summary>
     public void Post(SExprBase message)
     {
-        foreach (var tap in Volatile.Read(ref _taps))
-            if (tap(message)) return;
         bool wake;
         lock (_gate)
         {
             if (_closed) return;
+            foreach (var tap in _taps)
+                if (tap(message)) return;
             (_arrived ??= new()).Enqueue(message);
             wake = _waiting && !_wakeQueued;
             _wakeQueued |= wake;
@@ -334,6 +349,7 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
             _waiting = false;
             _waits++;
             _arrived = null;
+            _taps = [];
         }
 
         _held = null;

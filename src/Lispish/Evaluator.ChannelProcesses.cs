@@ -5,7 +5,7 @@ public sealed partial class Evaluator
     private void DefineChannelProcesses()
     {
         // (mailbox->chan [tags [n]]) makes a channel that the messages of the process running it are put on as they come in,
-        // when they have one of the tags (a keyword that is the message or the first of a list), or any when there is none.
+        // when they have one of the tags (a keyword that is the message or the first of a list), or any when there is none (or an empty collection). The messages already in the mailbox are put on it first.
         // The channel holds n (16 unless said), and a message that finds it full stays in the mailbox. It is closed when the
         // process ends. The matching is done as the message is posted, by .NET code, so a tag is data, never a function.
         DefineBuiltin("mailbox->chan", args =>
@@ -28,6 +28,7 @@ public sealed partial class Evaluator
     {
         NilValue => null,
         KeywordValue k => [k.Name],
+        IEnumerable<SExprBase> items when !items.Any() => null,
         IEnumerable<SExprBase> items => [.. items.Select(t => t is KeywordValue k ? k.Name
             : throw new EvalException("mailbox->chan: a tag is a keyword", default))],
         _ => throw new EvalException("mailbox->chan: tags are a keyword, or a collection of keywords", default),
