@@ -443,3 +443,79 @@ A full buffer holds the producer back, so a slow sink slows the source down to i
 to `{:kind :op :state :workers :in :out :dropped :errors :last-error}`, and `(flow/%edge-stats running)` is a vector, in
 the order of the renderers, of `{:from :port :to :into :buffer :overflow :depth :cap :pending-puts :pending-takes
 :closed :error :in :out :dropped}`.
+
+## Watching a flow
+
+`(flow/inspect running)` gives a snapshot of a running flow: a plain map that you can keep, compare, print, and give to
+`flow/->ascii`, `flow/->mermaid`, `flow/->dot` and `flow/->svg`, which draw each node in its state and each edge with its
+queue. Its keys are `:name`, `:id`, `:status`, `:at` (milliseconds since the epoch), `:graph`, `:order`, `:nodes` (a map
+from node id to `:state`, `:workers`, `:in`, `:out`, `:dropped`, `:rate`, `:errors` and `:last-error`), `:edges` (a vector,
+with `:depth`, `:cap` and the pending puts and takes of each) and `:diagnosis`. `:rate` is `{:in :out}` in items per second
+over the last five seconds.
+
+`(flow/why-stuck running)` says what holds a flow up, by looking at one snapshot. Here a slow stage holds back the
+source behind it:
+
+```lisp
+(define-async (wait-for pred) (while (not (pred)) (<! (timeout 5))))
+(define gate (promise-chan))
+(define inbox (chan 10))
+(define live
+  (flow/start
+   (flow watched
+     (defaults :buffer 1)
+     (inbox-source (flow/source inbox))
+     (work (flow/map (async-lambda (x) (<! gate) x)) :in inbox-source)
+     (keep (flow/sink (lambda (x) x)) :in work))))
+
+(await (onto-chan! inbox (range 6) :keep-open))
+(await (wait-for (lambda () (= :running (get (get (get (flow/inspect live) :nodes) 'work) :state)))))
+(await (wait-for (lambda () (= :blocked-on-put (get (get (get (flow/inspect live) :nodes) 'inbox-source) :state)))))
+
+(get (flow/inspect live) :status)
+;=> :running
+(get (get (get (flow/inspect live) :nodes) 'work) :workers)
+;=> #(1 1)
+(get (flow/why-stuck live) :stuck?)
+;=> true
+(get (flow/why-stuck live) :bottleneck)
+;=> work
+(get (flow/why-stuck live) :reason)
+;=> :slow-consumer
+(get (flow/why-stuck live) :chain)
+;=> #(inbox-source work)
+(get (flow/why-stuck live) :explanation)
+;=> "inbox-source is blocked putting to work (1/1), work is the slowest: 1 of 1 workers busy"
+(get (flow/inspect live) :diagnosis)
+;=> {:bottleneck work :reason :slow-consumer}
+
+(define last-status (atom nil))
+(define unsubscribe (flow/subscribe live (lambda (snapshot) (reset! last-status (get snapshot :status))) :every 50))
+(close! gate)
+(close! inbox)
+(await (flow/wait live))
+(await (wait-for (lambda () (= :completed (deref last-status)))))
+(deref last-status)
+;=> :completed
+(unsubscribe)
+```
+
+The reasons are `:failed` (the node that failed first), `:paused`, `:slow-consumer` (a stage that is busy with every worker
+while its producers wait), `:blocked-sink` (the same for a sink or `:each`), `:unbalanced-input` (a merge that waits on
+another input) and `:starved` (a source that nothing feeds). A flow under load is blocked now and then, so a screen should
+show a diagnosis only when two snapshots in a row give it.
+
+Evaluating a running flow shows its current snapshot, as a diagram. To keep one up to date, `(watch running)` shows it,
+and shows it again every half second (`:every ms`) in the same place: the docs page and the playground replace the
+earlier picture, and a terminal that can draw images deletes it and draws the new one. It stops when the flow ends, after
+showing the end, or when you call `(stop-watch handle)` on what `watch` gave.
+
+```lisp no-run
+(define handle (watch live :every 250))
+(await (flow/drain live))
+(stop-watch handle)
+```
+
+`watch` is built on `(flow/subscribe running f :every ms)`, which calls `f` with a snapshot now and at each interval, and once more with
+the snapshot of the end (the last lines of the first example), and gives a function that unsubscribes. It may be called from any
+thread, and nothing is done for a flow that nobody subscribes to.

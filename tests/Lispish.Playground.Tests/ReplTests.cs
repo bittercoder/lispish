@@ -62,6 +62,16 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task DisplayBang_ShowsWhileTheProgramRunsAndReplacesById()
+    {
+        await Run("(display! (update-display \"g\" (show-mermaid \"graph TD; A-->B\")))\n(display! (update-display \"g\" (show-mermaid \"graph TD; B-->C\")))");
+        var rich = _output.Where(o => o.Kind == OutputKind.Rich).ToList();
+        Assert.Equal(2, rich.Count);
+        Assert.All(rich, o => Assert.Equal("g", o.UpdateId));
+        Assert.Equal("graph TD; B-->C", rich[1].Text);
+    }
+
+    [Fact]
     public async Task ABundleWithoutPlainText_IsAnError()
     {
         await Run("(defrecord bad ())\n(extend bad Displayable (display-bundle (b) {\"text/html\" \"x\"}))\n(bad)");

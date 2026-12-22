@@ -43,6 +43,7 @@ public static class Repl
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
         var pager = new ReplPager(output, color, evaluator, graphics is null ? null : graphics.Show);
+        evaluator.DisplaySink = display => { lock (output) { if (graphics is null) output.WriteLine(display.PlainText); else graphics.Show(display); } };
         var pending = "";
         var last = ""; // what was entered last, which (fmt) formats
         while (true)

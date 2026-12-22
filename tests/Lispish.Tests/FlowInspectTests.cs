@@ -72,6 +72,26 @@ public class FlowInspectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_snapshot_of_a_flow_with_a_subflow_names_the_inner_nodes_and_is_drawn()
+    {
+        Assert.Equal("(true true true)", await Go("""
+            (define inner (flow inner
+              (:inputs {:in a})
+              (:outputs {:out b})
+              (a (flow/map inc))
+              (b (flow/map inc) :in a)))
+            (define g2 (flow outer
+              (in (flow/source src))
+              (sub (flow/subflow inner) :in in)
+              (snk (flow/sink (lambda (x) x)) :in sub)))
+            (define fl (flow/start g2))
+            (await (settle! (lambda () (= :blocked-on-take (node-state fl 'in)))))
+            (define s (flow/inspect fl))
+            (list (has? (get s :nodes) 'sub/a) (.Contains (flow/->ascii s) "blocked-on-take") (.Contains (flow/->mermaid s) "sub"))
+            """));
+    }
+
+    [Fact]
     public async Task The_snapshot_of_a_finished_flow_is_completed_and_every_node_done()
     {
         Assert.Equal("(:completed (:done :done :done) 3 nil)", await Go("""

@@ -141,6 +141,7 @@ public sealed class PlaygroundSession
             Completer = new Completer(_evaluator);
             Signatures = new SignatureHelper(_evaluator);
             _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false, _evaluator, ShowDisplay);
+            _evaluator.DisplaySink = ShowDisplay;
         }
 
         public string? ModuleName { get; private set; }

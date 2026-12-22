@@ -506,22 +506,24 @@ How `flow/start` and the lifecycle functions behave where this page leaves a cho
 ## Inspection
 
 `(flow/inspect fl)` returns a snapshot, a plain map; `(flow/inspect graph)` gives the same shape for a graph that is not
-running, with status `:created`, state `:idle` and zero counts, so renderers accept both. A snapshot is a consistent
+running, with status `:created`, state `:idle` and zero counts, so renderers accept both. Nodes are keyed by the id of the flattened graph, so a node of a subflow is `outer/inner`. A snapshot is a consistent
 read of counters (each counter is read once, but not all at one instant; this is stated so that tools do not assume a
 total balance).
 
 ```text
 {:name   triage
  :status :running                     ; also :created for a graph, and the statuses of start
+ :id     7                            ; the id of the running flow, nil for a graph
  :at     1766371200000                ; milliseconds since the Unix epoch
  :graph  {...}                        ; the graph that was started
+ :order  #(route enrich all store)    ; the ids of the nodes that run (subflows inlined), in the order of the renderers
  :nodes
  {enrich {:state   :blocked-on-put    ; #{:idle :running :blocked-on-put :blocked-on-take :done :failed}
           :workers #(4 4)             ; #(busy total)
           :in      1520               ; items taken since start
           :out     1500               ; items put since start
           :dropped 0                  ; items dropped by :drop-if, closed ports, :skip
-          :rate    {:in 43.2 :out 41.0} ; per second over the last 5 seconds
+          :rate    {:in 43.2 :out 41.0} ; items per second, as doubles, over the last 5 seconds
           :errors  2                  ; count, including those handled by retry
           :last-error {:at 1766371199000 :message "..." :item 17 :attempt 3}}} ; nil when none
  :edges
@@ -531,6 +533,15 @@ total balance).
    :closed false})                    ; true after close, with :error when closed with one
  :diagnosis {:bottleneck store :reason :slow-consumer}}
 ```
+
+**Rates.** The running flow keeps a short list of samples, each the time and the totals of every node, and each `inspect`
+adds one (so the flow costs nothing for the rates until it is inspected, and a poll every 250 ms gives the window about 20
+samples). A rate is the change in a total since the base sample, divided by the time between them: the base is the latest
+sample at or before the start of the 5 second window, or the oldest sample there is. With one sample, or when no time has
+passed, a rate is `0.0`. At most 64 samples are kept. The clock is `flow/%clock` and the timer that `subscribe` waits
+on is `flow/%timer`, both atoms that hold a function, which tests replace: `(reset! flow/%clock (lambda () 1000))`, and
+`(reset! flow/%timer (lambda (ms) ch))` where `ch` is a channel that is put to for each tick. A snapshot of a graph that was not started has `:id nil`, no
+edges and every node `:idle` with zero counts and rates.
 
 State definitions, for a node with workers: `:running` if at least one worker is executing the node's function;
 `:blocked-on-put` if no worker is executing and at least one is waiting to put; `:blocked-on-take` if none is executing or
@@ -554,19 +565,40 @@ output twice is a `:bad-option` problem (use a mult for two copies).
 and the snapshot's `:diagnosis` is `(select-keys (why-stuck snapshot) #(:bottleneck :reason))`, `nil` when not stuck.
 The algorithm, in order; the first rule that matches decides:
 
-1. status `:failed`: reason `:failed`, bottleneck the failed node whose `:last-error :at` is the earliest.
+1. status `:failed`, or a node that is `:failed` while the status is still `:running` (the flow is on its way down): reason
+   `:failed`, bottleneck the failed node whose `:last-error :at` is the earliest.
 2. status `:paused`: reason `:paused`, bottleneck nil.
 3. Some node is `:blocked-on-put`. Follow its blocked edge (pending puts > 0) to the consumer; while the consumer is
    itself `:blocked-on-put` follow on (several: take the one whose chain is longest, ties by node order).
    The node where the chain ends is the bottleneck, reason `:slow-consumer` if it is `:running` with all workers busy,
    `:unbalanced-input` if it is a `:blocked-on-take` merge waiting on another input, `:blocked-sink` if it is a
-   `:sink` or `:each` stage that is `:running`.
-4. No node is blocked on put, no node is `:running`, and some are `:blocked-on-take`: reason `:starved`, bottleneck the
-   source (or the first source in node order) that is `:blocked-on-take`: the outside world is not giving items.
+   `:sink` or `:each` node that is `:running` (this is asked first, so a busy sink is `:blocked-sink` and never
+   `:slow-consumer`). The chain starts at the blocked-on-put node whose chain is longest, ties by node order.
+4. No node is blocked on put, no node is `:running`, and some source is `:blocked-on-take`: reason `:starved`, bottleneck the first such source in
+   node order, chain just that node: the outside world is not giving items.
 5. Otherwise `:stuck?` is false, and the other keys nil.
+
+A status other than `:running`, `:draining` or `:paused` (and not `:failed`) is not stuck. A snapshot without `:order` is read in the order of its node ids as text.
 
 `:stuck?` is a statement about one snapshot, not about time: a flow under load is often `blocked-on-put` for an
 instant. UIs show `:diagnosis` only when it holds in two snapshots in a row.
+
+## Watching
+
+`(flow/subscribe fl f [:every ms])` calls `f` with a snapshot at once and then every `ms` milliseconds (default 500), and
+once more with the snapshot of the end when the flow has ended, which ends the calls. A flow that has ended gives one call.
+It returns a function of no arguments that unsubscribes (idempotent). `f` is called from a process of the subscription,
+one call at a time, whichever thread subscribed or unsubscribes. A flow with no subscriber does no work for it. A subscriber that
+throws ends its own subscription.
+
+`(watch fl [:every ms])` is a subscription whose function is `(display! (update-display id snapshot))`, with the id
+`"flow-<flow id>"`, so a host that draws replaces the earlier picture with the next. It returns `{:kind :flow-watch :id id :stop f}`
+and `(stop-watch handle)` stops it. It runs as a process of its own, so the flow does not wait for it, and the last frame is the
+snapshot of the end.
+
+`(display! value)` is the call that makes a display while a program runs, as a returned value does at its end: a host sets `Evaluator.DisplaySink`
+(the REPL, the playground and so the docs pane do), and without one the plain text is printed. A running flow is *displayed* as
+the bundle of its current snapshot, so evaluating one shows its state once.
 
 ## Renderers
 
@@ -901,6 +933,6 @@ This is the one difference between the modules and it is stated here so that nob
 | C3      | `flow/start`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors`   |
 | C4      | `->ascii`, `->mermaid`, `->dot`, `mermaid-id`, `mermaid-ids`                                      |
 | C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `reconnect`, `diff`, `diff-summary`, `inline`, `outline`, `add-policy`, `with-fixture` |
-| C6      | `inspect`, `why-stuck`                                                                            |
+| C6      | `inspect`, `why-stuck`, `subscribe`, `watch`                                                                          |
 
 Everything is plain Lispish data: a package may use the others' output in tests only through this page's shapes.
