@@ -281,6 +281,11 @@
 (define (%ft-retarget ends id target)
   (reduce (lambda (m k) (if (equals (get m k) id) (assoc m k target) m)) ends (keys ends)))
 
+; The prefixed inner node of the one port on a side, or nil when there are several or none.
+(define (%ft-sole-end inner side pre)
+  (let (ends (vals (or (get inner side) {})))
+    (if (= (%flow-count ends) 1) (pre (first ends)) nil)))
+
 (define (%ft-inline-one graph id)
   (let (node (%ft-node graph id)
         inner (get node :graph))
@@ -307,8 +312,8 @@
                                                                       e))
                                                                 (get n :in)))))))
                         {} (filter (lambda (x) (not (equals x id))) (get graph :order)))
-          single-out (if (= (%flow-count (keys (or (get inner :outputs) {}))) 1) (pre (first (vals (get inner :outputs)))) nil)
-          single-in (if (= (%flow-count (keys (or (get inner :inputs) {}))) 1) (pre (first (vals (get inner :inputs)))) nil))
+          single-out (%ft-sole-end inner :outputs pre)
+          single-in (%ft-sole-end inner :inputs pre))
       (let (nodes (reduce (lambda (m iid) (assoc m (pre iid) (get fed (pre iid)))) outer (get inner :order))
             order (%flow-vec (apply concat (map (lambda (x) (if (equals x id) (map pre (get inner :order)) (list x)))
                                                 (get graph :order))))
