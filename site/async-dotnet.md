@@ -33,7 +33,7 @@ ask allows requests from other sites.
 ## Hosting
 
 A C# program that runs Lispish code which awaits can do so without blocking: see
-[Embedding Lispish](embedding.md#code-that-awaits).
+[Embedding Lispish](embedding-lifetime.md#code-that-awaits).
 
 ## In the browser
 

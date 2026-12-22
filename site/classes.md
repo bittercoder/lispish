@@ -1,10 +1,11 @@
 # Classes
 
-`defclass`, `definterface` and `reify` make real .NET types. Use them when you need state that changes, methods, or
-something that .NET code can call. For plain named data, [records](records.md) are simpler.
+`defclass` makes a real .NET class. Use one when you need state that changes, methods, or something that .NET code
+can call. For plain named data, [records](records.md) are simpler. See also
+[interfaces and `reify`](interfaces.md) and [events, attributes and more](class-members.md).
 
-A `property` with a name and a type stores a value. With no constructor written, `new` takes either nothing or every
-property in order.
+A `property` with a name and a type stores a value. With no constructor written, `new` takes either nothing or a
+value for every stored property, in order.
 
 ```lisp
 (defclass Person
@@ -21,8 +22,8 @@ property in order.
 ;=> 0
 ```
 
-A `method` names its object first, usually `this`, and gives its return type after the parameters. A `static` method
-belongs to the class and is called as `Name:Method`.
+A `method` names its object first, usually `this`. Its return type comes after the parameters. A `static` method
+belongs to the class, and you call it as `Name:Method`.
 
 ```lisp
 (defclass Counter
@@ -49,8 +50,8 @@ Types are written as .NET names, such as `System.Text.StringBuilder`, or as `str
 
 ## Constructors
 
-A `constructor` names the object first, as a method does. There can be several, told apart by their parameters.
-`(:base argument...)`, written before the body, gives the arguments to the base class's constructor.
+A `constructor` names the object first, as a method does. A class can have several, with different parameters.
+`(:base argument...)`, written before the body, passes arguments to the base class's constructor.
 
 ```lisp
 (defclass Animal
@@ -68,9 +69,11 @@ A `constructor` names the object first, as a method does. There can be several, 
 ;=> ("anonymous" "Rex")
 ```
 
-## Properties
+A class with no constructor of its own also gets the constructors of its base class.
 
-A property can have its own accessors: `get`, `set` and `init`. An indexer is a property called `Item` whose
+## Properties and fields
+
+A property can have its own `get`, `set` and `init` accessors. An indexer is a property called `Item` whose
 accessors take an index.
 
 ```lisp
@@ -95,11 +98,9 @@ accessors take an index.
 ;=> "9"
 ```
 
-## Fields
-
-`(field Name Type)` declares a public .NET field, which is read and set as a property is. A field holds a value as it is,
-with no accessors to run, as in C#. With `:static` it belongs to the class, and is written `Class:Name` or `Class.Name`.
-A property is the better choice for what other code will depend on.
+`(field Name Type)` declares a public .NET field. You read and set it as you do a property, but it has no accessors.
+With `:static` it belongs to the class, and you write it as `Class:Name` or `Class.Name`. Use a property for what
+other code will depend on.
 
 ```lisp
 (defclass Node
@@ -116,19 +117,17 @@ A property is the better choice for what other code will depend on.
 ;=> (1 2 nil 2)
 ```
 
-A field cannot be declared in an interface or in `reify`.
-
 ## Base classes and interfaces
 
-`(:extends Base member...)` derives from a class, and `(:implements Interface member...)` implements an interface.
-The members inside the clause take their types from the base or interface, so you write only the names.
+`(:extends Base member...)` derives from a class. `(:implements Interface member...)` implements an interface.
+Members inside these clauses take their types from the base or interface, so you write only the names.
 
 ```lisp
 (defclass ByLength
   (:implements System.Collections.Generic.IComparer<string>
     (Compare (this a b) (- (.Length a) (.Length b)))))
 
-(define words (new System.Collections.Generic.List<System.String> (list "ccc" "a" "bb")))
+(define words (new System.Collections.Generic.List<string> (list "ccc" "a" "bb")))
 (.Sort words (new ByLength))
 (System.String:Join " " words)
 ;=> "a bb ccc"
@@ -148,8 +147,6 @@ The members inside the clause take their types from the base or interface, so yo
 ;=> "dog, an animal"
 ```
 
-`(base .ToString animal)` written outside a class is an error:
-
 ```lisp
 (defclass Animal
   (method ToString (this) string "animal"))
@@ -158,7 +155,7 @@ The members inside the clause take their types from the base or interface, so yo
 ;error> base can only be used in the methods of a class
 ```
 
-Where the base class or interface has several overloads of a method, write the types to choose one.
+Where the base class or interface has several overloads of a method, write the parameter types to choose one.
 
 ```lisp
 (defclass Shouter
@@ -171,8 +168,9 @@ Where the base class or interface has several overloads of a method, write the t
 ;=> "HI"
 ```
 
-Every abstract member has to be implemented. A class can also be [closed](unions.md#closed-hierarchies) to extension.
+You have to implement every abstract member. To restrict which classes can extend yours, see
+[closed hierarchies](unions.md#closed-hierarchies).
 
 ## Redefining
 
-Running `defclass` again with the same name makes a new .NET type. Objects made before keep the old one.
+Running `defclass` again with the same name makes a new .NET type. Objects made earlier keep the old one.
