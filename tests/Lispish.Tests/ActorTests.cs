@@ -362,6 +362,22 @@ public class ActorTests : IDisposable
     }
 
     [Fact]
+    public async Task OneForAllKeepsTheChildrenInTheOrderTheyWereStarted()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
+            (await (log-count 3))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :b) :boom)
+            (await (log-count 6))
+            (define-async (ids) (map first (await (call sup :which-children))))
+            (define asker (spawn (async-lambda () (log (await (ids))))))
+            (await (wait-exit asker))
+            """);
+        Assert.Equal(["start :a", "start :b", "start :c", "start :a", "start :b", "start :c", "(:a :b :c)"], Log);
+    }
+
+    [Fact]
     public async Task RestForOneRestartsTheChildThatEndedAndThoseStartedAfterIt()
     {
         await Run(Workers + """
