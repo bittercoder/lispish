@@ -13,6 +13,8 @@ public enum ChanBufferKind
     Dropping,
     /// <summary>A buffer of a set size: a put to a full buffer completes at once, and the oldest value is dropped.</summary>
     Sliding,
+    /// <summary>Holds the first value put, for ever: every take (waiting or later) gives it, and later puts are accepted and forgotten.</summary>
+    Promise,
 }
 
 /// <summary>A consistent reading of a channel's counters, taken under its lock.</summary>
@@ -62,6 +64,12 @@ public sealed class Chan
         Capacity = capacity;
         MaxPending = maxPending;
     }
+
+    /// <summary>
+    /// A channel that is delivered one value, which every take gives, before and after it arrives. Its buffer holds that value,
+    /// so Count is 1 once it is there; TotalOut counts every take, so TotalIn - TotalOut - TotalDropped is not Count here.
+    /// </summary>
+    public static Chan Promise(int maxPending = DefaultMaxPending) => new(ChanBufferKind.Promise, 1, maxPending);
 
     /// <summary>A channel with no buffer: each put waits for a take.</summary>
     public static Chan Rendezvous(int maxPending = DefaultMaxPending) => new(ChanBufferKind.Rendezvous, 0, maxPending);
@@ -285,6 +293,8 @@ public sealed class Chan
             return Outcome.Done;
         }
 
+        if (Kind == ChanBufferKind.Promise) return PutPromise(put, ref outbox);
+
         // A taker waiting means the buffer is empty: hand the value straight over.
         for (var node = _takes.First; node is not null;)
         {
@@ -341,6 +351,28 @@ public sealed class Chan
         return Outcome.Parked;
     }
 
+    private Outcome PutPromise(ChanPutHandler put, ref Outbox outbox)
+    {
+        if (!put.Commit.TryClaim()) return Outcome.Done;
+        _totalIn++;
+        if (_buffer.Count > 0)
+        {
+            _totalDropped++;
+            outbox.Add(put, true);
+            return Outcome.Done;
+        }
+        _buffer.Enqueue(put.Value);
+        foreach (var take in _takes)
+            if (take.Commit.TryClaim())
+            {
+                _totalOut++;
+                outbox.Add(take, new ChanTakeResult(ChanTakeStatus.Taken, put.Value));
+            }
+        _takes.Clear();
+        outbox.Add(put, true);
+        return Outcome.Done;
+    }
+
     private Outcome Take(ChanTakeHandler take, bool park)
     {
         var outbox = new Outbox();
@@ -356,6 +388,14 @@ public sealed class Chan
     private Outcome TakeLocked(ChanTakeHandler take, bool park, ref Outbox outbox)
     {
         if (!take.Commit.IsActive) return Outcome.Done;
+
+        if (Kind == ChanBufferKind.Promise && _buffer.Count > 0)
+        {
+            if (!take.Commit.TryClaim()) return Outcome.Done;
+            _totalOut++;
+            outbox.Add(take, new ChanTakeResult(ChanTakeStatus.Taken, _buffer.Peek()));
+            return Outcome.Done;
+        }
 
         if (_buffer.Count > 0)
         {

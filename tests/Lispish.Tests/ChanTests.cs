@@ -603,4 +603,44 @@ public class ChanTests
         gate.Set();
         await take;
     }
+
+    // ---- promise channel ----
+
+    [Fact]
+    public async Task Promise_gives_its_first_value_to_every_taker_waiting_and_later()
+    {
+        var ch = Chan.Promise();
+        var waiting = ch.TakeAsync().AsTask();
+        var alsoWaiting = ch.TakeAsync().AsTask();
+        Assert.True(Parked(waiting));
+        Assert.True(await ch.PutAsync("first").AsTask().WaitAsync(Wait));
+        Assert.Equal("first", await Within(waiting.ContinueWith(t => t.Result)));
+        Assert.Equal("first", await alsoWaiting.WaitAsync(Wait));
+        Assert.Equal("first", await Take(ch));
+        Assert.Equal("first", await Take(ch));
+        Assert.Equal(1, ch.Count);
+    }
+
+    [Fact]
+    public async Task Promise_accepts_later_puts_and_forgets_them()
+    {
+        var ch = Chan.Promise();
+        Assert.True(ch.TryPut("first"));
+        Assert.True(ch.TryPut("second"));
+        Assert.Equal("first", await Take(ch));
+        Assert.Equal(1, ch.Snapshot().TotalDropped);
+    }
+
+    [Fact]
+    public async Task Promise_keeps_its_value_when_closed_and_gives_nil_when_it_had_none()
+    {
+        var kept = Chan.Promise();
+        kept.TryPut("v");
+        kept.Close();
+        Assert.Equal("v", await Take(kept));
+        var empty = Chan.Promise();
+        empty.Close();
+        Assert.Null(await Take(empty));
+        Assert.False(empty.TryPut("late"));
+    }
 }
