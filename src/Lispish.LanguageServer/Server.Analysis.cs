@@ -32,7 +32,7 @@ internal sealed partial class Server
     // loads web.lsp), as several are common words; a test keeps the list complete. The macros among them are not looked into.
     private static readonly string[] WebHostNames =
     [
-        "append-two", "append-all", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
+        "append-two", "append-all", "%endpoint-result", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
         "no-content", "not-found", "bad-request", "status", "text", "configure-services", "configure-app", "endpoint-name", "serve"
     ];
 

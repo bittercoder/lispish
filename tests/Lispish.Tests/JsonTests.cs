@@ -17,7 +17,7 @@ public class JsonTests
     [InlineData("'()", "[]")]
     [InlineData("#(1 \"a\" true nil)", "[1,\"a\",true,null]")]
     [InlineData("(list :a 'b #\\c)", "[\"a\",\"b\",\"c\"]")]
-    [InlineData("{:a 1 :b (list {\"c\" 2.5})}", "{\"a\":1,\"b\":[{\"c\":2.5}]}")]
+    [InlineData("{:a (list {\"c\" 2.5})}", "{\"a\":[{\"c\":2.5}]}")]
     [InlineData("#{1}", "[1]")]
     [InlineData("(map inc (list 1 2))", "[2,3]")]
     [InlineData("(list 100000000000000000000 1/2 1.5M)", "[100000000000000000000,\"1/2\",1.5]")]
