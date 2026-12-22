@@ -200,14 +200,14 @@ public sealed class Chan
         {
             if (_closed) return Task.FromResult(false);
             if (HasRoom()) return Task.FromResult(true);
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested) return Task.FromCanceled<bool>(cancellationToken);
             source = new(TaskCreationOptions.RunContinuationsAsynchronously);
             node = (_roomWaiters ??= new()).AddLast(source);
         }
         if (cancellationToken.CanBeCanceled)
             Watch(cancellationToken, () =>
             {
-                lock (_lock) _roomWaiters?.Remove(node);
+                lock (_lock) if (node.List is not null) node.List.Remove(node);
                 source.TrySetCanceled(cancellationToken);
             }, source.Task);
         return source.Task;

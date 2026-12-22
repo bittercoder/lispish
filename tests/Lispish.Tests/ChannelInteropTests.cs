@@ -100,6 +100,30 @@ public class ChannelInteropTests : IDisposable
     public async Task A_promise_channel_has_no_reader() =>
         await Assert.ThrowsAsync<EvalException>(() => Run("(->reader (promise-chan))"));
 
+    [Fact]
+    public async Task Completion_finishes_when_the_last_value_is_read_after_the_channel_closed()
+    {
+        var reader = await Get<ChannelReader<object>>("(define c (chan)) (->reader c)");
+        var waiting = reader.WaitToReadAsync().AsTask();
+        await Run("(define put (chan-put c 9)) (close! c)");
+        Assert.True(await waiting.WaitAsync(Limit));
+        Assert.True(reader.TryRead(out _));
+        await reader.Completion.WaitAsync(Limit);
+    }
+
+    [Fact]
+    public async Task A_wait_to_read_that_is_cancelled_withdraws_its_take()
+    {
+        var reader = await Get<ChannelReader<object>>("(define c (chan)) (->reader c)");
+        using var cancel = new CancellationTokenSource();
+        var waiting = reader.WaitToReadAsync(cancel.Token).AsTask();
+        Assert.Equal("1", await Run("(get (chan-info c) :pending-takes)"));
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Limit));
+        Assert.Equal("0", await Run("(get (chan-info c) :pending-takes)"));
+        Assert.Equal("false", await Run("(offer! c 1)"));
+    }
+
     // ---- ->writer
 
     [Fact]
@@ -160,6 +184,29 @@ public class ChannelInteropTests : IDisposable
         var waiting = writer.WaitToWriteAsync(cancel.Token).AsTask();
         cancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting.WaitAsync(Limit));
+    }
+
+    [Fact]
+    public async Task WaitToWrite_with_a_token_cancelled_by_a_taker_arriving_does_not_throw_from_Cancel()
+    {
+        var writer = await Get<ChannelWriter<object>>("(define c (chan)) (->writer c)");
+        for (var i = 0; i < 200; i++)
+        {
+            using var cancel = new CancellationTokenSource();
+            var waiting = writer.WaitToWriteAsync(cancel.Token).AsTask();
+            await Run("(define t (chan-take c))");
+            cancel.Cancel(); // must not throw, whichever way the race goes
+            try { await waiting.WaitAsync(Limit); } catch (OperationCanceledException) { }
+            await Run("(poll! c) (close! (chan)) (offer! c 1)");
+        }
+    }
+
+    [Fact]
+    public async Task WaitToWrite_with_a_cancelled_token_gives_a_cancelled_task()
+    {
+        var writer = await Get<ChannelWriter<object>>("(define c (chan)) (->writer c)");
+        var task = writer.WaitToWriteAsync(new CancellationToken(true)).AsTask();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
     }
 
     [Fact]
@@ -416,6 +463,17 @@ public class ChannelInteropTests : IDisposable
     }
 
     // ---- disposal
+
+    [Fact]
+    public async Task Disposing_the_evaluator_closes_the_channels_its_pumps_feed()
+    {
+        using var evaluator = new Evaluator();
+        var source = Channel.CreateUnbounded<int>();
+        evaluator.Define("src", _ => new DotNetObject(source.Reader));
+        var ch = Evaluator.ChanOf(await evaluator.EvalAllAsync("(from-reader (src))"))!;
+        evaluator.Dispose();
+        await ch.Closed.WaitAsync(Limit);
+    }
 
     [Fact]
     public async Task Pumps_stop_when_the_evaluator_is_disposed()

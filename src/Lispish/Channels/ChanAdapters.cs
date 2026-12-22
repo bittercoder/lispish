@@ -107,7 +107,7 @@ public static class ChanAdapters
                     if (!await chan.PutAsync(Item(item), stop.Token).ConfigureAwait(false)) return;
             chan.Close();
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { chan.Close(); }
         catch (Exception e) { chan.Close(e); }
     }
 
@@ -120,7 +120,7 @@ public static class ChanAdapters
                 if (!await chan.PutAsync(Item(item), stop.Token).ConfigureAwait(false)) return;
             chan.Close();
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { chan.Close(); }
         catch (Exception e) { chan.Close(e); }
     }
 
@@ -154,6 +154,8 @@ public static class ChanAdapters
         private readonly Chan _chan;
         private readonly object _gate = new();
         private Task<object?>? _lookahead; // a take that is waiting on behalf of WaitToReadAsync
+        private CancellationTokenSource? _lookaheadStop;
+        private int _waiters; // how many WaitToReadAsync calls are waiting on the lookahead
         private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public ChanReader(Chan chan)
@@ -192,6 +194,7 @@ public static class ChanAdapters
                     if (look.IsCompletedSuccessfully && look.Result is { } held)
                     {
                         item = DotNet.Natural((SExprBase)held)!;
+                        CheckDone(); // the gate is re-entered, which a lock allows
                         return true;
                     }
                     // Finished, or faulted: the error comes from WaitToReadAsync, so the lookahead is kept for it.
@@ -219,8 +222,13 @@ public static class ChanAdapters
             lock (_gate)
             {
                 if (cancellationToken.IsCancellationRequested) return ValueTask.FromCanceled<bool>(cancellationToken);
-                _lookahead ??= _chan.TakeAsync().AsTask();
+                if (_lookahead is null)
+                {
+                    _lookaheadStop = new CancellationTokenSource();
+                    _lookahead = _chan.TakeAsync(_lookaheadStop.Token).AsTask();
+                }
                 look = _lookahead;
+                _waiters++;
             }
             return new ValueTask<bool>(Wait(look, cancellationToken));
         }
@@ -230,15 +238,33 @@ public static class ChanAdapters
             try
             {
                 var value = await look.WaitAsync(token).ConfigureAwait(false);
+                Leave(look, withdraw: false);
                 if (value is not null) return true;
                 CheckDone();
                 return false;
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                Leave(look, withdraw: true);
+                throw;
+            }
             catch
             {
+                Leave(look, withdraw: false);
                 CheckDone();
                 throw;
+            }
+        }
+
+        // The last waiter to give up takes the lookahead off the channel, so that an abandoned reader holds no value back.
+        private void Leave(Task<object?> look, bool withdraw)
+        {
+            lock (_gate)
+            {
+                if (--_waiters > 0 || !withdraw || !ReferenceEquals(_lookahead, look) || look.IsCompleted) return;
+                _lookaheadStop!.Cancel();
+                // A value may have arrived as it was withdrawn, and is then the reader's to give.
+                if (look.IsCanceled) _lookahead = null;
             }
         }
     }
