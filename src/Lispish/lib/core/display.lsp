@@ -21,6 +21,80 @@
   "A value that is shown as the Mermaid diagram that the text describes, or as the text where it cannot be drawn."
   (display "text/vnd.mermaid" text))
 
+(define (show-html markup)
+  "A value that is shown as the HTML that the text is, or as the markup itself where it cannot be drawn. A page draws it with scripts, handlers and addresses outside the page removed."
+  (display "text/html" markup))
+
+(define (show-svg text)
+  "A value that is shown as the SVG picture that the text is, or as the text where it cannot be drawn."
+  (display "image/svg+xml" text))
+
+; JSON, from data: maps (keys by their names), vectors and lists, strings, numbers, true, false and nil.
+(define (%json-string s)
+  (str "\"" (-> (str s) (.Replace "\\" "\\\\") (.Replace "\"" "\\\"") (.Replace "\n" "\\n") (.Replace "\r" "\\r") (.Replace "\t" "\\t")) "\""))
+
+(define (%json x)
+  (cond (nil? x) "null"
+        (equals x true) "true"
+        (equals x false) "false"
+        (string? x) (%json-string x)
+        (keyword? x) (%json-string (name x))
+        (hash-map? x) (str "{" (join "," (map (lambda (k) (str (%json-string (if (keyword? k) (name k) k)) ":" (%json (get x k)))) (keys x))) "}")
+        (or (vector? x) (list? x)) (str "[" (join "," (map %json x)) "]")
+        :else (str x)))
+
+(define (show-json data)
+  "A value that is shown as JSON, which a page draws as a tree that can be opened. The data is text that is JSON already, or maps, vectors, lists, strings, numbers, booleans and nil, which are written as JSON."
+  (display "application/json" (if (string? data) data (%json data))))
+
+(define (show-table columns rows)
+  "A value that is shown as a table: the names of the columns, and the rows, each a vector or list of cells. A page draws it as a table, and where it cannot it is text with the columns aligned."
+  (let (cells (map (lambda (row) (map str row)) rows)
+        heads (map str columns)
+        widths (map (lambda (i) (apply max (map (lambda (row) (count (nth i row))) (cons heads cells))))
+                    (range 0 (count heads)))
+        line (lambda (row)
+               (.TrimEnd (join "  " (map (lambda (i) (pad-right (nth i widths) (nth i row))) (range 0 (count heads))))))
+        bundle (str "{\"columns\":" (%json columns) ",\"rows\":" (%json rows) "}"))
+    (displayed { "text/plain" (join "\n" (map line (cons heads cells)))
+               "application/x-lispish-table" bundle}
+               nil)))
+
+; Pictures from bytes. A picture is told by the first bytes of it, and its data in a bundle is base64, as media types that
+; are not text go.
+(define (image-type bytes)
+  "The media type of the picture that the bytes are, if they are a PNG, JPEG, GIF or WebP, otherwise nil."
+  (when (>= (.Length bytes) 4)
+    (let (head (System.Convert:ToHexString bytes 0 (min 12 (.Length bytes))))
+      (cond (.StartsWith head "89504E470D0A1A0A") "image/png"
+            (.StartsWith head "FFD8FF") "image/jpeg"
+            (or (.StartsWith head "474946383961") (.StartsWith head "474946383761")) "image/gif"
+            (and (.StartsWith head "52494646") (.EndsWith head "57454250")) "image/webp"
+            :else nil))))
+
+(define (%bytes? x) (instance? (typeof System.Byte[]) x))
+
+(define (%decode-base64 text)
+  (try (System.Convert:FromBase64String text)
+    (catch System.FormatException e nil)))
+
+(define (%image mime bytes)
+  (displayed { "text/plain" (str "[" mime ", " (.Length bytes) " bytes]")
+             mime (System.Convert:ToBase64String bytes) }
+             nil))
+
+(define (show-image x & more)
+  "A value that is shown as a picture: (show-image bytes) or (show-image base64-text), or with the media type first, (show-image \"image/png\" data), which says it where the first bytes do not. The bytes are those of a PNG, JPEG, GIF or WebP file."
+  (let (mime (when (not (empty? more)) x)
+        data (if (empty? more) x (first more))
+        bytes (cond (%bytes? data) data
+                    (string? data) (%decode-base64 data)
+                    :else nil))
+    (let (found (and bytes (or mime (image-type bytes))))
+      (unless found
+        (raise-error "show-image: expected the bytes of a PNG, JPEG, GIF or WebP picture, or text that is them in base64"))
+      (%image found bytes))))
+
 ; Values that are displayed without being of a type of their own, such as the plain maps that describe a flow: a list of
 ; (test bundle-function) in the order they were registered, which is asked before the protocol.
 (define %display-hooks (atom '()))
@@ -65,3 +139,7 @@
             (apply list
                    (map (lambda (k) (list k (get bundle k)))
                         (cons "text/plain" (%display-order (filter (lambda (k) (not (= k "text/plain"))) (keys bundle))))))))))
+
+; Bytes that are the file of a picture are shown as one.
+(register-display! (lambda (x) (and (%bytes? x) (image-type x)))
+                   (lambda (bytes) (displayed-bundle (show-image bytes))))
