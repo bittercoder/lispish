@@ -78,7 +78,7 @@ names: demonitor exit exit-reason group-join group-leave group-members group-sen
 [Channels]
 area: channels
 guide: channels.md channels-dotnet.md
-names: alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout ->reader ->writer ->async-seq chan-token chan-from-token from-reader from-async-seq to-writer from-writer
+names: forward mailbox->chan stop-forward alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout ->reader ->writer ->async-seq chan-token chan-from-token from-reader from-async-seq to-writer from-writer
 [Channel stages]
 area: ch
 guide: channel-stages.md

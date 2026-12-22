@@ -139,6 +139,111 @@ immutable for the [sharing check](processes.md), and may be given to `spawn`, ca
 ;=> ("a!" "b!" "c!")
 ```
 
+## Between channels and mailboxes
+
+A mailbox and a channel are both queues, and `forward` and `mailbox->chan` join them. `(forward ch pid)` starts a pump,
+a process linked to the one that runs it, that takes each value of the channel and sends it to the pid. It gives the pid
+of the pump. The pump ends, with the reason `:normal`, when the channel is closed, when the target ends, when the process
+that started it ends for any reason, or when `(stop-forward pump)` is called, and it takes nothing more from the channel
+once it has. With `:tell true` the values are told (see `tell`), so that a [server](processes.md) gets them in a `tell`
+clause.
+
+```lisp
+(define lines (chan 3))
+(define printer
+  (spawn (async-lambda ()
+           (receive "a" (println "got a")
+                    (after 1000 nil))
+           (receive "b" (println "got b")
+                    (after 1000 nil)))))
+
+(define pump (forward lines printer))
+(await (onto-chan! lines '("a" "b")))
+(await (wait-exit printer))
+(await (wait-exit pump))
+;out> got a
+;out> got b
+;=> :normal
+```
+
+A channel that is closed with an error is told to the target, as `(:channel-error ch message)`, and the pump ends.
+`:on-error :exit` has the pump end with the reason `(:channel-error message)` instead, and as it is linked to its owner,
+that ends the owner too. `:on-close true` tells the target `(:channel-closed ch)` when the channel closes, with no error.
+
+`(mailbox->chan tags size)` is for the other direction: it makes, in a process, a channel that gets the messages of the
+process as they come in, so that `select` can wait for a channel and the mailbox together. A message has a tag if it is
+that keyword, or a list that starts with it. `tags` is a keyword or a collection of them, or nothing to take every message.
+The channel holds `size` messages, 16 unless said. A message that finds it full, or has none of the tags, stays in the
+mailbox for `receive`. The channel is closed when the process ends.
+
+```lisp
+(define work (chan))
+(define ready (chan 1))
+(define worker
+  (spawn (async-lambda ()
+           (let (control (mailbox->chan :stop))
+             (>! ready :ready)
+             (println (select ((<! work) job (list :job job))
+                              ((<! control) m (list :told m))))
+             (println (select ((<! work) job (list :job job))
+                              ((<! control) m (list :told m))))))))
+
+(await (go (<! ready)))
+(await (go (>! work 7)))
+(send worker (list :stop :now))
+(await (wait-exit worker))
+;out> (:job 7)
+;out> (:told (:stop :now))
+;=> :normal
+```
+
+A message that comes before `mailbox->chan` has run is in the mailbox already, and stays there, so a process makes its
+channels first. The tags are data, not a function, because they are looked at as the message is sent, by the sender.
+
+### Asking with a channel
+
+A channel can be sent in a message, as it is immutable for the sharing check, so a request can carry the channel that
+its answer goes to. The one that asks waits for the answer on it, and needs no `call`, so it can wait for several
+answers, or for one and a timeout, with `select`:
+
+```lisp
+(sharing-check :strict)
+(defserver numbers
+  (init () 0)
+  (tell (list :next reply) n (do (>! reply (+ n 1)) (noreply (+ n 1)))))
+
+(define server (spawn numbers))
+(define reply (chan 2))
+(tell server (list :next reply))
+(tell server (list :next reply))
+(await (go (list (<! reply) (<! reply))))
+;=> (1 2)
+```
+
+### A pool of workers on one channel
+
+Processes that take from the same channel share its work, and each value goes to one of them. A supervisor that
+starts them again when one crashes keeps the pool going; a job that was being worked on when its worker crashed is lost,
+which is one reason to put jobs that matter on a channel that keeps them until they are done:
+
+```lisp
+(define jobs (chan 4))
+(define done (chan 10))
+
+(define-async (pool-worker id)
+  (doseq-chan (job jobs)
+    (>! done (* job job))))
+
+(define pool
+  (spawn supervisor :one-for-one
+         (list (transient (child :w1 pool-worker 1))
+               (transient (child :w2 pool-worker 2)))))
+
+(await (onto-chan! jobs '(1 2 3 4 5 6)))
+(await (go (sort (list (<! done) (<! done) (<! done) (<! done) (<! done) (<! done)))))
+;=> (1 4 9 16 25 36)
+```
+
 ## Choosing between channels
 
 `select` waits for the first of several channel operations, and gives the result of its clause. A clause is
@@ -237,5 +342,15 @@ vector) is a channel to take from, or a `#(channel value)` pair to put. With `:p
 | `(select clause...)` | waits for the first of several channel operations, and runs its clause |
 | `(alts ops :priority :default)` | the task behind `select`, giving `#(value channel)` |
 | `(chan-info ch)` | the state of a channel as a map |
+| `(forward ch pid :tell :on-error :on-close)` | starts a pump process that sends each value of the channel to the pid |
+| `(stop-forward pump)` | stops a pump |
+| `(mailbox->chan tags size)` | in a process, a channel of its incoming messages that have a tag |
 
 `chan-take` and `chan-put` give the tasks themselves, for code that waits for several at once.
+
+## Known limits
+
+- A process that is ended while it waits on a channel, as for `<!` outside a `select`, leaves its place in the queue of
+  that channel until a value comes to it, and that value is lost. Closing the channel ends the wait. A pump avoids this
+  by stopping itself in a `select`, so use `stop-forward` and not `(exit pump :kill)`.
+- `mailbox->chan` looks at tags and not patterns, and a message that arrives before it has run is not seen by it.
