@@ -55,7 +55,7 @@ subscribers to one topic each get a copy. It has the options of a tap.
 (define evens (ch/sub p :even :buffer 4))
 (define everything-else (ch/sub p :other :buffer 4))
 (await (go (doseq (x '(1 2 3 4)) (>! source x))))
-; The source is taken from before the pub has routed the item, so wait for the items rather than poll.
+; The last put can finish before the pub has routed the item, so take from the subscribers rather than poll.
 (await (go (list (<! odds) (<! evens) (<! odds) (<! evens) (poll! everything-else))))
 ;=> (1 2 3 4 nil)
 ```
