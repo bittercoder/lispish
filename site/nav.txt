@@ -74,8 +74,14 @@ common-lisp.md
 [Async]
 async.md
 async-dotnet.md
-[Processes]
+[Processes and actors]
+actors.md
 processes.md
+process-failure.md
+servers.md
+supervisors.md
+process-sharing.md
+process-tools.md
 [Channels and flows]
 channels.md
 channels-dotnet.md
