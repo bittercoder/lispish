@@ -6,14 +6,17 @@ internal static class Unavailable
 {
     public static void In(Evaluator evaluator)
     {
-        foreach (var name in new[] { "package", "serve", "configure-services", "configure-app" })
-            evaluator.Define(name, _ => throw Error(name));
+        evaluator.Define("package", _ => throw Error("package", "lispish"));
+        foreach (var name in new[] { "serve", "configure-services", "configure-app" })
+            evaluator.Define(name, _ => throw Error(name, "lispish-web"));
 
-        // A macro, as the clauses of an endpoint are not expressions that could be evaluated first.
-        evaluator.Define("defendpoints-unavailable", _ => throw Error("defendpoints"));
+        // Macros, as what follows these cannot be evaluated first: the clauses of an endpoint, or a type to register.
+        evaluator.Define("defendpoints-unavailable", _ => throw Error("defendpoints", "lispish-web"));
         evaluator.EvalAll("(defmacro defendpoints (name & clauses) (defendpoints-unavailable))");
+        evaluator.Define("service-unavailable", _ => throw Error("service", "lispish-web"));
+        evaluator.EvalAll("(defmacro service (type & options) (service-unavailable))");
     }
 
-    private static EvalException Error(string name) => new(
-        $"{name} is not available in the browser. Run this with lispish on your own machine", default);
+    private static EvalException Error(string name, string program) => new(
+        $"{name} is not available in the browser. Run this with {program} on your own machine", default);
 }

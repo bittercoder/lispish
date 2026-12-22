@@ -42,8 +42,8 @@ is a flow that is slow enough to watch.
 
 ## The documentation site
 
-`pnpm site:build` writes a static site to `artifacts/site`: a page for each page of `site/`, a contents page, one with
-everything on it, and the runtime that the examples run on. All its addresses are relative, so it can be served from
+`pnpm site:build` writes a static site to `artifacts/site`: a page for each page of `site/`, a reference made from the
+language, a search index, and the runtime that the examples run on. All its addresses are relative, so it can be served from
 any folder. `pnpm site` builds it and serves it under `/lispish/`; it has to be served, as browsers will not load
 modules or WebAssembly from files.
 

@@ -26,7 +26,7 @@ the program is stopped at a breakpoint. Turn the opening off with `lispish.flow.
 ## From a service
 
 **Lispish: Attach to flows endpoint...** connects to a service that serves the
-[flow endpoints](web.md#watching-flows). It asks for the address, such as `http://127.0.0.1:5000`, and a bearer token if
+[flow endpoints](web-flows.md). It asks for the address, such as `http://127.0.0.1:5000`, and a bearer token if
 the service needs one. The token is kept in VS Code's secret storage, per address.
 
 If the connection drops, the panel reconnects, waiting longer each time up to 15 seconds. **Lispish: Detach from flows

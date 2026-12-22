@@ -1,7 +1,7 @@
 # Modules
 
-A module is a file with names of its own. What it defines is private unless it is exported, so two modules can define
-the same name without conflict.
+A module is a file with names of its own. Its definitions are private unless it exports them. Two modules can define
+the same name without a conflict.
 
 ## A module file
 
@@ -15,7 +15,7 @@ A file is a module when its first form is `(module name (export ...))`:
 (define (shout s) (excite (.ToUpper s)))           ; exported
 ```
 
-`require` evaluates the file and gives you its exports:
+`require` evaluates the file and lets you use its exports:
 
 ```lisp no-run
 (require "strings.lsp" :as s)                              ; s/shout
@@ -23,14 +23,13 @@ A file is a module when its first form is `(module name (export ...))`:
 (require "strings.lsp" :refer (shout) :rename ((shout yell)))  ; yell
 ```
 
-A path is relative to the file that asks. A name is qualified by an alias with `/`, because `:` already means .NET
-`Type:Member`.
+A relative path starts from the folder of the file that requires it. You write an alias with `/`, because `:` already
+means .NET `Type:Member`.
 
 ## Trying it here
 
-There are no files of yours in the browser, so the examples below first write their module with
-`System.IO.File:WriteAllText`, into a file system that lives in memory. Run on your own machine, they write the file
-into the current folder.
+The browser doesn't have your files. The examples below first write a module with `System.IO.File:WriteAllText`, into
+a file system in memory. In a REPL on your own machine, they write the file into the current folder.
 
 ```lisp
 (System.IO.File:WriteAllText "greetings.lsp" "
@@ -45,8 +44,7 @@ g/mark
 ;error> g/mark: demo.greetings does not export mark
 ```
 
-`:refer` brings in names without a prefix, and `:rename` gives them other names. A name that is already defined is an
-error, not replaced.
+`:refer` brings in names without a prefix, and `:rename` gives them other names.
 
 ```lisp
 (System.IO.File:WriteAllText "maths.lsp" "
@@ -58,6 +56,9 @@ error, not replaced.
 (list (square 3) (to-the-third 3))
 ;=> (9 27)
 ```
+
+Referring a name that you've already defined is an error. A name that the language defines, such as `count`, is
+replaced by the module's.
 
 ```lisp
 (System.IO.File:WriteAllText "shapes.lsp" "
@@ -71,9 +72,9 @@ error, not replaced.
 
 ## What can be exported
 
-Functions, values, [macros](macros.md), [classes](classes.md), and the functions that `defrecord` defines. Export each
-one you want: a record's constructor, its test and its readers are separate names. An exported macro may use the
-module's private helpers.
+You can export functions, values, [macros](macros.md), [classes](classes.md) and the functions that `defrecord`
+defines. A record's constructor, its test and its readers are separate names, so export each one you want. An
+exported macro can use the module's private helpers.
 
 ```lisp
 (System.IO.File:WriteAllText "shop.lsp" "
@@ -93,12 +94,12 @@ module's private helpers.
 ;=> "demo.shop.Basket"
 ```
 
-A class in a module is in a .NET namespace named after the module, as the last line shows, so two modules may each
-define a `Basket`. A class in a file without a module is in the namespace `LispishDefined`. An importer gets a class as
-it was when the module loaded; defining it again makes a new .NET type.
+A class in a module is in a .NET namespace named after the module, as the last line shows. Two modules can each define
+a `Basket`. A class in a file that isn't a module is in the namespace `LispishDefined`.
+
+An importer keeps the class as it was when the module loaded. Defining the class again makes a new .NET type.
 
 ## Errors in a module
 
-An [error](error-messages.md) in a module's code is shown with the module's file and source, however far away the call
-that led to it. So that an exported function blames the code that called it instead, check its arguments with
-[`check-arg`](raising-errors.md).
+An [error](error-messages.md) in a module's code is shown with the module's file and source. If you'd rather an
+exported function blamed its caller, check its arguments with [`check-arg`](raising-errors.md).

@@ -46,6 +46,17 @@ public class FlowEndpointTests
         return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
     }
 
+    // lispish-web reports an EvalException against the source, and anything else crashes it with a stack trace.
+    [Theory]
+    [InlineData("(serve :urls \"http://0.0.0.0:0\" :flows true)", ":flows-remote true")]
+    [InlineData("(serve :urls \"http://127.0.0.1:0\" :flows true :flows-token \"\")", "token is empty")]
+    public void Serve_reports_refused_flow_options_as_a_Lispish_error(string source, string message)
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+        Assert.Contains(message, error.Message);
+    }
+
     [Fact]
     public async Task The_endpoints_are_off_unless_enabled()
     {

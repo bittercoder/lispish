@@ -47,7 +47,11 @@ internal static partial class ExampleChecker
             return [$"line {example.Line}: Parse error: the example stops inside a list, string or comment"];
 
         var shown = new List<PlaygroundOutput>();
-        var session = new PlaygroundSession(shown.Add);
+        // A process prints on its own thread while the run shows values on another, so the list is locked.
+        var session = new PlaygroundSession(output =>
+        {
+            lock (shown) shown.Add(output);
+        });
 
         // The example is run in parts, each ending with a run of expectations, so that what they are of is known.
         var start = 0;
@@ -66,9 +70,10 @@ internal static partial class ExampleChecker
             if (PlaygroundSession.IsIncomplete(part))
                 return [$"line {example.Line + end}: an expectation is inside an expression; put it after the end"];
 
-            shown.Clear();
+            lock (shown) shown.Clear();
             await session.RunAsync(part);
-            var output = shown.ToList();
+            List<PlaygroundOutput> output;
+            lock (shown) output = shown.ToList();
 
             Compare(example.Line + first, output, expectations, problems);
 

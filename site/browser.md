@@ -1,53 +1,39 @@
 # Browser limitations
 
-The examples and the [REPL](repl.md) run the real interpreter, compiled to WebAssembly, in your browser. Most things
-behave as they do on your own machine. This page lists what does not. Examples that only make sense to read are not
-editors, and do not run.
+The examples and the [REPL](repl.md) run the real interpreter in your browser, compiled to WebAssembly. Most things
+behave as they do on your own machine, apart from the limits below. An example that is only there to be read isn't an
+editor, and doesn't run.
 
-## No packages or web servers
+## What's missing
 
-`package`, and the web host forms `serve`, `configure-services`, `configure-app` and
-`defendpoints`, are not available ([Serving HTTP](web.md) covers them). Using one says so:
+### Packages and web servers
+
+`package` isn't available. Nor are the web host forms `serve`, `service`, `configure-services`, `configure-app` and
+`defendpoints`, which [Serving HTTP](web.md) covers. Using one says so:
 
 ```lisp no-run
 (package "Humanizer" "2.14.1")
 ;error> package is not available in the browser
 ```
 
-## One thread
+### .NET libraries and input
 
-There is one thread. A new `System.Threading.Thread` cannot be started, and a task that has not finished cannot be
-waited for by blocking:
-
-```lisp no-run
-(define-async (slow)
-  (await (System.Threading.Tasks.Task:Delay 10))
-  1)
-
-(.Result (slow))
-;error> Cannot wait on monitors
-```
-
-Use [`await`](async.md) instead. Tasks that are not awaited run after the code that started them has finished, so what
-they print can appear after the run has ended.
-
-## Only some .NET libraries
-
-Only the types of the libraries that were loaded in advance can be found. These include collections, LINQ, immutable
-collections, `System.Threading.Channels`, `BigInteger`, regular expressions, JSON, XML and `HttpClient`. Others, such as `System.Data`, sockets,
-processes and `Parallel`, are unknown:
+Only the types of libraries loaded in advance can be found. These include collections, LINQ, immutable collections,
+`System.Threading.Channels`, `BigInteger`, regular expressions, JSON, XML and `HttpClient`. Others are unknown, such
+as `System.Data`, sockets, processes and `Parallel`:
 
 ```lisp no-run
 (new System.Data.DataTable)
 ;error> Unknown .NET type: System.Data.DataTable
 ```
 
-There is no console input, so `System.Console:ReadLine` fails. Web requests go through the browser, so they only
-succeed if the site you ask allows requests from other sites.
+There's no console input, so `System.Console:ReadLine` fails. Web requests go through the browser. They only succeed
+if the site you ask allows requests from other sites.
 
-## Files are in memory
+### Your files
 
-Files can be written and read, but they are not on your disk. They last until you leave the page or press **Stop**.
+You can write and read files, but they're in memory, not on your disk. They last until you leave the page or press
+**Stop**.
 
 ```lisp
 (System.IO.File:WriteAllText "note.txt" "kept in memory")
@@ -55,10 +41,27 @@ Files can be written and read, but they are not on your disk. They last until yo
 ;=> "kept in memory"
 ```
 
+## One thread
+
+There's one thread. You can't start a `System.Threading.Thread`, or block while waiting for a task that hasn't
+finished:
+
+```lisp no-run
+(define-async (slow)
+  (await (System.Threading.Tasks.Task:Delay 10))
+  1)
+
+(.Result (slow))
+;error> Operation is not supported on this platform
+```
+
+Use [`await`](async.md) instead. A task that nothing awaits runs after the code that started it has finished, so what
+it prints can appear after the run has ended.
+
 ## Stack depth
 
-Recursion that is not in tail position runs out of stack much sooner than in the terminal: after about 180 nested
-calls, or about 45 for [async functions](async.md) whose recursive calls do not have to wait.
+Recursion that isn't in tail position runs out of stack much sooner than in the terminal. It stops after about 150
+nested calls, and can stop sooner in [async functions](async.md).
 
 ```lisp no-run
 (define (sum n) (if (= n 0) 0 (+ n (sum (- n 1)))))
@@ -66,7 +69,7 @@ calls, or about 45 for [async functions](async.md) whose recursive calls do not 
 ;error> The stack is full
 ```
 
-A call in tail position uses no stack, so it can go on for ever:
+A call in tail position uses no stack, so it can repeat forever:
 
 ```lisp
 (define (sum n total)
@@ -80,17 +83,17 @@ A call in tail position uses no stack, so it can go on for ever:
 
 ## Speed
 
-The interpreter is itself interpreted by the WebAssembly runtime. Expect code that computes a lot to take ten to thirty
-times as long as it would on your own machine.
+The WebAssembly runtime interprets the interpreter. Expect code that computes a lot to take ten to thirty times as
+long as on your own machine.
 
 ## Stopping
 
-An example that is run as you type is limited to 300,000 steps, so that a loop that you have not yet
-finished writing does not hold up the next run; it says that it was stopped, and **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it without the limit.
+An example that runs as you type is limited to 300,000 steps, so that an unfinished loop doesn't hold up the next run.
+It tells you when it was stopped. **Ctrl+Enter** (**Cmd+Enter** on a Mac) runs it without the limit.
 
-**Stop** ends code that is running, by throwing away the runtime and starting another. In the REPL, what you had
-defined is lost. The examples on a page share one runtime, so stopping one stops the others too.
+**Stop** appears when a run has been going for two seconds. It ends the code by throwing away the runtime and starting
+another. In the REPL, you lose what you had defined, and the examples on a page share one runtime, so stopping one
+stops the others.
 
-**Stop** appears only while a run has been going for two seconds or more. Work that was started and never awaited may
-go on after its run has ended. If it holds up the next run, **Stop** appears and ends it; in the REPL, **Reset** does
-too.
+Work that was started and never awaited can continue after its run has ended. If it holds up the next run, **Stop**
+appears and ends it. In the REPL, **Reset** ends it too.

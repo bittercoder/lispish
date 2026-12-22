@@ -28,7 +28,7 @@ draws, watches, tests, debugs and measures it. It is the last page, as it draws 
   [stepping items](debugging-flows.md#stepping-items) sends one item through at a time.
 - **The editor.** [The live panel](live-flows.md) draws a running flow and its state, and
   [Show graph](flows.md#in-the-editor) draws a `flow` form that has not been run.
-- **The web host.** [The web host](web.md#watching-flows) serves a running flow's snapshots for a browser or a panel to watch.
+- **The web host.** [The web host](web-flows.md) serves a running flow's snapshots for a browser or a panel to watch.
 
 ## A flow in a minute
 

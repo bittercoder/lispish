@@ -148,6 +148,19 @@ public static class LispishWeb
 
         if (!flows && (token is not null || control || remote)) throw new EvalException("the :flows-... options need :flows true", default);
         var options = flows ? new FlowEndpointOptions { Token = token, AllowControl = control, AllowRemote = remote } : null;
+        // Checked here so that a refusal is a Lispish error, shown against the call, rather than a crash.
+        if (options is not null)
+        {
+            try
+            {
+                FlowEndpoints.CheckAddresses(urls, options);
+            }
+            catch (InvalidOperationException e)
+            {
+                throw new EvalException(e.Message, default);
+            }
+        }
+
         var server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
         Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");
         server.WaitForShutdown();

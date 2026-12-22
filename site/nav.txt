@@ -91,6 +91,8 @@ class-members.md
 modules.md
 loading.md
 common-lisp.md
+common-lisp-forms.md
+common-lisp-classes.md
 [Async]
 async.md
 async-dotnet.md
@@ -119,6 +121,8 @@ flow-spec.md
 flows-tutorial.md
 [Web]
 web.md
+web-services.md
+web-flows.md
 [In the browser]
 browser.md
 @repl.md
