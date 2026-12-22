@@ -1,10 +1,9 @@
 # S-expressions
 
-Lisp has one piece of syntax to learn: the **s-expression**. It is either a single value, such as `42`, `"tea"` or a
-name, or a list of s-expressions in parentheses, separated by spaces.
+Lisp code is written as **s-expressions**. An s-expression is either a single value, such as `42`, `"tea"` or a name, or
+a list of s-expressions in parentheses, separated by spaces.
 
-Where C# has a different syntax for calls, operators, `if`, `var` and declarations, Lisp writes them all as lists,
-with the thing to do first:
+Calls, operators, `if` and declarations are all written as lists, with the thing to do first:
 
 ```csharp
 Math.Max(3, 7)
@@ -21,15 +20,15 @@ name.ToUpper()
 ;=> "ADA"
 ```
 
-A static member is written with a colon, `System.Math:Max`. A dot works too, `System.Math.Max`, as it does in C#, but it is
-less precise: see [Calling .NET](dotnet.md#members).
+`System.Math:Max` is a static member and `.ToUpper` is an instance member. [Calling .NET](dotnet.md#members) explains
+both.
 
 ## Reading a call
 
-Read `(f a b)` as `f(a, b)`: the opening parenthesis moves in front of the function name, and the commas go.
+Read `(f a b)` as `f(a, b)`. The opening parenthesis moves in front of the function name, and the commas go.
 
-Operators are functions like any other, so `+` comes first too, and takes as many arguments as you give it. There is
-no operator precedence to remember, since the parentheses already say what happens first.
+Operators are functions, so `+` comes first too and takes as many arguments as you give it. There's no operator
+precedence to remember, because the parentheses say what happens first.
 
 ```csharp
 (2 + 3) * 4
@@ -45,9 +44,10 @@ no operator precedence to remember, since the parentheses already say what happe
 
 ## Nesting
 
-An argument can be another list. Read from the inside out, as you would in C#. When a line gets long, break it and
-indent, so that arguments line up. Nobody counts closing parentheses: the indentation shows the shape, and editors
-match them for you.
+An argument can be another list. Read from the inside out, as you would in C#.
+
+When a line gets long, break it and indent so that the arguments line up. The indentation shows the shape, and your
+editor can match the parentheses for you.
 
 ```lisp
 (System.Math:Max
@@ -58,11 +58,10 @@ match them for you.
 
 ## Names
 
-Without operators built into the syntax, names can use almost any character. `-`, `?`, `!`, `*` and `>` are all
-common, so `add-tax`, `empty?` and `->` are each one name. By convention words are joined with `-`, a test ends in `?`,
-and something that changes a value ends in `!`.
+A name can use characters that are operators in C#, such as `-`, `?`, `!`, `*` and `>`. `add-tax`, `empty?` and `->`
+are each one name. [Naming conventions](naming-conventions.md) says what they mean.
 
-This is why spaces matter: `(- a b)` subtracts, while `a-b` is a name.
+This is why spaces matter. `(- a b)` subtracts, while `a-b` is a name.
 
 ```lisp
 (define a 10)

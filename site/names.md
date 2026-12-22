@@ -1,8 +1,6 @@
 # Defining names
 
-## define
-
-`(define name value)` gives a value a name. It plays the part of a field or a local declared with `var`.
+`(define name value)` gives a value a name. It plays the part of a field, or of a local declared with `var`.
 
 ```csharp
 var price = 20;
@@ -16,8 +14,8 @@ total
 ;=> 60
 ```
 
-No types are written. Values still have .NET types, and a mistake such as adding a number to a string is found when
-that code runs.
+You don't write a type. Values still have .NET types, and a mistake such as adding a number to a string throws when
+that code runs. To define a function, see [Functions](functions.md).
 
 ## let
 
@@ -39,11 +37,13 @@ names before it.
 ;=> 65
 ```
 
-## Names are not variables you reassign
+## Changing a variable
 
-C# code often changes a local as it goes. In Lispish a local cannot be assigned to: make a new name, or pass the new
-value on to a [function](recursion.md). When a changing variable is really what you want, `set!` assigns an existing
-local or global (it is an error if the name is not bound), and `while` repeats its body as long as its test is true:
+C# code often changes a local as it goes. Lispish code usually makes a new name instead, or passes the new value to the
+[next call](recursion.md).
+
+When you do want to change a variable, `set!` assigns an existing local or global. It throws if the name isn't bound.
+`while` repeats its body as long as its test is true, and returns `nil`.
 
 ```lisp
 (let (i 0 total 0)
@@ -52,13 +52,9 @@ local or global (it is an error if the name is not bound), and `while` repeats i
     (set! i (+ i 1)))
   total)
 ;=> 10
+
+(set! missing 1)
+;error> Unbound symbol
 ```
 
-`while` gives `nil`. `set!` also assigns .NET fields, properties and indexers, as in [classes](classes.md).
-
-```lisp
-(let (price 20
-      price-with-tax (* price 1.15M))
-  price-with-tax)
-;=> 23.00M
-```
+`set!` also assigns [.NET fields, properties and indexers](classes.md).

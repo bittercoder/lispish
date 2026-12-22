@@ -1,11 +1,11 @@
 # Quoting: code as data
 
-Code in Lisp is written as lists, and lists are also ordinary data. That is the idea that sets Lisp apart from C#,
-and [macros](macros.md) are built on it.
+Lisp code is written as lists, and lists are also ordinary data. **Quoting** takes a piece of code as data instead of
+running it. [Macros](macros.md) are built on this.
 
 ## quote
 
-Normally a list is a call. A `'` in front says to take it as it is written instead. `'x` is short for `(quote x)`.
+A `'` in front of a list returns the list as it's written, without calling anything. `'x` is short for `(quote x)`.
 
 ```lisp
 (+ 1 2)
@@ -16,7 +16,7 @@ Normally a list is a call. A `'` in front says to take it as it is written inste
 ;=> (+ 1 2)
 ```
 
-The second gives a list of three items: the symbol `+`, and the numbers 1 and 2. You can take it apart like any list.
+The quoted form is a list of three items: the symbol `+`, and the numbers 1 and 2. You can take it apart like any list.
 
 ```lisp
 (define code '(+ 1 2))
@@ -27,12 +27,12 @@ The second gives a list of three items: the symbol `+`, and the numbers 1 and 2.
 ;=> (1 2)
 ```
 
-The nearest thing in C# is an expression tree, `Expression<Func<...>>`, which holds code as objects. In Lisp no
-separate types are needed, as the code already is a list.
+The nearest thing in C# is an expression tree, `Expression<Func<...>>`, which holds code as objects. In Lisp the code is
+already a list, so you don't need separate types.
 
 ## Quoting names
 
-Quoting a name gives the **symbol** itself, not what it is bound to.
+A quoted name is the **symbol** itself, not the value bound to it.
 
 ```lisp
 (define answer 42)
@@ -45,8 +45,8 @@ answer
 
 ## Quoting data
 
-Quoting is also a short way to write a list of constants. Nothing inside is evaluated, so use `list` when the items
-are to be worked out.
+Quoting is also a short way to write a list of constants. Nothing inside is evaluated, so use `list` when you want the
+items evaluated.
 
 ```lisp
 '(1 (+ 1 1) 3)
@@ -55,7 +55,7 @@ are to be worked out.
 ;=> (1 2 3)
 ```
 
-The same goes for a vector, a map or a set, whose items are evaluated unless it is quoted:
+The items of a vector, map or set are evaluated unless you quote it.
 
 ```lisp
 #(1 (+ 1 1))
@@ -68,8 +68,7 @@ The same goes for a vector, a map or a set, whose items are evaluated unless it 
 
 ## Templates
 
-A backquote, `` ` ``, quotes like `'` but lets you fill in parts: `,x` puts in the value of `x`. Macros use this to
-write code.
+A backquote, `` ` ``, quotes like `'` but lets you fill in parts. `,x` puts in the value of `x`.
 
 ```lisp
 (define name "Ada")
@@ -78,4 +77,4 @@ write code.
 ;=> (hello "Ada")
 ```
 
-See [templates](templates.md) for more.
+Macros use this to write code. See [Templates](templates.md).

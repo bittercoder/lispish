@@ -1,9 +1,7 @@
 # Data, in Clojure's terms
 
-## Literals
-
-Vectors, maps and sets have literals: `#(1 2 3)`, `{:a 1}` and `#{1 2}`. As in Clojure they never change and their items are
-evaluated, but a vector is written with `#(` and not `[`. A list is a different thing, written `(list 1 2 3)` or quoted.
+Vectors, maps and sets have literals, and as in Clojure they never change. Their items are evaluated. A vector is
+written with `#(` and a list with `(list 1 2 3)` or a quote.
 
 ```compare clojure
 [1 2 3]
@@ -18,34 +16,52 @@ evaluated, but a vector is written with `#(` and not `[`. A list is a different 
 ---
 #{1 2}
 ===
-(atom 0)
+'(1 2)
 ---
-(atom 0)
+'(1 2)
 ```
 
-The items are evaluated, so `{:total (+ 1 2)}` is `{:total 3}`.
+## Collection functions
+
+`assoc`, `dissoc`, `conj` and `disj` work on maps and sets. `conj` and `assoc` don't work on a vector.
+
+`nth` takes the index first, and `get` doesn't work on a vector.
+
+```lisp
+(nth 1 #("a" "b" "c"))
+;=> "b"
+(count (assoc {:a 1} :b 2))
+;=> 2
+```
+
+There's no `update`, `get-in`, `assoc-in`, `merge` or `into`. See [Collections](collections.md).
 
 ## State
 
-An atom works as it does in Clojure: `atom`, `deref`, `reset!`, `swap!` and `compare-and-set!`. For state with more
-going on than that, Lispish has processes, covered under [.NET and concurrency](clojure-dotnet.md).
+An atom works as it does in Clojure, with `atom`, `deref`, `reset!`, `swap!` and `compare-and-set!`.
 
 ```lisp
 (define counter (atom 0))
 (swap! counter + 5)
 ;=> 5
+(deref counter)
+;=> 5
 ```
+
+For state that needs more than that, use a [process](processes.md).
 
 ## Changeable collections
 
-Clojure's own collections are all immutable. Lispish adds the changeable .NET ones, `mutable-dict` and `mutable-set`,
-for when a dictionary is wanted that is changed in place. `immutable?` says whether a value is safe to share. See
-[Collections](collections.md).
+`mutable-dict` and `mutable-set` make .NET's `Dictionary` and `HashSet`, which are changed in place. `immutable?`
+returns `true` if a value is safe to share. See [Mutable dictionaries](collections.md#mutable-dictionaries).
 
 ## Numbers
 
-Numbers are .NET's: `int`, `long`, `double` and `decimal`, with `1.15M` for a decimal. There are ratios, as in Clojure. A
-sum that overflows a `long` becomes a `bigint` and does not wrap, so there is no `+'` to remember. See [Numbers](numbers.md).
+Numbers are .NET's, including `int`, `long`, `double` and `decimal`. Write `1.15M` for a decimal. There are ratios, as
+in Clojure.
+
+A sum that overflows a `long` becomes a `bigint` and doesn't wrap, so there's no `+'` to remember. See
+[Numbers](numbers.md).
 
 ```lisp
 (+ 9223372036854775807 1)
@@ -54,6 +70,8 @@ sum that overflows a `long` becomes a `bigint` and does not wrap, so there is no
 
 ## Sequences
 
-`map`, `filter`, `take` and `drop` are lazy, as in Clojure, and work on any sequence, which includes a .NET `IEnumerable`
-and `nil`. A sequence can also be made lazy by hand with `lazy-seq`. See [Sequences](sequences.md) and
+`map`, `filter`, `take` and `drop` are lazy, as in Clojure. They work on any sequence, including a .NET `IEnumerable`
+and `nil`. You can write your own lazy sequences with `lazy-seq`. See [Sequences](sequences.md) and
 [Lazy sequences](lazy.md).
+
+`seq` is a [protocol](protocols.md), not a function. Use `empty?` to test for an empty sequence.
