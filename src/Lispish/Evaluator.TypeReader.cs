@@ -231,8 +231,18 @@ public sealed partial class Evaluator
             var (attributes, body) = ReadBodyAttributes(rest, optionalBody);
             if (body.IsEmpty && !optionalBody) throw Fail($"{at.Name} has no body", at);
 
-            return new MemberSpec(name, read, returns is null ? null : TypeNamed(returns), attributes,
+            var returned = returns is null ? null : TypeNamed(returns);
+            if (!body.IsEmpty) RequireBoxable(at, [returned, ..read.Select(p => p.Type)]);
+            return new MemberSpec(name, read, returned, attributes,
                 body.IsEmpty ? -1 : Function(self, read, body, at.Position), at.Position);
+        }
+
+        // A function is given and returns objects, which a ref struct or a pointer cannot be.
+        private void RequireBoxable(Symbol at, IEnumerable<Type?> types)
+        {
+            foreach (var type in types)
+                if (type is { IsPointer: true } || type is not null && !DotNet.IsBeingMade(type) && type.IsByRefLike)
+                    throw Fail($"{DotNet.NameOf(type)} is a ref struct or pointer, which a member cannot take or return", at);
         }
 
         // (:attributes ...) before a body, unless it is all there is and so is the body.
@@ -346,7 +356,11 @@ public sealed partial class Evaluator
                         var spec = Accessor(kind.Name, self, indexes, body, written);
                         if (value is not null) spec = spec with { Parameters = [..indexes, value with { Type = type }] };
                         if (!body.IsEmpty)
+                        {
+                            RequireBoxable(kind, [type, ..read.Select(p => p.Type)]);
                             spec = spec with { Function = Function(self, read, body, written.Position) };
+                        }
+
                         made.Add(spec);
                         break;
                     }
@@ -436,6 +450,7 @@ public sealed partial class Evaluator
             var at = (Symbol)form[0];
             var (self, read) = ReadParameters(at, parameters, instance: true, typed: true);
             var (attributes, body) = ReadBodyAttributes(form.Rest.Rest, optionalBody: true);
+            RequireBoxable(at, read.Select(p => p.Type));
 
             var baseFunction = -1;
             SExprBase[] arguments = [];
