@@ -30,13 +30,13 @@
 
 (define (%sv-text s) (%fr-replace-all (str s) %sv-escapes))
 
-; The width of text in monospace at a size: the characters are 6 tenths of the size wide, and rounded up.
+; The room for text at a size: 6 tenths of the size a character, rounded up, which the sans-serif fonts (and monospace ones) fit in.
 (define (%sv-width s size) (quot (+ (* 6 size (.Length (str s))) 9) 10))
 
 (define (%sv-a k v) (str " " k "=\"" v "\""))
 
 (define (%sv-label x y anchor size fill s)
-  (str "<text" (%sv-a "x" x) (%sv-a "y" y) (%sv-a "text-anchor" anchor) (%sv-a "font-family" "monospace")
+  (str "<text" (%sv-a "x" x) (%sv-a "y" y) (%sv-a "text-anchor" anchor) (%sv-a "font-family" "sans-serif")
        (%sv-a "font-size" size) (%sv-a "fill" fill) ">" (%sv-text s) "</text>"))
 
 ; ---- the words and the size of a node

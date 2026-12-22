@@ -91,19 +91,25 @@ The REPL draws a displayable value as an image where the terminal supports the
 looks for them in the environment (`TERM_PROGRAM`, `TERM`, `KITTY_WINDOW_ID`, or a variable that begins `REX_`), and
 draws nothing when output is redirected or when it runs inside tmux or screen, which do not pass the images on.
 
-The image is drawn at its natural size, but no wider than the terminal, and the next output follows below it. A bundle
-is drawn from the first form that can be made into a PNG, the images before the forms they were drawn from (so that a flow
-is drawn from its SVG, which needs nothing, and not from its Mermaid, which needs `mmdc`):
+Pictures are drawn at the pixels the terminal really has, so that text stays sharp. The REPL finds the size of a cell
+from the window (the pixel size the terminal reports with `TIOCGWINSZ`), else by asking the terminal (`CSI 16 t`, then
+`CSI 14 t` for the text area), else it assumes the cells of a screen at twice the density, 20 by 40 pixels. An SVG is
+given a column for each 10 of its pixels, but no more than the terminal has, and is drawn at exactly that many columns
+of pixels: a picture that is too wide is made smaller by the program that draws it, never by the terminal, and one that
+fits is shown without the terminal scaling it at all. A PNG that is wider than the terminal is the one thing the terminal
+scales, to the columns it has. The next output follows below the image. A bundle is drawn from the first form that can be
+made into a PNG, the images before the forms they were drawn from (so that a flow is drawn from its SVG and not from its
+Mermaid, which needs `mmdc`):
 
 * `image/png`, whose data is the PNG in base64, is drawn as it is.
-* `image/svg+xml` is made into a PNG by the REPL itself, with no tool, if it is a document that [`flow/->svg`](flow-render.md)
-  could have written: rectangles, circles, polygons, paths of lines and cubic curves, and text, with colours written as
-  hex digits on each element. Text is drawn in a small built-in 5 by 7 bitmap font of ASCII (anything else is a question
-  mark), so it is plain rather than pretty, and drawn at twice the size of the picture for the sake of its edges. A picture
-  that uses more (a style sheet, a transform, a gradient, an image) is left to `rsvg-convert` or `resvg`, if either is on
-  the path.
+* `image/svg+xml` is made into a PNG by `rsvg-convert` or `resvg` if either is on the path, which draw any SVG with the
+  fonts of the machine; installing one (`brew install librsvg`) is recommended. Without one the REPL draws it itself, with
+  no tool, if it is a document that [`flow/->svg`](flow-render.md) could have written: rectangles, circles, polygons, paths
+  of lines and cubic curves, and text, with colours written as hex digits on each element. Text is drawn anti-aliased in
+  Roboto, whose outlines for ASCII are built in (anything else is a question mark). A picture that uses more (a style
+  sheet, a transform, a gradient, an image) needs one of the tools.
 * `text/vnd.mermaid` is made into a PNG by `mmdc`, the command of
-  [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path.
+  [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path, at the scale of the cells.
 
 The tools are run with a time limit and their results are kept, so showing the same diagram again does not run them
 again. Where nothing can draw a form, the plain text is shown, with a hint, once, of what to install. A display with
