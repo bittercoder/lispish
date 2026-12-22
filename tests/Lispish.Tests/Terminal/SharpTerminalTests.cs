@@ -7,6 +7,9 @@ public class SharpTerminalTests
 {
     private const string Esc = "\u001b";
 
+    // The blank line above a picture, and the move of the cursor that is its margin at the left.
+    private const string Margin = "\n\u001b[2C";
+
     private static byte[] Png(int width, int height)
     {
         var bytes = new byte[33];
@@ -80,7 +83,7 @@ public class SharpTerminalTests
         graphics.Show(Bundle(("text/plain", "p"), ("image/svg+xml", Svg(500)))); // 10 pixels a column: 50 columns
         Assert.Equal(50 * 16, rasterizer.Size?.Width);
         Assert.Equal(1.6, rasterizer.Size?.Scale);
-        Assert.Equal(KittyGraphics.Transmit(Png(800, 50)) + "\n", output.ToString());
+        Assert.Equal(Margin + KittyGraphics.Transmit(Png(800, 50)) + "\n", output.ToString());
         Assert.DoesNotContain(",c=", output.ToString());
     }
 
@@ -90,7 +93,7 @@ public class SharpTerminalTests
         var rasterizer = new Recording("image/svg+xml");
         var (graphics, output) = Make(rasterizer, columns: 60);
         graphics.Show(Bundle(("image/svg+xml", Svg(5000))));
-        Assert.Equal(60 * 16, rasterizer.Size?.Width);
+        Assert.Equal(58 * 16, rasterizer.Size?.Width); // 60 columns, less the margin
         Assert.DoesNotContain(",c=", output.ToString());
     }
 
@@ -100,7 +103,7 @@ public class SharpTerminalTests
         var (graphics, output) = Make(new Recording("none"), columns: 60);
         var png = Png(3000, 100);
         graphics.Show(Bundle(("image/png", Convert.ToBase64String(png))));
-        Assert.Equal(KittyGraphics.Transmit(png, columns: 60) + "\n", output.ToString());
+        Assert.Equal(Margin + KittyGraphics.Transmit(png, columns: 58) + "\n", output.ToString());
     }
 
     [Fact]
@@ -109,7 +112,7 @@ public class SharpTerminalTests
         var (graphics, output) = Make(new Recording("none"));
         var png = Png(300, 100);
         graphics.Show(Bundle(("image/png", Convert.ToBase64String(png))));
-        Assert.Equal(KittyGraphics.Transmit(png) + "\n", output.ToString());
+        Assert.Equal(Margin + KittyGraphics.Transmit(png) + "\n", output.ToString());
     }
 
     [Fact]
@@ -210,7 +213,7 @@ public class SharpTerminalTests
         var output = new StringWriter { NewLine = "\n" };
         var graphics = new TerminalGraphics(output, true, () => 80, [rasterizer], cell: () => TerminalCells.Default);
         graphics.Show(Bundle(("image/svg+xml", Svg(500))));
-        Assert.Equal(KittyGraphics.Transmit(Png(1000, 50), columns: 50) + "\n", output.ToString());
+        Assert.Equal(Margin + KittyGraphics.Transmit(Png(1000, 50), columns: 50) + "\n", output.ToString());
     }
 
     [Fact]
@@ -245,6 +248,6 @@ public class SharpTerminalTests
         graphics.Show(Bundle(("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"50\" data-x=\"a>b\"/>")));
         Assert.Equal(12 * 16, rasterizer.Size?.Width);
         graphics.Show(Bundle(("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/></svg>")));
-        Assert.Equal(80 * 16, rasterizer.Size?.Width);
+        Assert.Equal(78 * 16, rasterizer.Size?.Width); // 80 columns, less the margin
     }
 }

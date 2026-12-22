@@ -132,7 +132,13 @@ public sealed class TerminalGraphics
         }
     }
 
+    // A picture has a blank line above it, so that it does not touch the command it answers, and a margin at its left.
+    private const int Indent = 2;
+
     private int Columns => Math.Max(1, _columns());
+
+    // What a picture may take of the width: the terminal's without its margin, but at least a column.
+    private int Room => Math.Max(1, Columns - Indent);
 
     private bool Draw(Display display)
     {
@@ -144,7 +150,7 @@ public sealed class TerminalGraphics
             // is any when the size of a cell is a guess (the columns are those of its pixels at the cells guessed)
             var cell = _cell.Value;
             var columns = KittyGraphics.PixelSize(png) is not { } size ? (int?)null
-                : size.Width > Columns * cell.Width ? Columns
+                : size.Width > Room * cell.Width ? Room
                 : cell.Guessed ? Math.Max(1, (size.Width + cell.Width - 1) / cell.Width)
                 : (int?)null;
             int? id = null;
@@ -154,6 +160,8 @@ public sealed class TerminalGraphics
                 id = _ids[updateId] = _ids.GetValueOrDefault(updateId, _ids.Count + 1);
             }
 
+            _output.WriteLine();
+            _output.Write($"\u001b[{Indent}C"); // the margin, by moving the cursor, as the picture is put where it is
             _output.Write(KittyGraphics.Transmit(png, columns, id: id));
             _output.WriteLine();
             return true;
@@ -194,7 +202,7 @@ public sealed class TerminalGraphics
     private RasterSize Target(string mediaType, string data)
     {
         var cell = _cell.Value;
-        var fit = Columns;
+        var fit = Room;
         var natural = mediaType == "image/svg+xml" ? SvgWidth(data) : null;
         var columns = natural is { } w ? Math.Clamp((int)Math.Ceiling(w / 10), 1, fit) : fit;
         return new RasterSize(columns * cell.Width, cell.Width / 10.0);

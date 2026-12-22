@@ -7,6 +7,9 @@ public class TerminalGraphicsTests
 {
     private const string Esc = "\u001b";
 
+    // The blank line above a picture, and the move of the cursor that is its margin at the left.
+    private const string Margin = "\n\u001b[2C";
+
     // A 2x1 PNG header is enough to size an image: signature, then IHDR with width and height.
     private static byte[] Png(int width, int height)
     {
@@ -124,7 +127,7 @@ public class TerminalGraphicsTests
         var (graphics, output) = Make(true);
         var png = Png(300, 200);
         graphics.Show(Bundle(("text/plain", "pic"), ("image/png", Convert.ToBase64String(png))));
-        Assert.Equal(KittyGraphics.Transmit(png, columns: 15) + "\n", output.ToString());
+        Assert.Equal(Margin + KittyGraphics.Transmit(png, columns: 15) + "\n", output.ToString());
     }
 
     [Fact]
@@ -295,7 +298,7 @@ public class TerminalGraphicsTests
         var png = Png(40, 20);
         var (graphics, output) = Make(true, new FakeRasterizer("image/jpeg", png));
         graphics.Show(Bundle(("text/plain", "[image/jpeg]"), ("image/jpeg", Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0]))));
-        Assert.StartsWith("\u001b_G", output.ToString());
+        Assert.StartsWith(Margin + "\u001b_G", output.ToString());
         Assert.DoesNotContain("[image/jpeg]", output.ToString());
     }
 
