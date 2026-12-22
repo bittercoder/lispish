@@ -106,6 +106,7 @@ public sealed partial class Evaluator
         DefineChannels();
         DefineChannelInterop();
         DefineChannelProcesses();
+        DefineDisplaySink();
         DefineFormLoc();
         DefineInstanceOf();
         DefineSymbol();

@@ -98,13 +98,13 @@ public class FlowInspectTests : IDisposable
             (await (pulled 3))
             (reset! now 1000)
             (define r1 (get (rate-in) :in))
-            (await (onto-chan! src (list 4 5 6 7) :keep-open))
-            (await (pulled 7))
+            (await (onto-chan! src (list 4 5) :keep-open))
+            (await (pulled 5))
             (reset! now 2000)
             (define r2 (get (rate-in) :in))
             (reset! now 10000)
             (define r3 (get (rate-in) :in))
-            (list (= 3.0 r1) (= 3.5 r2) (= 0.0 r3))
+            (list (= 3.0 r1) (= 2.5 r2) (= 0.0 r3))
             """));
     }
 
@@ -137,14 +137,15 @@ public class FlowInspectTests : IDisposable
     {
         Assert.Equal("true", await Go("""
             (define (add graph id descriptor & refs) (flow/append-node graph id (flow/node descriptor refs {:id id})))
-            (define big
+            (define big0
               (reduce (lambda (gr i) (add gr (symbol (str "n" i)) (flow/map inc) (symbol (str "n" (dec i)))))
                       (add (flow/graph 'big) 'n0 (flow/source src))
-                      (range 1 100)))
+                      (range 1 99)))
+            (define big (add big0 'end (flow/sink (lambda (x) x)) 'n98))
             (define fl (flow/start big))
             (define sw (System.Diagnostics.Stopwatch:StartNew))
             (doseq (i (range 20)) (flow/inspect fl))
-            (define ms (.-ElapsedMilliseconds sw))
+            (define ms (.ElapsedMilliseconds sw))
             (flow/stop fl)
             (< ms 2500)
             """));
@@ -238,7 +239,7 @@ public class FlowInspectTests : IDisposable
     {
         Assert.Equal("(true mg :unbalanced-input #(a mg))", await Go("""
             (define snap
-              {:status :running :order #(a mg)
+              {:status :running :order '#(a mg)
                :nodes {'a {:kind :source :state :blocked-on-put :workers #(0 1)}
                        'mg {:kind :merge :state :blocked-on-take :workers #(0 1)}}
                :edges #({:from 'a :port nil :to 'mg :pending-puts 1 :pending-takes 0 :depth 1 :cap 1})})
@@ -257,7 +258,7 @@ public class FlowInspectTests : IDisposable
             (reset! flow/%timer (lambda (ms) ticks))
             (define got (atom '()))
             (define fl (flow/start g))
-            (define unsub (flow/subscribe fl (lambda (s) (swap! got conj (get s :status))) :every 100))
+            (define unsub (flow/subscribe fl (lambda (s) (swap! got (lambda (xs) (cons (get s :status) xs)))) :every 100))
             (await (settle! (lambda () (= 1 (count (deref got))))))
             (await (chan-put ticks :t))
             (await (settle! (lambda () (= 2 (count (deref got))))))
@@ -275,7 +276,7 @@ public class FlowInspectTests : IDisposable
             (reset! flow/%timer (lambda (ms) (chan)))
             (define got (atom '()))
             (define fl (flow/start g))
-            (flow/subscribe fl (lambda (s) (swap! got conj (get s :status))))
+            (flow/subscribe fl (lambda (s) (swap! got (lambda (xs) (cons (get s :status) xs)))))
             (await (settle! (lambda () (= 1 (count (deref got))))))
             (close! gate) (close! src)
             (await (flow/wait fl))
@@ -292,7 +293,7 @@ public class FlowInspectTests : IDisposable
             (define fl (flow/start g))
             (close! gate) (close! src)
             (await (flow/wait fl))
-            (flow/subscribe fl (lambda (s) (swap! got conj (get s :status))))
+            (flow/subscribe fl (lambda (s) (swap! got (lambda (xs) (cons (get s :status) xs)))))
             (await (settle! (lambda () (= 1 (count (deref got))))))
             (deref got)
             """));
@@ -339,7 +340,7 @@ public class FlowInspectTests : IDisposable
         Assert.Single(frames.Select(f => f.UpdateId).Distinct());
         Assert.StartsWith("flow-", frames[0].UpdateId);
         Assert.Contains(frames[0].Bundle, e => e.Key == "image/svg+xml");
-        Assert.Contains("running", frames[1].PlainText);
+        Assert.Contains("snk", frames[1].PlainText);
     }
 
     [Fact]

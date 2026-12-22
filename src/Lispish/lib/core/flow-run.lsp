@@ -479,7 +479,7 @@
                      :halted (atom false) :cancelled (atom false) :cancelled-error (new System.OperationCanceledException "the flow was stopped") :stop-requested (atom false)
                      :gate (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
                      :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
-                     :started (atom {})
+                     :started (atom {}) :samples (atom '())
                      :dl (get dead :dl) :dl-sink (get dead :sink)
                      :remaining (atom (%flow-count terminals))
                      :main-remaining (atom (- (%flow-count terminals) (if (get dead :sink) 1 0)))
@@ -567,9 +567,14 @@
 
 (define (%frun-sum f xs) (reduce (lambda (a x) (+ a (f x))) 0 xs))
 
-(define (%frun-node-edges fl id node)
-  (hash-map :ins (filter (lambda (e) (equals (get e :to) id)) (get fl :edges))
-            :outs (%frun-out-edges fl id)))
+; The state of the channel of each edge, grouped by the node it goes into and the node it comes out of, read once for all nodes.
+(define (%frun-edge-view fl)
+  (reduce (lambda (v e)
+            (let (info (chan-info (%frun-edge-chan fl e)))
+              (hash-map :ins (assoc (get v :ins) (get e :to) (append (or (get (get v :ins) (get e :to)) '()) (list info)))
+                        :outs (assoc (get v :outs) (get e :from) (append (or (get (get v :outs) (get e :from)) '()) (list info))))))
+          (hash-map :ins {} :outs {})
+          (get fl :edges)))
 
 (define (%frun-node-state-of fl id node ns ins outs)
   (let (status (deref (get fl :status))
@@ -582,12 +587,11 @@
           (or (deref (get ns :waiting)) (some (lambda (i) (> (get i :pending-takes) 0)) ins)) :blocked-on-take
           :else :running)))
 
-(define (%frun-node-stats-of fl id)
+(define (%frun-node-stats-of fl id view)
   (let (node (%frun-node fl id)
         ns (get (get fl :ns) id)
-        edges (%frun-node-edges fl id node)
-        ins (map (lambda (e) (chan-info (%frun-edge-chan fl e))) (get edges :ins))
-        outs (map (lambda (e) (chan-info (%frun-edge-chan fl e))) (get edges :outs))
+        ins (or (get (get view :ins) id) '())
+        outs (or (get (get view :outs) id) '())
         object (deref (get ns :object))
         total (if (> (get ns :total) 0) (get ns :total) (%frun-eff fl node :parallel)))
     (hash-map :kind (get node :kind)
@@ -604,7 +608,8 @@
 (define (flow/%node-stats fl)
   "For flow/inspect: a map from the id of each node of the flattened graph to its live counters: :kind, :op, :state (:idle :running :blocked-on-put :blocked-on-take :done :failed), :workers #(busy total), :in and :out (items taken and put since the start), :dropped, :errors (counting attempts that were retried) and :last-error, nil or {:at ms :message :item :attempt}."
   (%frun-flow "flow/%node-stats" fl)
-  (reduce (lambda (m id) (assoc m id (%frun-node-stats-of fl id))) {} (get (get fl :flat) :order)))
+  (let (view (%frun-edge-view fl))
+    (reduce (lambda (m id) (assoc m id (%frun-node-stats-of fl id view))) {} (get (get fl :flat) :order))))
 
 (define (flow/%edge-stats fl)
   "For flow/inspect: a vector with an entry for each edge of the flattened graph, in the order of the renderers (consumer order, then input position): :from, :port, :to, :into, :buffer and :overflow as written on the edge, and the channel's :depth, :cap, :pending-puts, :pending-takes, :closed, :error, :in, :out and :dropped."
