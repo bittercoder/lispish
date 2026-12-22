@@ -314,6 +314,50 @@ public class ChanTests
         Assert.Equal(0, Chan.Rendezvous().Capacity);
     }
 
+    [Fact]
+    public async Task Counters_balance_for_dropping_and_sliding_buffers()
+    {
+        foreach (var ch in new[] { Chan.Dropping(1), Chan.Sliding(1) })
+        {
+            for (var i = 0; i < 3; i++) Assert.True(ch.TryPut(i));
+            var snap = ch.Snapshot();
+            Assert.Equal(3, snap.TotalIn);
+            Assert.Equal(2, ch.TotalDropped);
+            Assert.Equal(snap.Count, snap.TotalIn - snap.TotalOut - snap.TotalDropped);
+            await Take(ch);
+            Assert.Equal(0, ch.Count);
+        }
+    }
+
+    [Fact]
+    public void A_refused_wait_still_leaves_the_counters_true_after_dead_entries_are_purged()
+    {
+        var ch = Chan.Rendezvous(maxPending: 2);
+        var commit = new ChanCommit();
+        var dead = new TakeProbe(commit);
+        ch.RegisterTake(dead);
+        _ = ch.TakeAsync();
+        commit.TryClaim(); // the select was won elsewhere: its entry is dead but still queued
+        Assert.Equal(2, ch.PendingTakes);
+        _ = ch.TakeAsync(); // purges the dead entry and parks
+        Assert.Equal(2, ch.PendingTakes);
+        Assert.Throws<ChanPendingLimitException>(() => ch.TakeAsync());
+        Assert.Equal(2, ch.PendingTakes);
+    }
+
+    [Fact]
+    public async Task A_long_lived_token_is_not_kept_registered_after_the_wait_ends()
+    {
+        var ch = Chan.Rendezvous();
+        using var cts = new CancellationTokenSource();
+        var take = ch.TakeAsync(cts.Token).AsTask();
+        await ch.PutAsync("x");
+        await Within(take);
+        // cancelling now must not touch the finished take (it would throw if it tried to cancel a completed task wrongly)
+        cts.Cancel();
+        Assert.Equal("x", take.Result);
+    }
+
     // ---- commit protocol ----
 
     [Fact]

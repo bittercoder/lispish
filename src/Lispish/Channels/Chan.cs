@@ -23,7 +23,7 @@ public enum ChanBufferKind
 /// <param name="PendingTakes">How many takes are waiting.</param>
 /// <param name="IsClosed">Whether the channel has been closed.</param>
 /// <param name="Error">The error the channel was closed with, if any.</param>
-/// <param name="TotalIn">How many values have been put in (accepted into the buffer or handed to a taker).</param>
+/// <param name="TotalIn">How many puts have been accepted; so TotalIn - TotalOut - TotalDropped is Count.</param>
 /// <param name="TotalOut">How many values have been taken.</param>
 /// <param name="TotalDropped">How many values a dropping or sliding buffer has thrown away.</param>
 public sealed record ChanSnapshot(
@@ -36,6 +36,8 @@ public sealed record ChanSnapshot(
 /// may use a channel at once. No continuation runs while the channel holds its lock, so none can deadlock it.
 /// </summary>
 /// <remarks>
+/// A handler's <c>Complete</c> must not throw: it runs after the channel's state has changed, so a throw cannot undo anything. If
+/// one does, the other completions still run and the first exception is rethrown by the call that caused them.
 /// The <c>Register</c> methods let one operation be offered to several channels at once, as <c>select</c> does: the handlers
 /// share a <see cref="ChanCommit"/>, and the channels between them complete only one.
 /// </remarks>
@@ -99,11 +101,14 @@ public sealed class Chan
     /// <summary>The error the channel was closed with, or null.</summary>
     public Exception? Error { get { lock (_lock) return _error; } }
 
-    /// <summary>How many values have been put in: buffered, or handed to a taker.</summary>
-    public long TotalIn => Interlocked.Read(ref _totalIn);
+    /// <summary>How many puts have been accepted: buffered, handed to a taker, or (for a dropping buffer) dropped on arrival.</summary>
+    public long TotalIn { get { lock (_lock) return _totalIn; } }
 
     /// <summary>How many values have been taken.</summary>
-    public long TotalOut => Interlocked.Read(ref _totalOut);
+    public long TotalOut { get { lock (_lock) return _totalOut; } }
+
+    /// <summary>How many values a dropping or sliding buffer has thrown away.</summary>
+    public long TotalDropped { get { lock (_lock) return _totalDropped; } }
 
     /// <summary>A consistent reading of all the counters.</summary>
     public ChanSnapshot Snapshot()
@@ -144,14 +149,22 @@ public sealed class Chan
     {
         var parked = RegisterPut(handler);
         if (parked && token.CanBeCanceled)
-            token.Register(() => Withdraw(handler.Commit, () => Unregister(handler), source), useSynchronizationContext: false);
+            Watch(token, () => Withdraw(handler.Commit, () => Unregister(handler), source), source.Task);
     }
 
     private void Register(ChanTakeHandler handler, CancellationToken token, TaskCompletionSource<object?> source)
     {
         var parked = RegisterTake(handler);
         if (parked && token.CanBeCanceled)
-            token.Register(() => Withdraw(handler.Commit, () => Unregister(handler), source), useSynchronizationContext: false);
+            Watch(token, () => Withdraw(handler.Commit, () => Unregister(handler), source), source.Task);
+    }
+
+    // The registration with the token is dropped as soon as the operation ends, so a token that lives long keeps nothing.
+    private static void Watch(CancellationToken token, Action onCancel, Task task)
+    {
+        var registration = token.Register(onCancel, useSynchronizationContext: false);
+        task.ContinueWith(static (_, r) => ((CancellationTokenRegistration)r!).Dispose(), registration,
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
     private static void Withdraw<T>(ChanCommit commit, Action unregister, TaskCompletionSource<T> source)
@@ -257,7 +270,7 @@ public sealed class Chan
         Outcome outcome;
         try
         {
-            lock (_lock) { outcome = PutLocked(put, park, ref outbox); Sync(); }
+            lock (_lock) try { outcome = PutLocked(put, park, ref outbox); } finally { Sync(); }
         }
         finally { outbox.Run(); }
         return outcome;
@@ -307,11 +320,11 @@ public sealed class Chan
         {
             if (!put.Commit.TryClaim()) return Outcome.Done;
             _totalDropped++;
+            _totalIn++;
             if (Kind == ChanBufferKind.Sliding)
             {
                 _buffer.Dequeue();
                 _buffer.Enqueue(put.Value);
-                _totalIn++;
             }
             outbox.Add(put, true);
             return Outcome.Done;
@@ -334,7 +347,7 @@ public sealed class Chan
         Outcome outcome;
         try
         {
-            lock (_lock) { outcome = TakeLocked(take, park, ref outbox); Sync(); }
+            lock (_lock) try { outcome = TakeLocked(take, park, ref outbox); } finally { Sync(); }
         }
         finally { outbox.Run(); }
         return outcome;
