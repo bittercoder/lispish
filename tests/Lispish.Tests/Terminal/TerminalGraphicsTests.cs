@@ -242,6 +242,39 @@ public class TerminalGraphicsTests
     }
 
     [Fact]
+    public void ABinaryPictureIsGivenToTheToolAsTheBytesItIsInBase64()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var dir = FakeTool("conv", "cp \"$1\" \"$2\"\n");
+        var rasterizer = new CommandRasterizer("image/jpeg", "conv", ["{in}", "{out}"], ".jpg", dir, base64Input: true);
+        var bytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 2 };
+        Assert.Equal(bytes, rasterizer.Rasterize("image/jpeg", Convert.ToBase64String(bytes)));
+        Assert.Null(rasterizer.Rasterize("image/jpeg", "not base64!"));
+    }
+
+    [Fact]
+    public void APictureOfAnotherFormatIsDrawnThroughARasterizerAndNotTheText()
+    {
+        var png = Png(40, 20);
+        var (graphics, output) = Make(true, new FakeRasterizer("image/jpeg", png));
+        graphics.Show(Bundle(("text/plain", "[image/jpeg]"), ("image/jpeg", Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0]))));
+        Assert.StartsWith("\u001b_G", output.ToString());
+        Assert.DoesNotContain("[image/jpeg]", output.ToString());
+    }
+
+    [Fact]
+    public void APictureNothingCanConvertShowsItsTextWithAHintOnce()
+    {
+        var (graphics, output) = Make(true);
+        var jpeg = Bundle(("text/plain", "[image/jpeg, 4 bytes]"), ("image/jpeg", Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0])));
+        graphics.Show(jpeg);
+        graphics.Show(jpeg);
+        var text = output.ToString();
+        Assert.Equal(2, text.Split("[image/jpeg, 4 bytes]").Length - 1);
+        Assert.Equal(1, text.Split("ImageMagick").Length - 1);
+    }
+
+    [Fact]
     public void ARasterizerWithNoToolOnThePathCannotRasterize()
     {
         var rasterizer = new CommandRasterizer("text/vnd.mermaid", "mmdc-not-here", ["{in}", "{out}"], ".mmd", Path.GetTempPath());

@@ -7,10 +7,11 @@ namespace Lispish.Terminal;
 /// <summary>
 /// Rasterizes by running a command line tool on a temporary file. The arguments are passed as an array, never through a
 /// shell, with {in} and {out} standing for the paths of the input and output files. The size arguments are added when a size
-/// is asked for, with {w} for its pixel width and {scale} for its scale.
+/// is asked for, with {w} for its pixel width and {scale} for its scale. Data that is base64 (a JPEG, say) is written to the
+/// input file as the bytes it stands for.
 /// </summary>
 public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyList<string> arguments, string inputExtension,
-    string? searchPath = null, TimeSpan? timeout = null, IReadOnlyList<string>? sizeArguments = null) : IImageRasterizer
+    string? searchPath = null, TimeSpan? timeout = null, IReadOnlyList<string>? sizeArguments = null, bool base64Input = false) : IImageRasterizer
 {
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
 
@@ -26,6 +27,16 @@ public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyLi
         new CommandRasterizer("image/svg+xml", "resvg", ["{in}", "{out}"], ".svg", searchPath, sizeArguments: ["-w", "{w}"]),
     ];
 
+    /// <summary>Converts JPEG, GIF and WebP to PNG with sips (which macOS has) or ImageMagick.</summary>
+    public static IImageRasterizer[] Pictures(string? searchPath = null) =>
+    [
+        .. new[] { ("image/jpeg", ".jpg"), ("image/gif", ".gif"), ("image/webp", ".webp") }.SelectMany(p => new IImageRasterizer[]
+        {
+            new CommandRasterizer(p.Item1, "sips", ["-s", "format", "png", "{in}", "--out", "{out}"], p.Item2, searchPath, base64Input: true),
+            new CommandRasterizer(p.Item1, "magick", ["{in}[0]", "{out}"], p.Item2, searchPath, base64Input: true),
+        }),
+    ];
+
     public bool CanRasterize(string type) => type == mediaType && Find() is not null;
 
     public byte[]? Rasterize(string type, string data, RasterSize? size = null)
@@ -36,7 +47,13 @@ public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyLi
         {
             var input = Path.Combine(directory.FullName, "in" + inputExtension);
             var output = Path.Combine(directory.FullName, "out.png");
-            File.WriteAllText(input, data, new UTF8Encoding(false));
+            if (base64Input)
+            {
+                var bytes = new byte[data.Length];
+                if (!Convert.TryFromBase64String(data, bytes, out var written)) return null;
+                File.WriteAllBytes(input, bytes.AsSpan(0, written).ToArray());
+            }
+            else File.WriteAllText(input, data, new UTF8Encoding(false));
 
             var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true };
             var all = size is null ? arguments : [.. sizeArguments ?? [], .. arguments];

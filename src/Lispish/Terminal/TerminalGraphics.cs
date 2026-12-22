@@ -18,6 +18,7 @@ public sealed class TerminalGraphics
     private readonly bool _redirected;
     private string _mode = "auto";
     private bool _hinted;
+    private bool _hintedPictures;
 
     /// <param name="output">Where text and graphics are written.</param>
     /// <param name="detected">Whether the terminal can draw kitty graphics, as <see cref="Detect"/> found.</param>
@@ -44,7 +45,7 @@ public sealed class TerminalGraphics
     /// with real fonts, then the SVG rasteriser of this library, which needs nothing, then mermaid-cli for Mermaid.
     /// </summary>
     public static IReadOnlyList<IImageRasterizer> Rasterizers(string? searchPath = null) =>
-        [.. CommandRasterizer.Svg(searchPath), new SvgRasterizer(), CommandRasterizer.Mermaid(searchPath)];
+        [.. CommandRasterizer.Svg(searchPath), new SvgRasterizer(), CommandRasterizer.Mermaid(searchPath), .. CommandRasterizer.Pictures(searchPath)];
 
     /// <summary>auto (what was detected), kitty (always), or off (never).</summary>
     public string Mode
@@ -92,6 +93,12 @@ public sealed class TerminalGraphics
             _hinted = true;
             _output.WriteLine("; Install rsvg-convert to draw SVG here, or mermaid-cli (mmdc) to draw diagrams. Shown as text.");
         }
+
+        if (Enabled && !_hintedPictures && display.Bundle.Any(e => e.Key is "image/jpeg" or "image/gif" or "image/webp"))
+        {
+            _hintedPictures = true;
+            _output.WriteLine("; Install ImageMagick (magick) to draw JPEG, GIF and WebP here (macOS has sips already). Shown as text.");
+        }
     }
 
     private int Columns => Math.Max(1, _columns());
@@ -131,6 +138,8 @@ public sealed class TerminalGraphics
         {
             try { return Convert.FromBase64String(data); } catch (FormatException) { return null; }
         }
+
+        // a JPEG, GIF or WebP is base64, which a tool turns into a PNG; the tool does not need to know the size
 
         var size = Target(mediaType, data);
         var key = mediaType + ":" + size.Width + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
