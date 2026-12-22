@@ -583,9 +583,6 @@
                          '())))
                  (range 0 (%flow-count edges)))))))
 
-(define (%flow-check-options ctx id node)
-  (%flow-node-option-problems ctx id node))
-
 (define (%flow-check-missing-fn ctx id node)
   (let (kind (get node :kind)
         needs (cond (equals kind :stage) (get (flow/stage (get node :op)) :fn-arg)
@@ -683,7 +680,7 @@
               (%flow-check-topics ctx id node)
               (%flow-check-mult ctx id node)
               (%flow-check-edge-options ctx id node)
-              (%flow-check-options ctx id node)
+              (%flow-node-option-problems ctx id node)
               (%flow-check-missing-fn ctx id node)
               (%flow-check-dead-letter ctx id node)
               (%flow-check-subflow ctx id node))))
