@@ -387,10 +387,3 @@
     (cond (empty? (get view :nodes)) ""
           chain (%fr-ascii-chain view chain)
           :else (%fr-ascii-blocks view))))
-
-; ---- showing a flow
-
-(define (%fr-bundle x)
-  { "text/plain" (flow/->ascii x) "text/vnd.mermaid" (flow/->mermaid x) })
-
-(register-display! (lambda (x) (or (%fr-graph? x) (%fr-snapshot? x))) %fr-bundle)

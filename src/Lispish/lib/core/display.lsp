@@ -43,6 +43,13 @@
   "The displayable value, shown so that it replaces what was shown before with the same id."
   (displayed (%bundle-of value) (str id)))
 
+; The forms other than the plain text, by name, but with the images last: an image is a picture of what the others
+; describe, so a host that can draw the description (a page, which draws Mermaid) takes the first, and one that is
+; given pictures only (a terminal) takes them.
+(define (%display-order keys)
+  (let (images (filter (lambda (k) (.StartsWith k "image/")) keys))
+    (concat (sort (filter (lambda (k) (not (.StartsWith k "image/"))) keys)) (sort images))))
+
 ; For a host to call: nil for a value that is not displayable, otherwise a list of its update id (or nil) and the pairs
 ; of media type and text, the plain text first. It is an error for the bundle to lack text/plain or to hold anything
 ; but text.
@@ -57,4 +64,4 @@
       (list (if (displayed? value) (displayed-update-id value) nil)
             (apply list
                    (map (lambda (k) (list k (get bundle k)))
-                        (cons "text/plain" (filter (lambda (k) (not (= k "text/plain"))) (keys bundle)))))))))
+                        (cons "text/plain" (%display-order (filter (lambda (k) (not (= k "text/plain"))) (keys bundle))))))))))

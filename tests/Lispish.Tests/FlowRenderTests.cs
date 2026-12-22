@@ -13,7 +13,7 @@ public class FlowRenderTests
           classDef done fill:#d4f2d4,stroke:#2b9a2b,color:#042
         """;
 
-    private const string Prelude = """
+    internal const string Prelude = """
         (define (add graph id descriptor & refs)
           (flow/append-node graph id (flow/node descriptor refs {:id id})))
         (define (fn1 x) x)
@@ -438,7 +438,8 @@ public class FlowRenderTests
         var display = evaluator.DisplayOf(evaluator.Eval(Parser.ParseAll("linear").Single()));
 
         Assert.NotNull(display);
-        Assert.Equal(["text/plain", "text/vnd.mermaid"], display.Bundle.Select(b => b.Key));
+        Assert.Equal(["text/plain", "text/vnd.mermaid", "image/svg+xml"], display.Bundle.Select(b => b.Key));
+        Assert.StartsWith("<svg ", display.Bundle[2].Value);
         Assert.StartsWith("orders-queue (source) --> parse-order", display.PlainText);
         Assert.StartsWith("flowchart LR", display.Bundle[1].Value);
     }
