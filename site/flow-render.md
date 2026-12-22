@@ -53,9 +53,9 @@ for a page, `flow/->dot` the input of Graphviz and `flow/->svg` the picture itse
 ;out> queue (source) --> parse (map x2) --> save (each)
 (println (flow/->mermaid orders))
 ;out> flowchart LR
-;out>   n_queue(["queue<br/>source"])
-;out>   n_parse["parse<br/>map x2"]
-;out>   n_save["save<br/>each"]
+;out>   n_queue(["<b>queue</b><br/><i>source</i>"])
+;out>   n_parse["<b>parse</b><br/><i>map x2</i>"]
+;out>   n_save["<b>save</b><br/><i>each</i>"]
 ;out>   n_queue --> n_parse
 ;out>   n_parse --> n_save
 ;out>   classDef idle fill:#eee,stroke:#999,color:#333
