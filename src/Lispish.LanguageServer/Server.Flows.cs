@@ -146,6 +146,8 @@ internal sealed partial class Server
 
     private static void AddFlowCompletions(JsonArray items, string text, TextIndex index, int cursor)
     {
+        var forms = Flows.Find(text);
+        if (forms.Count == 0) return;
         foreach (var top in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List && n.Start < cursor && cursor <= n.End && n.Children.Count > 0
                      && text[n.Children[0].Start..n.Children[0].End] is "flow" or "pipeline"))
         {
@@ -155,8 +157,7 @@ internal sealed partial class Server
             var from = index.NameStart(cursor) ?? cursor;
             var range = index.Range(from, cursor);
             var typed = text[from..cursor];
-            var form = Flows.Find(text).FirstOrDefault(f => f.Start == top.Start);
-            if (form is null) return;
+            if (forms.FirstOrDefault(f => f.Start == top.Start) is not { } form) return;
             var order = 0;
             foreach (var node in form.Nodes.Where(n => !(n.Start < cursor && cursor <= n.End) && n.Id.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
                 items.Insert(order, new JsonObject
