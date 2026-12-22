@@ -56,6 +56,11 @@ public class DocstringTests : IDisposable
     }
 
     [Fact]
+    public void Doc_PrintsTheSignatureOfAMacro() => Assert.Equal(
+        "\"(unless-zero n & body)\\nRuns the body.\"",
+        Last("(defmacro unless-zero (n & body) \"Runs the body.\" (list 'if (list '= n 0) nil (cons 'do body))) (doc-string 'unless-zero)"));
+
+    [Fact]
     public void ALambda_KeepsADoc() =>
         Assert.Equal("Adds one.", Run("(define inc (lambda (x) \"Adds one.\" (+ x 1)))").DocOf("inc"));
 
