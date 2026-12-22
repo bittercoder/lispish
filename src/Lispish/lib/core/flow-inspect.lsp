@@ -126,8 +126,11 @@
   (let (w (get node :workers))
     (if w (str (nth 0 w) " of " (nth 1 w) " workers busy") "no workers")))
 
+; an each stage has the kind :stage, so it is told by its op
+(define (%fi-sink? node) (or (equals (get node :kind) :sink) (equals (get node :op) :each)))
+
 (define (%fi-reason node)
-  (cond (and (%fi-in? (get node :kind) '(:sink :each)) (equals (get node :state) :running)) :blocked-sink
+  (cond (and (%fi-sink? node) (equals (get node :state) :running)) :blocked-sink
         (equals (get node :state) :running) :slow-consumer
         (and (equals (get node :kind) :merge) (equals (get node :state) :blocked-on-take)) :unbalanced-input
         :else :slow-consumer))
@@ -143,7 +146,7 @@
             hops (map (lambda (i) (str (nth i chain) " is blocked putting to " (nth (inc i) chain)
                                        (%fi-edge-text snapshot (nth i chain) (nth (inc i) chain))))
                       (range 0 (dec (count chain))))
-            tail (cond (equals reason :blocked-sink) (str end " is a " (get node :kind) " that is still working on an item: " (%fi-workers-text node))
+            tail (cond (equals reason :blocked-sink) (str end " is " (if (equals (get node :kind) :sink) "a :sink" "an :each stage") " that is still working on an item: " (%fi-workers-text node))
                        (equals reason :unbalanced-input) (str end " is a merge that is waiting for items on another input")
                        :else (str end " is the slowest: " (%fi-workers-text node))))
         (%fi-verdict reason end chain (join ", " (append hops (list tail))))))))
