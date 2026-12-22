@@ -61,7 +61,7 @@ test("a stream reconnects after it drops, with growing waits, and sends the toke
   assert.deepEqual(events, ["snapshot:1", "snapshot:2", "final:3"]);
   assert.equal(calls.length, 3);
   assert.deepEqual(calls[0], ["http://h/x", "Bearer t", "text/event-stream"]);
-  assert.deepEqual(waits, [100, 100]); // the wait starts over after an event got through
+  assert.deepEqual(waits, [100, 200]); // an event that gets through starts the wait over, a drop with none doubles it
   assert.ok(states.includes("reconnecting"));
 });
 
