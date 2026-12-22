@@ -83,6 +83,10 @@ names: alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-
 area: ch
 guide: channel-stages.md
 names: ch/map ch/filter ch/mapcat ch/batch ch/distinct ch/take ch/merge ch/split ch/pipe ch/each ch/sink ch/reduce ch/into
+[Mult and pub]
+area: broadcast
+guide: channel-broadcast.md
+names: ch/mult ch/tap ch/untap ch/untap-all ch/pub ch/sub ch/unsub ch/unsub-all ch/dropped
 [Flows]
 area: flow flow-macros
 guide: flow-spec.md flow-render.md
