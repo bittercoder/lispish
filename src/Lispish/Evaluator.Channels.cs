@@ -60,7 +60,7 @@ public sealed partial class Evaluator
             if (args.Count != 2) throw new EvalException("chan-put takes a channel and a value", default);
             var channel = ChanArgument("chan-put", args, 0);
             var value = Value("chan-put", args, 1);
-            return new DotNetObject(PutTask(channel, value));
+            return new DotNetObject(channel.PutAsync(value).AsTask());
         },
             signature: "ch value", doc: "Gives a task for putting the value on the channel, which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
         DefineBuiltin("offer!", args =>
@@ -118,8 +118,6 @@ public sealed partial class Evaluator
         .Add(new KeywordValue("in"), Numbers.Int(s.TotalIn))
         .Add(new KeywordValue("out"), Numbers.Int(s.TotalOut))
         .Add(new KeywordValue("dropped"), Numbers.Int(s.TotalDropped)));
-
-    private static async Task<bool> PutTask(Chan channel, SExprBase value) => await channel.PutAsync(value);
 
     private static Exception ErrorOf(SExprBase error) => error switch
     {
