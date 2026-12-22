@@ -84,9 +84,9 @@ area: ch
 guide: channel-stages.md
 names: ch/map ch/filter ch/mapcat ch/batch ch/distinct ch/take ch/merge ch/split ch/pipe ch/each ch/sink ch/reduce ch/into
 [Flows]
-area: flow flow-macros
-guide: flow-spec.md
-names: flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
+area: flow flow-macros flow-render
+guide: flow-spec.md flow-render.md
+names: flow/->ascii flow/->mermaid flow/->dot flow/mermaid-id flow/mermaid-ids flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
 [The program and .NET]
 guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md repl.md
 names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?

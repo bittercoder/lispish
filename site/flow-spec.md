@@ -557,13 +557,22 @@ instant. UIs show `:diagnosis` only when it holds in two snapshots in a row.
 
 `(flow/->ascii x)`, `(flow/->mermaid x)`, `(flow/->dot x)` take a graph or a snapshot and return a string. They are
 pure functions of the data (no clock, no randomness, no environment), and they end the text with no trailing newline.
-Given a graph, they draw structure only. Given a snapshot, they add state.
+Given a graph, they draw structure only. Given a snapshot (a map with `:status` and a `:graph`, as `inspect` returns), they add state; a
+node that the snapshot does not mention is `:idle` and an edge it does not mention has no occupancy. Reading is by the `:order` of the
+graph, never the order of the `:nodes` map, so equal graphs give equal text. A graph with no nodes draws as its frame only (an empty string
+in ASCII). A graph or a snapshot is also *displayed* (see [showing more than text](visuals.md)) as a bundle of `text/plain`, the ASCII text, and
+`text/vnd.mermaid`, so that evaluating one draws it.
+
+**Subflows.** A subflow node is not itself a node of the picture: it is a cluster around its inner nodes, which are drawn with
+their full ids `outer/inner`. An edge that reads a subflow lands on the inner node its `:into` port names (the only input port when it
+is not written), and an edge that reads one of its outputs starts at the inner node that the output port names. The ids of a snapshot's
+nodes for the inner nodes are the full ids too.
 
 **Ordering.** Nodes in `:order`. Edges grouped by consumer in node order, within a consumer in `:in` order.
 
-**Node text.** The label is the id as a string. The detail is, by kind: `source`; for a stage the op, then ` x<n>` when
+**Node text.** The label is the node's `:label`, which is the id as a string unless it was given one. The detail is, by kind: `source`; for a stage the op, then ` x<n>` when
 `:parallel` is more than 1, and for batch ` <n>`; `split :urgent :normal`; `merge`; `mult`; `pub`; `sink`;
-`subflow`. Examples: `map x4`, `batch 100`, `filter`.
+`subflow`. Examples: `map x4`, `batch 100`, `filter`. ASCII shows the full id (`outer/inner`) for a node whose label is its own id.
 
 **Edge text.** The edge label is the port name without the colon, and if a buffer is set on the edge, `<overflow> <n>`
 (`slide 10`, `drop 5`, `block 3`; a plain `:buffer n` shows `buf n`), joined by `, `. A snapshot
@@ -572,15 +581,16 @@ a `; ` when it has.
 
 ### Mermaid
 
-- First line `flowchart LR`; indent two spaces.
+- First line `flowchart LR`; indent two spaces, and two more for each cluster around.
 - Node ids are the Lispish ids sanitised, prefixed `n_`: each character that is not an ASCII letter or digit is
   replaced as follows: `-` and `.` by `_`, `?` by `_q`, `!` by `_x`, `*` by `_s`, `>` by `_to`, `<` by `_from`, `/` by `__`
   and anything else by `_`. If two ids give the same text, the later one in node order gets `_2`, `_3`, and so on. The
   mapping depends on the graph only, so a UI can compute it from the graph and patch a node by its sanitised id. The
-  function is public: `(flow/mermaid-id id)` and takes the whole `:order` when collisions matter:
-  `(flow/mermaid-ids graph)` gives the map from id to text.
+  function is public: `(flow/mermaid-id id)` gives the text for one id, and when collisions matter `(flow/mermaid-ids graph)` gives the map from each id
+  (the ids of the nodes in subflows as `outer/inner` symbols too, and the subflow's own id for its cluster) to its text.
 - A node: `<id><open>"<label><br/><detail>"<close>` with the shapes: source `(["..."])`, stage `["..."]`, split and pub
-  `{"..."}`, merge `(("..."))`, mult `{{"..."}}`, sink `[["..."]]`. Text has `"` replaced by `#quot;`.
+  `{"..."}`, merge `(("..."))`, mult `{{"..."}}`, sink `[["..."]]`. Text is escaped with Mermaid's entity codes: `#` is `#35;`, `"` is `#quot;`, `<` and `>` are `#lt;` and `#gt;`, `&` is `#amp;`, a backtick is `#96;`, a line
+  break is `<br/>`. The same escapes apply to edge labels, in which `|` is `#124;` as well.
 - A subflow is `subgraph <mermaid-id>["label"]` ... `end` around its inner nodes (whose ids contain `__`); inner
   nodes are drawn with their full ids.
 - In a snapshot, each node declaration ends with `:::<class>` where the class is `idle` (for `:idle`), `running`,
@@ -611,8 +621,10 @@ Strings escape `"` and `\`.
 - Otherwise, one block per node in topological order (ties by node order): the line `id (detail)`, then for each
   out edge, ordered by consumer order, a line indented two spaces: `--> consumer` or `[:port] --> consumer`, followed
   by ` [label]` when the edge has a buffer label. A node with no out edge has no lines under it.
-- A snapshot appends to the node line `  [state workers in=<in> out=<out>]`, for example `  [blocked-on-put 4/4 in=1520 out=1500]`, and
-  to each edge line `  (<depth>/<cap>)` after the buffer label.
+- A snapshot appends to the node line ` [state workers in=<in> out=<out>]`, for example ` [blocked-on-put 4/4 in=1520 out=1500]` (`workers` is `busy/total`,
+  and left out when the snapshot has none), and to each edge line ` (<depth>/<cap>)` after the buffer label. A node the snapshot does not mention has no suffix.
+- In the one-line form an edge with a port or buffer label, or an occupancy, is drawn `--[label](depth/cap)-->` instead of `-->`, each part only when there is one.
+- A cycle (which `validate` reports) is drawn all the same: the nodes that cannot be placed come after the others, in node order.
 
 ### Golden outputs
 

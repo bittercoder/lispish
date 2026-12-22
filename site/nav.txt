@@ -79,6 +79,7 @@ channels-dotnet.md
 flows.md
 channel-stages.md
 flow-spec.md
+flow-render.md
 [Web]
 web.md
 [In the browser]
