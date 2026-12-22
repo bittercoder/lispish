@@ -146,6 +146,93 @@ export function svgRenderer(parse = text => new DOMParser().parseFromString(text
     };
 }
 
+/** A picture of the media type, from its data in base64, as an img of a data address. */
+export function imageRenderer(mediaType) {
+    return {
+        label: 'Image',
+        render(payload) {
+            if (!/^[A-Za-z0-9+/\s]*={0,2}$/.test(payload)) throw new Error('not base64');
+            const img = document.createElement('img');
+            img.setAttribute('src', `data:${mediaType};base64,${payload.replace(/\s+/g, '')}`);
+            img.setAttribute('alt', 'Image');
+            img.className = 'lispish-image';
+            return img;
+        },
+    };
+}
+
+// HTML, which is drawn without what could run or load anything: scripts, frames, handlers, script addresses, and
+// addresses to fetch from elsewhere. A link may go to a page, and is opened without the page that opened it.
+
+const unsafeHtmlElements = new Set([...[...unsafeElements].filter(name => name !== 'a'), 'frame', 'frameset', 'link', 'meta', 'base', 'form', 'applet', 'template', 'noscript']);
+const safeLink = /^(https?:|mailto:|#)/i;
+const safePicture = /^(data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]*$|#)/i;
+
+/** Removes from the tree what is not safe to draw as HTML, from the node itself as well as from what is in it. */
+export function sanitiseHtml(node) {
+    for (const { name, value } of [...node.attributes ?? []]) {
+        const lower = name.toLowerCase();
+        const text = value.trim();
+        const allowed = lower.startsWith('on') ? false
+            : lower === 'href' ? safeLink.test(text)
+            : lower === 'src' ? safePicture.test(text)
+            : ['target', 'srcset', 'action', 'formaction', 'poster', 'ping', 'srcdoc', 'xlink:href'].includes(lower) ? false
+            : !unsafeValue.test(value);
+        if (!allowed) node.removeAttribute(name);
+    }
+    if (node.getAttribute?.('href') && node.localName?.toLowerCase() === 'a') node.setAttribute('rel', 'noopener noreferrer');
+    for (const child of [...node.children]) {
+        if (unsafeHtmlElements.has(child.localName.toLowerCase())) child.remove();
+        else sanitiseHtml(child);
+    }
+    return node;
+}
+
+/** HTML in a box of its own. parse gives the body of the page that the text makes, in which nothing runs. */
+export function htmlRenderer(parse = text => new DOMParser().parseFromString(text, 'text/html').body) {
+    return {
+        label: 'Document',
+        render(payload) {
+            const body = sanitiseHtml(parse(payload));
+            const box = document.createElement('div');
+            box.className = 'lispish-html';
+            box.append(...body.children);
+            return box;
+        },
+    };
+}
+
+/** JSON as a tree of nodes that open. Everything in it is text. */
+export function jsonRenderer() {
+    const span = (className, text) => Object.assign(document.createElement('span'), { className, textContent: text });
+    const build = (value, depth) => {
+        if (value === null || typeof value !== 'object') return span(`lispish-json-${value === null ? 'null' : typeof value}`, JSON.stringify(value));
+        const entries = Array.isArray(value) ? value.map((v, i) => [i, v]) : Object.entries(value);
+        if (!entries.length) return span('lispish-json-empty', Array.isArray(value) ? '[]' : '{}');
+        const details = document.createElement('details');
+        if (depth < 2) details.setAttribute('open', '');
+        details.append(Object.assign(document.createElement('summary'), {
+            textContent: Array.isArray(value) ? `Array(${entries.length})` : `Object(${entries.length})`,
+        }));
+        for (const [key, item] of entries) {
+            const row = document.createElement('div');
+            row.className = 'lispish-json-entry';
+            row.append(span('lispish-json-key', String(key)), span('lispish-json-colon', ': '), build(item, depth + 1));
+            details.append(row);
+        }
+        return details;
+    };
+    return {
+        label: 'Data',
+        render(payload) {
+            const root = document.createElement('div');
+            root.className = 'lispish-json';
+            root.append(build(JSON.parse(payload), 0));
+            return root;
+        },
+    };
+}
+
 /** A table, from {"columns": [..], "rows": [[..]..]}. Cells are text. */
 export function tableRenderer() {
     return {
@@ -218,4 +305,7 @@ export function registerDefaults({ mermaidUrl = new URL('./vendor/mermaid/mermai
     registerRenderer('text/vnd.mermaid', mermaidRenderer(scriptLoader(mermaidUrl, 'mermaid')));
     registerRenderer('image/svg+xml', svgRenderer());
     registerRenderer('application/x-lispish-table', tableRenderer());
+    registerRenderer('text/html', htmlRenderer());
+    registerRenderer('application/json', jsonRenderer());
+    for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp']) registerRenderer(type, imageRenderer(type));
 }

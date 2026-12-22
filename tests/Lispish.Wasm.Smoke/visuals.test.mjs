@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
     draw, followTheme, hasRenderer, hydrate, mermaidRenderer, redraw, registerRenderer, renderers, replaceOrAppend, richOf, sanitise,
+    imageRenderer, jsonRenderer, htmlRenderer, sanitiseHtml,
     scriptLoader, showVisual, tableRenderer, themeOf, visualElement,
 } from '../../src/Lispish.Wasm/wwwroot/lispish-visuals.js';
 
@@ -209,4 +210,65 @@ test('a script is loaded once, and again after it failed', async () => {
     await assert.rejects(attempt, /could not be loaded/);
     failing();
     assert.equal(scripts.length, 3);
+});
+
+const el = (localName, attrs = {}, ...children) => {
+    const node = new Node(localName);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    children.forEach(c => node.append(c));
+    return node;
+};
+
+test('a picture is an img of a data address, and only of base64', () => {
+    globalThis.document = fakeDocument;
+    const img = imageRenderer('image/png').render('iVBORw0KGgo=');
+    assert.equal(img.localName, 'img');
+    assert.equal(img.getAttribute('src'), 'data:image/png;base64,iVBORw0KGgo=');
+    assert.throws(() => imageRenderer('image/png').render('a" onerror="x()'), /base64/);
+    delete globalThis.document;
+});
+
+test('html is drawn without scripts, frames, handlers, script addresses or anything fetched from elsewhere', () => {
+    const body = el('body', {},
+        el('script'), el('iframe', { src: 'http://evil' }), el('style'), el('link', { href: 'x' }), el('form', { action: 'http://evil' }),
+        el('p', { onclick: 'x()', style: 'color:red', class: 'k' },
+            el('a', { href: 'javascript:alert(1)' }),
+            el('a', { href: 'https://ok.example/x', target: '_blank' }),
+            el('a', { href: '#top' }),
+            el('img', { src: 'http://evil/x.png' }),
+            el('img', { src: 'data:image/png;base64,AAAA' }),
+            el('b', { style: 'background:url(http://evil/x)' })));
+    sanitiseHtml(body);
+    assert.deepEqual(body.children.map(c => c.localName), ['p']);
+    const [p] = body.children;
+    assert.deepEqual(p.attributes, [{ name: 'style', value: 'color:red' }, { name: 'class', value: 'k' }]);
+    const [bad, good, local, remote, inline, styled] = p.children;
+    assert.equal(bad.getAttribute('href'), null);
+    assert.equal(good.getAttribute('href'), 'https://ok.example/x');
+    assert.equal(good.getAttribute('rel'), 'noopener noreferrer');
+    assert.equal(good.getAttribute('target'), null);
+    assert.equal(local.getAttribute('href'), '#top');
+    assert.equal(remote.getAttribute('src'), null);
+    assert.equal(inline.getAttribute('src'), 'data:image/png;base64,AAAA');
+    assert.equal(styled.getAttribute('style'), null);
+});
+
+test('html is put in a box of its own, drawn from what the page parses', () => {
+    globalThis.document = fakeDocument;
+    const parsed = el('body', {}, el('script'), el('b'));
+    const box = htmlRenderer(() => parsed).render('<b></b>');
+    assert.equal(box.getAttribute('class'), 'lispish-html');
+    assert.deepEqual(box.children.map(c => c.localName), ['b']);
+    delete globalThis.document;
+});
+
+test('json is a tree that opens, of text and not of what the text says', () => {
+    globalThis.document = fakeDocument;
+    const tree = jsonRenderer().render('{"a":[1,"<b>"],"n":null}');
+    const text = n => n.textContent + n.children.map(text).join('');
+    assert.equal(tree.getAttribute('class'), 'lispish-json');
+    assert.match(text(tree), /a.*1.*<b>.*n.*null/s);
+    assert.ok(!tree.children.some(c => c.localName === 'b'));
+    assert.throws(() => jsonRenderer().render('{'), Error);
+    delete globalThis.document;
 });

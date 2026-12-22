@@ -338,6 +338,15 @@
 .lispish-visual[data-state="drawn"] svg { max-width: 100%; height: auto; }
 .lispish-visual[data-state="failed"] { color: var(--lispish-muted); }
 
+.lispish-visual[data-state="drawn"] .lispish-image { max-width: 100%; height: auto; }
+.lispish-visual[data-state="drawn"] .lispish-html,
+.lispish-visual[data-state="drawn"] .lispish-json { text-align: left; }
+.lispish-json { font-family: var(--lispish-mono, monospace); }
+.lispish-json details > .lispish-json-entry { margin-left: 1.2em; }
+.lispish-json-key { color: var(--lispish-muted); }
+.lispish-json-string { color: var(--lispish-string, inherit); }
+.lispish-json-null, .lispish-json-empty { color: var(--lispish-muted); }
+
 .lispish-table { border-collapse: collapse; }
 .lispish-table th,
 .lispish-table td { padding: 2px 10px; border: 1px solid var(--lispish-border); text-align: left; }
