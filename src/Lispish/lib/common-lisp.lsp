@@ -564,6 +564,21 @@
 (define (cl-slot-name slot) (if (list? slot) (first slot) slot))
 (define (cl-slot-options slot) (if (list? slot) (rest slot) (list)))
 
+; An option that would do nothing is an error. :type only declares, as in Common Lisp, and is not checked.
+(define (cl-check-slot-options slot options seen)
+  (if (empty? options)
+    nil
+    (do
+      (define word (cl-word (first options)))
+      (define fail (lambda (what) (throw (new System.ArgumentException (str "defclass: slot " (cl-slot-name slot) ": " what)))))
+      (if (empty? (filter (lambda (w) (equals w word)) '("accessor" "reader" "writer" "initarg" "initform" "documentation" "type" "allocation")))
+        (fail (str "unknown slot option " (first options))) nil)
+      (if (empty? (rest options)) (fail (str (first options) " has no value")) nil)
+      (if (empty? (filter (lambda (w) (equals w word)) seen)) nil (fail (str (first options) " is given twice")))
+      (if (and (equals word "allocation") (not (equals (cl-word (first (rest options))) "instance")))
+        (fail (str ":allocation " (first (rest options)) " is not supported, as every slot belongs to an instance")) nil)
+      (cl-check-slot-options slot (rest (rest options)) (cons word seen)))))
+
 (define (cl-getter name pascal)
   `(define (,name object#) (,(intern (str "." pascal)) object#)))
 (define (cl-setter name pascal)
@@ -609,6 +624,7 @@
   (do
     (define pascal (cl-pascal name))
     (define super (if (empty? supers) nil (first supers)))
+    (doseq (s slots) (cl-check-slot-options s (cl-slot-options s) (list)))
     (define members (map (lambda (s) (list 'property (intern (cl-pascal (cl-slot-name s))) 'object))
                          (filter (lambda (s) (nil? (cl-inherited-slot super s))) slots)))
     (define documentation (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))

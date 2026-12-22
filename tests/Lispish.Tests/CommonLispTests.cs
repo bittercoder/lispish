@@ -62,6 +62,23 @@ public class CommonLispTests
     public void ACatchOfAnyExceptionLetsReturnThrough(string source, string expected) =>
         Assert.Equal(expected, Cl(source, "loop return dotimes"));
 
+    [Theory]
+    [InlineData(":allocation :class", "defclass: slot x: :allocation :class is not supported, as every slot belongs to an instance")]
+    [InlineData(":initfrom 1", "defclass: slot x: unknown slot option :initfrom")]
+    [InlineData(":initform", "defclass: slot x: :initform has no value")]
+    [InlineData(":reader a :reader b", "defclass: slot x: :reader is given twice")]
+    public void ASlotOptionThatWouldBeIgnoredIsAnError(string options, string message)
+    {
+        var error = Assert.ThrowsAny<Exception>(() => Cl($"(defclass p () ((x {options})))", "defclass"));
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void ASlotMayDeclareItsTypeAndThatItBelongsToTheInstance() =>
+        Assert.Equal("\"a\"", Cl(
+            "(defclass p () ((x :type integer :allocation :instance :initform \"a\" :reader px))) (px (make-instance 'p))",
+            "defclass make-instance"));
+
     // As in Common Lisp, a :writer is called with the new value and then the object.
     [Fact]
     public void ASlotWriterTakesTheValueThenTheObject() =>
