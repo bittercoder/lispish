@@ -270,6 +270,14 @@
                    (if (empty? ids) nil (assoc policy :match (apply set (map pre ids))))))
                (or (get inner :policies) '()))))
 
+; An outer policy that named the subflow by id names its inner nodes now.
+(define (%ft-widen-policy policy id inner pre)
+  (let (m (get policy :match))
+    (if (and (set? m) (has? m id))
+        (assoc policy :match (apply set (concat (filter (lambda (x) (not (equals x id))) m)
+                                                (map pre (get inner :order)))))
+        policy)))
+
 (define (%ft-retarget ends id target)
   (reduce (lambda (m k) (if (equals (get m k) id) (assoc m k target) m)) ends (keys ends)))
 
@@ -304,7 +312,7 @@
       (let (nodes (reduce (lambda (m iid) (assoc m (pre iid) (get fed (pre iid)))) outer (get inner :order))
             order (%flow-vec (apply concat (map (lambda (x) (if (equals x id) (map pre (get inner :order)) (list x)))
                                                 (get graph :order))))
-            policies (%flow-vec (concat (or (get graph :policies) '()) (%ft-inner-policies inner pre)))
+            policies (%flow-vec (concat (map (lambda (p) (%ft-widen-policy p id inner pre)) (or (get graph :policies) '())) (%ft-inner-policies inner pre)))
             inputs (if single-in (%ft-retarget (or (get graph :inputs) {}) id single-in) (get graph :inputs))
             outputs (if single-out (%ft-retarget (or (get graph :outputs) {}) id single-out) (get graph :outputs)))
         (assoc (assoc (assoc (assoc (assoc graph :nodes nodes) :order order) :policies policies) :inputs inputs) :outputs outputs)))))
@@ -319,10 +327,31 @@
 
 ; ---- policies
 
+(define %ft-policy-keys '(:retry :backoff :then))
+
+; A selector that can match something: :all, a kind, a stage op, or a set of the graph's nodes.
+(define (%ft-check-selector graph match)
+  (let (known (or (equals match :all) (some (lambda (k) (equals k match)) flow/kinds) (has? (flow/stages) match)))
+    (cond (and (keyword? match) (not known))
+          (%flow-fail (get graph :name) :bad-option nil nil
+                      (str "policy match " match " is not a kind or a stage op; use :all, a kind, an op or a set of ids") (hash-map :option :match))
+          (set? match)
+          (doseq (id match)
+            (unless (has? (get graph :nodes) id)
+              (%flow-fail (get graph :name) :bad-option nil nil
+                          (str "policy match " (pr-str (str id)) " is not a node") (hash-map :option :match))))
+          :else nil)))
+
 (define (flow/add-policy graph match & options)
   "The graph with a rule for several nodes added last: match is :all, a kind, a stage op or a set of ids, and the options are :retry, :backoff and :then, as for one node."
-  (flow/check (assoc graph :policies
-                     (%flow-vec (append (or (get graph :policies) '()) (list (assoc (%flow-pairs options) :match match)))))))
+  (let (given (%flow-pairs options))
+    (%ft-check-selector graph match)
+    (doseq (k (keys given))
+      (unless (some (lambda (x) (equals x k)) %ft-policy-keys)
+        (%flow-fail (get graph :name) :bad-option nil nil
+                    (str "unknown option " k " in a policy; the options are :retry, :backoff and :then") (hash-map :option k))))
+    (flow/check (assoc graph :policies
+                       (%flow-vec (append (or (get graph :policies) '()) (list (assoc given :match match))))))))
 
 ; ---- fixtures
 

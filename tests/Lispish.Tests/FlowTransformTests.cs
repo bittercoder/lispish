@@ -500,6 +500,36 @@ public class FlowTransformTests
                   (list (count ps) (has? m 's/lookup) (has? m 'out)))
                 """));
 
+    [Fact]
+    public void InlineRetargetsOuterPoliciesThatNameTheSubflow() =>
+        Assert.Equal("(true false)",
+            OnNested("""
+                (let (g (flow/add-policy (flow/inline outer 'enrich) :all :retry 1)
+                      h (flow/add-policy outer (set 'enrich) :retry 3)
+                      m (get (first (get (flow/inline h) :policies)) :match))
+                  (list (has? m 'enrich/pre) (has? m 'enrich)))
+                """));
+
+    [Fact]
+    public void InlineBakesInnerDefaultsOnlyWhereANodeTakesThem() =>
+        Assert.Equal("true",
+            Eval("""
+                (define rich
+                  (flow rich
+                    (defaults :buffer 7 :parallel 2)
+                    (:inputs {:in a})
+                    (:outputs {:out a})
+                    (a (flow/map inc))
+                    (z (flow/sink println) :in a)))
+                (flow host2
+                  (src (flow/source (list 1)))
+                  (s (flow/subflow rich) :in src)
+                  (out (flow/sink println) :in s))
+                (let (g (flow/inline host2))
+                  (and (= (get (get (get (get g :nodes) 's/a) :opts) :parallel) 2)
+                       (= (get (get (get (get g :nodes) 's/z) :opts) :parallel) 2)))
+                """));
+
     // ---- policies
 
     [Fact]
@@ -510,6 +540,14 @@ public class FlowTransformTests
                       p (first ps))
                   (list (count ps) (get p :match) (get p :retry) (get p :then)))
                 """));
+
+    [Fact]
+    public void AddPolicyRefusesAnUnknownKindOrOption()
+    {
+        Assert.Contains("is not a kind", Fail(Linear + "(flow/add-policy lin :mapp :retry 3)"));
+        Assert.Contains("unknown option", Fail(Linear + "(flow/add-policy lin :map :retries 3)"));
+        Assert.Contains("is not a node", Fail(Linear + "(flow/add-policy lin (set 'nope) :retry 3)"));
+    }
 
     [Fact]
     public void AddPolicyRefusesABadSelector() =>
