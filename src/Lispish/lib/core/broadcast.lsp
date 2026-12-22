@@ -41,13 +41,11 @@
 
 ; Routes one item: to the taps of its topic, else of :other (a pub only), else it is dropped and counted.
 (define-async (%bc-route! board dropped others? topic item)
-  (let (entries (%bc-topic-entries board topic)
-        sent (if (empty? entries) 0 (await (%bc-send! board topic entries item))))
-    (let (total (if (and (empty? entries) others? (not (equals topic :other)))
-                    (let (fallback (%bc-topic-entries board :other))
-                      (if (empty? fallback) 0 (await (%bc-send! board :other fallback item))))
-                    sent))
-      (when (zero? total) (swap! dropped inc)))))
+  (let (own (%bc-topic-entries board topic)
+        target (if (and (empty? own) others?) :other topic)
+        entries (if (equals target topic) own (%bc-topic-entries board :other))
+        sent (if (empty? entries) 0 (await (%bc-send! board target entries item))))
+    (when (zero? sent) (swap! dropped inc))))
 
 ; Closes every tap that stays closed with its source, with the source's error if it had one, and empties the board.
 (define (%bc-finish! board done error)
