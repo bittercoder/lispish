@@ -138,7 +138,7 @@ curl http://localhost:5050/notes -H 'Content-Type: application/json' -d '{"text"
 ```
 
 The web host keeps every class for as long as the process, as what serves them needs that. It can't serve a class
-that is in a [collectible context](embedding.md#disposing-of-an-evaluator).
+that is in a [collectible context](embedding-lifetime.md#disposing-of-an-evaluator).
 
 JSON names start with a lower-case letter. A body that is not valid JSON is a 400.
 
@@ -371,5 +371,5 @@ server.WaitForShutdown();
 `Start` uses a free port if you give no address, and `server.BaseAddress` says which. `server.Services` is the
 application's `IServiceProvider`.
 
-[Dispose of the evaluator](embedding.md#disposing-of-an-evaluator) once the server has stopped, as `using` does here:
+[Dispose of the evaluator](embedding-lifetime.md#disposing-of-an-evaluator) once the server has stopped, as `using` does here:
 what is declared last, the server, is disposed first.

@@ -380,4 +380,46 @@ public sealed class DebuggerProcessTests : IDisposable
         Assert.Null(seen!.Process);
         Assert.Equal(1, seen.ThreadId);
     }
+
+    // With more than one process thread, two processes can reach breakpoints at once.
+    [Fact]
+    public async Task TheHandlerIsCalledForOneStopAtATime()
+    {
+        var path = Write("""
+            (define (work)
+              (+ 1 1))
+            (define a (spawn work))
+            (define b (spawn work))
+            (await (wait-exit a))
+            (await (wait-exit b))
+            """);
+        using var evaluator = new Evaluator { ProcessThreads = 2 };
+        var debugger = new Debugger(evaluator);
+        debugger.SetBreakpoints(path, [2]);
+        using var second = new SemaphoreSlim(0);
+        var inside = 0;
+        var most = 0;
+        var stops = 0;
+        debugger.Stopped += _ =>
+        {
+            Interlocked.Increment(ref stops);
+            var now = Interlocked.Increment(ref inside);
+            if (now > 1) second.Release();
+            else second.Wait(TimeSpan.FromMilliseconds(500)); // time for the other process to get here
+            InterlockedMax(ref most, now);
+            Interlocked.Decrement(ref inside);
+            return Resume.Continue;
+        };
+
+        await Task.Run(() => evaluator.EvalFile(path), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, stops);
+        Assert.Equal(1, most);
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        int seen;
+        while ((seen = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen) { }
+    }
 }

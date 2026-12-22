@@ -35,7 +35,7 @@ type .NET expects. If it can't be converted, the task fails.
 ## Hosting
 
 A C# program can run Lispish code that awaits without blocking a thread. See
-[Embedding Lispish](embedding.md#code-that-awaits).
+[Embedding Lispish](embedding-lifetime.md#code-that-awaits).
 
 ## In the browser
 

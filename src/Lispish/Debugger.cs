@@ -104,7 +104,8 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
 /// <summary>
 /// Stops a program at breakpoints and as it is stepped. It is given to an <see cref="Evaluator"/> by creating it with
 /// one, and raises <see cref="Stopped"/> on the thread that is running the program, which does not go on until the handler
-/// returns what to do next. A handler that waits for a person to choose is what makes a debugger of it.
+/// returns what to do next. It is called for one stop at a time. A handler that waits for a person to choose is what makes a
+/// debugger of it.
 /// </summary>
 public sealed partial class Debugger : IDisposable
 {
@@ -344,24 +345,29 @@ public sealed partial class Debugger : IDisposable
         StopAt(state, new Stop(why, ThreadIdOf(state), Frames(state, actualTop: true), _evaluator.DebugProcess()), key);
     }
 
-    // Tells the handler of the stop and waits for what to do next, which is then what the line of control does.
+    // Tells the handler of the stop and waits for what to do next, which is then what the line of control does. Processes
+    // run on several threads, and one that reaches a stop while another is stopped waits for its turn.
     private void StopAt(Flow state, Stop stop, (string? Source, int Line) key)
     {
-        _pause = false;
-        _stopped = state;
         Resume resume;
-        try
+        lock (_stopping)
         {
-            resume = Stopped?.Invoke(stop) ?? Resume.Continue;
-        }
-        finally
-        {
-            _stopped = null;
+            _pause = false;
+            _stopped = state;
+            try
+            {
+                resume = Stopped?.Invoke(stop) ?? Resume.Continue;
+            }
+            finally
+            {
+                _stopped = null;
+            }
         }
         if (resume == Resume.Continue) state.Mode = null;
         else (state.Mode, state.OriginDepth, state.Origin) = (resume, state.Stack.Count, key);
     }
 
+    private readonly Lock _stopping = new();
     private volatile Flow? _stopped; // the flow that is stopped, which is where the code is, not only where it was last in a program
 
     // Where each call is: for the one that is stopped, where it stopped, and for those waiting, where in a program they

@@ -102,7 +102,7 @@ Script.Run("/path/to/main.lsp", [], Console.Error, evaluator);
 
 The handler runs on the program's thread, which waits until it returns. To let a person choose what happens next, wait
 inside it. `ProcessThreads = 1` makes a stop in a [process](debugging-processes.md) pause the other processes.
-[Dispose of the evaluator](embedding.md#disposing-of-an-evaluator) when you're done.
+[Dispose of the evaluator](embedding-lifetime.md#disposing-of-an-evaluator) when you're done.
 
 A `Stop` has `Frames`, innermost first, each with the `Locals()` of its scope. Its `ThreadId` is 1 for the program and
 the pid plus 1 for a process, where `Stop.Process` holds the details and mailbox. `debugger.Threads()` lists every

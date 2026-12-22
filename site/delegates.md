@@ -1,12 +1,14 @@
 # Delegates, events and out
 
+.NET APIs take functions as delegates, raise events, and return extra values through `out` and `ref` parameters.
+
 ## Delegates
 
-Give a function where .NET wants a delegate, such as a `Func`, `Action`, `Comparison` or `Predicate`.
+You can pass a function where .NET wants a delegate, such as a `Func`, `Action`, `Comparison` or `Predicate`.
 
 ```lisp
 (import (System.Collections.Generic List))
-(define numbers (new List<System.Int32> (list 3 1 2)))
+(define numbers (new List<int> (list 3 1 2)))
 (.Sort numbers (lambda (a b) (- b a)))
 (map identity numbers)
 ;=> (3 2 1)
@@ -14,18 +16,19 @@ Give a function where .NET wants a delegate, such as a `Func`, `Action`, `Compar
 ;=> 2
 ```
 
-To make a delegate of a particular type, cast a function to it.
+To make a delegate of a particular type, cast a function to it. A delegate isn't a Lispish function, so call it
+with `.Invoke`.
 
 ```lisp
-(define double (cast System.Func<System.Int32,System.Int32> (=> x (* x 2))))
-(.Invoke double 4)
+(define double-it (cast System.Func<int,int> (=> x (* x 2))))
+(.Invoke double-it 4)
 ;=> 8
 ```
 
 ## Events
 
-`(add! event handler)` subscribes and `(remove! event handler)` unsubscribes. The event is written `(.Event object)`,
-or `Type:Event` for a static one. To remove a handler, give the same function that you added.
+`(add! event handler)` subscribes and `(remove! event handler)` unsubscribes. Write the event as `(.Event object)`,
+or as `Type:Event` for a static one. To remove a handler, pass the same function that you added.
 
 ```lisp
 (define element (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "book")))
@@ -44,12 +47,22 @@ or `Type:Event` for a static one. To remove a handler, give the same function th
 
 ## out and ref parameters
 
-There are no variables to pass by reference. A method with `out` or `ref` parameters returns a list instead: its
-result, if it has one, then each output. Leave `out` arguments out of the call.
+A method with `out` or `ref` parameters returns a list: its result, unless it's `void`, then each `out` and `ref`
+value. Leave `out` arguments out of the call.
 
 ```lisp
 (System.Int32:TryParse "42")
 ;=> (true 42)
 (System.Int32:TryParse "x")
 ;=> (false 0)
+```
+
+You do pass `ref` arguments. The method can't change your variable, so read the new value from the list.
+
+```lisp
+(define count 5)
+(System.Threading.Interlocked:Increment count)
+;=> (6 6)
+count
+;=> 5
 ```

@@ -79,6 +79,8 @@ dotnet.md
 dotnet-types.md
 delegates.md
 embedding.md
+embedding-errors.md
+embedding-lifetime.md
 [Classes and interfaces]
 classes.md
 interfaces.md

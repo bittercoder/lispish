@@ -1,7 +1,7 @@
 # Interfaces and reify
 
-`definterface` declares members without a body, which a class has to implement, and members with a body, which it
-gets as defaults.
+`definterface` makes a .NET interface. A class has to implement the members that have no body. A member with a body
+is a default that the class gets.
 
 ```lisp
 (definterface IShape
@@ -20,10 +20,12 @@ gets as defaults.
 ;=> "square of area 9"
 ```
 
-A top-level `property` or `event`, such as `Name` here, satisfies an interface or abstract member of the same name.
+A `property` or `event` written outside the clause, such as `Name` here, satisfies an interface or abstract member
+of the same name.
 
-An interface can also extend other interfaces, be generic, and have generic methods, static methods and events. This
-shows the forms:
+## Other members
+
+An interface can also extend other interfaces, be generic, and have generic methods, static methods and events.
 
 ```lisp no-run
 (definterface IShape<T>
@@ -36,9 +38,12 @@ shows the forms:
   (static Origin () int 0))
 ```
 
+An interface can't have [fields](classes.md#properties-and-fields).
+
 ## reify
 
-`reify` makes one object of an unnamed class. It takes the same clauses as `defclass`, and its methods can see the
+`reify` makes one object of an unnamed class. It takes the `:extends`, `:implements`, property, event and method
+clauses of [`defclass`](classes.md), but no constructors, fields or static methods. Its methods can use the
 variables around it.
 
 ```lisp
@@ -48,13 +53,13 @@ variables around it.
       (Compare (this a b)
         (- (System.Math:Abs (- a target)) (System.Math:Abs (- b target)))))))
 
-(define numbers (new System.Collections.Generic.List<System.Int32> (list 1 9 4 6)))
+(define numbers (new System.Collections.Generic.List<int> (list 1 9 4 6)))
 (.Sort numbers (by-distance-from 5))
 (System.String:Join " " numbers)
 ;=> "4 6 1 9"
 ```
 
-For a base class with a constructor that takes arguments, give them as `(:args ...)` in the `:extends` clause:
+If the base class's constructor takes arguments, pass them as `(:args ...)` in the `:extends` clause.
 
 ```lisp
 (define e (reify (:extends System.Exception (:args "boom"))))

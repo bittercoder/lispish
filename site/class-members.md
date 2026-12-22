@@ -1,9 +1,11 @@
 # Events, attributes and more
 
+Besides [properties and methods](classes.md), a class can have events, attributes and async methods.
+
 ## Events
 
-`(event Name Type)` declares an event. `(raise-event this Name argument...)` raises it, and as in C# only the class
-that declares the event can do that. Others subscribe with [`add!`](delegates.md#events).
+`(event Name Type)` declares an event. `(raise-event this Name argument...)` raises it. As in C#, only the class
+that declares the event can raise it, and others subscribe with [`add!`](delegates.md#events).
 
 ```lisp
 (defclass Person
@@ -20,7 +22,7 @@ that declares the event can do that. Others subscribe with [`add!`](delegates.md
 ;out> Grace
 ```
 
-An event stores its handlers. To decide what subscribing does instead, give it `add` and `remove` accessors:
+An event stores its handlers. To decide yourself what subscribing does, give it `add` and `remove` accessors.
 
 ```lisp
 (defclass Door
@@ -37,9 +39,9 @@ An event stores its handlers. To decide what subscribing does instead, give it `
 
 ## Attributes
 
-`(:attributes (Type argument... :Property value...))` puts .NET attributes on a class, or, written inside them, on a
-property, method or parameter. The type can be written without `Attribute` on the end, if its namespace is `System`
-or imported.
+`(:attributes (Type argument... :Property value...))` puts .NET attributes on a class or interface. Written inside
+one, it puts them on a property, event, method, constructor or parameter. Fields can't have attributes. You can
+leave `Attribute` off the type's name, if its namespace is `System` or imported.
 
 ```lisp
 (defclass Job
@@ -52,21 +54,14 @@ or imported.
 ;=> "use Task instead"
 ```
 
-A parameter's attributes follow its type, as in `(name string (:attributes ...))`, or its name where the type comes from
-a base class or interface, as in `(name (:attributes ...))`.
-
-Frameworks that find things by attribute see these as they would in C#.
-
-## Visibility
-
-The classes, interfaces and members you define are public; there is no way to make a member private. What can only be
-used from inside is [`base`](classes.md#base-classes-and-interfaces) and `raise-event`. To keep a helper function or a class to one file, put it in a
-[module](modules.md) and leave it out of the exports.
+A parameter's attributes follow its type, as in `(name string (:attributes ...))`. Where the type comes from a base
+class or interface, they follow the name: `(name (:attributes ...))`. Frameworks that find things by attribute see
+these as they would in C#.
 
 ## Async methods
 
-A method that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` can use `await` in its body, and errors are
-then carried by the task. This is so for the methods of `defclass`, `definterface` and `reify`. In other methods, and in
+A method that returns `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` can use `await` in its body. The task then
+carries any error. This works in the methods of `defclass`, `definterface` and `reify`. In other methods, and in
 one with `out` or `ref` parameters, `await` is an error.
 
 ```lisp
@@ -81,10 +76,29 @@ one with `out` or `ref` parameters, `await` is an error.
 
 ## out and ref parameters
 
-A method with `out` parameters takes only the others, and returns a list of its result (unless `void`) followed by the
-`out` and `ref` values, as [calling such a method](delegates.md#out-and-ref-parameters) does.
+A method gets `out` and `ref` parameters only from the .NET base class or interface that it implements. You can't
+declare them yourself. The method's parameter list leaves out the `out` ones. It returns a list of the result
+(unless `void`), then each `out` and `ref` value.
 
-## Not supported
+```lisp
+(defclass Names
+  (:extends System.Runtime.Serialization.SerializationBinder
+    (BindToType (this assembly type) nil)
+    (BindToName (this type) (list "library" "book"))))   ; two out parameters
 
-Generic classes, generic constraints or variance in `definterface`, static abstract members, `ref` returns, and pointer
-or `ref struct` (such as `Span<T>`) parameters.
+(.BindToName (new Names) (typeof string))
+;=> ("library" "book")
+```
+
+## Limits
+
+Every class, interface and member that you define is public. To keep a helper function or a class to one file, put
+it in a [module](modules.md) and leave it out of the exports.
+
+These aren't supported:
+
+- generic classes
+- generic constraints or variance in `definterface`
+- static abstract members
+- `ref` returns
+- pointers and `ref struct` types, such as `Span<T>`, in a member that has a body
