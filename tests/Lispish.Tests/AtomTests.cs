@@ -32,6 +32,8 @@ public class AtomTests
     [InlineData("(immutable? {:a #{1}})", "true")]
     [InlineData("(immutable? (atom 1))", "true")]
     [InlineData("(immutable? (do (defrecord pt (x y)) (pt 1 2)))", "true")]
+    [InlineData("(immutable? (pair 1 2))", "false")]
+    [InlineData("(immutable? (list (pair 1 2)))", "false")]
     [InlineData("(immutable? (mutable-dict))", "false")]
     [InlineData("(immutable? (mutable-set 1))", "false")]
     [InlineData("(immutable? (list 1 (mutable-dict)))", "false")]
