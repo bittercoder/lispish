@@ -110,6 +110,38 @@
           (str "split" (join "" (map (lambda (p) (str " " p)) (get node :ports))))
           :else (%flow-kw-name kind))))
 
+;  ---- the docstring of a node, as lines under its words
+
+(define %fr-doc-width 20)
+(define %fr-doc-lines-most 3)
+
+; The first sentence of a docstring on one line, as a diagram has room for no more.
+(define (%fr-doc-sentence doc)
+  (let (flat (.Trim (%fr-replace-all doc (list (list "\r" " ") (list "\n" " ") (list "\t" " "))))
+        end (.IndexOf flat ". "))
+    (if (>= end 0) (.Substring flat 0 (+ end 1)) flat)))
+
+(define (%fr-wrap-words words)
+  (reduce (lambda (lines word)
+            (let (current (last lines))
+              (if (> (+ (.Length current) 1 (.Length word)) %fr-doc-width)
+                  (append lines (list word))
+                  (append (take (- (%flow-count lines) 1) lines) (list (str current " " word))))))
+          (list (first words)) (rest words)))
+
+; The lines of the docstring of the node, as many as there are room for, and none if it has no docstring.
+(define (%fr-doc-lines node)
+  (let (doc (get node :doc))
+    (if (and doc (string? doc))
+        (let (words (filter (lambda (w) (not (= w ""))) (.Split (%fr-doc-sentence doc) " ")))
+          (if (empty? words)
+              '()
+              (let (lines (%fr-wrap-words words))
+                (if (> (%flow-count lines) %fr-doc-lines-most)
+                    (append (take (- %fr-doc-lines-most 1) lines) (list (str (nth (- %fr-doc-lines-most 1) lines) "…")))
+                    lines))))
+        '())))
+
 ; The name of a node in ASCII: its own label if it was given a different one, otherwise its full id.
 (define (%fr-name entry)
   (if (= (get entry :label) (get entry :own)) (get entry :id) (get entry :label)))
@@ -206,7 +238,8 @@
 (define (%fr-mm-node view ids entry)
   (str (get ids (get entry :id))
        (%fr-mm-shape (get (get entry :node) :kind)
-                     (str (%fr-mm-text (get entry :label)) "<br/>" (%fr-mm-text (%fr-detail (get entry :node)))))
+                     (str (%fr-mm-text (get entry :label)) "<br/>" (%fr-mm-text (%fr-detail (get entry :node)))
+                          (join "" (map (lambda (line) (str "<br/>" (%fr-mm-text line))) (%fr-doc-lines (get entry :node))))))
        (if (get view :snapshot?) (str ":::" (%fr-class (%fr-state view entry))) "")))
 
 (define (%fr-mm-items view ids items depth)
@@ -272,7 +305,9 @@
 (define (%fr-dot-node view entry depth)
   (str (%fr-indent depth) (%fr-dot-quote (get entry :id))
        " [label=\"" (%fr-dot-text (get entry :label)) "\\n" (%fr-dot-text (%fr-detail (get entry :node)))
+       (join "" (map (lambda (line) (str "\\n" (%fr-dot-text line))) (%fr-doc-lines (get entry :node))))
        "\" shape=" (%fr-dot-shape (get (get entry :node) :kind))
+       (if (string? (get (get entry :node) :doc)) (str " tooltip=" (%fr-dot-quote (get (get entry :node) :doc))) "")
        (if (get view :snapshot?)
            (str " style=filled fillcolor=\"" (get %fr-dot-fills (%fr-class (%fr-state view entry))) "\"")
            "")

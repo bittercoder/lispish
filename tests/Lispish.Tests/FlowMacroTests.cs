@@ -34,6 +34,37 @@ public class FlowMacroTests
           (on-error enrich :retry 3 :backoff 200 :then :skip))
         """;
 
+    // ---- docstrings
+
+    private const string Documented = """
+        (define (twice x) (* 2 x))
+        (flow doubling
+          "Doubles what it is given."
+          (src "Where the numbers come from." (flow/source (list 1 2)))
+          (dbl "Doubles each number." (flow/map twice) :in src)
+          (out (flow/sink println :doc "Prints each one.") :in dbl))
+        """;
+
+    [Fact]
+    public void AFlowAndItsNodesTakeADocstring() =>
+        Assert.Equal("""("Doubles what it is given." "Where the numbers come from." "Doubles each number." "Prints each one." "out")""",
+            Eval(Documented + """
+                (list (get doubling :doc) (get (get (get doubling :nodes) 'src) :doc) (get (get (get doubling :nodes) 'dbl) :doc)
+                      (get (get (get doubling :nodes) 'out) :doc) (get (get (get doubling :nodes) 'out) :label))
+                """));
+
+    [Fact]
+    public void ADocstringDoesNotChangeWhatTheNodeReads() =>
+        Assert.Equal("(src)", Eval(Documented + "(map (lambda (e) (get e :from)) (get (get (get doubling :nodes) 'dbl) :in))"));
+
+    [Fact]
+    public void ADocstringMustBeAString() =>
+        Assert.Contains("docstring", Fail("(flow g (a 5 (flow/source (list 1))))"));
+
+    [Fact]
+    public void ADocstringAloneIsNotANode() =>
+        Assert.Contains("descriptor", Fail("""(flow g (a "only words"))"""));
+
     // ---- flow: clauses
 
     private static string InTriage(string expression) => Eval(Triage + "\n" + expression);

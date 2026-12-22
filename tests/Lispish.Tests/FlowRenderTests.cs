@@ -77,6 +77,30 @@ public class FlowRenderTests
             "orders-queue (source) --> parse-order (map x4) --> valid? (filter) --> batch (batch 100) --> save-batch (each)",
             Eval("(flow/->ascii linear)"));
 
+    private const string Documented = """
+        (define documented
+          (-> (flow/graph 'd)
+              (flow/append-node 'src (flow/node (flow/source (list 1)) '() {:id 'src :doc "Where the numbers come from. Not the other place."}))
+              (flow/append-node 'out (flow/node (flow/sink fn1) '(src) {:id 'out}))))
+        """;
+
+    [Fact]
+    public void AMermaidNodeShowsTheFirstSentenceOfItsDocstring()
+    {
+        var text = Eval(Documented + "(flow/->mermaid documented)");
+        Assert.Contains("src([\"src<br/>source<br/>Where the numbers<br/>come from.\"])", text);
+        Assert.DoesNotContain("Not the other place", text);
+        Assert.Contains("out[[\"out<br/>sink\"]]", text);
+    }
+
+    [Fact]
+    public void ADotNodeShowsItsDocstringAndHasItAsATooltip()
+    {
+        var text = Eval(Documented + "(flow/->dot documented)");
+        Assert.Contains("tooltip=\"Where the numbers come from. Not the other place.\"", text);
+        Assert.Contains("Where the numbers\\ncome from.", text);
+    }
+
     [Fact]
     public void ALinearGraphAsMermaid() =>
         Assert.Equal(Lines(

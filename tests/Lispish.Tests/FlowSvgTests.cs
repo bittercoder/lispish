@@ -53,6 +53,20 @@ public class FlowSvgTests
         Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flow-svg", file)).TrimEnd('\n'), Eval(source));
 
     [Fact]
+    public void ANodeHoverSaysWhatItDoesWhenItHasADocstring()
+    {
+        var svg = Svg("""
+            (define documented
+              (-> (flow/graph 'd)
+                  (flow/append-node 'src (flow/node (flow/source (list 1)) '() {:id 'src :doc "Where the numbers come from."}))
+                  (flow/append-node 'out (flow/node (flow/sink fn1) '(src) {:id 'out}))))
+            (flow/->svg documented)
+            """);
+        var titles = Nodes(svg).Select(g => g.Element(Ns + "title")!.Value).ToList();
+        Assert.Equal(["src: Where the numbers come from.", "out"], titles);
+    }
+
+    [Fact]
     public void TheDocumentIsStandaloneWithAViewBoxAndNoScript()
     {
         var text = Eval("(flow/->svg linear)");

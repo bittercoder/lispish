@@ -47,6 +47,30 @@ read its list. Each node records the form it was written as, and the line it is 
 
 The location is `file:line`, and `<input>` stands for text that is not in a file.
 
+### Saying what each part is for
+
+A flow, and each node in it, can have a docstring: a sentence that says what it is for. For the flow it follows the name,
+and for a node it goes between the id and the descriptor, as a docstring follows a function's name. Nothing runs
+differently, but it is kept with the graph, and the [diagrams](flow-render.md#docstrings) show it, so that a diagram can
+be read without the code beside it:
+
+```lisp
+(flow tidy
+  "Reads the orders and prints the valid ones."
+  (lines "Where the orders come from." (flow/source (list "a,1" "oops")))
+  (valid "Keeps an order that has a count." (flow/filter (lambda (line) (.Contains line ","))) :in lines)
+  (show  (flow/sink println) :in valid))
+
+(get tidy :doc)
+;=> "Reads the orders and prints the valid ones."
+(get (get (get tidy :nodes) 'valid) :doc)
+;=> "Keeps an order that has a count."
+```
+
+A step of a `pipeline`, which has no clause of its own, takes `:doc "..."` among its options, as does a descriptor:
+`(flow/sink println :doc "Prints each one.")`. Write the first sentence to say what the node does, as the diagrams show
+only that, and the rest to say why.
+
 ## Inputs
 
 An input reference is an id, `#(id :port)` for one output of a node that has several, or either of those in a list

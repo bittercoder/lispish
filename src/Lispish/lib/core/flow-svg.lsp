@@ -258,7 +258,7 @@
                 (%sv-a "class" (str "node " (%flow-kw-name (or (get node :kind) :stage))
                                     (if (get view :snapshot?) (str " " (%fr-class (%fr-state view entry))) "")))
                 ">"
-                "<title>" (%sv-text (get entry :id)) "</title>"
+                "<title>" (%sv-text (if (string? (get node :doc)) (str (get entry :id) ": " (get node :doc)) (get entry :id))) "</title>"
                 (%sv-shape pal shape x y w h (first colours) (second colours))
                 (%sv-label cx (- cy 1) "middle" 12 (get pal :text) (get entry :label))
                 (%sv-label cx (+ cy 13) "middle" 10 (get pal :muted) (%sv-detail node))

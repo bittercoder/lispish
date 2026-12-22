@@ -149,14 +149,30 @@
           (equals (%flowm-head-name clause) "pipeline") :pipeline
           :else :node)))
 
+; A node clause may have a docstring between its id and its descriptor: (id "what it does" descriptor :in ref...). It is one
+; only if a descriptor follows it, so that (id "x") stays a descriptor that is a string, which is reported as such.
+(define (%flowm-has-doc? clause)
+  (and (> (%flow-count clause) 2) (string? (second clause))))
+
+(define (%flowm-node-doc clause) (if (%flowm-has-doc? clause) (second clause) nil))
+
+; The clause as (id descriptor :in ref...), without the docstring.
+(define (%flowm-undocumented clause)
+  (if (%flowm-has-doc? clause) (cons (first clause) (drop 2 clause)) clause))
+
 (define (%flowm-check-node name clause)
-  (let (malformed (lambda (detail) (%flowm-fail name (form-loc clause) (str "malformed node clause " (pr-str clause) ": " detail))))
-    (when (< (%flow-count clause) 2)
+  (let (malformed (lambda (detail) (%flowm-fail name (form-loc clause) (str "malformed node clause " (pr-str clause) ": " detail)))
+        body (%flowm-undocumented clause))
+    (when (< (%flow-count body) 2)
       (malformed (str "expected " %flowm-node-help)))
-    (when (> (%flow-count clause) 2)
-      (unless (equals (nth 2 clause) :in)
-        (malformed (str "after the descriptor comes :in and the inputs, as in " %flowm-node-help)))
-      (when (= (%flow-count clause) 3)
+    (when (and (= (%flow-count body) 2) (string? (second body)))
+      (malformed (str "this is only words, so the node has no descriptor. Write the descriptor after the docstring, as in "
+                      %flowm-node-help)))
+    (when (> (%flow-count body) 2)
+      (unless (equals (nth 2 body) :in)
+        (malformed (str "after the descriptor comes :in and the inputs, as in " %flowm-node-help
+                        ". A docstring, if there is one, is a string between the id and the descriptor")))
+      (when (= (%flow-count body) 3)
         (malformed ":in needs one or more input references")))))
 
 ; Pairs of forms, which must be even in number: (:key value ...).
@@ -168,8 +184,9 @@
 ; The items of a graph that the clauses write, in order. A node item is (list 'id descriptor 'refs info).
 (define %flowm-on-error-keys '(:retry :backoff :then))
 
-(define (%flowm-node-item id desc refs loc form)
-  `(list ',id ,desc ',refs (hash-map :id ',id :loc ,loc :form ',form)))
+(define (%flowm-node-item id desc refs loc form & more)
+  (let (doc (first more))
+    `(list ',id ,desc ',refs (hash-map :id ',id :loc ,loc :form ',form ,@(if doc (list :doc doc) '())))))
 
 ; The id every node of the clauses has, so that the macro knows the explicit ones before it makes up the others.
 (define (%flowm-explicit-ids name clauses)
@@ -269,26 +286,29 @@
 ; (flow name clause...) defines name as the graph its clauses describe, and gives the graph. A clause is
 ; (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}),
 ; (pipeline source step...) or (pipeline :in ref step...), or (id descriptor [:in ref...]) for a node.
-(defmacro flow (name & clauses)
-  "Defines name as the flow graph that its clauses describe, and gives it. A clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or a node, (id (flow/map f) :in ref...). The graph is data and is checked, but nothing is started."
+(defmacro flow (name & body)
+  "Defines name as the flow graph that its clauses describe, and gives it. A docstring may follow the name, saying what the flow is for. A clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or a node, (id (flow/map f) :in ref...), which may have a docstring between its id and its descriptor, (id \"what it does\" (flow/map f) :in ref...). The docstrings are shown by the renderers. The graph is data and is checked, but nothing is started."
   (unless (symbol? name)
     (%flowm-fail nil (form-loc name) (str "flow needs a name, a symbol, as in (flow name clause...), got " (pr-str name))))
-  (let (kinds (map (lambda (clause) (%flowm-kind name clause)) clauses)
+  (let (doc (if (and (not (empty? body)) (string? (first body))) (first body) nil)
+        clauses (if doc (rest body) body)
+        kinds (map (lambda (clause) (%flowm-kind name clause)) clauses)
         pairs (map (lambda (i) (list (nth i clauses) (nth i kinds))) (range 0 (%flow-count clauses)))
         explicit (%flowm-explicit-ids name clauses)
         taken (reduce %flowm-take (reduce %flowm-take {} %flowm-reserved) explicit)
         ids (atom (reduce (lambda (m id) (assoc m id true)) {} explicit))
         items (atom '())
         tunings (atom '())
-        options (atom '())
+        options (atom (if doc (list (list :doc doc)) '()))
         seen (atom taken))
     (doseq (pair pairs)
       (let (clause (first pair) kind (second pair))
         (cond (equals kind :node)
               (do
                 (%flowm-check-node name clause)
-                (swap! items (lambda (xs) (append xs (list (%flowm-node-item (first clause) (second clause)
-                                                                             (drop 3 clause) (form-loc clause) (second clause)))))))
+                (swap! items (lambda (xs) (append xs (list (%flowm-node-item (first clause) (second (%flowm-undocumented clause))
+                                                                             (drop 3 (%flowm-undocumented clause)) (form-loc clause)
+                                                                             (second (%flowm-undocumented clause)) (%flowm-node-doc clause)))))))
               (equals kind :pipeline)
               (let (result (%flowm-pipeline-items name clause (deref seen)))
                 (swap! items (lambda (xs) (concat xs (nth 0 result))))

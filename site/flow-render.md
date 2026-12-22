@@ -262,6 +262,23 @@ picture:
 
 `(display "image/svg+xml" (flow/->svg orders))` shows it by itself, as an image where the output can draw one.
 
+## Docstrings
+
+A node with a [docstring](flows.md#saying-what-each-part-is-for) has its first sentence under its words, in as many as
+three short lines in Mermaid and Graphviz. Graphviz and SVG also have the whole docstring as the tooltip of the node, which
+shows when the pointer rests on it. A node without one is drawn as before.
+
+```lisp
+(flow tidy
+  "Reads the orders and prints the valid ones."
+  (lines "Where the orders come from." (flow/source (list "a,1" "oops")))
+  (valid "Keeps an order that has a count. Anything else is dropped."
+         (flow/filter (lambda (line) (.Contains line ","))) :in lines)
+  (show  (flow/sink println) :in valid))
+
+(show-mermaid (flow/->mermaid tidy))
+```
+
 ## Subflows
 
 A subflow is a cluster around its inner nodes, which are drawn with their full ids, `outer/inner`. An edge into the subflow

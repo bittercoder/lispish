@@ -152,87 +152,94 @@
 
 (defstage source
   :kind :source :op :source :args (x) :fn-arg x
-  :opts (:buffer :overflow :close-source :id :label) :output :one
+  :opts (:buffer :overflow :close-source :id :label :doc) :output :one
   :doc "A source node: x is a channel, a sequence, or an async function that gives the next item, with nil to end.")
 
 (defstage map
   :kind :stage :op :map :args (f) :fn-arg f
-  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label) :output :one
+  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label :doc) :output :one
   :doc "A stage node with one item out, (f item), for each item in.")
 
 (defstage filter
   :kind :stage :op :filter :args (pred) :fn-arg pred
-  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label) :output :one
+  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label :doc) :output :one
   :doc "A stage node that passes the items for which pred is true.")
 
 (defstage mapcat
   :kind :stage :op :mapcat :args (f) :fn-arg f
-  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label) :output :one
+  :opts (:parallel :ordered :buffer :overflow :drop-if :retry :backoff :on-error :id :label :doc) :output :one
   :doc "A stage node that emits the items of the sequence (f item) in order, for each item in.")
 
 (defstage batch
   :kind :stage :op :batch :args (size)
-  :opts (:size :timeout :buffer :overflow :on-error :id :label) :output :one
+  :opts (:size :timeout :buffer :overflow :on-error :id :label :doc) :output :one
   :doc "A stage node that emits vectors of up to size items, and the rest when its input ends; :timeout ms emits a partial one.")
 
 (defstage distinct
   :kind :stage :op :distinct :args ()
-  :opts (:by :buffer :overflow :on-error :id :label) :output :one
+  :opts (:by :buffer :overflow :on-error :id :label :doc) :output :one
   :doc "A stage node that passes an item the first time it is seen; :by key-fn compares (key-fn item).")
 
 (defstage each
   :kind :stage :op :each :args (f) :fn-arg f
-  :opts (:parallel :buffer :drop-if :retry :backoff :on-error :id :label) :output :none
+  :opts (:parallel :buffer :drop-if :retry :backoff :on-error :id :label :doc) :output :none
   :doc "A stage node that calls (f item) for effect and emits nothing, so it ends a branch.")
 
 (defstage split
   :kind :split :op :split :args (classify) :fn-arg classify
-  :opts (:ports :buffer :overflow :drop-if :retry :backoff :on-error :id :label) :output :ports
+  :opts (:ports :buffer :overflow :drop-if :retry :backoff :on-error :id :label :doc) :output :ports
   :doc "A split node: each item goes to the port (classify item) gives, one of the keywords of :ports.")
 
 (defstage merge
   :kind :merge :op :merge :args ()
-  :opts (:buffer :overflow :id :label) :output :one
+  :opts (:buffer :overflow :id :label :doc) :output :one
   :doc "A merge node: reads two or more inputs and emits items as they arrive.")
 
 (defstage mult
   :kind :mult :op :mult :args ()
-  :opts (:buffer :overflow :id :label) :output :taps
+  :opts (:buffer :overflow :id :label :doc) :output :taps
   :doc "A mult node: copies every item to each of its consumers.")
 
 (defstage pub
   :kind :pub :op :pub :args (key-fn) :fn-arg key-fn
-  :opts (:ports :buffer :overflow :id :label) :output :topics
+  :opts (:ports :buffer :overflow :id :label :doc) :output :topics
   :doc "A pub node: sends each item to the consumers of the topic (key-fn item).")
 
 (defstage sink
   :kind :sink :op :sink :args (x) :fn-arg x
-  :opts (:close-sink :parallel :retry :backoff :on-error :id :label) :output :none
+  :opts (:close-sink :parallel :retry :backoff :on-error :id :label :doc) :output :none
   :doc "A sink node: x is a channel to put items to, or a function called for effect on each.")
 
 (defstage subflow
   :kind :subflow :op :subflow :args (graph) :fn-arg graph
-  :opts (:id :label) :output :ports
+  :opts (:id :label :doc) :output :ports
   :doc "A subflow node: embeds a graph whose :inputs and :outputs name its open ends.")
 
 ; ---- nodes and graphs
 
 (define (flow/node descriptor refs & more)
-  "Completes a descriptor into a node: its inputs from the input references, and from an optional map of :id, :label, :loc and :form its label, location and source form."
+  "Completes a descriptor into a node: its inputs from the input references, and from an optional map of :id, :label, :doc, :loc and :form its label, docstring, location and source form. The docstring says in a sentence what the node is for, and the renderers show it."
   (let (info (or (first more) {})
         opts (or (get descriptor :opts) {})
         label (or (get opts :label) (get info :label) (if (get info :id) (str (get info :id)) nil))
-        node (assoc (assoc descriptor :opts (dissoc (dissoc opts :label) :id))
+        doc (or (get opts :doc) (get info :doc))
+        node (assoc (assoc descriptor :opts (dissoc (dissoc (dissoc opts :label) :id) :doc))
                     :in (%flow-vec (map flow/ref refs))))
+    (when (and doc (not (string? doc)))
+      (raise-error (str "a docstring is a string, but the :doc of " (if (get info :id) (str "node " (get info :id)) "a node") " is " (pr-str doc))))
     (reduce (lambda (n k) (if (nth 1 k) (assoc n (nth 0 k) (nth 1 k)) n))
-            node (list (list :label label) (list :loc (get info :loc)) (list :form (get info :form))))))
+            node (list (list :label label) (list :doc doc) (list :loc (get info :loc)) (list :form (get info :form))))))
 
 (define (flow/graph name & options)
-  "An empty graph of the name. Options, as keyword and value pairs, are :defaults, :policies, :inputs and :outputs."
-  (let (given (%flow-pairs options))
-    (hash-map :name name :order #() :nodes {}
-              :defaults (or (get given :defaults) {}) :policies (or (get given :policies) #())
-              :inputs (or (get given :inputs) {}) :outputs (or (get given :outputs) {}))))
+  "An empty graph of the name. Options, as keyword and value pairs, are :doc, a sentence on what the flow is for, :defaults, :policies, :inputs and :outputs."
+  (let (given (%flow-pairs options)
+        graph (hash-map :name name :order #() :nodes {}
+                        :defaults (or (get given :defaults) {}) :policies (or (get given :policies) #())
+                        :inputs (or (get given :inputs) {}) :outputs (or (get given :outputs) {}))
+        doc (get given :doc))
+    (when (and doc (not (string? doc)))
+      (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc))))
+    (if doc (assoc graph :doc doc) graph)))
 
 (define %flow-reserved-ids '(defaults on-error flow))
 
