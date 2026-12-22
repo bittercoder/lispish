@@ -176,7 +176,7 @@ public class FlowTransformTests
                       e (second (get (get (get g :nodes) 'all) :in)))
                   (list (get g :order)
                         (list (get e :from) :buffer (get e :buffer) (get e :overflow))))
-                """).Replace("(route :buffer 10 :slide)", "(all :buffer 10 :slide)"));
+                """));
 
     [Fact]
     public void SpliceReadsThroughToThePortOfTheProducer() =>
