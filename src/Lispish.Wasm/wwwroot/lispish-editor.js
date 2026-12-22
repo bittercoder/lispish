@@ -202,16 +202,46 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         place();
     }
 
-    // Below the editor, or above it if there is not room.
+    // Where a character of the text is on the page, found in the painted copy, which is laid out as the textarea is.
+    // The right edge of the one before is used for a place between two lines or at the end, where there is no box.
+    function placeOf(offset) {
+        const walker = document.createTreeWalker(painted, NodeFilter.SHOW_TEXT);
+        let before = null;
+        let at = 0;
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const length = node.data.length;
+            if (offset <= at + length) {
+                const range = document.createRange();
+                range.setStart(node, offset - at);
+                range.setEnd(node, offset - at);
+                const box = range.getBoundingClientRect();
+                if (box.height > 0) return box;
+                before = { node, length };
+                break;
+            }
+            at += length;
+        }
+        if (before?.length) {
+            const range = document.createRange();
+            range.setStart(before.node, before.length - 1);
+            range.setEnd(before.node, before.length);
+            const box = range.getBoundingClientRect();
+            return { left: box.right, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
+        }
+        return field.getBoundingClientRect();
+    }
+
+    // Under the word being completed, or over its line if there is not room below, so that it is over the input and not over
+    // the example around it.
     function place() {
-        const box = field.getBoundingClientRect();
-        menu.style.left = `${box.left}px`;
-        const below = innerHeight - box.bottom;
-        if (below >= menu.offsetHeight || below >= box.top) {
-            menu.style.top = `${box.bottom + 2}px`;
+        const line = placeOf(suggestions.start);
+        menu.style.left = `${Math.max(0, Math.min(line.left, innerWidth - menu.offsetWidth - 8))}px`;
+        const below = innerHeight - line.bottom;
+        if (below >= menu.offsetHeight + 4 || below >= line.top) {
+            menu.style.top = `${line.bottom + 2}px`;
             menu.style.bottom = 'auto';
         } else {
-            menu.style.bottom = `${innerHeight - box.top + 2}px`;
+            menu.style.bottom = `${innerHeight - line.top + 2}px`;
             menu.style.top = 'auto';
         }
         // The documentation goes on the right of the list, level with its top, or under it if there is no room.
