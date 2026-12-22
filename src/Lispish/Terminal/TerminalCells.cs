@@ -46,7 +46,15 @@ public static partial class TerminalCells
     {
         try
         {
-            return Detect(Window, Ask);
+            // a terminal that does not answer in time may answer later, so it is not asked again
+            var silent = false;
+            return Detect(Window, request =>
+            {
+                if (silent) return null;
+                var reply = Ask(request);
+                silent = reply is null;
+                return reply;
+            });
         }
         catch (Exception e) when (e is not (OutOfMemoryException or StackOverflowException))
         {
@@ -63,9 +71,9 @@ public static partial class TerminalCells
     private static WindowSize? Window()
     {
         // ioctl takes variadic arguments, which Apple's arm64 passes differently from a fixed call: there the terminal is asked instead
-        if (OperatingSystem.IsWindows() || Console.IsOutputRedirected
-            || (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture != Architecture.X64)) return null;
-        var request = OperatingSystem.IsMacOS() ? 0x40087468UL : 0x5413UL; // TIOCGWINSZ
+        var macIntel = OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
+        if (Console.IsOutputRedirected || !(OperatingSystem.IsLinux() || macIntel)) return null;
+        var request = macIntel ? 0x40087468UL : 0x5413UL; // TIOCGWINSZ
         var size = new WinSize();
         return Ioctl(1, request, ref size) == 0 ? new WindowSize(size.Columns, size.Rows, size.XPixels, size.YPixels) : null;
     }
@@ -82,6 +90,7 @@ public static partial class TerminalCells
         {
             if (!Console.KeyAvailable) { Thread.Sleep(2); continue; }
             var key = Console.ReadKey(intercept: true).KeyChar;
+            if (reply.Length == 0 && key != '\u001b') continue; // typed ahead, not the reply, which begins with an escape
             reply.Append(key);
             if (key == 't') return reply.ToString();
         }

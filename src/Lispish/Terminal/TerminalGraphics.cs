@@ -162,10 +162,17 @@ public sealed class TerminalGraphics
     /// <summary>The width of an SVG document in CSS pixels, from the viewBox or width of its root, or null.</summary>
     private static double? SvgWidth(string svg)
     {
-        var open = System.Text.RegularExpressions.Regex.Match(svg, "<svg\\b[^>]*>");
-        if (!open.Success) return null;
-        var match = System.Text.RegularExpressions.Regex.Match(open.Value, "viewBox=[\"']\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)");
-        if (!match.Success) match = System.Text.RegularExpressions.Regex.Match(open.Value, "\\swidth=[\"']([\\d.]+)(px)?[\"']");
-        return match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null;
+        try
+        {
+            using var reader = System.Xml.XmlReader.Create(new StringReader(svg), new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null });
+            if (!reader.ReadToFollowing("svg") && reader.NodeType != System.Xml.XmlNodeType.Element) return null;
+            double? Number(string? text) => text is not null && double.TryParse(text.Trim().Replace("px", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && n > 0 ? n : null;
+            var box = reader.GetAttribute("viewBox")?.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+            return box is { Length: 4 } ? Number(box[2]) : Number(reader.GetAttribute("width"));
+        }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
     }
 }

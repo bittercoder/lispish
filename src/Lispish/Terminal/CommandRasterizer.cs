@@ -39,9 +39,9 @@ public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyLi
             File.WriteAllText(input, data, new UTF8Encoding(false));
 
             var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true };
-            var all = size is null ? arguments : [.. arguments, .. sizeArguments ?? []];
+            var all = size is null ? arguments : [.. sizeArguments ?? [], .. arguments];
             foreach (var argument in all) start.ArgumentList.Add(argument.Replace("{in}", input).Replace("{out}", output)
-                .Replace("{w}", size?.Width.ToString(CultureInfo.InvariantCulture)).Replace("{scale}", size?.Scale.ToString("0.##", CultureInfo.InvariantCulture)));
+                .Replace("{w}", size?.Width.ToString(CultureInfo.InvariantCulture) ?? "").Replace("{scale}", size?.Scale.ToString("0.##", CultureInfo.InvariantCulture) ?? ""));
             using var process = Process.Start(start);
             if (process is null) return null;
             _ = process.StandardOutput.ReadToEndAsync();

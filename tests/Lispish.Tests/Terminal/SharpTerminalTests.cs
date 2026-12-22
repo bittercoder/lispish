@@ -236,4 +236,15 @@ public class SharpTerminalTests
     [Fact]
     public void ACharacterBeyondTheBasicPlaneIsOneGlyph() =>
         Assert.Equal(VectorFont.Width("?", 20), VectorFont.Width("\U0001F600", 20));
+
+    [Fact]
+    public void TheWidthOfAnSvgInPointsIsNotTakenForPixelsAndOneWithNoSizeFillsTheTerminal()
+    {
+        var rasterizer = new Recording("image/svg+xml");
+        var (graphics, _) = Make(rasterizer);
+        graphics.Show(Bundle(("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"50\" data-x=\"a>b\"/>")));
+        Assert.Equal(12 * 16, rasterizer.Size?.Width);
+        graphics.Show(Bundle(("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/></svg>")));
+        Assert.Equal(80 * 16, rasterizer.Size?.Width);
+    }
 }

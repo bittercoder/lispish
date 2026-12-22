@@ -96,8 +96,8 @@ from the window (the pixel size the terminal reports with `TIOCGWINSZ`), else by
 `CSI 14 t` for the text area), else it assumes the cells of a screen at twice the density, 20 by 40 pixels. An SVG is
 given a column for each 10 of its pixels, but no more than the terminal has, and is drawn at exactly that many columns
 of pixels: a picture that is too wide is made smaller by the program that draws it, never by the terminal, and one that
-fits is shown without the terminal scaling it at all. A PNG that is wider than the terminal is the one thing the terminal
-scales, to the columns it has. The next output follows below the image. A bundle is drawn from the first form that can be
+fits is shown without the terminal scaling it at all. A PNG you give, and a Mermaid diagram (which `mmdc` draws at the
+scale of the cells, whatever its width), are scaled by the terminal to the columns it has when they are wider than it. The next output follows below the image. A bundle is drawn from the first form that can be
 made into a PNG, the images before the forms they were drawn from (so that a flow is drawn from its SVG and not from its
 Mermaid, which needs `mmdc`):
 
