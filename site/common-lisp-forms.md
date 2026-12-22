@@ -37,8 +37,9 @@ returns.
 A loop returns its `collect`, `append`, `sum` or `count`, or else `nil`. A `return` clause, or a `finally` that
 returns, replaces that value.
 
-`return` works by throwing. Lispish's `do` doesn't catch it, and a `catch System.Exception` inside a loop catches it
-before the loop does. `await` works in the body of `dolist` and `dotimes`, but not in `loop`.
+`return` works by throwing, but it isn't an error: a `catch System.Exception` inside the loop lets it through, and a
+`finally` still runs. Lispish's `do` doesn't catch it. `await` works in the body of `dolist` and `dotimes`, but not in
+`loop`.
 
 `loop` doesn't read `on`, `into`, `maximize`, `minimize`, `thereis`, `always`, `named`, destructuring, or `and` joining
 clauses.

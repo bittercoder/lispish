@@ -53,6 +53,32 @@ public class CommonLispTests
     [InlineData("(cond)", "nil")]
     public void CondTakesClauses(string source, string expected) => Assert.Equal(expected, Cl(source, "cond t"));
 
+    [Theory]
+    [InlineData("(define n 0) (loop (when (> n 2) (return :caught)) (set! n (+ n 1)) (try (return 1) (catch System.Exception e 2)))", "1")]
+    [InlineData("(loop for x in '(1 2 3) do (try (when (> x 1) (return x)) (catch System.Exception e nil)))", "2")]
+    [InlineData("(dotimes (i 3 :done) (try (return i) (catch (or System.ArgumentException System.Exception) e 9)))", "0")]
+    [InlineData("(define n 0) (define m 0) (list (loop repeat 2 do (try (return 1) (catch System.Exception e 2) (finally (set! n 5)))) n)", "(1 5)")]
+    [InlineData("(define-async (f) (dotimes (i 3 :done) (try (await (System.Threading.Tasks.Task:Delay 1)) (return 1) (catch System.Exception e 9)))) (.Result (f))", "1")]
+    public void ACatchOfAnyExceptionLetsReturnThrough(string source, string expected) =>
+        Assert.Equal(expected, Cl(source, "loop return dotimes"));
+
+    [Theory]
+    [InlineData(":allocation :class", "defclass: slot x: :allocation :class is not supported, as every slot belongs to an instance")]
+    [InlineData(":initfrom 1", "defclass: slot x: unknown slot option :initfrom")]
+    [InlineData(":initform", "defclass: slot x: :initform has no value")]
+    [InlineData(":reader a :reader b", "defclass: slot x: :reader is given twice")]
+    public void ASlotOptionThatWouldBeIgnoredIsAnError(string options, string message)
+    {
+        var error = Assert.ThrowsAny<Exception>(() => Cl($"(defclass p () ((x {options})))", "defclass"));
+        Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public void ASlotMayDeclareItsTypeAndThatItBelongsToTheInstance() =>
+        Assert.Equal("\"a\"", Cl(
+            "(defclass p () ((x :type integer :allocation :instance :initform \"a\" :reader px))) (px (make-instance 'p))",
+            "defclass make-instance"));
+
     // As in Common Lisp, a :writer is called with the new value and then the object.
     [Fact]
     public void ASlotWriterTakesTheValueThenTheObject() =>

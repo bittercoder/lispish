@@ -7,6 +7,7 @@ namespace Lispish;
 /// A value written as <c>(cast Type value)</c> or <c>(as Type value)</c> where a .NET member takes it. As in C#, that
 /// type, and not what the value happens to be, decides which overload is called.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record TypedValue(object? Value, Type Type) : AtomBase
 {
     public override string ToSyntax() =>

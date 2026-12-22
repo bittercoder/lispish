@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>A user-defined function: its parameters, body, and the environment it was created in.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ClosureValue(
     string? Name, ImmutableArray<string> Parameters, ImmutableArray<SExprBase> Body, Environment Environment) : AtomBase
 {

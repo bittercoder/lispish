@@ -17,8 +17,7 @@ public sealed partial class Evaluator
         {
             return EvalBody(body, env);
         }
-        // The end of a process is not an error for the code in it to handle, though it can clean up after it.
-        catch (Exception error) when (!ProcessSystem.CannotBeCaught(error))
+        catch (Exception error) when (MayCatch(catches, error, env))
         {
             var exception = Thrown(error);
             foreach (var clause in catches)
@@ -43,6 +42,31 @@ public sealed partial class Evaluator
         {
             EvalBody(final, env);
         }
+    }
+
+    // Whether any clause is for the type of what was thrown. An error that none is for is left to go on by itself: to
+    // catch and throw it again in every try it passes makes .NET walk the stack each time, which is quadratic in deep
+    // recursion. This is asked before inner finally blocks have run, so it must not run Lispish code.
+    private bool MayCatch(IReadOnlyList<Catch> catches, Exception error, Environment env)
+    {
+        // The end of a process is not an error for the code in it to handle, though it can clean up after it.
+        if (catches.Count == 0 || ProcessSystem.CannotBeCaught(error)) return false;
+        var exception = Thrown(error);
+        foreach (var clause in catches)
+            if (MatchesType(clause.Pattern, exception, env)) return true;
+        return false;
+    }
+
+    private bool MatchesType(SExprBase pattern, Exception exception, Environment env)
+    {
+        if (pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } either)
+            return either.Rest.Any(inner => MatchesType(inner, exception, env));
+
+        var symbol = (Symbol)(pattern is List list ? list.First : pattern);
+        var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
+        // A return on its way out of a loop is not an error, so a catch of errors in the loop leaves it be.
+        return type.IsInstanceOfType(exception)
+               && (exception is not ControlTransfer || typeof(ControlTransfer).IsAssignableFrom(type));
     }
 
     // What .NET threw, if that is what happened, and otherwise the error from Lispish itself.
@@ -118,12 +142,11 @@ public sealed partial class Evaluator
     {
         if (pattern is List { IsEmpty: false, First: Symbol { Name: "or" } } either)
             return either.Rest.Any(inner => Matches(inner, exception, env));
+        if (!MatchesType(pattern, exception, env)) return false;
 
         var (name, properties) = pattern is List list ? (list.First, list.Rest) : (pattern, List.Empty);
         var symbol = (Symbol)name;
         var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), name.Position);
-        if (!type.IsInstanceOfType(exception)) return false;
-
         for (; !properties.IsEmpty; properties = properties.Rest.Rest)
         {
             if (properties.First is not KeywordValue property)

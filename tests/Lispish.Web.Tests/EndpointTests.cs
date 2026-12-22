@@ -21,6 +21,7 @@ public sealed class ServerFixture : IAsyncLifetime
         (configure-services (lambda (services) (.Add configured true)))
 
         (define canned (Results:Text "canned"))
+        (defrecord Pin (name points))
 
         (defclass Todo (property Id int) (property Title string) (property Done bool))
         (defclass NewTodo (property Title string))
@@ -55,7 +56,13 @@ public sealed class ServerFixture : IAsyncLifetime
                 (text (.ToString (/ n 2)))
                 (bad-request "the number is odd")))
           (get "/canned" ()
-            canned))
+            canned)
+          (get "/data/record" ()
+            (ok (Pin "a" (list 1 2))))
+          (get "/data/map" ()
+            (ok {:name "a" :tags #{}}))
+          (get "/data/object" () object
+            (list (Pin "b" nil))))
         """;
 
     public async ValueTask InitializeAsync()
@@ -95,6 +102,16 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
         var todo = await Client.GetFromJsonAsync<JsonElement>("/api/todos/1", TestContext.Current.CancellationToken);
         Assert.Equal(1, todo.GetProperty("id").GetInt32());
         Assert.False(todo.GetProperty("done").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("/api/data/record", """{"name":"a","points":[1,2]}""")]
+    [InlineData("/api/data/map", """{"name":"a","tags":[]}""")]
+    [InlineData("/api/data/object", """[{"name":"b","points":null}]""")]
+    public async Task LispishDataIsSentAsItsData(string path, string expected)
+    {
+        var body = await Client.GetStringAsync(path, TestContext.Current.CancellationToken);
+        Assert.True(JsonElement.DeepEquals(JsonDocument.Parse(expected).RootElement, JsonDocument.Parse(body).RootElement), body);
     }
 
     [Fact]
@@ -189,5 +206,24 @@ public class EndpointErrorTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains("""3 │     (/ "one" 2)))""", errors.ToString());
+    }
+
+    [Theory]
+    [InlineData("/nothing", "", "(if false (ok))")]
+    [InlineData("/nothing-later", "System.Threading.Tasks.Task<Microsoft.AspNetCore.Http.IResult>",
+        "(await (System.Threading.Tasks.Task:Delay 1)) nil")]
+    public async Task AnIResultEndpointThatGivesNilSaysWhatIsWrong(string route, string returns, string body)
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        evaluator.EvalAll($"(defendpoints NothingEndpoints (get \"{route}\" () {returns} {body}))");
+        var errors = new StringWriter();
+        await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+
+        var response = await client.GetAsync(route, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Contains($"GET {route} gave nil where it needs an IResult", errors.ToString());
+        Assert.DoesNotContain("NullReferenceException", errors.ToString());
     }
 }

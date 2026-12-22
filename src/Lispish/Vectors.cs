@@ -7,6 +7,7 @@ namespace Lispish;
 /// sequence, so <c>map</c>, <c>count</c>, <c>first</c>, <c>nth</c> and <c>concat</c> take it. Its items are
 /// <see cref="SExprBase"/> values, as a record's are.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, ISequence, IReadOnlyList<SExprBase>
 {
     public int Count => Items.Length;
@@ -39,6 +40,7 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
 }
 
 /// <summary>What is left of a vector after some of its first items: a sequence that shares the vector's storage.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : SExprBase, ISequence
 {
     public bool TryUncons(out SExprBase first, out ISequence rest)

@@ -108,4 +108,6 @@ The specializers are then [core types](generics.md) or record types, where `inte
 
 ## What's missing
 
-There's no `change-class`, no `print-object` and no `defgeneric` with options. A slot's `:allocation` is ignored.
+There's no `change-class`, no `print-object` and no `defgeneric` with options. Every slot belongs to its instance, so
+`:allocation :class` is an error, as is a slot option that isn't listed above. A slot's `:type` is accepted but not
+checked.

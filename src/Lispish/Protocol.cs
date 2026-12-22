@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 /// <summary>A named group of generic functions, made by <c>defprotocol</c>. It is equal only to itself.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ProtocolValue : AtomBase
 {
     internal ProtocolValue(string name, ImmutableArray<GenericFunction> functions) =>

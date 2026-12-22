@@ -72,6 +72,11 @@
                         `(:else (noreply ,state))
                         `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
     (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
+    ; A guard before or after the state, which would otherwise be bound as the state or run as part of the body.
+    (doseq (clause clauses)
+      (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
+        (%union-fail "defserver"
+                     (str "a " (first clause) " clause cannot have a :when guard. Test the value with when or cond in its body"))))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))

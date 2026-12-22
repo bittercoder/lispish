@@ -6,6 +6,7 @@ namespace Lispish;
 /// A cell that holds one value, which can be read and changed from any process. The value it holds should be immutable,
 /// so that what is read is never changed by another process. <c>swap!</c> changes it by compare-and-swap, so no change is lost.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record AtomCell : AtomBase
 {
     private SExprBase _value;
