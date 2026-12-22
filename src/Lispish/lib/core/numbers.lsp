@@ -28,7 +28,10 @@
 (define (quot a b)
   "Division that drops the fraction, towards zero."
   (if (and (integer? a) (integer? b))
-      (System.Numerics.BigInteger:Divide a b)
+      (if (= b 0)
+          (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero"
+                       :exception (new System.DivideByZeroException))
+          (System.Numerics.BigInteger:Divide a b))
       (System.Math:Truncate (double (/ a b)))))
 
 ; The remainder after quot, so it has the sign of a. Use mod for the sign of b.

@@ -112,6 +112,7 @@ public class ParseDiagnosticTests
     [InlineData("(a 300b)", "   ^^^^ Byte '300b'", "A byte is from 0 to 255")]
     [InlineData("(a ##inf)", "   ^^^^^ Unknown symbolic value", "##Inf, ##-Inf and ##NaN")]
     [InlineData("(a #\\spac)", "   ^^^^^^ Unknown character name", "#\\space")]
+    [InlineData("(a #\\u{1F600})", "   ^^^^^^^^^^ Unknown character name", "#\\x41")]
     [InlineData("(a \"x\\qy\")", "     ^^ Unknown escape sequence", "Write \\\\ for a backslash")]
     [InlineData("(a \"x\\u12\")", "     ^^ Invalid \\u escape", null)]
     [InlineData("(a :)", "   ^ A keyword needs a name", null)]

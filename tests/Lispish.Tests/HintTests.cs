@@ -467,6 +467,14 @@ public sealed class HintTests : IDisposable
         Assert.Contains(one, diagnostic.Expected!.Split('\n'));
     }
 
+    [Fact]
+    public void A_character_too_high_for_a_char_is_named_as_a_rune()
+    {
+        var diagnostic = Explains("(System.Char:IsDigit #\\😀)");
+        Assert.Equal("(Rune)", diagnostic.Actual);
+        Assert.Contains("above FFFF", diagnostic.Hint);
+    }
+
     [Theory]
     [InlineData("(/ 1 0)", 6)]
     [InlineData("(/ 10 2 (- 1 1))", 9)]

@@ -43,6 +43,13 @@
     (when (some (lambda (s) (equals s (str (first c)))) seen)
       (%union-fail "defunion" (str "duplicate case: " (str (first c)))))))
 
+; A union of several cases has a test called name?, and so does each case. So a union's name and another's case cannot
+; be the same, or the second test would replace the first.
+(define (%union-check-name name)
+  (let (owner (get %case-unions (str name)))
+    (when (and owner (not (equals (first owner) (str name))))
+      (%union-fail "defunion" (str name " is already a case of " (first owner))))))
+
 (define (%union-check-cases name cases seen)
   (unless (empty? cases)
     (let (c (first cases))
@@ -50,6 +57,8 @@
       (let (owner (get %case-unions (str (first c))))
         (when (and owner (not (equals (first owner) (str name))))
           (%union-fail "defunion" (str (first c) " is already a case of " (first owner)))))
+      (when (and (not (equals (str (first c)) (str name))) (get %union-cases (str (first c))))
+        (%union-fail "defunion" (str (first c) " is already the name of a union")))
       (%union-check-cases name (rest cases) (cons (str (first c)) seen)))))
 
 ; (defunion name (case field...)...) defines a record for each case, as (defrecord case (field...)) would, and name? to
@@ -88,6 +97,7 @@
 (define (%union-define-records name cases)
   (when (and (> (count cases) 1) (some (lambda (c) (equals (str (first c)) (str name))) cases))
     (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
+  (%union-check-name name)
   (%union-check-cases name cases '())
   (%union-forget name)
   (put! %union-cases (str name) (map (lambda (c) (map str c)) cases))
