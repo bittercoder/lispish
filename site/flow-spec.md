@@ -490,7 +490,7 @@ no output order. Across different edges and into a `:merge` there is never a gua
 
 ### As built
 
-How `flow/start` and the lifecycle functions behave where this page leaves a choice. The examples are in [Flows and pipelines](flows.md).
+How `flow/start` and the lifecycle functions behave where this page leaves a choice. The examples are in [Running a flow](flows-running.md).
 
 - `flow/start` checks the graph and inlines its subflows (`flow/inline`), so the nodes that run, and the ids `inspect` reports, are the flattened ones. A graph with open `:inputs` or `:outputs` is refused. The running flow is a map with `:kind :running-flow`, `:graph`, `:flat`, `:name`, `:id` and the state its functions use.
 - Stages, `merge`, `split` and `:each` run on the same `:run` functions as the eager `ch/` stages, which are given `:on-error :skip` and no `:retry`: the flow wraps each node's function itself, so the retries, the backoff, the counters and the policy (`:fail-flow`, `:skip`, `:dead-letter`) are the flow's, and an error in `:drop-if` is handled as an error of the node. A failure of a `mult`'s or `pub`'s key function, of a `batch` or `distinct`, or of a source fails the flow at once, whatever the policy.

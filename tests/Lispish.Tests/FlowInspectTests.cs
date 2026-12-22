@@ -227,6 +227,22 @@ public class FlowInspectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_each_stage_is_a_blocked_sink()
+    {
+        Assert.Equal("(m :blocked-sink)", await Go("""
+            (define g2 (flow eaching
+              (defaults :buffer 1)
+              (in (flow/source src))
+              (m (flow/each (async-lambda (x) (<! gate))) :in in)))
+            (define fl (flow/start g2))
+            (await (onto-chan! src (range 8) :keep-open))
+            (await (settle! (lambda () (and (= :running (node-state fl 'm)) (= :blocked-on-put (node-state fl 'in))))))
+            (define w (flow/why-stuck fl))
+            (list (get w :bottleneck) (get w :reason))
+            """));
+    }
+
+    [Fact]
     public async Task A_busy_stage_that_holds_up_its_producer_is_a_slow_consumer()
     {
         Assert.Equal("(true m :slow-consumer #(in m) true)", await Go("""

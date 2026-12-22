@@ -92,7 +92,7 @@ guide: channel-broadcast.md
 names: ch/mult ch/tap ch/untap ch/untap-all ch/pub ch/sub ch/unsub ch/unsub-all ch/dropped
 [Flows]
 area: flow flow-macros flow-transform flow-run flow-inspect
-guide: flow-spec.md flow-render.md
+guide: flows.md flows-running.md flows-watching.md flows-changing.md flow-spec.md flow-render.md
 names: flow/->ascii flow/->mermaid flow/->dot flow/->svg flow/mermaid-id flow/mermaid-ids flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow flow/start flow/run flow/status flow/pause flow/resume flow/wait flow/drain flow/stop flow/errors flow/error flow/result flow/%node-stats flow/%edge-stats flow/inspect flow/why-stuck flow/subscribe watch stop-watch flow/%clock flow/%timer flow/registered flow/find flow/info flow/graph-info flow/control flow/%metrics-open! flow/%metrics-edges! flow/%metrics-close! flow/%time flow/%time! flow/%debugging? flow/%debug-enter flow/%debug-error flow/%debug-stepping! flow/%debug-stepped flow/%step! FlowFailed
 [The program and .NET]
 guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md embedding-errors.md embedding-lifetime.md repl.md
