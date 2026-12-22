@@ -80,7 +80,7 @@ area: channels
 guide: channels.md channels-dotnet.md
 names: alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout ->reader ->writer ->async-seq chan-token chan-from-token from-reader from-async-seq to-writer from-writer
 [Flows]
-area: flow
+area: flow flow-macros
 guide: flow-spec.md
 names: flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
 [The program and .NET]

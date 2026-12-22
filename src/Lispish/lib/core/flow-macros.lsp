@@ -92,14 +92,14 @@
             n (%flow-count (get entry :args))
             positional (take n args)
             taken-id (%flowm-take-id name loc (drop n args))
-            fn-index (if (get entry :fn-arg) (index-of (get entry :args) (get entry :fn-arg)) nil)
+            fn-index (if (get entry :fn-arg) (%flowm-index-of (get entry :args) (get entry :fn-arg)) nil)
             fn-form (if (and fn-index (< fn-index (%flow-count positional))) (nth fn-index positional) nil))
         (hash-map :desc (cons (symbol (str "flow/" op)) (concat positional (second taken-id)))
                   :explicit (first taken-id)
                   :base (if (symbol? fn-form) (%flow-symbol-id fn-form) (symbol op))
                   :loc loc :form (cons (symbol (str "flow/" op)) (concat positional (second taken-id))))))))
 
-(define (index-of xs x)
+(define (%flowm-index-of xs x)
   (let (go (lambda (go i ys) (cond (empty? ys) nil (equals (first ys) x) i :else (go go (+ i 1) (rest ys)))))
     (go go 0 xs)))
 

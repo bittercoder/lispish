@@ -64,7 +64,7 @@ internal sealed class FormStyles
         ["let"] = 1, ["if-let"] = 1, ["when-let"] = 1, ["when"] = 1, ["unless"] = 1,
         ["doseq"] = 1, ["dotimes"] = 1, ["using"] = 1, ["case"] = 1, ["match"] = 1,
         ["do"] = 0, ["try"] = 0, ["finally"] = 0, ["catch"] = 2,
-        ["module"] = 1, ["defclass"] = 1, ["definterface"] = 1, ["defexception"] = 1, ["defrecord"] = 1, ["defunion"] = 1, ["defserver"] = 1,
+        ["module"] = 1, ["defclass"] = 1, ["definterface"] = 1, ["defexception"] = 1, ["defrecord"] = 1, ["defunion"] = 1, ["defserver"] = 1, ["flow"] = 1, ["pipeline"] = 1,
         ["method"] = 3, ["static"] = 3, ["constructor"] = 1,
         ["defprotocol"] = 1, ["extend-type"] = 1, ["defendpoints"] = 1, ["reify"] = 0, ["receive"] = 0, ["after"] = 1,
         [":implements"] = 1, [":extends"] = 1,

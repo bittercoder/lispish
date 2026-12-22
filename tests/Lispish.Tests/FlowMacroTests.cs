@@ -433,4 +433,16 @@ public class FlowMacroTests
               (sink (flow/sink println) :in map))
             (get g :order)
             """));
+
+    // ---- layout
+
+    [Fact]
+    public void AFlowIsLaidOutWithItsNameOnTheFirstLine() => Assert.Equal(
+        "(flow g\n  (s (flow/source xs))\n  (k (flow/sink println) :in s))\n",
+        Formatter.Format("(flow g\n(s (flow/source xs))\n          (k (flow/sink println) :in s))"));
+
+    [Fact]
+    public void APipelineIsLaidOutWithItsNameOnTheFirstLine() => Assert.Equal(
+        "(pipeline p\n  xs\n  (ch/map f))\n",
+        Formatter.Format("(pipeline p\nxs\n          (ch/map f))"));
 }

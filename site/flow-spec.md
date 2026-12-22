@@ -229,6 +229,9 @@ The rules:
 
 - `(defaults :key value ...)`, at most one;
 - `(on-error id :retry n :backoff b :then action)`, any number, for node `id`;
+- `(:inputs {port id})` and `(:outputs {port id})`, at most one each, the open ends of a graph used as a subflow;
+- `(pipeline source step...)` or `(pipeline :in ref step...)`, a line of nodes whose ids are made as in `pipeline` below; the
+  second form starts from an existing output;
 - `(id descriptor-form [:in ref...])`, a node. `descriptor-form` is a call to a `flow/` function (or any expression
   that gives a descriptor); `:in` is followed by input references until the end of the clause. A source has no `:in`.
   Node options belong only inside the descriptor form, so there is one place to look.
@@ -845,7 +848,7 @@ This is the one difference between the modules and it is stated here so that nob
 | Package | Delivers                                                                                          |
 |---------|---------------------------------------------------------------------------------------------------|
 | C1      | graph model (`graph`, `ref`, `node`, `append-node`), `flow/<op>` descriptors, `validate`, `check`, `stages`, `stage`, `stage-run!`, `options`, `default-options`, `defstage` table |
-| C2      | `flow`, `pipeline` macros, `ch/<op>` in terms of the table, id generation                          |
+| C2      | `flow`, `pipeline` macros (`lib/core/flow-macros.lsp`), `form-loc`, id generation; `ch/<op>` follows with the eager stages |
 | C3      | `flow/start`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors`   |
 | C4      | `->ascii`, `->mermaid`, `->dot`, `mermaid-id`, `mermaid-ids`                                      |
 | C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `diff`, `inline`, `outline`   |
