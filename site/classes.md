@@ -171,7 +171,7 @@ Where the base class or interface has several overloads of a method, write the t
 ;=> "HI"
 ```
 
-Every abstract member has to be implemented. A class can also be [closed](unions.md#closed-hierarchies) to extension.
+Every abstract member has to be implemented. A class can also be [closed](closed-classes.md) to extension.
 
 ## Redefining
 

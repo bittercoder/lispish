@@ -1,21 +1,10 @@
 # Unions
 
-A union is a type that is exactly one of a fixed set of cases, such as a shape that is a circle or a rectangle. It is
-like a C# 15 `union`, or a Common Lisp `(or circle rect)`, with the cases kept together so that nothing is missed.
+A union is a type that is exactly one of a fixed set of cases, such as a shape that is a circle or a rectangle. It's
+like a closed set of records in F# or Rust.
 
 `(defunion name (case field...)...)` defines a [record](records.md) for each case, and `name?` to test for any of them.
-`match` takes a value apart; [pattern matching](pattern-matching.md) covers it in general. A runnable program that uses all of it is in `examples/unions/unions.lsp`.
-
-## Unions in other languages
-
-| Language | How a value is one of several things |
-|---|---|
-| Common Lisp | `(deftype id () '(or integer string))` names a union of types, and `etypecase` takes a value apart, failing at run time if no case fits. |
-| Clojure | There is no union type. A protocol with a record for each case, or a map with a tag that `case` or `condp` reads, does the job, and nothing checks that every case is handled. `clojure.spec` can say `(s/or ...)`, at run time. |
-| C# 15 | `union Pet(Cat, Dog, Bird)` makes a type that holds one of its case types. The compiler checks that a `switch` covers each. |
-| Lispish | Both: `defunion` over cases with fields is a closed set of records, as in F# or Rust, and over types it is C# 15's union. `match` checks that each case is there. |
-
-A union of records is all Lispish, and works on any .NET. A union of types is a .NET union, which needs .NET 11.
+`match` takes a value apart.
 
 ```lisp
 (defunion shape
@@ -37,7 +26,12 @@ A union of records is all Lispish, and works on any .NET. A union of types is a 
 ;=> 0
 ```
 
-Each case is an ordinary record, so it has a constructor, a test and a reader for each field:
+A union can also be made of types that already exist, such as `long` and `string`. See
+[unions of .NET types](union-types.md). A runnable program with both is in `examples/unions/unions.lsp`.
+
+## Cases
+
+Each case is an ordinary record, so it has a constructor, a test and a reader for each field.
 
 ```lisp
 (defunion shape (circle radius) (rect width height))
@@ -54,8 +48,8 @@ Each case is an ordinary record, so it has a constructor, a test and a reader fo
 ;=> false
 ```
 
-A case with no fields is written `(dot)`, with its parentheses. A common use is a value that is either a result or the
-reason there is none:
+Write a case with no fields with its parentheses, as `(dot)`. A common union is a value that is either a result or the
+reason there is none.
 
 ```lisp
 (defunion result
@@ -79,8 +73,8 @@ reason there is none:
 
 ## Matching
 
-A clause is a pattern and a result. The pattern is a case with a name for each of its fields, which the result can use.
-`_` takes the place of a field you don't need. `:else` stands for every case not written:
+A clause is a pattern and a result. The pattern names the case and each of its fields. Use `_` for a field you don't
+need, and `:else` for every case you haven't written.
 
 ```lisp
 (defunion shape (circle radius) (rect width height) (dot))
@@ -91,8 +85,8 @@ A clause is a pattern and a result. The pattern is a case with a name for each o
 ;=> 4
 ```
 
-Without `:else`, every case has to be there. What is missing is an error before any of the code runs, so adding a case to
-a union shows you each `match` to update:
+Without `:else`, every case has to be there. A missing case is an error, so adding a case to a union shows you each
+`match` to update.
 
 ```lisp
 (defunion shape (circle radius) (rect width height) (dot))
@@ -102,7 +96,10 @@ a union shows you each `match` to update:
 ;error> match: not exhaustive, missing rect and dot
 ```
 
-A value that is none of the cases fits no clause, and throws `NoMatchingClause`:
+A `match` is checked when the program first reaches it, before any of its clauses run. One inside a function that's
+never called is never checked.
+
+A value that is none of the cases fits no clause, and throws `NoMatchingClause`.
 
 ```lisp
 (defunion shape (circle radius) (rect width height))
@@ -113,205 +110,28 @@ A value that is none of the cases fits no clause, and throws `NoMatchingClause`:
 ;error> match: no clause matches 42
 ```
 
-A pattern has to name a case, with as many names as the case has fields. The cases of one `match` have to be of one
-union, and each can be written once.
-
-## Guards, alternatives and nesting
-
-A pattern can have a guard, as `(rect w h) :when (= w h)`, which falls through to the next clause when it is false. It can be
-an alternative, as `(or (circle _) (rect _ _))`, and a field can be a pattern of its own, as `(boxed (circle r))`. A clause
-with a guard, or one that looks inside a case, does not count towards every case being there, so it needs another clause
-after it, or `:else`. Clauses that look inside a case do count together: `(boxed (circle _))`, `(boxed (rect _ _))` and
-`(boxed (dot))` cover `boxed`.
-
-[Pattern matching](pattern-matching.md) has all of these with examples, and shows `match` on numbers, strings and .NET
-objects, where no union is involved.
-
-## Unions of .NET types
-
-A union can also be made of types that already exist, as C# 15's `union` does. Write the types in place of the cases, with
-no fields. It needs .NET 11, where the runtime has union types.
-
-```lisp
-(defunion IntOrText long string)
-
-(.Value (new IntOrText "abc"))
-;=> "abc"
-(union-value (new IntOrText 5))
-;=> 5
-```
-
-This is a real .NET union, so C# code can use it, and Lispish can use unions that C# makes. A type is a case when it
-appears in the pattern as `(Type name)`:
-
-```lisp
-(defunion IntOrText long string)
-
-(define (size u)
-  (match u
-    (long n) n
-    (string s) (count s)))
-
-(size (new IntOrText 5))
-;=> 5
-(size (new IntOrText "abc"))
-;=> 3
-```
-
-As with the unions of records, each case type has to be there, unless `:else` is. The case types are read from the union
-itself, so this is checked for any .NET union, even one that C# made. That is done for the union that the `match` is
-given, each time it runs, as the code can't know before then which union that will be. A type that is a base class of the case types, or an
-interface they implement, covers them:
-
-```lisp
-(defunion IntOrText long string)
-
-(match (new IntOrText 5)
-  (long n) n)
-;error> match: not exhaustive, missing String
-```
-
-A union that holds nothing, which is what a default one does, is matched by `nil`. Anything that is not a union is matched by
-its own type, like `typecase` in Common Lisp:
-
-```lisp
-(define (describe x)
-  (match x
-    (long n) "a whole number"
-    (string s) "text"
-    nil "nothing"
-    :else "something else"))
-
-(describe 5)
-;=> "a whole number"
-(describe nil)
-;=> "nothing"
-(describe 1.5)
-;=> "something else"
-```
-
-`(typeof Type)` is the .NET type that a name stands for, and `(union-value x)` is what a .NET union holds, or `x` itself if it
-is not one. One `match` is either of the cases of a union of records or of types, not both.
-
-## Using .NET unions from both sides
-
-A union that C# 15 makes, with `public union Pet(Cat, Dog);`, is matched in the same way, by the types of its cases. Anything
-with the `[System.Runtime.CompilerServices.Union]` attribute, a public constructor taking each case, and a `Value` property is
-a union, which includes unions that a library wrote by hand. A union that `defunion` made has the attribute, a constructor for each
-case and `Value`, and implements `System.Runtime.CompilerServices.IUnion`, so C# takes it for a union by the same rule:
-
-```csharp
-var name = pet switch
-{
-    Cat c => c.Name,
-    Dog d => d.Name,
-};
-```
-
-`defunion` makes a class unless it is asked for a struct, as C#'s `union` always makes one:
-
-- A class's default is a `null` reference, which `nil` matches, as it does a union made with `null` in it.
-- Write `:struct` to make a struct, which holds nothing until it is given a case, and whose default is that.
-
-## Structs, and reading a case without boxing
-
-```lisp
-(defunion Amount :struct long double)
-
-(.IsValueType (typeof Amount))
-;=> true
-```
-
-A case that is a value type is kept as itself, in a field of its own, rather than boxed into one `object`. C# 15 has members
-for reading a union that way, which a union can give and `defunion` always does: `HasValue` is whether it holds anything, and
-`TryGetValue(out T)`, for each case type, says whether it holds that case and gives it. C# code can use them in place of
-`Value`, which has to box:
-
-```csharp
-if (amount.TryGetValue(out long whole)) { /* no allocation */ }
-```
-
-`Value` and `match` still work, and give the case boxed as `object`, as for any other union. Both a struct and a class union
-have all of this.
-
-## A union's body
-
-A union can have methods, properties and statics, as the body of C# 15's union does. Write them as `(:members ...)`, with
-the forms that `defclass` takes. A method's `this` is the union itself, so it can be matched:
-
-```lisp
-(defunion Amount :struct long double
-  (:members
-    (method Describe (this) string
-      (match this
-        (long n) (str n " whole")
-        (double d) (str d " fractional")))
-    (property Kind string (get (this) (if (instance? (typeof long) (union-value this)) "whole" "fractional")))
-    (static Of ((n long)) Amount (new Amount n))))
-
-(.Describe (new Amount 3))
-;=> "3 whole"
-(.Kind (new Amount 1.5))
-;=> "fractional"
-(.Describe (Amount:Of 4))
-;=> "4 whole"
-```
-
-A method of a struct union is given a copy of it, which is no loss, as a union has no fields to change.
-
-As in C#, a union has no fields and no constructors of its own, so a property needs a body, and the cases are its
-constructors. A `(:implements Interface ...)` clause is allowed. A union of records has no body, as each case is a record,
-which can be given what a record can.
-
-## Closed hierarchies
-
-C# 15's `closed class` is an abstract class that only the assembly that has it can extend, so a `switch` on it can know every
-case. Lispish has it as a clause of `defclass`:
-
-```lisp
-(defclass Vehicle (:closed))
-(defclass Car (:extends Vehicle))
-(defclass Bike (:extends Vehicle))
-
-(define (wheels v)
-  (match v
-    (Car c) 4
-    (Bike b) 2))
-
-(wheels (new Bike))
-;=> 2
-```
-
-A closed class is abstract and carries C#'s `IsClosedTypeAttribute`, so C# 15 treats it as closed. Only the module that defines it
-can extend it, as only its assembly can in C#, and where a case is closed itself, `match` is satisfied by its own cases. As
-for a union, `match` checks the cases when it runs: leaving out `Bike` above is an error that says "missing Bike", and `:else`
-or a pattern for `Vehicle` itself covers the rest. A closed class that C# made works the same way, matching on the
-subclasses of its assembly, but Lispish cannot extend it, as it is not in that assembly.
-
-C# 15 has no closed enums, which the compiler rejects, so there is nothing for Lispish to make.
-
-## What to know
-
-- A case is known by its name alone, so two unions of records cannot share one, even in different modules. A union of types
-  has no such limit, as a type can be in any number of unions.
-- Where a `match` is of a union of records, its cases are checked before it runs. Where it is of types, they are checked each
-  time it runs, against the union that it is given, as the code can't know which that will be. A `match` that is never run is
-  never checked.
-- `typeof`, `union-value`, `union-missing` and `instance?` are what a `match` of types is made of. `(instance? (typeof long) 5)`
-  is `true`, and unlike `as`, `(instance? (typeof double) 5)` is `false`: a type is tested, and nothing is converted.
-- A closed class needs .NET 11, as a union of types does.
-- `typeof` and `defunion-types` are special forms, so they can no longer be used as names.
-- On .NET 10, where `-p:LispishFramework=net10.0` builds it, a union of records works and a union of types is an error that
-  says so. The pages in this site that use them are not run there.
+A pattern needs as many names as the case has fields. All the cases in one `match` have to belong to the same union, and
+you can write each once. For guards, alternatives and patterns inside patterns, see
+[pattern matching](pattern-matching.md) and [matching inside values](matching-data.md).
 
 ## Names
 
-A case is known by its name alone, so two unions cannot share one, even in different modules. Defining a union again
-replaces its cases. A case that was left out is still a record, so `match` can still take it apart, unless the new union
-is of types.
+A case is known by its name alone. Two unions can't share a case name, even in different modules.
 
 ```lisp
 (defunion shape (circle radius))
 (defunion drawing (circle diameter))
 ;error> defunion: circle is already a case of shape
 ```
+
+A case can't be named after another union, and a union can't be named after another union's case. A union with one case
+can share its name, as in `(defunion point (point x y))`.
+
+```lisp
+(defunion shape (circle radius) (dot))
+(defunion circle (big) (small))
+;error> defunion: circle is already a case of shape
+```
+
+Defining a union again replaces its cases, including a union of the same name in another module. A case you leave out
+is still a record.

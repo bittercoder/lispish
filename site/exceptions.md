@@ -1,7 +1,7 @@
 # Your own exceptions
 
-`(defexception Name (field...))` defines a .NET exception class. Make one with a message followed by the values of the
-fields, and read each field as a property.
+`(defexception Name (field...))` defines a .NET exception class, so that code can catch your error by its type. Make one
+with a message followed by the values of the fields, and read each field as a property.
 
 ```lisp
 (defexception OutOfStock (Item))
@@ -12,8 +12,10 @@ fields, and read each field as a property.
 ;=> ("Sold out" "apples")
 ```
 
-A field holds any value, unless you give it a type, as in `(Quantity System.Int32)`. `:base` derives from another
-exception class, so that a `catch` for the base catches both. The base's fields come first.
+## Fields and base classes
+
+A field holds any value unless you give it a type, as in `(Quantity System.Int32)`. `:base` derives from another
+exception class, so a `catch` for the base catches both. The base's fields come first.
 
 ```lisp
 (defexception OrderError (OrderId))
@@ -24,3 +26,9 @@ exception class, so that a `catch` for the base catches both. The base's fields 
     (.OrderId e)))
 ;=> 17
 ```
+
+The base can be a .NET exception too, such as `System.ArgumentException`, unless it's sealed. A field can't have the name
+of a member the base already has.
+
+You can pass an inner exception as a last argument. Running `defexception` again makes a new class, which doesn't catch
+exceptions of the old one.

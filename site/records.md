@@ -2,8 +2,8 @@
 
 A record is a named bundle of values, much like a C# `record`.
 
-`(defrecord name (field...))` defines a constructor `name`, a test `name?`, and a reader `name-field` for each
-field.
+`(defrecord name (field...))` defines three things: a constructor called `name`, a test called `name?`, and a reader
+called `name-field` for each field.
 
 ```lisp
 (defrecord book (title pages))
@@ -19,7 +19,9 @@ b
 ;=> false
 ```
 
-Records cannot be changed. To get a different value, make a new record:
+## Changing a record
+
+You can't change a record. To get a different value, make a new one.
 
 ```lisp
 (defrecord book (title pages))
@@ -34,7 +36,11 @@ Records cannot be changed. To get a different value, make a new record:
 ;=> 412
 ```
 
-Two records of the same type with equal fields are equal. Using a reader on the wrong kind of value is an error.
+Running `defrecord` again with the same name makes a new type. Records made before it aren't of the new type.
+
+## Equality
+
+Two records of one type are equal when their fields are equal.
 
 ```lisp
 (defrecord point (x y))
@@ -44,9 +50,24 @@ Two records of the same type with equal fields are equal. Using a reader on the 
 ;=> true
 (equals (point 1 2) (size 1 2))
 ;=> false
+(= (point 1 2) (size 1 2))
+;error> =: cannot compare
+```
+
+`=` throws for records of two types. `equals` returns `false`.
+
+A reader throws when it gets any other kind of value.
+
+```lisp
+(defrecord point (x y))
+(defrecord size (x y))
+
 (point-x (size 1 2))
 ;error> point-x: expected a point
 ```
 
-For a value that is one of several kinds of record, use a [union](unions.md). For a type with mutable state, methods or
-.NET interfaces, use [`defclass`](classes.md).
+## Related types
+
+- For a value that is one of several kinds of record, use a [union](unions.md).
+- For state that changes, methods or .NET interfaces, use [`defclass`](classes.md).
+- To take a record apart, use [`match`](matching-data.md#unions-and-records).
