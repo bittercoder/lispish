@@ -67,7 +67,7 @@ internal static class ExampleHtml
             && output.Bundle.TryGetValue(mime, out var payload))
         {
             var plain = output.Text == payload ? "" : $" data-plain=\"{WebUtility.HtmlEncode(output.Text)}\"";
-            return $"<pre class=\"lispish-visual\" data-mime=\"{WebUtility.HtmlEncode(mime)}\"{plain}{id}>{WebUtility.HtmlEncode(payload)}</pre>";
+            return $"<pre class=\"lispish-visual\" data-mime=\"{WebUtility.HtmlEncode(mime)}\"{plain}{id}>{(payload.StartsWith('\n') ? "\n" : "")}{WebUtility.HtmlEncode(payload)}</pre>"; // a parser drops the first newline of a pre
         }
 
         if (output.Spans.Count == 0)

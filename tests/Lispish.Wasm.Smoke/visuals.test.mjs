@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
-    draw, hasRenderer, hydrate, mermaidRenderer, redraw, registerRenderer, renderers, replaceOrAppend, richOf, sanitise,
+    draw, followTheme, hasRenderer, hydrate, mermaidRenderer, redraw, registerRenderer, renderers, replaceOrAppend, richOf, sanitise,
     scriptLoader, showVisual, tableRenderer, themeOf, visualElement,
 } from '../../src/Lispish.Wasm/wwwroot/lispish-visuals.js';
 
@@ -24,8 +24,8 @@ class Node {
     set className(value) { this.setAttribute('class', value); }
     set title(value) { this.setAttribute('title', value); }
     querySelectorAll(selector) {
-        const wanted = selector.includes('data-state="drawn"') ? n => n.getAttribute('data-state') === 'drawn'
-            : n => n.getAttribute('data-state') === null;
+        const wanted = selector.includes(':not(') ? n => n.getAttribute('data-state') === null
+            : n => n.getAttribute('data-state') !== null;
         return this.children.filter(wanted);
     }
     get parentNode() { return this.parent ?? null; }
@@ -140,11 +140,46 @@ test('SVG is drawn without scripts, foreign content, handlers or addresses that 
             el('rect', { fill: 'url(#grad)', 'xlink:href': 'http://evil', style: 'fill:javascript:1' }),
             el('path', { d: 'M0 0 L1 1' })));
     sanitise(root);
+    root.setAttribute('style', 'background:url(http://evil/x)');
+    root.setAttribute('onload', 'x()');
+    sanitise(root);
+    assert.deepEqual(root.attributes, [{ name: 'viewBox', value: '0 0 1 1' }]);
     assert.deepEqual(root.children.map(c => c.localName), ['g']);
     const [g] = root.children;
     assert.deepEqual(g.attributes, []);
     assert.deepEqual(g.children[0].attributes, [{ name: 'fill', value: 'url(#grad)' }]);
     assert.deepEqual(g.children[1].attributes, [{ name: 'd', value: 'M0 0 L1 1' }]);
+});
+
+test('a visual that failed is tried again when the theme changes, and Mermaid\'s leftovers are removed', async () => {
+    let fails = true;
+    registerRenderer('x/y', { render: () => { if (fails) throw new Error('no'); return new Node('svg'); } });
+    const root = pane();
+    const element = visualElement({ mediaType: 'x/y', payload: 'a', plain: 'a' }, fakeDocument);
+    root.append(element);
+    await hydrate(root, 'light');
+    assert.equal(element.getAttribute('data-state'), 'failed');
+    fails = false;
+    await redraw(root, 'dark');
+    assert.equal(element.getAttribute('data-state'), 'drawn');
+
+    const removed = [];
+    globalThis.document = { getElementById: id => ({ remove: () => removed.push(id) }) };
+    const failing = mermaidRenderer(async () => ({ initialize() {}, render: async () => { throw new Error('syntax'); } }));
+    await assert.rejects(failing.render('x', { theme: 'light' }), /syntax/);
+    assert.deepEqual(removed, ['dlispish-mermaid-1']);
+    delete globalThis.document;
+});
+
+test('a theme is followed once for a root', () => {
+    const listeners = [];
+    globalThis.document = { addEventListener: (_, f) => listeners.push(f), removeEventListener: () => {} };
+    const root = {};
+    const stop = followTheme(root);
+    assert.equal(followTheme(root), stop);
+    assert.equal(listeners.length, 1);
+    stop();
+    delete globalThis.document;
 });
 
 test('a table is of text, and not of what the text says', () => {

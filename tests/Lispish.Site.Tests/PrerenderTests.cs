@@ -94,4 +94,8 @@ public class PrerenderTests
     public void RichOutputWithoutAPayloadOfItsType_IsShownAsItsText() => Assert.Contains(
         "<span class=\"lispish-rich\">plain\n</span>",
         Body("x", new PlaygroundOutput(OutputKind.Rich, "plain") { MediaType = "text/plain" }));
+
+    [Fact]
+    public void APayloadThatStartsWithANewline_KeepsItAcrossTheParsersDroppingOne() => Assert.Contains(
+        "data-mime=\"x/y\">\n\nhello</pre>", Body("x", Rich("x/y", "\nhello", "\nhello")));
 }

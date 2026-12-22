@@ -70,9 +70,9 @@ export function draw(element, theme = themeOf()) {
 export const hydrate = (root = document, theme = themeOf()) => Promise.all(
     [...root.querySelectorAll('.lispish-visual:not([data-state])')].map(element => draw(element, theme)));
 
-/** Draws the visuals in the root again, as the theme has changed. */
+/** Draws the visuals in the root again, as the theme has changed, and those that failed in case they now can be. */
 export const redraw = (root = document, theme = themeOf()) => Promise.all(
-    [...root.querySelectorAll('.lispish-visual[data-state="drawn"]')].map(element => draw(element, theme)));
+    [...root.querySelectorAll('.lispish-visual[data-state]')].map(element => draw(element, theme)));
 
 /** Shows output of kind 'rich' in the pane. One with the id of one shown before takes its place. Returns the visual, or null if it is only text. */
 export function showVisual(pane, rich, text, theme = themeOf()) {
@@ -93,32 +93,35 @@ export function replaceOrAppend(pane, node, updateId) {
 
 /** Draws again when the page changes its theme, which theme.js says with an event on the document. */
 export function followTheme(root = document) {
+    if (following.has(root)) return following.get(root);
     const redrawn = () => redraw(root);
     document.addEventListener('lispish-themechange', redrawn);
-    return () => document.removeEventListener('lispish-themechange', redrawn);
+    const stop = () => {
+        document.removeEventListener('lispish-themechange', redrawn);
+        following.delete(root);
+    };
+    following.set(root, stop);
+    return stop;
 }
+const following = new Map(); // root to what ends it, so that a root is followed once
 
 // SVG, which is drawn without what could run or load anything: scripts, foreign content, handlers, and addresses that
 // leave the document. The node is anything with the parts of the DOM that this uses.
 
-const unsafeElements = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'audio', 'video', 'animate', 'set', 'a', 'use', 'image', 'style']);
+const unsafeElements = new Set(['script', 'foreignobject', 'iframe', 'object', 'embed', 'audio', 'video', 'animate', 'animatetransform', 'animatemotion', 'set', 'a', 'use', 'image', 'style']);
 
 // A script address, or a url() that is not of something in the same document.
 const unsafeValue = /javascript:|url\s*\(\s*(?!['"]?#)|expression\s*\(/i;
 
-/** Removes from the tree what is not safe to draw. */
+/** Removes from the tree what is not safe to draw, from the node itself as well as from what is in it. */
 export function sanitise(node) {
+    for (const { name, value } of [...node.attributes]) {
+        const lower = name.toLowerCase();
+        if (lower.startsWith('on') || /(^|:)href$/.test(lower) || unsafeValue.test(value)) node.removeAttribute(name);
+    }
     for (const child of [...node.children]) {
-        if (unsafeElements.has(child.localName.toLowerCase())) {
-            child.remove();
-            continue;
-        }
-        for (const { name, value } of [...child.attributes]) {
-            const lower = name.toLowerCase();
-            if (lower.startsWith('on') || /(^|:)href$/.test(lower) || unsafeValue.test(value))
-                child.removeAttribute(name);
-        }
-        sanitise(child);
+        if (unsafeElements.has(child.localName.toLowerCase())) child.remove();
+        else sanitise(child);
     }
     return node;
 }
@@ -130,7 +133,6 @@ export function svgRenderer(parse = text => new DOMParser().parseFromString(text
             const root = parse(payload);
             if (!root || root.localName?.toLowerCase() !== 'svg' || root.querySelector?.('parsererror'))
                 throw new Error('not SVG');
-            for (const { name } of [...root.attributes]) if (name.toLowerCase().startsWith('on')) root.removeAttribute(name);
             return document.importNode(sanitise(root), true);
         },
     };
@@ -188,7 +190,14 @@ export function mermaidRenderer(load) {
             const mermaid = await load();
             // securityLevel strict: the diagram's own text cannot add HTML, scripts or click handlers.
             mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: theme === 'dark' ? 'dark' : 'default' });
-            const { svg } = await mermaid.render(`lispish-mermaid-${++rendered}`, payload);
+            const id = `lispish-mermaid-${++rendered}`;
+            let svg;
+            try {
+                ({ svg } = await mermaid.render(id, payload));
+            } catch (error) {
+                document.getElementById(`d${id}`)?.remove(); // what Mermaid leaves of a diagram that it could not draw
+                throw error;
+            }
             const template = document.createElement('template');
             template.innerHTML = svg;
             return template.content.firstElementChild;
