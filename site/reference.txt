@@ -75,6 +75,10 @@ names: type-name? instance? satisfies? record-fields forget-record union-missing
 area: processes servers supervisors
 guide: processes.md
 names: demonitor exit exit-reason group-join group-leave group-members group-send groups link monitor parent pid? process-alive? process-info process-mailbox processes receive-message receive-timeout? register registered self send spawn spawn-link spawn-monitor trap-exit unlink unregister wait-exit whereis
+[Channels]
+area: channels
+guide: channels.md
+names: chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout
 [The program and .NET]
 guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md repl.md
 names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?

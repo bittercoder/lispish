@@ -74,6 +74,7 @@ common-lisp.md
 async.md
 async-dotnet.md
 processes.md
+channels.md
 flow-spec.md
 [Web]
 web.md
