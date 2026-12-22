@@ -31,8 +31,15 @@ public sealed class TerminalGraphics
         var variables = System.Environment.GetEnvironmentVariables();
         var env = variables.Keys.Cast<string>().ToDictionary(k => k, k => variables[k]?.ToString() ?? "");
         return new TerminalGraphics(output, Detect(env, Console.IsOutputRedirected), () => Console.WindowWidth,
-            [CommandRasterizer.Mermaid(), .. CommandRasterizer.Svg()], Console.IsOutputRedirected);
+            Rasterizers(), Console.IsOutputRedirected);
     }
+
+    /// <summary>
+    /// What draws for the real terminal, in the order tried: the SVG rasteriser of this library, which needs nothing, then the
+    /// tools on the path for what it cannot draw (SVG that goes beyond what flow/->svg writes) and for Mermaid.
+    /// </summary>
+    public static IReadOnlyList<IImageRasterizer> Rasterizers(string? searchPath = null) =>
+        [new SvgRasterizer(), .. CommandRasterizer.Svg(searchPath), CommandRasterizer.Mermaid(searchPath)];
 
     /// <summary>auto (what was detected), kitty (always), or off (never).</summary>
     public string Mode
@@ -72,13 +79,14 @@ public sealed class TerminalGraphics
         if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml" && !_rasterizers.Any(r => r.CanRasterize(e.Key))))
         {
             _hinted = true;
-            _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams, or rsvg-convert to draw SVG, here. Shown as text.");
+            _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams here. Shown as text.");
         }
     }
 
     private bool Draw(Display display)
     {
-        foreach (var (mediaType, data) in display.Bundle)
+        // An image comes before the form it was drawn from, which a tool would have to draw, and it is quick and the same each time.
+        foreach (var (mediaType, data) in display.Bundle.OrderBy(e => e.Key.StartsWith("image/") ? 0 : 1))
         {
             if (Png(mediaType, data) is not { } png) continue;
             var columns = KittyGraphics.PixelSize(png) is { } size ? KittyGraphics.FitColumns(size.Width, _columns()) : (int?)null;
@@ -105,12 +113,17 @@ public sealed class TerminalGraphics
             try { return Convert.FromBase64String(data); } catch (FormatException) { return null; }
         }
 
-        var rasterizer = _rasterizers.FirstOrDefault(r => r.CanRasterize(mediaType));
-        if (rasterizer is null) return null;
         var key = mediaType + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
         if (_cache.TryGetValue(key, out var png)) return png;
-        png = rasterizer.Rasterize(mediaType, data);
-        if (png is not null) _cache[key] = png; // a failure may be a passing one, so it is tried again
-        return png;
+        // the first that can draw it and does: one that cannot draw a document gives way to the next
+        foreach (var rasterizer in _rasterizers.Where(r => r.CanRasterize(mediaType)))
+        {
+            png = rasterizer.Rasterize(mediaType, data);
+            if (png is null) continue;
+            _cache[key] = png; // a failure may be a passing one, so it is tried again
+            return png;
+        }
+
+        return null;
     }
 }
