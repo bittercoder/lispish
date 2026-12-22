@@ -16,6 +16,17 @@ public class CompleterTests
         return (source[found.Start..cursor], found.Items);
     }
 
+    [Theory]
+    [InlineData("(my/")]
+    [InlineData("(my/th")]
+    public void ANameWithASlash_IsStillMatchedOnceTheSlashIsTyped(string source)
+    {
+        var (replaced, items) = Complete(source, "(define (my/thing) 1) (define (my/other) 2)");
+        Assert.Equal(source[1..], replaced);
+        Assert.Contains("my/thing", items);
+        Assert.DoesNotContain("my/other", Complete("(my/th", "(define (my/thing) 1) (define (my/other) 2)").Items);
+    }
+
     // What each suggestion is said to be, by name.
     private static Dictionary<string, string?> Details(string source, string setup = "")
     {

@@ -58,7 +58,9 @@ public sealed partial class Completer(Evaluator evaluator)
         if (!token.Contains('/') && Chain(text, start, cursor, token) is { } chain) return chain;
 
         var slash = token.IndexOf('/');
-        if (slash > 0) return Matching(start + slash + 1, token[(slash + 1)..], evaluator.ExportsOfAlias(token[..slash]), kind: _ => "function");
+        // Before an alias of a module, what it exports. Where it is no alias, the slash is part of a name, as in flow/map.
+        if (slash > 0 && evaluator.ExportsOfAlias(token[..slash]).ToList() is { Count: > 0 } exported)
+            return Matching(start + slash + 1, token[(slash + 1)..], exported, kind: _ => "function");
 
         var colon = token.IndexOf(':');
         if (colon >= 0) return Members(text, start + colon + 1, token[..colon], token[(colon + 1)..]);
