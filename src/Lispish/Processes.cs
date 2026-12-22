@@ -358,17 +358,18 @@ internal sealed class Mailbox(Evaluator evaluator, ProcessScheduler scheduler)
             held.AddRange(arrived);
             for (var i = first; i < held.Count; i++)
             {
-                if (Accepts(wanted, held[i]) is not { } taken) continue;
+                if (Accepts(wanted, held[i], quietly: heldTested) is not { } taken) continue;
                 held.RemoveAt(i);
                 return taken;
             }
         }
     }
 
-    // Looking at a message is not the process running its own code: it may be on the scheduler's thread, as a message
-    // wakes a receive, where the debugger has no line of control for it, and it is the same line as the receive.
-    private SExprBase? Accepts(SExprBase wanted, SExprBase message) =>
-        Debugger.Quietly(() => evaluator.Call(wanted, message)) is var taken && Evaluator.IsTruthy(taken) ? taken : null;
+    // A wait that is woken looks at the message on the scheduler's thread, where the debugger has no line of control for
+    // the process, and at the line of the receive that is waiting. That is not the process running its own code.
+    private SExprBase? Accepts(SExprBase wanted, SExprBase message, bool quietly = false) =>
+        (quietly ? Debugger.Quietly(() => evaluator.Call(wanted, message)) : evaluator.Call(wanted, message)) is var taken
+        && Evaluator.IsTruthy(taken) ? taken : null;
 }
 
 /// <summary>A process: a function running on the scheduler, with a mailbox of its own.</summary>

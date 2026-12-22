@@ -150,6 +150,20 @@ public sealed class DebuggerTests : IDisposable
     }
 }
 
+internal static class DebuggerPrograms
+{
+    // Waits, a turn at a time, until a process is waiting in receive, as it is not when it has only been started or has
+    // given up its turn at some call, and fails if that does not come to be, rather than waiting for ever.
+    public const string WaitUntilWaiting = """
+        (define-async (wait-until-waiting pid)
+          (let (tries 0)
+            (while (not (= :waiting (get (await (process-info pid)) :status)))
+              (when (> tries 10000) (throw "the process never waited"))
+              (set! tries (+ tries 1))
+              (await (System.Threading.Tasks.Task:Delay 1)))))
+        """;
+}
+
 public sealed class DebuggerAsyncTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("lispish-debug-async").FullName;
@@ -231,19 +245,20 @@ public sealed class DebuggerAsyncTests : IDisposable
     [Fact]
     public void AMessageThatWakesAReceiveIsLookedAtWithoutStoppingInTheLineThatWaits()
     {
-        // The worker is already waiting in receive when the message arrives: the worker's turn ends in receive, and
-        // only then does the helper, which is the next to run, send it.
-        var path = Write("""
-            (define helper (spawn (async-lambda () (receive w (send w :go)))))
+        // The worker is waiting in receive when the message arrives, which the helper makes sure of by asking.
+        var path = Write($"""
             (define-async (handle)
-              (send helper (self))
               (receive :go (println "went")))
+            {DebuggerPrograms.WaitUntilWaiting}
             (define worker (spawn (async-lambda () (await (handle)))))
+            (define helper (spawn (async-lambda ()
+              (await (wait-until-waiting worker))
+              (send worker :go))))
             (await (wait-exit worker))
             """);
-        var stops = Run(path, d => d.SetBreakpoints(path, [4]));
+        var stops = Run(path, d => d.SetBreakpoints(path, [2]));
         Assert.Single(stops);
-        Assert.StartsWith("handle:4 [handle < process ", stops[0]);
+        Assert.StartsWith("handle:2 [handle < process ", stops[0]);
     }
 }
 
@@ -303,15 +318,14 @@ public sealed class DebuggerProcessTests : IDisposable
     {
         // The program carries on only when a is waiting in receive, which it asks of the process, as a process may give
         // up its turn at any call and has not necessarily got there because it has been running for a while.
-        var path = Write("""
+        var path = Write($"""
             (define-async (handle name)
               (receive :go (println "got" name))
               (println name))
+            {DebuggerPrograms.WaitUntilWaiting}
             (define a (spawn (async-lambda () (await (handle "a")))))
             (define b (spawn (async-lambda () (await (handle "b")))))
-            (define-async (waiting? pid) (= :waiting (get (await (process-info pid)) :status)))
-            (while (not (await (waiting? a)))
-              (await (System.Threading.Tasks.Task:Delay 1)))
+            (await (wait-until-waiting a))
             (send b :go)
             (await (wait-exit b))
             (send a :go)
