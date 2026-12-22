@@ -40,5 +40,5 @@ static void Run()
         incomplete: Repl.IsIncomplete, continuation: Repl.ContinuationPrompt);
     // Finding every .NET type takes a moment, so start now rather than when the first name is typed.
     _ = Task.Run(() => DotNet.Children(""));
-    Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color);
+    Repl.Run(Console.In, Console.Out, evaluator, editor.ReadLine, color, Lispish.Terminal.TerminalGraphics.ForConsole(Console.Out));
 }

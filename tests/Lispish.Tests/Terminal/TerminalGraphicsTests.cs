@@ -240,3 +240,38 @@ public class TerminalGraphicsTests
             .Rasterize("image/svg+xml", "<svg/>"));
     }
 }
+
+public class ReplGraphicsTests
+{
+    private sealed class Mermaid : IImageRasterizer
+    {
+        public bool CanRasterize(string mediaType) => mediaType == "text/vnd.mermaid";
+        public byte[]? Rasterize(string mediaType, string data) => [1, 2, 3];
+    }
+
+    private static string Run(string input, bool enabled)
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        var graphics = new TerminalGraphics(output, enabled, () => 80, [new Mermaid()]);
+        Repl.Run(new StringReader(input), output, graphics: graphics);
+        return output.ToString();
+    }
+
+    [Fact]
+    public void ADiagramIsDrawnWhenGraphicsAreOn() =>
+        Assert.Contains("\u001b_Ga=T,f=100,q=2,m=0;AQID\u001b\\\n", Run("(show-mermaid \"graph TD; A-->B\")\n", true));
+
+    [Fact]
+    public void NothingIsDrawnWhenGraphicsAreOff() =>
+        Assert.DoesNotContain("_Ga=", Run("(show-mermaid \"graph TD; A-->B\")\n", false));
+
+    [Fact]
+    public void TheGraphicsCommandChangesTheModeAndReportsIt()
+    {
+        var text = Run("(graphics)\n(graphics off)\n(show-mermaid \"a\")\n(graphics kitty)\n(show-mermaid \"b\")\n(graphics sixel)\n", true);
+        Assert.Contains("graphics: auto", text);
+        Assert.Contains("a\n", text);
+        Assert.Single(text.Split("_Ga=T").Skip(1));
+        Assert.Contains("graphics mode must be auto, kitty or off", text);
+    }
+}

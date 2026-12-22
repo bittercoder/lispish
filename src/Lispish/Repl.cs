@@ -14,7 +14,7 @@ public static class Repl
     /// </param>
     /// <param name="color">Whether to colour results with terminal codes.</param>
     public static void Run(TextReader input, TextWriter output, Evaluator? evaluator = null,
-        Func<string, string, string?>? readLine = null, bool color = false)
+        Func<string, string, string?>? readLine = null, bool color = false, Terminal.TerminalGraphics? graphics = null)
     {
         // print writes to the console without a newline; watch for that so a result can start on a fresh line.
         LineStartWriter? tracker = null;
@@ -22,7 +22,7 @@ public static class Repl
         if (ReferenceEquals(output, console)) Console.SetOut(tracker = new LineStartWriter(console));
         try
         {
-            Loop(input, output, evaluator, readLine, color, tracker);
+            Loop(input, output, evaluator, readLine, color, tracker, graphics);
         }
         finally
         {
@@ -31,7 +31,7 @@ public static class Repl
     }
 
     private static void Loop(TextReader input, TextWriter output, Evaluator? evaluator,
-        Func<string, string, string?>? readLine, bool color, LineStartWriter? tracker)
+        Func<string, string, string?>? readLine, bool color, LineStartWriter? tracker, Terminal.TerminalGraphics? graphics)
     {
         readLine ??= (prompt, _) =>
         {
@@ -42,7 +42,7 @@ public static class Repl
         evaluator ??= new Evaluator();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
-        var pager = new ReplPager(output, color, evaluator);
+        var pager = new ReplPager(output, color, evaluator, graphics is null ? null : graphics.Show);
         var pending = "";
         var last = ""; // what was entered last, which (fmt) formats
         while (true)
@@ -68,6 +68,12 @@ public static class Repl
             {
                 var name = command == "(in-module)" ? null : command[11..^1].Trim();
                 Report(output, color, () => evaluator.EnterModule(name));
+                continue;
+            }
+
+            if (command == "(graphics)" || command.StartsWith("(graphics ", StringComparison.Ordinal) && command.EndsWith(')'))
+            {
+                SetGraphics(output, graphics, command[9..^1].Trim());
                 continue;
             }
 
@@ -124,6 +130,26 @@ public static class Repl
                     }))
                     break;
             }
+        }
+    }
+
+    // (graphics) says whether images are drawn; (graphics auto), (graphics kitty) and (graphics off) choose.
+    private static void SetGraphics(TextWriter output, Terminal.TerminalGraphics? graphics, string mode)
+    {
+        if (graphics is null)
+        {
+            output.WriteLine("This terminal has no graphics.");
+            return;
+        }
+
+        try
+        {
+            if (mode.Length > 0) graphics.Mode = mode;
+            output.WriteLine($"graphics: {graphics.Mode} ({(graphics.Enabled ? "on" : "off")})");
+        }
+        catch (ArgumentException e)
+        {
+            output.WriteLine(e.Message);
         }
     }
 
