@@ -25,13 +25,20 @@
         :else (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set"
                               (.Contains coll x))))
 
+; A set or a .NET list has Contains too, so get tells a dictionary by its interface or its ContainsKey method.
+(define (%dictionary? x)
+  (or (as System.Collections.Generic.IDictionary<string,object> x)
+      (as System.Collections.IDictionary x)
+      (and (as System.Collections.IEnumerable x) (.GetMethod (.GetType x) "ContainsKey"))))
+
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
   (cond (hash-map? dictionary) (%map-get dictionary key (if (empty? default) nil (first default)))
-        (%sequence-or-string? dictionary) (raise-error nil :blame dictionary :expected "a dictionary")
-        (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
-                        (has? dictionary key))
+        (or (%sequence-or-string? dictionary) (set? dictionary)
+            (and (not (equals dictionary nil)) (not (%dictionary? dictionary))))
+        (raise-error nil :blame dictionary :expected "a dictionary")
+        (has? dictionary key)
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))

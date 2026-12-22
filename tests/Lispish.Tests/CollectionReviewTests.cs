@@ -31,4 +31,19 @@ public class CollectionReviewTests
     [InlineData("(let (mutable-set (lambda (x y) y)) (mutable-set 1 2))", "2")]
     [InlineData("(define-async (mutable-dict x) x) (define-async (f) (await (mutable-dict (await (System.Threading.Tasks.Task:FromResult<long> 3))))) (await (f))", "3")]
     public void Works(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Theory]
+    // A set, or a .NET list, is not a dictionary, though Contains finds things in it.
+    [InlineData("get: expected a dictionary, got #{1}", "(get #{1} 1)")]
+    [InlineData("get: expected a dictionary, got #{1}", "(get #{1} 2)")]
+    [InlineData("get: expected a dictionary, got #<System.Collections.Generic.HashSet<System.Int64>>", "(get (mutable-set 1) 1)")]
+    [InlineData("get: expected a dictionary, got #<System.Collections.Generic.HashSet<System.Int64>>", "(get (mutable-set 1) 2)")]
+    [InlineData("get: expected a dictionary, got #<System.Collections.Generic.List<System.Int32>>", "(get (new System.Collections.Generic.List<int> (list 5 6)) 6)")]
+    [InlineData("get: expected a dictionary, got :a", "(get :a 1)")]
+    public void GetReadsOnlyDictionaries(string message, string source) => Fails(message, source);
+
+    [Theory]
+    [InlineData("(nth -1 (list 1 2))", "nil")]
+    [InlineData("(nth -1 #(1 2))", "nil")]
+    public void NothingIsBeforeTheFirstItem(string source, string expected) => Assert.Equal(expected, Eval(source));
 }
