@@ -82,6 +82,9 @@ public static partial class TerminalCells
     private static string? Ask(string request)
     {
         if (Console.IsOutputRedirected || Console.IsInputRedirected || OperatingSystem.IsWindows()) return null;
+        // The terminal stops echoing what it is sent only once the console is set up for reading keys, which asking whether there
+        // is one does. If that came after the query, a terminal that answers at once would be echoed as ^[[6;28;14t.
+        _ = Console.KeyAvailable;
         Console.Out.Write(request);
         Console.Out.Flush();
         var reply = new System.Text.StringBuilder();

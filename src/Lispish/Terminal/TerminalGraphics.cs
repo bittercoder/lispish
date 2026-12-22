@@ -16,6 +16,7 @@ public sealed class TerminalGraphics
     private readonly Dictionary<string, int> _ids = [];
     private readonly bool _detected;
     private readonly bool _redirected;
+    private readonly string _platform;
     private string _mode = "auto";
     private bool _hinted;
     private bool _hintedPictures;
@@ -24,11 +25,40 @@ public sealed class TerminalGraphics
     /// <param name="detected">Whether the terminal can draw kitty graphics, as <see cref="Detect"/> found.</param>
     /// <param name="columns">The width of the terminal in columns.</param>
     /// <param name="cell">The size in pixels of a cell, asked once, when the first picture is drawn.</param>
+    /// <param name="platform">macos, windows or other, which says how to install what draws; this machine's if it is not given.</param>
     public TerminalGraphics(TextWriter output, bool detected, Func<int> columns, IReadOnlyList<IImageRasterizer> rasterizers,
-        bool outputRedirected = false, Func<CellSize>? cell = null)
+        bool outputRedirected = false, Func<CellSize>? cell = null, string? platform = null)
     {
         (_output, _detected, _columns, _rasterizers, _redirected) = (output, detected, columns, rasterizers, outputRedirected);
         _cell = new Lazy<CellSize>(cell ?? (() => TerminalCells.Default));
+        _platform = platform ?? (OperatingSystem.IsMacOS() ? "macos" : OperatingSystem.IsWindows() ? "windows" : "other");
+    }
+
+    /// <summary>
+    /// What to write when a picture could not be drawn because nothing here can draw it, as lines of a comment: how to install
+    /// a tool for SVG and one for diagrams, with the commands of the package manager of the platform if it has a usual one.
+    /// </summary>
+    public static IReadOnlyList<string> InstallHint(string platform)
+    {
+        const string Mmdc = "npm install -g @mermaid-js/mermaid-cli";
+        return platform switch
+        {
+            "macos" =>
+            [
+                "; To draw these here, install a tool for them (Homebrew and npm):",
+                ";   SVG, with rsvg-convert:  brew install librsvg",
+                $";   diagrams, with mmdc:     {Mmdc}",
+                "; Shown as text for now."
+            ],
+            "windows" =>
+            [
+                "; To draw these here, install a tool for them (Scoop or winget, and npm):",
+                ";   SVG, with resvg:  scoop install resvg   or   winget install linebender.resvg",
+                $";   diagrams, with mmdc:  {Mmdc}",
+                "; Shown as text for now."
+            ],
+            _ => ["; Install rsvg-convert (librsvg) to draw SVG here, or mermaid-cli (mmdc) to draw diagrams. Shown as text."]
+        };
     }
 
     /// <summary>The graphics for the real terminal, with the rasterizers that tools on the path give.</summary>
@@ -91,7 +121,7 @@ public sealed class TerminalGraphics
         if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml"))
         {
             _hinted = true;
-            _output.WriteLine("; Install rsvg-convert to draw SVG here, or mermaid-cli (mmdc) to draw diagrams. Shown as text.");
+            foreach (var line in InstallHint(_platform)) _output.WriteLine(line);
         }
 
         if (Enabled && !_hintedPictures

@@ -161,6 +161,43 @@ public class TerminalGraphicsTests
         Assert.Equal(1, text.Split("mmdc").Length - 1);
     }
 
+    private static string HintOn(string platform)
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        new TerminalGraphics(output, true, () => 80, [], platform: platform)
+            .Show(Bundle(("text/plain", "graph"), ("text/vnd.mermaid", "graph TD; A-->B")));
+        return output.ToString();
+    }
+
+    [Fact]
+    public void TheHintOnMacOSGivesTheCommandsOfHomebrewAndNpm()
+    {
+        var text = HintOn("macos");
+        Assert.Contains("brew install librsvg", text);
+        Assert.Contains("npm install -g @mermaid-js/mermaid-cli", text);
+        Assert.DoesNotContain("scoop", text);
+    }
+
+    [Fact]
+    public void TheHintOnWindowsGivesTheCommandsOfScoopWingetAndNpm()
+    {
+        var text = HintOn("windows");
+        Assert.Contains("scoop install resvg", text);
+        Assert.Contains("winget install linebender.resvg", text);
+        Assert.Contains("npm install -g @mermaid-js/mermaid-cli", text);
+        Assert.DoesNotContain("brew", text);
+    }
+
+    [Fact]
+    public void TheHintOnAnotherSystemNamesTheToolsAndNoPackageManager()
+    {
+        var text = HintOn("other");
+        Assert.Contains("rsvg-convert", text);
+        Assert.Contains("mmdc", text);
+        Assert.DoesNotContain("brew", text);
+        Assert.DoesNotContain("scoop", text);
+    }
+
     [Fact]
     public void ForcingKittyNeverDrawsToRedirectedOutput()
     {

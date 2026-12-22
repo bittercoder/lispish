@@ -251,7 +251,7 @@ public class SvgRasterizerTests
     public void AnSvgNothingCanDrawIsShownAsTextWithAHint()
     {
         var output = new StringWriter { NewLine = "\n" };
-        var graphics = new TerminalGraphics(output, true, () => 120, TerminalGraphics.Rasterizers("/nowhere"));
+        var graphics = new TerminalGraphics(output, true, () => 120, TerminalGraphics.Rasterizers("/nowhere"), platform: "other");
         graphics.Show(new Display([KeyValuePair.Create("text/plain", "plain"), KeyValuePair.Create("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\"><style>a{}</style></svg>")], null));
         Assert.StartsWith("plain\n; Install", output.ToString());
         Assert.Contains("rsvg-convert", output.ToString());

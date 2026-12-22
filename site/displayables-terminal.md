@@ -28,7 +28,10 @@ Mermaid, which needs `mmdc`):
   [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path, at the scale of the cells.
 
 The tools are run with a time limit and their results are kept, so showing the same diagram again does not run them
-again. Where nothing can draw a form, the plain text is shown, with a hint, once, of what to install. A display with
+again. Where nothing can draw a form, the plain text is shown, with a hint, once, of what to install, with the commands of
+the package manager that is usual where the REPL is run: on macOS `brew install librsvg` for `rsvg-convert`, on Windows
+`scoop install resvg` or `winget install linebender.resvg`, and everywhere `npm install -g @mermaid-js/mermaid-cli` for
+`mmdc`. A display with
 an id (see `update-display`) deletes the image it drew before and draws the new one below.
 
 Two switches override what is detected. The environment variable `LISPISH_GRAPHICS` is `kitty` to draw regardless of
