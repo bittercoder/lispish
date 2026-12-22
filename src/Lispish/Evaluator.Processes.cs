@@ -2,7 +2,8 @@ namespace Lispish;
 
 // Processes: (spawn function argument...) starts one and gives its pid, (send pid message) puts a message in its mailbox,
 // (self) is the pid of the process running, and receive, which the core library makes, waits for a message that one of its clauses
-// matches. They all run on one thread, so they never run at the same time, and take turns where they wait.
+// matches. They are spread over one thread per core, so processes can run at the same time. Those on one thread take turns
+// where they wait.
 public sealed partial class Evaluator
 {
     // The longest that a timer waits, in milliseconds, which is a little under 50 days.
@@ -35,12 +36,13 @@ public sealed partial class Evaluator
 
     /// <summary>
     /// What is told of a process that ended with an error, which is also its reason for ending. It is written to
-    /// standard error unless this is set. It is called on the thread that runs the processes.
+    /// standard error unless this is set. It is called on the thread of the process, so two
+    /// calls can run at once.
     /// </summary>
     public Action<PidValue, Exception> ProcessCrashed { get; set; } = (pid, error) =>
         Console.Error.WriteLine($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
-    /// <summary>What spawn does about an argument, or a variable its function uses, that is not immutable. Warn unless this says.</summary>
+    /// <summary>What spawn, spawn-link and spawn-monitor do about an argument, or a variable its function uses, that is not immutable. Warn unless this says.</summary>
     public SharingCheck SharingCheck { get; set; } = SharingCheck.Warn;
 
     /// <summary>What is told of a mutable thing that spawn shares. It is written to standard error unless this is set.</summary>
@@ -48,20 +50,20 @@ public sealed partial class Evaluator
 
     // Looks at what a new process is given, and what its function holds, and says of each that could be changed by two
     // processes at once. Strict makes the first an error, so that the process is not started.
-    private void CheckSharing(SExprBase function, IReadOnlyList<SExprBase> args)
+    private void CheckSharing(string start, SExprBase function, IReadOnlyList<SExprBase> args)
     {
         if (SharingCheck == SharingCheck.Off) return;
         var problems = new System.Collections.Generic.List<string>();
         for (var i = 1; i < args.Count; i++)
             if (!IsImmutable(args[i]))
-                problems.Add($"spawn: argument {i} is not immutable, so the new process shares it: {args[i].ToSyntax()}");
+                problems.Add($"{start}: argument {i} is not immutable, so the new process shares it: {args[i].ToSyntax()}");
         if (function is ClosureValue closure)
         {
             var used = new HashSet<string>(StringComparer.Ordinal);
             foreach (var form in closure.Body) NamesIn(form, used);
             foreach (var (name, value) in closure.Environment.Captured())
                 if (used.Contains(name) && !IsImmutable(value))
-                    problems.Add($"spawn: the function uses `{name}`, which is not immutable, so the new process shares it: {value.ToSyntax()}");
+                    problems.Add($"{start}: the function uses `{name}`, which is not immutable, so the new process shares it: {value.ToSyntax()}");
         }
 
         if (problems.Count == 0) return;
@@ -94,7 +96,7 @@ public sealed partial class Evaluator
         }
     }
 
-    /// <summary>Ends every process, and the thread that runs them, for a program that is finished with them.</summary>
+    /// <summary>Ends every process, and the threads that run them, for a program that is finished with them.</summary>
     public void StopProcesses() => _processes?.Stop();
 
     internal void ReportCrash(PidValue pid, Exception error)
@@ -124,7 +126,7 @@ public sealed partial class Evaluator
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn expects (spawn function argument...)", default);
-            CheckSharing(args[0], args);
+            CheckSharing("spawn", args[0], args);
             return Processes.Spawn(args[0], [.. args.Skip(1)]);
         },
             signature: "f & args", doc: "Starts a process that calls f with the arguments, and gives its pid at once.");
@@ -139,7 +141,7 @@ public sealed partial class Evaluator
                     : throw new EvalException($"sharing-check: expected :off, :warn or :strict, got {args[0].ToSyntax()}", default);
             return new KeywordValue(SharingCheck.ToString().ToLowerInvariant());
         },
-            signature: "[mode]", doc: "Gives how spawn treats a mutable argument or variable that it would share: :off, :warn or :strict. With a mode, sets it.");
+            signature: "[mode]", doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it.");
 
         DefineBuiltin("self", args =>
             args.Count == 0
@@ -223,6 +225,7 @@ public sealed partial class Evaluator
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
             Self("spawn-link");
+            CheckSharing("spawn-link", args[0], args);
             return Processes.Spawn(args[0], [.. args.Skip(1)], link: true);
         },
             signature: "f & args", doc: "Starts a process that is linked to the one that runs it, and gives its pid.");
@@ -232,6 +235,7 @@ public sealed partial class Evaluator
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
             Self("spawn-monitor");
+            CheckSharing("spawn-monitor", args[0], args);
             var reference = Processes.NewRef();
             var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference);
             return new List([pid, reference]);
@@ -376,7 +380,7 @@ public sealed partial class Evaluator
     }
 }
 
-/// <summary>What spawn does about a mutable argument, or a variable its function uses.</summary>
+/// <summary>What spawn, spawn-link and spawn-monitor do about a mutable argument, or a variable its function uses.</summary>
 public enum SharingCheck
 {
     /// <summary>Nothing is said.</summary>

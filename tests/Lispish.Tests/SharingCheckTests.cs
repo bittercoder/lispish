@@ -48,6 +48,16 @@ public class SharingCheckTests : IDisposable
         Assert.Contains("`d`", warning);
     }
 
+    [Theory]
+    [InlineData("spawn-link")]
+    [InlineData("spawn-monitor")]
+    public void TheOtherWaysToStartAProcessCheckTooAndSayWhichTheyAre(string start)
+    {
+        Run($"(spawn (async-lambda () (let (d (mutable-dict)) ({start} (lambda (x) 1) d))))");
+        SpinWait.SpinUntil(() => _warnings.Count > 0, TimeSpan.FromSeconds(10));
+        Assert.StartsWith($"{start}: argument 1", Assert.Single(_warnings));
+    }
+
     [Fact]
     public void AMutableVariableUsedInsideALiteralIsWarnedOf()
     {
