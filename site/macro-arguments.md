@@ -1,7 +1,7 @@
 # Taking arguments apart
 
-A parameter can be a list, which takes apart a list in the call. This is how `dotimes`, `doseq` and `if-let` get
-their shape.
+A [macro](macros.md) parameter can be a list of names. It matches a list in the call and binds each name to a part of
+it. `dotimes`, `doseq` and `if-let` get their shape this way.
 
 ```lisp
 (defmacro for-each ((name coll) & body)
@@ -12,7 +12,9 @@ their shape.
 ;=> (1 4 9)
 ```
 
-A call of the wrong shape is an error:
+Here `(name coll)` matches `(n (list 1 2 3))`. The [template](templates.md) puts both parts into a call to `map`.
+
+A call of the wrong shape is an error.
 
 ```lisp
 (defmacro for-each ((name coll) & body)
@@ -21,3 +23,25 @@ A call of the wrong shape is an error:
 (for-each 5 nil)
 ;error> expects (name coll) here
 ```
+
+```lisp
+(defmacro for-each ((name coll) & body)
+  `(map (lambda (,name) ,@body) ,coll))
+
+(for-each (n) n)
+;error> takes 2 argument(s) for (name coll) but was given 1
+```
+
+A list parameter can use `&` too, and can hold another list. Here `result` collects whatever follows `n`.
+
+```lisp
+(defmacro parts ((i n & result))
+  `(list ',i ,n ',result))
+
+(parts (x 5))
+;=> (x 5 ())
+(parts (x 5 done))
+;=> (x 5 (done))
+```
+
+A macro has no `&optional` or `&key` parameters. Use `&` and take the list apart yourself.

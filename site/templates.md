@@ -1,7 +1,7 @@
 # Templates and names
 
-A backquote writes the code as it should look. Inside it, `,x` is replaced by the value of `x`, and `,@xs` splices
-the items of a list into the surrounding list.
+A template is code written as it should look, with a few parts filled in. Start it with a backquote. Inside it, `,x`
+is replaced by the value of `x`, and `,@xs` adds the items of `xs` to the surrounding list.
 
 ```lisp
 (define name "Ada")
@@ -13,7 +13,7 @@ the items of a list into the surrounding list.
 ;=> (+ 1 2 3 4)
 ```
 
-A template can hold a vector, a map or a set, and `,x` and `,@xs` work inside it too:
+`,x` and `,@xs` also work inside a vector or set. A map takes `,x` only.
 
 ```lisp
 (define n 2)
@@ -24,37 +24,46 @@ A template can hold a vector, a map or a set, and `,x` and `,@xs` work inside it
 ;=> {:count 2}
 ```
 
-With `&` to collect the body, `my-unless` can take any number of expressions:
+Templates are how most [macros](macros.md) build code. The parameter after `&` collects the remaining arguments, so
+this `my-unless` takes any number of expressions. `when` and `unless` are defined this way.
 
 ```lisp
 (defmacro my-unless (test & body)
   `(if ,test nil (do ,@body)))
 
 (my-unless (> 1 2)
-  (System.Console:WriteLine "first")
-  (System.Console:WriteLine "second"))
+  (println "first")
+  (println "second"))
 ;out> first
 ;out> second
 ```
 
-This is how `when` and `unless` are defined in Lispish itself.
-
 ## Names in templates
 
-A plain name in a template means what it meant where the macro was written. A local name at the place of the call
-cannot change it:
+A plain name in a template means what it meant where the macro was written. A local name at the call can't change it.
 
 ```lisp
-(defmacro pair (a b)
+(defmacro two-items (a b)
   `(list ,a ,b))
 
 (let (list "not a function")
-  (pair 1 2))
+  (two-items 1 2))
 ;=> (1 2)
 ```
 
-So a template cannot bind a plain name. When the code needs a local name, end it with `#`, and each expansion gets a
-fresh name that cannot clash with yours.
+A template can't bind a plain name.
+
+```lisp
+(defmacro twice (x)
+  `(let (v ,x) (+ v v)))
+
+(twice 5)
+;error> Cannot bind v
+```
+
+## Fresh names
+
+When the code needs a local name, end it with `#`. Each expansion gets a new name that can't clash with the caller's.
 
 ```lisp
 (defmacro or-else (value fallback)
@@ -66,18 +75,8 @@ fresh name that cannot clash with yours.
 ;=> "mine"
 ```
 
-Without the `#`, the mistake is reported:
-
-```lisp
-(defmacro twice (x)
-  `(let (v ,x) (+ v v)))
-
-(twice 5)
-;error> Cannot bind v
-```
-
-`v#` is only for use inside one template. To share a fresh name between several templates, make it with `gensym`,
-as `case` and `doto` do:
+A `#` name is fresh for one template only. To share a fresh name between several templates, make it with `gensym`, as
+`case` and `doto` do.
 
 ```lisp
 (defmacro square-once (x)
@@ -89,19 +88,9 @@ as `case` and `doto` do:
 ;=> 9
 ```
 
-A macro can also make a name from text, as `defunion` does for `circle?` and `circle-radius`: `(symbol "name")` is the
-name `name`, which means what that name means where the macro is used.
+## Choosing names on purpose
 
-```lisp
-(defmacro twice-of (name)
-  `(+ ,(symbol (str name "-value")) ,(symbol (str name "-value"))))
-
-(define sheep-value 4)
-(twice-of sheep)
-;=> 8
-```
-
-Sometimes you want the caller to see a name. `,'it` puts the plain name `it` into the code:
+To bind a name the caller can use, write `,'it`. It puts the plain name `it` into the code.
 
 ```lisp
 (defmacro aif (test then)
@@ -111,4 +100,16 @@ Sometimes you want the caller to see a name. `,'it` puts the plain name `it` int
 (aif (some (=> x (if (> x 2) x nil)) (list 1 2 3))
   (* it 10))
 ;=> 30
+```
+
+`symbol` makes a name from a string. The name means what it means where the macro is used. `defunion` uses this to
+name functions such as `circle?`.
+
+```lisp
+(defmacro value-of (name)
+  `(+ ,(symbol (str name "-value")) 0))
+
+(define sheep-value 4)
+(value-of sheep)
+;=> 4
 ```
