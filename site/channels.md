@@ -130,7 +130,9 @@ was closed first.
 ## Looking inside
 
 `(chan-info ch)` returns a map describing a channel. Its keys are `:kind`, `:capacity`, `:count` (the number of
-buffered values), `:pending-puts`, `:pending-takes`, `:closed?`, `:error`, and the totals `:in`, `:out` and `:dropped`.
+buffered values), `:pending-puts`, `:pending-takes`, `:closed?`, `:error`, and the totals `:in`, `:out` and `:dropped`. `:dropped`
+counts the values a dropping or sliding buffer threw away, and the items a [`split`](channel-stages.md) had for a closed
+port.
 
 ```lisp
 (define ch (chan 2 :slide))

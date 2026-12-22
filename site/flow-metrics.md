@@ -24,7 +24,7 @@ measurements add `edge.from`, `edge.to` and `edge.input`, the position of the ed
 | `lispish.flow.running` | up-down counter | | flows started and not yet ended |
 | `lispish.flow.node.items.in` | counter | node | items taken from its inputs (a source: pulled) |
 | `lispish.flow.node.items.out` | counter | node | items put on its outputs |
-| `lispish.flow.node.items.dropped` | counter | node | items dropped by a policy or a full dropping or sliding buffer |
+| `lispish.flow.node.items.dropped` | counter | node | items dropped by a policy, a full dropping or sliding buffer, or a closed `split` port |
 | `lispish.flow.node.errors` | counter | node | failed calls, counting each retried attempt |
 | `lispish.flow.node.workers.busy` | gauge | node | workers working on an item |
 | `lispish.flow.node.workers.total` | gauge | node | workers the node has |

@@ -27,7 +27,7 @@ public enum ChanBufferKind
 /// <param name="Error">The error the channel was closed with, if any.</param>
 /// <param name="TotalIn">How many puts have been accepted; so TotalIn - TotalOut - TotalDropped is Count.</param>
 /// <param name="TotalOut">How many values have been taken.</param>
-/// <param name="TotalDropped">How many values a dropping or sliding buffer has thrown away.</param>
+/// <param name="TotalDropped">How many values were thrown away: by a dropping or sliding buffer, or counted by <see cref="Chan.CountDropped"/>.</param>
 public sealed record ChanSnapshot(
     ChanBufferKind Kind, int Capacity, int Count, int PendingPuts, int PendingTakes, bool IsClosed, Exception? Error,
     long TotalIn, long TotalOut, long TotalDropped);
@@ -124,8 +124,21 @@ public sealed class Chan
     /// <summary>How many values have been taken.</summary>
     public long TotalOut { get { lock (_lock) return _totalOut; } }
 
-    /// <summary>How many values a dropping or sliding buffer has thrown away.</summary>
+    /// <summary>How many values were thrown away: by a dropping or sliding buffer, or counted by <see cref="CountDropped"/>.</summary>
     public long TotalDropped { get { lock (_lock) return _totalDropped; } }
+
+    /// <summary>
+    /// Counts a value that was meant for this channel and thrown away, such as one a stage could not put because the channel was
+    /// closed. It adds to both TotalIn and TotalDropped, as a value a dropping buffer throws away does.
+    /// </summary>
+    public void CountDropped()
+    {
+        lock (_lock)
+        {
+            _totalIn++;
+            _totalDropped++;
+        }
+    }
 
     /// <summary>A consistent reading of all the counters.</summary>
     public ChanSnapshot Snapshot()

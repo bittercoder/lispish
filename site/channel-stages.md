@@ -14,7 +14,8 @@ The channel a stage reads is its last argument, so a `->>` chain reads in the or
 pairs before the channel.
 
 A stage owns its input. It closes its output once the input is closed and empty. If the stage fails, or finds its output
-closed when it puts, it closes the input, so producers see their puts return `false`.
+closed when it puts, it closes the input, so producers see their puts return `false`. `ch/split` has several outputs,
+so it closes the input only once [all of them are closed](#merging-and-splitting).
 
 ## The stages
 
@@ -58,7 +59,20 @@ for each item. A name that isn't in `:ports` fails the stage.
 ;=> (#(2 4 6) #(1 3 5))
 ```
 
-A port that nothing reads holds back the other ports once its buffer is full.
+A port that nothing reads holds back the other ports once its buffer is full. If you close a port, the split drops its
+items and carries on. [`chan-info`](channels.md#looking-inside) counts them in that port's `:dropped`.
+
+```lisp
+(define numbers (chan))
+(define ports (ch/split (lambda (x) (if (even? x) :even :odd))
+                        :ports #(:even :odd) :buffer 8 numbers))
+(close! (get ports :even))
+(onto-chan! numbers (range 1 7))
+
+(list (await (ch/into #() (get ports :odd)))
+      (get (chan-info (get ports :even)) :dropped))
+;=> (#(1 3 5) 3)
+```
 
 ## Finishing a pipeline
 

@@ -265,6 +265,28 @@ public class ChStageTests : IDisposable
             """));
 
     [Fact]
+    public async Task Split_keeps_feeding_the_open_ports_when_one_is_closed_and_counts_what_it_drops() =>
+        Assert.Equal("(#(1 3 5) 3 3)", await Run("""
+            (define in (chan))
+            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd) :buffer 8 in))
+            (close! (get ports :even))
+            (onto-chan! in '(1 2 3 4 5 6))
+            (define odds (await (ch/into #() (get ports :odd))))
+            (list odds (get (chan-info (get ports :even)) :dropped) (get (chan-info (get ports :even)) :in))
+            """));
+
+    [Fact]
+    public async Task Split_closes_its_input_once_every_port_is_closed() =>
+        Assert.Equal("(true false)", await Run("""
+            (define in (chan))
+            (define ports (ch/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd) in))
+            (close! (get ports :even))
+            (close! (get ports :odd))
+            (define-async (feed) (list (>! in 1) (>! in 2)))
+            (await (feed))
+            """));
+
+    [Fact]
     public async Task Pipe_copies_to_the_given_channel_and_closes_it() =>
         Assert.Equal("(#(1 2) true)", await Run("""
             (define to (chan 4))

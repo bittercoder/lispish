@@ -92,6 +92,26 @@ public class FlowRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_split_keeps_going_when_one_output_is_closed_and_counts_what_it_drops()
+    {
+        Assert.Equal("(:completed 25 true true)", await Go("""
+            (define evens (chan))
+            (close! evens)
+            (define odds (atom 0))
+            (define g (flow sc
+              (src (flow/source (apply list (range 50))))
+              (route (flow/split (lambda (x) (if (even? x) :even :odd)) :ports #(:even :odd)) :in src)
+              (se (flow/sink evens) :in #(route :even))
+              (so (flow/sink (lambda (x) (swap! odds inc))) :in #(route :odd))))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (define route (get (flow/%node-stats fl) 'route))
+            (define edge (first (filter (lambda (e) (= (get e :to) 'se)) (flow/%edge-stats fl))))
+            (list status (deref odds) (> (get route :dropped) 0) (= (get route :dropped) (get edge :dropped)))
+            """));
+    }
+
+    [Fact]
     public async Task A_mult_gives_every_item_to_every_consumer()
     {
         Assert.Equal("(#(1 2 3) #(10 20 30))", await Go("""

@@ -300,7 +300,7 @@
   ports)
 
 (define (ch/split classify & args)
-  "(ch/split classify :ports #(:a :b) option... in) sends each item of in to the port (classify item) names, and gives a map from each port to its channel. Each port channel closes when in has. It takes :buffer and :overflow."
+  "(ch/split classify :ports #(:a :b) option... in) sends each item of in to the port (classify item) names, and gives a map from each port to its channel. Each port channel closes when in has. Closing a port drops the items for that port, which chan-info counts in its :dropped, and the split carries on; it closes in once every port is closed. It takes :buffer and :overflow."
   (let (parsed (%ch-args "split" (%ch-allowed :split) 1 (cons classify args))
         opts (get parsed :opts)
         in (get parsed :in)
@@ -319,7 +319,12 @@
                              (let (port (first classes) target (get outs port))
                                (when (nil? target)
                                  (throw (new System.InvalidOperationException (str "ch/split: classify gave " (pr-str port) ", which is not one of the ports " (pr-str ports)))))
-                               (unless (>! target x) (reset! going false) (close! in))))))))
+                               ; A closed port loses only its own items. The split ends once every port is closed.
+                               (unless (>! target x)
+                                 (chan-drop! target)
+                                 (when (every? (lambda (p) (get (chan-info (get outs p)) :closed?)) ports)
+                                   (reset! going false)
+                                   (close! in)))))))))
             (catch System.Exception e (reset! failure e) (close! in)))
           (close-all! (deref failure))))
     outs))

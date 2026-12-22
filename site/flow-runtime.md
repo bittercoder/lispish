@@ -93,7 +93,8 @@ own input, and so on up to the source.
 ```
 
 - A `merge` closes all of its inputs.
-- A `split` ends when one of its port channels is closed, so the other ports get nothing more.
+- A `split` carries on when one of its port channels is closed. It drops the items for that port and counts them in its
+  [`:dropped`](flow-snapshots.md). It ends when every port is closed.
 - A `mult` or `pub` keeps taking and dropping items after its last reader has ended.
 
 Sources are stopped once every sink and `each` node has ended.

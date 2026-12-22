@@ -88,6 +88,13 @@ public sealed partial class Evaluator
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
             signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained.");
+        DefineBuiltin("chan-drop!", args =>
+        {
+            if (args.Count != 1) throw new EvalException("chan-drop! takes a channel", default);
+            ChanArgument("chan-drop!", args, 0).CountDropped();
+            return NilValue.Instance;
+        },
+            signature: "ch", doc: "Counts an item that was meant for the channel and thrown away, such as one that could not be put because it was closed. It shows in the :dropped and :in totals of chan-info.");
         DefineBuiltin("timeout", args =>
         {
             if (args is not [IntValue { Value: var ms }] || ms < 0)
