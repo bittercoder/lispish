@@ -147,8 +147,8 @@ ends the flow, or `:skip` and `:dead-letter`. Here the price of order 2 fails on
 ;=> :failed
 (.Message (.Cause (flow/error without)))
 ;=> "price service busy (line 4, column 5)"
-(.Item (flow/error without))
-;=> {:id 2 :qty 3}
+(get (.Item (flow/error without)) :id)
+;=> 2
 ```
 
 Retrying it makes the flow complete, and the retry is counted as an error of the node:
