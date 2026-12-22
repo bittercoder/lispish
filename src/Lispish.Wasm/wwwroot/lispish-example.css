@@ -346,6 +346,13 @@
 .lispish-json-key { color: var(--lispish-muted); }
 .lispish-json-string { color: var(--lispish-string, inherit); }
 .lispish-json-null, .lispish-json-empty { color: var(--lispish-muted); }
+/* A page may give every svg a stroke, as this site does for its icons. The text of a diagram inherits it, and drawn thick it
+   smears the letters, so it has none, or in the dark theme a thin one close to the text's own colour. */
+.lispish-visual svg :is(text, tspan) { stroke: none; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .lispish-visual svg :is(text, tspan) { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
+}
+:root[data-theme="dark"] .lispish-visual svg :is(text, tspan) { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
 
 .lispish-table { border-collapse: collapse; }
 .lispish-table th,
