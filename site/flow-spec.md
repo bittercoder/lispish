@@ -1,8 +1,8 @@
 # Flow graphs (draft specification)
 
 This page is the specification of Lispish flow graphs, the `flow` and `pipeline` forms, and the `ch` and `flow`
-modules that build on channels. It is a draft: none of it is implemented yet, so every sketch here is marked `no-run`
-and is not checked. The work packages that implement it (graph model, macros, interpreter, renderers, transforms,
+modules that build on channels. It is a draft. The graph value, input references, node descriptors, the stage table and validation are implemented, and
+their examples below are run and checked; the rest is marked `no-run` and is not checked. The work packages that implement it (graph model, macros, interpreter, renderers, transforms,
 inspection) follow this page and do not make design choices of their own; where this page is silent, ask and then
 amend the page.
 
@@ -17,14 +17,14 @@ The words *must*, *should* and *may* are used as in RFC 2119.
 
 ## The graph value
 
-A graph is a map with these keys. All are present in a graph that a library function returns.
+A graph is a map with these keys. All are present in a graph that a library function returns. The function `(flow/graph name :defaults m ...)` makes an empty one, and `(flow/append-node graph id node)` adds a node last.
 
 ```text
 {:name     orders-etl                 ; symbol
- :order    [orders-queue parse-order] ; vector of node ids, the stable node order
+ :order    #(orders-queue parse-order) ; vector of node ids, the stable node order
  :nodes    {orders-queue {...} parse-order {...}}
  :defaults {:buffer 16 :on-error :fail-flow}
- :policies []
+ :policies #()
  :inputs   {}                         ; open inputs, only for graphs used as subflows
  :outputs  {}}                        ; open outputs, only for graphs used as subflows
 ```
@@ -42,15 +42,19 @@ inner nodes.
 ```text
 {:kind  :stage                        ; one of the node kinds below
  :op    :map                          ; stage only: the stage operation
- :in    [{:from source-id :port nil :buffer nil :overflow nil}]
+ :in    #({:from source-id :port nil :into nil :buffer nil :overflow nil})
  :fn    parse-order                   ; the function, predicate or channel the node runs on, if any
- :ports [:urgent :normal]             ; split only, and pub when declared
+ :graph {...}                         ; subflow only: the embedded graph
+ :ports #(:urgent :normal)             ; split, and pub when declared
  :label "parse-order"                 ; text for a person, defaults to the id as a string
  :loc   "orders.lsp:12"               ; where the node was written, "file:line", nil when unknown
  :opts  {:parallel 4 :ordered true}   ; options, see the vocabulary below
  :form  (ch/map parse-order :parallel 4)} ; the source form, for display and for diff
 ```
 
+- `(flow/node descriptor refs info)` completes a descriptor into a node; `info` is a map of `:id`, `:label`, `:loc` and `:form`. A
+  descriptor's `:label` and `:id` options are lifted out of `:opts` (the label into `:label`; `:id` is only for `pipeline`).
+  A node has no id of its own: the id is its key in `:nodes`.
 - `:kind` and `:in` are required. `:op` is required for `:stage`. All other keys may be absent, and absent means nil
   or empty.
 - `:fn` is a function value, or for a source the channel, sequence or async function it reads, or for a sink the
@@ -63,21 +67,23 @@ inner nodes.
 ### Input references and edges
 
 Edges are stored on the consumer, in `:in`, in order. Each entry is a map with `:from` (a node id), `:port` (a
-keyword or nil for the producer's single unnamed output), `:buffer` (a non-negative integer or nil) and `:overflow`
-(`:block`, `:slide`, `:drop`, or nil). This canonical form is what validation, renderers and the interpreter read.
+keyword or nil for the producer's single unnamed output), `:into` (a keyword or nil: the input port of a subflow that the edge feeds), `:buffer` (a non-negative integer or nil) and `:overflow`
+(`:block`, `:slide`, `:drop`, or nil). All five keys are always present. `(flow/ref x)` gives the canonical edge map of an input reference. This canonical form is what validation, renderers and the interpreter read.
 Writing the maps by hand is never needed, because `flow`, `add-node` and `connect` accept the *input reference*
-sugar and normalise it:
+sugar and normalise it (a reference that is none of these, or has an unknown option or a bad size, throws `FlowInvalid` with
+the code `:bad-reference`):
 
 | Written                         | Meaning                                                        |
 |---------------------------------|----------------------------------------------------------------|
 | `id`                            | the unnamed output of `id`                                     |
-| `[id :port]`                    | the output called `:port` of a split or pub node               |
+| `#(id :port)`                   | the output called `:port` of a split, pub or subflow node      |
 | `(id :buffer 10)`               | as `id`, with a buffer of 10 that blocks the producer when full |
 | `(id :buffer 10 :slide)`        | the buffer drops its oldest item when full                     |
 | `(id :buffer 10 :drop)`         | the buffer drops the new item when full                        |
-| `([id :port] :buffer 10 :slide)`| the same options on a port                                     |
+| `(#(id :port) :buffer 10 :slide)`| the same options on a port                                    |
+| `(id :into :port)`              | feeds the input port `:port` of a subflow node (see subflow)   |
 
-`:block`, `:slide` and `:drop` are the only overflow words, and they may follow `:buffer n` only. A buffer of 0 with
+`:block`, `:slide` and `:drop` are the only overflow words, and they may follow `:buffer n` only; `:into` may come before or after. A buffer of 0 with
 `:block` is a rendezvous. `:slide` and `:drop` with a size of 0 are an error. An edge buffer overrides the buffer of
 its producer's `:buffer` option, which overrides `:defaults`.
 
@@ -87,13 +93,14 @@ node, and `connect` is a change to one node.
 ## Node kinds
 
 There are eight kinds. Each has a `flow/` function that gives a *descriptor*: a node map without `:in`, `:label` and
-`:loc`. The `flow` and `pipeline` forms complete a descriptor into a node.
+`:loc`. A positional argument goes to `:fn` (to `:graph` for a subflow) or, when it is not the function, among the `:opts` by name:
+`(flow/batch 100)` is `{:kind :stage :op :batch :opts {:size 100}}`. The option `:ports` is lifted to the node's `:ports`. The `flow` and `pipeline` forms complete a descriptor into a node.
 
 | Kind       | Inputs     | Outputs                     | Descriptor function         |
 |------------|------------|-----------------------------|-----------------------------|
 | `:source`  | 0          | one                         | `(flow/source x opts...)`   |
 | `:stage`   | 1          | one, or none for `:each`    | `(flow/map f opts...)` etc. |
-| `:split`   | 1          | one per declared port       | `(flow/split f :ports [...] opts...)` |
+| `:split`   | 1          | one per declared port       | `(flow/split f :ports #(...) opts...)` |
 | `:merge`   | 1 or more  | one                         | `(flow/merge opts...)`      |
 | `:mult`    | 1          | one per consumer (copies)   | `(flow/mult opts...)`       |
 | `:pub`     | 1          | one per topic that is read  | `(flow/pub key-fn opts...)` |
@@ -139,8 +146,8 @@ either; asking for it is a validation error.
 
 ### split
 
-`(flow/split classify :ports [:urgent :normal :spam])` sends each item to the port `(classify item)` returns.
-`:ports` is required and lists the keywords the node offers; they are the only valid `[id port]` references.
+`(flow/split classify :ports #(:urgent :normal :spam))` sends each item to the port `(classify item)` returns.
+`:ports` is required and lists the keywords the node offers; they are the only valid `#(id port)` references.
 A classify result that is not a declared port is a node error, handled by the policy (it does not silently vanish).
 Ports are drawn as labels on the edges. When one port's consumers are all finished, items for that port are dropped
 and counted in `:dropped`; the split ends when all of its ports have ended.
@@ -160,10 +167,10 @@ consumer is a validation error, because its items would be lost silently.
 ### pub
 
 `(flow/pub key-fn)` sends each item to the consumers of the topic `(key-fn item)`. Unlike a split, topics need not be
-declared: the topics are exactly those that some edge refers to as `[id topic]`, and each such edge is a
+declared: the topics are exactly those that some edge refers to as `#(id topic)`, and each such edge is a
 subscription; several edges may refer to one topic and then all receive a copy. An item whose topic has no
-subscriber goes to `[id :other]` if some edge reads that, and is otherwise dropped and counted in `:dropped`. A pub may
-declare `:ports [...]` to make a validation error of a misspelt topic. Use a split when the choice must be exhaustive,
+subscriber goes to `#(id :other)` if some edge reads that, and is otherwise dropped and counted in `:dropped`. A pub may
+declare `:ports #(...)` to make a validation error of a misspelt topic. Use a split when the choice must be exhaustive,
 and a pub when subscribers come and go (transforms add and remove subscriptions).
 
 ### sink
@@ -188,16 +195,19 @@ world outside the flow; an `:each` stage is a step of the flow that happens to e
 
 The rules:
 
-1. `:inputs` maps a port keyword to the id of an inner node with exactly one unbound input; that input is open. A
+1. `:inputs` maps a port keyword to the id of an inner node with exactly one unbound input, that is, one fewer `:in` edge than its
+   kind takes; that open input counts as the missing edge when arity is checked. (A source cannot be one.) A
    graph with `:inputs` or `:outputs` set is not startable by itself, but is valid and renderable.
 2. The subflow node has the input ports of `:inputs` and output ports of `:outputs`. With exactly one input port, the
-   outer edge may be written without a port (`id`); otherwise `[id :port]` is required, and the same for outputs.
+   outer edge may be written without a port (`id`); otherwise `(id :into :port)` names the input port, and `#(id :port)` the output port when it reads several.
 3. Inner ids are visible outside as `outer-id/inner-id` (`orders/lookup`). Renderers draw a subflow as a cluster
    (`subgraph` in Mermaid and DOT). `inspect` reports the inner nodes with those ids.
 4. `start` flattens subflows (renames with the prefix, joins the open ends); the interpreter never sees a subflow node.
    Defaults of the outer graph apply to the inner nodes unless the inner graph set its own `:defaults`, which win for
    its nodes.
-5. A subflow may contain subflows. A graph may not contain itself, directly or not: validation reports a cycle.
+5. A subflow may contain subflows. A graph is a value, so it cannot contain itself; a cycle is only ever made of edges. `validate`
+   checks the inner graph of a subflow too, with its problems shown under the ids `outer/inner`, and finds cycles among the nodes
+   of one graph, treating a subflow node as one node.
 
 ## The two surface forms
 
@@ -207,11 +217,11 @@ The rules:
 (flow triage
   (defaults :buffer 64 :on-error :skip)
   (tickets    (flow/source ticket-queue))
-  (route      (flow/split classify :ports [:urgent :normal :spam]) :in tickets)
-  (enrich     (flow/map add-customer :parallel 4) :in [route :normal])
-  (all        (flow/merge) :in [route :urgent] (enrich :buffer 10 :slide))
+  (route      (flow/split classify :ports #(:urgent :normal :spam)) :in tickets)
+  (enrich     (flow/map add-customer :parallel 4) :in #(route :normal))
+  (all        (flow/merge) :in #(route :urgent) (enrich :buffer 10 :slide))
   (store      (flow/sink db-chan) :in all)
-  (drop-spam  (flow/each log-spam) :in [route :spam])
+  (drop-spam  (flow/each log-spam) :in #(route :spam))
   (on-error enrich :retry 3 :backoff 200 :then :dead-letter))
 ```
 
@@ -271,7 +281,7 @@ channel end). To branch, use `flow`. A pipeline cannot declare open ends, so it 
 
 ## Policy
 
-`:defaults` keys: `:buffer` (integer, default 16), `:overflow` (`:block`, default), `:on-error` (`:fail-flow`
+`:defaults` of a graph holds only what was written for it; the built-in values below, `flow/default-options`, apply beneath, so an inner graph's own `:defaults` win over the outer graph's for its nodes. Keys: `:buffer` (integer, default 16), `:overflow` (`:block`, default), `:on-error` (`:fail-flow`
 default, `:skip`, or `:dead-letter`), `:dead-letter` (a channel, or the id of a sink node in the same graph),
 `:parallel` (default 1), `:ordered` (default true).
 
@@ -306,7 +316,9 @@ clause, because those make the map ill-defined.
 
 A problem: `{:code kw :node id-or-nil :message "..." :loc "file:line" :data {...}}`. The message is for people; the
 other keys are for tools. Tests assert on `:code` and on key words of the message, which are the quoted parts below.
-The messages begin `flow <name>: ` and, when there is a node, `node <id>: `.
+The messages begin `flow <name>: ` and, when there is a node, `node <id>: `. A problem also has `:detail`, the message without
+that start, and `:level` (`:error` or `:warning`). A problem found in the inner graph of a subflow `outer` has the node `outer/inner`.
+Graph-level problems (the `:defaults`, `:inputs` and `:outputs`) have node nil and come first.
 
 | `:code`                | When                                              | Message must say                          |
 |------------------------|---------------------------------------------------|-------------------------------------------|
@@ -322,13 +334,73 @@ The messages begin `flow <name>: ` and, when there is a node, `node <id>: `.
 | `:bad-option`          | an option not valid for the node, a wrong type, or a value out of range | the option, the node, the valid ones |
 | `:missing-fn`          | a stage, split, pub, source or sink without its `:fn` | what is missing                           |
 | `:dead-letter-no-destination` | `:dead-letter` used and `:defaults` has no `:dead-letter` | where to set it                  |
-| `:bad-subflow`         | an unknown `:inputs` / `:outputs` target, or an open end not named | the port and node                     |
+| `:bad-subflow`         | an unknown `:inputs` / `:outputs` target, a source as an input, an `:into` that is not an input port, is missing when there are several, or is used twice | the port and node |
+| `:bad-reference`       | a malformed input reference (immediate, from `flow/ref`) | the reference and what is wrong           |
+| `:bad-id`              | a node id that is not a symbol (immediate)        | the id                                    |
+| `:bad-order`           | `:order` and `:nodes` do not hold the same ids (only a hand-built graph can) | the id                  |
+| `:merge-one-input`     | a merge with one input (a warning)                | `a merge of one input is valid but pointless` |
+| `:topic-not-read`      | a pub topic declared in `:ports` that no edge reads (a warning) | the topic                       |
+
+A node with an unknown kind is reported only for that. A reference to an output counts as a reader of it, whatever its port, when
+the output is a single one, so one mistake is not reported twice. Reading a node that has no output (a sink, or an `each` stage) is
+`:port-not-offered`. `:duplicate-id` also covers an id listed twice in `:order`. The code order in the table is the order used,
+except that the warnings come with the error of their group (`:merge-one-input` with `:input-arity`, `:topic-not-read` with
+`:unread-output`).
 
 Order of reporting: by node order, then by code order in the table. All problems are collected in one pass (do not stop at the first).
 A merge with one input, and a `:pub` topic that is declared in `:ports` but never read, are *warnings*: problem
 maps with `:level :warning`. `check` only throws for problems with level `:error` (the default). `start` ignores warnings.
 
 Cycle detection works on the graph after subflows are flattened, using node ids as they are shown.
+
+### Building and checking a graph
+
+The functions below build the map by hand; the `flow` and `pipeline` forms do the same for you. Each node is made with
+`flow/node` from a descriptor and the references it reads, and added with `flow/append-node`. Nothing is checked until you
+ask: `double` has no consumer, so `validate` has a problem to report and `check` throws. Ending it with a sink makes the graph
+valid, and `check` gives it back. A slip in an id is named in the message, with the nearest id.
+
+```lisp
+(define (add graph id descriptor & refs)
+  (flow/append-node graph id (flow/node descriptor refs {:id id})))
+
+(define g
+  (-> (flow/graph 'demo)
+      (add 'numbers (flow/source (list 1 2 3)))
+      (add 'double (flow/map (lambda (x) (* x 2)) :parallel 2) 'numbers)))
+
+(get g :order)
+;=> #(numbers double)
+(get (get (get g :nodes) 'double) :opts)
+;=> {:parallel 2}
+(get (first (get (get (get g :nodes) 'double) :in)) :from)
+;=> numbers
+
+(map (lambda (p) (get p :code)) (flow/validate g))
+;=> (:unread-output)
+(get (first (flow/validate g)) :message)
+;=> "flow demo: node double: output is not read; connect it or end it with a sink"
+(define done (add g 'save (flow/sink (lambda (x) x)) 'double))
+(flow/validate done)
+;=> #()
+(get (flow/check done) :order)
+;=> #(numbers double save)
+
+(define typo (add g 'save (flow/sink (lambda (x) x)) 'doubel))
+(get (second (flow/validate typo)) :message)
+;=> "flow demo: node save: input \"doubel\" is not a node; did you mean \"double\"?"
+
+(flow/check g)
+;error> flow demo: node double: output is not read; connect it or end it with a sink
+```
+
+An input reference with options is normalised to its edge map:
+
+```lisp
+(define edge (flow/ref '(#(route :urgent) :buffer 10 :slide)))
+(list (get edge :from) (get edge :port) (get edge :buffer) (get edge :overflow))
+;=> (route :urgent 10 :slide)
+```
 
 ## Lifecycle
 
@@ -427,7 +499,7 @@ total balance).
  :graph  {...}                        ; the graph that was started
  :nodes
  {enrich {:state   :blocked-on-put    ; #{:idle :running :blocked-on-put :blocked-on-take :done :failed}
-          :workers [4 4]              ; [busy total]
+          :workers #(4 4)             ; #(busy total)
           :in      1520               ; items taken since start
           :out     1500               ; items put since start
           :dropped 0                  ; items dropped by :drop-if, closed ports, :skip
@@ -435,10 +507,10 @@ total balance).
           :errors  2                  ; count, including those handled by retry
           :last-error {:at 1766371199000 :message "..." :item 17 :attempt 3}}} ; nil when none
  :edges
- [{:from route :port :normal :to enrich
+ #({:from route :port :normal :to enrich
    :depth 64 :cap 64                  ; :cap is nil for an unbounded buffer
    :pending-puts 3 :pending-takes 0
-   :closed false}]                    ; true after close, with :error when closed with one
+   :closed false})                    ; true after close, with :error when closed with one
  :diagnosis {:bottleneck store :reason :slow-consumer}}
 ```
 
@@ -457,11 +529,11 @@ output twice is a `:bad-option` problem (use a mult for two copies).
 {:stuck?     true
  :bottleneck store                    ; node id, or nil when there is none
  :reason     :slow-consumer           ; see below
- :chain      [route enrich all store] ; from the first blocked-on-put producer to the bottleneck
+ :chain      #(route enrich all store) ; from the first blocked-on-put producer to the bottleneck
  :explanation "route is blocked putting to enrich (64/64) ... store is the slowest: 1 of 1 workers busy"}
 ```
 
-and the snapshot's `:diagnosis` is `(select-keys (why-stuck snapshot) [:bottleneck :reason])`, `nil` when not stuck.
+and the snapshot's `:diagnosis` is `(select-keys (why-stuck snapshot) #(:bottleneck :reason))`, `nil` when not stuck.
 The algorithm, in order; the first rule that matches decides:
 
 1. status `:failed`: reason `:failed`, bottleneck the failed node whose `:last-error :at` is the earliest.
@@ -666,9 +738,9 @@ a sequence of edits may pass through invalid states.
 - `add-node`: `descriptor` is what a `flow/` function returns. `:in` refs are normalised. `:label`, `:loc` default as
   in the macros (`:loc` nil).
 - `replace-node`: with a descriptor, the node's `:kind` may change only if the new kind accepts the old inputs
-  (otherwise `validate` will tell); the node keeps `:in`, and every consumer's edge `[id port]` stays; a port that the new
+  (otherwise `validate` will tell); the node keeps `:in`, and every consumer's edge `#(id port)` stays; a port that the new
   node does not offer is left dangling and reported by `validate`. With a function (`fn?`), only `:fn` is replaced: the
-  test double, as in `(flow/replace-node g 'save-batch (fn [batch] (swap! saved into batch)))`. Replacing a source with
+  test double, as in `(flow/replace-node g 'save-batch (lambda (batch) (swap! saved concat batch)))`. Replacing a source with
   a channel or sequence works the same.
 - `remove-node`: removes the node and every edge that reads it, so its consumers become unbound (a `validate` error),
   *unless* `:splice true`, which is allowed for nodes with exactly one input and one unnamed output: each consumer edge is
@@ -705,7 +777,7 @@ The shapes for the stages that do not have one output:
 | Name                     | `ch/` returns                                  | `flow/` returns |
 |--------------------------|------------------------------------------------|-----------------|
 | `ch/each f in`           | a task that completes when `in` has drained   | a stage descriptor |
-| `ch/split classify :ports [..] in` | a map from port to channel         | a split descriptor |
+| `ch/split classify :ports #(..) in` | a map from port to channel         | a split descriptor |
 | `ch/merge in...`         | one channel; the exception to channel-last: `(ch/merge opts... in-a in-b)` | a merge descriptor, no inputs |
 | `ch/mult in`             | a mult; `(ch/tap m)` gives a channel           | a mult descriptor |
 | `ch/pub key-fn in`       | a pub; `(ch/sub p topic)` gives a channel      | a pub descriptor |
@@ -715,23 +787,27 @@ The shapes for the stages that do not have one output:
 
 ### defstage
 
-Each entry is declared once, in `core.lsp`, with `defstage`. The fields:
+Each entry is declared once, in `lib/core/flow.lsp`, with `defstage`. The fields:
 
 ```lisp no-run
 (defstage map
   :kind   :stage
   :op     :map
-  :args   [f]                         ; positional arguments before the options, names for docs and arity
-  :opts   [:parallel :ordered :buffer :drop-if :retry :backoff :on-error :id :label]
+  :args   (f)                         ; positional arguments before the options, names for docs and arity
+  :fn-arg f                           ; the argument that is the node's :fn; the others become options
+  :opts   (:parallel :ordered :buffer :drop-if :retry :backoff :on-error :id :label)
   :output :one                        ; :one, :none, :ports (split), :taps (mult), :topics (pub)
-  :doc    "A channel of (f item) for each item of the channel."
-  :run    (fn [opts f in] ...))       ; the worker: runs one stage, reads in, writes out, returns the out channel
+  :doc    "A stage node with one item out, (f item), for each item in.")
 ```
+
+`defstage` takes keyword and value pairs, where `:args` and `:opts` are written as lists and not evaluated. It records the entry and
+defines `flow/map`. There is no `:run` in the form: the worker is attached to the entry by the package that implements it, with
+`(flow/stage-run! :map f)`, and read back from `(get (flow/stage :map) :run)`. `(flow/stage op)` gives one entry.
 
 - `:args` and `:opts` drive both modules: the `ch/` function is `(fn [& args-opts-in])` split as args, option pairs, then
   the last argument as the input channel (where `:output` allows an input at all); the `flow/` function takes args and
   option pairs. Both validate unknown and ill-typed options with the same `:bad-option` message.
-- `:run` is the only code the interpreter needs: `flow/start` calls the same `:run` for each node, passing the
+- `:run` (once attached) is the only code the interpreter needs: `flow/start` calls the same `:run` for each node, passing the
   edges' channels. So the eager and the described flow cannot drift.
 - `:doc` is the docstring of both functions; the ratchet for undocumented builtins applies.
 - A table entry is a map held in `flow/stages`, a map from op keyword to entry, readable by tools (the renderers and `validate` use `:opts` and `:output`).
@@ -768,8 +844,8 @@ This is the one difference between the modules and it is stated here so that nob
 
 | Package | Delivers                                                                                          |
 |---------|---------------------------------------------------------------------------------------------------|
-| C1      | graph model, input-ref normalisation, `validate`, `check`, `flow/stages`, `defstage` table        |
-| C2      | `flow`, `pipeline` macros, `flow/<op>` descriptors, `ch/<op>` in terms of the table, id generation |
+| C1      | graph model (`graph`, `ref`, `node`, `append-node`), `flow/<op>` descriptors, `validate`, `check`, `stages`, `stage`, `stage-run!`, `options`, `default-options`, `defstage` table |
+| C2      | `flow`, `pipeline` macros, `ch/<op>` in terms of the table, id generation                          |
 | C3      | `flow/start`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors`   |
 | C4      | `->ascii`, `->mermaid`, `->dot`, `mermaid-id`, `mermaid-ids`                                      |
 | C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `diff`, `inline`, `outline`   |
