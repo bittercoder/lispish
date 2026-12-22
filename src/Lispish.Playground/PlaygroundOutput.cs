@@ -12,7 +12,13 @@ public enum OutputKind
     Error,
 
     /// <summary>A request, with no text, to clear what has been shown.</summary>
-    Clear
+    Clear,
+
+    /// <summary>
+    /// A value that is shown as something richer than text, such as a diagram. Its text is always the plain-text
+    /// fallback, for a consumer that cannot render <see cref="PlaygroundOutput.MediaType"/>.
+    /// </summary>
+    Rich
 }
 
 /// <summary>Something for the page to show.</summary>
@@ -23,4 +29,13 @@ public sealed record PlaygroundOutput(OutputKind Kind, string Text)
 
     /// <summary>For an error, the parts of its text that are coloured.</summary>
     public IReadOnlyList<HighlightSpan> Spans { get; init; } = [];
+
+    /// <summary>For rich output, what is best shown of the bundle, such as text/vnd.mermaid.</summary>
+    public string? MediaType { get; init; }
+
+    /// <summary>For rich output, every form of the value, by media type; text/plain is always there and is the text.</summary>
+    public IReadOnlyDictionary<string, string> Bundle { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>For rich output, an id which a later output with the same one replaces, as a live display is updated.</summary>
+    public string? UpdateId { get; init; }
 }

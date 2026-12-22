@@ -15,6 +15,69 @@ public class ReplTests
         return [.. _output.Select(o => o.Text)];
     }
 
+    [Fact]
+    public async Task ShowMermaid_IsRichWithTheSourceAsItsFallback()
+    {
+        await Run("(show-mermaid \"graph TD; A-->B\")");
+        var shown = Assert.Single(_output);
+        Assert.Equal(OutputKind.Rich, shown.Kind);
+        Assert.Equal("text/vnd.mermaid", shown.MediaType);
+        Assert.Equal("graph TD; A-->B", shown.Text);
+        Assert.Null(shown.UpdateId);
+        Assert.Equal("graph TD; A-->B", shown.Bundle["text/vnd.mermaid"]);
+        Assert.Equal("graph TD; A-->B", shown.Bundle["text/plain"]);
+    }
+
+    [Fact]
+    public async Task Display_CarriesTheMediaTypeAndTheSameTextAsFallback()
+    {
+        await Run("(display \"text/html\" \"<b>hi</b>\")");
+        var shown = Assert.Single(_output);
+        Assert.Equal("text/html", shown.MediaType);
+        Assert.Equal("<b>hi</b>", shown.Text);
+    }
+
+    [Fact]
+    public async Task ADisplayableOfYourOwn_ShowsEveryEntryOfItsBundle()
+    {
+        await Run("""
+            (defrecord chart (n))
+            (extend chart Displayable
+              (display-bundle (c) {"text/plain" "a chart" "text/html" "<i>chart</i>"}))
+            """);
+        _output.Clear();
+        await Run("(chart 3)");
+        var shown = Assert.Single(_output);
+        Assert.Equal(OutputKind.Rich, shown.Kind);
+        Assert.Equal("text/html", shown.MediaType);
+        Assert.Equal("a chart", shown.Text);
+        Assert.Equal(2, shown.Bundle.Count);
+    }
+
+    [Fact]
+    public async Task UpdateDisplay_CarriesAnIdThatReplacesEarlierOutput()
+    {
+        await Run("(update-display \"g\" (show-mermaid \"graph TD; A-->B\"))");
+        Assert.Equal("g", Assert.Single(_output).UpdateId);
+    }
+
+    [Fact]
+    public async Task ABundleWithoutPlainText_IsAnError()
+    {
+        await Run("(defrecord bad ())\n(extend bad Displayable (display-bundle (b) {\"text/html\" \"x\"}))\n(bad)");
+        Assert.Equal(OutputKind.Error, _output.Last().Kind);
+        Assert.Contains("text/plain", _output.Last().Text);
+    }
+
+    [Fact]
+    public async Task OrdinaryValues_AreStillValues()
+    {
+        await Run("(+ 1 2)");
+        var shown = Assert.Single(_output);
+        Assert.Equal(OutputKind.Value, shown.Kind);
+        Assert.Equal("3", shown.Text);
+    }
+
     private static string Numbers(int from, int to) => string.Join(" ", Enumerable.Range(from, to - from + 1));
 
     [Theory]
