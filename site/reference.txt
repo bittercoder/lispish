@@ -85,4 +85,4 @@ guide: flow-spec.md
 names: flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
 [The program and .NET]
 guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md repl.md
-names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?
+names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string form-loc gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?

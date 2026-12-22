@@ -40,7 +40,7 @@ public class FlowMacroTests
 
     [Fact]
     public void AFlowIsTheGraphMapInClauseOrder() =>
-        Assert.Equal("true", InTriage("(and (= (get triage :name) 'triage) (= (get triage :order) #(tickets route enrich all store drop-spam)))"));
+        Assert.Equal("true", InTriage("(and (= (get triage :name) 'triage) (= (get triage :order) '#(tickets route enrich all store drop-spam)))"));
 
     [Fact]
     public void EachClauseKindMakesItsNode() =>
@@ -50,10 +50,10 @@ public class FlowMacroTests
     [Fact]
     public void InputsAreCanonicalEdges()
     {
-        Assert.Equal("{:from 'route :port :normal :into nil :buffer nil :overflow nil}",
-            InTriage("(first (get (get (get triage :nodes) 'enrich) :in))"));
-        Assert.Equal("{:from 'enrich :port nil :into nil :buffer 10 :overflow :slide}",
-            InTriage("(second (get (get (get triage :nodes) 'all) :in))"));
+        Assert.Equal("true",
+            InTriage("(= (first (get (get (get triage :nodes) 'enrich) :in)) (flow/ref '#(route :normal)))"));
+        Assert.Equal("true",
+            InTriage("(= (second (get (get (get triage :nodes) 'all) :in)) (flow/ref '(enrich :buffer 10 :slide)))"));
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public class FlowMacroTests
 
     [Fact]
     public void ADeadLetterThatNamesANodeStaysTheId() =>
-        Assert.Equal("'dlq", Eval("(flow g (defaults :on-error :dead-letter :dead-letter dlq) (s (flow/source (list 1))) (k (flow/sink println) :in s) (dlq (flow/sink println) :in s)) (get (get g :defaults) :dead-letter)"));
+        Assert.Equal("dlq", Eval("(flow g (defaults :on-error :dead-letter :dead-letter dlq) (s (flow/source (list 1))) (k (flow/sink println) :in s) (dlq (flow/sink println) :in s)) (get (get g :defaults) :dead-letter)"));
 
     [Fact]
     public void ADeadLetterThatIsNotANodeIsEvaluated() =>
@@ -89,7 +89,7 @@ public class FlowMacroTests
 
     [Fact]
     public void TheFormIsTheQuotedDescriptorForm() =>
-        Assert.Equal("'(flow/map add-customer :parallel 4)", InTriage("(get (get (get triage :nodes) 'enrich) :form)"));
+        Assert.Equal("(flow/map add-customer :parallel 4)", InTriage("(get (get (get triage :nodes) 'enrich) :form)"));
 
     [Fact]
     public void ALocIsTheLineOfTheClause() =>
@@ -119,9 +119,8 @@ public class FlowMacroTests
     public void EvaluatingTwiceGivesEqualGraphs() =>
         Assert.Equal("true", Eval("""
             (define (f x) x)
-            (define a (flow g (s (flow/source (list 1))) (m (flow/map f) :in s) (k (flow/sink f) :in m)))
-            (define b (flow g (s (flow/source (list 1))) (m (flow/map f) :in s) (k (flow/sink f) :in m)))
-            (= a b)
+            (define (build) (flow g (s (flow/source (list 1))) (m (flow/map f) :in s) (k (flow/sink f) :in m)))
+            (= (build) (build))
             """));
 
     [Fact]
@@ -146,7 +145,7 @@ public class FlowMacroTests
 
     [Fact]
     public void ASubflowWithSeveralPortsIsWiredByPort() =>
-        Assert.Equal("{:from 'a :port nil :into :left :buffer nil :overflow nil}", Eval("""
+        Assert.Equal("true", Eval("""
             (flow two
               (:inputs {:left l :right r})
               (:outputs {:out j})
@@ -158,7 +157,7 @@ public class FlowMacroTests
               (b (flow/source (list 2)))
               (t (flow/subflow two) :in (a :into :left) (b :into :right))
               (k (flow/sink println) :in t))
-            (first (get (get (get outer :nodes) 't) :in))
+            (= (first (get (get (get outer :nodes) 't) :in)) (flow/ref '(a :into :left)))
             """));
 
     [Fact]
@@ -300,7 +299,7 @@ public class FlowMacroTests
                  (= (map (lambda (id) (get (get (get a :nodes) id) :form)) (get a :order))
                     (map (lambda (id) (get (get (get b :nodes) id) :form)) (get b :order))))
             """));
-        Assert.Equal("'(flow/map f :parallel 2)", Eval("""
+        Assert.Equal("(flow/map f :parallel 2)", Eval("""
             (define (f x) x)
             (pipeline a (list 1) (ch/map f :parallel 2) (ch/each f))
             (get (get (get a :nodes) 'f) :form)
@@ -348,9 +347,9 @@ public class FlowMacroTests
     [Fact]
     public void QualifiedAndMethodSymbolsGiveTheirLastName()
     {
-        Assert.Equal("'parse-order", Eval("(%flow-symbol-id 'util/parse-order)"));
-        Assert.Equal("'Trim", Eval("(%flow-symbol-id '.Trim)"));
-        Assert.Equal("'f", Eval("(%flow-symbol-id 'f)"));
+        Assert.Equal("parse-order", Eval("(%flow-symbol-id 'util/parse-order)"));
+        Assert.Equal("Trim", Eval("(%flow-symbol-id '.Trim)"));
+        Assert.Equal("f", Eval("(%flow-symbol-id 'f)"));
     }
 
     [Fact]
