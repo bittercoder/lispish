@@ -110,7 +110,7 @@
           (str "split" (join "" (map (lambda (p) (str " " p)) (get node :ports))))
           :else (%flow-kw-name kind))))
 
-;  ---- the docstring of a node, as lines under its words
+; ---- the docstring of a node, as lines under its words
 
 (define %fr-doc-width 20)
 (define %fr-doc-lines-most 3)
@@ -275,13 +275,34 @@
         "  classDef failed fill:#ffc9c9,stroke:#d62b2b,color:#400"
         "  classDef done fill:#d4f2d4,stroke:#2b9a2b,color:#042"))
 
-(define (flow/->mermaid x)
-  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge."
+; ---- the key to the colours of a snapshot
+
+; The states a node is drawn in, with what each says, in the order of the key.
+(define %fr-states-key
+  (list (list "idle" "not started")
+        (list "running" "working")
+        (list "blocked" "waiting to put or take")
+        (list "failed" "ended with an error")
+        (list "done" "finished")))
+
+; Whether the options leave the key on, which they do unless they say {:key false}.
+(define (%fr-key? opts)
+  (let (given (if (empty? opts) {} (apply hash-map opts)))
+    (not (equals (get given :key) false))))
+
+(define (%fr-mm-key)
+  (concat (list "  subgraph zkey[\"State\"]" "    direction LR")
+          (map (lambda (s) (str "    zkey_" (first s) "[\"" (first s) "<br/>" (second s) "\"]:::" (first s))) %fr-states-key)
+          (list "  end")))
+
+(define (flow/->mermaid x & opts)
+  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, unless the option :key false is given, as in (flow/->mermaid snapshot :key false). A docstring of a node is shown under its words."
   (let (view (%fr-view x)
         ids (%fr-mermaid-ids view))
     (join "\n" (concat (list "flowchart LR")
                        (%fr-mm-items view ids (get view :items) 1)
                        (map (lambda (e) (%fr-mm-edge view ids e)) (get view :edges))
+                       (if (and (get view :snapshot?) (%fr-key? opts)) (%fr-mm-key) '())
                        %fr-mermaid-classes))))
 
 ; ---- DOT
@@ -330,14 +351,23 @@
     (str "  " (%fr-dot-quote (get e :from)) " -> " (%fr-dot-quote (get e :to))
          (if label (str " [label=" (%fr-dot-quote label) "]") "") ";")))
 
-(define (flow/->dot x)
-  "The Graphviz DOT digraph (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot fills each node with the colour of its state and labels each edge with its occupancy."
+(define (%fr-dot-key)
+  (concat (list "  subgraph \"cluster_key\" {" "    label=\"State\";")
+          (map (lambda (s)
+                 (str "    \"key: " (first s) "\" [label=\"" (first s) "\\n" (second s) "\" shape=box style=filled fillcolor=\""
+                      (get %fr-dot-fills (first s)) "\"];"))
+               %fr-states-key)
+          (list "  }")))
+
+(define (flow/->dot x & opts)
+  "The Graphviz DOT digraph (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot fills each node with the colour of its state and labels each edge with its occupancy, and has a key that says what the colours are, unless the option :key false is given."
   (let (view (%fr-view x))
     (join "\n" (concat (list (str "digraph " (%fr-dot-quote (str (get (get view :graph) :name))) " {")
                              "  rankdir=LR;"
                              "  node [shape=box];")
                        (%fr-dot-items view (get view :items) 1)
                        (map (lambda (e) (%fr-dot-edge view e)) (get view :edges))
+                       (if (and (get view :snapshot?) (%fr-key? opts)) (%fr-dot-key) '())
                        (list "}")))))
 
 ; ---- ASCII

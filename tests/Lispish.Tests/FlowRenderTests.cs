@@ -218,7 +218,45 @@ public class FlowRenderTests
             "  n_parse_order -->|3/16| n_valid_q",
             "  n_valid_q -->|0/*| n_batch",
             "  n_batch -->|0/16| n_save_batch",
-            Classes), Eval("(flow/->mermaid running)"));
+            Classes), Eval("(flow/->mermaid running :key false)"));
+
+    [Fact]
+    public void ASnapshotHasAKeyToTheColoursInMermaid()
+    {
+        var text = Eval("(flow/->mermaid running)");
+        Assert.Contains("  subgraph zkey[\"State\"]\n    direction LR\n", text);
+        Assert.Contains("    zkey_idle[\"idle<br/>not started\"]:::idle", text);
+        Assert.Contains("    zkey_blocked[\"blocked<br/>waiting to put or take\"]:::blocked", text);
+        Assert.Contains("    zkey_done[\"done<br/>finished\"]:::done\n  end\n", text);
+        Assert.Equal(Eval("(flow/->mermaid running :key true)"), text);
+    }
+
+    [Fact]
+    public void AGraphThatIsNotASnapshotHasNoKey()
+    {
+        Assert.DoesNotContain("zkey", Eval("(flow/->mermaid linear)"));
+        Assert.DoesNotContain("cluster_key", Eval("(flow/->dot linear)"));
+        Assert.DoesNotContain("not started", Eval("(flow/->svg linear)"));
+    }
+
+    [Fact]
+    public void TheKeyCanBeLeftOutWithTheOptionKeyFalse()
+    {
+        Assert.DoesNotContain("zkey", Eval("(flow/->mermaid running :key false)"));
+        Assert.DoesNotContain("cluster_key", Eval("(flow/->dot running :key false)"));
+        Assert.DoesNotContain("not started", Eval("(flow/->svg running :key false)"));
+    }
+
+    [Fact]
+    public void ASnapshotHasAKeyInDotAndSvgToo()
+    {
+        var dot = Eval("(flow/->dot running)");
+        Assert.Contains("subgraph \"cluster_key\" {", dot);
+        Assert.Contains("\"key: running\" [label=\"running\\nworking\" shape=box style=filled fillcolor=\"#cfe8ff\"];", dot);
+        var svg = Eval("(flow/->svg running)");
+        Assert.Contains(">failed</text>", svg);
+        Assert.Contains("<title>blocked: waiting to put or take</title>", svg);
+    }
 
     [Fact]
     public void ANodeThatTheSnapshotDoesNotMentionIsIdle() =>

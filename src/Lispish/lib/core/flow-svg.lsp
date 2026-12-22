@@ -327,8 +327,33 @@
 (define (%sv-options opts)
   (if (empty? opts) {} (apply hash-map opts)))
 
+; ---- the key to the colours of a snapshot, in a row under the picture
+
+(define %sv-key-height 30)
+
+; The width of the swatch and words of a state.
+(define (%sv-key-width state) (+ 16 6 (%sv-width (first state) 11) 22))
+
+(define (%sv-key-total) (apply + (map %sv-key-width %fr-states-key)))
+
+; The swatches and words of the key, from x, with the row's top at y.
+(define (%sv-key pal x y)
+  (first
+   (reduce (lambda (acc state)
+             (let (at (second acc)
+                   colours (get pal (first state)))
+               (list (append (first acc)
+                             (list (str "<g" (%sv-a "class" "key") ">"
+                                        "<title>" (%sv-text (str (first state) ": " (second state))) "</title>"
+                                        "<rect" (%sv-a "x" at) (%sv-a "y" y) (%sv-a "width" 16) (%sv-a "height" 16) (%sv-a "rx" 3)
+                                        (%sv-a "fill" (first colours)) (%sv-a "stroke" (second colours)) (%sv-a "stroke-width" 1.5) "/>"
+                                        (%sv-label (+ at 22) (+ y 8) "start" 11 (get pal :text) (first state))
+                                        "</g>")))
+                     (+ at (%sv-key-width state)))))
+           (list '() x) %fr-states-key)))
+
 (define (flow/->svg x & opts)
-  "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. Options: :theme, :light (the default) or :dark."
+  "The SVG picture of a flow graph, or of a snapshot of one, as text: a standalone document with a viewBox, laid out left to right in layers, a node in the shape of its kind, an edge as a curve with an arrowhead and its port and buffer, and for a snapshot each node in the colours of its state and each bounded edge with a bar of how full it is. The same data gives the same text. A snapshot has a key under it that says what the colours are. Options: :theme, :light (the default) or :dark, and :key false to leave the key out."
   (let (view (%fr-view x)
         pal (%sv-palette (get (%sv-options opts) :theme))
         ids (%fr-mermaid-ids view)
@@ -342,8 +367,10 @@
         edges (map (lambda (i) (%sv-edge pal view layout dip i (nth i (get view :edges)))) (range 0 (%flow-count (get view :edges))))
         cluster-bottom (apply max bottom (map (lambda (c) (nth 3 (second c))) clusters))
         cluster-right (apply max (get layout :right) (map (lambda (c) (nth 2 (second c))) clusters))
-        width (+ cluster-right %sv-margin)
-        height (+ (max cluster-bottom (if back? (+ dip 14) 0)) %sv-margin))
+        key? (and (get view :snapshot?) (%fr-key? opts))
+        drawn (max cluster-bottom (if back? (+ dip 14) 0))
+        width (max (+ cluster-right %sv-margin) (if key? (+ (%sv-key-total) (* 2 %sv-margin)) 0))
+        height (+ drawn (if key? (+ 14 %sv-key-height) 0) %sv-margin))
     (if (empty? nodes)
         (str "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 8 8\" width=\"8\" height=\"8\"/>")
         (join "\n"
@@ -357,6 +384,7 @@
                       (map (lambda (e) (get e :tip)) edges)
                       (map (lambda (e) (get e :bar)) edges)
                       (map (lambda (e) (get e :label)) edges)
+                      (if key? (%sv-key pal %sv-margin (+ drawn 14)) '())
                       (list "</svg>"))))))
 
 (define (%sv-back? view layout)

@@ -309,7 +309,7 @@ goes to the inner node that its input port names, and an edge out of it starts f
 
 Given a snapshot, as `flow/inspect` of a flow gives, the renderers add what each node is doing: a class on each node of
 the Mermaid (`idle`, `running`, `blocked`, `failed` or `done`), its colour in the DOT, and in ASCII its state and counts.
-An edge is labelled with how full it is, `depth/cap`, and `*` for a buffer without a limit. A node and an edge that the snapshot does not
+A key under the picture says what the colours are. An edge is labelled with how full it is, `depth/cap`, and `*` for a buffer without a limit. A node and an edge that the snapshot does not
 mention are drawn as idle and without a count.
 
 ```lisp
@@ -336,3 +336,15 @@ mention are drawn as idle and without a count.
 ;out> orders-queue (source) [running 1/1 in=0 out=12] --> parse-order (map x4) [running 2/4 in=12 out=10] --(3/16)--> valid? (filter) [blocked-on-put 1/1 in=10 out=6] --> batch (batch 100) --> save-batch (each)
 (show-mermaid (flow/->mermaid snapshot))
 ```
+
+A snapshot is drawn with a key under it, a box titled *State* that shows each colour with what it says: idle (not
+started), running (working), blocked (waiting to put or take), failed (ended with an error) and done (finished). The
+Mermaid, DOT and SVG forms all have it. A graph that is not a snapshot has no states to explain, so it has none. To leave it
+out, as for a picture that is part of a larger one, give `:key false` after the graph:
+
+```lisp no-run
+(flow/->mermaid snapshot :key false)
+(flow/->dot snapshot :key false)
+(flow/->svg snapshot :key false :theme :dark)
+```
+

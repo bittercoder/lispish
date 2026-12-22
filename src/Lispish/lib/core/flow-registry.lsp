@@ -20,12 +20,12 @@
   (hash-map :id (get fl :id) :name (get fl :name) :status (flow/status fl)))
 
 (define (flow/graph-info fl)
-  "The drawing of a running flow's graph: {:name :mermaid :mermaidIds :nodes [{:id :kind :label :loc}]}. The Mermaid text is of a snapshot, so it carries the state of each node."
+  "The drawing of a running flow's graph: {:name :mermaid :mermaidIds :nodes [{:id :kind :label :loc}]}. The Mermaid text is of a snapshot, so it carries the state of each node, and has no key to the colours, as the viewer that patches it has its own."
   (let (snapshot (flow/inspect fl)
         view (%fr-view snapshot)
         ids (%fr-mermaid-ids view))
     (hash-map :name (get fl :name)
-              :mermaid (flow/->mermaid snapshot)
+              :mermaid (flow/->mermaid snapshot :key false)
               :mermaidIds (reduce (lambda (m k) (assoc m k (get ids k))) {} (keys ids))
               :nodes (apply vector (map (lambda (e) (hash-map :id (get e :id) :kind (get (get e :node) :kind)
                                                               :label (get e :label) :loc (get (get e :node) :loc)))
