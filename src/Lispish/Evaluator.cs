@@ -34,6 +34,7 @@ public sealed partial class Evaluator
     internal Debugger? Debugger { get; set; }
 
     internal SExprBase EvalInScope(SExprBase code, Environment env) => EvalIn(code, env);
+    internal Environment GlobalScope => _global;
 
     private long _steps;
     private long _stepLimit = long.MaxValue;
@@ -107,6 +108,7 @@ public sealed partial class Evaluator
         DefineChannelInterop();
         DefineChannelProcesses();
         DefineFlowMetrics();
+        DefineFlowDebug();
         DefineDisplaySink();
         DefineFormLoc();
         DefineInstanceOf();

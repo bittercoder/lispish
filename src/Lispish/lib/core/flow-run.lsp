@@ -106,9 +106,14 @@
 (define (%frun-discard! c)
   (try (while (poll! c) nil) (catch System.Exception e nil)))
 
-(define (%frun-open-gate! fl)
+(define (%frun-open-pause-gate! fl)
   (let (g (deref (get fl :gate)))
     (when g (reset! (get fl :gate) nil) (close! g))))
+
+; Opens the gate of a pause, and ends the stepping of items, which was the gate that was left once the pause was lifted.
+(define (%frun-open-gate! fl)
+  (%frun-open-pause-gate! fl)
+  (%frun-step-release! fl))
 
 ; Cancels every worker at its next wait and closes every channel the flow made, with the error if there is one. Items still
 ; in the channels are discarded, so that no more calls are made on them.
@@ -139,8 +144,164 @@
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed))
     (flow/%metrics-close! (get fl :id))
+    (%frun-step-release! fl)
     (reset! (get fl :status) status)
     (offer! (get fl :done) status)))
+
+; ---- debugging: breakpoints on nodes, and stepping the items of a paused flow
+;
+; Nothing here runs unless flow/%debugging? says that a debugger wants it, which is one call for each item of a node. A node
+; breakpoint is flow/%debug-enter, called as an item enters the node's wrapper, before the function. Stepping is a gate at
+; the input of each node whose function is wrapped, and at the output of a source: while a flow is stepped, an item that
+; arrives at one waits there for a ticket, and the flow's stepper, a process of its own, gives one at a time. It reads these
+; events from a channel, so that nothing in it is shared with the nodes but the tickets:
+;   {:op :arrive :node id :item x :ticket t}  an item is waiting at a node
+;   {:op :done :ticket t}                     the item with this ticket has been through its node
+;   {:op :kick}                               a step was asked for
+;   {:op :settle :n k}                        no item has arrived at the node after step k, within the time allowed
+
+(define %frun-settle-ms 150)
+
+; Whether items wait at the node when the flow is stepped: a source, and a node that calls a function of the program.
+(define (%frun-gated? node)
+  (let (k (get node :kind) f (get node :fn))
+    (or (equals k :source)
+        (and (%frun-in? k '(:stage :split :sink)) f (not (chan? f))))))
+
+; The nodes at which an item that has been through this one can next wait, past the nodes at which none waits.
+(define (%frun-landing fl id)
+  (apply concat
+         (map (lambda (e)
+                (let (to (get e :to))
+                  (if (%frun-gated? (%frun-node fl to)) (list to) (%frun-landing fl to))))
+              (%frun-out-edges fl id))))
+
+; Waits for the stepper to let this item through the node. Gives the ticket that it will be told is done with, or nil if
+; the flow is not being stepped.
+(define-async (%frun-step-gate fl id x)
+  (let (s (deref (get fl :step)))
+    (if s
+        (let (ticket (promise-chan))
+          (if (offer! (get s :events) (hash-map :op :arrive :node id :item x :ticket ticket))
+              (do (<! ticket) ticket)
+              nil))
+        nil)))
+
+(define (%frun-step-done! fl ticket)
+  (when ticket
+    (let (s (deref (get fl :step)))
+      (when s (offer! (get s :events) (hash-map :op :done :ticket ticket))))))
+
+; An item enters a node: it waits for its turn if the flow is stepped, and then the debugger may stop at it.
+(define-async (%frun-debug-enter fl id node x)
+  (let (ticket (await (%frun-step-gate fl id x)))
+    (flow/%debug-enter (str (get fl :name)) (str id) (get node :loc) x (lambda () (try (get (flow/%node-stats fl) id) (catch System.Exception e (hash-map :state :starting)))))
+    ticket))
+
+; Ends the stepping: every item that waits is let through, and nothing waits again.
+(define (%frun-step-release! fl)
+  (let (s (deref (get fl :step)))
+    (when s
+      (reset! (get fl :step) nil)
+      (close! (get s :events)))))
+
+; The arrival to let through: the one at the node furthest along the graph, then the one that came first, so that an item is
+; taken on to its end before another is taken from a source.
+(define (%frun-step-pick s)
+  (let (rank (get s :rank))
+    (reduce (lambda (best a)
+              (if (or (nil? best) (> (get rank (get a :node)) (get rank (get best :node)))) a best))
+            nil (deref (get s :queue)))))
+
+(define (%frun-step-admit! s a mode path)
+  (swap! (get s :queue) (lambda (q) (filter (lambda (b) (not (equals (get b :seq) (get a :seq)))) q)))
+  (reset! (get s :current)
+          (hash-map :ticket (get a :ticket) :node (get a :node) :item (get a :item) :mode mode
+                    :n (swap! (get s :count) inc) :after (deref (get s :seq)) :completed false
+                    :source? (equals (get (%frun-node (get s :fl) (get a :node)) :kind) :source)
+                    :path (append path (list (get a :node)))))
+  (close! (get a :ticket)))
+
+(define (%frun-step-try! s)
+  (when (and (deref (get s :armed)) (nil? (deref (get s :current))))
+    (let (a (%frun-step-pick s) mode (deref (get s :armed)))
+      (when a
+        (reset! (get s :armed) nil)
+        (%frun-step-admit! s a mode '())))))
+
+(define (%frun-step-finish! s cur landed)
+  (reset! (get s :current) nil)
+  (flow/%debug-stepped (get (get s :fl) :id) (get cur :node) (if landed (get landed :node) nil)
+                       (if landed (get landed :item) (get cur :item)) (%flow-vec (get cur :path))))
+
+; Once the item has been through its node, the next arrival at a node it can go on to is the item: a step by node stops
+; there, and a step by item lets it through.
+(define (%frun-step-check! s)
+  (let (cur (deref (get s :current)))
+    (when (and cur (get cur :completed))
+      (let (landed (first (filter (lambda (a) (and (> (get a :seq) (get cur :after)) (%frun-in? (get a :node) (get cur :land))))
+                                  (deref (get s :queue)))))
+        (when landed
+          (if (equals (get cur :mode) :item)
+              (%frun-step-admit! s landed :item (get cur :path))
+              (%frun-step-finish! s cur landed)))))))
+
+(define (%frun-step-done-event! s ev)
+  (let (cur (deref (get s :current)))
+    (when (and cur (equals (get ev :ticket) (get cur :ticket)))
+      (let (land (%frun-landing (get s :fl) (get cur :node)))
+        (reset! (get s :current)
+                (assoc (assoc (assoc cur :completed true) :land land)
+                       :after (if (get cur :source?) (get cur :after) (deref (get s :seq)))))
+        (if (empty? land)
+            (%frun-step-finish! s cur nil)
+            (let (n (get cur :n) events (get s :events))
+              (%frun-step-check! s)
+              (go (<! (timeout %frun-settle-ms)) (offer! events (hash-map :op :settle :n n)))))))))
+
+(define (%frun-step-handle! s ev)
+  (let (op (get ev :op))
+    (cond (equals op :arrive)
+          (do (swap! (get s :queue) (lambda (q) (append q (list (assoc ev :seq (swap! (get s :seq) inc))))))
+            (%frun-step-check! s))
+          (equals op :done) (%frun-step-done-event! s ev)
+          (equals op :settle)
+          (let (cur (deref (get s :current)))
+            (when (and cur (get cur :completed) (equals (get cur :n) (get ev :n)))
+              (%frun-step-finish! s cur nil))))
+    (%frun-step-try! s)))
+
+(define-async (%frun-step-loop s)
+  (let (events (get s :events) going (atom true))
+    (while (deref going)
+           (let (ev (<! events))
+             (if (nil? ev) (reset! going false) (%frun-step-handle! s ev))))
+    (doseq (a (deref (get s :queue))) (close! (get a :ticket)))))
+
+(define (%frun-step-begin! fl)
+  (let (order (get (get fl :flat) :order)
+        s (hash-map :fl fl :events (chan 4096) :queue (atom '()) :current (atom nil) :armed (atom nil) :seq (atom 0) :count (atom 0)
+                    :rank (reduce (lambda (m id) (assoc m id (count m))) {} order)))
+    (reset! (get fl :step) s)
+    (%frun-open-pause-gate! fl)
+    (go (%frun-step-loop s))
+    s))
+
+(define (flow/%step! fl mode)
+  "For the debugger: lets one item of a paused flow go on. mode :node takes the item that is furthest along through the function of its node, and stops it at the next node it can wait at; mode :item takes it through every node to the end of its path. The first step makes every node wait for the next, the other items stay where they are, and flow/resume lets them all go. Each step ends with a call of flow/%debug-stepped. Throws unless the flow is paused."
+  (%frun-flow "flow/%step!" fl)
+  (unless (%frun-in? mode '(:node :item))
+    (raise-error (str "flow/%step!: the mode is :node or :item, got " (pr-str mode))))
+  (unless (equals (flow/status fl) :paused)
+    (raise-error (str "flow " (get fl :name) " is " (flow/status fl) ": only a paused flow can be stepped, so pause it first")))
+  (unless (flow/%debug-stepping!)
+    (raise-error "flow/%step!: stepping needs a debugger"))
+  (let (s (or (deref (get fl :step)) (%frun-step-begin! fl)))
+    (when (or (deref (get s :armed)) (deref (get s :current)))
+      (raise-error "a step is already under way: wait for the flow to say where the item is"))
+    (reset! (get s :armed) mode)
+    (offer! (get s :events) (hash-map :op :kick))
+    mode))
 
 ; ---- calling a node's function
 
@@ -191,7 +352,10 @@
              (try
                (let (r (f x))
                  (reset! result (check (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
-               (catch System.Exception e (reset! failure e)))
+               (catch System.Exception e
+                 (reset! failure e)
+                 (when (and (flow/%debugging?) (not (%frun-cancelled? fl e)))
+                   (flow/%debug-error (str (get fl :name)) (str id) (get (%frun-node fl id) :loc) x e (+ (deref attempt) 1)))))
              (flow/%time! (deref (get ns :timing)) started))
            (let (e (deref failure))
              (cond (nil? e) (reset! done true)
@@ -209,10 +373,12 @@
 (define (%frun-wrap fl id node ns f check)
   (let (policy (%frun-policy fl id node))
     (async-lambda (x)
-      (swap! (get ns :busy) inc)
-      (try
-        (await (%frun-attempt fl id ns f x policy check))
-        (finally (swap! (get ns :busy) dec))))))
+      (let (ticket (if (flow/%debugging?) (await (%frun-debug-enter fl id node x)) nil))
+        (swap! (get ns :busy) inc)
+        (try
+          (await (%frun-attempt fl id ns f x policy check))
+          (finally (swap! (get ns :busy) dec)
+            (%frun-step-done! fl ticket)))))))
 
 ; :drop-if with the node's policy; an item it fails on is dropped when the policy drops it.
 (define (%frun-wrap-drop-if fl id node ns pred)
@@ -337,7 +503,10 @@
                      (if (nil? x)
                          (reset! going false)
                          (do (swap! (get ns :pulled) inc)
-                           (unless (>! out x) (reset! going false))))))))
+                           (let (ticket (if (flow/%debugging?) (await (%frun-step-gate fl id x)) nil)
+                                 taken (>! out x))
+                             (%frun-step-done! fl ticket)
+                             (unless taken (reset! going false)))))))))
       (catch System.Exception e (reset! failure e)))
     (reset! (get ns :waiting) false)
     (when owned (close! owned))
@@ -505,7 +674,7 @@
                      :started-at (%frun-now)
                      :status (atom :running) :halt (promise-chan) :cancel (promise-chan) :done (promise-chan)
                      :halted (atom false) :cancelled (atom false) :cancelled-error (new System.OperationCanceledException "the flow was stopped") :stop-requested (atom false)
-                     :gate (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
+                     :gate (atom nil) :step (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
                      :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
                      :started (atom {}) :samples (atom '())
                      :dl (get dead :dl) :dl-sink (get dead :sink)

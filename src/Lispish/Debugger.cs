@@ -16,11 +16,32 @@ public enum Resume
     StepOut,
 }
 
-public enum StopReason { Breakpoint, Step, Pause }
+public enum StopReason
+{
+    Breakpoint,
+    Step,
+    Pause,
+
+    /// <summary>An item entered a node of a flow that a function breakpoint (<c>flow:name/node</c>) names.</summary>
+    FunctionBreakpoint,
+
+    /// <summary>A node of a flow failed on an item, where a breakpoint or the launch asks to stop at that.</summary>
+    FlowError,
+}
 
 /// <summary>A call that is waiting, or the code that is running, where a program is stopped.</summary>
 public sealed class DebugFrame
 {
+    // A frame that no call makes: where a flow's node is entered, with what the node has to show in its locals.
+    internal DebugFrame(string name, string? source, int line, Environment env)
+    {
+        Name = name;
+        Env = env;
+        Source = source;
+        Line = line;
+        Column = 1;
+    }
+
     internal DebugFrame(string name, SourcePosition at, Environment env, bool isLibrary)
     {
         Name = name;
@@ -63,8 +84,11 @@ public sealed record DebugProcess(long Pid, string? Name, string Status, IReadOn
 /// <summary>A line of control: the program's own, or a process. Where it is, if the program is not stopped in it, is where it waits.</summary>
 public sealed record DebugThread(int Id, string Name, long? Pid, IReadOnlyList<DebugFrame> Frames);
 
-public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFrame> frames, DebugProcess? process = null)
+public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFrame> frames, DebugProcess? process = null, string? description = null)
 {
+    /// <summary>What the stop is about, as the message of the exception that a flow's node failed with.</summary>
+    public string? Description { get; } = description;
+
     public StopReason Reason { get; } = reason;
 
     /// <summary>1 for the program's own thread, and 1 more than the pid for a process.</summary>
@@ -82,7 +106,7 @@ public sealed class Stop(StopReason reason, int threadId, IReadOnlyList<DebugFra
 /// one, and raises <see cref="Stopped"/> on the thread that is running the program, which does not go on until the handler
 /// returns what to do next. A handler that waits for a person to choose is what makes a debugger of it.
 /// </summary>
-public sealed class Debugger : IDisposable
+public sealed partial class Debugger : IDisposable
 {
     private readonly Evaluator _evaluator;
     private volatile Dictionary<string, HashSet<int>> _breakpoints = [];
@@ -317,13 +341,18 @@ public sealed class Debugger : IDisposable
         }
 
         if (reason is not { } why) return;
+        StopAt(state, new Stop(why, ThreadIdOf(state), Frames(state, actualTop: true), _evaluator.DebugProcess()), key);
+    }
+
+    // Tells the handler of the stop and waits for what to do next, which is then what the line of control does.
+    private void StopAt(Flow state, Stop stop, (string? Source, int Line) key)
+    {
         _pause = false;
         _stopped = state;
         Resume resume;
         try
         {
-            resume = Stopped?.Invoke(new Stop(why, ThreadIdOf(state), Frames(state, actualTop: true), _evaluator.DebugProcess()))
-                ?? Resume.Continue;
+            resume = Stopped?.Invoke(stop) ?? Resume.Continue;
         }
         finally
         {

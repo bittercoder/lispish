@@ -75,10 +75,14 @@ internal sealed partial class Adapter(JsonRpc rpc)
                     ["supportsConfigurationDoneRequest"] = true,
                     ["supportsEvaluateForHovers"] = true,
                     ["supportsTerminateRequest"] = true,
+                    ["supportsFunctionBreakpoints"] = true,
+                    ["supportsConditionalBreakpoints"] = true,
+                    ["supportsHitConditionalBreakpoints"] = true,
                 };
             case "launch": Launch(a); return null;
             case "attach": throw new InvalidOperationException("lispish-dap launches the program itself, so it cannot attach to one");
             case "setBreakpoints": return SetBreakpoints(a);
+            case "setFunctionBreakpoints": return SetFunctionBreakpoints(a);
             case "setExceptionBreakpoints": return new JsonObject();
             case "configurationDone": return null; // the program starts once this has been answered (AfterResponse)
             case "threads": return Threads();
@@ -89,6 +93,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
             case "lispish/flows": return Flows();
             case "lispish/flowGraph": return FlowGraph(a);
             case "lispish/flowControl": return FlowControl(a);
+            case "lispish/flowStep": return FlowStep(a);
             case "source": return Source(a);
             case "continue": Go(Resume.Continue); return new JsonObject { ["allThreadsContinued"] = true };
             case "next": Go(Resume.StepOver); return null;
@@ -129,6 +134,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
         lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;
+        _debugger.FlowStepped += OnFlowStepped;
+        _debugger.BreakOnFlowError = a["breakOnFlowError"]?.GetValue<bool>() ?? false;
         StartWatching(a["flowStateIntervalMs"]?.GetValue<int>() ?? DefaultFlowStateIntervalMs);
         if (a["lispishSourceRoot"]?.GetValue<string>() is { Length: > 0 } root) MapSourceRoot(root);
     }
@@ -192,13 +199,20 @@ internal sealed partial class Adapter(JsonRpc rpc)
             var reason = stop.Reason switch
             {
                 StopReason.Breakpoint => "breakpoint",
+                StopReason.FunctionBreakpoint => "function breakpoint",
+                StopReason.FlowError => "exception",
                 StopReason.Pause when !_entered => "entry",
                 StopReason.Pause => "pause",
                 _ => "step",
             };
             _entered = true;
             var stopped = new JsonObject { ["reason"] = reason, ["threadId"] = stop.ThreadId, ["allThreadsStopped"] = true };
-            if (stop.Process is { } process)
+            if (stop.Description is { } description)
+            {
+                stopped["text"] = description;
+                stopped["description"] = description;
+            }
+            else if (stop.Process is { } process)
                 stopped["text"] = $"Stopped in process {process.Pid}{(process.Name is { } name ? $" ({name})" : "")}";
             Send("stopped", stopped);
             _resume.Wait();
@@ -297,15 +311,33 @@ internal sealed partial class Adapter(JsonRpc rpc)
 
     private JsonObject SetBreakpoints(JsonObject a)
     {
-        var source = IdOf(a["source"] as JsonObject ?? throw new ArgumentException("setBreakpoints needs a source")) 
+        var source = IdOf(a["source"] as JsonObject ?? throw new ArgumentException("setBreakpoints needs a source"))
             ?? throw new ArgumentException("setBreakpoints needs the path of a source");
-        var lines = a["breakpoints"] is JsonArray list
-            ? list.Select(b => b!["line"]!.GetValue<int>()).ToList()
-            : a["lines"] is JsonArray l ? l.Select(x => x!.GetValue<int>()).ToList() : [];
-        _debugger?.SetBreakpoints(source, lines);
+        var requested = a["breakpoints"] is JsonArray list
+            ? list.Select(b => (Line: b!["line"]!.GetValue<int>(), Condition: b["condition"]?.GetValue<string>(), Hits: b["hitCondition"]?.GetValue<string>())).ToList()
+            : a["lines"] is JsonArray l ? l.Select(x => (Line: x!.GetValue<int>(), Condition: (string?)null, Hits: (string?)null)).ToList() : [];
+        // A line on which a node of a flow is written stops where an item enters the node, and not where the line is evaluated.
+        var nodeLines = NodeLines(source);
+        var nodes = requested.Where(r => nodeLines.Contains(r.Line)).ToList();
+        _debugger?.SetBreakpoints(source, requested.Where(r => !nodeLines.Contains(r.Line)).Select(r => r.Line));
+        _debugger?.SetFlowLineBreakpoints(source, nodes.Select(r => FlowBreakpoint.AtLine(source, r.Line, r.Condition, r.Hits)));
         return new JsonObject
         {
-            ["breakpoints"] = new JsonArray([..lines.Select(line => (JsonNode)new JsonObject { ["verified"] = true, ["line"] = line })]),
+            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)new JsonObject { ["verified"] = true, ["line"] = r.Line })]),
+        };
+    }
+
+    private JsonObject SetFunctionBreakpoints(JsonObject a)
+    {
+        var requested = (a["breakpoints"] as JsonArray ?? [])
+            .Select(b => FlowBreakpoint.Named(b!["name"]!.GetValue<string>(), b["condition"]?.GetValue<string>(), b["hitCondition"]?.GetValue<string>()))
+            .ToList();
+        _debugger?.SetFlowBreakpoints(requested.OfType<FlowBreakpoint>());
+        return new JsonObject
+        {
+            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)(r is null
+                ? new JsonObject { ["verified"] = false, ["message"] = "A function breakpoint names a node of a flow, as flow:name/node, or flow:name/node!error" }
+                : new JsonObject { ["verified"] = true }))]),
         };
     }
 

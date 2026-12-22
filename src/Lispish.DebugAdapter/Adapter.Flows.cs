@@ -189,6 +189,61 @@ internal sealed partial class Adapter
         return new JsonObject { ["id"] = IdOf(flow), ["status"] = Word(status), ["requested"] = action };
     }
 
+    // ---- breakpoints on nodes
+
+    // The lines of a file on which the clause of a node of a flow or pipeline form begins. A file that cannot be read or
+    // parsed has none, and its lines stop as lines.
+    private static HashSet<int> NodeLines(string source)
+    {
+        var lines = new HashSet<int>();
+        try
+        {
+            if (!File.Exists(source)) return lines;
+            foreach (var form in Parser.ParseAll(File.ReadAllText(source))) FindFlowForms(form, lines);
+        }
+        catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
+        {
+            lines.Clear();
+        }
+        return lines;
+    }
+
+    private static readonly string[] NotNodes = ["defaults", "on-error"];
+
+    private static void FindFlowForms(SExprBase form, HashSet<int> lines)
+    {
+        IEnumerable<SExprBase> items = form switch { List l => l, VectorValue v => v.Items, _ => [] };
+        var list = items.ToList();
+        if (form is List { Position.HasLocation: true } && list is [Symbol { Name: "flow" or "pipeline" }, ..])
+            foreach (var child in list.Skip(1))
+                if (child is List { Position.HasLocation: true } clause && !(clause.Take(1).FirstOrDefault() is Symbol head && NotNodes.Contains(head.Name)))
+                    lines.Add(clause.Position.Line);
+        foreach (var child in list) FindFlowForms(child, lines);
+    }
+
+    // ---- stepping items
+
+    private static readonly string[] StepModes = ["node", "item"];
+
+    private JsonObject FlowStep(JsonObject a)
+    {
+        var flow = FlowById(a);
+        var mode = a["mode"]?.GetValue<string>();
+        if (mode is null || !StepModes.Contains(mode))
+            throw new ArgumentException($"The mode of lispish/flowStep is one of {string.Join(", ", StepModes)}");
+        // The answer is to the request. Where the item is now is the lispish/flowStepped event, sent when the flow has
+        // taken the step, which a stopped program cannot do until it goes on.
+        Debugger.Quietly(() => CallGlobal("flow/%step!", flow, new KeywordValue(mode)));
+        return new JsonObject { ["id"] = IdOf(flow), ["mode"] = mode };
+    }
+
+    private void OnFlowStepped(FlowStep step) =>
+        Send("lispish/flowStepped", new JsonObject
+        {
+            ["id"] = step.Flow, ["from"] = step.From, ["node"] = step.Node, ["ended"] = step.Node is null,
+            ["itemSummary"] = step.Item, ["path"] = new JsonArray([..step.Path.Select(n => (JsonNode)n)]),
+        });
+
     // ---- the lispish/flowState event
 
     private void StartWatching(int intervalMs)
