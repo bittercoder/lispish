@@ -5,11 +5,19 @@
 ; Some dictionaries, such as ExpandoObject, have their members only through the interface, so they are read through it.
 ; The cast has to be written where the member is used, as it does not last through a function's result.
 
+; A list, vector or string is read by index, with nth, so has? and get turn it away by name.
+(defgeneric %sequence-or-string? (x))
+(defmethod %sequence-or-string? (x) (vector? x))
+(defmethod %sequence-or-string? ((x list)) true)
+(defmethod %sequence-or-string? ((x lazy-seq)) true)
+(defmethod %sequence-or-string? ((x string)) true)
+
 ; Whether a dictionary has the key, or a set the item. nil is never a key.
 (define (has? coll x)
   "True if a dictionary has the key, or a set the item. nil is never a key."
   (cond (equals coll nil) false
         (or (hash-map? coll) (set? coll)) (%map-has? coll x)
+        (%sequence-or-string? coll) (raise-error nil :blame coll :expected "a dictionary or set")
         (as System.Collections.Generic.IDictionary<string,object> coll)
         (and (not (equals x nil)) (.ContainsKey (as System.Collections.Generic.IDictionary<string,object> coll) x))
         (.GetMethod (.GetType coll) "ContainsKey") (and (not (equals x nil)) (.ContainsKey coll x))
@@ -21,6 +29,7 @@
 (define (get dictionary key & default)
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
   (cond (hash-map? dictionary) (%map-get dictionary key (if (empty? default) nil (first default)))
+        (%sequence-or-string? dictionary) (raise-error nil :blame dictionary :expected "a dictionary")
         (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
                         (has? dictionary key))
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
