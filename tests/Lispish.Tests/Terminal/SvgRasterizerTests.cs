@@ -8,7 +8,7 @@ namespace Lispish.Tests.Terminal;
 /// <summary>The rasteriser of SVG that draws flow pictures without a tool: a valid PNG of the right size, with the picture in it.</summary>
 public class SvgRasterizerTests
 {
-    private sealed record Image(int Width, int Height, byte[] Rgba)
+    internal sealed record Image(int Width, int Height, byte[] Rgba)
     {
         public (byte R, byte G, byte B, byte A) At(int x, int y)
         {
@@ -26,7 +26,7 @@ public class SvgRasterizerTests
     }
 
     /// <summary>Reads a PNG as the format says, checking the signature, each chunk's checksum, and the end.</summary>
-    private static Image Decode(byte[] png)
+    internal static Image Decode(byte[] png)
     {
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, png[..8]);
         var position = 8;
@@ -226,26 +226,14 @@ public class SvgRasterizerTests
         Assert.Equal(new SvgRasterizer().Rasterize("image/svg+xml", svg), new SvgRasterizer().Rasterize("image/svg+xml", svg));
     }
 
-    [Fact]
-    public void EveryGlyphOfTheFontIsFiveWideAndAtMostNineHigh()
-    {
-        for (var c = ' '; c <= '~'; c++)
-        {
-            var rows = BitmapFont.Rows(c);
-            Assert.True(rows.Length <= 9, $"{c}");
-            Assert.All(rows, row => Assert.Equal(5, row.Length));
-            if (c != ' ') Assert.Contains(rows, row => row.Contains('#'));
-        }
-    }
-
     // ---- in the terminal
 
     [Fact]
-    public void ForTheTerminalTheNativeRasterizerComesBeforeTheTools()
+    public void ForTheTerminalTheNativeRasterizerComesAfterTheSvgTools()
     {
         var all = TerminalGraphics.Rasterizers("/nowhere");
-        Assert.IsType<SvgRasterizer>(all[0]);
-        Assert.All(all.Skip(1), r => Assert.IsType<CommandRasterizer>(r));
+        Assert.IsType<SvgRasterizer>(all[2]);
+        Assert.All(all.Where(r => r is not SvgRasterizer), r => Assert.IsType<CommandRasterizer>(r));
     }
 
     [Fact]

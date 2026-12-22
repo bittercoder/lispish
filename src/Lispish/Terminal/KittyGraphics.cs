@@ -46,8 +46,4 @@ public static class KittyGraphics
         if (png.Length < 24 || !png.AsSpan(0, 8).SequenceEqual(signature)) return null;
         return (BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)));
     }
-
-    /// <summary>The columns to draw an image of that many pixels in: its natural size, but no wider than the terminal.</summary>
-    public static int FitColumns(int pixelWidth, int terminalColumns, int cellWidth = 10) =>
-        Math.Max(1, Math.Min(terminalColumns, (pixelWidth + cellWidth - 1) / cellWidth));
 }

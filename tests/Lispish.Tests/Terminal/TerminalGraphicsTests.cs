@@ -24,7 +24,7 @@ public class TerminalGraphicsTests
     {
         public int Calls;
         public bool CanRasterize(string mediaType) => mediaType == media;
-        public byte[]? Rasterize(string mediaType, string data) { Calls++; return png; }
+        public byte[]? Rasterize(string mediaType, string data, RasterSize? size = null) { Calls++; return png; }
     }
 
     private static Display Bundle(params (string, string)[] entries) =>
@@ -68,13 +68,6 @@ public class TerminalGraphicsTests
     {
         Assert.Equal((300, 200), KittyGraphics.PixelSize(Png(300, 200)));
         Assert.Null(KittyGraphics.PixelSize([1, 2, 3]));
-    }
-
-    [Fact]
-    public void ColumnsFitTheTerminalWidthAndNeverEnlarge()
-    {
-        Assert.Equal(30, KittyGraphics.FitColumns(300, 80, cellWidth: 10));
-        Assert.Equal(80, KittyGraphics.FitColumns(2000, 80, cellWidth: 10));
     }
 
     // --- Detection
@@ -131,7 +124,7 @@ public class TerminalGraphicsTests
         var (graphics, output) = Make(true);
         var png = Png(300, 200);
         graphics.Show(Bundle(("text/plain", "pic"), ("image/png", Convert.ToBase64String(png))));
-        Assert.Equal(KittyGraphics.Transmit(png, columns: 30) + "\n", output.ToString());
+        Assert.Equal(KittyGraphics.Transmit(png) + "\n", output.ToString());
     }
 
     [Fact]
@@ -273,7 +266,7 @@ public class ReplGraphicsTests
     private sealed class Mermaid : IImageRasterizer
     {
         public bool CanRasterize(string mediaType) => mediaType == "text/vnd.mermaid";
-        public byte[]? Rasterize(string mediaType, string data) => [1, 2, 3];
+        public byte[]? Rasterize(string mediaType, string data, RasterSize? size = null) => [1, 2, 3];
     }
 
     private static string Run(string input, bool enabled)

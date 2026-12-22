@@ -7,7 +7,7 @@ namespace Lispish.Terminal;
 /// <summary>
 /// Draws the SVG that flow/->svg writes as a PNG, with no tool and no font file: rects (rounded), circles, ellipses, lines,
 /// polygons, polylines, paths (M, L, H, V, C, Z, absolute or relative) filled and stroked with anti-aliasing, and text in a
-/// built-in bitmap font. Colours are #rgb or #rrggbb, none, white, black or transparent, given as attributes. A document that
+/// built-in vector font (Roboto, anti-aliased, at any size). Colours are #rgb or #rrggbb, none, white, black or transparent, given as attributes. A document that
 /// uses anything else (a style sheet, a transform, a gradient, an image) is not drawn, so that a tool can draw it instead.
 /// </summary>
 public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
@@ -22,16 +22,16 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
 
     public bool CanRasterize(string mediaType) => mediaType == MediaType;
 
-    public byte[]? Rasterize(string mediaType, string data)
+    public byte[]? Rasterize(string mediaType, string data, RasterSize? size = null)
     {
         if (mediaType != MediaType) return null;
         try
         {
             using var reader = XmlReader.Create(new StringReader(data), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             var root = XDocument.Load(reader).Root;
-            if (root is null || root.Name.LocalName != "svg" || Unsupported(root) || Size(root) is not var (w, h, ox, oy)) return null;
+            if (root is null || root.Name.LocalName != "svg" || Unsupported(root) || ViewSize(root) is not var (w, h, ox, oy)) return null;
             // a big picture is drawn smaller rather than not at all
-            var drawn = Math.Min(scale, Math.Sqrt(MaxPixels / (w * h)) * 0.99);
+            var drawn = Math.Min(size is { } s ? s.Width / w : scale, Math.Sqrt(MaxPixels / (w * h)) * 0.99);
             if (drawn < 0.25) return null;
             var (width, height) = ((int)Math.Ceiling(w * drawn), (int)Math.Ceiling(h * drawn));
             if (width < 1 || height < 1) return null;
@@ -60,7 +60,7 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
 
     private static double Attr(XElement e, string name, double fallback = 0) => Number((string?)e.Attribute(name)) ?? fallback;
 
-    private static (double Width, double Height, double X, double Y)? Size(XElement root)
+    private static (double Width, double Height, double X, double Y)? ViewSize(XElement root)
     {
         if ((string?)root.Attribute("viewBox") is { } box)
         {
@@ -310,24 +310,15 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
         if (colour is not { } c) return;
         var text = e.Value;
         var size = Attr(e, "font-size", 16);
-        var cell = size / 10 * t.Scale;
-        var total = text.Length * BitmapFont.Advance * cell;
         var (x, y) = t.At(Attr(e, "x"), Attr(e, "y"));
-        x -= ((string?)e.Attribute("text-anchor")) switch { "middle" => total / 2, "end" => total, _ => 0 };
-        var top = y - BitmapFont.Height * cell;
-        var contours = new List<(double, double)[]>();
-        for (var i = 0; i < text.Length; i++)
+        x -= (string?)e.Attribute("text-anchor") switch
         {
-            var rows = BitmapFont.Rows(text[i]);
-            for (var row = 0; row < rows.Length; row++)
-                for (var col = 0; col < rows[row].Length; col++)
-                {
-                    if (rows[row][col] != '#') continue;
-                    var (x0, y0) = (x + (i * BitmapFont.Advance + col) * cell, top + row * cell);
-                    contours.Add([(x0, y0), (x0 + cell, y0), (x0 + cell, y0 + cell), (x0, y0 + cell)]);
-                }
-        }
-
+            "middle" => VectorFont.Width(text, size) * t.Scale / 2,
+            "end" => VectorFont.Width(text, size) * t.Scale,
+            _ => 0,
+        };
+        var contours = new List<(double, double)[]>();
+        VectorFont.Add(contours, text, size * t.Scale, x, y);
         canvas.Fill(contours, c);
     }
 }

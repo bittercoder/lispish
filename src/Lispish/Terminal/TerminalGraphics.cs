@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -8,6 +9,7 @@ public sealed class TerminalGraphics
 {
     private readonly TextWriter _output;
     private readonly Func<int> _columns;
+    private readonly Lazy<CellSize> _cell;
     private readonly IReadOnlyList<IImageRasterizer> _rasterizers;
     private readonly Dictionary<string, byte[]> _cache = [];
     private readonly Dictionary<string, int> _ids = [];
@@ -19,10 +21,12 @@ public sealed class TerminalGraphics
     /// <param name="output">Where text and graphics are written.</param>
     /// <param name="detected">Whether the terminal can draw kitty graphics, as <see cref="Detect"/> found.</param>
     /// <param name="columns">The width of the terminal in columns.</param>
+    /// <param name="cell">The size in pixels of a cell, asked once, when the first picture is drawn.</param>
     public TerminalGraphics(TextWriter output, bool detected, Func<int> columns, IReadOnlyList<IImageRasterizer> rasterizers,
-        bool outputRedirected = false)
+        bool outputRedirected = false, Func<CellSize>? cell = null)
     {
         (_output, _detected, _columns, _rasterizers, _redirected) = (output, detected, columns, rasterizers, outputRedirected);
+        _cell = new Lazy<CellSize>(cell ?? (() => TerminalCells.Default));
     }
 
     /// <summary>The graphics for the real terminal, with the rasterizers that tools on the path give.</summary>
@@ -31,15 +35,15 @@ public sealed class TerminalGraphics
         var variables = System.Environment.GetEnvironmentVariables();
         var env = variables.Keys.Cast<string>().ToDictionary(k => k, k => variables[k]?.ToString() ?? "");
         return new TerminalGraphics(output, Detect(env, Console.IsOutputRedirected), () => Console.WindowWidth,
-            Rasterizers(), Console.IsOutputRedirected);
+            Rasterizers(), Console.IsOutputRedirected, TerminalCells.ForConsole);
     }
 
     /// <summary>
-    /// What draws for the real terminal, in the order tried: the SVG rasteriser of this library, which needs nothing, then the
-    /// tools on the path for what it cannot draw (SVG that goes beyond what flow/->svg writes) and for Mermaid.
+    /// What draws for the real terminal, in the order tried: a tool on the path for SVG (rsvg-convert, resvg), which draws text
+    /// with real fonts, then the SVG rasteriser of this library, which needs nothing, then mermaid-cli for Mermaid.
     /// </summary>
     public static IReadOnlyList<IImageRasterizer> Rasterizers(string? searchPath = null) =>
-        [new SvgRasterizer(), .. CommandRasterizer.Svg(searchPath), CommandRasterizer.Mermaid(searchPath)];
+        [.. CommandRasterizer.Svg(searchPath), new SvgRasterizer(), CommandRasterizer.Mermaid(searchPath)];
 
     /// <summary>auto (what was detected), kitty (always), or off (never).</summary>
     public string Mode
@@ -89,7 +93,8 @@ public sealed class TerminalGraphics
         foreach (var (mediaType, data) in display.Bundle.OrderBy(e => e.Key.StartsWith("image/") ? 0 : 1))
         {
             if (Png(mediaType, data) is not { } png) continue;
-            var columns = KittyGraphics.PixelSize(png) is { } size ? KittyGraphics.FitColumns(size.Width, _columns()) : (int?)null;
+            // an image that fits is shown as it is, at its pixels; one that does not is scaled by the terminal to the columns
+            var columns = KittyGraphics.PixelSize(png) is { } size && size.Width > _columns() * _cell.Value.Width ? _columns() : (int?)null;
             int? id = null;
             if (display.UpdateId is { } updateId)
             {
@@ -113,17 +118,42 @@ public sealed class TerminalGraphics
             try { return Convert.FromBase64String(data); } catch (FormatException) { return null; }
         }
 
-        var key = mediaType + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
+        var size = Target(mediaType, data);
+        var key = mediaType + ":" + size.Width + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
         if (_cache.TryGetValue(key, out var png)) return png;
         // the first that can draw it and does: one that cannot draw a document gives way to the next
         foreach (var rasterizer in _rasterizers.Where(r => r.CanRasterize(mediaType)))
         {
-            png = rasterizer.Rasterize(mediaType, data);
+            png = rasterizer.Rasterize(mediaType, data, size);
             if (png is null) continue;
             _cache[key] = png; // a failure may be a passing one, so it is tried again
             return png;
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The pixels to draw at: a column for each 10 pixels of the document (as its size says), so the picture is as big as it
+    /// would be on a screen, but no wider than the terminal. The scale is the cells' pixels to ten.
+    /// </summary>
+    private RasterSize Target(string mediaType, string data)
+    {
+        var cell = _cell.Value;
+        var fit = _columns();
+        var natural = mediaType == "image/svg+xml" ? SvgWidth(data) : null;
+        var columns = natural is { } w ? Math.Clamp((int)Math.Ceiling(w / 10), 1, fit) : fit;
+        return new RasterSize(columns * cell.Width, cell.Width / 10.0);
+    }
+
+    /// <summary>The width of an SVG document in CSS pixels, from the width or viewBox of its root, or null.</summary>
+    private static double? SvgWidth(string svg)
+    {
+        var root = svg.IndexOf('>');
+        if (root < 0) return null;
+        var head = svg[..root];
+        var match = System.Text.RegularExpressions.Regex.Match(head, "viewBox=\"\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)") is { Success: true } m ? m
+            : System.Text.RegularExpressions.Regex.Match(head, "\\swidth=\"([\\d.]+)(px)?\"");
+        return match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null;
     }
 }

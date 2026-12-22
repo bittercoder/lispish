@@ -1,31 +1,34 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 
 namespace Lispish.Terminal;
 
 /// <summary>
 /// Rasterizes by running a command line tool on a temporary file. The arguments are passed as an array, never through a
-/// shell, with {in} and {out} standing for the paths of the input and output files.
+/// shell, with {in} and {out} standing for the paths of the input and output files. The size arguments are added when a size
+/// is asked for, with {w} for its pixel width and {scale} for its scale.
 /// </summary>
 public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyList<string> arguments, string inputExtension,
-    string? searchPath = null, TimeSpan? timeout = null) : IImageRasterizer
+    string? searchPath = null, TimeSpan? timeout = null, IReadOnlyList<string>? sizeArguments = null) : IImageRasterizer
 {
     private readonly TimeSpan _timeout = timeout ?? TimeSpan.FromSeconds(30);
 
     /// <summary>Draws Mermaid diagrams with mermaid-cli.</summary>
     public static CommandRasterizer Mermaid(string? searchPath = null) =>
-        new("text/vnd.mermaid", "mmdc", ["-q", "-i", "{in}", "-o", "{out}"], ".mmd", searchPath);
+        new("text/vnd.mermaid", "mmdc", ["-q", "-i", "{in}", "-o", "{out}"], ".mmd", searchPath,
+            sizeArguments: ["-s", "{scale}"]);
 
     /// <summary>Draws SVG with rsvg-convert, or resvg.</summary>
     public static IImageRasterizer[] Svg(string? searchPath = null) =>
     [
-        new CommandRasterizer("image/svg+xml", "rsvg-convert", ["-f", "png", "-o", "{out}", "{in}"], ".svg", searchPath),
-        new CommandRasterizer("image/svg+xml", "resvg", ["{in}", "{out}"], ".svg", searchPath),
+        new CommandRasterizer("image/svg+xml", "rsvg-convert", ["-f", "png", "-o", "{out}", "{in}"], ".svg", searchPath, sizeArguments: ["-w", "{w}"]),
+        new CommandRasterizer("image/svg+xml", "resvg", ["{in}", "{out}"], ".svg", searchPath, sizeArguments: ["-w", "{w}"]),
     ];
 
     public bool CanRasterize(string type) => type == mediaType && Find() is not null;
 
-    public byte[]? Rasterize(string type, string data)
+    public byte[]? Rasterize(string type, string data, RasterSize? size = null)
     {
         if (type != mediaType || Find() is not { } executable) return null;
         var directory = Directory.CreateTempSubdirectory("lispish-");
@@ -36,7 +39,9 @@ public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyLi
             File.WriteAllText(input, data, new UTF8Encoding(false));
 
             var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var argument in arguments) start.ArgumentList.Add(argument.Replace("{in}", input).Replace("{out}", output));
+            var all = size is null ? arguments : [.. arguments, .. sizeArguments ?? []];
+            foreach (var argument in all) start.ArgumentList.Add(argument.Replace("{in}", input).Replace("{out}", output)
+                .Replace("{w}", size?.Width.ToString(CultureInfo.InvariantCulture)).Replace("{scale}", size?.Scale.ToString("0.##", CultureInfo.InvariantCulture)));
             using var process = Process.Start(start);
             if (process is null) return null;
             _ = process.StandardOutput.ReadToEndAsync();
