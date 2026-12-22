@@ -180,8 +180,12 @@ public sealed partial class AdapterTests
     {
         Stopped(new JsonObject { ["flowStateIntervalMs"] = 20 });
         var first = _client.Event("lispish/flowState")["body"]!;
-        while (first["nodes"]!["snk"]!["state"]!.GetValue<string>() != "running" || first["nodes"]!["map-1"]!["state"]!.GetValue<string>() != "blocked-on-put")
-            first = _client.Event("lispish/flowState")["body"]!; // the states it went through to get here
+        // The states it went through to get here, which are those the program waited for before it stopped. If this
+        // ended before the last of them, that one would arrive in the quiet that follows, on a machine that is slow enough.
+        while (first["nodes"]!["snk"]!["state"]!.GetValue<string>() != "running"
+               || first["nodes"]!["map-1"]!["state"]!.GetValue<string>() != "blocked-on-put"
+               || first["nodes"]!["in"]!["state"]!.GetValue<string>() != "blocked-on-put")
+            first = _client.Event("lispish/flowState")["body"]!;
         Assert.Equal("demo", first["name"]!.GetValue<string>());
         Assert.Equal("running", first["status"]!.GetValue<string>());
         Assert.False(first["final"]!.GetValue<bool>());
