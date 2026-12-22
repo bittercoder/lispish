@@ -164,7 +164,7 @@ public static class ChanAdapters
             if (chan.Kind == ChanBufferKind.Promise)
                 throw new ArgumentException("a promise channel never drains, so it has no reader");
             _chan = chan;
-            chan.Closed.ContinueWith(_ => CheckDone(), TaskScheduler.Default);
+            chan.Drained.ContinueWith(_ => CheckDone(), TaskScheduler.Default);
         }
 
         public override bool CanCount => true;

@@ -56,6 +56,7 @@ public sealed class Chan
     private Exception? _error;
     private long _totalIn, _totalOut, _totalDropped;
     private readonly TaskCompletionSource _closedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _drainedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private LinkedList<TaskCompletionSource<bool>>? _roomWaiters;
 
     private Chan(ChanBufferKind kind, int capacity, int maxPending)
@@ -110,6 +111,9 @@ public sealed class Chan
 
     /// <summary>A task that completes when the channel is closed. It never faults; the error is <see cref="Error"/>.</summary>
     public Task Closed => _closedSource.Task;
+
+    /// <summary>A task that completes when the channel is closed and no value is left to take. It never faults.</summary>
+    public Task Drained => _drainedSource.Task;
 
     /// <summary>The error the channel was closed with, or null.</summary>
     public Exception? Error { get { lock (_lock) return _error; } }
@@ -472,6 +476,7 @@ public sealed class Chan
                 node = next;
             }
             outbox.Add(take, new ChanTakeResult(ChanTakeStatus.Taken, value));
+            if (_closed && _buffer.Count == 0) _drainedSource.TrySetResult();
             return Outcome.Done;
         }
 
@@ -553,6 +558,7 @@ public sealed class Chan
                     if (take.Commit.TryClaim()) outbox.Add(take, Finished());
                 _takes.Clear();
                 Sync();
+                if (_buffer.Count == 0) _drainedSource.TrySetResult();
                 return true;
             }
         }
