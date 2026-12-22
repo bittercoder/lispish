@@ -92,6 +92,46 @@ public class FlowInspectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_graph_with_a_subflow_is_inspected_by_the_ids_that_would_run()
+    {
+        Assert.Equal("(true false)", await Go("""
+            (define inner (flow inner
+              (:inputs {:in a})
+              (:outputs {:out b})
+              (a (flow/map inc))
+              (b (flow/map inc) :in a)))
+            (define g2 (flow outer
+              (in (flow/source src))
+              (sub (flow/subflow inner) :in in)
+              (snk (flow/sink (lambda (x) x)) :in sub)))
+            (define s (flow/inspect g2))
+            (list (has? (get s :nodes) 'sub/a) (has? (get s :nodes) 'sub))
+            """));
+    }
+
+    [Fact]
+    public async Task A_stopped_flow_with_a_failed_node_is_not_stuck_and_a_failed_status_always_is()
+    {
+        Assert.Equal("(false true :failed nil)", await Go("""
+            (define base {:order '#(a) :nodes {'a {:kind :stage :state :failed :last-error {:at 1 :message "x"}}} :edges #()})
+            (define stopped (flow/why-stuck (assoc base :status :stopped)))
+            (define failed (flow/why-stuck (assoc (assoc base :status :failed) :nodes {'a {:kind :stage :state :done}})))
+            (list (get stopped :stuck?) (get failed :stuck?) (get failed :reason) (get failed :bottleneck))
+            """));
+    }
+
+    [Fact]
+    public async Task A_late_inspect_with_an_older_time_does_not_erase_newer_samples()
+    {
+        Assert.Equal("(true)", await Go("""
+            (define fl (flow/start g))
+            (reset! now 2000) (flow/inspect fl)
+            (reset! now 1000) (flow/inspect fl)
+            (list (= '(2000) (map (lambda (x) (get x :at)) (deref (get fl :samples)))))
+            """));
+    }
+
+    [Fact]
     public async Task The_snapshot_of_a_finished_flow_is_completed_and_every_node_done()
     {
         Assert.Equal("(:completed (:done :done :done) 3 nil)", await Go("""

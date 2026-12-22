@@ -28,6 +28,11 @@
 ; The samples with this one added: those not older than the window, the latest sample at or before its start (the base
 ; that a rate is measured from), and no more than a fixed number.
 (define (%fi-push samples s)
+  (if (and (not (empty? samples)) (< (get s :at) (get (last samples) :at)))
+      samples
+      (%fi-add samples s)))
+
+(define (%fi-add samples s)
   (let (at (get s :at)
         all (append (filter (lambda (x) (< (get x :at) at)) samples) (list s))
         cutoff (- at %fi-window)
@@ -65,9 +70,9 @@
             :rate {:in 0.0 :out 0.0}))
 
 (define (%fi-created graph)
-  (let (ids (get graph :order))
+  (let (flat (flow/inline graph) ids (get flat :order))
     (hash-map :name (get graph :name) :id nil :status :created :at ((deref flow/%clock)) :graph graph :order ids
-              :nodes (reduce (lambda (m id) (assoc m id (%fi-idle-node (get (get graph :nodes) id)))) {} ids)
+              :nodes (reduce (lambda (m id) (assoc m id (%fi-idle-node (get (get flat :nodes) id)))) {} ids)
               :edges #() :diagnosis nil)))
 
 (define (flow/inspect x)
@@ -148,8 +153,9 @@
                    (str (first starved) " is waiting for items and none are arriving, so the flow downstream is idle")))))
 
 (define (%fi-why snapshot)
-  (let (order (%fi-order snapshot) status (get snapshot :status) failed (%fi-failed snapshot order))
+  (let (order (%fi-order snapshot) status (get snapshot :status) failed (and (%fi-in? status '(:running :failed)) (%fi-failed snapshot order)))
     (cond failed failed
+          (equals status :failed) (%fi-verdict :failed nil nil "the flow failed")
           (equals status :paused) (%fi-verdict :paused nil nil "the flow is paused: no worker starts a new item until it is resumed")
           (not (%fi-in? status '(:running :draining))) %fi-fine
           :else (or (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine))))
@@ -182,7 +188,7 @@
         stop (promise-chan)
         ended (promise-chan))
     (go (await (flow/wait fl)) (close! ended))
-    (go (let (live (atom true))
+    (go (let (live (atom true) final (atom false))
           (while (deref live)
                  (let (snapshot (flow/inspect fl))
                    (unless (deref stopped) (f snapshot))
