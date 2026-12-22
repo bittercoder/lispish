@@ -1,4 +1,4 @@
-(needs output strings collections)
+(needs output strings collections ordering)
 
 ; Rich output. A value that is displayable has a bundle: a map of media type to text, which always has "text/plain". A
 ; host that can draw a media type does, and one that cannot shows the plain text.
@@ -33,14 +33,19 @@
 (define (%json-string s)
   (str "\"" (-> (str s) (.Replace "\\" "\\\\") (.Replace "\"" "\\\"") (.Replace "\n" "\\n") (.Replace "\r" "\\r") (.Replace "\t" "\\t")) "\""))
 
+; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
+(define (%json-key k)
+  (let (text (str k))
+    (if (and (keyword? k) (.StartsWith text ":")) (.Substring text 1) text)))
+
 (define (%json x)
   (cond (nil? x) "null"
         (equals x true) "true"
         (equals x false) "false"
         (string? x) (%json-string x)
-        (keyword? x) (%json-string (name x))
-        (hash-map? x) (str "{" (join "," (map (lambda (k) (str (%json-string (if (keyword? k) (name k) k)) ":" (%json (get x k)))) (keys x))) "}")
-        (or (vector? x) (list? x)) (str "[" (join "," (map %json x)) "]")
+        (keyword? x) (%json-string (%json-key x))
+        (hash-map? x) (str "{" (join "," (map (lambda (k) (str (%json-string (%json-key k)) ":" (%json (get x k)))) (sort (lambda (a b) (ordered? (%json-key a) (%json-key b))) (keys x)))) "}")
+        (or (vector? x) (list? x) (instance? (typeof Lispish.ISequence) x)) (str "[" (join "," (map %json x)) "]")
         :else (str x)))
 
 (define (show-json data)
@@ -56,9 +61,7 @@
         line (lambda (row)
                (.TrimEnd (join "  " (map (lambda (i) (pad-right (nth i widths) (nth i row))) (range 0 (count heads))))))
         bundle (str "{\"columns\":" (%json columns) ",\"rows\":" (%json rows) "}"))
-    (displayed { "text/plain" (join "\n" (map line (cons heads cells)))
-               "application/x-lispish-table" bundle}
-               nil)))
+    (displayed (hash-map "text/plain" (join "\n" (map line (cons heads cells))) "application/x-lispish-table" bundle) nil)))
 
 ; Pictures from bytes. A picture is told by the first bytes of it, and its data in a bundle is base64, as media types that
 ; are not text go.
@@ -79,9 +82,7 @@
     (catch System.FormatException e nil)))
 
 (define (%image mime bytes)
-  (displayed { "text/plain" (str "[" mime ", " (.Length bytes) " bytes]")
-             mime (System.Convert:ToBase64String bytes) }
-             nil))
+  (displayed (hash-map "text/plain" (str "[" mime ", " (.Length bytes) " bytes]") mime (System.Convert:ToBase64String bytes)) nil))
 
 (define (show-image x & more)
   "A value that is shown as a picture: (show-image bytes) or (show-image base64-text), or with the media type first, (show-image \"image/png\" data), which says it where the first bytes do not. The bytes are those of a PNG, JPEG, GIF or WebP file."

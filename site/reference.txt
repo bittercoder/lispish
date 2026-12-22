@@ -60,7 +60,7 @@ guide: collections.md
 names: assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]
 area: strings output display format-clojure format-dotnet format-cl fstr
-guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md visuals.md
+guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md displayables.md displayable-protocol.md media-types.md show-forms.md images.md displayables-browser.md displayables-terminal.md displayables-tutorial.md
 see: interpolation.md $
 see: format.md format net-format cj-format printf
 see: common-lisp.md cl-format

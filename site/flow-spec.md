@@ -607,7 +607,7 @@ pure functions of the data (no clock, no randomness, no environment), and they e
 Given a graph, they draw structure only. Given a snapshot (a map with `:status` and a `:graph`, as `inspect` returns), they add state; a
 node that the snapshot does not mention is `:idle` and an edge it does not mention has no occupancy. Reading is by the `:order` of the
 graph, never the order of the `:nodes` map, so equal graphs give equal text. A graph with no nodes draws as its frame only (an empty string
-in ASCII). A graph or a snapshot is also *displayed* (see [showing more than text](visuals.md)) as a bundle of `text/plain`, the ASCII text, and
+in ASCII). A graph or a snapshot is also *displayed* (see [showing more than text](displayables.md)) as a bundle of `text/plain`, the ASCII text, and
 `text/vnd.mermaid`, so that evaluating one draws it.
 
 **Subflows.** A subflow node with nodes is not itself a node of the picture: it is a cluster around its inner nodes, which are drawn with

@@ -14,7 +14,7 @@ each example defines again so that it runs by itself.
 A graph is displayable, so evaluating one draws it where the output can show a diagram (this page does), and gives
 its ASCII text where it cannot. Its display has three forms: the ASCII text, the Mermaid diagram (`text/vnd.mermaid`) and
 the SVG picture (`image/svg+xml`). A page draws the Mermaid, and a terminal that can show images draws the SVG, with
-nothing installed (see [Rich output](visuals.md)):
+nothing installed (see [showing more than text](displayables-terminal.md)):
 
 ```lisp
 (define (add graph id descriptor & refs)

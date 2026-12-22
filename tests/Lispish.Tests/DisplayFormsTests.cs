@@ -37,6 +37,10 @@ public class DisplayFormsTests
     }
 
     [Fact]
+    public void MapKeysAreWrittenInTheOrderOfTheirNames() =>
+        Assert.Equal("""{"a":1,"b":2,"c":3}""", Show("""(show-json {"c" 3 "a" 1 :b 2})""")!.Bundle.Single(e => e.Key == "application/json").Value);
+
+    [Fact]
     public void ShowTableIsATableOfTextWithAnAlignedPlainText()
     {
         var d = Show("""(show-table #("name" "n") #(#("ann" 1) #("bob" 22)))""")!;
@@ -44,6 +48,11 @@ public class DisplayFormsTests
             d.Bundle.Single(e => e.Key == "application/x-lispish-table").Value);
         Assert.Equal("name  n\nann   1\nbob   22", d.PlainText);
     }
+
+    [Fact]
+    public void LazySequencesAreWrittenAsJsonArraysToo() =>
+        Assert.Equal("""{"columns":["n"],"rows":[[1],[2]]}""",
+            Show("""(show-table #("n") (map (lambda (i) (map inc (list i))) (range 0 2)))""")!.Bundle.Single(e => e.Key == "application/x-lispish-table").Value);
 
     [Fact]
     public void ShowImageOfBase64NamesItsTypeAndPlainTextSaysWhatItIs()
