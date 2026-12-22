@@ -379,7 +379,7 @@
     (%ch-each f (get parsed :opts) (get parsed :in))))
 
 (define (ch/sink x & args)
-  "(ch/sink x option... in) puts each item of in on the channel x, or calls the function x on it, and gives a task that completes once in has closed and drained. :close-sink true closes the channel x after. A function takes the options of ch/each."
+  "(ch/sink x option... in) puts each item of in on the channel x, or calls the function x on it, and gives a task that completes once in has closed and drained. :close-sink true closes the channel x after. A function also takes :parallel, :retry, :backoff and :on-error."
   (let (parsed (%ch-args "sink" (%ch-allowed :sink) 1 (cons x args))
         opts (get parsed :opts))
     (if (chan? x)
