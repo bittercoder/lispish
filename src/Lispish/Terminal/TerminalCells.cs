@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Terminal;
 
-/// <summary>The size in pixels of a cell of the terminal.</summary>
-public readonly record struct CellSize(int Width, int Height);
+/// <summary>The size in pixels of a cell of the terminal; Guessed when it could not be found out.</summary>
+public readonly record struct CellSize(int Width, int Height, bool Guessed = false);
 
 /// <summary>What the terminal says of its window: size in cells and in pixels (the pixels are 0 when it does not say).</summary>
 public readonly record struct WindowSize(int Columns, int Rows, int XPixels, int YPixels);
@@ -14,7 +14,7 @@ public readonly record struct WindowSize(int Columns, int Rows, int XPixels, int
 public static partial class TerminalCells
 {
     /// <summary>The cells of a screen at twice the density, for when the terminal does not say.</summary>
-    public static readonly CellSize Default = new(20, 40);
+    public static readonly CellSize Default = new(20, 40, Guessed: true);
 
     /// <summary>
     /// From the pixel size of the window (the ioctl), else the answer to CSI 16 t (the cell size), else CSI 14 t (the text area,
@@ -62,7 +62,9 @@ public static partial class TerminalCells
 
     private static WindowSize? Window()
     {
-        if (OperatingSystem.IsWindows() || Console.IsOutputRedirected) return null;
+        // ioctl takes variadic arguments, which Apple's arm64 passes differently from a fixed call: there the terminal is asked instead
+        if (OperatingSystem.IsWindows() || Console.IsOutputRedirected
+            || (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture != Architecture.X64)) return null;
         var request = OperatingSystem.IsMacOS() ? 0x40087468UL : 0x5413UL; // TIOCGWINSZ
         var size = new WinSize();
         return Ioctl(1, request, ref size) == 0 ? new WindowSize(size.Columns, size.Rows, size.XPixels, size.YPixels) : null;

@@ -40,6 +40,7 @@ public static class Repl
             return input.ReadLine();
         };
         evaluator ??= new Evaluator();
+        graphics?.Prepare();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
         var pager = new ReplPager(output, color, evaluator, graphics is null ? null : graphics.Show);

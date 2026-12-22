@@ -30,7 +30,7 @@
 
 (define (%sv-text s) (%fr-replace-all (str s) %sv-escapes))
 
-; The room for text at a size: 6 tenths of the size a character, rounded up, which the sans-serif fonts (and monospace ones) fit in.
+; The room for text at a size: 6 tenths of the size a character, rounded up, about what a sans-serif font takes on average.
 (define (%sv-width s size) (quot (+ (* 6 size (.Length (str s))) 9) 10))
 
 (define (%sv-a k v) (str " " k "=\"" v "\""))

@@ -63,8 +63,11 @@ public class SharpTerminalTests
     [Fact]
     public void WithNothingToGoOnTheCellsAreThoseOfATwiceDensityScreen()
     {
-        Assert.Equal(new CellSize(20, 40), TerminalCells.Detect(() => null, _ => null));
-        Assert.Equal(new CellSize(20, 40), TerminalCells.Detect(() => new WindowSize(0, 0, 0, 0), _ => "garbage"));
+        Assert.Equal(TerminalCells.Default, TerminalCells.Detect(() => null, _ => null));
+        Assert.Equal(TerminalCells.Default, TerminalCells.Detect(() => new WindowSize(0, 0, 0, 0), _ => "garbage"));
+        Assert.Equal((20, 40), (TerminalCells.Default.Width, TerminalCells.Default.Height));
+        Assert.True(TerminalCells.Default.Guessed);
+        Assert.False(new CellSize(20, 40).Guessed);
     }
 
     // ---- sizes
@@ -189,4 +192,48 @@ public class SharpTerminalTests
                 if (image.At(x, y).R < 128) { left = Math.Min(left, x); right = Math.Max(right, x); }
         Assert.InRange((left + right) / 2.0, 190, 210);
     }
+
+    // ---- review
+
+    [Fact]
+    public void ATerminalThatReportsNoColumnsStillDrawsAtLeastOneColumn()
+    {
+        var (graphics, output) = Make(new Recording("image/svg+xml"), columns: 0);
+        graphics.Show(Bundle(("image/svg+xml", Svg(500))));
+        Assert.Contains("_Ga=T", output.ToString());
+    }
+
+    [Fact]
+    public void WhenTheCellSizeIsGuessedTheTerminalIsToldTheColumnsSoThatAnyDensityFits()
+    {
+        var rasterizer = new Recording("image/svg+xml");
+        var output = new StringWriter { NewLine = "\n" };
+        var graphics = new TerminalGraphics(output, true, () => 80, [rasterizer], cell: () => TerminalCells.Default);
+        graphics.Show(Bundle(("image/svg+xml", Svg(500))));
+        Assert.Equal(KittyGraphics.Transmit(Png(1000, 50), columns: 50) + "\n", output.ToString());
+    }
+
+    [Fact]
+    public void TheWidthOfAnSvgIsReadAfterAnXmlDeclarationWithEitherKindOfQuote()
+    {
+        var rasterizer = new Recording("image/svg+xml");
+        var (graphics, _) = Make(rasterizer);
+        graphics.Show(Bundle(("image/svg+xml", "<?xml version=\"1.0\"?>\n<!-- c -->\n<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100'/>")));
+        Assert.Equal(20 * 16, rasterizer.Size?.Width);
+    }
+
+    [Theory]
+    [InlineData(1280, 1000)]
+    [InlineData(1700, 847)]
+    [InlineData(800, 333)]
+    public void TheWidthDrawnIsExactlyTheWidthAskedFor(int width, int viewWidth)
+    {
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {viewWidth} 77\"><rect width=\"3\" height=\"3\"/></svg>";
+        var image = SvgRasterizerTests.Decode(new SvgRasterizer().Rasterize("image/svg+xml", svg, new RasterSize(width, 1))!);
+        Assert.Equal(width, image.Width);
+    }
+
+    [Fact]
+    public void ACharacterBeyondTheBasicPlaneIsOneGlyph() =>
+        Assert.Equal(VectorFont.Width("?", 20), VectorFont.Width("\U0001F600", 20));
 }

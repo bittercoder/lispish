@@ -73,6 +73,12 @@ public sealed class TerminalGraphics
             || term is "xterm-kitty" or "xterm-ghostty" || env.Keys.Any(k => k.StartsWith("REX_"));
     }
 
+    /// <summary>Finds the size of a cell now, if pictures will be drawn, rather than during the first one: asking the terminal reads its keyboard.</summary>
+    public void Prepare()
+    {
+        if (Enabled) _ = _cell.Value;
+    }
+
     /// <summary>Writes the display: an image and a newline if one can be drawn, otherwise its plain text.</summary>
     public void Show(Display display)
     {
@@ -83,9 +89,11 @@ public sealed class TerminalGraphics
         if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml"))
         {
             _hinted = true;
-            _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams, or rsvg-convert to draw SVG that is beyond this program, here. Shown as text.");
+            _output.WriteLine("; Install rsvg-convert to draw SVG here, or mermaid-cli (mmdc) to draw diagrams. Shown as text.");
         }
     }
+
+    private int Columns => Math.Max(1, _columns());
 
     private bool Draw(Display display)
     {
@@ -93,8 +101,13 @@ public sealed class TerminalGraphics
         foreach (var (mediaType, data) in display.Bundle.OrderBy(e => e.Key.StartsWith("image/") ? 0 : 1))
         {
             if (Png(mediaType, data) is not { } png) continue;
-            // an image that fits is shown as it is, at its pixels; one that does not is scaled by the terminal to the columns
-            var columns = KittyGraphics.PixelSize(png) is { } size && size.Width > _columns() * _cell.Value.Width ? _columns() : (int?)null;
+            // an image that fits is shown as it is, at its pixels; one that does not is scaled by the terminal to the columns, as
+            // is any when the size of a cell is a guess (the columns are those of its pixels at the cells guessed)
+            var cell = _cell.Value;
+            var columns = KittyGraphics.PixelSize(png) is not { } size ? (int?)null
+                : size.Width > Columns * cell.Width ? Columns
+                : cell.Guessed ? Math.Max(1, (size.Width + cell.Width - 1) / cell.Width)
+                : (int?)null;
             int? id = null;
             if (display.UpdateId is { } updateId)
             {
@@ -140,20 +153,19 @@ public sealed class TerminalGraphics
     private RasterSize Target(string mediaType, string data)
     {
         var cell = _cell.Value;
-        var fit = _columns();
+        var fit = Columns;
         var natural = mediaType == "image/svg+xml" ? SvgWidth(data) : null;
         var columns = natural is { } w ? Math.Clamp((int)Math.Ceiling(w / 10), 1, fit) : fit;
         return new RasterSize(columns * cell.Width, cell.Width / 10.0);
     }
 
-    /// <summary>The width of an SVG document in CSS pixels, from the width or viewBox of its root, or null.</summary>
+    /// <summary>The width of an SVG document in CSS pixels, from the viewBox or width of its root, or null.</summary>
     private static double? SvgWidth(string svg)
     {
-        var root = svg.IndexOf('>');
-        if (root < 0) return null;
-        var head = svg[..root];
-        var match = System.Text.RegularExpressions.Regex.Match(head, "viewBox=\"\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)") is { Success: true } m ? m
-            : System.Text.RegularExpressions.Regex.Match(head, "\\swidth=\"([\\d.]+)(px)?\"");
+        var open = System.Text.RegularExpressions.Regex.Match(svg, "<svg\\b[^>]*>");
+        if (!open.Success) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(open.Value, "viewBox=[\"']\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)");
+        if (!match.Success) match = System.Text.RegularExpressions.Regex.Match(open.Value, "\\swidth=[\"']([\\d.]+)(px)?[\"']");
         return match.Success && double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width > 0 ? width : null;
     }
 }

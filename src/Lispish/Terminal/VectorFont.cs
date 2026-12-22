@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Lispish.Terminal;
 
@@ -15,7 +16,8 @@ internal static partial class VectorFont
 
     private static readonly Lazy<Dictionary<char, Glyph>> Glyphs = new(Parse);
 
-    private static Glyph Of(char c) => Glyphs.Value.TryGetValue(c, out var glyph) ? glyph : Glyphs.Value['?'];
+    private static Glyph Of(Rune r) =>
+        r.IsBmp && Glyphs.Value.TryGetValue((char)r.Value, out var glyph) ? glyph : Glyphs.Value['?'];
 
     private static Dictionary<char, Glyph> Parse()
     {
@@ -41,19 +43,19 @@ internal static partial class VectorFont
     }
 
     /// <summary>How wide the text is at a font size, in the units of the size.</summary>
-    public static double Width(string text, double size) => text.Sum(c => Of(c).Advance) * size / UnitsPerEm;
+    public static double Width(string text, double size) => text.EnumerateRunes().Sum(r => Of(r).Advance) * size / UnitsPerEm;
 
     /// <summary>Adds the outlines of the text, its baseline starting at (x, y), to the contours as polygons.</summary>
     public static void Add(List<(double X, double Y)[]> contours, string text, double size, double x, double y)
     {
         var k = size / UnitsPerEm;
-        foreach (var c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
             var current = new List<(double, double)>();
             (double X, double Y) last = default;
             (double, double) At(double gx, double gy) => (x + gx * k, y - gy * k);
             void Close() { if (current.Count > 2) contours.Add([.. current]); current = []; }
-            foreach (var (op, a) in Of(c).Path)
+            foreach (var (op, a) in Of(rune).Path)
             {
                 switch (op)
                 {
@@ -85,7 +87,7 @@ internal static partial class VectorFont
             }
 
             Close();
-            x += Of(c).Advance * k;
+            x += Of(rune).Advance * k;
         }
     }
 }

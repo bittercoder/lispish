@@ -124,7 +124,7 @@ public class TerminalGraphicsTests
         var (graphics, output) = Make(true);
         var png = Png(300, 200);
         graphics.Show(Bundle(("text/plain", "pic"), ("image/png", Convert.ToBase64String(png))));
-        Assert.Equal(KittyGraphics.Transmit(png) + "\n", output.ToString());
+        Assert.Equal(KittyGraphics.Transmit(png, columns: 15) + "\n", output.ToString());
     }
 
     [Fact]

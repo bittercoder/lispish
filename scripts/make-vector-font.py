@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes the outlines of printable ASCII from a TrueType font as the text that src/Lispish/Terminal/VectorFont.Data.cs holds.
+"""Writes the outlines of printable ASCII from a TrueType font as the text that the constant Data of
+src/Lispish/Terminal/VectorFontData.cs holds (each line indented, inside a raw string literal).
 Usage: make-vector-font.py Roboto-Regular.ttf > glyphs.txt   (needs fontTools). One line a glyph: code, advance, then path
 commands in font units (M x y, L x y, Q cx cy x y, Z), y up."""
 import sys

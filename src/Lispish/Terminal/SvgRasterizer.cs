@@ -33,7 +33,7 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
             // a big picture is drawn smaller rather than not at all
             var drawn = Math.Min(size is { } s ? s.Width / w : scale, Math.Sqrt(MaxPixels / (w * h)) * 0.99);
             if (drawn < 0.25) return null;
-            var (width, height) = ((int)Math.Ceiling(w * drawn), (int)Math.Ceiling(h * drawn));
+            var (width, height) = ((int)Math.Ceiling(w * drawn - 1e-6), (int)Math.Ceiling(h * drawn - 1e-6));
             if (width < 1 || height < 1) return null;
             var canvas = new Canvas(width, height);
             if (!Draw(root, canvas, new Transform(drawn, ox, oy), 0)) return null;
