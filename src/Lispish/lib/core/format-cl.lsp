@@ -67,8 +67,7 @@
 (define (%cl-integer value parameters colon? at? radix)
   (let (digits (cond (not (integer? value)) (str value)
                      (equals radix 10) (net-format (if colon? "N0" "D") value)
-                     (equals radix 16) (net-format "x" value)
-                     :else (System.Convert:ToString value radix))
+                     :else (%signed-radix value radix))
         signed (if (and at? (integer? value) (>= value 0)) (str "+" digits) digits))
     (pad-left (%cl-parameter parameters 0 0) signed (%cl-parameter parameters 1 #\space))))
 

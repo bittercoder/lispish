@@ -55,7 +55,7 @@ export function mountRepl(container, runtime = createRuntime()) {
         promptText.textContent = prompt(module);
         evaluateButton.disabled = running || deciding;
         offerStop(running || deciding);
-        status.textContent = state === 'loading' ? 'Loading the runtime (about 8 MB)…'
+        status.textContent = state === 'loading' ? 'Loading the runtime (about 10 MB)…'
             : state === 'failed' ? 'The runtime could not be loaded. Check your connection and reload the page.'
                 : running ? 'Running…' : '';
     }
