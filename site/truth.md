@@ -13,7 +13,7 @@ Only `false` and `nil` count as false. Everything else is true, including `0`, `
 ;=> "false"
 ```
 
-`nil` stands for no value, and is .NET's `null`. Unlike Common Lisp, it is not the same as the empty list `()`,
+`nil` means no value, and is .NET's `null`. Unlike Common Lisp, it isn't the same as the empty list `()`,
 although the sequence functions treat it as empty.
 
 ```lisp
@@ -25,7 +25,7 @@ although the sequence functions treat it as empty.
 
 ## nil? and empty?
 
-`nil?` asks whether a value is `nil`, and nothing else is. In particular the empty list is not.
+`nil?` returns `true` only for `nil`.
 
 ```lisp
 (nil? nil)
@@ -36,9 +36,10 @@ although the sequence functions treat it as empty.
 ;=> false
 ```
 
-`empty?` asks whether a sequence has nothing in it. It is true of `nil` and of the empty list, and fails for something
-that is not a sequence. It is the usual test for the end of a list in a recursive function. The Common Lisp `null`, which
-is true of `nil` and `()` and false of everything else, is in the [`common-lisp` module](common-lisp.md).
+`empty?` returns `true` for a sequence with nothing in it, including `nil` and the empty list. For a value that isn't
+a sequence, such as a number or a string, it throws. Use it to test for the end of a list in a recursive function.
+
+The Common Lisp `null`, which returns `true` for `nil` and `()`, is in the [`common-lisp` module](common-lisp.md).
 
 ```lisp
 (empty? ())
@@ -63,28 +64,41 @@ is true of `nil` and `()` and false of everything else, is in the [`common-lisp`
 
 ## Equality
 
-`equals` is true when two values have the same type and value. It never fails.
-
-`=` compares numbers by value, much as `==` does in C#, so `1` equals `1.0`. It raises an error for values of
-different kinds, rather than answering false. Anything may be compared with `nil`. Lists are compared item by item, and maps and sets by what they hold, in any order.
+`=` compares numbers by value, much as `==` does in C#, so `1` equals `1.0`. It throws for values of different kinds.
+You can compare anything with `nil`.
 
 ```lisp
 (= 1 1.0)
 ;=> true
-(equals 1 1.0)
-;=> false
-(= (list 1 2) (list 1 2))
-;=> true
-(= {:a 1 :b 2} {:b 2 :a 1})
-;=> true
-(equals 1 "1")
+(= 1 nil)
 ;=> false
 (= 1 "1")
 ;error> cannot compare
 ```
 
-Some pairs of numbers cannot be compared with `=`, `<` and the rest without converting one first, as in C#: a decimal
-or big integer with a float or double, for example.
+Lists are compared item by item, and maps and sets by what they hold, in any order. The items inside have to be of the
+same type to be equal.
+
+```lisp
+(= (list 1 2) (list 1 2))
+;=> true
+(= {:a 1 :b 2} {:b 2 :a 1})
+;=> true
+(= (list 1) (list 1.0))
+;=> false
+```
+
+`equals` returns `true` only when two values have the same type and value. It never throws.
+
+```lisp
+(equals 1 1.0)
+;=> false
+(equals 1 "1")
+;=> false
+```
+
+Some pairs of numbers can't be compared without converting one first. A decimal can only be compared with a decimal,
+an integer or a byte. A big integer can't be compared with a float or double.
 
 ```lisp
 (= 0.5M (decimal 0.5))
@@ -93,19 +107,26 @@ or big integer with a float or double, for example.
 ;error> convert one first
 ```
 
-## not=, != and xor
+## Not equal, not and xor
 
-`not=` is true when its arguments are not all equal, and `!=` is the same function spelled as in C#. `xor` is true when exactly one of its two arguments is true.
+`not` returns `true` for `false` and `nil`, and `false` for everything else. `xor` returns `true` when exactly one of
+its two arguments is true.
 
 ```lisp
-(not= 1 2)
-;=> true
-(not= 1 1)
-;=> false
-(!= 1 2)
+(not nil)
 ;=> true
 (xor true false)
 ;=> true
 (xor true true)
+;=> false
+```
+
+`not=` returns `true` when its arguments aren't all equal. `!=` is the same function, spelled as in C#. `/=` returns
+`true` only when no two arguments are equal.
+
+```lisp
+(not= 1 2 1)
+;=> true
+(/= 1 2 1)
 ;=> false
 ```

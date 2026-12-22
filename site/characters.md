@@ -1,7 +1,6 @@
 # Strings and characters
 
-Strings are .NET strings, so their methods and properties work on them. The escapes are `\\`, `\"`, `\n`, `\r`,
-`\t`, `\uXXXX` and `\u{X...}`.
+Strings are .NET strings, so their methods and properties work on them.
 
 ```lisp
 (.Length "lispish")
@@ -10,13 +9,20 @@ Strings are .NET strings, so their methods and properties work on them. The esca
 ;=> "LISPISH"
 (System.String:Concat "Total: " 42)
 ;=> "Total: 42"
+```
+
+The escapes in a string are `\\`, `\"`, `\n`, `\r`, `\t`, `\uXXXX` and `\u{X...}`. Any other escape is an error.
+
+```lisp
 (System.Console:WriteLine "one\ntwo")
 ;out> one
 ;out> two
 ```
 
-A character is written with `#\`. Some have names: `#\space`, `#\newline`, `#\tab`, `#\return` and `#\nul`. Any can be
-given by its code, as in `#\x41`, or by four hex digits, as in `#\u03BB`. A character is a whole Unicode code point, so an emoji is one character.
+## Characters
+
+A character is written with `#\`. You can write it as itself, by name, or by its code in hex: `#\x41` or `#\u03BB`.
+The names are `#\space`, `#\newline`, `#\tab`, `#\return` and `#\nul`.
 
 ```lisp
 #\a
@@ -27,4 +33,17 @@ given by its code, as in `#\x41`, or by four hex digits, as in `#\u03BB`. A char
 ;=> #\λ
 ```
 
-To build strings from values, see [interpolation](interpolation.md).
+A character is a whole Unicode code point, so an emoji is one character. A .NET method is given a `char` for a code up
+to `FFFF`, and a `System.Text.Rune` for a higher one.
+
+A string's length counts UTF-16 units, as in C#. A string isn't a list, so `first` doesn't take one. Call
+`.ToCharArray` to get its characters.
+
+```lisp
+(.Length "😀")
+;=> 2
+(first "abc")
+;error> a String
+```
+
+To build strings from values, see [building strings](strings.md).

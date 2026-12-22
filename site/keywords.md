@@ -1,9 +1,10 @@
 # Keywords and symbols
 
-A keyword, such as `:name`, is a constant that stands for itself. A symbol is a name, and evaluating it looks up
-what it is bound to. Both are case-sensitive.
+A keyword, such as `:name`, is a constant that evaluates to itself. A symbol is a name, and evaluating it looks up the
+value it's bound to. Both are case-sensitive.
 
-Quoting with `'` gives an expression as it is written, without evaluating it.
+[Quoting](quoting.md) with `'` returns an expression as it's written, without evaluating it. That is how you get a
+symbol as a value.
 
 ```lisp
 (define answer 42)
@@ -16,4 +17,16 @@ answer
 ;=> :answer
 '(+ 1 answer)
 ;=> (+ 1 answer)
+```
+
+Keywords are the usual keys of a [map](collections.md). Unlike Clojure, a keyword isn't a function, so look an entry
+up with `get`.
+
+```lisp
+(define book {:title "Emma"})
+
+(get book :title)
+;=> "Emma"
+(:title book)
+;error> Only a function can be called
 ```

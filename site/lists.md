@@ -1,7 +1,9 @@
 # Lists
 
-Lists are immutable linked lists. Make one with `list`, or quote one. `cons` puts an item in front, `first` and
-`rest` take a list apart (`car` and `cdr` also work), and the original is never changed.
+Lists are immutable linked lists. Make one with `list`, or quote one.
+
+`cons` returns a list with an item put in front. `first` and `rest` take a list apart, and you can also call them
+`car` and `cdr`. None of them changes the original.
 
 ```lisp
 (define numbers (list 1 (+ 1 1) 3))
@@ -20,13 +22,24 @@ numbers
 ;=> (a (b 1) "c")
 ```
 
-For a run of items read by position, a map from keys to values, or a set, see [collections](collections.md): `#(1 2 3)`,
-`{:a 1}` and `#{1 2}`. They never change either.
+The second argument of `cons` has to be a sequence or `nil`. There are no dotted pairs as in Common Lisp.
+
+```lisp
+(cons 1 nil)
+;=> (1)
+(first ())
+;=> nil
+(rest ())
+;=> ()
+```
+
+To read items by position, use a vector, `#(1 2 3)`. For keys and values use a map, `{:a 1}`, and for a set
+`#{1 2}`. These [collections](collections.md) are immutable too.
 
 ## What is a list
 
-`list?` says whether a value is a list. The [lazy sequences](lazy.md) that `map`, `filter` and `range` give are not,
-even with another item put in front, and neither is `nil`.
+`list?` returns `true` if a value is a list. It returns `false` for `nil`, and for the [lazy sequences](lazy.md) that
+`map`, `filter` and `range` return, even with another item put in front.
 
 ```lisp
 (list? (list 1 2))
@@ -43,10 +56,10 @@ even with another item put in front, and neither is `nil`.
 
 ## car and cdr combined
 
-`caar`, `cadr`, `cddr` and the other combinations of `car` and `cdr`, up to `cddddr`, take lists apart several steps
-at once. The letters are read from the right: an `a` takes the `first` and a `d` takes the `rest`, so `cadr` is the
-first of the rest, which is the second item. There are all the combinations of two and three, and `cadddr` and
-`cddddr` of four.
+Functions such as `cadr` take several steps into a list at once. Read the letters from the right: an `a` takes the
+`first` and a `d` takes the `rest`. `cadr` is the first of the rest, which is the second item. `second` does the same.
+
+There is one for every combination of two and three letters, plus `cadddr` and `cddddr`.
 
 ```lisp
 (define items (list (list "a" "b") "c" "d" "e"))
@@ -65,7 +78,7 @@ first of the rest, which is the second item. There are all the combinations of t
 ;=> ("b")
 ```
 
-Past the end of a list, the `first` of it is `nil` and the `rest` of it is empty.
+Past the end of a list, an `a` returns `nil` and a `d` returns the empty list.
 
 ```lisp
 (cadr (list 1))
@@ -76,9 +89,9 @@ Past the end of a list, the `first` of it is `nil` and the `rest` of it is empty
 
 ## Pairs
 
-A list never changes. When you need two values that can be replaced, use a pair. `pair` makes one, `pair-first` and
-`pair-second` read it, and `set-pair-first!` and `set-pair-second!` replace what it holds. A pair is only equal to
-itself, as a .NET object is, even if another pair holds the same values.
+A pair holds two values that you can replace. `pair` makes one, and `pair-first` and `pair-second` read it.
+`set-pair-first!` and `set-pair-second!` replace a value. A pair is only equal to itself, even if another pair holds
+the same values.
 
 ```lisp
 (define p (pair 1 2))

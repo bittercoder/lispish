@@ -1,14 +1,21 @@
 # Conditionals
 
-`if` takes a test, what to do if it is true, and optionally what to do if not. Only `false` and `nil` are false.
-`when` and `unless` have no else, and can have several expressions in the body.
+`if` takes a test, what to do if it's true, and optionally what to do if it isn't. Only `false` and `nil` are
+[false](truth.md). `if` returns the value of the branch it takes.
 
 ```lisp
 (if (> 2 1) "yes" "no")
 ;=> "yes"
 (if false "yes")
 ;=> nil
+```
 
+## when and unless
+
+`when` runs its body if the test is true, and `unless` if it's false. They have no else, and the body can have several
+expressions. They return `nil` when the body doesn't run.
+
+```lisp
 (when (> 2 1)
   (System.Console:WriteLine "checking")
   "done")
@@ -16,7 +23,12 @@
 ;=> "done"
 ```
 
-`cond` tries tests in order. Use `:else`, which is true like any keyword, for the last one.
+`do` groups several expressions into one and returns the last value. Use it in a branch of `if`.
+
+## cond and case
+
+`cond` tries tests in order, and returns `nil` if none is true. Use `:else` for the last test. It's true, like any
+keyword.
 
 ```lisp
 (define (size n)
@@ -28,8 +40,8 @@
 ;=> ("small" "medium" "large")
 ```
 
-`case` compares a value with constants. A list of constants matches any of them, and a final expression on its own
-is the default. Without one, a value that matches nothing is an error.
+`case` compares a value with constants. A list of constants matches any of them, and a final expression on its own is
+the default. Without a default, a value that matches nothing is an error.
 
 ```lisp
 (define (describe n)
@@ -44,7 +56,14 @@ is the default. Without one, a value that matches nothing is an error.
 ;error> no clause matches 9
 ```
 
-`and` and `or` stop as soon as the answer is known, and give the value that decided it.
+The constants aren't evaluated, so a name is compared as a symbol. The value has to be of the same type as the
+constant, so `1.0` doesn't match `1`.
+
+To choose by the shape of a value, and name its parts, use [pattern matching](pattern-matching.md).
+
+## and, or
+
+`and` and `or` stop as soon as the answer is known, and return the value that decided it.
 
 ```lisp
 (or nil "fallback")
@@ -54,6 +73,8 @@ is the default. Without one, a value that matches nothing is an error.
 (and false (/ 1 0))
 ;=> false
 ```
+
+## Naming a value you test
 
 `if-let` and `when-let` name a value and test it at the same time.
 
@@ -68,7 +89,3 @@ is the default. Without one, a value that matches nothing is an error.
 (first-big (list 1 2))
 ;=> "none"
 ```
-
-`do` groups several expressions into one and gives the last value, for places such as the branches of `if`.
-
-To choose by the shape of a value, and name its parts as well, see [pattern matching](pattern-matching.md).

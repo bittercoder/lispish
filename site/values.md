@@ -3,7 +3,7 @@
 A program is made of expressions. Each expression returns a value.
 
 Numbers, strings, characters, keywords, `true`, `false`, `nil` and the empty list evaluate to themselves. A symbol
-evaluates to the value it's bound to. Any other list is a call.
+evaluates to the value it's bound to. Any other list is a call, or a special form such as `if`.
 
 A vector `#(...)`, a map `{...}` or a set `#{...}` evaluates what it holds. The result is a new vector, map or set.
 

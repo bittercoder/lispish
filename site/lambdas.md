@@ -1,9 +1,9 @@
 # Functions as values
 
-A function is a value, like a delegate in C#: it can be passed, returned and kept.
+A function is a value, like a delegate in C#. You can pass it to a function, return it and keep it.
 
-`lambda` makes a function without a name. `=>` is a shorter way to write it: `(=> x body)` for one parameter,
-`(=> (a b) body)` for several.
+`lambda` makes a function without a name. `=>` is a shorter way to write it. Use `(=> x body)` for one parameter, and
+`(=> (a b) body)` for several or none.
 
 ```lisp
 (map (lambda (x) (* x 10)) (list 1 2 3))
@@ -14,13 +14,22 @@ A function is a value, like a delegate in C#: it can be passed, returned and kep
 ;=> 3
 ```
 
-`apply` calls a function with the items of a list as its arguments. `partial` fixes the first arguments, `comp`
-joins functions (the rightmost runs first) and `complement` negates a predicate.
+Parameters and scope work as they do for [named functions](functions.md).
+
+## Building functions from functions
+
+`apply` calls a function with the items of a sequence as its arguments. The sequence comes last, and any arguments
+before it are passed first.
 
 ```lisp
 (apply + 1 2 (list 3 4))
 ;=> 10
+```
 
+`partial` returns a function with its first arguments already given. `comp` joins functions, and the rightmost runs
+first.
+
+```lisp
 (define add-ten (partial + 10))
 (add-ten 5)
 ;=> 15
@@ -28,7 +37,11 @@ joins functions (the rightmost runs first) and `complement` negates a predicate.
 (define double-then-add (comp add-ten (partial * 2)))
 (double-then-add 5)
 ;=> 20
+```
 
+`complement` returns a function with the opposite answer of a predicate.
+
+```lisp
 (filter (complement empty?) (list (list 1) () (list 2)))
 ;=> ((1) (2))
 ```

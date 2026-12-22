@@ -83,7 +83,11 @@
                             ") for a case with no fields"))
           :else (%union-define-records name cases))))
 
+;  name? of the union would replace the test of a case of the same name, and then call itself. A lone case needs no other
+; test, as it is the whole union.
 (define (%union-define-records name cases)
+  (when (and (> (count cases) 1) (some (lambda (c) (equals (str (first c)) (str name))) cases))
+    (%union-fail "defunion" (str name " is the name of the union, so it can only name a case that is the only one")))
   (%union-check-cases name cases '())
   (%union-forget name)
   (put! %union-cases (str name) (map (lambda (c) (map str c)) cases))
@@ -91,6 +95,8 @@
     (put! %case-unions (str (first c)) (cons (str name) (map str (rest c)))))
   (let (x (gensym "x"))
     `(do ,@(map (lambda (c) `(defrecord ,(first c) ,(rest c))) cases)
-       (define (,(symbol (str name "?")) ,x)
-         (or ,@(map (lambda (c) `(,(symbol (str (first c) "?")) ,x)) cases)))
+       ,@(if (equals (str (first (first cases))) (str name))
+             '()
+             (list `(define (,(symbol (str name "?")) ,x)
+                      (or ,@(map (lambda (c) `(,(symbol (str (first c) "?")) ,x)) cases)))))
        ',name)))

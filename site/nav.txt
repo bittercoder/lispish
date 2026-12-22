@@ -29,6 +29,8 @@ lists.md
 [Functions and control flow]
 conditionals.md
 pattern-matching.md
+matching-data.md
+custom-patterns.md
 lambdas.md
 pipelines.md
 recursion.md
