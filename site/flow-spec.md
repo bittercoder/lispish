@@ -645,9 +645,12 @@ a `; ` when it has.
   `blocked` (for `:blocked-on-put` and `:blocked-on-take`), `failed`, `done`. Graphs have no class suffix.
 - Edges: `from --> to`, or `from -->|label| to`. A label of only letters, digits, spaces and `, / * _ . -` is written as it is, and any other
   (a `;` or a bracket, as in a label with an occupancy) in quotes after the escapes: `from -->|"slide 10; 3/16"| to`.
-- A snapshot has a key before them, unless `:key false` is given: `subgraph zkey["State"]`, `direction LR`, and a node
-  `zkey_<class>["<class><br/>what it says"]:::<class>` for each of the five classes, then `end`. Its ids start with `zkey`,
-  which no node's id does, as those start with `n_`. A UI that patches the classes of the nodes asks for `:key false`.
+- A snapshot has a key, unless `:key false` is given, as a column of its own before the flow: `subgraph zkey["State"]`,
+  `direction TB`, a node `zkey_<class>["<class><br/>what it says"]:::<class>` for each of the five classes, a line that
+  chains them with links that are not drawn, `zkey_idle ~~~ zkey_running ~~~ ...`, and `end`. After the edges comes
+  `zkey ~~~ <id>` for each node that no edge ends at, so that the flow follows the key, to its right. The ids start
+  with `zkey`, which no node's id does, as those start with `n_`. A UI that patches the classes of the nodes asks for
+  `:key false`.
 - Then, always, exactly these five lines, in this order, so a UI can patch classes:
 
 ```text

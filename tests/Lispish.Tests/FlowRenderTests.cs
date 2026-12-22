@@ -221,13 +221,16 @@ public class FlowRenderTests
             Classes), Eval("(flow/->mermaid running :key false)"));
 
     [Fact]
-    public void ASnapshotHasAKeyToTheColoursInMermaid()
+    public void ASnapshotHasAKeyToTheColoursInMermaid_InAColumnBeforeTheFlow()
     {
         var text = Eval("(flow/->mermaid running)");
-        Assert.Contains("  subgraph zkey[\"State\"]\n    direction LR\n", text);
+        Assert.StartsWith("flowchart LR\n  subgraph zkey[\"State\"]\n    direction TB\n", text);
         Assert.Contains("    zkey_idle[\"idle<br/>not started\"]:::idle", text);
         Assert.Contains("    zkey_blocked[\"blocked<br/>waiting to put or take\"]:::blocked", text);
-        Assert.Contains("    zkey_done[\"done<br/>finished\"]:::done\n  end\n", text);
+        Assert.Contains("    zkey_idle ~~~ zkey_running ~~~ zkey_blocked ~~~ zkey_failed ~~~ zkey_done\n  end\n", text);
+        Assert.True(text.IndexOf("zkey_done[", StringComparison.Ordinal) < text.IndexOf("n_orders_queue([", StringComparison.Ordinal), "the key comes first");
+        Assert.Contains("  zkey ~~~ n_orders_queue\n", text);
+        Assert.DoesNotContain("zkey ~~~ n_parse_order", text); // only what nothing feeds
         Assert.Equal(Eval("(flow/->mermaid running :key true)"), text);
     }
 

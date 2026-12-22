@@ -337,7 +337,8 @@ mention are drawn as idle and without a count.
 (show-mermaid (flow/->mermaid snapshot))
 ```
 
-A snapshot is drawn with a key under it, a box titled *State* that shows each colour with what it says: idle (not
+A snapshot is drawn with a key, a box titled *State* that shows each colour with what it says (in a column before the flow
+in Mermaid, and in a row under the picture in SVG): idle (not
 started), running (working), blocked (waiting to put or take), failed (ended with an error) and done (finished). The
 Mermaid, DOT and SVG forms all have it. A graph that is not a snapshot has no states to explain, so it has none. To leave it
 out, as for a picture that is part of a larger one, give `:key false` after the graph:

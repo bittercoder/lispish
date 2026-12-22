@@ -290,19 +290,30 @@
   (let (given (if (empty? opts) {} (apply hash-map opts)))
     (not (equals (get given :key) false))))
 
+; The key is a column of its own at the left, before the flow. Mermaid lays out what is not linked as blocks under one another,
+; so the nodes of the key are chained with links that are not drawn (~~~), which also keeps them in a column, and the key is
+; joined in the same way to the nodes that nothing feeds, so that the flow follows it.
 (define (%fr-mm-key)
-  (concat (list "  subgraph zkey[\"State\"]" "    direction LR")
+  (concat (list "  subgraph zkey[\"State\"]" "    direction TB")
           (map (lambda (s) (str "    zkey_" (first s) "[\"" (first s) "<br/>" (second s) "\"]:::" (first s))) %fr-states-key)
-          (list "  end")))
+          (list (str "    " (join " ~~~ " (map (lambda (s) (str "zkey_" (first s))) %fr-states-key))) "  end")))
+
+; The mermaid ids of the nodes that no edge ends at, or of the first node if there are none, as in a cycle.
+(define (%fr-mm-roots view ids)
+  (let (fed (map (lambda (e) (get e :to)) (get view :edges))
+        roots (filter (lambda (entry) (not (some (lambda (to) (equals to (get entry :id))) fed))) (get view :nodes)))
+    (map (lambda (entry) (get ids (get entry :id))) (if (empty? roots) (take 1 (get view :nodes)) roots))))
 
 (define (flow/->mermaid x & opts)
-  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, unless the option :key false is given, as in (flow/->mermaid snapshot :key false). A docstring of a node is shown under its words."
+  "The Mermaid flowchart (left to right) of a flow graph, or of a snapshot of one, as text. A snapshot adds a class to each node (idle, running, blocked, failed or done) and the occupancy of each edge, and a key that says what the colours are, in a column before the flow, unless the option :key false is given, as in (flow/->mermaid snapshot :key false). A docstring of a node is shown under its words."
   (let (view (%fr-view x)
-        ids (%fr-mermaid-ids view))
+        ids (%fr-mermaid-ids view)
+        key? (and (get view :snapshot?) (%fr-key? opts) (not (empty? (get view :nodes)))))
     (join "\n" (concat (list "flowchart LR")
+                       (if key? (%fr-mm-key) '())
                        (%fr-mm-items view ids (get view :items) 1)
                        (map (lambda (e) (%fr-mm-edge view ids e)) (get view :edges))
-                       (if (and (get view :snapshot?) (%fr-key? opts)) (%fr-mm-key) '())
+                       (if key? (map (lambda (id) (str "  zkey ~~~ " id)) (%fr-mm-roots view ids)) '())
                        %fr-mermaid-classes))))
 
 ; ---- DOT
