@@ -109,6 +109,9 @@ channels-tutorial.md
 [Flows]
 flows-overview.md
 flows.md
+flows-running.md
+flows-watching.md
+flows-changing.md
 flow-render.md
 flow-metrics.md
 flow-spec.md
