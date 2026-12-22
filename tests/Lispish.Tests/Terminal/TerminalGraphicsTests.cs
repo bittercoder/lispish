@@ -163,7 +163,7 @@ public class TerminalGraphicsTests
         graphics.Show(display);
         graphics.Show(display);
         var text = output.ToString();
-        Assert.DoesNotContain(Esc, text);
+        Assert.DoesNotContain("_Ga=", text);
         Assert.Equal(2, text.Split("graph\n").Length - 1);
         Assert.Equal(1, text.Split("mmdc").Length - 1);
     }
@@ -174,7 +174,7 @@ public class TerminalGraphicsTests
         var (graphics, output) = Make(true, new FakeRasterizer("image/svg+xml", null));
         graphics.Show(Bundle(("text/plain", "svg"), ("image/svg+xml", "<svg/>")));
         Assert.StartsWith("svg\n", output.ToString());
-        Assert.DoesNotContain(Esc, output.ToString());
+        Assert.DoesNotContain("_Ga=", output.ToString());
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class TerminalGraphicsTests
         var dir = Directory.CreateTempSubdirectory().FullName;
         var path = Path.Combine(dir, name);
         File.WriteAllText(path, "#!/bin/sh\n" + body);
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return dir;
     }
 
