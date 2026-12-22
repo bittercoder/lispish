@@ -323,3 +323,13 @@ test('the brackets that code is missing are asked of the runtime, and null is fo
     worker().say({ type: 'done', id, result: '))' });
     assert.equal(await asked, '))');
 });
+
+test('rich output keeps what says what it is, and is cut off whole, counting its bundle', () => {
+    const shown = [];
+    const output = limitOutput((kind, text, extra) => shown.push([kind, text, extra]), { characters: 100, messages: 100 });
+    const bundle = JSON.stringify({ mediaType: 'text/html', bundle: { 'text/html': '<b>x</b>' } });
+    output('rich', 'x', bundle);
+    assert.deepEqual(shown, [['rich', 'x', bundle]]);
+    output('rich', 'y', JSON.stringify({ bundle: { 'text/html': 'z'.repeat(200) } }));
+    assert.deepEqual(shown.map(([kind]) => kind), ['rich', 'truncated']);
+});

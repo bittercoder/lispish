@@ -24,6 +24,10 @@ public class ReplPagingTests
         Assert.Contains("graph TD; A-->B\n", Run("(show-mermaid \"graph TD; A-->B\")\n"));
 
     [Fact]
+    public void ADisplayEndsWhatMoreWouldContinue() =>
+        Assert.Contains("Nothing more to show.", Run(Quoted(120) + "(show-mermaid \"a\")\n(more)\n"));
+
+    [Fact]
     public void FiftyItemsAreShownWhole() => Assert.Contains($"({Numbers(1, 50)})\n", Run(Quoted(50)));
 
     [Fact]

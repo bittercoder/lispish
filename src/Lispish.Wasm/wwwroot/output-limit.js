@@ -17,11 +17,14 @@ export function limitOutput(send, { characters = 100_000, messages = 5_000 } = {
         }
 
         if (full) return;
-        if (messages > 0 && characters > 0) {
+        // A rich output is passed whole or not at all, and costs what its bundle does, which is in its extra.
+        const rich = kind === 'rich';
+        const cost = rich ? text.length + spans.length : text.length;
+        if (messages > 0 && characters > 0 && (!rich || cost <= characters)) {
             messages--;
-            send(kind, text.slice(0, characters));
+            send(kind, text.slice(0, characters), rich ? spans : undefined);
             const fitted = text.length <= characters;
-            characters -= text.length;
+            characters -= cost;
             if (fitted) return;
         }
         full = true;

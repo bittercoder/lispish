@@ -17,11 +17,18 @@ public sealed partial class Evaluator
     public Display? DisplayOf(SExprBase value)
     {
         var quoted = new List([new Symbol("quote"), value]);
+        if (!_global.TryLookup("%display-parts", out _)) return null;
         var parts = Eval(new List([new Symbol("%display-parts"), quoted]));
-        if (parts is not List { Count: 2 } pair) return null;
+        if (parts is not List { Count: 2 } pair || pair[1] is not List entries) return null;
 
-        var bundle = ((List)pair[1]).Select(entry => KeyValuePair.Create(
-            ((StringValue)((List)entry)[0]).Value, ((StringValue)((List)entry)[1]).Value)).ToList();
+        var bundle = new List<KeyValuePair<string, string>>();
+        foreach (var entry in entries)
+        {
+            if (entry is not List { Count: 2 } item || item[0] is not StringValue mediaType || item[1] is not StringValue text)
+                throw new EvalException("display-bundle: expected media types and their data as strings", default);
+            bundle.Add(KeyValuePair.Create(mediaType.Value, text.Value));
+        }
+
         return new Display(bundle, (pair[0] as StringValue)?.Value);
     }
 }

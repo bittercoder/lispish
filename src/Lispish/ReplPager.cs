@@ -13,6 +13,7 @@ internal sealed class ReplPager(TextWriter output, bool color, Evaluator evaluat
     {
         if (evaluator.DisplayOf(value) is { } display)
         {
+            _rest = null; // what was shown last is no longer what (more) continues
             if (showDisplay is null) output.WriteLine(display.PlainText);
             else showDisplay(display);
             return;
