@@ -53,6 +53,13 @@ public class CommonLispTests
     [InlineData("(cond)", "nil")]
     public void CondTakesClauses(string source, string expected) => Assert.Equal(expected, Cl(source, "cond t"));
 
+    // As in Common Lisp, a :writer is called with the new value and then the object.
+    [Fact]
+    public void ASlotWriterTakesTheValueThenTheObject() =>
+        Assert.Equal("(5 5)", Cl(
+            "(defclass point () ((x :reader point-x :writer move-x :initarg :x))) (defparameter p (make-instance 'point :x 1)) (list (move-x 5 p) (point-x p))",
+            "defclass make-instance defparameter"));
+
     [Fact]
     public void WithoutTheModuleLetAndCondAreLispishs() =>
         Assert.Equal("(3 2)", Eval("(list (let (a 1 b 2) (+ a b)) (cond false 1 :else 2))"));
@@ -166,6 +173,7 @@ public class CommonLispTests
     [InlineData("(typecase 5 (integer 1 2 3))", "3")]
     [InlineData("(list (typep 1 'integer) (typep 1 'number) (typep 1 'string) (typep \"a\" 'string) (typep nil 'null) (typep 'a 'symbol))", "(true true false true true true)")]
     [InlineData("(typep 1 't)", "true")]
+    [InlineData("(typep 1 t)", "true")]
     [InlineData("(list (type-of 1) (type-of \"a\") (type-of 'a) (type-of 1.5) (type-of nil) (type-of '(1)) (type-of :k))", "(integer string symbol float null list keyword)")]
     [InlineData("(defrecord point (x y)) (list (typep (point 1 2) 'point) (typep 1 'point) (type-of (point 1 2)))", "(true false point)")]
     [InlineData("(list (intern \"aaa\") (equal (intern \"aaa\") 'aaa) (symbol? (intern \"x\")))", "(aaa true true)")]

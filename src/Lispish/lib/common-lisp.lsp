@@ -214,7 +214,7 @@
 (define (cl-typep x type)
   (if (list? type)
     (cl-compound-type x type)
-    (or (equals type 't) (not (empty? (member type (cl-types x)))))))
+    (or (equals type 't) (equals type true) (not (empty? (member type (cl-types x)))))))
 ; (typep x 'type) is a macro so that (satisfies f), which names a function, can be turned into that function where the
 ; type is written out; any other type, including one that is not written out, goes to the function cl-typep.
 (define (cl-has-satisfies? type)
@@ -568,6 +568,9 @@
   `(define (,name object#) (,(intern (str "." pascal)) object#)))
 (define (cl-setter name pascal)
   `(define (,(intern (str "cl-setf-" name)) object# value#) (set! (,(intern (str "." pascal)) object#) value#) value#))
+; A :writer is called as (name value object).
+(define (cl-writer name pascal)
+  `(define (,name value# object#) (set! (,(intern (str "." pascal)) object#) value#) value#))
 
 (define (cl-slot-functions slot)
   (do
@@ -578,7 +581,7 @@
     (define writer (cl-option options "writer"))
     (concat (if (nil? accessor) (list) (list (cl-getter accessor pascal) (cl-setter accessor pascal)))
             (if (nil? reader) (list) (list (cl-getter reader pascal)))
-            (if (nil? writer) (list) (list (cl-setter writer pascal))))))
+            (if (nil? writer) (list) (list (cl-writer writer pascal))))))
 
 ; The slot of the same name that a superclass already has, as it was registered, or nil.
 (define (cl-inherited-slot super slot)
