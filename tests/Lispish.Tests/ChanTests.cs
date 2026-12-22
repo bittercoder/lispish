@@ -1,3 +1,5 @@
+// The channel is the thing under test, so calls take no test token, and a task already completed is read at once.
+#pragma warning disable xUnit1051, xUnit1031
 using Lispish;
 
 namespace Lispish.Tests;
