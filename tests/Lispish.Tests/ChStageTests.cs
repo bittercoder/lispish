@@ -326,6 +326,45 @@ public class ChStageTests : IDisposable
             (try (await (ch/into #() (get ports :a))) (catch System.Exception e (.Message e)))
             """));
 
+    [Fact]
+    public async Task Split_skips_an_item_that_is_dropped() =>
+        Assert.Equal("(#(2) #())", await Run("""
+            (define ports (ch/split (lambda (x) :a) :ports #(:a :b) :drop-if odd? (to-chan '(1 2 3))))
+            (list (await (ch/into #() (get ports :a))) (await (ch/into #() (get ports :b))))
+            """));
+
+    [Fact]
+    public async Task Split_needs_ports_that_are_a_collection() =>
+        Assert.Contains("ch/split", await Run("""
+            (try (ch/split identity :ports :a (chan)) (catch System.Exception e (.Message e)))
+            """));
+
+    [Fact]
+    public async Task Batch_gives_the_partial_batch_before_an_input_error() =>
+        Assert.Equal("(#(1 2) \"up\")", await Run("""
+            (define in (chan 4))
+            (offer! in 1) (offer! in 2)
+            (close! in (new System.InvalidOperationException "up"))
+            (define out (ch/batch 3 in))
+            (define-async (read)
+              (list (<! out) (try (<! out) (catch System.Exception e (.Message e)))))
+            (await (read))
+            """));
+
+    [Fact]
+    public async Task A_drop_if_that_throws_is_skipped_under_on_error_skip() =>
+        Assert.Equal("#(2)", await Run("""
+            (await (ch/into #() (ch/map identity :on-error :skip
+                                        :drop-if (lambda (x) (if (= x 1) (throw (new System.InvalidOperationException "p")) false))
+                                        (to-chan '(1 2)))))
+            """));
+
+    [Fact]
+    public async Task Into_refuses_a_non_channel_at_the_call() =>
+        Assert.Contains("expected a channel", await Run("""
+            (try (ch/into #() 5) (catch System.Exception e (.Message e)))
+            """));
+
     // ---- the stage table
 
     [Fact]
