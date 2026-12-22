@@ -202,31 +202,30 @@ export function createEditor(runtime, label, { indentOnEnter = true } = {}) {
         place();
     }
 
-    // Where a character of the text is on the page, found in the painted copy, which is laid out as the textarea is.
-    // The right edge of the one before is used for a place between two lines or at the end, where there is no box.
+    // Where a character of the text is on the page, found in the painted copy, which is laid out as the textarea is. A
+    // place on the boundary of two parts is the start of the later one, so that the start of a line is on that line. The
+    // place after the last character is the right edge of it.
     function placeOf(offset) {
         const walker = document.createTreeWalker(painted, NodeFilter.SHOW_TEXT);
-        let before = null;
         let at = 0;
+        let last = null;
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            const length = node.data.length;
-            if (offset <= at + length) {
+            if (offset < at + node.data.length) {
                 const range = document.createRange();
                 range.setStart(node, offset - at);
-                range.setEnd(node, offset - at);
+                range.setEnd(node, offset - at + 1);
                 const box = range.getBoundingClientRect();
                 if (box.height > 0) return box;
-                before = { node, length };
-                break;
             }
-            at += length;
+            at += node.data.length;
+            if (node.data.length) last = node;
         }
-        if (before?.length) {
+        if (last) {
             const range = document.createRange();
-            range.setStart(before.node, before.length - 1);
-            range.setEnd(before.node, before.length);
+            range.setStart(last, last.data.length - 1);
+            range.setEnd(last, last.data.length);
             const box = range.getBoundingClientRect();
-            return { left: box.right, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
+            if (box.height > 0) return { left: box.right, right: box.right, top: box.top, bottom: box.bottom, height: box.height };
         }
         return field.getBoundingClientRect();
     }
