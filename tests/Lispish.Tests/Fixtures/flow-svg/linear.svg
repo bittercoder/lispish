@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 847 124" width="847" height="124" role="img">
+<title>orders-etl</title>
+<rect width="847" height="124" fill="#ffffff"/>
+<path id="e0" class="edge" d="M 155 72 C 191 72 191 72 218 72" fill="none" stroke="#57606a" stroke-width="1.5"/>
+<path id="e1" class="edge" d="M 335 72 C 371 72 371 72 398 72" fill="none" stroke="#57606a" stroke-width="1.5"/>
+<path id="e2" class="edge" d="M 491 72 C 527 72 527 72 554 72" fill="none" stroke="#57606a" stroke-width="1.5"/>
+<path id="e3" class="edge" d="M 647 72 C 683 72 683 72 710 72" fill="none" stroke="#57606a" stroke-width="1.5"/>
+<g id="n_orders_queue" class="node source"><title>orders-queue</title><rect x="28" y="48" width="127" height="48" rx="24" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/><text x="91" y="71" text-anchor="middle" font-family="monospace" font-size="12" fill="#1f2328">orders-queue</text><text x="91" y="85" text-anchor="middle" font-family="monospace" font-size="10" fill="#57606a">source</text></g>
+<g id="n_parse_order" class="node stage"><title>parse-order</title><rect x="227" y="48" width="108" height="48" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/><text x="281" y="71" text-anchor="middle" font-family="monospace" font-size="12" fill="#1f2328">parse-order</text><text x="281" y="85" text-anchor="middle" font-family="monospace" font-size="10" fill="#57606a">map</text><rect x="317" y="40" width="22" height="15" rx="7" fill="#57606a"/><text x="328" y="51" text-anchor="middle" font-family="monospace" font-size="10" fill="#ffffff">x4</text></g>
+<g id="n_valid_q" class="node stage"><title>valid?</title><rect x="407" y="48" width="84" height="48" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/><text x="449" y="71" text-anchor="middle" font-family="monospace" font-size="12" fill="#1f2328">valid?</text><text x="449" y="85" text-anchor="middle" font-family="monospace" font-size="10" fill="#57606a">filter</text></g>
+<g id="n_batch" class="node stage"><title>batch</title><rect x="563" y="48" width="84" height="48" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/><text x="605" y="71" text-anchor="middle" font-family="monospace" font-size="12" fill="#1f2328">batch</text><text x="605" y="85" text-anchor="middle" font-family="monospace" font-size="10" fill="#57606a">batch 100</text></g>
+<g id="n_save_batch" class="node stage"><title>save-batch</title><rect x="719" y="48" width="100" height="48" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/><text x="769" y="71" text-anchor="middle" font-family="monospace" font-size="12" fill="#1f2328">save-batch</text><text x="769" y="85" text-anchor="middle" font-family="monospace" font-size="10" fill="#57606a">each</text></g>
+<polygon points="227,72 217,68 217,76" fill="#57606a"/>
+<polygon points="407,72 397,68 397,76" fill="#57606a"/>
+<polygon points="563,72 553,68 553,76" fill="#57606a"/>
+<polygon points="719,72 709,68 709,76" fill="#57606a"/>
+
+
+
+
+
+
+
+
+</svg>

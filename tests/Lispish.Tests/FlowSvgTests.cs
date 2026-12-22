@@ -42,6 +42,16 @@ public class FlowSvgTests
             int.Parse((string)shape.Attribute("width")!), int.Parse((string)shape.Attribute("height")!));
     }
 
+    // The pictures are kept in Fixtures/flow-svg, and the text of each is the whole of the specification of its layout. To change
+    // what is drawn, change them, and look at them with any viewer.
+    [Theory]
+    [InlineData("(flow/->svg linear)", "linear.svg")]
+    [InlineData("(flow/->svg running)", "running.svg")]
+    [InlineData("(flow/->svg outer)", "outer.svg")]
+    [InlineData("(flow/->svg triage :theme :dark)", "triage-dark.svg")]
+    public void ThePictureIsAsKeptInTheFixture(string source, string file) =>
+        Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "flow-svg", file)).TrimEnd('\n'), Eval(source));
+
     [Fact]
     public void TheDocumentIsStandaloneWithAViewBoxAndNoScript()
     {
