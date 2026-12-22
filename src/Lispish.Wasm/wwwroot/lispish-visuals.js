@@ -1,6 +1,6 @@
 // Rich output, drawn. An output that is not text has a media type and a payload, and what draws it is found by the
 // media type in a registry, so that more can be added: registerRenderer('image/png', { ... }). Where nothing is
-// registered for a type, or drawing fails, the payload stays as the text it is.
+// registered for a type, or drawing fails, the plain text is shown.
 //
 // A visual is   <pre class="lispish-visual" data-mime="text/vnd.mermaid" [data-plain=".."] [data-update-id=".."]>payload</pre>
 // which the site writes when it is built (ExampleHtml.cs does the same) and which hydrate() draws once the page is live.
@@ -41,9 +41,13 @@ let drawing = Promise.resolve(); // one at a time, as renderers may share state
 export function draw(element, theme = themeOf()) {
     const mediaType = element.getAttribute('data-mime');
     const renderer = renderers.get(mediaType);
-    if (!renderer) return Promise.resolve();
     if (!sources.has(element)) sources.set(element, element.textContent);
     const payload = sources.get(element);
+    const plain = element.getAttribute('data-plain') ?? payload; // what is shown if it cannot be drawn
+    if (!renderer) {
+        element.textContent = plain;
+        return Promise.resolve();
+    }
     const next = drawing.then(async () => {
         try {
             const node = await renderer.render(payload, { theme });
@@ -55,7 +59,7 @@ export function draw(element, theme = themeOf()) {
             }
             element.removeAttribute('title');
         } catch (error) {
-            element.replaceChildren(payload);
+            element.replaceChildren(plain);
             element.setAttribute('data-state', 'failed');
             element.removeAttribute('role');
             element.removeAttribute('aria-label');

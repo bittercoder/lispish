@@ -75,6 +75,24 @@ test('a visual is drawn from its text, again with another theme, and is its text
     assert.match(bad.getAttribute('title'), /nope/);
 });
 
+test('a visual that cannot be drawn shows the plain text, and is drawn from its payload once it can be', async () => {
+    registerRenderer('x/bad', { render: () => { throw new Error('nope'); } });
+    const bad = visualElement({ mediaType: 'x/bad', payload: 'src', plain: 'plain' }, fakeDocument);
+    await draw(bad, 'light');
+    assert.equal(bad.textContent, 'plain');
+
+    const unknown = visualElement({ mediaType: 'x/late', payload: 'src', plain: 'plain' }, fakeDocument);
+    await draw(unknown, 'light');
+    assert.equal(unknown.textContent, 'plain');
+
+    const seen = [];
+    registerRenderer('x/bad', { render: payload => { seen.push(payload); return new Node('svg'); } });
+    registerRenderer('x/late', { render: payload => { seen.push(payload); return new Node('svg'); } });
+    await draw(bad, 'light');
+    await draw(unknown, 'light');
+    assert.deepEqual(seen, ['src', 'src']);
+});
+
 test('hydrate draws those that are not drawn, and redraw those that are', async () => {
     const seen = [];
     registerRenderer('x/y', { render: (p, { theme }) => { seen.push(`${p}:${theme}`); return new Node('svg'); } });
