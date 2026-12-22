@@ -200,7 +200,10 @@ the Flows scope instead. A flow that has ended stays listed, with its end status
 program itself, so only the flows of that program are shown.
 
 In VS Code, the extension has a *Lispish: Show running flows* command, which asks the active session for `lispish/flows`
-and shows the diagram of the one you pick. It also passes each `lispish/flowState` event of every Lispish session to
+and shows the one you pick in the [live flows panel](editor-setup.md#watching-flows-live), which also opens by itself
+when a session starts a flow (`lispish.flow.autoOpen`) and follows the `lispish/flowState` events, drawing the graph once
+(from `lispish/flowGraph`) and then only patching the state of each node and edge onto it. Its pause, resume, drain and
+stop buttons send `lispish/flowControl`. The extension also passes each `lispish/flowState` event of every Lispish session to
 whoever listens, so that a view of a flow can be built on it: what `activate` returns has
 `flows.onFlowState(listener)`, called with `{ session, state }` (`state` being the body above), `flows.onSessionEnded(listener)`,
 called with the session, and `flows.request(session, command, args)` for the three requests.

@@ -46,6 +46,45 @@ After changing either, run **Lispish: Restart Language Server** from the command
 
 The VS Code extension also debugs: set a breakpoint in a `.lsp` file and press F5. See [debugging](debugging.md).
 
+## Watching flows live
+
+The extension has one panel, **Lispish Flows**, that shows a running [flow](flows.md) as its graph with the live state on
+it: each node coloured by its state (idle, running, blocked, failed, done) with a badge of busy and total workers, each
+edge labelled `depth/cap` and coloured by how full it is (dashes move along an edge while items pass), the failing node
+outlined, and a banner when the flow is stuck (the bottleneck and why) or has ended. Hover a node for its counts, rate and
+last error; click it to go to where it is written and to see its detail beside the graph. A picker chooses the flow, as
+the panel shows one at a time, and the toolbar has **Pause**, **Resume**, **Drain** and **Stop**, which are disabled when
+the source cannot control the flow (for a service, when it was not started with `:flows-control`).
+
+The panel draws the structure once, and each new state only changes the classes and labels of the nodes and edges that
+differ, so a flow of hundreds of nodes updates four times a second without being drawn again. It draws again only when the
+graph itself changes.
+
+It has two sources, and works with either or both:
+
+- **A debug session.** When a Lispish debug session starts a flow, the panel opens by itself (turn that off with
+  `lispish.flow.autoOpen`) and follows it, also while the program is stopped at a breakpoint. **Lispish: Show Live Flows**
+  opens it by hand, and **Lispish: Show running flows** picks a flow of the session.
+- **A service.** **Lispish: Attach to flows endpoint...** asks for the address of a service that serves the
+  [flow endpoints](web.md#watching-flows) (for example `http://127.0.0.1:5000`) and a bearer token, if it needs one. The
+  token is kept in VS Code's secret storage, per address. The panel reads the stream of events with `fetch`, because a
+  browser's `EventSource` cannot send an `Authorization` header, and connects again, waiting longer each time up to 15
+  seconds, if the stream drops. **Lispish: Detach from flows endpoint** stops and forgets the token.
+
+With `lispish.flow.live` on, each `flow` and `pipeline` form has a **Watch live** lens, which shows the running flow of that
+name. While a flow is shown, a hint at the end of the line of each of its stages says what has passed through and how full
+its queue is, as `in 12.4k · 410/s · q 47/50` (turn them off with `lispish.flow.liveHints`; they update at most twice a
+second).
+
+To try it, open `examples/flows/live-demo.lsp` and press F5: it runs for about half a minute, with a slow stage that fills
+the queue before it and a check that fails on every seventh order. Or serve it with the endpoints on, and attach.
+
+What is tested without VS Code is the logic: the normalising of the two sources' data, the mapping of states to classes and
+labels, the patching of a drawing (against a stand-in for the DOM, which counts writes, with a 200-node flow), the stream
+parser and its reconnecting, the hints' text and placement, and the extension's wiring against a stand-in for the `vscode`
+module. How it looks and behaves in a real VS Code (the drawing in Mermaid's real SVG, the hover, clicks, the webview and the
+inlay hints) is checked by hand with the steps above.
+
 ## Other editors and coding agents
 
 Point the client at the `lispish-lsp` command, with `.lsp` files as language `lispish`. For Neovim 0.11 or later:
@@ -135,7 +174,9 @@ import it from there, but not the module it came from.
 | --- | --- | --- |
 | `lispish.inlayHints.enabled` | `true` | Whether to show parameter names before arguments |
 | `lispish.diagnostics.severity` | `{}` | How serious each [kind of warning](editor-warnings.md) is, and `flow` for the problems of [flows](flows.md#in-the-editor) |
-| `lispish.flow.live` | `false` | Whether to offer "Watch live" above flows, once the live view exists |
+| `lispish.flow.live` | `false` | Whether to offer "Watch live" above flows, which shows the running flow of that name in the [live panel](#watching-flows-live) |
+| `lispish.flow.autoOpen` | `true` | Whether the live panel opens when a debug session starts a flow |
+| `lispish.flow.liveHints` | `true` | Whether to show count, rate and queue beside the stages of the flow in the live panel |
 
 Other clients send the same settings, as `initializationOptions` or as their `lispish` configuration section:
 
