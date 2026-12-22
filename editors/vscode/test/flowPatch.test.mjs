@@ -48,6 +48,15 @@ test("a patcher gives each node its class by state, a workers badge and a toolti
   assert.match(svg.nodes.get("n_c").querySelector("title").textContent, /errors 3: boom/);
 });
 
+test("the workers badge sits in the corner of the node, by its bounding box", () => {
+  const svg = fakeSvg(["n_a"], 0);
+  svg.nodes.get("n_a").getBBox = () => ({ x: -30, y: -20, width: 60, height: 40 });
+  const p = patch.createPatcher(svg, graph);
+  p.apply(state({ a: node("running") }, []));
+  const badge = svg.nodes.get("n_a").querySelector("text");
+  assert.deepEqual([badge.attrs.x, badge.attrs.y], ["28", "-8"]);
+});
+
 test("an edge shows depth/cap and a saturation class, and pulses while items pass", () => {
   const svg = fakeSvg(["n_a", "n_b", "n_c"], 2);
   const p = patch.createPatcher(svg, graph);

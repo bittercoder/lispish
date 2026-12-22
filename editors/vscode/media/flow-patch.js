@@ -44,7 +44,7 @@ export function findParts(svg, graph) {
   return {
     nodes,
     edgePaths: [...new Set(svg.querySelectorAll(".edgePaths path, path.flowchart-link"))],
-    edgeLabels: [...svg.querySelectorAll(".edgeLabels .edgeLabel")],
+    edgeLabels: [...svg.querySelectorAll(".edgeLabels > .edgeLabel")],
     doc: svg.ownerDocument,
   };
 }
@@ -74,7 +74,11 @@ export function createPatcher(parts, graph) {
   function part(b, tag, name) {
     if (b[name] || !parts.doc) return b[name];
     const el = parts.doc.createElementNS(SVG_NS, tag);
-    if (tag === "text") el.setAttribute("class", "lf-badge");
+    if (tag === "text") {
+      el.setAttribute("class", "lf-badge");
+      const box = b.el.getBBox?.(); // the top right corner, where the node's own label is not
+      if (box) (el.setAttribute("x", box.x + box.width - 2), el.setAttribute("y", box.y + 12));
+    }
     b.el.append(el);
     b[name] = el;
     return el;

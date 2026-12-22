@@ -48,6 +48,7 @@ function showFlows({ flows, selected: chosen }) {
 function clear() {
   key = graph = patcher = state = latest = null;
   drawnKey = null;
+  diagnosisBefore = "";
   $("diagram").replaceChildren();
   $("banner").hidden = true;
   setControls();
@@ -64,15 +65,18 @@ async function showGraph(message) {
     state = latest = null;
     selected = null;
     $("notice").textContent = "";
+    diagnosisBefore = "";
     $("detail").hidden = true;
     $("banner").hidden = true;
   }
-  drawnKey = structure;
+  drawnKey = null; // set once it is drawn, so that a failed drawing is tried again
+  patcher = null;
   const mine = ++drawing;
   try {
     const svg = await renderer.render(graph.mermaid, { theme: dark() ? "dark" : "light" });
     if (mine !== drawing) return; // a newer graph came while this drew
     $("diagram").replaceChildren(svg);
+    drawnKey = structure;
     patcher = createPatcher(findParts(svg, graph), graph);
     if (state) latest = state;
     schedule();

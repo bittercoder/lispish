@@ -354,7 +354,7 @@ function registerLiveFlows(context) {
   }
 
   context.subscriptions.push(
-    flowEvents.onFlowState(({ session, state }) => ensureDebugSource(session, state)),
+    flowEvents.onFlowState(({ session, state }) => lispishSessions.has(session) && ensureDebugSource(session, state)),
     flowEvents.onSessionEnded((session) => {
       const source = debugSources.get(session.id);
       if (!source) return;

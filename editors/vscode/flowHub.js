@@ -84,7 +84,14 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     if (!raw) return (current = null, broken.add(key), notice(`${f.name} has no graph.`));
     setGraph(here, raw);
     postFlows();
-    here.unsubscribe = entry.source.subscribe(f.flowId, (s) => onState(here, s), (state) => here === current && post({ type: "connection", state }));
+    here.unsubscribe = entry.source.subscribe(f.flowId, (s) => onState(here, s), (state) => {
+      if (here !== current) return;
+      post({ type: "connection", state });
+      if (state === "gone" || state === "unauthorised") {
+        notice(state === "gone" ? `${f.name} is no longer served.` : "The bearer token was refused.");
+        post({ type: "canControl", key, enabled: false });
+      }
+    });
   }
 
   function setGraph(c, raw) {
@@ -127,6 +134,8 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
 
   return {
     async addSource(source) {
+      // Flows of an earlier source of this id, which ended, are not kept beside the new ones.
+      for (const [key, f] of flows) if (f.source === source.id) (flows.delete(key), seen.delete(key), broken.delete(key));
       const entry = { source, stop: source.onChange(() => refresh(entry)) };
       sources.set(source.id, entry);
       await refresh(entry);

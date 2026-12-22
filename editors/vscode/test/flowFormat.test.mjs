@@ -20,6 +20,7 @@ test("counts are short", () => {
   assert.equal(fmt.formatCount(1000), "1k");
   assert.equal(fmt.formatCount(2_500_000), "2.5M");
   assert.equal(fmt.formatCount(null), "0");
+  assert.equal(fmt.formatCount(999960), "1M");
 });
 
 test("an edge is labelled with its depth over its capacity", () => {

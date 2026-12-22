@@ -13,7 +13,7 @@ export function stateClass(state) {
 export function formatCount(n) {
   const v = Number(n) || 0;
   const short = (x, unit) => `${Math.round(x * 10) / 10}${unit}`;
-  if (v >= 1e6) return short(v / 1e6, "M");
+  if (v >= 1e6 || Math.round((v / 1e3) * 10) / 10 >= 1000) return short(v / 1e6, "M");
   if (v >= 1e3) return short(v / 1e3, "k");
   return String(Math.round(v));
 }
