@@ -13,7 +13,7 @@ public enum ChanBufferKind
     Dropping,
     /// <summary>A buffer of a set size: a put to a full buffer completes at once, and the oldest value is dropped.</summary>
     Sliding,
-    /// <summary>Holds the first value put, for ever: every take (waiting or later) gives it, and later puts are accepted and forgotten.</summary>
+    /// <summary>Holds the first value put, for ever: every take (waiting or later) gives it, and later puts are accepted and forgotten. Once the channel is closed a put is refused, as on any channel.</summary>
     Promise,
 }
 

@@ -50,30 +50,30 @@ public sealed partial class Evaluator
 
         DefineBuiltin("chan-take", args =>
         {
-            var channel = ChanArgument("chan-take", args, 0);
             if (args.Count != 1) throw new EvalException("chan-take takes a channel", default);
+            var channel = ChanArgument("chan-take", args, 0);
             return new DotNetObject(channel.TakeAsync().AsTask());
         },
             signature: "ch", doc: "Gives a task for the next value of the channel, which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
         DefineBuiltin("chan-put", args =>
         {
-            var channel = ChanArgument("chan-put", args, 0);
             if (args.Count != 2) throw new EvalException("chan-put takes a channel and a value", default);
+            var channel = ChanArgument("chan-put", args, 0);
             var value = Value("chan-put", args, 1);
             return new DotNetObject(PutTask(channel, value));
         },
             signature: "ch value", doc: "Gives a task for putting the value on the channel, which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
         DefineBuiltin("offer!", args =>
         {
-            var channel = ChanArgument("offer!", args, 0);
             if (args.Count != 2) throw new EvalException("offer! takes a channel and a value", default);
+            var channel = ChanArgument("offer!", args, 0);
             return Boolean(channel.TryPut(Value("offer!", args, 1)));
         },
             signature: "ch value", doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
         DefineBuiltin("poll!", args =>
         {
-            var channel = ChanArgument("poll!", args, 0);
             if (args.Count != 1) throw new EvalException("poll! takes a channel", default);
+            var channel = ChanArgument("poll!", args, 0);
             var status = channel.TryTake(out var value);
             if (status == ChanTakeStatus.Faulted) throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error);
             return status == ChanTakeStatus.Taken ? DotNet.ToLispish(value) : NilValue.Instance;
@@ -81,8 +81,8 @@ public sealed partial class Evaluator
             signature: "ch", doc: "Takes a value from the channel if there is one without waiting, and gives it, or nil.");
         DefineBuiltin("close!", args =>
         {
-            var channel = ChanArgument("close!", args, 0);
             if (args.Count is < 1 or > 2) throw new EvalException("close! takes a channel and optionally an error", default);
+            var channel = ChanArgument("close!", args, 0);
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
             signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained.");
@@ -92,15 +92,15 @@ public sealed partial class Evaluator
                 throw new EvalException("timeout takes a number of milliseconds", default);
             var channel = Chan.Rendezvous();
             if (ms == 0) channel.Close();
-            else _ = Task.Delay(TimeSpan.FromMilliseconds(ms)).ContinueWith(static (_, c) => ((Chan)c!).Close(), channel,
+            else _ = Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, uint.MaxValue - 2L))).ContinueWith(static (_, c) => ((Chan)c!).Close(), channel,
                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             return new ChanValue(channel);
         },
             signature: "ms", doc: "Makes a channel that closes after ms milliseconds, so a take from it waits that long and gives nil.");
         DefineBuiltin("chan-info", args =>
         {
-            var channel = ChanArgument("chan-info", args, 0);
             if (args.Count != 1) throw new EvalException("chan-info takes a channel", default);
+            var channel = ChanArgument("chan-info", args, 0);
             var snapshot = channel.Snapshot();
             return Info(snapshot);
         },
@@ -140,7 +140,6 @@ public sealed partial class Evaluator
         {
             KeywordValue { Name: "drop" } => new ChanValue(Chan.Dropping(count)),
             KeywordValue { Name: "slide" } => new ChanValue(Chan.Sliding(count)),
-            KeywordValue { Name: "fixed" } => new ChanValue(Chan.Fixed(count)),
             _ => throw new EvalException($"chan: expected :drop or :slide, got {args[1].ToSyntax()}", default)
         };
     }

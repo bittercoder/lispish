@@ -22,10 +22,12 @@
   "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted."
   (let (keep-open? (some (lambda (o) (equals o :keep-open)) options)
         accepted (atom true))
-    (doseq (x coll)
-      (when (deref accepted)
-        (reset! accepted (await (chan-put ch x)))))
-    (unless keep-open? (close! ch))
+    (try
+      (doseq (x coll)
+        (when (deref accepted)
+          (reset! accepted (await (chan-put ch x)))))
+      (finally
+        (unless keep-open? (close! ch))))
     (deref accepted)))
 
 ; (to-chan coll) makes a channel that gives the items of coll, and then closes.

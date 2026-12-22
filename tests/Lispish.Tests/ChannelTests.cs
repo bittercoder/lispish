@@ -205,6 +205,36 @@ public class ChannelTests : IDisposable
             (await (sum))
             """));
 
+    [Fact]
+    public async Task To_chan_closes_the_channel_when_an_item_cannot_be_put() =>
+        Assert.Equal("(1 nil)", await Run("""
+            (define c (to-chan (list 1 nil 3)))
+            (define-async (read) (list (<! c) (<! c)))
+            (await (read))
+            """));
+
+    [Fact]
+    public async Task Doseq_chan_can_take_a_long_stream()
+    {
+        Assert.Equal("50000", await Run("""
+            (define c (chan 100))
+            (go (onto-chan! c (range 50000)))
+            (define n (atom 0))
+            (define-async (count-all) (doseq-chan (x c) (swap! n inc)) (deref n))
+            (await (count-all))
+            """));
+    }
+
+    [Theory]
+    [InlineData("(chan 3 :fixed)")]
+    [InlineData("(chan-take)")]
+    public async Task A_bad_call_is_an_error(string call) =>
+        await Assert.ThrowsAsync<EvalException>(() => Run(call));
+
+    [Fact]
+    public async Task A_long_timeout_does_not_close_at_once() =>
+        Assert.Equal("false", await Run("(get (chan-info (timeout 9999999999)) :closed?)"));
+
     // ---- introspection
 
     [Fact]
