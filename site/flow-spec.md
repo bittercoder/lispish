@@ -19,7 +19,7 @@ The words *must*, *should* and *may* are used as in RFC 2119.
 
 A graph is a map with these keys. All are present in a graph that a library function returns.
 
-```lisp no-run
+```text
 {:name     orders-etl                 ; symbol
  :order    [orders-queue parse-order] ; vector of node ids, the stable node order
  :nodes    {orders-queue {...} parse-order {...}}
@@ -39,7 +39,7 @@ inner nodes.
 
 ### The node map
 
-```lisp no-run
+```text
 {:kind  :stage                        ; one of the node kinds below
  :op    :map                          ; stage only: the stage operation
  :in    [{:from source-id :port nil :buffer nil :overflow nil}]
@@ -420,7 +420,7 @@ running, with status `:created`, state `:idle` and zero counts, so renderers acc
 read of counters (each counter is read once, but not all at one instant; this is stated so that tools do not assume a
 total balance).
 
-```lisp no-run
+```text
 {:name   triage
  :status :running                     ; also :created for a graph, and the statuses of start
  :at     1766371200000                ; milliseconds since the Unix epoch
@@ -453,7 +453,7 @@ output twice is a `:bad-option` problem (use a mult for two copies).
 
 **`why-stuck`.** `(flow/why-stuck x)` takes a running flow or a snapshot, and is a pure function of a snapshot. It returns
 
-```lisp no-run
+```text
 {:stuck?     true
  :bottleneck store                    ; node id, or nil when there is none
  :reason     :slow-consumer           ; see below
