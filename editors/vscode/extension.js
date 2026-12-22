@@ -309,9 +309,10 @@ function registerLiveFlows(context) {
     shown.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
 
-  async function ensureDebugSource(session) {
+  async function ensureDebugSource(session, state) {
     if (debugSources.has(session.id)) return;
     const source = debugSource({ events: flowEvents, request: (s, command, args) => s.customRequest(command, args), session });
+    source.seed(state);
     debugSources.set(session.id, source);
     await hub.addSource(source);
   }
@@ -353,7 +354,7 @@ function registerLiveFlows(context) {
   }
 
   context.subscriptions.push(
-    flowEvents.onFlowState(({ session }) => ensureDebugSource(session)),
+    flowEvents.onFlowState(({ session, state }) => ensureDebugSource(session, state)),
     flowEvents.onSessionEnded((session) => {
       const source = debugSources.get(session.id);
       if (!source) return;
@@ -365,11 +366,16 @@ function registerLiveFlows(context) {
     vscode.commands.registerCommand("lispish.detachFlows", detach),
     // The "Watch live" lens: the form's name, as the language server reads it, tells which running flow to show.
     vscode.commands.registerCommand("lispish.watchFlow", async (uri, index) => {
-      openPanel(false);
       const editor = vscode.window.activeTextEditor;
       const target = uri ? vscode.Uri.parse(uri) : editor?.document.uri;
-      const graph = client && target ? await client.sendRequest("lispish/flowGraph", { textDocument: { uri: target.toString() }, ...(index !== undefined ? { index } : editor ? { position: client.code2ProtocolConverter.asPosition(editor.selection.active) } : {}) }) : null;
+      let graph = null;
+      try {
+        if (client && target) graph = await client.sendRequest("lispish/flowGraph", { textDocument: { uri: target.toString() }, ...(index !== undefined ? { index } : editor ? { position: client.code2ProtocolConverter.asPosition(editor.selection.active) } : {}) });
+      } catch (error) {
+        return vscode.window.showInformationMessage(`The flow could not be read: ${error.message ?? error}`);
+      }
       if (!graph) return vscode.window.showInformationMessage("There is no flow or pipeline form here.");
+      openPanel(false);
       if (!(await hub.watchByName(graph.name))) vscode.window.showInformationMessage(`No flow named ${graph.name} is running. Start the program under the debugger, or attach to its flows endpoint.`);
     }),
     vscode.languages.registerInlayHintsProvider({ language: "lispish" }, {
@@ -379,8 +385,9 @@ function registerLiveFlows(context) {
         const live = hub.liveNodes();
         if (!live.length) return [];
         const format = await formatModule();
+        const folders = vscode.workspace.workspaceFolders ?? [];
         const lineLength = (i) => (i >= 0 && i < document.lineCount ? document.lineAt(i).text.length : null);
-        return flowInlays.hintsFor(live, document.uri.fsPath, lineLength, format).map((h) => {
+        return flowInlays.hintsFor(live, document.uri.fsPath, lineLength, format, (file) => (path.isAbsolute(file) || !folders.length ? file : path.join(folders[0].uri.fsPath, file))).map((h) => {
           const hint = new vscode.InlayHint(new vscode.Position(h.line, h.character), h.label, vscode.InlayHintKind.Parameter);
           hint.paddingLeft = true;
           return hint;

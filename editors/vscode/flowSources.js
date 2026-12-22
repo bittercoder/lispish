@@ -27,6 +27,10 @@ function debugSource({ events, request, session }) {
     id: `debug:${session.id}`,
     label: session.name ?? "Lispish debug session",
     canControl: true,
+    // The event that made this source was sent before it listened, so it is handed over.
+    seed(state) {
+      if (state) last.set(state.id, state);
+    },
     list: async () => normaliseFlowList(await request(session, "lispish/flows")),
     graph: (id) => request(session, "lispish/flowGraph", { id }),
     control: (id, action) => request(session, "lispish/flowControl", { id, action }),

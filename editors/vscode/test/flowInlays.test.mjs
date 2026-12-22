@@ -32,3 +32,8 @@ test("updates are throttled to one an interval, the last one kept", () => {
   clock = 500; timers[0][0]();
   assert.equal(fired.length, 2);
 });
+
+test("a location that is relative is resolved, so that its hint is found in the document", () => {
+  const hints = inlays.hintsFor([live("src/x.lsp", 1)], "/w/src/x.lsp", () => 5, format, (f) => "/w/" + f);
+  assert.equal(hints.length, 1);
+});

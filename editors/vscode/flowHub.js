@@ -21,12 +21,20 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
   const sources = new Map(); // id to { source, stops: [], flows: [] }
   const flows = new Map(); // key to { key, name, status, source, flowId }
   const seen = new Set();
+  const broken = new Set(); // flows whose graph could not be had, which are not chosen by themselves again
   let current = null; // { key, source, flowId, graph, ids, state, unsubscribe, noControl }
   let generation = 0; // a graph that comes back after another flow was chosen is dropped
 
   const notice = (text, level = "error") => post({ type: "notice", level, text });
+  const told = new Map(); // source id to the last failure told of it, so a poll that keeps failing says so once
+  let posted = ""; // the last list posted, which is not posted again while it is the same
   const keyOf = (source, id) => `${source.id}/${id}`;
-  const postFlows = () => post({ type: "flows", flows: [...flows.values()], selected: current?.key ?? null });
+  const postFlows = (force = false) => {
+    const message = { type: "flows", flows: [...flows.values()], selected: current?.key ?? null };
+    const text = JSON.stringify(message);
+    if (force || text !== posted) post(message);
+    posted = text;
+  };
 
   async function refresh(entry) {
     const { source } = entry;
@@ -34,8 +42,12 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     try {
       list = await source.list();
     } catch (error) {
-      return notice(`${source.label}: ${error.message ?? error}`);
+      const text = `${source.label}: ${error.message ?? error}`;
+      if (told.get(source.id) !== text) notice(text);
+      told.set(source.id, text);
+      return;
     }
+    told.delete(source.id);
     if (!sources.has(source.id)) return;
     for (const [key, f] of flows) if (f.source === source.id && f.status !== ENDED_BY_US) flows.delete(key);
     for (const f of list) {
@@ -47,7 +59,9 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
       }
     }
     if (current && flows.has(current.key)) current.status = flows.get(current.key).status;
-    const pick = !current && autoSelect ? [...flows.values()].find((f) => f.source === source.id && f.status === "running") ?? [...flows.values()].find((f) => f.source === source.id) : null;
+    for (const key of broken) if (!flows.has(key)) broken.delete(key);
+    const mine = [...flows.values()].filter((f) => f.source === source.id && !broken.has(f.key));
+    const pick = (!current || current.dead) && autoSelect ? mine.find((f) => f.status === "running") ?? mine[0] : null;
     if (pick) await select(pick.key);
     else postFlows();
   }
@@ -64,11 +78,11 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     try {
       raw = await entry.source.graph(f.flowId);
     } catch (error) {
-      if (mine === generation) notice(`${f.name} has ended or could not be read: ${error.message ?? error}`);
+      if (mine === generation) (current = null, broken.add(key), notice(`${f.name} has ended or could not be read: ${error.message ?? error}`));
       return;
     }
     if (mine !== generation) return;
-    if (!raw) return notice(`${f.name} has no graph.`);
+    if (!raw) return (current = null, broken.add(key), notice(`${f.name} has no graph.`));
     setGraph(here, raw);
     postFlows();
     here.unsubscribe = entry.source.subscribe(f.flowId, (s) => onState(here, s), (state) => here === current && post({ type: "connection", state }));
@@ -126,6 +140,7 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
       if (current?.source.id === id) {
         current.unsubscribe?.();
         current.unsubscribe = null;
+        current.dead = true; // the next source may take its place
         if (current.state) current.state = { ...current.state, final: true, status: current.state.final ? current.state.status : ENDED_BY_US };
         post({ type: "state", key: current.key, state: current.state ?? { status: ENDED_BY_US, final: true, nodes: {}, edges: [], diagnosis: null } });
       }
@@ -147,7 +162,7 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
 
     async handle(message) {
       if (message.type === "ready") {
-        postFlows();
+        postFlows(true);
         if (current?.graph) {
           post({ type: "graph", key: current.key, graph: current.graph, canControl: current.source.canControl && !current.noControl });
           if (current.state) post({ type: "state", key: current.key, state: current.state });

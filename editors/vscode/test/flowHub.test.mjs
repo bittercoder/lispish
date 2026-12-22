@@ -209,3 +209,56 @@ test("an http error status is an error with the server's message", async () => {
   const src = httpSource({ baseUrl: "http://h", fetch, setInterval: () => 1, clearInterval() {} });
   await assert.rejects(() => src.control(1, "pause"), /403.*control is not enabled/);
 });
+
+test("a debug source seeded with the state that created it shows that state to a flow shown later", async () => {
+  const events = createFlowEvents();
+  const session = { id: "s1" };
+  const src = debugSource({ events, request: async () => ({ flows: [] }), session });
+  src.seed(rawState({ id: 4, status: "completed", final: true }));
+  const seen = [];
+  src.subscribe(4, (s) => seen.push(s.status));
+  assert.deepEqual(seen, ["completed"]);
+});
+
+test("the list is posted again only when it has changed, and an error is told once", async () => {
+  const { hub, of } = harness();
+  const src = fakeSource();
+  await hub.addSource(src);
+  await tick();
+  const before = of("flows").length;
+  src.changed(); await tick();
+  src.changed(); await tick();
+  assert.equal(of("flows").length, before);
+  src.flows = [{ id: 1, name: "svc", status: "completed" }];
+  src.changed(); await tick();
+  assert.equal(of("flows").length, before + 1);
+  src.list = async () => { throw new Error("down"); };
+  src.changed(); await tick();
+  src.changed(); await tick();
+  assert.equal(of("notice").filter((n) => /down/.test(n.text)).length, 1);
+});
+
+test("a source added again under its id shows its flows, though the one before it ended", async () => {
+  const { hub, of } = harness();
+  const first = fakeSource();
+  await hub.addSource(first);
+  await tick();
+  hub.removeSource("s1");
+  const again = fakeSource();
+  await hub.addSource(again);
+  await tick();
+  assert.equal(of("graph").length, 2);
+  assert.equal([...again.subs].length, 1);
+});
+
+test("a flow whose graph cannot be had does not keep a later flow from being shown", async () => {
+  const { hub, of } = harness();
+  const src = fakeSource();
+  src.graph = async (id) => { if (id === 1) throw new Error("404"); return rawGraph(); };
+  await hub.addSource(src);
+  await tick();
+  assert.equal(of("graph").length, 0);
+  src.flows = [{ id: 1, name: "svc", status: "running" }, { id: 2, name: "new", status: "running" }];
+  src.changed(); await tick();
+  assert.equal(of("graph").at(-1).key, "s1/2");
+});

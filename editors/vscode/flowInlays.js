@@ -8,11 +8,11 @@ function sameFile(a, b) {
   return normal(a) === normal(b);
 }
 
-/** [{ line, character, label, nodeId }] for the nodes of the file; lineLength gives the length of a line (0-based), or null if there is none. */
-function hintsFor(liveNodes, file, lineLength, format) {
+/** [{ line, character, label, nodeId }] for the nodes of the file; lineLength gives the length of a line (0-based), or null if there is none; resolve makes a relative file name whole. */
+function hintsFor(liveNodes, file, lineLength, format, resolve = (f) => f) {
   const hints = [];
   for (const n of liveNodes) {
-    if (!n.loc || !sameFile(n.loc.file, file)) continue;
+    if (!n.loc || !sameFile(resolve(n.loc.file), file)) continue;
     const length = lineLength(n.loc.line - 1);
     if (length === null || length === undefined) continue;
     hints.push({ line: n.loc.line - 1, character: length, label: "  " + format.inlayText(n.nodeId, n.node, n.edgesIn), nodeId: n.nodeId });

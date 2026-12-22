@@ -63,6 +63,7 @@ async function showGraph(message) {
   if (!sameFlow) {
     state = latest = null;
     selected = null;
+    $("notice").textContent = "";
     $("detail").hidden = true;
     $("banner").hidden = true;
   }
