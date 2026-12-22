@@ -1,88 +1,26 @@
-# Tutorial: an order pipeline
+# Tutorial: an order pipeline as a flow
 
-This page builds one program from start to finish: a pipeline that takes orders, turns away the bad ones, prices
-the rest, books them and sends them off to the warehouse of their region. It is built three times, each time with
-more of the work done for you, and then it is run, drawn, watched, tested, debugged and measured. Every example runs
-by itself, and the checks on this page run them, so what is shown is what happens.
+This page takes the order pipeline of the [channels tutorial](channels-tutorial.md), which checks orders, turns away the
+bad ones and prices the rest, and writes it down as a flow. It grows a little on the way: the priced orders are booked
+and sent to the warehouse of their region. The flow is then run, drawn, watched, tested, debugged and measured. Every
+example runs by itself, and the checks on this page run them, so what is shown is what happens.
 
-The pages that this one draws on are [channels](channels.md), [channel stages](channel-stages.md),
-[mult and pub](channel-broadcast.md), [flows](flows.md), [drawing a flow](flow-render.md), the
-[specification](flow-spec.md), [flow metrics](flow-metrics.md) and [debugging](debugging.md). The
-[overview](flows-overview.md) says where each fits.
+The pages that this one draws on are [flows](flows.md), [drawing a flow](flow-render.md), the
+[specification](flow-spec.md), [flow metrics](flow-metrics.md) and [debugging](debugging.md), and the channel pages
+that the flow nodes are made from. The [overview](flows-overview.md) says where each fits.
 
 An order is a map, `{:id 2 :qty 3 :region :us}`. Orders with a quantity of zero or less are rejected. The others get a
 `:price`, and are packed in the warehouse of their `:region`, which is `:eu` or `:us`.
 
-## 1. By hand, with channels and select
+Each stage of the channels tutorial, `ch/split` and `ch/map`, is a node of the flow with `flow/` in its name, and the
+channels it made between them are the flow's edges, which it makes for you.
 
-A [channel](channels.md) is a queue that tasks wait on. One task checks the orders and puts each on `valid` or
-`rejected`; another waits on both with `select`, and takes whichever has something. A closed channel gives `nil`, so
-when one does the task stops waiting on it by putting a channel that never gives anything in its place:
-
-```lisp
-(define orders (to-chan (list {:id 1 :qty 2 :region :eu}
-                              {:id 2 :qty 3 :region :us}
-                              {:id 3 :qty 0 :region :eu})))
-(define valid (chan 4))
-(define rejected (chan 4))
-(define (push! a x) (swap! a (lambda (l) (cons x l))))
-
-(define checker
-  (go (doseq-chan (o orders)
-        (if (> (get o :qty) 0) (>! valid o) (>! rejected o)))
-      (close! valid)
-      (close! rejected)))
-
-(define-async (collect)
-  (let (ok (atom (list)) bad (atom (list)) v valid r rejected)
-    (while (or v r)
-      (select ((<! (or v (chan))) o (if o (push! ok (get o :id)) (set! v nil)))
-              ((<! (or r (chan))) o (if o (push! bad (get o :id)) (set! r nil)))))
-    (list (reverse (deref ok)) (reverse (deref bad)))))
-
-(await (collect))
-;=> ((1 2) (3))
-```
-
-It works, and it is a lot of plumbing for one decision: every channel is made, closed and watched for by hand, and a
-failure in `checker` would leave `collect` waiting for ever.
-
-## 2. With stages
-
-The `ch/` functions ([channel stages](channel-stages.md)) are the common shapes of that plumbing. Each starts its work
-and gives its output channel, so a `->>` chain reads in the order that the data flows. `ch/split` is the check, `ch/map`
-prices the orders on four workers, and a stage that fails closes its input and its output with the error, so nothing
-waits for ever. The split has a buffer of 4 so that it can put an order aside while the other is not being read:
-
-```lisp
-(define (valid? order) (if (> (get order :qty) 0) :ok :rejected))
-(define (price order) (assoc order :price (* 10 (get order :qty))))
-
-(define ports (->> (to-chan (list {:id 1 :qty 2 :region :eu}
-                                  {:id 2 :qty 3 :region :us}
-                                  {:id 3 :qty 0 :region :eu}))
-                   (ch/split valid? :ports #(:ok :rejected) :buffer 4)))
-
-(define priced (->> (get ports :ok)
-                    (ch/map price :parallel 4)))
-
-(define-async (both)
-  (list (map (lambda (o) (get o :price)) (await (ch/into #() priced)))
-        (map (lambda (o) (get o :id)) (await (ch/into #() (get ports :rejected))))))
-
-(await (both))
-;=> ((20 30) (3))
-```
-
-Each stage is a running task with channels that nobody sees, so what a program like this is doing can only be found
-out by reading it. It cannot be drawn, tested with other ends, or asked why it is stuck.
-
-## 3. As a flow
+## 1. As a flow
 
 A `flow` writes the same pipeline down as data ([flows](flows.md)). Each clause is a node,
 `(id descriptor :in input...)`, and the descriptors are the `ch/` names with `flow/` in front. Nothing is started, so the
 flow can be checked, drawn and changed before it runs. This is the whole of the pipeline, with the parts that the
-others did not have:
+channels tutorial did not have:
 
 - `check` is a `split` with two ports; `#(check :ok)` is the input that reads one of them;
 - `announce` is a `mult`, which gives every order to the ledger, `book`, and to `by-region`;
@@ -120,7 +58,7 @@ others did not have:
 ;=> #(orders check price announce book by-region pack-eu pack-us shipping out turned-away)
 ```
 
-## 4. Errors and retries
+## 2. Errors and retries
 
 The price service is not always there. A node that raises an error is handled by its policy
 ([flows: when a node fails](flows.md#when-a-node-fails)). `:retry 2 :backoff 1` calls the function again, twice at most,
@@ -174,7 +112,7 @@ Retrying it makes the flow complete, and the retry is counted as an error of the
 ;=> 1
 ```
 
-## 5. Running it
+## 3. Running it
 
 `flow/run` starts a flow, waits for it, and gives the result. The sinks of `fulfilment` are channels that were given to
 it, and `:close-sink true` closes each when its part of the flow ends, so each can be read to the end. The packers run
@@ -226,10 +164,10 @@ at the same time, so the order that the two regions come out in is not fixed, an
 `flow/pause`, `flow/resume`, `flow/drain` and `flow/stop` steer a running flow, as [flows](flows.md#pause-drain-and-stop)
 shows.
 
-## 6. Drawing it
+## 4. Drawing it
 
 Because the flow is data, drawing it needs nothing to be running. A graph is displayable, so evaluating `graph`
-draws it where the output can, and `flow/->mermaid` and `flow/->ascii` give the text of the diagram
+draws it where the output can, and `flow/->mermaid` gives the text of the diagram
 ([drawing a flow](flow-render.md)). `show-mermaid` draws the Mermaid text on this page:
 
 ```lisp
@@ -257,58 +195,13 @@ draws it where the output can, and `flow/->mermaid` and `flow/->ascii` give the 
 ```
 
 The shapes say what a node is: a stadium for the source, diamonds for the split and the pub, a hexagon for the mult, a
-circle for the merge and double-sided boxes for the sinks. The same graph as text, which is what a terminal shows:
-
-```lisp
-(define (valid? order) (if (> (get order :qty) 0) :ok :rejected))
-(define (region order) (get order :region))
-(define (price order) order)
-(define (pack order) order)
-
-(define graph
-  (flow fulfilment
-    (defaults :buffer 4)
-    (orders      (flow/source (list)))
-    (check       (flow/split valid? :ports #(:ok :rejected)) :in orders)
-    (price       (flow/map price :parallel 4) :in #(check :ok))
-    (announce    (flow/mult) :in price)
-    (book        (flow/sink (lambda (o) o)) :in announce)
-    (by-region   (flow/pub region) :in announce)
-    (pack-eu     (flow/map pack) :in #(by-region :eu))
-    (pack-us     (flow/map pack) :in #(by-region :us))
-    (shipping    (flow/merge) :in pack-eu pack-us)
-    (out         (flow/sink (lambda (o) o)) :in shipping)
-    (turned-away (flow/sink (lambda (o) o)) :in #(check :rejected))))
-
-(println (flow/->ascii graph))
-;out> orders (source)
-;out>   --> check
-;out> check (split :ok :rejected)
-;out>   [:ok] --> price
-;out>   [:rejected] --> turned-away
-;out> price (map x4)
-;out>   --> announce
-;out> announce (mult)
-;out>   --> book
-;out>   --> by-region
-;out> book (sink)
-;out> by-region (pub)
-;out>   [:eu] --> pack-eu
-;out>   [:us] --> pack-us
-;out> pack-eu (map)
-;out>   --> shipping
-;out> pack-us (map)
-;out>   --> shipping
-;out> shipping (merge)
-;out>   --> out
-;out> out (sink)
-;out> turned-away (sink)
-```
+circle for the merge and double-sided boxes for the sinks. The same graph can be given as ASCII, Graphviz or SVG too
+([drawing a flow](flow-render.md#one-graph-every-way)).
 
 In VS Code the same diagram is drawn beside the editor from the text of the `flow` form, without running it, and
 redrawn as you type ([editor setup](editor-setup.md)).
 
-## 7. Watching it
+## 5. Watching it
 
 A running flow has a state, and `flow/inspect` takes a snapshot of it that the renderers draw: each node coloured by
 what it is doing and each edge labelled with how full it is. To have something to look at, this run is held at the
@@ -397,7 +290,7 @@ waiting on the gate, the source cannot put another order, and the stage is the b
 
 A flow under load is blocked now and then, so a screen should show a diagnosis only when two snapshots in a row give it.
 
-## 8. Testing it
+## 6. Testing it
 
 A flow is tested by swapping its ends: a source of known orders, and sinks that keep what they are given.
 `flow/with-fixture` takes a map from node ids to replacements, and the graph keeps its shape, so the test
@@ -448,7 +341,7 @@ runs the pipeline that will be used. This also makes the test fast and certain, 
 `flow/replace-node` swaps one node, such as the pricing function for one that never fails, and `flow/diff` says that
 nothing but that node differs.
 
-## 9. Debugging it
+## 7. Debugging it
 
 The debugger ([debugging flows](debugging.md#debugging-flows)) stops at a node of a flow, when an item enters it,
 whatever the line of the code that is running. Set a breakpoint on the line of the `price` clause in an editor, or a
@@ -461,11 +354,11 @@ With the flow paused (`flow/pause`, or the pause button of the live panel) the a
 order go through one node at a time, or all the way through the flow, which is the way to see what an order becomes
 at each step.
 
-## 10. Measuring it
+## 8. Measuring it
 
 Every running flow reports to the .NET meter `Lispish.Flows`: items in and out of each node, errors, how many workers
 are busy, how full each edge is, and how long a call takes ([flow metrics](flow-metrics.md)). The numbers that
-`flow/inspect` reports are the same ones. In a run like that of section 4, the pricing node has one error, which was
+`flow/inspect` reports are the same ones. In a run like that of section 2, the pricing node has one error, which was
 retried, and has taken two orders in:
 
 ```lisp

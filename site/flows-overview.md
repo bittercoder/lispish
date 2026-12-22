@@ -1,29 +1,25 @@
-# Channels and flows
+# Flows
 
-Lispish has channels for tasks to talk through, stages that run the common shapes of a pipeline on channels, and flows,
-which write a pipeline down as data so that it can be checked, drawn, watched, tested and debugged. This page is the
-way through them, in the order to read them.
+A flow writes a pipeline down as data, so that it can be checked, drawn, watched, tested and debugged. It builds on
+[channels](channels.md) and the [stages](channel-stages.md) that run the common shapes of a pipeline on them: each node
+of a flow is a stage, and each edge is a channel that the flow makes for you. A flow that is defined has run nothing and
+has opened nothing, so it can be checked and changed before it is started. This page is the way through the pages about
+them, in the order to read them.
 
-If you would rather see it done first, [the tutorial](flows-tutorial.md) builds an order pipeline with channels, then
-stages, then a flow, and runs, draws, watches, tests, debugs and measures it.
+If you would rather see it done first, [the tutorial](flows-tutorial.md) writes an order pipeline as a flow, and runs,
+draws, watches, tests, debugs and measures it. It is the last page, as it draws on the others.
 
 ## Reading order
 
-1. [Channels](channels.md): `chan`, `<!` and `>!`, buffers, closing, `select` and `alts`, and channels between
-   processes.
-2. [Channel stages](channel-stages.md): the `ch/` functions, which give a channel for each step of a `->>` chain, with
-   parallel workers, retries and batches.
-3. [Mult and pub](channel-broadcast.md): copying one channel to many takers, or to the takers of a topic.
-4. [Channels and .NET](channels-dotnet.md): `System.Threading.Channels` readers and writers, `IAsyncEnumerable` and
-   cancellation tokens, both ways.
-5. [Flows and pipelines](flows.md): the `flow` and `pipeline` forms, checking, transforming a graph, running it and
+1. [Flows and pipelines](flows.md): the `flow` and `pipeline` forms, checking, transforming a graph, running it and
    watching it.
-6. [Drawing a flow](flow-render.md): ASCII, Mermaid, Graphviz and SVG, for a graph and for a running flow.
-7. [Flow metrics](flow-metrics.md): the counters, gauges and durations that a running flow reports to .NET.
-8. [Showing more than text](visuals.md): how a diagram or an image is shown where the output can draw it, in these
-   pages, the playground and a terminal.
-9. [The specification, as built](flow-spec.md): the graph value, every node kind, the policy, validation, the
+2. [Drawing a flow](flow-render.md): [Mermaid](https://mermaid.js.org) diagrams of a graph and of a running flow, and
+   the other forms the same graph can take.
+3. [Flow metrics](flow-metrics.md): the counters, gauges and durations that a running flow reports to .NET.
+4. [The specification, as built](flow-spec.md): the graph value, every node kind, the policy, validation, the
    lifecycle, inspection and the renderers, as a reference.
+5. [Tutorial: an order pipeline as a flow](flows-tutorial.md): the pipeline of the
+   [channels tutorial](channels-tutorial.md) as a flow, from the first clause to the meter.
 
 ## Tools for flows
 

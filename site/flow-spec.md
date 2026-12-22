@@ -923,6 +923,20 @@ default there is 0, a rendezvous, matching channels; the graph default is 16 bec
 This is the one difference between the modules and it is stated here so that nobody is surprised: the `:buffer` default is
 `(:buffer defaults)` in a flow (16) and 0 in `ch/`.
 
+## The stage table
+
+Each [channel stage](channel-stages.md) is also an entry of the stage table that describes flows. `(get (flow/stage :map) :run)` is the
+function that runs the op on channels: it is called with the node's positional arguments, then its options as keyword
+pairs, then the input channel (or, for `:merge`, the input channels). `(apply run f :parallel 4 (list in))` is the same
+as `(ch/map f :parallel 4 in)`.
+
+### Mult and pub runners
+
+`flow/mult` and `flow/pub` describe the same nodes, and the stage table holds their runners for `flow/start`:
+`((get (flow/stage :mult) :run) node source taps)` with the output channels as a vector, and
+`((get (flow/stage :pub) :run) node source topics)` with a map from topic to a vector of channels. Each gives the mult
+or pub.
+
 ## Where each piece lives
 
 | Part | Functions |

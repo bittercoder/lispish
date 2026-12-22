@@ -82,18 +82,19 @@ servers.md
 supervisors.md
 process-sharing.md
 process-tools.md
-[Channels and flows]
-flows-overview.md
-flows-tutorial.md
+[Channels]
 channels.md
 channel-stages.md
 channel-broadcast.md
 channels-dotnet.md
+channels-tutorial.md
+[Flows]
+flows-overview.md
 flows.md
-[Flow graphs]
 flow-render.md
 flow-metrics.md
 flow-spec.md
+flows-tutorial.md
 [Web]
 web.md
 [In the browser]

@@ -77,10 +77,3 @@ buffered more), and `:buffer` on `ch/sub` wins over it. `:ports` lists the topic
 | `(ch/unsub pub topic ch)` | ends one subscription, without closing it |
 | `(ch/unsub-all pub)`, `(ch/unsub-all pub topic)` | ends all of them, or those of one topic |
 | `(ch/dropped pub)` | how many items had no subscriber |
-
-## In a flow
-
-`flow/mult` and `flow/pub` describe the same nodes, and the stage table holds their runners for `flow/start`:
-`((get (flow/stage :mult) :run) node source taps)` with the output channels as a vector, and
-`((get (flow/stage :pub) :run) node source topics)` with a map from topic to a vector of channels. Each gives the mult
-or pub.

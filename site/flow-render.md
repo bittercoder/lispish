@@ -33,6 +33,53 @@ orders
 ;=> orders-queue (source) --> parse-order (map x4) --> valid? (filter) --> batch (batch 100) --> save-batch (each)
 ```
 
+## One graph, every way
+
+The same graph in each form that is supported. `flow/->ascii` is the text a terminal shows, `flow/->mermaid` a diagram
+for a page, `flow/->dot` the input of Graphviz and `flow/->svg` the picture itself. Each is described below.
+
+```lisp
+(define (add graph id descriptor & refs)
+  (flow/append-node graph id (flow/node descriptor refs {:id id})))
+(define (identity-fn x) x)
+
+(define orders
+  (-> (flow/graph 'orders)
+      (add 'queue (flow/source (list 1 2 3)))
+      (add 'parse (flow/map identity-fn :parallel 2) 'queue)
+      (add 'save (flow/each identity-fn) 'parse)))
+
+(println (flow/->ascii orders))
+;out> queue (source) --> parse (map x2) --> save (each)
+(println (flow/->mermaid orders))
+;out> flowchart LR
+;out>   n_queue(["queue<br/>source"])
+;out>   n_parse["parse<br/>map x2"]
+;out>   n_save["save<br/>each"]
+;out>   n_queue --> n_parse
+;out>   n_parse --> n_save
+;out>   classDef idle fill:#eee,stroke:#999,color:#333
+;out>   classDef running fill:#cfe8ff,stroke:#2b7bd6,color:#123
+;out>   classDef blocked fill:#ffe9b3,stroke:#d69a00,color:#432
+;out>   classDef failed fill:#ffc9c9,stroke:#d62b2b,color:#400
+;out>   classDef done fill:#d4f2d4,stroke:#2b9a2b,color:#042
+(println (flow/->dot orders))
+;out> digraph "orders" {
+;out>   rankdir=LR;
+;out>   node [shape=box];
+;out>   "queue" [label="queue\nsource" shape=ellipse];
+;out>   "parse" [label="parse\nmap x2" shape=box];
+;out>   "save" [label="save\neach" shape=box];
+;out>   "queue" -> "parse";
+;out>   "parse" -> "save";
+;out> }
+(.StartsWith (flow/->svg orders) "<svg ")
+;=> true
+(show-mermaid (flow/->mermaid orders))
+```
+
+The last line draws the diagram on this page, and `(display "image/svg+xml" (flow/->svg orders))` draws the SVG.
+
 ## ASCII
 
 A graph that is one chain is a single line. A graph that branches is a block for each node, in an order where a node

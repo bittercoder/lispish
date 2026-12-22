@@ -46,7 +46,7 @@ A function given to a stage may be a plain function or one that gives a task, su
 | `:retry n`, `:backoff ms` | call the function again after a failure, waiting between the calls; `:backoff {:initial 10 :factor 2 :max 1000}` grows |
 | `:on-error :skip` | drop an item whose function still fails, instead of failing the stage |
 
-`:id` and `:label` are accepted and ignored: they name nodes of a flow. An option that is not known is an error.
+`:id` and `:label` are accepted and ignored. An option that is not known is an error.
 
 ## Parallel work and order
 
@@ -131,10 +131,3 @@ channel, and an item whose class is not a port fails the stage.
 (await (both))
 ;=> (#(2 4 6) #(1 3 5))
 ```
-
-## The stage table
-
-Each stage is also an entry of the stage table that describes [flows](flow-spec.md). `(get (flow/stage :map) :run)` is the
-function that runs the op on channels: it is called with the node's positional arguments, then its options as keyword
-pairs, then the input channel (or, for `:merge`, the input channels). `(apply run f :parallel 4 (list in))` is the same
-as `(ch/map f :parallel 4 in)`.
