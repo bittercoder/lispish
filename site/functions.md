@@ -1,7 +1,7 @@
 # Functions
 
-`(define (name parameter...) body...)` defines a function. It returns the value of the last expression in its body;
-there is no `return`.
+`(define (name parameter...) body...)` defines a function. It returns the value of the last expression in its body.
+There's no `return`.
 
 ```lisp
 (define (area width height)
@@ -13,8 +13,11 @@ there is no `return`.
 ;error> takes 2 argument(s) but was given 1
 ```
 
-`define` also gives a name to any other value: `(define name expression)`. The names of predicates usually end in
-`?`.
+To make a function without a name, see [Functions as values](lambdas.md).
+
+## Parameters
+
+### Any number of arguments
 
 A parameter after `&` collects the remaining arguments into a list.
 
@@ -28,9 +31,10 @@ A parameter after `&` collects the remaining arguments into a list.
 ;=> ("Nothing" ())
 ```
 
-After the required parameters, `&optional` starts parameters that may be left out. An optional parameter is `nil` when
-it is left out, or `(name default)` gives it the value of an expression. The default is worked out when the function is
-called, and can use the parameters before it.
+### Optional parameters
+
+Parameters after `&optional` may be left out. A missing one is `nil`, unless you write it as `(name default)`. The
+default is evaluated at each call that needs it, and it can use the parameters before it.
 
 ```lisp
 (define (greet name &optional (greeting "Hello") punctuation)
@@ -40,15 +44,17 @@ called, and can use the parameters before it.
 ;=> ("Hello" "Ada" nil)
 (greet "Ada" "Hi" "!")
 ;=> ("Hi" "Ada" "!")
+
 (define (span from &optional (to (+ from 10)))
   (list from to))
+
 (span 1)
 ;=> (1 11)
 ```
 
-`&key` starts named parameters, which are given as `:name value` pairs in any order. They can have defaults in the same
-way. A keyword that is not one of the names, a keyword given twice, or a name without a value is an error. `&key` can
-follow `&optional`, but it cannot be combined with `&`, and a `&` word that is not one of these markers is an error.
+### Named parameters
+
+Parameters after `&key` are passed as `:name value` pairs, in any order. They can have defaults too.
 
 ```lisp
 (define (connect host &key (port 80) secure)
@@ -62,25 +68,13 @@ follow `&optional`, but it cannot be combined with `&`, and a `&` word that is n
 ;error> connect: unknown keyword :prot; it takes :port, :secure
 ```
 
+A keyword given twice, or one without a value, is an error. `&key` can follow `&optional`, but you can't combine it with
+`&`. A word starting with `&` that isn't one of these three is an error.
 
-## Saying what a function does
+## Docstrings
 
-A string before the rest of the body is the function's doc. `defmacro` and `lambda` take one in the same way. As in
-Clojure, it only counts when more body forms follow it: `(define (name) "Ann")` still gives the string back.
-
-```lisp
-(define (area-of-circle r)
-  "The area of a circle of radius r.\nIt uses pi from System.Math."
-  (* System.Math:PI r r))
-
-(define (greeting) "hello")
-
-(greeting)
-;=> "hello"
-```
-
-`(doc name)` prints the signature of what the name is bound to, and then its doc. It works on the built-in names as
-well, special forms and macros included. `doc-string` gives the same text as a string, for a quoted name.
+A string at the start of the body is the function's **docstring**, when more body follows it. `defmacro` and `lambda`
+take one the same way. A lone string, as in `(define (name) "Ann")`, is the return value.
 
 ```lisp
 (define (area-of-circle r)
@@ -95,19 +89,20 @@ well, special forms and macros included. `doc-string` gives the same text as a s
 ;=> "(inc x)\nx plus 1."
 ```
 
-The REPL and the editors in the browser show the signature and the first line of the doc beside each name they
+`(doc name)` prints how a function or form is written, then its docstring. It works on built-in names too.
+`doc-string` returns the same text as a string, for a quoted name.
+
+The REPL and the editors in the browser show the signature and the first line of the docstring beside each name they
 offer to complete.
 
 ## Ignoring the arguments
 
-`(constantly value)` makes a function that gives the value back whatever it is called with. Use it where a function is
-wanted but the answer is always the same.
+`(constantly value)` makes a function that returns `value` whatever it's called with. Use it where a function is wanted
+but the answer is always the same.
 
 ```lisp
 (define answer (constantly 42))
 
-(answer)
-;=> 42
 (answer "any" "arguments")
 ;=> 42
 (map (constantly 0) (list 1 2 3))
@@ -116,17 +111,7 @@ wanted but the answer is always the same.
 
 ## Scope
 
-`let` binds names for the length of its body. Each value can use the names before it.
-
-```lisp
-(let (price 20
-      total (* price 3))
-  (+ total 5))
-;=> 65
-```
-
-A `define` inside a function makes a local name too. A function sees the names around the place where it was
-written, and keeps them after that code has finished.
+A function sees the names around the place where it was written, and keeps them after that code has finished.
 
 ```lisp
 (define (make-adder n)
@@ -137,7 +122,9 @@ written, and keeps them after that code has finished.
 ;=> 7
 ```
 
-A name is looked up when the code runs, so a function may use one that is defined after it, and sees a global that
+A `define` inside a function makes a local name.
+
+A name is looked up when the code runs. A function can use a name that's defined after it, and it sees a global that
 has since been redefined.
 
 ```lisp
@@ -150,5 +137,4 @@ has since been redefined.
 ;=> "Hi"
 ```
 
-To change a variable, use `(set! name value)`, which assigns an existing local or global, or pass the changing value
-to the [next call](recursion.md). See [names](names.md#names-are-not-variables-you-reassign).
+To bind names for a few lines, or to change a variable, see [Defining names](names.md).

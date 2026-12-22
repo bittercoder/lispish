@@ -1,13 +1,13 @@
 # Forms and evaluation
 
-A **form** is an s-expression that is meant to be run. Running it is called **evaluating** it, and every form gives a
+A **form** is an s-expression that's meant to be run. Running it is called **evaluating** it. Every form returns a
 value: there are no statements, only expressions.
 
 ## The three rules
 
-1. A literal, such as a number or a string, gives itself.
-2. A name (a **symbol**) gives whatever it is bound to.
-3. A list is a call: the first item says what to call, the rest are evaluated from left to right and passed to it.
+1. A literal, such as a number or a string, is its own value.
+2. A name (a **symbol**) is the value bound to it.
+3. A list is a call. The first item is the function, and the rest are evaluated from left to right and passed to it.
 
 ```lisp
 (define price 5)
@@ -20,11 +20,17 @@ price
 ;=> 10
 ```
 
+The first item is evaluated too, so it can be a form that returns a function.
+
+```lisp
+((if true + -) 10 3)
+;=> 13
+```
+
 ## Special forms
 
-Some lists don't follow the third rule, because not everything in them should be evaluated. `if` runs only one of its
-branches, and `define` does not evaluate the name it defines. These are called **special forms**, and they play the
-part of C#'s keywords.
+A **special form** is a list that doesn't follow the third rule, because not all of it is evaluated. `if` evaluates
+only one of its branches, and `define` doesn't evaluate the name it defines. They play the part of C#'s keywords.
 
 ```lisp
 (if (> 2 1)
@@ -33,13 +39,13 @@ part of C#'s keywords.
 ;=> "yes"
 ```
 
-The ones you will meet first are `define`, `let`, `if`, `cond`, `lambda`, `do` and `quote`. [Macros](macros.md) add
-more, and you can write your own.
+The ones you'll meet first are `define`, `let`, `if`, `cond`, `lambda`, `do` and `quote`. You can add forms of your own
+with [macros](macros.md).
 
 ## Everything is an expression
 
-Because `if` gives a value, it does the job of both C#'s `if` statement and its `?:` operator. There is no `return`:
-a function gives the value of its last form.
+`if` returns a value, so it does the job of both C#'s `if` statement and its `?:` operator. There's no `return`: a
+function returns the value of its last form.
 
 ```csharp
 var size = total > 100 ? "large" : "small";
@@ -52,7 +58,7 @@ size
 ;=> "large"
 ```
 
-`do` runs several forms in turn and gives the value of the last, like a C# block that has a result.
+`do` runs several forms in turn and returns the value of the last one.
 
 ```lisp
 (do

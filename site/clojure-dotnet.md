@@ -1,9 +1,11 @@
 # .NET and concurrency
 
+Lispish runs on .NET, so calls, exceptions and concurrency use .NET types where Clojure uses Java's.
+
 ## Calling .NET
 
-Where Clojure writes `(Math/max 3 7)` and `(.toUpperCase s)`, Lispish writes a **colon** for a static member, because `/`
-is for module aliases, and a dot for an instance member.
+A static member is written with a **colon**, because `/` is for module aliases. An instance member starts with a dot, as
+in Clojure.
 
 ```compare clojure
 (Math/max 3 7)
@@ -18,27 +20,51 @@ is for module aliases, and a dot for an instance member.
 ---
 (new System.Text.StringBuilder)
 ===
-(try (f) (catch Exception e (g e)) (finally (h)))
+(import 'java.util.ArrayList)
 ---
-(try (f) (catch System.Exception e (g e)) (finally (h)))
+(import System.Text.StringBuilder :as Builder)
 ```
 
-A dot works in place of the colon, so `(System.Math.Max 3 7)` is the same call, but it is less precise: see
-[Calling .NET](dotnet.md#members).
-
-A new object is `(new Type args...)`. See [Calling .NET](dotnet.md) and [Types and conversions](dotnet-types.md).
+See [Calling .NET](dotnet.md) and [Types and conversions](dotnet-types.md).
 
 ## Exceptions
 
-`try`, `catch` and `finally` take .NET exception types, and `throw` takes an exception object. There is no `ex-info`.
-Your own exception types can be defined. See [Throwing and catching](errors.md) and [Your own exceptions](exceptions.md).
+`try`, `catch` and `finally` take .NET exception types. `throw` takes an exception object, and there's no `ex-info`. You
+can [define your own exceptions](exceptions.md). See [Throwing and catching](errors.md).
 
-## Concurrency
+```compare clojure
+(try (f)
+  (catch Exception e (g e))
+  (finally (h)))
+---
+(try (f)
+  (catch System.Exception e (g e))
+  (finally (h)))
+```
 
-Clojure's `future`, `agent` and `core.async` are not there. Lispish has Erlang-style processes, each with a mailbox, with
-servers and supervisors built on them, and `await` for .NET tasks. See [Processes](processes.md) and [Async](async.md).
+## Channels
+
+[Channels](channels.md) work much like core.async, with `chan`, `go`, `>!`, `<!`, `alts` and `close!`. A `go` block
+returns a .NET task. There's no `<!!`: at the top level, `await` a `go` block.
+
+```compare clojure
+(def ch (chan 1))
+(>!! ch 1)
+(<!! ch)
+---
+(define ch (chan 1))
+(await (go (>! ch 1)))
+(await (go (<! ch)))
+```
+
+## Processes and tasks
+
+There's no `future` or `agent`. For work and state that run on their own, use Erlang-style
+[processes](processes.md), each with a mailbox. Servers and [supervisors](supervisors.md) are built on them.
+
+To wait for a .NET task, use [`await`](async.md).
 
 ## Classes and interfaces
 
-`defclass`, `definterface` and `reify` make real .NET classes and interfaces, which Clojure would reach with `gen-class`
-or `proxy`. See [Classes](classes.md) and [Interfaces and reify](interfaces.md).
+`definterface` and `reify` are there. `defclass` makes a .NET class, where you'd use `gen-class` or `deftype`. See
+[Classes](classes.md) and [Interfaces and reify](interfaces.md).

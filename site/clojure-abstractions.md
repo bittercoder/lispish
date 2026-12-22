@@ -1,9 +1,11 @@
 # Records, protocols and macros
 
+Lispish has records, protocols and macros like Clojure's. They differ in the details below, and it adds unions.
+
 ## Records
 
-`defrecord` takes its fields in parentheses and defines a constructor, a test and a reader for each field, rather than
-making a class you call with `->name`.
+`defrecord` takes its fields in parentheses. It defines a constructor with the record's own name, a test, and a reader
+for each field.
 
 ```compare clojure
 (defrecord Book [title pages])
@@ -25,10 +27,15 @@ making a class you call with `->name`.
 ;=> 412
 ```
 
+A record isn't a map, so `get` doesn't read its fields.
+
 ## Protocols and multimethods
 
-`defprotocol` and `extend` are there, as in Clojure. In place of `defmulti`, a generic function dispatches on the types of
-**all** its arguments, with `defgeneric` and `defmethod`. See [Protocols](protocols.md) and [Generic functions](generics.md).
+`defprotocol` and `extend` work much as in Clojure. See [Protocols](protocols.md).
+
+In place of `defmulti`, use `defgeneric` and `defmethod`. A **generic function** picks a method from the types of all
+its arguments. It can't dispatch on the result of a function, as a multimethod can. See
+[Generic functions](generics.md).
 
 ```lisp
 (defrecord circle (radius))
@@ -42,20 +49,25 @@ making a class you call with `->name`.
 ;=> 10
 ```
 
-## Unions and `match`
+## Unions and match
 
-Clojure has no union type and leaves it to a protocol or a tagged map. Lispish has `defunion`, and `match` to take one
-apart. See [Unions](unions.md) and [Pattern matching](pattern-matching.md).
+A **union** is a type with a fixed set of cases, which Clojure has no form for. `defunion` declares one and `match`
+takes it apart. See [Unions](unions.md) and [Pattern matching](pattern-matching.md).
 
-## Macros
+## Macros and threading
 
-`defmacro` works as you expect, with the backquote described in [the first page](clojure.md#quoting). Macro expansion
-is visible: [Writing macros](macros.md) shows how to see what a call expands to.
+`defmacro` works as you'd expect, with the [backquote syntax](clojure.md#reader-syntax). `macroexpand-1` shows what a
+call [expands to](macros.md#seeing-the-expansion).
+
+`->` and `->>` are there. `some->`, `as->` and `cond->` aren't. See [Pipelines](pipelines.md).
 
 ## Modules, not namespaces
 
-There is no `ns`. A file is a module when it starts `(module name (export ...))`, and `require` takes the file, with `:as`
-and `:refer` as in Clojure. A qualified name is `alias/name`. See [Modules](modules.md).
+There's no `ns`. A file is a [module](modules.md) when it starts with `(module name (export ...))`, and only what it
+exports is visible outside it.
+
+`require` takes `:as` and `:refer`, as in Clojure. The name `acme.strings` means the file `acme/strings.lsp`, and you
+can write a path string instead. A qualified name is `alias/name`.
 
 ```compare clojure
 (ns acme.app
@@ -65,7 +77,3 @@ and `:refer` as in Clojure. A qualified name is `alias/name`. See [Modules](modu
 (require acme.strings :as s)
 (s/shout "hi")
 ```
-
-## Threading
-
-`->` and `->>` are there. See [Pipelines](pipelines.md).

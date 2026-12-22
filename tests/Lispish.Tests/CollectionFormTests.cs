@@ -52,6 +52,23 @@ public class CollectionAccessTests
     private const string Ages = "(define ages (mutable-dict (\"Ada\" 36))) ";
 
     [Theory]
+    [InlineData("(get (list 1 2) 0)", "get")]
+    [InlineData("(get #(1 2) 0)", "get")]
+    [InlineData("(get \"ab\" 0)", "get")]
+    [InlineData("(get (map inc (list 1)) 0)", "get")]
+    [InlineData("(has? (list 1 2) 0)", "has?")]
+    [InlineData("(has? #(1 2) 0)", "has?")]
+    public void ASequenceIsNotADictionary(string source, string name)
+    {
+        using var evaluator = new Evaluator();
+        var thrown = Assert.ThrowsAny<EvalException>(() =>
+        {
+            foreach (var expression in Parser.ParseAll(source)) evaluator.Eval(expression);
+        });
+        Assert.Contains($"The {name} function expects", DiagnosticRenderer.Render(thrown));
+    }
+
+    [Theory]
     [InlineData("(get ages \"Ada\")", "36")]
     [InlineData("(get ages \"Grace\")", "nil")]
     [InlineData("(get ages \"Grace\" 0)", "0")]
