@@ -341,8 +341,8 @@ After:
 > `(chan)` creates a channel. `(>! ch value)` puts a value on it and `(<! ch)` takes one. A channel made this way has no
 > buffer, so a put waits until something takes the value.
 >
-> `>!` and `<!` wait without blocking the thread. Use them inside `define-async`, `async-lambda` or a `go` block. At the
-> top level they're an error, so wrap them in `go`, as in `(await (go (<! ch)))`.
+> `>!` and `<!` wait without blocking the thread. You can use them wherever you can use [`await`](async.md): at the top
+> level, and in `define-async`, `async-lambda` or a `go` block. Inside a `lambda` they're an error.
 >
 > Several tasks and processes can share one channel. A channel is a value, so you can pass it to a function or capture
 > it.
@@ -350,9 +350,9 @@ After:
 The rewrite is about the same length. Each paragraph now holds one idea, and "the channel decides who waits" is gone
 because the next paragraph says who waits.
 
-A first draft of this rewrite said "You can use `>!` and `<!` wherever you can use `await`". It read well and it was
-false: `await` works at the top level and `<!` doesn't. Running it showed the mistake, which is why
-[checking facts](#checking-facts) applies to your own sentences too.
+A first draft of this rewrite said "You can use `>!` and `<!` wherever you can use `await`". When it was run, `<!`
+failed at the top level although `await` worked there. That was a bug in the code, and fixing it made the sentence true.
+Running your own claims finds bugs as well as mistakes, which is why [checking facts](#checking-facts) covers them.
 
 ## Where not to copy the tour
 
