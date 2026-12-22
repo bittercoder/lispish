@@ -85,8 +85,8 @@ function streamEvents({ url, headers = {}, fetch = globalThis.fetch, onEvent, on
       let end = null;
       try {
         end = await once();
-      } catch (error) {
-        if (controller.signal.aborted) break;
+      } catch {
+        // dropped or refused: tried again below, unless it was stopped
       }
       if (controller.signal.aborted) break;
       if (end) return onState(end);

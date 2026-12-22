@@ -58,15 +58,13 @@ const labelText = (label) => label.querySelector("p") ?? label.querySelector("sp
  */
 export function createPatcher(parts, graph) {
   const slotCache = new Map();
-  const nodeIds = Object.keys(graph.mermaidIds ?? {});
-  const known = new Map(nodeIds.map((id) => [id, graph.mermaidIds[id]]));
   const bound = new Map(); // node id to { el, base, cls, badge, title, badgeText, tip }
   const edgeBound = []; // slot to { base, cls, label, text, lastIn }
 
   const baseOf = (el) => (el.getAttribute("class") ?? "").split(/\s+/).filter((c) => c && !STATE_CLASSES.includes(c) && !c.startsWith("lf-")).join(" ");
 
   function bindNode(id) {
-    const el = parts.nodes.get(known.get(id));
+    const el = parts.nodes.get(graph.mermaidIds?.[id]);
     if (!el) return null;
     const b = { el, base: baseOf(el), cls: null, badge: null, title: null, badgeText: null, tip: null };
     bound.set(id, b);

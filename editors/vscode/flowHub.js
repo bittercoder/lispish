@@ -15,7 +15,7 @@ const { normaliseGraph, normaliseState } = require("./flowNormalise");
 const ACTIONS = new Set(["pause", "resume", "drain", "stop"]);
 const ENDED_BY_US = "ended";
 
-const idsOf = (nodes) => nodes.map((n) => n.id ?? n).sort().join("\u0000");
+const idsOf = (ids) => [...ids].sort().join("\u0000");
 
 function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = () => {} }) {
   const sources = new Map(); // id to { source, stops: [], flows: [] }
@@ -58,7 +58,6 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
         onFlowSeen(flows.get(key));
       }
     }
-    if (current && flows.has(current.key)) current.status = flows.get(current.key).status;
     for (const key of broken) if (!flows.has(key)) broken.delete(key);
     const mine = [...flows.values()].filter((f) => f.source === source.id && !broken.has(f.key));
     const pick = (!current || current.dead) && autoSelect ? mine.find((f) => f.status === "running") ?? mine[0] : null;
@@ -72,7 +71,7 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     if (!entry) return;
     current?.unsubscribe?.();
     const mine = ++generation;
-    current = { key, source: entry.source, flowId: f.flowId, graph: null, ids: "", state: null, unsubscribe: null, noControl: false, status: f.status };
+    current = { key, source: entry.source, flowId: f.flowId, graph: null, ids: "", state: null, unsubscribe: null, noControl: false };
     const here = current;
     let raw;
     try {
@@ -90,7 +89,11 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
 
   function setGraph(c, raw) {
     c.graph = normaliseGraph(raw, { id: c.flowId });
-    c.ids = idsOf(c.graph.nodes);
+    c.ids = idsOf(c.graph.nodes.map((n) => n.id));
+    postGraph(c);
+  }
+
+  function postGraph(c) {
     post({ type: "graph", key: c.key, graph: c.graph, canControl: c.source.canControl && !c.noControl });
   }
 
@@ -98,13 +101,12 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     const state = normaliseState(raw);
     if (!state || c !== current) return;
     c.state = state;
-    c.status = state.status;
     const f = flows.get(c.key);
     if (f && f.status !== state.status) {
       f.status = state.status;
       postFlows();
     }
-    const ids = idsOf(Object.keys(state.nodes).map((id) => ({ id })));
+    const ids = idsOf(Object.keys(state.nodes));
     if (ids !== c.ids && !c.fetching) {
       // The graph is not the one that was drawn (a node that came or went): draw it again.
       c.fetching = true;
@@ -164,7 +166,7 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
       if (message.type === "ready") {
         postFlows(true);
         if (current?.graph) {
-          post({ type: "graph", key: current.key, graph: current.graph, canControl: current.source.canControl && !current.noControl });
+          postGraph(current);
           if (current.state) post({ type: "state", key: current.key, state: current.state });
         }
       } else if (message.type === "select") await select(message.key);

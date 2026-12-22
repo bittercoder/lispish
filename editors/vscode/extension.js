@@ -270,9 +270,9 @@ function registerLiveFlows(context) {
       title: "Lispish Flows",
     });
     panel.webview.onDidReceiveMessage((message) => {
+      if (message.type === "reveal") return revealNode(message.nodeId);
       if (message.type === "ready") ready = true;
-      if (message.type === "reveal") revealNode(message.nodeId);
-      else hub.handle(message);
+      hub.handle(message);
     });
     panel.onDidDispose(() => {
       panel = undefined;

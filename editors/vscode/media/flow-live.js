@@ -101,7 +101,7 @@ function flush() {
   patcher.apply(s);
   banner(s);
   setControls();
-  $("status").textContent = `${s.status}`;
+  $("status").textContent = s.status;
   if (selected) showDetail(selected);
 }
 
@@ -171,7 +171,7 @@ window.addEventListener("message", ({ data }) => {
     case "graph": return showGraph(data);
     case "state": return showState(data);
     case "canControl": if (data.key === key) (canControl = data.enabled, setControls()); return;
-    case "connection": $("status").textContent = data.state === "connected" ? "connected" : data.state; return;
+    case "connection": $("status").textContent = data.state; return;
     case "notice": { const n = $("notice"); n.textContent = data.text; n.className = data.level === "info" ? "info" : ""; }
   }
 });
