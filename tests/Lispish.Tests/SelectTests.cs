@@ -284,4 +284,16 @@ public class SelectTests : IDisposable
             (await (wait-exit worker))
             (poll! out)
             """));
+
+    [Theory]
+    [InlineData("(go (select ((<! (chan))))")]
+    [InlineData("(await (go (select ((>! (chan)) ok ok))))")]
+    [InlineData("(await (go (select (:default 1) (:default 2))))")]
+    [InlineData("(alts (list))")]
+    public async Task A_malformed_select_is_an_error(string source) =>
+        await Assert.ThrowsAnyAsync<Exception>(() => Run(source));
+
+    [Fact]
+    public async Task A_select_of_only_a_default_runs_it() =>
+        Assert.Equal(":x", await Run("(await (go (select (:default :x))))"));
 }

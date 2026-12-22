@@ -16,10 +16,11 @@ public sealed partial class Evaluator
 
     private static DotNetObject StartAlts(string name, IReadOnlyList<SExprBase> args, bool withIndex)
     {
-        if (args.Count == 0 || args[0] is not (List or LazySeq or ConsSequence or VectorValue))
+        if (args.Count == 0 || args[0] is not (NilValue or List or LazySeq or ConsSequence or VectorValue))
             throw new EvalException($"{name} takes a list of operations, and optionally :priority and :default", default);
         var channels = new List<ChanValue>();
         var ops = new List<ChanOp>();
+        if (args[0] is NilValue) throw new EvalException($"{name} needs at least one operation", default);
         for (var rest = (ISequence)args[0]; rest.TryUncons(out var op, out rest);)
         {
             if (op is ChanValue take) { channels.Add(take); ops.Add(new ChanOp(take.Chan)); continue; }
@@ -34,6 +35,7 @@ public sealed partial class Evaluator
             }
             throw new EvalException($"{name}: an operation is a channel to take from, or a [channel value] pair to put, got {op.ToSyntax()}", default);
         }
+        if (ops.Count == 0 && !args.Skip(1).Any(a => a is KeywordValue { Name: "default" })) throw new EvalException($"{name} needs at least one operation, or a :default", default);
         var priority = false;
         var useDefault = false;
         SExprBase fallback = NilValue.Instance;
