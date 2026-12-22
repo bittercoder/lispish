@@ -62,7 +62,7 @@
 
 ; ---- the output channel, and calling the function
 
-(define (%ch-out who opts)
+(define (%ch-out opts)
   (let (buffer (or (get opts :buffer) 0)
         overflow (or (get opts :overflow) :block))
     (cond (zero? buffer) (chan)
@@ -193,7 +193,7 @@
         opts (get parsed :opts)
         n (or (get opts :parallel) 1)
         work (%ch-work f shape opts)
-        out (%ch-out who opts))
+        out (%ch-out opts))
     (if (and (> n 1) (not (equals (get opts :ordered) false)))
         (%ch-run-ordered work n (get parsed :in) out)
         (%ch-run-unordered work n (get parsed :in) out))))
@@ -221,7 +221,7 @@
          (if (has? (deref seen) k)
              '()
              (do (swap! seen conj k) (list x)))))
-     1 (get parsed :in) (%ch-out "distinct" (get parsed :opts)))))
+     1 (get parsed :in) (%ch-out (get parsed :opts)))))
 
 ; ---- batch
 
@@ -235,7 +235,7 @@
         opts (get parsed :opts)
         in (get parsed :in)
         ms (get opts :timeout)
-        out (%ch-out "batch" opts))
+        out (%ch-out opts))
     (unless (and (integer? size) (pos? size)) (%ch-fail "batch" "the size needs an integer of 1 or more"))
     (go (let (items (atom '()) n (atom 0) timer (atom nil) going (atom true) failure (atom nil)
               take! (lambda ()
@@ -277,7 +277,7 @@
   (let (parsed (%ch-leading "merge" (%ch-allowed :merge) args)
         opts (%ch-check-options "merge" (get parsed :opts))
         ins (get parsed :rest)
-        out (%ch-out "merge" opts)
+        out (%ch-out opts)
         remaining (atom (count ins))
         stop! (lambda () (doseq (c ins) (close! c))))
     (when (empty? ins) (%ch-fail "merge" "needs at least one channel"))
@@ -300,7 +300,7 @@
         opts (get parsed :opts)
         in (get parsed :in)
         ports (get opts :ports)
-        outs (reduce (lambda (m port) (assoc m port (%ch-out "split" opts))) {} ports)
+        outs (reduce (lambda (m port) (assoc m port (%ch-out opts))) {} ports)
         close-all! (lambda (e) (doseq (port ports) (if e (close! (get outs port) e) (close! (get outs port)))))
         work (%ch-work classify (lambda (x r) (list r)) opts))
     (unless (and ports (not (empty? ports))) (%ch-fail "split" "needs :ports, a vector of keywords"))
@@ -322,7 +322,7 @@
   "(ch/take n option... in) gives the output channel of the first n items of in, then closes it and closes in. It takes :buffer and :overflow."
   (let (parsed (%ch-args "take" '(:buffer :overflow) 1 (cons n args))
         in (get parsed :in)
-        out (%ch-out "take" (get parsed :opts)))
+        out (%ch-out (get parsed :opts)))
     (unless (and (integer? n) (not (neg? n))) (%ch-fail "take" "needs a count of 0 or more"))
     (go (let (left (atom n) failure (atom nil))
           (try
