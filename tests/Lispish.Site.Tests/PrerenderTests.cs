@@ -63,4 +63,35 @@ public class PrerenderTests
     [Fact]
     public void WhatWasShown_IsEncoded() => Assert.Contains("<span class=\"lispish-value\">&lt;b&gt;\n</span>",
         Body("x", new PlaygroundOutput(OutputKind.Value, "<b>")));
+
+    private static PlaygroundOutput Rich(string mime, string payload, string plain, string? id = null) =>
+        new(OutputKind.Rich, plain)
+        {
+            MediaType = mime, UpdateId = id,
+            Bundle = new Dictionary<string, string> { ["text/plain"] = plain, [mime] = payload }
+        };
+
+    [Fact]
+    public void RichOutput_IsAVisualOfItsMediaType_WithItsPayloadEncoded() => Assert.Contains(
+        "<pre class=\"lispish-visual\" data-mime=\"text/vnd.mermaid\">graph TD; A--&gt;B</pre>",
+        Body("x", Rich("text/vnd.mermaid", "graph TD; A-->B", "graph TD; A-->B")));
+
+    [Fact]
+    public void ARichOutputsPlainText_IsKeptWhereItDiffersFromThePayload() => Assert.Contains(
+        "<pre class=\"lispish-visual\" data-mime=\"text/html\" data-plain=\"(1, 2)\">&lt;b&gt;1&lt;/b&gt;</pre>",
+        Body("x", Rich("text/html", "<b>1</b>", "(1, 2)")));
+
+    [Fact]
+    public void RichOutputWithAnId_IsMarkedWithIt_AndReplacesTheEarlierOfThatId()
+    {
+        var body = Body("x", Rich("text/vnd.mermaid", "one", "one", "g"), Rich("text/vnd.mermaid", "two", "two", "g"));
+
+        Assert.Contains("data-mime=\"text/vnd.mermaid\" data-update-id=\"g\">two</pre>", body);
+        Assert.DoesNotContain(">one<", body);
+    }
+
+    [Fact]
+    public void RichOutputWithoutAPayloadOfItsType_IsShownAsItsText() => Assert.Contains(
+        "<span class=\"lispish-rich\">plain\n</span>",
+        Body("x", new PlaygroundOutput(OutputKind.Rich, "plain") { MediaType = "text/plain" }));
 }

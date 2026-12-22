@@ -21,7 +21,7 @@ internal static class ExampleHtml
     /// <summary>What was shown, or an empty string if it was nothing.</summary>
     public static string Output(IEnumerable<PlaygroundOutput> shown)
     {
-        var lines = new List<(string Kind, StringBuilder Text, string Html)>();
+        var lines = new List<(string Kind, StringBuilder Text, string Html, string? Id)>();
         foreach (var output in shown)
         {
             if (output.Kind == OutputKind.Clear)
@@ -32,19 +32,24 @@ internal static class ExampleHtml
             {
                 // Printed text comes in pieces, which are not lines.
                 if (lines.Count > 0 && lines[^1].Kind == "printed") lines[^1].Text.Append(output.Text);
-                else lines.Add(("printed", new StringBuilder(output.Text), ""));
+                else lines.Add(("printed", new StringBuilder(output.Text), "", null));
             }
             else
             {
                 if (lines.Count > 0 && lines[^1] is { Kind: "printed" } last && !EndsWithNewline(last.Text))
-                    lines.Add(("break", new StringBuilder(), "\n")); // between the pieces, as a text node is in the page
-                lines.Add((output.Kind.ToString().ToLowerInvariant(), new StringBuilder(), Line(output)));
+                    lines.Add(("break", new StringBuilder(), "\n", null)); // between the pieces, as a text node is in the page
+
+                // What is shown with an id that was shown before takes its place, as in the page.
+                var line = (output.Kind.ToString().ToLowerInvariant(), new StringBuilder(), Line(output), output.UpdateId);
+                var earlier = output.UpdateId is null ? -1 : lines.FindIndex(l => l.Id == output.UpdateId);
+                if (earlier >= 0) lines[earlier] = line;
+                else lines.Add(line);
             }
         }
 
         if (lines.Count == 0) return "";
         var html = new StringBuilder("<pre class=\"lispish-output\" aria-label=\"Output\">");
-        foreach (var (kind, text, line) in lines)
+        foreach (var (kind, text, line, _) in lines)
             html.Append(kind == "printed"
                 ? $"<span class=\"lispish-printed\">{WebUtility.HtmlEncode(text.ToString())}</span>"
                 : line);
@@ -53,12 +58,20 @@ internal static class ExampleHtml
 
     private static bool EndsWithNewline(StringBuilder text) => text.Length > 0 && text[^1] == '\n';
 
-    // What outputLine in lispish-editor.js makes.
+    // What outputLine in lispish-editor.js makes, and for rich output visualElement in lispish-visuals.js.
     private static string Line(PlaygroundOutput output)
     {
         var kind = output.Kind.ToString().ToLowerInvariant();
+        var id = output.UpdateId is null ? "" : $" data-update-id=\"{WebUtility.HtmlEncode(output.UpdateId)}\"";
+        if (output.Kind == OutputKind.Rich && output.MediaType is { } mime and not "text/plain"
+            && output.Bundle.TryGetValue(mime, out var payload))
+        {
+            var plain = output.Text == payload ? "" : $" data-plain=\"{WebUtility.HtmlEncode(output.Text)}\"";
+            return $"<pre class=\"lispish-visual\" data-mime=\"{WebUtility.HtmlEncode(mime)}\"{plain}{id}>{WebUtility.HtmlEncode(payload)}</pre>";
+        }
+
         if (output.Spans.Count == 0)
-            return $"<span class=\"lispish-{kind}\">{WebUtility.HtmlEncode(output.Text)}\n</span>";
+            return $"<span class=\"lispish-{kind}\"{id}>{WebUtility.HtmlEncode(output.Text)}\n</span>";
 
         var body = Segments(output.Text, output.Spans,
             plain: text => $"<span>{Ruled(text)}</span>",
