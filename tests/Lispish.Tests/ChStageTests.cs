@@ -297,6 +297,35 @@ public class ChStageTests : IDisposable
                   (await (ch/into '() (to-chan '(1 2 3)))))
             """));
 
+    [Fact]
+    public async Task A_parallel_ordered_failure_comes_after_the_results_before_it() =>
+        Assert.Equal("(#(1 2) \"boom\")", await Run("""
+            (define out (ch/map (async-lambda (x)
+                                  (if (= x 3) (throw (new System.InvalidOperationException "boom")) x))
+                                :parallel 3 :buffer 8 (to-chan '(1 2 3 4 5))))
+            (define-async (read)
+              (let (a (<! out) b (<! out))
+                (list (vector a b) (try (<! out) (catch System.Exception e (.Message e))))))
+            (await (read))
+            """));
+
+    [Fact]
+    public async Task Each_throws_the_error_of_its_function_and_closes_its_input() =>
+        Assert.Equal("(\"boom\" true)", await Run("""
+            (define in (chan 4))
+            (offer! in 1) (offer! in 2)
+            (list (try (await (ch/each (lambda (x) (throw (new System.InvalidOperationException "boom"))) in))
+                    (catch System.Exception e (.Message e)))
+                  (get (chan-info in) :closed?))
+            """));
+
+    [Fact]
+    public async Task Split_fails_for_an_item_whose_class_is_not_a_port() =>
+        Assert.Contains("not one of the ports", await Run("""
+            (define ports (ch/split (lambda (x) :other) :ports #(:a) (to-chan '(1))))
+            (try (await (ch/into #() (get ports :a))) (catch System.Exception e (.Message e)))
+            """));
+
     // ---- the stage table
 
     [Fact]
