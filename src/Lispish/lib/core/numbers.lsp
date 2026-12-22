@@ -30,7 +30,7 @@
   (if (and (integer? a) (integer? b))
       (if (= b 0)
           (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero"
-                       :exception (new System.DivideByZeroException))
+                       :exception (new System.DivideByZeroException "Division by zero"))
           (System.Numerics.BigInteger:Divide a b))
       (System.Math:Truncate (double (/ a b)))))
 

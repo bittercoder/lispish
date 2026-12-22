@@ -46,7 +46,9 @@ public sealed partial class Evaluator
         var divisor = args.Count == 1 ? 0 : 1;
         while (divisor < args.Count && !IsZero(args[divisor])) divisor++;
         var written = call is not null && divisor + 1 < call.Count ? call[divisor + 1].Position : default;
-        return new EvalException("Division by zero", at, cause)
+        // .NET's own message can be about what .NET was doing, such as "Ratio denominator is zero", so the exception that a
+        // catch is given says what the program did.
+        return new EvalException("Division by zero", at, new DivideByZeroException("Division by zero", cause))
         {
             Details = written.IsKnown && divisor < args.Count
                 ? new Diagnostic("Division by zero") { Primary = new Label(written, "this is zero") }

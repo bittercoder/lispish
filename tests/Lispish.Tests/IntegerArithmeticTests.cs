@@ -69,6 +69,14 @@ public class IntegerArithmeticTests
         Assert.Equal("Division by zero", error.Detail);
         Assert.IsType<DivideByZeroException>(error.InnerException);
     }
+
+    [Theory]
+    [InlineData("(/ 1 0)")]
+    [InlineData("(/ 1.5M 0M)")]
+    [InlineData("(quot 1 0)")]
+    public void CodeThatCatchesADivisionByZeroIsToldThatItIsOne(string source) =>
+        Assert.Equal("\"Division by zero\"",
+            Eval($"(try {source} (catch System.DivideByZeroException e (.Message e)))"));
 }
 
 public class SmallIntegerTests
