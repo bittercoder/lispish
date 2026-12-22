@@ -12,6 +12,11 @@
 
 (define %frun-ids (atom 0))
 
+; The flows that have been started in this evaluator, by id, which a host reads to attach to a running flow (see flow-registry).
+; The newest %frun-keep ended flows are kept so that their last state can still be read.
+(define %frun-registry (atom {}))
+(define %frun-keep 16)
+
 (define (%frun-now) (.ToUnixTimeMilliseconds System.DateTimeOffset:UtcNow))
 
 (define (%frun-in? x xs) (some (lambda (y) (equals x y)) xs))
@@ -485,6 +490,7 @@
                      :main-remaining (atom (- (%flow-count terminals) (if (get dead :sink) 1 0)))
                      :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
     (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
+    (swap! %frun-registry (lambda (m) (assoc m (get fl :id) fl)))
     (try
       (doseq (id (get flat :order)) (%frun-ensure! fl id))
       (catch System.Exception e

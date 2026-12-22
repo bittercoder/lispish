@@ -1,0 +1,150 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using Lispish;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace Lispish.Web;
+
+/// <summary>
+/// Settings for the flow endpoints (GET /_lispish/flows ...), which are off unless an instance is given to
+/// <see cref="LispishWeb.Start"/>. They expose the inside of the program, so they are bound to loopback unless
+/// <see cref="AllowRemote"/> is set, and ask for a bearer token if <see cref="Token"/> is set.
+/// </summary>
+public sealed class FlowEndpointOptions
+{
+    /// <summary>Allows POST /_lispish/flows/{id}/control: pause, resume, drain and stop.</summary>
+    public bool AllowControl { get; init; }
+
+    /// <summary>When set, every request must carry <c>Authorization: Bearer token</c>.</summary>
+    public string? Token { get; init; }
+
+    /// <summary>Allows the endpoints on an address that is not loopback.</summary>
+    public bool AllowRemote { get; init; }
+}
+
+public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions options, CancellationToken stopping)
+{
+    private readonly CancellationToken _stopping = stopping;
+    private Evaluator Evaluator => evaluator;
+    private readonly SExprBase _registered = evaluator.EvalAll("flow/registered");
+    private readonly SExprBase _find = evaluator.EvalAll("flow/find");
+    private readonly SExprBase _info = evaluator.EvalAll("flow/info");
+    private readonly SExprBase _inspect = evaluator.EvalAll("flow/inspect");
+    private readonly SExprBase _graph = evaluator.EvalAll("flow/graph-info");
+    private readonly SExprBase _subscribe = evaluator.EvalAll("flow/subscribe");
+    private int _subscriptions;
+
+    public int Subscriptions => Volatile.Read(ref _subscriptions);
+
+    public static void CheckAddresses(string urls, FlowEndpointOptions options)
+    {
+        if (options.AllowRemote) return;
+        foreach (var url in urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var host = new Uri(url.Replace("*", "0.0.0.0").Replace("+", "0.0.0.0")).Host;
+            if (host != "localhost" && !(IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address)))
+                throw new InvalidOperationException(
+                    $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote to serve them there.");
+        }
+    }
+
+    public void Map(WebApplication app)
+    {
+        var group = app.MapGroup("/_lispish/flows").AddEndpointFilter(Authorise);
+        group.MapGet("", () => Json(new List(AsList(evaluator.Call(_registered)).Select(f => evaluator.Call(_info, f)).ToArray())));
+        group.MapGet("{id:long}", (long id) => Found(id, fl => Json(evaluator.Call(_inspect, fl))));
+        group.MapGet("{id:long}/graph", (long id) => Found(id, fl => Json(evaluator.Call(_graph, fl))));
+        group.MapGet("{id:long}/events", (long id, HttpContext context, int? every) =>
+            Found(id, fl => Events(context, fl, Math.Max(every ?? 250, 10))));
+        group.MapPost("{id:long}/control", async (long id, HttpContext context) =>
+        {
+            if (!options.AllowControl) return Results.Json(new { error = "control is not enabled" }, statusCode: 403);
+            string? action;
+            try
+            {
+                action = (await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted))
+                    .RootElement.GetProperty("action").GetString();
+            }
+            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                return Results.Json(new { error = "expected {\"action\": \"pause|resume|drain|stop\"}" }, statusCode: 400);
+            }
+
+            if (action is not ("pause" or "resume" or "drain" or "stop"))
+                return Results.Json(new { error = "the action is pause, resume, drain or stop" }, statusCode: 400);
+            if (Find(id) is not { } fl) return Results.NotFound();
+            // drain waits for the end of the flow, so it is not waited for.
+            var call = action == "drain" ? $"(do (flow/drain (flow/find {id})) (flow/info (flow/find {id})))" : $"(await (flow/control (flow/find {id}) \"{action}\"))";
+            return Json(await evaluator.EvalAllAsync(call));
+        });
+    }
+
+    private static IEnumerable<SExprBase> AsList(SExprBase value) => value is IEnumerable<SExprBase> items ? items : [];
+
+    private SExprBase? Find(long id) => evaluator.Call(_find, new IntValue(id)) is var found and not NilValue ? found : null;
+
+    private IResult Found(long id, Func<SExprBase, IResult> then) => Find(id) is { } fl ? then(fl) : Results.NotFound();
+
+    private static IResult Json(SExprBase value) => Results.Text(FlowJson.Serialize(value), "application/json");
+
+    private async ValueTask<object?> Authorise(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        if (options.Token is { } token)
+        {
+            var header = context.HttpContext.Request.Headers.Authorization.ToString();
+            var given = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header[7..] : "";
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(given), Encoding.UTF8.GetBytes(token)))
+                return Results.Json(new { error = "a bearer token is required" }, statusCode: 401);
+        }
+
+        return await next(context);
+    }
+
+    private IResult Events(HttpContext context, SExprBase fl, int every) => new EventStream(this, fl, every);
+
+    private sealed class EventStream(FlowEndpoints owner, SExprBase fl, int every) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext context)
+        {
+            var queue = Channel.CreateUnbounded<(string Event, string Data)>();
+            var callback = new BuiltinFunction("flow-events", (args, _) =>
+            {
+                var snapshot = (MapValue)args[0];
+                var status = snapshot.Items.TryGetValue(new KeywordValue("status"), out var s) ? ((KeywordValue)s).Name : "";
+                var final = status is "completed" or "stopped" or "failed";
+                queue.Writer.TryWrite((final ? "final" : "snapshot", FlowJson.Serialize(snapshot)));
+                if (final) queue.Writer.TryComplete();
+                return NilValue.Instance;
+            });
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, owner._stopping);
+            context.Response.ContentType = "text/event-stream";
+            context.Response.Headers.CacheControl = "no-cache";
+            await context.Response.Body.FlushAsync(linked.Token);
+
+            Interlocked.Increment(ref owner._subscriptions);
+            var unsubscribe = owner.Evaluator.Call(owner._subscribe, fl, callback, new KeywordValue("every"), new IntValue(every));
+            try
+            {
+                await foreach (var (name, data) in queue.Reader.ReadAllAsync(linked.Token))
+                {
+                    await context.Response.WriteAsync($"event: {name}\ndata: {data}\n\n", linked.Token);
+                    await context.Response.Body.FlushAsync(linked.Token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                owner.Evaluator.Call(unsubscribe);
+                Interlocked.Decrement(ref owner._subscriptions);
+            }
+        }
+    }
+}

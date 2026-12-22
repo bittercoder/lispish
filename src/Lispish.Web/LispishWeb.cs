@@ -71,10 +71,11 @@ public static class LispishWeb
         return $"{char.ToUpperInvariant(verb.Name[0])}{verb.Name[1..]}_{words}".TrimEnd('_');
     }
 
-    /// <summary>Starts serving the endpoints that the evaluator has defined.</summary>
+    /// <summary>Starts serving the endpoints that the evaluator has defined, and the flow endpoints if <paramref name="flows"/> is given.</summary>
     public static async Task<RunningServer> Start(
-        Evaluator evaluator, string urls = "http://127.0.0.1:0", TextWriter? errors = null)
+        Evaluator evaluator, string urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
     {
+        if (flows is not null) FlowEndpoints.CheckAddresses(urls, flows);
         var state = States.TryGetValue(evaluator, out var found) ? found : new State();
         var assemblies = evaluator.CurrentAssemblies().ToArray();
 
@@ -112,22 +113,41 @@ public static class LispishWeb
         });
         // What is asked of the container comes from the request's scope, so endpoints see what middleware did.
         app.MapWolverineEndpoints(http => http.ServiceProviderSource = ServiceProviderSource.FromHttpContextRequestServices);
+        FlowEndpoints? flowEndpoints = null;
+        if (flows is not null)
+        {
+            flowEndpoints = new FlowEndpoints(evaluator, flows, app.Lifetime.ApplicationStopping);
+            flowEndpoints.Map(app);
+        }
+
         foreach (var hook in state.AppHooks) evaluator.Call(hook, Evaluator.FromDotNet(app));
         await app.StartAsync();
-        return new RunningServer(app);
+        return new RunningServer(app, flowEndpoints);
     }
 
     private static SExprBase Serve(Evaluator evaluator, IReadOnlyList<SExprBase> args)
     {
         var urls = "http://localhost:5000";
+        var usage = "serve expects (serve [:urls \"http://localhost:5000\"] [:flows true] [:flows-token \"secret\"] [:flows-control true] [:flows-remote true])";
+        var flows = false;
+        string? token = null;
+        bool control = false, remote = false;
         for (var i = 0; i < args.Count; i += 2)
         {
-            if (args[i] is KeywordValue { Name: "urls" } && i + 1 < args.Count && args[i + 1] is StringValue value)
-                urls = value.Value;
-            else throw new EvalException("serve expects (serve [:urls \"http://localhost:5000\"])", default);
+            if (args[i] is not KeywordValue key || i + 1 >= args.Count) throw new EvalException(usage, default);
+            switch ((key.Name, args[i + 1]))
+            {
+                case ("urls", StringValue value): urls = value.Value; break;
+                case ("flows", BooleanValue on): flows = on.Value; break;
+                case ("flows-token", StringValue value): token = value.Value; break;
+                case ("flows-control", BooleanValue on): control = on.Value; break;
+                case ("flows-remote", BooleanValue on): remote = on.Value; break;
+                default: throw new EvalException(usage, default);
+            }
         }
 
-        var server = Start(evaluator, urls).GetAwaiter().GetResult();
+        var options = flows ? new FlowEndpointOptions { Token = token, AllowControl = control, AllowRemote = remote } : null;
+        var server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
         Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");
         server.WaitForShutdown();
         return NilValue.Instance;
@@ -135,13 +155,16 @@ public static class LispishWeb
 }
 
 /// <summary>A server that is listening.</summary>
-public sealed class RunningServer(WebApplication app) : IAsyncDisposable
+public sealed class RunningServer(WebApplication app, FlowEndpoints? flows = null) : IAsyncDisposable
 {
     public IReadOnlyList<string> Addresses { get; } =
         [.. app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses];
 
     public Uri BaseAddress => new(Addresses[0]);
     public IServiceProvider Services => app.Services;
+
+    /// <summary>How many streams of flow events are open.</summary>
+    public int FlowSubscriptions => flows?.Subscriptions ?? 0;
 
     /// <summary>Blocks until the program is told to stop, as by Ctrl+C.</summary>
     public void WaitForShutdown() => app.WaitForShutdown();
