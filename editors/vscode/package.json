@@ -16,7 +16,11 @@
     "onLanguage:lispish",
     "onDebugResolve:lispish",
     "onCommand:lispish.showFlowGraph",
-    "onCommand:lispish.showRunningFlows"
+    "onCommand:lispish.showRunningFlows",
+    "onCommand:lispish.showLiveFlows",
+    "onCommand:lispish.attachFlows",
+    "onCommand:lispish.detachFlows",
+    "onCommand:lispish.watchFlow"
   ],
   "contributes": {
     "languages": [
@@ -167,7 +171,17 @@
         "lispish.flow.live": {
           "type": "boolean",
           "default": false,
-          "description": "Offer \"Watch live\" above each flow, for watching a running flow in its graph. It needs the live flow support, which is not part of the editor yet, so it is off."
+          "description": "Offer \"Watch live\" above each flow, which opens the Lispish Flows panel on the running flow of that name."
+        },
+        "lispish.flow.autoOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the Lispish Flows panel when a Lispish debug session starts a flow."
+        },
+        "lispish.flow.liveHints": {
+          "type": "boolean",
+          "default": true,
+          "description": "While a flow is shown in the Lispish Flows panel, show its count, rate and queue beside each stage in the code, such as in 12.4k \u00b7 410/s \u00b7 q 47/50."
         }
       }
     },
@@ -189,6 +203,18 @@
         "command": "lispish.watchFlow",
         "title": "Lispish: Watch Flow Live",
         "enablement": "config.lispish.flow.live"
+      },
+      {
+        "command": "lispish.showLiveFlows",
+        "title": "Lispish: Show Live Flows"
+      },
+      {
+        "command": "lispish.attachFlows",
+        "title": "Lispish: Attach to flows endpoint..."
+      },
+      {
+        "command": "lispish.detachFlows",
+        "title": "Lispish: Detach from flows endpoint"
       }
     ],
     "breakpoints": [

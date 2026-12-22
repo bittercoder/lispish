@@ -3,12 +3,17 @@ const path = require("path");
 const { LanguageClient } = require("vscode-languageclient/node");
 const flowModel = require("./flowModel");
 const debugFlows = require("./debugFlows");
+const { createHub } = require("./flowHub");
+const { debugSource, httpSource } = require("./flowSources");
+const flowInlays = require("./flowInlays");
+const { pathToFileURL } = require("url");
 
 let client;
 
 // What running flows tell: see debugFlows.js for the contract. It is what activate returns.
 const flowEvents = debugFlows.createFlowEvents();
 const lispishSessions = new Set(); // the Lispish debug sessions that are running
+let liveFlows; // the live panel's controller, once activated
 
 function start() {
   const config = vscode.workspace.getConfiguration("lispish.server");
@@ -51,6 +56,7 @@ async function activate(context) {
   );
   registerFlowGraph(context);
   registerDebugging(context);
+  registerLiveFlows(context);
   await start();
   return {
     flows: {
@@ -76,8 +82,6 @@ function registerFlowGraph(context) {
   const refresh = flowModel.debounce(() => flowPanels.forEach((state) => updateFlowPanel(state)), 250);
   context.subscriptions.push(
     vscode.commands.registerCommand("lispish.showFlowGraph", (uri, index) => showFlowGraph(context, media, uri, index)),
-    // The live view is a later package's: it takes over this command, and the lens for it only shows when lispish.flow.live is on.
-    vscode.commands.registerCommand("lispish.watchFlow", (uri, index) => showFlowGraph(context, media, uri, index)),
     vscode.workspace.onDidChangeTextDocument((e) => {
       if ([...flowPanels.values()].some((state) => state.uri === e.document.uri.toString())) refresh();
     }),
@@ -213,20 +217,189 @@ async function showRunningFlows() {
   }
   const picked = await vscode.window.showQuickPick(flows.map(debugFlows.pickItem), { title: "Running flows", placeHolder: "A flow to show" });
   if (!picked) return;
-  // The live view is a later package's, which listens to the flowState events. Until then the diagram is shown as text.
-  let graph;
-  try {
-    graph = await session.customRequest("lispish/flowGraph", { id: picked.flow.id });
-  } catch (error) {
-    vscode.window.showInformationMessage(`${picked.flow.name} has ended.`);
-    return;
-  }
-  const document = await vscode.workspace.openTextDocument({ language: "markdown", content: "```mermaid\n" + graph.mermaid + "\n```\n" });
-  await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.Beside, preview: true });
+  // The flow is shown in the live panel, which gets it from the session as it does the ones that start by themselves.
+  await liveFlows?.showDebugFlow(session, picked.flow);
 }
 
 function deactivate() {
+  liveFlows?.dispose();
   return client ? client.stop() : undefined;
+}
+
+// ---- the live flow panel
+
+const TOKEN_KEY = (url) => `lispish.flows.token:${url}`;
+
+// One panel, "Lispish Flows", shows one flow at a time, whether it runs under the debugger or in a service that serves the
+// flow endpoints. What the panel shows, and what the hints beside the code say, is the hub's (flowHub.js).
+function registerLiveFlows(context) {
+  const media = path.join(context.extensionPath, "media");
+  let panel;
+  let ready = false;
+  const formatModule = () => import(pathToFileURL(path.join(media, "flow-format.js")).href);
+  const hintsChanged = new vscode.EventEmitter();
+  const fireHints = flowInlays.throttle(() => hintsChanged.fire(), 500);
+  const settings = () => vscode.workspace.getConfiguration("lispish.flow");
+
+  const hub = createHub({
+    post: (message) => ready && panel?.webview.postMessage(message),
+    onFlowSeen: (flow) => {
+      if (flow.status === "running" && flow.source.startsWith("debug:") && settings().get("autoOpen")) openPanel(true);
+    },
+    onLive: fireHints,
+  });
+  const debugSources = new Map(); // session id to the source added for it
+  const httpSources = new Map(); // url to its source
+
+  function openPanel(preserveFocus) {
+    if (panel) {
+      panel.reveal(undefined, preserveFocus);
+      return;
+    }
+    panel = vscode.window.createWebviewPanel("lispishFlows", "Lispish Flows", { viewColumn: vscode.ViewColumn.Beside, preserveFocus }, {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.file(media)],
+      retainContextWhenHidden: true,
+    });
+    const asUri = (file) => panel.webview.asWebviewUri(vscode.Uri.file(path.join(media, file))).toString();
+    panel.webview.html = flowModel.liveHtml({
+      nonce: flowModel.makeNonce(),
+      cspSource: panel.webview.cspSource,
+      viewUri: asUri("flow-live.js"),
+      mermaidUri: asUri("mermaid.min.js"),
+      title: "Lispish Flows",
+    });
+    panel.webview.onDidReceiveMessage((message) => {
+      if (message.type === "ready") ready = true;
+      if (message.type === "reveal") revealNode(message.nodeId);
+      else hub.handle(message);
+    });
+    panel.onDidDispose(() => {
+      panel = undefined;
+      ready = false;
+    });
+  }
+
+  // The source of a node: where its graph says it is written, or, for a flow of the open document, its range.
+  async function revealNode(nodeId) {
+    const loc = hub.nodeLoc(nodeId);
+    if (!loc) return;
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    const file = path.isAbsolute(loc.file) || !folders.length ? loc.file : path.join(folders[0].uri.fsPath, loc.file);
+    let document;
+    try {
+      document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+    } catch {
+      vscode.window.showInformationMessage(`${loc.file} could not be opened.`);
+      return;
+    }
+    let range = new vscode.Range(loc.line - 1, 0, loc.line - 1, 0);
+    const name = hub.selectedName();
+    if (client && name) {
+      try {
+        const graph = await client.sendRequest("lispish/flowGraph", { textDocument: { uri: document.uri.toString() }, name });
+        const node = graph?.nodes.find((n) => n.id === nodeId);
+        if (node) range = client.protocol2CodeConverter.asRange(node.range);
+      } catch {
+        // the line of the location will do
+      }
+    }
+    const shown = await vscode.window.showTextDocument(document, { viewColumn: vscode.ViewColumn.One, preserveFocus: false });
+    shown.selection = new vscode.Selection(range.start, range.start);
+    shown.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  }
+
+  async function ensureDebugSource(session) {
+    if (debugSources.has(session.id)) return;
+    const source = debugSource({ events: flowEvents, request: (s, command, args) => s.customRequest(command, args), session });
+    debugSources.set(session.id, source);
+    await hub.addSource(source);
+  }
+
+  async function attach() {
+    const url = await vscode.window.showInputBox({
+      title: "Attach to flows endpoint",
+      prompt: "The address of a service that serves the flow endpoints, such as http://127.0.0.1:5000",
+      value: context.globalState.get("lispish.flows.lastUrl") ?? "http://127.0.0.1:5000",
+      validateInput: (v) => (/^https?:\/\/\S+$/.test(v) ? undefined : "An http or https address"),
+    });
+    if (!url) return;
+    let token = await context.secrets.get(TOKEN_KEY(url));
+    const given = await vscode.window.showInputBox({
+      title: "Bearer token",
+      prompt: token ? "A new bearer token, or nothing to use the one kept for this address" : "The bearer token the service asks for, or nothing if it asks for none",
+      password: true,
+    });
+    if (given === undefined) return;
+    if (given) {
+      token = given;
+      await context.secrets.store(TOKEN_KEY(url), token);
+    }
+    await context.globalState.update("lispish.flows.lastUrl", url);
+    if (httpSources.has(url)) hub.removeSource(httpSources.get(url).id);
+    const source = httpSource({ baseUrl: url, token });
+    httpSources.set(url, source);
+    openPanel(false);
+    await hub.addSource(source);
+  }
+
+  async function detach() {
+    const urls = [...httpSources.keys()];
+    const url = urls.length === 1 ? urls[0] : await vscode.window.showQuickPick(urls, { placeHolder: "The endpoint to detach from" });
+    if (!url) return;
+    hub.removeSource(httpSources.get(url).id);
+    httpSources.delete(url);
+    await context.secrets.delete(TOKEN_KEY(url));
+  }
+
+  context.subscriptions.push(
+    flowEvents.onFlowState(({ session }) => ensureDebugSource(session)),
+    flowEvents.onSessionEnded((session) => {
+      const source = debugSources.get(session.id);
+      if (!source) return;
+      debugSources.delete(session.id);
+      hub.removeSource(source.id);
+    }),
+    vscode.commands.registerCommand("lispish.showLiveFlows", () => openPanel(false)),
+    vscode.commands.registerCommand("lispish.attachFlows", attach),
+    vscode.commands.registerCommand("lispish.detachFlows", detach),
+    // The "Watch live" lens: the form's name, as the language server reads it, tells which running flow to show.
+    vscode.commands.registerCommand("lispish.watchFlow", async (uri, index) => {
+      openPanel(false);
+      const editor = vscode.window.activeTextEditor;
+      const target = uri ? vscode.Uri.parse(uri) : editor?.document.uri;
+      const graph = client && target ? await client.sendRequest("lispish/flowGraph", { textDocument: { uri: target.toString() }, ...(index !== undefined ? { index } : editor ? { position: client.code2ProtocolConverter.asPosition(editor.selection.active) } : {}) }) : null;
+      if (!graph) return vscode.window.showInformationMessage("There is no flow or pipeline form here.");
+      if (!(await hub.watchByName(graph.name))) vscode.window.showInformationMessage(`No flow named ${graph.name} is running. Start the program under the debugger, or attach to its flows endpoint.`);
+    }),
+    vscode.languages.registerInlayHintsProvider({ language: "lispish" }, {
+      onDidChangeInlayHints: hintsChanged.event,
+      async provideInlayHints(document) {
+        if (!settings().get("liveHints")) return [];
+        const live = hub.liveNodes();
+        if (!live.length) return [];
+        const format = await formatModule();
+        const lineLength = (i) => (i >= 0 && i < document.lineCount ? document.lineAt(i).text.length : null);
+        return flowInlays.hintsFor(live, document.uri.fsPath, lineLength, format).map((h) => {
+          const hint = new vscode.InlayHint(new vscode.Position(h.line, h.character), h.label, vscode.InlayHintKind.Parameter);
+          hint.paddingLeft = true;
+          return hint;
+        });
+      },
+    }),
+    hintsChanged,
+    { dispose: () => fireHints.cancel() }
+  );
+
+  liveFlows = {
+    dispose: () => hub.dispose(),
+    // A flow picked from the running flows of a session: shown in the panel.
+    async showDebugFlow(session, flow) {
+      await ensureDebugSource(session);
+      openPanel(false);
+      await hub.select(`debug:${session.id}/${flow.id}`);
+    },
+  };
 }
 
 module.exports = { activate, deactivate };
