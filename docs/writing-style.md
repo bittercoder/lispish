@@ -1,0 +1,240 @@
+# Writing style for the language docs
+
+How to write the pages in `site/`. Read this before adding or rewriting one.
+
+The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/): short lessons that say what a
+feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
+[README](../README.md#writing-pages).
+
+This guide covers the pages that teach the language. The marketing copy on `index.md` has its own voice. Reference pages
+such as `flow-spec.md` follow the sentence rules but not the page lengths.
+
+## The reader
+
+A programmer who knows C#, is reading in order to write code, and may not know Lisp. English may be their second
+language. They skim, so each paragraph has to make sense when read alone.
+
+## The shape of a page
+
+1. **Say what the thing is.** The first sentence defines it, or says what problem it solves.
+2. **Show it.** An example comes within a few lines.
+3. **Explain what the example can't.** The rule, the limit, the difference from C#.
+4. **Stop.** No summary and no closing remark. A link to the next thing is fine.
+
+The tour opens pages like this:
+
+> A value can be assigned to a variable using `let`.
+
+> Lists are ordered collections of values.
+
+> It's common to want to call a series of functions, passing the result of one to the next.
+
+The first two define. The third names a problem, and the next paragraph gives the feature that solves it. Use a
+problem opening when the reader wouldn't otherwise see why the feature exists.
+
+### Length
+
+| | Gleam tour | Aim for |
+|---|---|---|
+| Words on a page, without code | 91 typical, 218 at most | 100 to 300 |
+| Words in a sentence | 16 typical | about 16, rarely over 27 |
+| Sentences in a paragraph | 1 or 2 | 1 to 3 |
+
+A concept page over about 500 words probably covers two things. Split it.
+
+## Rules for sentences
+
+### One idea to a sentence
+
+Don't keep a sentence going with ", and", ", so that" or ", which is". End it and start another.
+
+Before:
+
+> `(chan)` makes a channel with no buffer, so a put waits for a take, and the value is handed over directly.
+
+After:
+
+> `(chan)` makes a channel with no buffer. A put waits until something takes the value.
+
+### Start with the subject, then say what it does
+
+Readers should meet the thing first. Don't make them hold a condition or a comparison before they know what it applies
+to.
+
+Before:
+
+> For the flow it follows the name, and for a node it goes between the id and the descriptor, as a docstring follows a
+> function's name.
+
+After:
+
+> A flow's docstring goes after its name. A node's docstring goes between its id and its descriptor.
+
+### Use the usual word
+
+| Instead of | Write |
+|---|---|
+| gives (for a result) | returns |
+| says whether it did | returns `true` if it did |
+| is true of `nil` | returns `true` for `nil` |
+| asks whether | checks whether, or tests whether |
+| answering false | returning `false` |
+| for ever | forever, or cut it |
+| comes to, stands for, amounts to | is, or means |
+| raises, fails with (for an exception) | throws |
+
+### Give the rule directly
+
+Write what happens. Don't phrase a rule as a riddle or leave the reader to work out what "it" is.
+
+Before:
+
+> `(promise-chan)` is the value, if it is the first. Every take gives it, for ever, and later puts are forgotten.
+
+After:
+
+> `(promise-chan)` holds one value: the first one put on it. Every take returns that value, and later puts are ignored.
+
+### Let people and code act
+
+Code evaluates, returns, throws, waits. The reader writes, calls, passes. Forms don't ask, know or want things.
+
+Before:
+
+> `nil?` asks whether a value is `nil`, and nothing else is.
+
+After:
+
+> `nil?` returns `true` only for `nil`.
+
+### Say "you", and use contractions
+
+Address the reader as "you". Use "we" only for what a page is about to do ("We'll see why below"), and not often. Write
+"don't", "isn't" and "it's" as you would when talking. Use the present tense.
+
+### State what is, without the contrast
+
+Don't set up a wrong idea to knock it down.
+
+Before:
+
+> Both wait without blocking the thread, so they are used where `await` is.
+
+After:
+
+> Neither blocks the thread. You can use them wherever you can use `await`.
+
+A contrast is worth keeping when the reader really would assume the other thing, as a C# or Common Lisp programmer
+might:
+
+> Unlike Common Lisp, `nil` is not the same as the empty list `()`.
+
+### Don't sell, and don't decorate
+
+- No closing lines that repeat the paragraph ("so that nothing is missed", "and that's all there is to it").
+- No "powerful", "simply", "just", "robust", "seamless", "crucial" or "under the hood".
+- No sayings or metaphors where a plain statement works.
+- No groups of three made up to sound complete. List what there is.
+- No dashes joining clauses. Use a full stop, comma or colon.
+- No sentences about the page itself ("this section describes"). A pointer such as "a runnable program is in
+  `examples/unions`" is fine.
+
+An exclamation mark is allowed for a real trap, at most once on a page. The tour does this: "Dicts are unordered!"
+
+### Use one name for one thing
+
+Pick the term and repeat it. Don't alternate "put", "send" and "push" for variety. `send` belongs to mailboxes and
+`>!` puts on a channel.
+
+## Introducing terms
+
+Put the term in italics or bold where you define it, once, and define it in the same sentence.
+
+> A guard is an expression that must evaluate to `True` for the pattern to match.
+
+Don't use a term before its page, unless you link to where it's defined. Compare with what the reader knows in one short
+clause: "like a C# `record`", "as in Erlang". Don't build the explanation on the comparison.
+
+## Examples and the prose around them
+
+- One example shows one idea. Add a second example instead of packing more into the first.
+- Use small concrete names: `book`, `square`, `withdraw`. Avoid `foo`.
+- Each `lisp` fence runs alone, so repeat the definitions it needs.
+- Let `;=>`, `;out>` and `;error>` show results. Don't repeat a result in prose.
+- Comment the line that needs it: `; Without the pipe operator`. Explanations longer than a line go in the prose.
+- Put the text that introduces an example before it. The site sets the two side by side.
+- Don't narrate the code line by line. Say what the reader should notice.
+
+Inviting the reader to change something works well, since our examples run:
+
+> Try commenting out patterns or adding new redundant ones, and see what problems the compiler reports.
+
+Use it where there is something to see, not on every page.
+
+## Forms, lists and tables
+
+- For several forms that each do one thing, give each its own short paragraph that starts with the form:
+  "`filter` makes a new list containing only the elements for which a function returns true."
+- Use a list for parallel items the reader may look up, such as two variants or a set of limits.
+- Use a table to compare options on the same points. Keep cells short. A cell with two sentences belongs in prose.
+- Headings are sentence case and name the topic: "Buffers", "Catching". Don't write "Why a function is not enough" when
+  "Macros and functions" will do.
+
+## Warnings and limits
+
+State the limit, then what to do. Include the exact numbers and error messages.
+
+> External functions are useful but should be used sparingly. Prefer to write Gleam code where possible.
+
+Give a recommendation when there is one ("Use `:else` for the last test"). The reader wants to know which to pick.
+
+## Rewriting an existing page
+
+Plain writing must not lose information. Keep every limit, error, exception, version requirement and difference from
+C#. If you're unsure what a sentence means, check the code or run the example, then rewrite it. Don't guess.
+
+Run `pnpm test` afterwards, because examples are checked.
+
+## A worked example
+
+Before, from `channels.md`:
+
+> A channel carries values between tasks and [processes](processes.md), as in Clojure's core.async. A producer puts
+> values on it and a consumer takes them off, and the channel decides who waits. Several processes can put and take on
+> one channel, and it is a value that can be sent to a process or captured by one.
+>
+> `(chan)` makes a channel with no buffer, so a put waits for a take, and the value is handed over directly. `(<! ch)`
+> takes a value and `(>! ch value)` puts one. Both wait without blocking the thread, so they are used where
+> [`await`](async.md) is: in `define-async`, `async-lambda`, a `go` block or a process.
+
+After:
+
+> A channel passes values between tasks and [processes](processes.md), like a channel in Clojure's core.async. One side
+> puts values on the channel and the other takes them off.
+>
+> `(chan)` creates a channel. `(>! ch value)` puts a value on it and `(<! ch)` takes one. A channel made this way has no
+> buffer, so a put waits until something takes the value.
+>
+> Waiting doesn't block the thread. You can use `>!` and `<!` wherever you can use [`await`](async.md): in
+> `define-async`, `async-lambda`, a `go` block or a process.
+>
+> Any number of processes can share a channel. A channel is a value, so you can send it to a process or capture it in
+> one.
+
+The rewrite is about the same length. Each paragraph now holds one idea, and "the channel decides who waits" is gone
+because the next paragraph says who waits.
+
+## Where not to copy the tour
+
+The tour joins sentences with commas ("Gleam doesn't have loops, instead iteration is done through recursion") and
+leans on the passive ("A value can be assigned"). Write two sentences, and say "you can assign".
+
+## Before you commit
+
+- [ ] The first sentence says what the thing is or what problem it solves.
+- [ ] An example appears early, and it runs.
+- [ ] No paragraph is over three sentences.
+- [ ] Every ", and", ", so" and ", which" has been checked for a full stop.
+- [ ] Results are "returned" and exceptions "thrown".
+- [ ] The page ends on information.
+- [ ] Read aloud, it sounds like someone explaining to a colleague.
