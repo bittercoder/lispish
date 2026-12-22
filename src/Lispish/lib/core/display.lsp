@@ -1,0 +1,41 @@
+(needs output strings collections)
+
+; Rich output. A value that is displayable has a bundle: a map of media type to text, which always has "text/plain". A
+; host that can draw a media type does, and one that cannot shows the plain text.
+
+(defprotocol Displayable
+  (display-bundle (x)))
+
+; A value that is only for showing: a bundle, and an id if it is to replace what was shown with the same one.
+(defrecord displayed (bundle update-id))
+
+(extend displayed Displayable
+        (display-bundle (d) (displayed-bundle d)))
+
+(define (display mime data)
+  "A value that is shown as data of a media type, such as text/html, with the data itself as the plain text."
+  (displayed (if (= mime "text/plain") { "text/plain" data} {mime data "text/plain" data}) nil))
+
+(define (show-mermaid text)
+  "A value that is shown as the Mermaid diagram that the text describes, or as the text where it cannot be drawn."
+  (display "text/vnd.mermaid" text))
+
+(define (update-display id value)
+  "The displayable value, shown so that it replaces what was shown before with the same id."
+  (displayed (display-bundle value) (str id)))
+
+; For a host to call: nil for a value that is not displayable, otherwise a list of its update id (or nil) and the pairs
+; of media type and text, the plain text first. It is an error for the bundle to lack text/plain or to hold anything
+; but text.
+(define (%display-parts value)
+  (when (satisfies? Displayable value)
+    (let (bundle (display-bundle value))
+      (unless (and (hash-map? bundle) (string? (get bundle "text/plain")))
+        (raise-error (str "display-bundle must give a map with text/plain as a string, got " (pr-str bundle))))
+      (doseq (k (keys bundle))
+        (unless (and (string? k) (string? (get bundle k)))
+          (raise-error (str "display-bundle: media types and their data must be strings, got " (pr-str k)))))
+      (list (if (displayed? value) (displayed-update-id value) nil)
+            (apply list
+                   (map (lambda (k) (list k (get bundle k)))
+                        (cons "text/plain" (filter (lambda (k) (not (= k "text/plain"))) (keys bundle)))))))))

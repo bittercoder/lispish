@@ -42,7 +42,7 @@ public static class Repl
         evaluator ??= new Evaluator();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 
-        var pager = new ReplPager(output, color);
+        var pager = new ReplPager(output, color, evaluator);
         var pending = "";
         var last = ""; // what was entered last, which (fmt) formats
         while (true)

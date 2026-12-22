@@ -20,7 +20,7 @@ public class ReplTests
     {
         await Run("(show-mermaid \"graph TD; A-->B\")");
         var shown = Assert.Single(_output);
-        Assert.Equal(OutputKind.Rich, shown.Kind);
+        Assert.True(shown.Kind == OutputKind.Rich, shown.Text);
         Assert.Equal("text/vnd.mermaid", shown.MediaType);
         Assert.Equal("graph TD; A-->B", shown.Text);
         Assert.Null(shown.UpdateId);
@@ -48,7 +48,7 @@ public class ReplTests
         _output.Clear();
         await Run("(chart 3)");
         var shown = Assert.Single(_output);
-        Assert.Equal(OutputKind.Rich, shown.Kind);
+        Assert.True(shown.Kind == OutputKind.Rich, shown.Text);
         Assert.Equal("text/html", shown.MediaType);
         Assert.Equal("a chart", shown.Text);
         Assert.Equal(2, shown.Bundle.Count);

@@ -140,7 +140,7 @@ public sealed class PlaygroundSession
             Unavailable.In(_evaluator);
             Completer = new Completer(_evaluator);
             Signatures = new SignatureHelper(_evaluator);
-            _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false);
+            _pager = new ReplPager(new LineWriter(line => Emit(OutputKind.Value, line)), color: false, _evaluator, ShowDisplay);
         }
 
         public string? ModuleName { get; private set; }
@@ -163,6 +163,14 @@ public sealed class PlaygroundSession
                 Spans = [..shown.Spans.Select(s => new HighlightSpan(heading.Length + s.Start, s.Length, s.Class))]
             });
         }
+
+        // What is best drawn is the first form that is not plain text, if there is one.
+        private void ShowDisplay(Display display) => Emit(new PlaygroundOutput(OutputKind.Rich, display.PlainText)
+        {
+            MediaType = (display.Bundle.Count > 1 ? display.Bundle[1] : display.Bundle[0]).Key,
+            Bundle = display.Bundle.ToDictionary(e => e.Key, e => e.Value),
+            UpdateId = display.UpdateId
+        });
 
         private void Emit(PlaygroundOutput output)
         {

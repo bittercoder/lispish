@@ -1,16 +1,23 @@
 namespace Lispish;
 
 /// <summary>Shows a long list or sequence a page at a time, remembering where it got to.</summary>
-internal sealed class ReplPager(TextWriter output, bool color)
+internal sealed class ReplPager(TextWriter output, bool color, Evaluator evaluator, Action<Display>? showDisplay = null)
 {
     private const int PageSize = 50;
 
     private ISequence? _rest; // what has not been shown of the last long result
     private int _shown;
 
-    /// <summary>Writes a value, or its first page if it is a list or sequence too long to show at once.</summary>
+    /// <summary>Writes a value, with a display of it given to showDisplay (or its plain text, where that is not), or its first page if it is a list or sequence too long to show at once.</summary>
     public void Show(SExprBase value)
     {
+        if (evaluator.DisplayOf(value) is { } display)
+        {
+            if (showDisplay is null) output.WriteLine(display.PlainText);
+            else showDisplay(display);
+            return;
+        }
+
         if (value is not ISequence sequence || !Sequences.IsSequence(value))
         {
             WriteSource(value.ToSyntax());

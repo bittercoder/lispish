@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Lispish.Playground;
 
 public enum OutputKind
@@ -34,7 +36,7 @@ public sealed record PlaygroundOutput(OutputKind Kind, string Text)
     public string? MediaType { get; init; }
 
     /// <summary>For rich output, every form of the value, by media type; text/plain is always there and is the text.</summary>
-    public IReadOnlyDictionary<string, string> Bundle { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyDictionary<string, string> Bundle { get; init; } = ImmutableDictionary<string, string>.Empty; // shared, so that outputs without one are equal
 
     /// <summary>For rich output, an id which a later output with the same one replaces, as a live display is updated.</summary>
     public string? UpdateId { get; init; }
