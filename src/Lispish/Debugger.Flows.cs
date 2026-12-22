@@ -198,6 +198,7 @@ public sealed partial class Debugger
         locals.Define("item", item);
         locals.Define("attempt", new IntValue(attempt));
         locals.Define("error", error);
+        locals.Define("message", new StringValue(message));
         locals.Define("node", new StringValue(node));
         locals.Define("flow", new StringValue(flow));
         Halt(flow, node, loc, locals, StopReason.FlowError, message);

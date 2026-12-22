@@ -15,9 +15,9 @@ public sealed partial class AdapterTests
           (inc1 (flow/map (lambda (x) (+ x 1))) :in dbl)
           (snk (flow/sink out) :in inc1)))
         (define fl (flow/start g :name "chain"))
-        (println (await (flow/wait fl)))
+        (define status (await (flow/wait fl)))
         (close! out)
-        (println (await (ch/into #() out)))
+        (define result (await (ch/into #() out)))
         """;
 
     private const int DblLine = 4, Inc1Line = 6;
@@ -53,6 +53,20 @@ public sealed partial class AdapterTests
         return answer ?? new JsonObject();
     }
 
+    private string Eval(string expression) =>
+        _client.Request("evaluate", new JsonObject { ["expression"] = expression })["body"]!["result"]!.GetValue<string>();
+
+    // Takes the breakpoints off, and lets the program run to its end.
+    private void ReleaseAll()
+    {
+        _client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = ProgramPath }, ["breakpoints"] = new JsonArray(),
+        });
+        _client.Request("setFunctionBreakpoints", new JsonObject { ["breakpoints"] = new JsonArray() });
+        Finish();
+    }
+
     private string ProgramPath => Path.Combine(_folder, "program.lsp");
 
     // The locals of the top frame, by name.
@@ -82,8 +96,8 @@ public sealed partial class AdapterTests
         Assert.Equal("3", StopItem("breakpoint"));
         _client.Request("continue");
         _client.Event("terminated");
-        Assert.Contains(_client.Output(), line => line.Contains(":completed"));
-        Assert.Contains(_client.Output(), line => line.Contains("#(3 5 7)"));
+        Assert.Equal("#(3 5 7)", Eval("result"));
+        Assert.Equal(":completed", Eval("status"));
     }
 
     [Fact]
@@ -125,13 +139,13 @@ public sealed partial class AdapterTests
         Assert.Equal("1", locals["item"]);
         Assert.Equal("1", locals["attempt"]);
         Assert.Contains(":state", locals["stats"]);
-        Assert.Equal("dbl", locals["node"]);
+        Assert.Equal("\"dbl\"", locals["node"]);
 
         // the node is evaluated in too: the item is what a condition sees
         var frame = Top()["id"]!.GetValue<int>();
         var answer = _client.Request("evaluate", new JsonObject { ["expression"] = "(+ item 100)", ["frameId"] = frame });
         Assert.Equal("101", answer["body"]!["result"]!.GetValue<string>());
-        Finish();
+        ReleaseAll();
     }
 
     [Fact]
@@ -141,7 +155,7 @@ public sealed partial class AdapterTests
         Assert.True(verified["body"]!["breakpoints"]![0]!["verified"]!.GetValue<bool>());
         Assert.Equal("2", StopItem("function breakpoint"));
         Assert.Equal("flow chain/inc1", Top()["name"]!.GetValue<string>());
-        Finish();
+        ReleaseAll();
     }
 
     [Fact]
@@ -151,7 +165,7 @@ public sealed partial class AdapterTests
         Assert.Equal("6", StopItem("function breakpoint"));
         _client.Request("continue");
         _client.Event("terminated");
-        Assert.Contains(_client.Output(), line => line.Contains("#(3 5 7)"));
+        Assert.Equal("#(3 5 7)", Eval("result"));
     }
 
     [Fact]
@@ -225,7 +239,7 @@ public sealed partial class AdapterTests
           (dbl (flow/map (lambda (x) (if (= x 2) (raise-error "boom") (* x 2))) :on-error :skip) :in src)
           (snk (flow/sink out) :in dbl)))
         (define fl (flow/start g :name "chain"))
-        (println (await (flow/wait fl)))
+        (define status (await (flow/wait fl)))
         """;
 
     [Fact]
@@ -238,8 +252,8 @@ public sealed partial class AdapterTests
         Assert.Equal("flow chain/dbl", Top()["name"]!.GetValue<string>());
         var locals = TopLocals();
         Assert.Equal("2", locals["item"]);
-        Assert.Contains("boom", locals["error"]);
-        Finish();
+        Assert.Contains("boom", locals["message"]);
+        ReleaseAll();
     }
 
     [Fact]
@@ -248,7 +262,7 @@ public sealed partial class AdapterTests
         StartChain(Failing, new JsonObject { ["breakOnFlowError"] = true });
         Assert.Equal("exception", _client.Event("stopped")["body"]!["reason"]!.GetValue<string>());
         Assert.Equal("2", TopLocals()["item"]);
-        Finish();
+        ReleaseAll();
     }
 
     [Fact]
@@ -262,22 +276,29 @@ public sealed partial class AdapterTests
 
     private const string Steppable = """
         (define src (chan 10))
+        (define log (atom '()))
+        (define ready (atom false))
         (define g (flow chain
           (in (flow/source src))
-          (dbl (flow/map (lambda (x) (println "dbl" x) (* x 2))) :in in)
-          (inc1 (flow/map (lambda (x) (println "inc1" x) (+ x 1))) :in dbl)
-          (snk (flow/sink (lambda (x) (println "snk" x))) :in inc1)))
+          (dbl (flow/map (lambda (x) (swap! log append (list "dbl" x)) (* x 2))) :in in)
+          (inc1 (flow/map (lambda (x) (swap! log append (list "inc1" x)) (+ x 1))) :in dbl)
+          (snk (flow/sink (lambda (x) (swap! log append (list "snk" x)))) :in inc1)))
         (define fl (flow/start g :name "chain"))
         (flow/pause fl)
-        (println "paused")
+        (reset! ready true)
         (await (onto-chan! src (list 1 2) :keep-open))
         (close! src)
-        (println "end" (await (flow/wait fl)))
+        (define status (await (flow/wait fl)))
         """;
 
     private long PausedFlow()
     {
-        while (!_client.Output().Any(l => l.Contains("paused"))) _client.Request("threads");
+        while (true)
+        {
+            var response = _client.Request("evaluate", new JsonObject { ["expression"] = "(deref ready)" });
+            if (response["success"]!.GetValue<bool>() && response["body"]!["result"]!.GetValue<string>() == "true") break;
+            Thread.Sleep(5);
+        }
         return Body("lispish/flows")["flows"]![0]!["id"]!.GetValue<long>();
     }
 
@@ -302,9 +323,8 @@ public sealed partial class AdapterTests
         Body("lispish/flowControl", new JsonObject { ["id"] = id, ["action"] = "resume" });
         _client.Event("terminated");
         // each function ran in exactly the order the steps allowed it, and the flow ended on resume
-        Assert.Equal(["dbl 1\n", "inc1 2\n", "snk 3\n", "dbl 2\n", "inc1 4\n", "snk 5\n"],
-            _client.Output().Where(l => !l.StartsWith("paused") && !l.StartsWith("end")));
-        Assert.Contains(_client.Output(), l => l.Contains("end :completed"));
+        Assert.Equal("(\"dbl\" 1 \"inc1\" 2 \"snk\" 3 \"dbl\" 2 \"inc1\" 4 \"snk\" 5)", Eval("(deref log)"));
+        Assert.Equal(":completed", Eval("status"));
     }
 
     [Fact]
@@ -314,10 +334,9 @@ public sealed partial class AdapterTests
         var id = PausedFlow();
         Step(id, "node"); // in -> dbl: dbl has not run
         Thread.Sleep(100);
-        _client.Request("threads");
-        Assert.DoesNotContain(_client.Output(), l => l.StartsWith("dbl"));
+        Assert.Equal("()", Eval("(deref log)"));
         Step(id, "node");
-        Assert.Contains(_client.Output(), l => l.StartsWith("dbl 1"));
+        Assert.Equal("(\"dbl\" 1)", Eval("(deref log)"));
         Body("lispish/flowControl", new JsonObject { ["id"] = id, ["action"] = "resume" });
         _client.Event("terminated");
     }
@@ -333,7 +352,7 @@ public sealed partial class AdapterTests
         Assert.Equal(["in", "dbl", "inc1", "snk"], first["path"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Equal("3", first["itemSummary"]!.GetValue<string>());
         // item 2 has not moved
-        Assert.DoesNotContain(_client.Output(), l => l.StartsWith("dbl 2"));
+        Assert.Equal("(\"dbl\" 1 \"inc1\" 2 \"snk\" 3)", Eval("(deref log)"));
         var second = Step(id, "item");
         Assert.Equal("5", second["itemSummary"]!.GetValue<string>());
         Body("lispish/flowControl", new JsonObject { ["id"] = id, ["action"] = "resume" });
@@ -366,6 +385,8 @@ public sealed partial class AdapterTests
     private const string Parallel = """
         (define src (chan 10))
         (define live (atom 0))
+        (define log (atom '()))
+        (define ready (atom false))
         (define peak (atom 0))
         (define g (flow par
           (in (flow/source src))
@@ -376,13 +397,13 @@ public sealed partial class AdapterTests
                          (swap! live dec)
                          (* x 10))
                        :parallel 3) :in in)
-          (snk (flow/sink (lambda (x) (println "got" x))) :in w)))
+          (snk (flow/sink (lambda (x) (swap! log append (list "got" x)))) :in w)))
         (define fl (flow/start g :name "par"))
         (flow/pause fl)
-        (println "paused")
+        (reset! ready true)
         (await (onto-chan! src (list 1 2 3) :keep-open))
         (close! src)
-        (println "end" (await (flow/wait fl)) "peak" (deref peak))
+        (define status (await (flow/wait fl)))
         """;
 
     [Fact]
@@ -395,8 +416,8 @@ public sealed partial class AdapterTests
         Assert.Equal(["10", "20", "30"], ended);
         Body("lispish/flowControl", new JsonObject { ["id"] = id, ["action"] = "resume" });
         _client.Event("terminated");
-        Assert.Contains(_client.Output(), l => l.Contains("peak 1"));
-        Assert.Equal(["got 10\n", "got 20\n", "got 30\n"], _client.Output().Where(l => l.StartsWith("got")));
+        Assert.Equal("1", Eval("(deref peak)"));
+        Assert.Equal("(\"got\" 10 \"got\" 20 \"got\" 30)", Eval("(deref log)"));
     }
 
     [Fact]
@@ -407,6 +428,6 @@ public sealed partial class AdapterTests
         Step(id, "node");
         Body("lispish/flowControl", new JsonObject { ["id"] = id, ["action"] = "resume" });
         _client.Event("terminated");
-        Assert.Contains(_client.Output(), l => l.Contains(":completed"));
+        Assert.Equal(":completed", Eval("status"));
     }
 }

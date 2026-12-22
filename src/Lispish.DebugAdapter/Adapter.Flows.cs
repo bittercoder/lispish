@@ -237,7 +237,19 @@ internal sealed partial class Adapter
         return new JsonObject { ["id"] = IdOf(flow), ["mode"] = mode };
     }
 
-    private void OnFlowStepped(FlowStep step) =>
+    private void OnFlowStepped(FlowStep step)
+    {
+        try
+        {
+            SendStepped(step);
+        }
+        catch (InvalidOperationException)
+        {
+            // the client has gone
+        }
+    }
+
+    private void SendStepped(FlowStep step) =>
         Send("lispish/flowStepped", new JsonObject
         {
             ["id"] = step.Flow, ["from"] = step.From, ["node"] = step.Node, ["ended"] = step.Node is null,

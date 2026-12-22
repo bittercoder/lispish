@@ -192,11 +192,10 @@
     (let (s (deref (get fl :step)))
       (when s (offer! (get s :events) (hash-map :op :done :ticket ticket))))))
 
-; An item enters a node: it waits for its turn if the flow is stepped, and then the debugger may stop at it.
-(define-async (%frun-debug-enter fl id node x)
-  (let (ticket (await (%frun-step-gate fl id x)))
-    (flow/%debug-enter (str (get fl :name)) (str id) (get node :loc) x (lambda () (try (get (flow/%node-stats fl) id) (catch System.Exception e (hash-map :state :starting)))))
-    ticket))
+; An item enters a node, its turn come if the flow is stepped: the debugger may stop at it.
+(define (%frun-debug-enter fl id node x)
+  (flow/%debug-enter (str (get fl :name)) (str id) (get node :loc) x
+                     (lambda () (try (get (flow/%node-stats fl) id) (catch System.Exception e (hash-map :state :starting))))))
 
 ; Ends the stepping: every item that waits is let through, and nothing waits again.
 (define (%frun-step-release! fl)
@@ -281,7 +280,7 @@
 (define (%frun-step-begin! fl)
   (let (order (get (get fl :flat) :order)
         s (hash-map :fl fl :events (chan 4096) :queue (atom '()) :current (atom nil) :armed (atom nil) :seq (atom 0) :count (atom 0)
-                    :rank (reduce (lambda (m id) (assoc m id (count m))) {} order)))
+                    :rank (reduce (lambda (m i) (assoc m (nth i order) i)) {} (range (%flow-count order)))))
     (reset! (get fl :step) s)
     (%frun-open-pause-gate! fl)
     (go (%frun-step-loop s))
@@ -373,7 +372,9 @@
 (define (%frun-wrap fl id node ns f check)
   (let (policy (%frun-policy fl id node))
     (async-lambda (x)
-      (let (ticket (if (flow/%debugging?) (await (%frun-debug-enter fl id node x)) nil))
+      (let (debug (flow/%debugging?)
+            ticket (if debug (await (%frun-step-gate fl id x)) nil)
+            _ (when debug (%frun-debug-enter fl id node x)))
         (swap! (get ns :busy) inc)
         (try
           (await (%frun-attempt fl id ns f x policy check))
