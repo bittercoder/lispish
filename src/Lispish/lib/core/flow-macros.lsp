@@ -10,8 +10,6 @@
 (define (%flowm-fail name loc detail)
   (raise-error (str "flow" (if name (str " " name) "") (if loc (str " (" loc ")") "") ": " detail)))
 
-(define (%flowm-written form) (pr-str form))
-
 (define %flowm-clause-help
   "a clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or (id descriptor [:in ref...])")
 
@@ -74,12 +72,12 @@
 (define (%flowm-read-step name step kinds)
   (let (loc (form-loc step))
     (unless (and (list? step) (not (empty? step)))
-      (%flowm-fail name loc (str "a pipeline step is a call such as (ch/map f), got " (%flowm-written step))))
+      (%flowm-fail name loc (str "a pipeline step is a call such as (ch/map f), got " (pr-str step))))
     (let (op (%flowm-step-op (first step))
           entry (if op (flow/stage (%flow-kw op)) nil))
       (when (nil? entry)
         (%flowm-fail name loc
-                     (str "a pipeline step is a call of a ch/ or flow/ stage, got " (%flowm-written step)
+                     (str "a pipeline step is a call of a ch/ or flow/ stage, got " (pr-str step)
                           (if op
                               (str "; the stages are "
                                    (join " " (sort (lambda (a b) (< (System.String:CompareOrdinal a b) 0))
@@ -89,7 +87,7 @@
         (%flowm-fail name loc
                      (str op " cannot be a step of a pipeline, which is a line with one input and one output; use flow to branch")))
       (when (or (< (%flow-count (rest step)) (%flow-count (get entry :args))) (some keyword? (take (%flow-count (get entry :args)) (rest step))))
-        (%flowm-fail name loc (str op " needs " (%flow-count (get entry :args)) " argument(s) before its options: " (join " " (get entry :args)) ", got " (%flowm-written step))))
+        (%flowm-fail name loc (str op " needs " (%flow-count (get entry :args)) " argument(s) before its options: " (join " " (get entry :args)) ", got " (pr-str step))))
       (let (args (rest step)
             n (%flow-count (get entry :args))
             positional (take n args)
@@ -141,30 +139,30 @@
 (define (%flowm-kind name clause)
   (let (loc (form-loc clause))
     (cond (not (and (list? clause) (not (empty? clause))))
-          (%flowm-fail name loc (str "unknown clause " (%flowm-written clause) ": " %flowm-clause-help))
+          (%flowm-fail name loc (str "unknown clause " (pr-str clause) ": " %flowm-clause-help))
           (equals (first clause) :inputs) :open
           (equals (first clause) :outputs) :open
           (not (symbol? (first clause)))
-          (%flowm-fail name loc (str "unknown clause " (%flowm-written clause) ": " %flowm-clause-help))
+          (%flowm-fail name loc (str "unknown clause " (pr-str clause) ": " %flowm-clause-help))
           (equals (%flowm-head-name clause) "defaults") :defaults
           (equals (%flowm-head-name clause) "on-error") :on-error
           (equals (%flowm-head-name clause) "pipeline") :pipeline
           :else :node)))
 
 (define (%flowm-check-node name clause)
-  (let (loc (form-loc clause))
+  (let (malformed (lambda (detail) (%flowm-fail name (form-loc clause) (str "malformed node clause " (pr-str clause) ": " detail))))
     (when (< (%flow-count clause) 2)
-      (%flowm-fail name loc (str "malformed node clause " (%flowm-written clause) ": expected " %flowm-node-help)))
+      (malformed (str "expected " %flowm-node-help)))
     (when (> (%flow-count clause) 2)
       (unless (equals (nth 2 clause) :in)
-        (%flowm-fail name loc (str "malformed node clause " (%flowm-written clause) ": after the descriptor comes :in and the inputs, as in " %flowm-node-help)))
+        (malformed (str "after the descriptor comes :in and the inputs, as in " %flowm-node-help)))
       (when (= (%flow-count clause) 3)
-        (%flowm-fail name loc (str "malformed node clause " (%flowm-written clause) ": :in needs one or more input references"))))))
+        (malformed ":in needs one or more input references")))))
 
 ; Pairs of forms, which must be even in number: (:key value ...).
 (define (%flowm-pairs name clause what pairs)
   (when (= 1 (mod (%flow-count pairs) 2))
-    (%flowm-fail name (form-loc clause) (str what " takes keyword and value pairs, but " (%flowm-written (last pairs)) " has no value")))
+    (%flowm-fail name (form-loc clause) (str what " takes keyword and value pairs, but " (pr-str (last pairs)) " has no value")))
   (map (lambda (i) (list (nth (* 2 i) pairs) (nth (+ (* 2 i) 1) pairs))) (range 0 (/ (%flow-count pairs) 2))))
 
 ; The items of a graph that the clauses write, in order. A node item is (list 'id descriptor 'refs info).
@@ -213,11 +211,11 @@
 (define (%flowm-on-error-item name clause)
   (let (loc (form-loc clause))
     (when (or (< (%flow-count clause) 3) (not (symbol? (second clause))))
-      (%flowm-fail name loc (str "malformed on-error clause " (%flowm-written clause) ": expected (on-error id :retry n :backoff b :then action)")))
+      (%flowm-fail name loc (str "malformed on-error clause " (pr-str clause) ": expected (on-error id :retry n :backoff b :then action)")))
     (let (pairs (%flowm-pairs name clause "on-error" (drop 2 clause)))
       (doseq (pair pairs)
         (unless (some (lambda (k) (equals k (first pair))) %flowm-on-error-keys)
-          (%flowm-fail name loc (str "on-error does not take " (%flowm-written (first pair)) "; it takes :retry, :backoff and :then"))))
+          (%flowm-fail name loc (str "on-error does not take " (pr-str (first pair)) "; it takes :retry, :backoff and :then"))))
       `(list ',(second clause) ',loc
              (hash-map ,@(apply concat (map (lambda (pair)
                                               (list (if (equals (first pair) :then) :on-error (first pair)) (second pair)))
@@ -274,7 +272,7 @@
 (defmacro flow (name & clauses)
   "Defines name as the flow graph that its clauses describe, and gives it. A clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or a node, (id (flow/map f) :in ref...). The graph is data and is checked, but nothing is started."
   (unless (symbol? name)
-    (%flowm-fail nil (form-loc name) (str "flow needs a name, a symbol, as in (flow name clause...), got " (%flowm-written name))))
+    (%flowm-fail nil (form-loc name) (str "flow needs a name, a symbol, as in (flow name clause...), got " (pr-str name))))
   (let (kinds (map (lambda (clause) (%flowm-kind name clause)) clauses)
         pairs (map (lambda (i) (list (nth i clauses) (nth i kinds))) (range 0 (%flow-count clauses)))
         explicit (%flowm-explicit-ids name clauses)
@@ -310,7 +308,7 @@
                 (when (some (lambda (o) (equals (first o) side)) (deref options))
                   (%flowm-fail name (form-loc clause) (str side " is given twice")))
                 (unless (= (%flow-count clause) 2)
-                  (%flowm-fail name (form-loc clause) (str "malformed clause " (%flowm-written clause) ": expected (" side " {port id})")))
+                  (%flowm-fail name (form-loc clause) (str "malformed clause " (pr-str clause) ": expected (" side " {port id})")))
                 (swap! options (lambda (xs) (append xs (list (list side `',(second clause)))))))
               :else nil)))
     `(do (define ,name
