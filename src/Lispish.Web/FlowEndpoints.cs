@@ -51,7 +51,7 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             var host = new Uri(url.Replace("*", "0.0.0.0").Replace("+", "0.0.0.0")).Host;
             if (host != "localhost" && !(IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address)))
                 throw new InvalidOperationException(
-                    $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote to serve them there.");
+                    $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote (:flows-remote true) to serve them there.");
         }
     }
 
