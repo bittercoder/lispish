@@ -75,6 +75,11 @@ internal static partial class DotNet
                 FillWithObject(type, found);
         }
 
+        // Nor has an empty vector, map or set any items to say what they are, however the method is called.
+        for (var i = 0; i < args.Count && i < inputs.Length; i++)
+            if (args[i] is VectorValue { Items.IsEmpty: true } or MapValue { Count: 0 } or SetValue { Count: 0 })
+                FillWithObject(ValueType(inputs[i]), found);
+
         // An empty list that an extension method is used on has no items to say what they are.
         if (emptyTarget && inputs.Length > 0) FillWithObject(ValueType(inputs[0]), found);
 

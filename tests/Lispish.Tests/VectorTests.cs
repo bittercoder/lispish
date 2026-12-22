@@ -48,6 +48,14 @@ public class VectorTests
     [InlineData("(list? #(1))", "false")]
     public void AVectorIsComparedByItsItems(string source, string expected) => Assert.Equal(expected, Eval(source));
 
+    // An empty collection has no items to say what T is in LINQ's Count<T>, which must not make it uncallable.
+    [Theory]
+    [InlineData("(count #())", "0")]
+    [InlineData("(count (vector))", "0")]
+    [InlineData("(count {})", "0")]
+    [InlineData("(count #{})", "0")]
+    public void AnEmptyCollectionCanBeCounted(string source, string expected) => Assert.Equal(expected, Eval(source));
+
     [Theory]
     [InlineData("#(1 2")]
     [InlineData("#)")]
