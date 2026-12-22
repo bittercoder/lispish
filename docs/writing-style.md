@@ -6,8 +6,8 @@ The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/
 feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
 [README](../README.md#writing-pages).
 
-This guide covers the pages that teach the language. The marketing copy on `index.md` has its own voice. Reference pages
-such as `flow-spec.md` follow the sentence rules but not the page lengths.
+This guide covers the pages in `site/`, including long reference pages such as `flow-spec.md`. The marketing copy on
+`index.md` has its own voice, but its claims still have to be [accurate](#checking-facts).
 
 ## The reader
 
@@ -32,15 +32,52 @@ The tour opens pages like this:
 The first two define. The third names a problem, and the next paragraph gives the feature that solves it. Use a
 problem opening when the reader wouldn't otherwise see why the feature exists.
 
-### Length
+## Length and splitting
 
-| | Gleam tour | Aim for |
+Our pages can be longer than a tour lesson, because the site lists each page's `##` headings in a navigation on the
+right. Readers use it to jump around a page. It stops being useful when the list is long.
+
+| | Aim for | Limit |
 |---|---|---|
-| Words on a page, without code | 91 typical, 218 at most | 100 to 300 |
-| Words in a sentence | 16 typical | about 16, rarely over 27 |
-| Sentences in a paragraph | 1 or 2 | 1 to 3 |
+| Words on a page, without code | 100 to 600 | 1,000 |
+| `##` sections on a page | 3 to 5 | 5 |
+| Words under one `##` heading | 100 to 250 | 400 |
+| Words in a sentence | about 16 | rarely over 27 |
+| Sentences in a paragraph | 1 to 3 | 3 |
 
-A concept page over about 500 words probably covers two things. Split it.
+A short page can have fewer than three sections, or none. The limits apply to old pages too: when you edit a page
+that's over one, split it.
+
+### Splitting a long page
+
+Work from the top of this list, and stop when the page is within the limits.
+
+1. **Cut.** Remove repetition, and anything another page already covers. Link to that page.
+2. **Group.** Put related `##` sections under one broader `##`, and make them `###` headings. Only `##` headings appear
+   in the right navigation.
+3. **Split the page.** Move a whole topic to a new page in the same chapter.
+
+Split by what the reader is trying to do:
+
+| Page | Holds |
+|---|---|
+| Basics | What it is, the first example, the common forms |
+| Going further | One page for each larger feature, such as choosing between channels |
+| Using it with something else | How it works with processes, async code or .NET |
+| Lookup | Function tables, options, limits |
+
+Each new page has to stand alone. Give it a first sentence that says what it's about, define or link the terms it uses,
+and repeat the definitions its examples need. Name it for its topic ("Choosing between channels"), not "Channels,
+part 2".
+
+Don't use `###` to hide a long page. Grouping doesn't reduce the word count.
+
+After a split:
+
+- Add each new page to `site/nav.txt`, in reading order.
+- Keep the first page's file name, so that links to it still work.
+- Search the whole repository for links to the headings you moved, and update them.
+- Run `pnpm test`. A broken link or anchor on the site fails it.
 
 ## Rules for sentences
 
@@ -188,12 +225,64 @@ State the limit, then what to do. Include the exact numbers and error messages.
 
 Give a recommendation when there is one ("Use `:else` for the last test"). The reader wants to know which to pick.
 
+## Checking facts
+
+Every statement on a page has to be true of the current code. Check new pages and rewrites alike. Old text isn't
+evidence: it may be wrong, out of date or never have been true.
+
+### 1. List the claims
+
+Go through the page and pick out everything a reader could rely on:
+
+- what a form does, takes and returns
+- errors and their messages
+- defaults, limits, sizes and speeds
+- version, platform and browser requirements
+- comparisons with C#, Clojure, Common Lisp or Erlang
+- advice that assumes a feature exists
+
+### 2. Check each one
+
+Use the strongest source you can:
+
+1. **Run it.** Put the behaviour in a `lisp` example with `;=>`, `;out>` or `;error>`, so that `pnpm test` keeps checking
+   it. For an example that can't run in the tests, run it yourself.
+2. **Read the code.** Find the implementation. A docstring or comment can be out of date too.
+3. **Read the tests.** They show which behaviour is intended.
+4. **For another language or library,** read its official documentation.
+
+Another page of ours is not a source. If two pages disagree, check the code and fix both.
+
+### 3. Act on the result
+
+| What you found | What to do |
+|---|---|
+| It's true | Keep it. |
+| It's wrong or out of date | Correct it. |
+| It's unclear | Find out what it means, then say that plainly. |
+| Nothing supports it | Remove it. |
+| The code looks wrong, and the page describes what was intended | Report the bug. Don't write it up as a feature. |
+
+Don't soften a claim you couldn't check with "usually" or "may". Check it or remove it. The same goes for numbers: give
+one only if the code sets it or you measured it.
+
+Removing a claim is better than guessing. Never fill the gap with a new claim you haven't checked.
+
+### 4. Report what changed
+
+In the commit message or pull request, list the claims you corrected or removed, and why. Someone who knows the intent
+can then put back anything that should have stayed.
+
 ## Rewriting an existing page
 
-Plain writing must not lose information. Keep every limit, error, exception, version requirement and difference from
-C#. If you're unsure what a sentence means, check the code or run the example, then rewrite it. Don't guess.
+1. [Check the facts](#checking-facts).
+2. Fix the [length and structure](#length-and-splitting).
+3. Rewrite the sentences.
 
-Run `pnpm test` afterwards, because examples are checked.
+Plain writing must not lose information. Keep every limit, error, exception, version requirement and difference from
+C# that you've confirmed.
+
+Run `pnpm test` afterwards, because examples and links are checked.
 
 ## A worked example
 
@@ -231,6 +320,9 @@ leans on the passive ("A value can be assigned"). Write two sentences, and say "
 
 ## Before you commit
 
+- [ ] Every claim has been checked against a run, the code or an official source.
+- [ ] Unclear and unsupported statements are fixed or gone, and listed in the commit message.
+- [ ] The page is within 1,000 words and 5 `##` sections.
 - [ ] The first sentence says what the thing is or what problem it solves.
 - [ ] An example appears early, and it runs.
 - [ ] No paragraph is over three sentences.
