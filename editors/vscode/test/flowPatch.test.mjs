@@ -74,13 +74,13 @@ test("a state that has not changed writes nothing", () => {
   assert.equal(writes(), before);
 });
 
-test("a change of one node is one class write", () => {
+test("a change of one node is a class write and a tooltip write", () => {
   const svg = fakeSvg(["n_a", "n_b", "n_c"], 2);
   const p = patch.createPatcher(svg, graph);
   const s = state({ a: node("running"), b: node("idle"), c: node("idle") }, [edge("a", "b", 1, 10), edge("b", "c", 0, 10)]);
   p.apply(s);
   s.nodes.b = node("running", { workers: [1, 2] });
-  assert.equal(p.apply(s), 1);
+  assert.equal(p.apply(s), 2);
 });
 
 test("a 200-node flow patches in time, and only the nodes that changed are written", () => {
