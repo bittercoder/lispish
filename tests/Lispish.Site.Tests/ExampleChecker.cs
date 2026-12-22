@@ -9,6 +9,8 @@ namespace Lispish.Site.Tests;
 /// <item><c>;=> text</c>: the value of the expression before it is shown as exactly this.</item>
 /// <item><c>;out> text</c>: a line that was printed. Where there are any, they are all that was printed since the
 /// last expectations.</item>
+/// <item><c>;mermaid> text</c> and <c>;as media/type> text</c>: the last rich value shown has this as its text of that
+/// media type (<c>text/vnd.mermaid</c> for the first).</item>
 /// <item><c>;error> text</c>: the expression fails, with an error containing this. Nothing may follow it.</item>
 /// </list>
 /// Each may end a line of code or be on a line of its own below it. An error that is not expected is a failure.
@@ -16,10 +18,15 @@ namespace Lispish.Site.Tests;
 internal static partial class ExampleChecker
 {
     // What looks to be meant as an expectation, so that a misspelt one is not passed over.
-    [GeneratedRegex(@"^;+\s*(=>|out>|error>)")]
+    [GeneratedRegex(@"^;+\s*(=>|out>|error>|mermaid>|as\s+[\w.+-]+/[\w.+-]+)")]
     private static partial Regex Intended();
 
-    private sealed record Expectation(int Line, string Kind, string Text);
+    [GeneratedRegex(@"^;as\s+([\w.+-]+/[\w.+-]+)>(.*)$", RegexOptions.Singleline)]
+    private static partial Regex AsMediaType();
+
+    private const string Mermaid = "text/vnd.mermaid";
+
+    private sealed record Expectation(int Line, string Kind, string Text, string? MediaType = null);
 
     /// <summary>Returns what is wrong, a message each, which starts with the line of the page.</summary>
     public static async Task<IReadOnlyList<string>> Check(Example example, TimeSpan limit)
@@ -94,14 +101,18 @@ internal static partial class ExampleChecker
             if (!Intended().IsMatch(comment)) continue;
 
             var line = source.AsSpan(0, span.Start).Count('\n');
-            var kind = new[] { ";=>", ";out>", ";error>" }.FirstOrDefault(comment.StartsWith);
-            var text = kind is null ? "" : comment[kind.Length..];
+            var kind = new[] { ";=>", ";out>", ";error>", ";mermaid>" }.FirstOrDefault(comment.StartsWith);
+            var media = kind is null && AsMediaType().Match(comment) is { Success: true } m ? m : null;
+            if (media is not null) kind = ";as";
+            var text = media is not null ? media.Groups[2].Value : kind is null ? "" : comment[kind.Length..];
             text = kind == ";out>" && text.StartsWith(' ') ? text[1..] : text.Trim();
 
             if (kind is null || (kind != ";out>" && text.Length == 0) || (kind == ";out>" && comment == kind))
-                problems.Add($"line {example.Line + line}: '{comment}' is not ;=> value, ;out> text or ;error> text");
+                problems.Add($"line {example.Line + line}: '{comment}' is not ;=> value, ;out> text, ;error> text, " +
+                             ";mermaid> source or ;as media/type> text");
             else
-                expected[line] = new Expectation(example.Line + line, kind, text);
+                expected[line] = new Expectation(example.Line + line, kind, text,
+                    media?.Groups[1].Value ?? (kind == ";mermaid>" ? Mermaid : null));
         }
 
         return expected;
@@ -126,6 +137,15 @@ internal static partial class ExampleChecker
             var value = output.LastOrDefault(o => o.Kind is OutputKind.Value or OutputKind.Rich && !o.Text.StartsWith("; "))?.Text;
             if (value != e.Text)
                 problems.Add($"line {e.Line}: expected ;=> {e.Text}, got {value ?? "no value"}");
+        }
+
+        var bundle = output.LastOrDefault(o => o.Kind == OutputKind.Rich)?.Bundle;
+        foreach (var e in expectations.Where(e => e.MediaType is not null))
+        {
+            var got = bundle is not null && bundle.TryGetValue(e.MediaType!, out var shown) ? shown : null;
+            if (got != e.Text)
+                problems.Add($"line {e.Line}: expected {(e.Kind == ";as" ? $";as {e.MediaType}>" : e.Kind)} {e.Text}, " +
+                             $"got {got ?? $"no {e.MediaType}"}");
         }
 
         var lines = expectations.Where(e => e.Kind == ";out>").ToList();

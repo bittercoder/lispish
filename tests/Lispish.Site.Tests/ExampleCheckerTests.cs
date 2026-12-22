@@ -66,6 +66,36 @@ public class ExampleCheckerTests
     public Task AnExpectationThatIsMisspelt_OrEmpty_Fails(string line) => Fails("line 10", line);
 
     [Fact]
+    public Task AMermaidDiagram_IsExpectedByItsSource() => Passes(
+        "(show-mermaid \"graph TD; A-->B\")",
+        ";mermaid> graph TD; A-->B",
+        ";=> graph TD; A-->B");
+
+    [Fact]
+    public Task AnyMediaType_MayBeExpected() => Passes(
+        "(display \"text/html\" \"<b>x</b>\")",
+        ";as text/html> <b>x</b>");
+
+    [Fact]
+    public Task AWrongMermaidSource_Fails() => Fails("expected ;mermaid> graph LR; A-->B, got graph TD; A-->B",
+        "(show-mermaid \"graph TD; A-->B\") ;mermaid> graph LR; A-->B");
+
+    [Fact]
+    public Task AMediaTypeThatWasNotShown_Fails() =>
+        Fails("expected ;as text/html> x, got no text/html", "(show-mermaid \"g\") ;as text/html> x");
+
+    [Fact]
+    public Task AMediaTypeExpectedOfAValueThatIsNotRich_Fails() =>
+        Fails("got no text/vnd.mermaid", "1 ;mermaid> g");
+
+    [Theory]
+    [InlineData("1 ;mermaid>")]
+    [InlineData("1 ;as text/html")]
+    [InlineData("1 ;as text/html>")]
+    [InlineData("1 ;; mermaid> g")]
+    public Task AMediaTypeExpectationThatIsMisspelt_OrEmpty_Fails(string line) => Fails("line 10", line);
+
+    [Fact]
     public Task AnExpectationInsideAnExpression_Fails() => Fails("inside an expression", "(list 1 ;=> 1", " 2)");
 
     [Fact]
