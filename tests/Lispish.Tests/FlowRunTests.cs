@@ -268,6 +268,293 @@ public class FlowRunTests : IDisposable
             """));
     }
 
+    // ---- failures and policies
+
+    private const string Boom = """
+        (define (boom-on-two x) (if (= x 2) (raise-error "boom") x))
+        """;
+
+    [Fact]
+    public async Task A_failing_stage_fails_the_flow_and_the_error_reaches_result()
+    {
+        Assert.Equal("(:failed m 2 1 true)", await Go(Boom + """
+            (define g (flow bad
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (define err (try (await (flow/result fl)) (catch FlowFailed e e)))
+            (list status (.Node err) (.Item err) (.Attempts err) (and (= err (flow/error fl)) (= (count (flow/errors fl)) 1)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_failure_closes_every_edge_with_the_error()
+    {
+        Assert.Equal("(true true)", await Go(Boom + """
+            (define g (flow bad
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (await (flow/wait fl))
+            (define edges (flow/%edge-stats fl))
+            (list (every? (lambda (e) (get e :closed)) edges) (every? (lambda (e) (and (= 0 (get e :pending-puts)) (= 0 (get e :pending-takes)))) edges))
+            """));
+    }
+
+    [Fact]
+    public async Task A_failed_flow_reports_failed_state_and_the_last_error_of_the_node()
+    {
+        Assert.Equal("(:failed 1 true 2)", await Go(Boom + """
+            (define g (flow bad
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (await (flow/wait fl))
+            (define stats (get (flow/%node-stats fl) 'm))
+            (list (get stats :state) (get stats :errors) (.StartsWith (get (get stats :last-error) :message) "boom") (get (get stats :last-error) :item))
+            """));
+    }
+
+    [Fact]
+    public async Task The_skip_policy_drops_the_item_and_counts_the_error()
+    {
+        Assert.Equal("(:completed #(1 3) 1 1)", await Go(Boom + """
+            (define out (chan 10))
+            (define g (flow sk
+              (defaults :on-error :skip)
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (define stats (get (flow/%node-stats fl) 'm))
+            (list status (await (items out)) (get stats :errors) (get stats :dropped))
+            """));
+    }
+
+    [Fact]
+    public async Task Retry_runs_a_failing_call_again_until_it_works()
+    {
+        Assert.Equal("(:completed #(10 20) 2 3)", await Go("""
+            (define calls (atom 0))
+            (define (flaky x)
+              (if (and (= x 1) (< (swap! calls inc) 3)) (raise-error "not yet") (* x 10)))
+            (define out (chan 10))
+            (define g (flow rt
+              (src (flow/source (list 1 2)))
+              (m (flow/map flaky) :in src)
+              (on-error m :retry 3)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (list status (await (items out)) (get (get (flow/%node-stats fl) 'm) :errors) (deref calls))
+            """));
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_retries_are_used_up_fails_the_flow_with_the_attempts()
+    {
+        Assert.Equal("(:failed 3)", await Go("""
+            (define g (flow rt
+              (src (flow/source (list 1)))
+              (m (flow/map (lambda (x) (raise-error "always"))) :in src)
+              (on-error m :retry 2)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (list (await (flow/wait fl)) (.Attempts (flow/error fl)))
+            """));
+    }
+
+    [Fact]
+    public async Task Dead_letter_sends_the_item_and_the_error_to_a_channel()
+    {
+        Assert.Equal("(:completed #(1 3) (m 2 true))", await Go(Boom + """
+            (define out (chan 10))
+            (define dead (chan 10))
+            (define g (flow dl
+              (defaults :on-error :dead-letter :dead-letter dead)
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (define status (await (flow/wait (flow/start g))))
+            (define letter (poll! dead))
+            (list status (await (items out)) (list (get letter :node) (get letter :value) (.StartsWith (.Message (get letter :error)) "boom")))
+            """));
+    }
+
+    [Fact]
+    public async Task Dead_letter_can_name_a_sink_of_the_flow()
+    {
+        Assert.Equal("(:completed 1 m)", await Go(Boom + """
+            (define out (chan 10))
+            (define dead (chan 10))
+            (define g (flow dl
+              (defaults :on-error :dead-letter :dead-letter dlq)
+              (src (flow/source (list 1 2 3)))
+              (m (flow/map boom-on-two) :in src)
+              (snk (flow/sink out :close-sink true) :in m)
+              (none (flow/source '()))
+              (dlq (flow/sink dead :close-sink true) :in none)))
+            (define status (await (flow/wait (flow/start g))))
+            (define letters (await (items dead)))
+            (list status (count letters) (get (first letters) :node))
+            """));
+    }
+
+    // ---- lifecycle
+
+    [Fact]
+    public async Task Stop_ends_a_flow_in_flight_and_leaves_no_pending_operations()
+    {
+        Assert.Equal("(:stopped true true false)", await Go("""
+            (define n (atom 0))
+            (define out (chan 1))
+            (define g (flow endless
+              (defaults :buffer 2)
+              (src (flow/source (lambda () (swap! n inc))))
+              (m (flow/map (lambda (x) x) :parallel 3) :in src)
+              (snk (flow/sink out) :in m)))
+            (define fl (flow/start g))
+            (await (settle! (lambda () (some (lambda (e) (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
+            (define status (await (flow/stop fl)))
+            (define edges (flow/%edge-stats fl))
+            (list status
+                  (every? (lambda (e) (get e :closed)) edges)
+                  (every? (lambda (e) (and (= 0 (get e :pending-puts)) (= 0 (get e :pending-takes)))) edges)
+                  (get (chan-info out) :closed?))
+            """));
+    }
+
+    [Fact]
+    public async Task Stop_gives_up_a_call_that_is_still_running()
+    {
+        Assert.Equal(":stopped", await Go("""
+            (define never (chan))
+            (define g (flow hung
+              (src (flow/source (list 1)))
+              (m (flow/map (async-lambda (x) (<! never) x)) :in src)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (await (settle! (lambda () (= 1 (first (get (get (flow/%node-stats fl) 'm) :workers))))))
+            (await (flow/stop fl))
+            """));
+    }
+
+    [Fact]
+    public async Task Drain_closes_the_sources_and_lets_what_is_in_flight_out()
+    {
+        Assert.Equal("(:completed #(2 3 4) false)", await Go("""
+            (define in (chan 10))
+            (define out (chan 10))
+            (define g (flow dr
+              (src (flow/source in))
+              (m (flow/map inc) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (define fl (flow/start g))
+            (offer! in 1) (offer! in 2) (offer! in 3)
+            (await (settle! (lambda () (and (zero? (get (chan-info in) :count)) (= 3 (get (get (flow/%node-stats fl) 'src) :in))))))
+            (define status (await (flow/drain fl)))
+            (list status (await (items out)) (get (chan-info in) :closed?))
+            """));
+    }
+
+    [Fact]
+    public async Task Pause_holds_back_new_work_until_resume()
+    {
+        Assert.Equal("(:paused nil :running #(1 2 3) :completed)", await Go("""
+            (define in (chan 10))
+            (define out (chan 10))
+            (define g (flow pa
+              (src (flow/source in))
+              (m (flow/map identity) :in src)
+              (snk (flow/sink out :close-sink true) :in m)))
+            (define fl (flow/start g))
+            (define paused (await (flow/pause fl)))
+            (offer! in 1) (offer! in 2) (offer! in 3)
+            (await (settle! (lambda () (< (get (chan-info in) :count) 3))))
+            (define held (poll! out))
+            (define resumed (await (flow/resume fl)))
+            (close! in)
+            (define status (await (flow/wait fl)))
+            (list paused held resumed (await (items out)) status)
+            """));
+    }
+
+    [Fact]
+    public async Task Drain_resumes_a_paused_flow()
+    {
+        Assert.Equal("(:paused :completed #(1))", await Go("""
+            (define in (chan 10))
+            (define out (chan 10))
+            (define g (flow pd
+              (src (flow/source in))
+              (snk (flow/sink out :close-sink true) :in src)))
+            (define fl (flow/start g))
+            (define paused (await (flow/pause fl)))
+            (offer! in 1)
+            (list paused (await (flow/drain fl)) (await (items out)))
+            """));
+    }
+
+    [Fact]
+    public async Task Waiting_on_a_finished_flow_gives_its_status_again()
+    {
+        Assert.Equal("(:completed :completed :completed :completed)", await Go("""
+            (define fl (flow/start (flow w (src (flow/source '(1))) (snk (flow/sink identity) :in src))))
+            (list (await (flow/wait fl)) (await (flow/wait fl)) (await (flow/stop fl)) (await (flow/drain fl)))
+            """));
+    }
+
+    [Fact]
+    public async Task The_status_of_a_running_flow_is_running_and_the_functions_refuse_other_values()
+    {
+        Assert.Equal("(:running true)", await Go("""
+            (define in (chan))
+            (define fl (flow/start (flow w (src (flow/source in)) (snk (flow/sink identity) :in src))))
+            (define status (flow/status fl))
+            (define refused (try (flow/status {}) false (catch System.Exception e true)))
+            (flow/stop fl)
+            (list status refused)
+            """));
+    }
+
+    [Fact]
+    public async Task A_graph_that_is_not_valid_does_not_start()
+    {
+        Assert.Equal("true", await Go("""
+            (define bad (flow/append-node (flow/graph 'x) 'm (flow/node (flow/map inc) '(nope))))
+            (try (flow/start bad) false (catch FlowInvalid e true))
+            """));
+    }
+
+    // ---- backpressure
+
+    [Fact]
+    public async Task Small_buffers_hold_the_producer_back_from_a_slow_consumer()
+    {
+        Assert.Equal("(true true 1000)", await Go("""
+            (define gate (promise-chan))
+            (define seen (atom 0))
+            (define g (flow bp
+              (defaults :buffer 2)
+              (src (flow/source (range 1000)))
+              (m (flow/map inc) :in src)
+              (snk (flow/sink (async-lambda (x) (<! gate) (swap! seen inc) nil)) :in m)))
+            (define fl (flow/start g))
+            (await (settle! (lambda () (some (lambda (e) (> (get e :pending-puts) 0)) (flow/%edge-stats fl)))))
+            (await (settle! (lambda () (let (n (get (get (flow/%node-stats fl) 'src) :out)) (= n (get (get (flow/%node-stats fl) 'src) :out))))))
+            (define pulled (get (get (flow/%node-stats fl) 'src) :in))
+            (define within (every? (lambda (e) (<= (get e :depth) (get e :cap))) (flow/%edge-stats fl)))
+            (close! gate)
+            (await (flow/wait fl))
+            (list (< pulled 20) within (deref seen))
+            """));
+    }
+
     private static async IAsyncEnumerable<long> Numbers(int count)
     {
         for (var i = 1; i <= count; i++)
