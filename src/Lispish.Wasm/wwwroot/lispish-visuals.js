@@ -166,6 +166,10 @@ export function imageRenderer(mediaType) {
 
 const unsafeHtmlElements = new Set([...[...unsafeElements].filter(name => name !== 'a'), 'frame', 'frameset', 'link', 'meta', 'base', 'form', 'applet', 'template', 'noscript']);
 const safeLink = /^(https?:|mailto:|#)/i;
+// A style is kept only if it is written in the plain way: no escapes, no at-rules, and no function that can fetch or run
+// (url, image-set, expression...). The functions that only calculate are the ones that remain once these are taken out.
+const calculating = /\b(?:rgba?|hsla?|calc|var|min|max|clamp)\(/gi;
+const safeStyle = value => !/[\\@]/.test(value) && !/[(]/.test(value.replace(calculating, '').replace(/[)]/g, ''));
 const safePicture = /^(data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]*$|#)/i;
 
 /** Removes from the tree what is not safe to draw as HTML, from the node itself as well as from what is in it. */
@@ -176,7 +180,8 @@ export function sanitiseHtml(node) {
         const allowed = lower.startsWith('on') ? false
             : lower === 'href' ? safeLink.test(text)
             : lower === 'src' ? safePicture.test(text)
-            : ['target', 'srcset', 'action', 'formaction', 'poster', 'ping', 'srcdoc', 'xlink:href'].includes(lower) ? false
+            : ['target', 'srcset', 'action', 'formaction', 'poster', 'ping', 'srcdoc', 'xlink:href', 'background'].includes(lower) ? false
+            : lower === 'style' ? safeStyle(value)
             : !unsafeValue.test(value);
         if (!allowed) node.removeAttribute(name);
     }
@@ -196,7 +201,8 @@ export function htmlRenderer(parse = text => new DOMParser().parseFromString(tex
             const body = sanitiseHtml(parse(payload));
             const box = document.createElement('div');
             box.className = 'lispish-html';
-            box.append(...body.children);
+            // elements and the text between them; a comment is not drawn
+            box.append(...[...body.childNodes ?? body.children].filter(node => node.nodeType === undefined || node.nodeType === 1 || node.nodeType === 3));
             return box;
         },
     };

@@ -272,3 +272,33 @@ test('json is a tree that opens, of text and not of what the text says', () => {
     assert.throws(() => jsonRenderer().render('{'), Error);
     delete globalThis.document;
 });
+
+test('html keeps the text that is not in an element, and drops comments', () => {
+    globalThis.document = fakeDocument;
+    const text = { nodeType: 3, data: 'Hello ' };
+    const comment = { nodeType: 8, data: 'x' };
+    const bold = el('b');
+    const body = Object.assign(el('body'), { childNodes: [text, bold, comment] });
+    body.children = [bold];
+    const box = htmlRenderer(() => body).render('Hello <b></b>');
+    assert.deepEqual(box.children, [text, bold]);
+    delete globalThis.document;
+});
+
+test('html cannot fetch through the background attribute or a style that is written to hide a url', () => {
+    const hostile = [
+        { background: 'http://evil/x.png' },
+        { style: 'background:u\\72l(http://evil/p)' },
+        { style: 'background:image-set("http://evil/p" 1x)' },
+        { style: '@import "http://evil"' },
+        { style: 'width:expression(alert(1))' },
+    ];
+    for (const attrs of hostile) {
+        const td = el('td', attrs);
+        sanitiseHtml(el('table', {}, td));
+        assert.deepEqual(td.attributes, [], JSON.stringify(attrs));
+    }
+    const kept = el('p', { style: 'color:rgb(1, 2, 3); margin:calc(1px + 2px)' });
+    sanitiseHtml(el('div', {}, kept));
+    assert.equal(kept.getAttribute('style'), 'color:rgb(1, 2, 3); margin:calc(1px + 2px)');
+});
