@@ -7,7 +7,8 @@ A channel gives each value to one taker. `ch/mult` and `ch/pub` copy the values 
 
 Both take over the source channel: they take from it for as long as it is open. When the source closes, the taps and
 subscriptions close with it, and if it was closed with an error (`(close! ch error)`) they close with that error, so
-their takers see it after draining.
+their takers see it after draining. If routing fails (the key function of a pub throws, say), the source is closed with
+that error too, so a producer does not wait on a channel nobody takes from.
 
 ## mult
 
@@ -34,7 +35,7 @@ up to `n` items, or `:overflow :slide` or `:overflow :drop` to let it lose items
 | `(ch/tap mult)` | a new tap, a rendezvous channel |
 | `(ch/tap mult :buffer n)` | a tap with a buffer of `n` |
 | `(ch/tap mult :buffer n :overflow :slide)` | a sliding (or `:drop` for dropping) tap, with a buffer of at least 1 |
-| `(ch/tap mult ch)` | uses the channel `ch` as the tap |
+| `(ch/tap mult ch)` | uses the channel `ch` as the tap (its own buffer applies, so `:buffer` and `:overflow` are errors) |
 | `(ch/tap mult ... :keep-open)` | the tap is not closed when the source closes |
 | `(ch/untap mult ch)` | removes the tap, without closing it. A put it was holding up is given up |
 | `(ch/untap-all mult)` | removes every tap |
@@ -58,8 +59,8 @@ subscribers to one topic each get a copy. It has the options of a tap.
 ;=> (1 2 3 4 nil)
 ```
 
-An item whose topic has no subscriber goes to the subscribers of the topic `:other`, and otherwise is dropped and
-counted: `(ch/dropped pub)`. As with a mult, a subscriber that is not ready holds back the source.
+An item whose topic has no subscriber when it arrives goes to the subscribers of the topic `:other`, and otherwise is dropped and
+counted (as is an item whose subscribers all turned out to be closed): `(ch/dropped pub)`. As with a mult, a subscriber that is not ready holds back the source.
 
 ```text
 (ch/pub key-fn [:buffer-fn f] [:ports topics] source)

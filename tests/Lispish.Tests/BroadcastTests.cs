@@ -166,28 +166,54 @@ public class BroadcastTests : IDisposable
     [Fact]
     public async Task An_existing_channel_can_be_a_tap()
     {
-        Assert.Equal("(true 0)", await Run(@"
+        Assert.Equal("(true 1)", await Run(@"
+            (define src (chan))
+            (define m (ch/mult src))
+            (define mine (chan 2))
+            (define t (ch/tap m mine))
+            (await (chan-put src 1))
+            (await (go (list (equals t mine) (<! mine))))"));
+    }
+
+    [Fact]
+    public async Task An_item_whose_only_subscribers_have_closed_is_dropped_and_not_sent_to_other()
+    {
+        Assert.Equal("1", await Run(@"
             (define src (chan))
             (define p (ch/pub identity src))
             (define a (ch/sub p :a))
             (define other (ch/sub p :other :buffer 4))
             (close! a)
             (await (chan-put src :a))
-            (await (chan-put src :a))
-            (list (>= (get (chan-info other) :count) 1) (ch/dropped p))"));
+            (await (chan-put src :b))
+            (ch/dropped p)"));
     }
 
     [Fact]
-    public async Task An_item_whose_only_subscribers_have_closed_is_dropped_without_an_other()
+    public async Task A_mult_node_run_with_a_full_source_loses_no_first_items()
     {
-        Assert.Equal("true", await Run(@"
-            (define src (chan))
-            (define p (ch/pub identity src))
-            (define a (ch/sub p :a))
-            (close! a)
-            (await (chan-put src :a))
-            (await (chan-put src :a))
-            (>= (ch/dropped p) 1)"));
+        Assert.Equal("((1 2) (1 2))", await Run(@"
+            (define src (chan 2))
+            (offer! src 1)
+            (offer! src 2)
+            (define a (chan 2))
+            (define b (chan 2))
+            ((get (flow/stage :mult) :run) (flow/mult) src (vector a b))
+            (await (go (list (list (<! a) (<! a)) (list (<! b) (<! b)))))"));
+    }
+
+    [Fact]
+    public async Task A_channel_given_as_a_tap_cannot_also_be_given_a_buffer()
+    {
+        await Fails<System.ArgumentException>("(ch/tap (ch/mult (chan)) (chan) :overflow :slide)");
+        await Fails<System.ArgumentException>("(ch/sub (ch/pub identity (chan)) :a (chan) :buffer 2)");
+    }
+
+    [Fact]
+    public async Task Taps_and_subscriptions_must_go_to_the_right_kind()
+    {
+        await Fails<System.ArgumentException>("(ch/sub (ch/mult (chan)) :x)");
+        await Fails<System.ArgumentException>("(ch/tap (ch/pub identity (chan)))");
     }
 
     [Fact]
@@ -347,20 +373,6 @@ public class BroadcastTests : IDisposable
             (await (chan-put src 2))
             (define m (await (msg s)))
             (list (get (chan-info src) :closed?) m)"));
-    }
-
-    [Fact]
-    public async Task An_item_whose_only_subscribers_have_closed_goes_to_other()
-    {
-        Assert.Equal("(true 0)", await Run(@"
-            (define src (chan))
-            (define p (ch/pub identity src))
-            (define a (ch/sub p :a))
-            (define other (ch/sub p :other :buffer 4))
-            (close! a)
-            (await (chan-put src :a))
-            (await (chan-put src :a))
-            (list (>= (get (chan-info other) :count) 1) (ch/dropped p))"));
     }
 
     [Fact]
