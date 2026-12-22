@@ -360,9 +360,8 @@
                    (let (ready (filter (lambda (n) (every? (lambda (s) (has? placed s)) (or (get sources (get n :id)) '()))) todo)
                          pick (if (empty? ready) (first todo) (first ready)))
                      (cons pick (self self (assoc placed (get pick :id) true)
-                                      (filter (lambda (n) (not (= (get n :id) (get pick :id)))) todo))))))
-        step-from (lambda (placed todo) (step step placed todo)))
-    (step-from {} nodes)))
+                                      (filter (lambda (n) (not (= (get n :id) (get pick :id)))) todo)))))))
+    (step step {} nodes)))
 
 (define (%fr-edge-line view by-id e)
   (str "  " (if (get e :port) (str "[" (get e :port) "] ") "") "--> " (%fr-name (get by-id (get e :to)))
