@@ -76,6 +76,6 @@ shape of a program like this is found by reading it.
 
 ## Where next
 
-[Channels](channels.md) covers buffers, closing, timeouts and `alts`, [channel stages](channel-stages.md) every stage
+[Channels](channels.md) covers buffers and closing, [choosing between channels](channel-select.md) covers timeouts and `alts`, [channel stages](channel-stages.md) every stage
 with its options, [mult and pub](channel-broadcast.md) copying one channel to many, and
 [channels and .NET](channels-dotnet.md) the meeting with `System.Threading.Channels`.

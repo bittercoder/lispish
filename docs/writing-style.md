@@ -304,14 +304,18 @@ After:
 > `(chan)` creates a channel. `(>! ch value)` puts a value on it and `(<! ch)` takes one. A channel made this way has no
 > buffer, so a put waits until something takes the value.
 >
-> Waiting doesn't block the thread. You can use `>!` and `<!` wherever you can use [`await`](async.md): in
-> `define-async`, `async-lambda`, a `go` block or a process.
+> `>!` and `<!` wait without blocking the thread. Use them inside `define-async`, `async-lambda` or a `go` block. At the
+> top level they're an error, so wrap them in `go`, as in `(await (go (<! ch)))`.
 >
-> Any number of processes can share a channel. A channel is a value, so you can send it to a process or capture it in
-> one.
+> Several tasks and processes can share one channel. A channel is a value, so you can pass it to a function or capture
+> it.
 
 The rewrite is about the same length. Each paragraph now holds one idea, and "the channel decides who waits" is gone
 because the next paragraph says who waits.
+
+A first draft of this rewrite said "You can use `>!` and `<!` wherever you can use `await`". It read well and it was
+false: `await` works at the top level and `<!` doesn't. Running it showed the mistake, which is why
+[checking facts](#checking-facts) applies to your own sentences too.
 
 ## Where not to copy the tour
 
