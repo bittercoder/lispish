@@ -80,6 +80,7 @@ processes.md
 channels.md
 channels-dotnet.md
 flows.md
+flow-metrics.md
 channel-stages.md
 channel-broadcast.md
 [Flow graphs]

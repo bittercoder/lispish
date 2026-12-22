@@ -436,6 +436,8 @@ leave).
 A full buffer holds the producer back, so a slow sink slows the source down to its speed; the size is the edge's
 `:buffer`, else the producer's, else the `:buffer` of the graph's `:defaults` (16).
 
+A running flow also reports counters, gauges and durations to .NET metrics: see [flow metrics](flow-metrics.md).
+
 ### What inspection reads
 
 `flow/inspect` is built on two functions that read the counters of a running flow:
