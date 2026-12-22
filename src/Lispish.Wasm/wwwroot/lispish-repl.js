@@ -4,12 +4,16 @@
 // Stop can only end what runs by ending the worker.
 import { createRuntime, Stopped } from './lispish-client.js';
 import { coloured, create, createEditor, outputLine, parinferOn, setParinfer } from './lispish-editor.js';
+import { followTheme, registerDefaults, showVisual } from './lispish-visuals.js';
 import { createSlowness } from './slow.js';
 import { atEndOfInput, createHistory, historyStep, overflow, prompt, typedAfter } from './repl-logic.js';
+
+registerDefaults();
 
 const limits = { entries: 2000, characters: 200_000 };
 
 export function mountRepls(root = document) {
+    followTheme(root);
     for (const element of root.querySelectorAll('.lispish-repl')) mountRepl(element);
 }
 
@@ -86,7 +90,7 @@ export function mountRepl(container, runtime = createRuntime()) {
             if (kind === 'printed') log.append(create('span', { class: 'lispish-printed' }, shown));
             else {
                 if (unended) printed.firstChild.appendData('\n');
-                log.append(outputLine(kind, shown, spans));
+                if (!(kind === 'rich' && showVisual(log, spans, shown))) log.append(outputLine(kind, shown, spans));
             }
         });
     }

@@ -169,6 +169,7 @@ export function scriptLoader(url, name, doc = document) {
     return () => loading ??= new Promise((resolve, reject) => {
         const script = doc.createElement('script');
         script.src = url;
+        script.charset = 'utf-8'; // what a server that does not say is not to be trusted with
         script.onload = () => globalThis[name] ? resolve(globalThis[name]) : reject(new Error(`${url} did not make ${name}`));
         script.onerror = () => {
             loading = null; // the next one tries again

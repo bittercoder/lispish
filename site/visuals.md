@@ -9,9 +9,14 @@ them (see [In a terminal](#in-a-terminal)); any other shows only the plain text.
 source:
 
 ```lisp
-(show-mermaid "graph TD; A-->B")
-;=> graph TD; A-->B
+(show-mermaid "graph LR; Source-->Reader; Reader-->Evaluator; Evaluator-->Output")
+;=> graph LR; Source-->Reader; Reader-->Evaluator; Evaluator-->Output
+;mermaid> graph LR; Source-->Reader; Reader-->Evaluator; Evaluator-->Output
 ```
+
+On this page the example is drawn as the diagram, in the colours of the theme, and drawn again when the theme is
+changed. The `;=>` line shows the plain text, which is what the REPL in a terminal shows; `;mermaid>` is the diagram's
+source as the bundle holds it (`;as text/html>` and the like say the same of any media type).
 
 `display` makes one of any media type; the data is its plain text too.
 
@@ -66,7 +71,17 @@ replaces the earlier one, as a live view needs to change.
 Each thing a run shows reaches the host as an output of a kind: printed text, a value, an error, a request to clear,
 or, for a displayable value, a rich output. A rich output has its plain text, its bundle, the media type that is best
 drawn (the first that is not `text/plain`) and the id, if there is one. A host that does not know the media type shows
-the plain text. Nothing in the browser draws Mermaid diagrams yet, so on this site they appear as their source.
+the plain text.
+
+In the browser, what draws a media type is found in a registry of renderers (`lispish-visuals.js`), which draws:
+
+* `text/vnd.mermaid`, with Mermaid. A copy of it is part of the site, and is loaded when there is a diagram to draw,
+  never from elsewhere. It draws with its `strict` security level, so that a diagram cannot add scripts or links.
+* `image/svg+xml`, after removing scripts, foreign content, event handlers and addresses outside the picture.
+* `application/x-lispish-table`, a table of text from JSON of the form `{"columns": [...], "rows": [[...]]}`.
+
+Where there is no renderer for a media type, or drawing fails, the payload is shown as the text it is, so that an
+output is never lost. An output with an id replaces the earlier one with that id in the same output pane.
 
 ## In a terminal
 

@@ -7,6 +7,9 @@ import { createRuntime } from './lispish-client.js';
 import { createExampleRunner } from './example-runner.js';
 import { create, createEditor, outputLine } from './lispish-editor.js';
 import { spansOfParts } from './highlight.js';
+import { followTheme, hydrate, registerDefaults, replaceOrAppend, showVisual } from './lispish-visuals.js';
+
+registerDefaults();
 
 let shared;
 
@@ -14,6 +17,7 @@ let shared;
 export const sharedRuntime = () => shared ??= createRuntime();
 
 export function mountExamples(root = document, runtime = sharedRuntime()) {
+    followTheme(root);
     for (const element of root.querySelectorAll('.lispish-example')) mountExample(element, runtime);
 }
 
@@ -49,7 +53,10 @@ export function mountExample(container, runtime = sharedRuntime()) {
         } else {
             const printed = output.lastChild?.className === 'lispish-printed' && output.lastChild.textContent;
             if (printed && !printed.endsWith('\n')) output.append('\n');
-            output.append(outputLine(kind, shown, spans));
+            if (kind === 'rich' && showVisual(output, spans, shown)) return;
+            const line = outputLine(kind, shown, spans);
+            if (kind === 'rich' && spans?.updateId) line.setAttribute('data-update-id', spans.updateId);
+            replaceOrAppend(output, line, kind === 'rich' ? spans?.updateId : null);
         }
     }
 
@@ -92,6 +99,7 @@ export function mountExample(container, runtime = sharedRuntime()) {
         if (!entries.some(entry => entry.isIntersecting)) return;
         observer.disconnect();
         editor.show();
+        hydrate(output);
         runner.appeared();
     }, { rootMargin: '200px' }).observe(container);
 }

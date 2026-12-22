@@ -9,6 +9,9 @@ export function toggled(chosen, systemIsDark) {
     return { theme, stored: theme === system ? null : theme };
 }
 
+/** Says, to what draws with the theme, that it has changed. */
+const changed = () => document.dispatchEvent(new CustomEvent('lispish-themechange'));
+
 export function mountThemeToggle(button) {
     const root = document.documentElement;
     const system = matchMedia('(prefers-color-scheme: dark)');
@@ -29,7 +32,11 @@ export function mountThemeToggle(button) {
             // Where nothing can be stored, the choice lasts as long as the page.
         }
         label();
+        changed();
     });
-    system.addEventListener('change', label);
+    system.addEventListener('change', () => {
+        label();
+        changed();
+    });
     label();
 }

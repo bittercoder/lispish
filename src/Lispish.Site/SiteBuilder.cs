@@ -13,7 +13,8 @@ public static class SiteBuilder
     private const string Marker = ".lispish-site";
 
     // Embedded files that are written as they are.
-    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg", "logo.svg", "logo-dark.svg"];
+    private static readonly string[] Assets = ["theme.js", "search.js", "favicon.svg", "logo.svg", "logo-dark.svg",
+        "vendor/mermaid/mermaid.min.js", "vendor/mermaid/LICENSE", "vendor/mermaid/README.txt"];
 
     public static IReadOnlyList<Page> Load(
         string source, Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
@@ -100,6 +101,7 @@ public static class SiteBuilder
         foreach (var asset in Assets)
         {
             using var from = Resource(asset);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(output, asset))!);
             using var to = File.Create(Path.Combine(output, asset));
             from.CopyTo(to);
         }

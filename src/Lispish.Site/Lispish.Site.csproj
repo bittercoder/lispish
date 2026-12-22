@@ -14,6 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="vendor\mermaid\mermaid.min.js;vendor\mermaid\LICENSE;vendor\mermaid\README.txt"
+                      LogicalName="vendor/mermaid/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Lispish.Playground\Lispish.Playground.csproj" />
   </ItemGroup>
 

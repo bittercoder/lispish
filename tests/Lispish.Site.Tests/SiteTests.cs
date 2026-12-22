@@ -247,6 +247,16 @@ public sealed class SiteTests : IDisposable
         Assert.Contains("--iris:", Read("site.css"));
     }
 
+    [Fact]
+    public void Mermaid_IsVendoredWithItsLicence()
+    {
+        TwoPages();
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("MIT License", Read("vendor/mermaid/LICENSE"));
+        Assert.True(new FileInfo(Path.Combine(Output, "vendor/mermaid/mermaid.min.js")).Length > 1_000_000);
+    }
+
     // Before the styles are applied, so that a page is not first painted in the other theme.
     [Fact]
     public void TheChosenTheme_IsAppliedBeforeTheStyles_AndCanBeToggled()
