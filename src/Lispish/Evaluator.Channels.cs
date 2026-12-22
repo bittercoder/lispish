@@ -38,6 +38,7 @@ public sealed partial class Evaluator
 
     private void DefineChannels()
     {
+        DefineChannelSelect();
         DefineBuiltin("chan", MakeChannel,
             signature: "[n [:drop | :slide]]",
             doc: "Makes a channel. With no size it has no buffer, and a put waits for a take; (chan n) has a buffer of n; (chan n :drop) drops a new value when the buffer is full, and (chan n :slide) drops the oldest.");
