@@ -144,7 +144,10 @@
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed))
     (flow/%metrics-close! (get fl :id))
-    (%frun-step-release! fl)
+    ; Every branch has ended, but a mult or pub with no taps left still takes items, so the sources are stopped.
+    (reset! (get fl :halted) true)
+    (close! (get fl :halt))
+    (%frun-open-gate! fl)
     (reset! (get fl :status) status)
     (offer! (get fl :done) status)))
 

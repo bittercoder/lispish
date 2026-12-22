@@ -793,4 +793,25 @@ public class FlowRunTests : IDisposable
             yield return i;
         }
     }
+
+    [Theory]
+    [InlineData("(flow/mult)", "fan")]
+    [InlineData("(flow/pub (lambda (x) :a))", "#(fan :a)")]
+    public async Task A_flow_that_ends_stops_its_source_when_every_tap_or_subscriber_has_ended(string fan, string input)
+    {
+        Assert.Equal("(:completed true)", await Go($$"""
+            (define out (chan 1))
+            (close! out)
+            (define pulls (atom 0))
+            (define fl (flow/start (flow gone
+              (src (flow/source (lambda () (swap! pulls inc))))
+              (fan {{fan}} :in src)
+              (snk (flow/sink out) :in {{input}}))))
+            (define status (await (flow/wait fl)))
+            (<! (timeout 50))
+            (define before (deref pulls))
+            (<! (timeout 50))
+            (list status (= before (deref pulls)))
+            """));
+    }
 }
