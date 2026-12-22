@@ -2,8 +2,8 @@
 
 A value can be shown as something other than the text that prints it, such as a diagram. What it is shown as is a
 *bundle*: a map from a media type, such as `text/vnd.mermaid` or `text/html`, to a string. The bundle always has
-`text/plain`, the text that is shown where nothing can draw the other forms. The terminal REPL, for one, shows only
-the plain text.
+`text/plain`, the text that is shown where nothing can draw the other forms. A terminal that can draw images draws
+them (see [In a terminal](#in-a-terminal)); any other shows only the plain text.
 
 `show-mermaid` makes a value that is a [Mermaid](https://mermaid.js.org) diagram. Its plain text is the diagram's
 source:
@@ -67,3 +67,35 @@ Each thing a run shows reaches the host as an output of a kind: printed text, a 
 or, for a displayable value, a rich output. A rich output has its plain text, its bundle, the media type that is best
 drawn (the first that is not `text/plain`) and the id, if there is one. A host that does not know the media type shows
 the plain text. Nothing in the browser draws Mermaid diagrams yet, so on this site they appear as their source.
+
+## In a terminal
+
+The REPL draws a displayable value as an image where the terminal supports the
+[kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/): Kitty, Ghostty, WezTerm and Rex. It
+looks for them in the environment (`TERM_PROGRAM`, `TERM`, `KITTY_WINDOW_ID`, or a variable that begins `REX_`), and
+draws nothing when output is redirected or when it runs inside tmux or screen, which do not pass the images on.
+
+The image is drawn at its natural size, but no wider than the terminal, and the next output follows below it. A bundle
+is drawn from the first form that can be made into a PNG:
+
+* `image/png`, whose data is the PNG in base64, is drawn as it is.
+* `image/svg+xml` is made into a PNG by `rsvg-convert` or `resvg`, if either is on the path.
+* `text/vnd.mermaid` is made into a PNG by `mmdc`, the command of
+  [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path.
+
+The tools are run with a time limit and their results are kept, so showing the same diagram again does not run them
+again. Where nothing can draw a form, the plain text is shown, with a hint, once, of what to install. A display with
+an id (see `update-display`) deletes the image it drew before and draws the new one below.
+
+Two switches override what is detected. The environment variable `LISPISH_GRAPHICS` is `kitty` to draw regardless of
+what the environment says (but never to redirected output), `off` to never draw, or `auto`. The REPL command
+`(graphics kitty)`, `(graphics off)` or `(graphics auto)` changes it while running, and `(graphics)` says what it is.
+
+```text
+lispish> (show-mermaid "graph TD; A-->B")
+(the diagram, drawn as an image)
+lispish> (graphics off)
+graphics: off (off)
+lispish> (show-mermaid "graph TD; A-->B")
+graph TD; A-->B
+```
