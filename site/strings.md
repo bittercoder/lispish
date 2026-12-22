@@ -1,47 +1,72 @@
 # Building strings
 
-Strings are .NET strings, so every method of `System.String` works on them. On top of those there are several ways to
-build one: [`$`](interpolation.md), [`format`](format.md) and [`fstr`](fstr.md).
+Lispish strings are .NET strings, so you can call any `System.String` method on them. To build one from values, start
+with `str`.
+
+```lisp
+(str "Order " 42 " for " "Ann")
+;=> "Order 42 for Ann"
+```
+
+Pick another when you need more than that:
+
+| Use | For |
+| --- | --- |
+| `str`, `join` | putting values together |
+| [`$`](interpolation.md) | a template with expressions in it, like `$"..."` in C# |
+| [`format`](format.md) | a .NET format string with numbered arguments |
+| [`fstr`](fstr.md) | loops and conditions inside the string |
+| [`cj-format`, `cl-format`](format.md#cj-format) | Clojure or Common Lisp directives |
 
 ## str and join
 
-`str` puts its arguments together. `nil` adds nothing, which is handy for parts that may be missing.
+`str` puts its arguments together. `nil` adds nothing, which helps with parts that may be missing. Numbers are written
+the same way whatever the culture of the machine.
 
 ```lisp
-(str "Order " 42 " for " "Ann" nil)
-;=> "Order 42 for Ann"
-(join ", " (list "a" "b" "c"))
-;=> "a, b, c"
+(str "Ann" nil " owes " 2.5)
+;=> "Ann owes 2.5"
+(str (list 1 "a"))
+;=> "(1 \"a\")"
 ```
 
-`println` and `print` write their arguments with spaces between them.
+`join` puts together the items of a collection, with an optional separator first.
 
 ```lisp
-(println "total:" 3)
-;out> total: 3
+(join ", " (list "a" "b" "c"))
+;=> "a, b, c"
+(join (list "a" "b"))
+;=> "ab"
+```
+
+`println` and `print` write their arguments with spaces between them. Unlike `str`, they write `nil` as `nil`.
+
+```lisp
+(println "total:" 3 nil)
+;out> total: 3 nil
 ```
 
 ## Padding
 
-`(pad-left width value)` and `(pad-right width value)` add spaces to the left or the right until the text is `width`
-characters long, which lines up columns. A third argument is the character to pad with instead. The value may be
-anything, and is turned into text as `str` does it. Text that is already as long as the width is left whole.
+Use `pad-left`, `pad-right` or `center` to line up columns. Each takes a width and a value, and adds spaces until the
+text is that wide. A third argument is a character to pad with instead.
 
 ```lisp
 (pad-left 5 42)
 ;=> "   42"
 (pad-right 6 "ab" #\.)
 ;=> "ab...."
-(pad-left 5 7 #\0)
-;=> "00007"
+(center 6 "ab" #\*)
+;=> "**ab**"
 (pad-left 2 "abcd")
 ;=> "abcd"
 ```
 
+The value can be anything, and is turned into text as `str` does it. Text that's already wider is left whole.
+
 ## Values as they are written
 
-`pr-str` gives the text that would write a value in code: a string keeps its quotes and escapes, and a character its
-`#\`. `str` gives the text to show a reader. `pr-str` is useful in messages where `"42"` must not look like `42`.
+`pr-str` returns the text that would write one value in code. A string keeps its quotes and a character keeps its `#\`.
 
 ```lisp
 (str "Ada")
@@ -52,11 +77,12 @@ anything, and is turned into text as `str` does it. Text that is already as long
 ;out> ("1" 1 #\a nil)
 ```
 
-A .NET object shows only its type, as `#<System.Text.StringBuilder>`.
+Use it in messages where `"42"` must not look like `42`. `pr-str` shows a .NET object as its type, such as
+`#<System.Text.StringBuilder>`, while `str` calls its `ToString`.
 
 ## Your own types
 
-`str` asks `to-str` how to show each value. Add a method to it for a type of your own.
+`str` calls `to-str` on each value. Add a method to it to choose how your own type is shown.
 
 ```lisp
 (defrecord money (amount))
@@ -65,3 +91,6 @@ A .NET object shows only its type, as `#<System.Text.StringBuilder>`.
 (str "Due: " (money 12))
 ;=> "Due: $12"
 ```
+
+`join`, `println`, padding and `fstr` use your method too. `format` and `$` don't, and neither does a value inside a
+list.

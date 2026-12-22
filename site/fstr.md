@@ -1,7 +1,7 @@
 # fstr: strings from forms
 
-`fstr` is `str` with directives, which are lists that start with a keyword. There is no syntax to learn inside a
-string: the parts are ordinary forms, so they nest, and your editor understands them.
+`fstr` is `str` with *directives*, which are lists that start with a keyword. They add formatting, padding, conditions
+and loops. They're ordinary forms rather than syntax inside a string, so you can nest them.
 
 ```lisp
 (define name "Ann")
@@ -15,17 +15,21 @@ string: the parts are ordinary forms, so they nest, and your editor understands 
 ;=> "3 files"
 ```
 
-| Directive | Gives |
+| Directive | Returns |
 | --- | --- |
-| `(:fmt "N2" x)` | `x` with a .NET format string |
-| `(:pr x)` | `x` as it would be written |
+| `(:fmt "N2" x)` | `x` with a .NET format string, in the invariant culture |
+| `(:pr x)` | `x` as `pr-str` writes it |
 | `(:left 8 part...)` | the parts, padded to 8 characters; also `:right` and `:center` |
 | `(:when test part...)` | the parts, if the test is true |
 | `(:if test then else)` | one part or the other |
-| `(:each (x coll) part...)` | the parts for each item; `(x coll :sep ", ")` puts something between them |
+| `(:each (x coll) part...)` | the parts for each item; `(x coll :sep ", ")` puts something between items |
 | `(:lines part...)` | the parts, each on its own line |
 
-Columns come from nesting them:
+Anything else is shown as `str` shows it. A list that starts with any other keyword throws `fstr: unknown directive`.
+
+## Columns
+
+Nest directives to line up columns.
 
 ```lisp
 (define stock (list (list "tea" 4) (list "coffee" 12)))

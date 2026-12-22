@@ -36,7 +36,7 @@ export function createExampleRunner(
 
     function say() {
         view.status(!busy ? message
-            : state === 'loading' ? 'Loading the runtime (about 8 MB)…'
+            : state === 'loading' ? 'Loading the runtime (about 10 MB)…'
                 : isSlow ? 'Running…' : '');
     }
 

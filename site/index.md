@@ -14,7 +14,7 @@
 <div class="courses">
 <div><small>Course one</small><h3>Expressive macros</h3><p>Bend the language to the shape of your problem, not the other way round.</p></div>
 <div><small>Course two</small><h3>Erlang-like actors</h3><p>Processes, mailboxes and supervisors, built in.</p></div>
-<div><small>Course three</small><h3>Errors that teach</h3><p>Messages that say what went wrong, where, and what to try.</p></div>
+<div><small>Course three</small><h3>Errors that teach</h3><p>Messages that say what went wrong, where, and often what to try.</p></div>
 <div><small>Course four</small><h3>Syntactic sugar</h3><p>So much of it. Your dentist has been warned.</p></div>
 </div>
 <div class="honest">
@@ -22,8 +22,8 @@
 <div><h3>Use Lispish for you.</h3><p>For the side project, the tool, the game, the experiment: nobody to impress and nobody to hand it to. Just the joy of it.</p></div>
 </div>
 
-Lispish runs on .NET 10 and up, from a REPL or as `.lsp` files. The examples on these pages run in your browser, so
-change the code and watch the result change.
+Lispish runs on .NET 11, and also builds for .NET 10. You can use it from a REPL or write `.lsp` files. Most examples on
+these pages run in your browser, so change the code and watch the result change.
 
 ```lisp
 (define (square x) (* x x))
@@ -37,22 +37,26 @@ change the code and watch the result change.
 
 ## Where to start
 
-New to Lisp? Read these in order. They assume that you know C#, and nothing about Lisp.
+If you're new to Lisp, read these in order. They assume you know C#.
 
-1. [S-expressions](s-expressions.md): the syntax, all of it.
-2. [Forms and evaluation](forms.md): how code is run.
-3. [Defining names](names.md), [Functions](functions.md) and [Quoting](quoting.md).
+1. [S-expressions](s-expressions.md): how code is written.
+2. [Forms and evaluation](forms.md): how code runs.
+3. [Defining names](names.md) and [naming conventions](naming-conventions.md).
+4. [Functions](functions.md) and [quoting](quoting.md).
 
-After those, take whichever chapter you need from the contents in the sidebar. [Getting started](getting-started.md) says how to
-run the examples and install Lispish.
-If you already know Clojure, [Lispish for Clojure developers](clojure.md) lists what differs.
-There are also guides to [channels](channels.md) and [flows](flows-overview.md), [serving web APIs](web.md), [formatting code](formatter.md), [Parinfer](parinfer.md) and [setting up an editor](editor-setup.md).
+Then pick any chapter from the sidebar. [Getting started](getting-started.md) shows you how to run the examples and
+install Lispish. If you know Clojure, start with [Lispish for Clojure developers](clojure.md).
+
+You can also go straight to [channels](channels.md), [flows](flows-overview.md), [web APIs](web.md), the
+[formatter](formatter.md), [Parinfer](parinfer.md) or [editor setup](editor-setup.md).
 
 ## Coming from C#
 
-Code is written as lists, with the operator or function first: `(+ 1 2)` rather than `1 + 2`. A .NET static member is
-written `Type:Member`, and an instance member is written `.Member` with the object as its first argument. A dot also works
-in place of the colon, so `System.Math.Max` is `System.Math:Max`, but it is less precise (see [Calling .NET](dotnet.md#members)).
+You write code as lists, with the operator or function first: `(+ 1 2)` for `1 + 2`. A static .NET member is written
+`Type:Member`. An instance member is written `.Member`, with the object as its first argument.
+
+A dot also works in place of the colon, so `System.Math.Max` means `System.Math:Max`. The colon is
+[more precise](dotnet.md#members).
 
 ```lisp
 (System.Math:Max 3 7)
@@ -92,5 +96,5 @@ $"Hello {name}"
 ($ "Hello {name}")
 ```
 
-The [reference](reference/index.md) lists every name the language has, with how a call is written, what it does, its definition
-and, for a macro, what a call of it expands to.
+The [reference](reference/index.md) lists every name in the language and what it does. For names written in Lispish it
+shows the definition. For macros it also shows what a call expands to.
