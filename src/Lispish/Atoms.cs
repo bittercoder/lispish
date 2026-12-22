@@ -35,7 +35,7 @@ public sealed partial class Evaluator
     {
         IntValue or BigIntValue or RatioValue or DecimalValue or StringValue or FloatValue or DoubleValue or ByteValue
             or CharacterValue or Symbol or KeywordValue or NilValue or BooleanValue or PidValue or RefValue
-            or BuiltinFunction or AtomCell => true,
+            or BuiltinFunction or AtomCell or ChanValue => true,
         // A function made at the top level holds only what every process shares; one made inside another holds its variables.
         ClosureValue closure => closure.Environment.Parent is null,
         List list => list.All(IsImmutable),

@@ -1,0 +1,147 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+/// <summary>A channel as Lispish sees it. It is a value that can be shared between processes: what it holds is only ever changed through its own operations.</summary>
+/// <remarks>
+/// A stage, or <c>select</c>, that has to register handlers on the channel itself takes <see cref="Chan"/> from here.
+/// </remarks>
+public sealed record ChanValue(Chan Chan) : AtomBase
+{
+    public override string ToSyntax() => Chan.Kind == ChanBufferKind.Rendezvous || Chan.Kind == ChanBufferKind.Promise
+        ? $"#<chan {Chan.Kind.ToString().ToLowerInvariant()}>"
+        : $"#<chan {Chan.Kind.ToString().ToLowerInvariant()} {Chan.Capacity}>";
+
+    public override string ToString() => ToSyntax();
+
+    // A channel is the same as itself only.
+    public bool Equals(ChanValue? other) => other is not null && ReferenceEquals(Chan, other.Chan);
+    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Chan);
+}
+
+public sealed partial class Evaluator
+{
+    /// <summary>The channel a Lispish value is, or null if it is not one.</summary>
+    public static Chan? ChanOf(SExprBase value) => (value as ChanValue)?.Chan;
+
+    private static Chan ChanArgument(string name, IReadOnlyList<SExprBase> args, int index) =>
+        index < args.Count && args[index] is ChanValue channel
+            ? channel.Chan
+            : throw EvalException.Blaming(
+                $"{name}: expected a channel, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}",
+                new Blame(index, name, "channel", index < args.Count ? args[index] : NilValue.Instance));
+
+    private static SExprBase Value(string name, IReadOnlyList<SExprBase> args, int index) =>
+        args[index] is NilValue
+            ? throw new EvalException($"{name}: nil cannot be put on a channel, as nil is what a closed channel gives", default)
+            : args[index];
+
+    private void DefineChannels()
+    {
+        DefineBuiltin("chan", MakeChannel,
+            signature: "[n [:drop | :slide]]",
+            doc: "Makes a channel. With no size it has no buffer, and a put waits for a take; (chan n) has a buffer of n; (chan n :drop) drops a new value when the buffer is full, and (chan n :slide) drops the oldest.");
+        DefineBuiltin("promise-chan", args => args.Count == 0
+            ? new ChanValue(Chan.Promise())
+            : throw new EvalException("promise-chan takes no arguments", default),
+            signature: "", doc: "Makes a channel that is given one value, which every take gives, before and after it arrives. Later puts are accepted and forgotten.");
+        DefineBuiltin("chan?", args => Boolean(One("chan?", args) is ChanValue),
+            signature: "x", doc: "True if x is a channel.");
+
+        DefineBuiltin("chan-take", args =>
+        {
+            var channel = ChanArgument("chan-take", args, 0);
+            if (args.Count != 1) throw new EvalException("chan-take takes a channel", default);
+            return new DotNetObject(channel.TakeAsync().AsTask());
+        },
+            signature: "ch", doc: "Gives a task for the next value of the channel, which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
+        DefineBuiltin("chan-put", args =>
+        {
+            var channel = ChanArgument("chan-put", args, 0);
+            if (args.Count != 2) throw new EvalException("chan-put takes a channel and a value", default);
+            var value = Value("chan-put", args, 1);
+            return new DotNetObject(PutTask(channel, value));
+        },
+            signature: "ch value", doc: "Gives a task for putting the value on the channel, which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
+        DefineBuiltin("offer!", args =>
+        {
+            var channel = ChanArgument("offer!", args, 0);
+            if (args.Count != 2) throw new EvalException("offer! takes a channel and a value", default);
+            return Boolean(channel.TryPut(Value("offer!", args, 1)));
+        },
+            signature: "ch value", doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
+        DefineBuiltin("poll!", args =>
+        {
+            var channel = ChanArgument("poll!", args, 0);
+            if (args.Count != 1) throw new EvalException("poll! takes a channel", default);
+            var status = channel.TryTake(out var value);
+            if (status == ChanTakeStatus.Faulted) throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error);
+            return status == ChanTakeStatus.Taken ? DotNet.ToLispish(value) : NilValue.Instance;
+        },
+            signature: "ch", doc: "Takes a value from the channel if there is one without waiting, and gives it, or nil.");
+        DefineBuiltin("close!", args =>
+        {
+            var channel = ChanArgument("close!", args, 0);
+            if (args.Count is < 1 or > 2) throw new EvalException("close! takes a channel and optionally an error", default);
+            return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
+        },
+            signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained.");
+        DefineBuiltin("timeout", args =>
+        {
+            if (args is not [IntValue { Value: var ms }] || ms < 0)
+                throw new EvalException("timeout takes a number of milliseconds", default);
+            var channel = Chan.Rendezvous();
+            if (ms == 0) channel.Close();
+            else _ = Task.Delay(TimeSpan.FromMilliseconds(ms)).ContinueWith(static (_, c) => ((Chan)c!).Close(), channel,
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return new ChanValue(channel);
+        },
+            signature: "ms", doc: "Makes a channel that closes after ms milliseconds, so a take from it waits that long and gives nil.");
+        DefineBuiltin("chan-info", args =>
+        {
+            var channel = ChanArgument("chan-info", args, 0);
+            if (args.Count != 1) throw new EvalException("chan-info takes a channel", default);
+            var snapshot = channel.Snapshot();
+            return Info(snapshot);
+        },
+            signature: "ch", doc: "Gives a map of the state of the channel: :kind, :capacity, :count (buffered), :pending-puts, :pending-takes, :closed?, :error, and the totals :in, :out and :dropped.");
+    }
+
+    private static MapValue Info(ChanSnapshot s) => new(ImmutableDictionary<SExprBase, SExprBase>.Empty
+        .Add(new KeywordValue("kind"), new KeywordValue(s.Kind.ToString().ToLowerInvariant()))
+        .Add(new KeywordValue("capacity"), Numbers.Int(s.Capacity))
+        .Add(new KeywordValue("count"), Numbers.Int(s.Count))
+        .Add(new KeywordValue("pending-puts"), Numbers.Int(s.PendingPuts))
+        .Add(new KeywordValue("pending-takes"), Numbers.Int(s.PendingTakes))
+        .Add(new KeywordValue("closed?"), Boolean(s.IsClosed))
+        .Add(new KeywordValue("error"), s.Error is null ? NilValue.Instance : DotNet.ToLispish(s.Error))
+        .Add(new KeywordValue("in"), Numbers.Int(s.TotalIn))
+        .Add(new KeywordValue("out"), Numbers.Int(s.TotalOut))
+        .Add(new KeywordValue("dropped"), Numbers.Int(s.TotalDropped)));
+
+    private static async Task<bool> PutTask(Chan channel, SExprBase value) => await channel.PutAsync(value);
+
+    private static Exception ErrorOf(SExprBase error) => error switch
+    {
+        DotNetObject { Value: Exception exception } => exception,
+        StringValue message => new InvalidOperationException(message.Value),
+        _ => throw new EvalException($"close!: expected an exception or a message, got {error.ToSyntax()}", default)
+    };
+
+    private static SExprBase MakeChannel(IReadOnlyList<SExprBase> args)
+    {
+        if (args.Count == 0) return new ChanValue(Chan.Rendezvous());
+        if (args.Count > 2 || args[0] is not IntValue { Value: >= 0 and <= int.MaxValue } size)
+            throw new EvalException("chan takes a size, and optionally :drop or :slide", default);
+        var count = (int)size.Value;
+        if (args.Count == 1) return new ChanValue(count == 0 ? Chan.Rendezvous() : Chan.Fixed(count));
+        if (count == 0) throw new EvalException("chan: a dropping or sliding channel needs a buffer of at least 1", default);
+        return args[1] switch
+        {
+            KeywordValue { Name: "drop" } => new ChanValue(Chan.Dropping(count)),
+            KeywordValue { Name: "slide" } => new ChanValue(Chan.Sliding(count)),
+            KeywordValue { Name: "fixed" } => new ChanValue(Chan.Fixed(count)),
+            _ => throw new EvalException($"chan: expected :drop or :slide, got {args[1].ToSyntax()}", default)
+        };
+    }
+}

@@ -103,6 +103,7 @@ public sealed partial class Evaluator
         DefineForgetRecord();
         DefineUnionMissing();
         DefineProcesses();
+        DefineChannels();
         DefineInstanceOf();
         DefineSymbol();
         DefineFormatting();
