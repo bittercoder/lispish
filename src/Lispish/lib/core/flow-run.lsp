@@ -170,6 +170,7 @@
         result (atom nil)
         done (atom false))
     (while (not (deref done))
+           (await (%frun-wait-gate fl))
            (when (deref (get fl :cancelled)) (throw (get fl :cancelled-error)))
            (reset! failure nil)
            (try
@@ -192,7 +193,6 @@
 (define (%frun-wrap fl id node ns f check)
   (let (policy (%frun-policy fl id node))
     (async-lambda (x)
-      (await (%frun-wait-gate fl))
       (swap! (get ns :busy) inc)
       (try
         (await (%frun-attempt fl id ns f x policy check))
@@ -203,6 +203,7 @@
   (let (policy (%frun-policy fl id node))
     (async-lambda (x)
       (let (failure (atom nil) result (atom false))
+        (await (%frun-wait-gate fl))
         (try
           (let (r (pred x))
             (reset! result (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r)))
@@ -306,7 +307,7 @@
 
 ; Takes items from pull, one at a time as the out channel has room, until it gives nil, the flow is drained or stopped, or
 ; the source fails. Then closes out, and the channel it read from if the flow owns it.
-(define-async (%frun-pump fl id ns pull out owned)
+(define-async (%frun-pump fl id ns pull out owned closing)
   (let (going (atom true) failure (atom nil))
     (try
       (while (deref going)
@@ -324,6 +325,7 @@
       (catch System.Exception e (reset! failure e)))
     (reset! (get ns :waiting) false)
     (when owned (close! owned))
+    (when (and closing (not (deref (get fl :cancelled)))) (close! closing))
     (let (e (deref failure))
       (if (and e (not (deref (get fl :cancelled))))
           (%frun-fail! fl id nil e 1)
@@ -336,12 +338,12 @@
         close-source? (equals (get (or (get node :opts) {}) :close-source) true)
         clr (if (or (%flow-fn? x) (chan? x)) nil (try (%frun-clr-channel x) (catch System.Exception e nil)))
         src (cond clr clr (chan? x) x :else nil)
-        owned (cond clr clr (and src close-source?) src :else nil)
+        closing (if (and src close-source? (not clr)) src nil)
         pull (cond src (%frun-chan-pull fl src)
                    (%flow-fn? x) (%frun-fn-pull x)
                    :else (%frun-seq-pull x)))
     (%frun-attach! fl ns e out)
-    (%frun-pump fl id ns pull out owned)))
+    (%frun-pump fl id ns pull out clr closing)))
 
 (define (%frun-start-stage! fl id node ns ins out-edges)
   (let (size (%frun-size fl node (first out-edges))
@@ -398,7 +400,7 @@
                    (reset! going false)
                    (unless (await (%frun-put! fl to x)) (reset! going false) (close! in)))))
       (catch System.Exception e (reset! failure e)))
-    (when close?
+    (when (and close? (not (deref (get fl :cancelled))))
       (if (deref failure) (close! to (deref failure)) (close! to)))
     (when (deref failure) (throw (deref failure)))
     nil))
@@ -570,7 +572,7 @@
   (let (status (deref (get fl :status))
         closed? (lambda (i) (get i :closed?)))
     (cond (deref (get ns :failed)) :failed
-          (if (empty? outs) (deref (get ns :ended)) (every? closed? outs)) :done
+          (or (if (empty? outs) (deref (get ns :ended)) (every? closed? outs)) (%frun-in? status '(:completed :stopped :failed))) :done
           (equals status :paused) :idle
           (> (deref (get ns :busy)) 0) :running
           (some (lambda (i) (> (get i :pending-puts) 0)) outs) :blocked-on-put

@@ -570,6 +570,44 @@ public class FlowRunTests : IDisposable
             """));
     }
 
+    [Fact]
+    public async Task Stop_and_failure_leave_the_channels_the_caller_gave_open()
+    {
+        Assert.Equal("(:stopped false false :failed false)", await Go(Boom + """
+            (define-async (run-with finish)
+              (let (in (chan 5) out (chan 5)
+                    fl (flow/start (flow cl (src (flow/source in :close-source true))
+                                            (m (flow/map boom-on-two) :in src)
+                                            (snk (flow/sink out :close-sink true) :in m))))
+                (finish fl in)
+                (let (status (await (flow/wait fl)))
+                  (list status (get (chan-info in) :closed?) (get (chan-info out) :closed?)))))
+            (define stopped (await (run-with (lambda (fl in) (flow/stop fl)))))
+            (define failed (await (run-with (lambda (fl in) (offer! in 1) (offer! in 2)))))
+            (list (first stopped) (second stopped) (nth 2 stopped) (first failed) (nth 2 failed))
+            """));
+    }
+
+    [Fact]
+    public async Task Pause_holds_back_a_retry_too()
+    {
+        Assert.Equal("(:paused 1)", await Go("""
+            (define calls (atom 0))
+            (define g (flow pr
+              (src (flow/source (list 1)))
+              (m (flow/map (lambda (x) (swap! calls inc) (raise-error "no"))) :in src)
+              (on-error m :retry 50 :backoff 5)
+              (snk (flow/sink identity) :in m)))
+            (define fl (flow/start g))
+            (await (settle! (lambda () (> (deref calls) 0))))
+            (define paused (await (flow/pause fl)))
+            (await (chan-take (timeout 50)))
+            (define before (deref calls))
+            (await (chan-take (timeout 50)))
+            (list paused (if (= before (deref calls)) 1 0))
+            """));
+    }
+
     // ---- lifecycle
 
     [Fact]
