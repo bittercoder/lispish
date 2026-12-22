@@ -166,13 +166,28 @@ public class BroadcastTests : IDisposable
     [Fact]
     public async Task An_existing_channel_can_be_a_tap()
     {
-        Assert.Equal("(true 1)", await Run(@"
+        Assert.Equal("(true 0)", await Run(@"
             (define src (chan))
-            (define m (ch/mult src))
-            (define mine (chan 2))
-            (define t (ch/tap m mine))
-            (await (chan-put src 1))
-            (await (go (list (equals t mine) (<! mine))))"));
+            (define p (ch/pub identity src))
+            (define a (ch/sub p :a))
+            (define other (ch/sub p :other :buffer 4))
+            (close! a)
+            (await (chan-put src :a))
+            (await (chan-put src :a))
+            (list (>= (get (chan-info other) :count) 1) (ch/dropped p))"));
+    }
+
+    [Fact]
+    public async Task An_item_whose_only_subscribers_have_closed_is_dropped_without_an_other()
+    {
+        Assert.Equal("true", await Run(@"
+            (define src (chan))
+            (define p (ch/pub identity src))
+            (define a (ch/sub p :a))
+            (close! a)
+            (await (chan-put src :a))
+            (await (chan-put src :a))
+            (>= (ch/dropped p) 1)"));
     }
 
     [Fact]
@@ -305,6 +320,54 @@ public class BroadcastTests : IDisposable
             (define-async (msg ch) (try (await (chan-take ch)) (catch System.Exception e (.Message e))))
             (define m (await (msg a)))
             (list (not (get (chan-info b) :closed?)) m)"));
+    }
+
+    private async Task<TException> Fails<TException>(string source) where TException : Exception
+    {
+        var thrown = await Assert.ThrowsAsync<EvalException>(() => Run(source));
+        return Assert.IsAssignableFrom<TException>(thrown.InnerException ?? thrown);
+    }
+
+    [Fact]
+    public async Task A_pub_node_with_ports_refuses_other_topics()
+    {
+        await Fails<System.ArgumentException>(@"
+            ((get (flow/stage :pub) :run) (flow/pub identity :ports #(:a)) (chan) {:b (vector (chan))})");
+    }
+
+    [Fact]
+    public async Task A_failing_key_fn_closes_the_source_and_passes_the_error_on()
+    {
+        Assert.Equal("(true \"nope\")", await Run(@"
+            (define src (chan))
+            (define p (ch/pub (lambda (x) (if (equals x 2) (throw (new System.InvalidOperationException ""nope"")) :a)) src))
+            (define s (ch/sub p :a :buffer 4))
+            (define-async (msg ch) (try (let (x (await (chan-take ch))) (if (nil? x) nil (await (chan-take ch)))) (catch System.Exception e (.Message e))))
+            (await (chan-put src 1))
+            (await (chan-put src 2))
+            (define m (await (msg s)))
+            (list (get (chan-info src) :closed?) m)"));
+    }
+
+    [Fact]
+    public async Task An_item_whose_only_subscribers_have_closed_goes_to_other()
+    {
+        Assert.Equal("(true 0)", await Run(@"
+            (define src (chan))
+            (define p (ch/pub identity src))
+            (define a (ch/sub p :a))
+            (define other (ch/sub p :other :buffer 4))
+            (close! a)
+            (await (chan-put src :a))
+            (await (chan-put src :a))
+            (list (>= (get (chan-info other) :count) 1) (ch/dropped p))"));
+    }
+
+    [Fact]
+    public async Task An_unknown_option_is_an_error()
+    {
+        await Fails<System.ArgumentException>("(ch/tap (ch/mult (chan)) :bufer 3)");
+        await Fails<System.ArgumentException>("(ch/pub identity :buffr 3 (chan))");
     }
 
     // ---- the stage table

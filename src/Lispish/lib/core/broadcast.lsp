@@ -26,7 +26,8 @@
                      (assoc m topic (filter (complement test) entries)))))
     (doseq (e (deref gone)) (close! (get e :gone)))))
 
-; Puts the item to every entry at once and waits for all of them. An entry that did not accept it is removed.
+; Puts the item to every entry at once and waits for all of them. An entry that did not accept it is removed. Gives how many
+; entries accepted it.
 (define-async (%bc-send! board topic entries item)
   (let (puts (apply vector (map (lambda (e) (%bc-put e item)) entries))
         refused (atom '()))
@@ -35,15 +36,18 @@
         (swap! refused (lambda (l) (cons (nth i entries) l)))))
     (let (lost (deref refused))
       (unless (empty? lost)
-        (%bc-remove! board topic (lambda (e) (some (lambda (r) (equals r e)) lost)))))))
+        (%bc-remove! board topic (lambda (e) (some (lambda (r) (equals r e)) lost))))
+      (- (count entries) (count lost)))))
 
 ; Routes one item: to the taps of its topic, else of :other (a pub only), else it is dropped and counted.
 (define-async (%bc-route! board dropped others? topic item)
   (let (entries (%bc-topic-entries board topic)
-        fallback (if (and others? (empty? entries)) (%bc-topic-entries board :other) '()))
-    (cond (not (empty? entries)) (await (%bc-send! board topic entries item))
-          (not (empty? fallback)) (await (%bc-send! board :other fallback item))
-          true (swap! dropped inc))))
+        sent (if (empty? entries) 0 (await (%bc-send! board topic entries item))))
+    (let (total (if (and (zero? sent) others? (not (equals topic :other)))
+                    (let (fallback (%bc-topic-entries board :other))
+                      (if (empty? fallback) 0 (await (%bc-send! board :other fallback item))))
+                    sent))
+      (when (zero? total) (swap! dropped inc)))))
 
 ; Closes every tap that stays closed with its source, with the source's error if it had one, and empties the board.
 (define (%bc-finish! board done error)
@@ -63,7 +67,8 @@
       (doseq-chan (item source)
                   (await (%bc-route! board dropped others? (key-fn item) item)))
       (catch System.Exception e
-        (reset! error e)))
+        (reset! error e)
+        (close! source e)))
     (%bc-finish! board done (deref error))))
 
 (define (%bc-make kind source key-fn others? extra)
@@ -74,9 +79,11 @@
     (hash-map :kind kind :board board :done done :dropped dropped :buffer-fn (get extra :buffer-fn) :ports (get extra :ports))))
 
 ; The options of a list that holds flags too: :keep-open is a flag, and the other keywords take a value.
-(define (%bc-options who options)
+(define (%bc-options who allowed options)
   (let (step (lambda (self left out)
                (cond (empty? left) out
+                     (not (some (lambda (o) (equals o (first left))) allowed))
+                     (throw (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
                      (equals (first left) :keep-open) (self self (rest left) (assoc out :keep-open true))
                      (empty? (rest left)) (throw (new System.ArgumentException (str who ": " (first left) " needs a value")))
                      true (self self (drop 2 left) (assoc out (first left) (second left))))))
@@ -85,7 +92,7 @@
 ; The arguments of a tap after the mult or pub: an optional channel to use, then options. Gives {:ch ch :keep-open bool :gone ...}.
 (define (%bc-tap-entry who default-buffer args)
   (let (given (if (and (not (empty? args)) (chan? (first args))) (first args) nil)
-        options (%bc-options who (if given (rest args) args))
+        options (%bc-options who '(:keep-open :buffer :overflow) (if given (rest args) args))
         buffer (or (get options :buffer) default-buffer)
         overflow (or (get options :overflow) :block))
     (unless (some (lambda (o) (equals o overflow)) '(:block :slide :drop))
@@ -97,10 +104,14 @@
 (define (%bc-add! who b topic default-buffer args)
   (let (entry (%bc-tap-entry who default-buffer args)
         done (deref (get b :done)))
-    (if done
+    (unless done
+      (swap! (get b :board) (lambda (m) (assoc m topic (append (or (get m topic) '()) (list entry))))))
+    ; The source may have closed while the entry was being added, after the board was emptied: close it then.
+    (let (finished (deref (get b :done)))
+      (when finished
+        (%bc-remove! (get b :board) topic (lambda (e) (equals e entry)))
         (unless (get entry :keep-open)
-          (if (get done :error) (close! (get entry :ch) (get done :error)) (close! (get entry :ch))))
-        (swap! (get b :board) (lambda (m) (assoc m topic (append (or (get m topic) '()) (list entry))))))
+          (if (get finished :error) (close! (get entry :ch) (get finished :error)) (close! (get entry :ch))))))
     (get entry :ch)))
 
 (define (%bc-check-source who source)
@@ -129,7 +140,7 @@
 (define (ch/pub key-fn & args)
   "(ch/pub key-fn [:buffer-fn f] [:ports topics] source) sends each item of the source to the subscribers of the topic (key-fn item), which are made with ch/sub. An item whose topic has none goes to the subscribers of :other, and is otherwise dropped and counted (ch/dropped). Like a mult, it puts to every subscriber at once, so a subscriber that is not ready holds back the source unless it is buffered. (f topic) gives the default buffer of the channels ch/sub makes for a topic. :ports lists the topics that may be subscribed to. The subscriptions are closed when the source closes, with its error if it was closed with one."
   (let (source (last args)
-        options (%bc-options "ch/pub" (take (- (count args) 1) args)))
+        options (%bc-options "ch/pub" '(:buffer-fn :ports) (take (- (count args) 1) args)))
     (%bc-check-source "ch/pub" source)
     (%bc-make :pub source key-fn true (hash-map :buffer-fn (get options :buffer-fn) :ports (get options :ports)))))
 
@@ -166,7 +177,7 @@
 
 (flow/stage-run! :pub
                  (lambda (node source topics)
-                   (let (p (ch/pub (get node :fn) :ports (get (get node :opts) :ports) source))
+                   (let (p (ch/pub (get node :fn) :ports (get node :ports) source))
                      (doseq (t (keys topics))
                        (doseq (c (get topics t)) (ch/sub p t c)))
                      p)))
