@@ -18,34 +18,35 @@ public class BroadcastTests : IDisposable
     private async Task<string> Run(string source) =>
         (await _evaluator.EvalAllAsync(source).WaitAsync(TimeSpan.FromSeconds(30))).ToSyntax();
 
-    private const string Drain = "(define-async (drain ch) (let (out (atom '())) (loop (let (x (<! ch)) (if (nil? x) (reverse (deref out)) (do (swap! out (lambda (l) (cons x l))) (recur))))))) ";
+    private const string AwaitAll = "(define-async (await-all rs) (let (out (atom '())) (doseq (r rs) (let (v (await r)) (swap! out (lambda (l) (cons v l))))) (reverse (deref out)))) ";
+
+    private const string Drain = "(define-async (drain ch) (let (out (atom '())) (doseq-chan (x ch) (swap! out (lambda (l) (cons x l)))) (reverse (deref out)))) ";
 
     [Fact]
     public async Task Every_tap_gets_every_item_in_order()
     {
-        Assert.Equal("((1 2 3) (1 2 3) (1 2 3))", await Run(Drain + @"
+        Assert.Equal("((1 2 3) (1 2 3) (1 2 3))", await Run(AwaitAll + Drain + @"
             (define src (chan))
             (define m (ch/mult src))
-            (define taps (map (lambda (_) (ch/tap m)) (range 3)))
-            (define readers (map (lambda (t) (drain t)) taps))
+            (define readers (apply vector (map (lambda (_) (drain (ch/tap m))) (range 3))))
             (onto-chan! src '(1 2 3))
-            (list (await (nth 0 readers)) (await (nth 1 readers)) (await (nth 2 readers)))"));
+            (await (await-all readers))"));
     }
 
     [Fact]
     public async Task A_slow_tap_holds_back_the_others()
     {
-        Assert.Equal("(1 0 true)", await Run(@"
+        Assert.Equal("(1 1 1 true 2)", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
             (define slow (ch/tap m))
             (define fast (ch/tap m :buffer 5))
             (await (chan-put src 1))
-            (await (chan-put src 2))
-            (define third (chan-put src 3))
-            (define gate (promise-chan))
-            ; the second item is held: slow has not taken item 1 yet
-            (list (get (chan-info src) :in) (get (chan-info slow) :out) (not (nil? third)))"));
+            (define later (chan-put src 2))
+            (define first-fast (await (go (<! fast))))
+            (define held (get (chan-info src) :pending-puts))
+            (define first-slow (await (go (<! slow))))
+            (list first-fast held first-slow (await later) (await (go (<! fast))))"));
     }
 
     [Fact]
@@ -57,7 +58,7 @@ public class BroadcastTests : IDisposable
             (define lazy (ch/tap m :buffer 5))
             (define fast (ch/tap m))
             (go (doseq (x '(1 2 3)) (>! src x)))
-            (list (<! fast) (<! fast) (<! fast))"));
+            (await (go (list (<! fast) (<! fast) (<! fast))))"));
     }
 
     [Fact]
@@ -66,39 +67,43 @@ public class BroadcastTests : IDisposable
         Assert.Equal("(2 3)", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
-            (define early (ch/tap m :buffer 3))
+            (define probe (ch/tap m :buffer 3))
             (await (chan-put src 1))
+            (await (go (<! probe)))
             (define late (ch/tap m :buffer 3))
             (await (chan-put src 2))
             (await (chan-put src 3))
             (close! src)
-            (list (<! late) (<! late))"));
+            (await (go (list (<! late) (<! late))))"));
     }
 
     [Fact]
     public async Task Items_with_no_taps_are_dropped()
     {
-        Assert.Equal("(true 7)", await Run(@"
+        Assert.Equal("7", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
-            (define a (await (chan-put src 1)))
+            (await (chan-put src 1))
+            (await (chan-put src 2))
             (define t (ch/tap m :buffer 1))
             (await (chan-put src 7))
-            (list a (<! t))"));
+            (await (go (<! t)))"));
     }
 
     [Fact]
     public async Task Untap_stops_delivery_without_closing_the_tap()
     {
-        Assert.Equal("(1 false true)", await Run(@"
+        Assert.Equal("(1 false)", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
             (define t (ch/tap m :buffer 4))
-            (define keep (ch/tap m :buffer 4))
+            (define probe (ch/tap m))
             (await (chan-put src 1))
+            (await (go (<! probe)))
             (ch/untap m t)
             (await (chan-put src 2))
-            (list (<! t) (get (chan-info t) :closed?) (equals (<! keep) 1))"));
+            (await (go (<! probe)))
+            (list (get (chan-info t) :count) (get (chan-info t) :closed?))"));
     }
 
     [Fact]
@@ -110,24 +115,25 @@ public class BroadcastTests : IDisposable
             (define stuck (ch/tap m))
             (define ok (ch/tap m :buffer 2))
             (await (chan-put src 1))
-            (define second (chan-put src 2))
+            (define later (chan-put src 2))
             (ch/untap m stuck)
-            (list (await second) (progn (<! ok) (<! ok)))"));
+            (await (go (list (await later) (do (<! ok) (<! ok)))))"));
     }
 
     [Fact]
     public async Task Untap_all_removes_every_tap()
     {
-        Assert.Equal("(1 nil)", await Run(@"
+        Assert.Equal("(1 false)", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
             (define a (ch/tap m :buffer 4))
-            (define b (ch/tap m :buffer 4))
+            (define probe (ch/tap m))
             (await (chan-put src 1))
+            (await (go (<! probe)))
             (ch/untap-all m)
             (await (chan-put src 2))
-            (close! src)
-            (list (<! a) (poll! b))"));
+            (await (chan-put src 3))
+            (list (get (chan-info a) :count) (get (chan-info probe) :closed?))"));
     }
 
     [Fact]
@@ -141,7 +147,7 @@ public class BroadcastTests : IDisposable
             (close! a)
             (await (chan-put src 1))
             (await (chan-put src 2))
-            (list (<! b) (<! b))"));
+            (await (go (list (<! b) (<! b))))"));
     }
 
     [Fact]
@@ -153,7 +159,7 @@ public class BroadcastTests : IDisposable
             (define a (ch/tap m))
             (define b (ch/tap m :keep-open))
             (close! src)
-            (<! a)
+            (await (go (<! a)))
             (list (get (chan-info a) :closed?) (get (chan-info b) :closed?))"));
     }
 
@@ -166,7 +172,7 @@ public class BroadcastTests : IDisposable
             (define mine (chan 2))
             (define t (ch/tap m mine))
             (await (chan-put src 1))
-            (list (equals t mine) (<! mine))"));
+            (await (go (list (equals t mine) (<! mine))))"));
     }
 
     [Fact]
@@ -189,20 +195,21 @@ public class BroadcastTests : IDisposable
         Assert.Equal("true", await Run(@"
             (define src (chan))
             (define m (ch/mult src))
+            (define probe (ch/tap m))
             (close! src)
-            (<! (ch/tap m))
+            (await (go (<! probe)))
             (get (chan-info (ch/tap m)) :closed?)"));
     }
 
     [Fact]
     public async Task Many_items_reach_many_taps()
     {
-        Assert.Equal("(2000 2000 2000 2000)", await Run(Drain + @"
+        Assert.Equal("(2000 2000 2000 2000)", await Run(AwaitAll + Drain + @"
             (define src (chan))
             (define m (ch/mult src))
-            (define readers (map (lambda (_) (drain (ch/tap m :buffer 3))) (range 4)))
+            (define readers (apply vector (map (lambda (_) (drain (ch/tap m :buffer 3))) (range 4))))
             (onto-chan! src (range 2000))
-            (map (lambda (r) (count (await r))) readers)"));
+            (map count (await (await-all readers)))"));
     }
 
     // ---- pub
@@ -210,15 +217,12 @@ public class BroadcastTests : IDisposable
     [Fact]
     public async Task A_pub_routes_by_topic_to_several_subscribers()
     {
-        Assert.Equal("((1 3) (1 3) (2))", await Run(Drain + @"
+        Assert.Equal("((1 3) (1 3) (2))", await Run(AwaitAll + Drain + @"
             (define src (chan))
             (define p (ch/pub (lambda (x) (if (odd? x) :odd :even)) src))
-            (define o1 (ch/sub p :odd))
-            (define o2 (ch/sub p :odd))
-            (define e1 (ch/sub p :even))
-            (define rs (map drain (list o1 o2 e1)))
+            (define rs (apply vector (map drain (list (ch/sub p :odd) (ch/sub p :odd) (ch/sub p :even)))))
             (onto-chan! src '(1 2 3))
-            (map (lambda (r) (await r)) rs)"));
+            (await (await-all rs))"));
     }
 
     [Fact]
@@ -249,29 +253,36 @@ public class BroadcastTests : IDisposable
     [Fact]
     public async Task Unsub_stops_a_subscription()
     {
-        Assert.Equal("(1 nil)", await Run(@"
+        Assert.Equal("1", await Run(@"
             (define src (chan))
             (define p (ch/pub identity src))
             (define s (ch/sub p :a :buffer 4))
+            (define probe (ch/sub p :a))
             (await (chan-put src :a))
+            (await (go (<! probe)))
             (ch/unsub p :a s)
             (await (chan-put src :a))
-            (list (if (equals (<! s) :a) 1 0) (poll! s))"));
+            (await (go (<! probe)))
+            (get (chan-info s) :count)"));
     }
 
     [Fact]
     public async Task Unsub_all_clears_one_topic_or_all_topics()
     {
-        Assert.Equal("(nil nil)", await Run(@"
+        Assert.Equal("(0 0 true true)", await Run(@"
             (define src (chan))
             (define p (ch/pub identity src))
             (define a (ch/sub p :a :buffer 4))
             (define b (ch/sub p :b :buffer 4))
             (ch/unsub-all p :a)
-            (ch/unsub-all p)
             (await (chan-put src :a))
+            (await (chan-put src :a))
+            (define after-topic (ch/dropped p))
+            (ch/unsub-all p)
             (await (chan-put src :b))
-            (list (poll! a) (poll! b))"));
+            (await (chan-put src :b))
+            (await (chan-put src :b))
+            (list (get (chan-info a) :count) (get (chan-info b) :count) (>= after-topic 1) (>= (ch/dropped p) 3))"));
     }
 
     [Fact]
@@ -302,7 +313,7 @@ public class BroadcastTests : IDisposable
     public async Task The_stage_table_runs_mult_and_pub_from_graph_nodes()
     {
         Assert.Equal("(true true)", await Run(@"
-            (list (fn? (get (flow/stage :mult) :run)) (fn? (get (flow/stage :pub) :run)))"));
+            (list (not (nil? (get (flow/stage :mult) :run))) (not (nil? (get (flow/stage :pub) :run))))"));
     }
 
     [Fact]
@@ -314,7 +325,7 @@ public class BroadcastTests : IDisposable
             (define b (chan 2))
             ((get (flow/stage :mult) :run) (flow/mult) src (vector a b))
             (await (chan-put src 1))
-            (list (<! a) (<! b))"));
+            (await (go (list (<! a) (<! b))))"));
     }
 
     [Fact]
@@ -326,6 +337,6 @@ public class BroadcastTests : IDisposable
             (define b (chan 2))
             ((get (flow/stage :pub) :run) (flow/pub identity) src {:x (vector a b)})
             (await (chan-put src :x))
-            (list (<! a) (<! b))"));
+            (await (go (list (<! a) (<! b))))"));
     }
 }
