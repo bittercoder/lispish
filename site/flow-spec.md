@@ -563,10 +563,11 @@ graph, never the order of the `:nodes` map, so equal graphs give equal text. A g
 in ASCII). A graph or a snapshot is also *displayed* (see [showing more than text](visuals.md)) as a bundle of `text/plain`, the ASCII text, and
 `text/vnd.mermaid`, so that evaluating one draws it.
 
-**Subflows.** A subflow node is not itself a node of the picture: it is a cluster around its inner nodes, which are drawn with
+**Subflows.** A subflow node with nodes is not itself a node of the picture: it is a cluster around its inner nodes, which are drawn with
 their full ids `outer/inner`. An edge that reads a subflow lands on the inner node its `:into` port names (the only input port when it
-is not written), and an edge that reads one of its outputs starts at the inner node that the output port names. The ids of a snapshot's
-nodes for the inner nodes are the full ids too.
+is not written, and the first inner node when no port is named), and an edge that reads one of its outputs starts at the inner node that the output port names (the last inner node
+likewise). A subflow with no nodes is drawn as an ordinary node. The ids of a snapshot's
+nodes for the inner nodes are the full ids too, and so are the `:from` and `:to` of its edges, which are those of the edges as drawn (an edge into a subflow is keyed by the inner node it lands on).
 
 **Ordering.** Nodes in `:order`. Edges grouped by consumer in node order, within a consumer in `:in` order.
 
@@ -595,7 +596,8 @@ a `; ` when it has.
   nodes are drawn with their full ids.
 - In a snapshot, each node declaration ends with `:::<class>` where the class is `idle` (for `:idle`), `running`,
   `blocked` (for `:blocked-on-put` and `:blocked-on-take`), `failed`, `done`. Graphs have no class suffix.
-- Edges: `from --> to`, or `from -->|label| to`.
+- Edges: `from --> to`, or `from -->|label| to`. A label of only letters, digits, spaces and `, / * _ . -` is written as it is, and any other
+  (a `;` or a bracket, as in a label with an occupancy) in quotes after the escapes: `from -->|"slide 10; 3/16"| to`.
 - Then, always, exactly these five lines, in this order, so a UI can patch classes:
 
 ```text

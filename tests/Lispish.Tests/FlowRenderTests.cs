@@ -204,7 +204,7 @@ public class FlowRenderTests
 
     [Fact]
     public void OccupancyFollowsAnEdgeLabelAfterASemicolon() =>
-        Assert.Contains("n_a -->|slide 4; 2/4| n_b", Eval("""
+        Assert.Contains("n_a -->|\"slide 4; 2/4\"| n_b", Eval("""
             (flow/->mermaid {:status :running
                              :graph (-> (flow/graph 'g) (add 'a (flow/source fn1)) (add 'b (flow/map fn1) '(a :buffer 4 :slide)))
                              :nodes {}
@@ -293,7 +293,7 @@ public class FlowRenderTests
 
     [Fact]
     public void MermaidEdgeLabelsAreEscaped() =>
-        Assert.Contains("n_p -->|a#124;b| n_c", Eval("""
+        Assert.Contains("n_p -->|\"a#124;b\"| n_c", Eval("""
             (flow/->mermaid (-> (flow/graph 'g)
                                 (add 'p (flow/split fn1 :ports #(:a|b)))
                                 (add 'c (flow/each fn1) '#(p :a|b))))
@@ -345,6 +345,46 @@ public class FlowRenderTests
         Assert.Contains("n_enrich__lookup[\"lookup<br/>map x8\"]:::running", Eval("""
             (flow/->mermaid {:status :running :graph outer :edges #()
                              :nodes {'enrich/lookup {:state :running :in 1 :out 0}}})
+            """));
+
+    [Fact]
+    public void ASnapshotOccupancyOnAnEdgeIntoASubflowIsKeyedByTheInnerNode() =>
+        Assert.Contains("n_tickets -->|3/16| n_enrich__lookup", Eval("""
+            (flow/->mermaid {:status :running :graph outer :nodes {}
+                             :edges #({:from 'tickets :port nil :to 'enrich/lookup :depth 3 :cap 16})})
+            """));
+
+    [Fact]
+    public void ASubflowWithNoPortsLandsEdgesOnItsFirstAndLastNodes()
+    {
+        const string graph = """
+            (flow/->%s (-> (flow/graph 'g)
+                           (add 'a (flow/source fn1))
+                           (add 'sub (flow/subflow (-> (flow/graph 'inner) (add 'x (flow/map fn1)) (add 'y (flow/map fn1) 'x))) 'a)
+                           (add 'b (flow/sink fn1) 'sub)))
+            """;
+        Assert.Equal("a (source) --> sub/x (map) --> sub/y (map) --> b (sink)", Eval(graph.Replace("%s", "ascii")));
+        var dot = Eval(graph.Replace("%s", "dot"));
+        Assert.Contains("\"a\" -> \"sub/x\";", dot);
+        Assert.Contains("\"sub/y\" -> \"b\";", dot);
+    }
+
+    [Fact]
+    public void ASubflowWithoutNodesIsDrawnAsANode() =>
+        Assert.Equal("a (source) --> sub (subflow) --> b (sink)", Eval("""
+            (flow/->ascii (-> (flow/graph 'g)
+                              (add 'a (flow/source fn1))
+                              (add 'sub (flow/subflow (flow/graph 'empty)) 'a)
+                              (add 'b (flow/sink fn1) 'sub)))
+            """));
+
+    [Fact]
+    public void RegisteringTheSameDisplayAgainDoesNotRepeatIt() =>
+        Assert.Equal("1", Eval("""
+            (let (f (lambda (x) {"text/plain" "y"}))
+              (register-display! string? f)
+              (register-display! string? f)
+              (str (count (filter (lambda (h) (equals (second h) f)) (deref %display-hooks)))))
             """));
 
     // ---- degenerate and large graphs, determinism

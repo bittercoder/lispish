@@ -16,7 +16,9 @@
         (%fr-graph? x) {:graph x}
         :else (raise-error (str "expected a flow graph or a snapshot of one, got " (pr-str x)))))
 
-(define (%fr-subflow? node) (and (equals (get node :kind) :subflow) (hash-map? (get node :graph))))
+; A subflow with nodes is drawn as a cluster around them, and one without is drawn as the node it is.
+(define (%fr-subflow? node)
+  (and (equals (get node :kind) :subflow) (hash-map? (get node :graph)) (not (empty? (get (get node :graph) :order)))))
 
 ; The items of a graph, in order: (:node entry) or (:cluster entry items), where an entry is a map of :id (the full id
 ; as text, with the ids of the subflows around it), :own (its own id as text), :node and :label.
@@ -37,7 +39,7 @@
   (apply concat (map (lambda (item) (if (equals (first item) :node) (list (second item)) (%fr-flat (nth 2 item)))) items)))
 
 ; Where an edge that reads or feeds a subflow node lands: on the inner node that the port names (the only port when none
-; is given), or on the node itself when the graph says nothing of it.
+; is given), or when the graph says nothing of it on the first inner node for an input and the last for an output.
 (define (%fr-sole-port ports) (if (= (%flow-count ports) 1) (first (keys ports)) nil))
 
 (define (%fr-land graph prefix id port which)
@@ -45,8 +47,10 @@
         here (str prefix id))
     (if (%fr-subflow? node)
         (let (ports (or (get (get node :graph) which) {})
-              inner (get ports (or port (%fr-sole-port ports))))
-          (if inner (%fr-land (get node :graph) (str here "/") inner nil which) here))
+              order (get (get node :graph) :order)
+              inner (or (get ports (or port (%fr-sole-port ports)))
+                        (if (equals which :inputs) (first order) (last order))))
+          (%fr-land (get node :graph) (str here "/") inner nil which))
         here)))
 
 (define (%fr-edges graph prefix)
@@ -217,12 +221,18 @@
                               (list (str (%fr-indent depth) "end"))))))
               items)))
 
+; A label of plain words is written as it is, and any other in quotes, as Mermaid reads ; and brackets in one otherwise.
+(define (%fr-mm-label text)
+  (if (System.Text.RegularExpressions.Regex:IsMatch text "^[A-Za-z0-9 ,/*_.-]+$")
+      text
+      (str "\"" (%fr-mm-text text) "\"")))
+
 (define (%fr-mm-edge view ids e)
   (let (label (%fr-edge-label view e)
         from (get ids (get e :from))
         to (get ids (get e :to)))
     (if label
-        (str "  " from " -->|" (%fr-mm-text label) "| " to)
+        (str "  " from " -->|" (%fr-mm-label label) "| " to)
         (str "  " from " --> " to))))
 
 (define %fr-mermaid-classes

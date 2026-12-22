@@ -26,8 +26,9 @@
 (define %display-hooks (atom '()))
 
 (define (register-display! test bundle)
-  "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives. For values that are plain data and so have no type to extend Displayable for."
-  (swap! %display-hooks (lambda (hooks) (append hooks (list (list test bundle))))))
+  "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives; registering the same bundle function again replaces it. The test must not throw. For values that are plain data and so have no type to extend Displayable for."
+  (swap! %display-hooks
+         (lambda (hooks) (append (filter (lambda (hook) (not (equals (second hook) bundle))) hooks) (list (list test bundle))))))
 
 (define (%display-hook value)
   (first (filter (lambda (hook) ((first hook) value)) (deref %display-hooks))))
