@@ -222,6 +222,25 @@ public class FlowValidationTests
         Assert.Equal("#()", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'm (flow/map inc :retry 2 :backoff {:initial 100 :factor 2 :max 5000}) '(s)) (list 'o (flow/sink inc :retry 1 :backoff 50) '(m)))))"));
 
     [Fact]
+    public void ABatchWithASizeAndATimeoutIsValid() =>
+        Assert.Equal("#()", Eval("(flow/validate (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'b (flow/batch 10 :timeout 50) '(s)) (list 'o (flow/sink inc) '(b)))))"));
+
+    [Fact]
+    public void ABatchSizeThatIsNotAWholeNumberSaysSoRatherThanThatTheOptionIsNotValid()
+    {
+        var m = Eval("(messages (mk 'g (list (list 's (flow/source (list 1)) '()) (list 'b (flow/batch 0) '(s)) (list 'o (flow/sink inc) '(b)))))");
+        Assert.Contains("must be", m);
+        Assert.DoesNotContain("not valid", m);
+    }
+
+    [Fact]
+    public void ASplitOfOnePortIsReadByNamingIt()
+    {
+        var g = "(mk 'g (list (list 's (flow/source (list 1)) '()) (list 'p (flow/split inc :ports #(:a)) '(s)) (list 'o (flow/sink inc) '(p))))";
+        Assert.Equal("(:port-not-offered :unread-output)", Eval($"(codes {g})"));
+    }
+
+    [Fact]
     public void ReadingTheSameOutputTwiceIsABadOption()
     {
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'a (flow/merge) '(src src)) (list 'out (flow/sink inc) '(a))))";
