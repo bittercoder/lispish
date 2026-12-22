@@ -121,6 +121,12 @@ flows-changing.md
 flow-render.md
 flow-metrics.md
 flow-spec.md
+flow-nodes.md
+flow-validation.md
+flow-transforms.md
+flow-runtime.md
+flow-snapshots.md
+flow-formats.md
 flows-tutorial.md
 [Web]
 web.md

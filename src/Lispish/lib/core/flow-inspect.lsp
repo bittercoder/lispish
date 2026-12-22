@@ -2,7 +2,7 @@
 
 ; The live state of a running flow: a snapshot of it (flow/inspect), why it is stuck (flow/why-stuck), a stream of snapshots
 ; (flow/subscribe) and a display that is kept up to date (watch). A snapshot is plain, immutable data that the renderers draw.
-; See the flow specification in the site for its shape.
+; See the page on flow snapshots (site/flow-snapshots.md) for its shape.
 
 ; ---- the clock and the timer, which tests replace
 

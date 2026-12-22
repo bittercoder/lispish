@@ -1,7 +1,7 @@
 (needs collections sequences strings binding errors types ordering)
 
 ; A flow is plain data: a map of nodes and the edges between them, which nothing runs. This file builds that data and
-; says what is wrong with it. See the flow specification in the site for the shapes.
+; says what is wrong with it. See the page on the flow graph (site/flow-spec.md) for the shapes.
 
 ; ---- problems
 

@@ -30,8 +30,17 @@ Defining a flow starts nothing and opens nothing. That lets you check it and cha
 4. [Changing and testing flows](flows-changing.md): making a new graph from an old one.
 5. [Drawing a flow](flow-render.md): [Mermaid](https://mermaid.js.org) diagrams and other formats.
 6. [Flow metrics](flow-metrics.md): what a running flow reports to .NET.
-7. [The specification](flow-spec.md): the graph value, every node kind and rule, for reference.
-8. [Tutorial: an order pipeline as a flow](flows-tutorial.md): all of it on one example.
+7. [Tutorial: an order pipeline as a flow](flows-tutorial.md): all of it on one example.
+
+For reference:
+
+- [The flow graph](flow-spec.md): the map that describes a flow.
+- [Node kinds and options](flow-nodes.md)
+- [Checking a graph](flow-validation.md): every problem code.
+- [Rules of transforms](flow-transforms.md)
+- [How a running flow behaves](flow-runtime.md): statuses, policies, ends and order.
+- [Snapshots](flow-snapshots.md)
+- [Drawing formats](flow-formats.md)
 
 A runnable program that's slow enough to watch is
 [`examples/flows/live-demo.lsp`](https://github.com/bittercoder/lispish/blob/main/examples/flows/live-demo.lsp).

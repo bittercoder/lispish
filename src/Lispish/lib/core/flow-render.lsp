@@ -1,7 +1,7 @@
 (needs flow display strings collections sequences)
 
 ; Drawing a flow: text for ASCII, Mermaid and DOT, from a graph or from a snapshot of one. Each is a pure function of the
-; data. See the flow specification in the site for the shapes of what is read and of what is written.
+; data. See the flow drawing formats page (site/flow-formats.md) for what is written.
 
 ; ---- what is read
 
@@ -213,7 +213,7 @@
 (define (%fr-mermaid-ids view) (%fr-assign (%fr-item-ids (get view :items))))
 
 (define (flow/mermaid-id id)
-  "The Mermaid id of a node id: n_ and the id with each character that is not an ASCII letter or digit replaced, as in the flow specification. Use mermaid-ids of the graph where two ids may come out the same."
+  "The Mermaid id of a node id: n_ and the id with each character that is not an ASCII letter or digit replaced, as in the reference page on flow drawing formats. Use mermaid-ids of the graph where two ids may come out the same."
   (%fr-sanitise id))
 
 (define (flow/mermaid-ids x)

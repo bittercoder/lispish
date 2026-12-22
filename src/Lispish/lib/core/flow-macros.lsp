@@ -2,7 +2,7 @@
 
 ; The flow and pipeline forms. Each reads its clauses when it is expanded, so a slip in the form is reported with the
 ; line it is on, and expands into a call that builds the graph map when it is evaluated. Nothing is started. See the
-; flow specification in the site for the forms.
+; page on flows and pipelines (site/flows.md) for the forms.
 
 ; ---- reading mistakes
 

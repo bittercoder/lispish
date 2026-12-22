@@ -29,7 +29,7 @@ keys:
 | `:diagnosis` | `:bottleneck` and `:reason`, or `nil` when the flow isn't stuck |
 
 `:rate` is `{:in :out}` in items per second over the last five seconds. It's worked out from your earlier calls, so the
-first snapshot shows `0.0`. The [specification](flow-spec.md#inspection) lists every key.
+first snapshot shows `0.0`. The [snapshot reference](flow-snapshots.md#keys) lists every key.
 
 ## Finding what holds a flow up
 

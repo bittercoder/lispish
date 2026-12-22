@@ -1,8 +1,8 @@
 (needs flow collections sequences strings binding errors types)
 
 ; Changes to a flow: each function takes a graph and gives a new one, and never touches the one it was given. A result is
-; checked before it is returned, so what comes back is a graph that could be started. See the flow specification in the
-; site for the shapes.
+; checked before it is returned, so what comes back is a graph that could be started. The rules of each are in
+; site/flow-transforms.md.
 
 ; ---- small helpers
 

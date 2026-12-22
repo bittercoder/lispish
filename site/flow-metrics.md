@@ -1,19 +1,21 @@
 # Flow metrics
 
-A running flow reports what it is doing to .NET's `System.Diagnostics.Metrics`, as the meter `Lispish.Flows`. Nothing
-needs switching on: a flow is registered when `flow/start` starts it and removed when it ends, and until something
-listens to the meter it costs the flow nothing. Anything that reads .NET metrics sees it: `dotnet-counters`,
-OpenTelemetry, or a `MeterListener` in your own code.
+A running flow reports counts and timings to .NET's `System.Diagnostics.Metrics`, as the meter `Lispish.Flows`.
+`dotnet-counters`, OpenTelemetry or your own `MeterListener` can read it.
 
-The meter belongs to the evaluator that runs the flows, and goes when the evaluator is disposed, so a host that makes
-and drops evaluators leaves nothing behind. A flow's series stop when the flow ends (completed, stopped or failed), so a
-final count is not kept: read it with `flow/inspect` or `flow/%node-stats` before then.
+You don't switch anything on. A flow is registered when `flow/start` starts it and removed when it ends. The function
+timings are recorded only while something listens.
+
+Each evaluator has its own meter, which is disposed with it. A flow's series stop when the flow ends, so a collector may
+miss its last counts. [`flow/inspect`](flows-watching.md) still returns them after the flow has ended.
 
 ## Tags
 
-Every measurement but `lispish.flow.running` (which counts all flows together) has the tags `flow.name` and `flow.id`. The id tells apart two running flows of one name. A node's
-measurements add `node.id` (the id in the flattened graph, so `outer/inner` inside a subflow), `node.kind` and
-`node.op`. An edge's add `edge.from`, `edge.to` and `edge.input` (the position of the input of the consumer).
+Every measurement has the tags `flow.name` and `flow.id`, except `lispish.flow.running`, which counts all flows. The id
+tells apart two runs of one name.
+
+A node's measurements add `node.id`, `node.kind` and `node.op`. Inside a subflow the id is `outer/inner`. An edge's
+measurements add `edge.from`, `edge.to` and `edge.input`, the position of the edge among the reader's inputs.
 
 ## Instruments
 
@@ -32,14 +34,13 @@ measurements add `node.id` (the id in the flattened graph, so `outer/inner` insi
 | `lispish.flow.edge.capacity` | gauge | edge | the size of that buffer |
 | `lispish.flow.edge.pending_puts` | gauge | edge | puts waiting for room: the producer is held back |
 
-The counters and gauges are read when a collector asks, so they add no work to the flow. The duration is the one thing
-the nodes record as they go, and only when something listens to it. A node is blocked on its output when its edge has
-pending puts and a depth equal to its capacity, which is how a slow consumer shows up: look for the edge that is full
-and the node behind it that is `running`.
+The counters and gauges are read when a collector asks, so they add no work to the flow.
+
+To find a slow node, look for a full edge with pending puts. The node reading that edge is the one to look at.
 
 ## Viewing them
 
-With `dotnet-counters` on a process that runs flows:
+To watch a process that runs flows, use `dotnet-counters`:
 
 ```text
 dotnet-counters monitor --counters Lispish.Flows --process-id <pid>
@@ -54,15 +55,22 @@ builder.Services.AddOpenTelemetry()
         .AddOtlpExporter());
 ```
 
-Or in your own code:
+In your own code, set a callback for each number type. Counters are `long`, gauges of edges and the count of running
+flows are `int`, and durations are `double`.
 
-```text
+```csharp
+using System.Diagnostics.Metrics;
+
 using var listener = new MeterListener();
 listener.InstrumentPublished = (instrument, l) =>
 {
     if (instrument.Meter.Name == "Lispish.Flows") l.EnableMeasurementEvents(instrument);
 };
 listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) => Console.WriteLine($"{instrument.Name} {value}"));
+listener.SetMeasurementEventCallback<int>((instrument, value, tags, _) => Console.WriteLine($"{instrument.Name} {value}"));
+listener.SetMeasurementEventCallback<double>((instrument, value, tags, _) => Console.WriteLine($"{instrument.Name} {value}"));
 listener.Start();
+
+// Call this whenever you want to read the counters and gauges
 listener.RecordObservableInstruments();
 ```

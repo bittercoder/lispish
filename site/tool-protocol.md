@@ -46,7 +46,7 @@ The adapter sends `lispish/flowState` as a flow changes. It samples every flow e
 default) and sends a flow only when something other than the time and rates has changed. A flow that ends gets one last
 event with `final: true` and its end status, `completed`, `stopped` or `failed`.
 
-The body is a [snapshot](flow-spec.md) without the graph:
+The body is a [snapshot](flow-snapshots.md) without the graph:
 
 - `id`, `name`, `status`, `order`, `diagnosis`, `final`, and `at` in milliseconds since the Unix epoch.
 - `nodes`, keyed by node id: `kind`, `op`, `state`, `workers` as `[busy, total]`, `in`, `out`, `dropped`, `errors`,
