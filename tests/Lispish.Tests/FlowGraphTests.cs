@@ -112,7 +112,7 @@ public class FlowGraphTests
       g (flow/append-node g 'batch (flow/node (flow/map inc) '() {:loc ""a.lsp:9""})))
   g)");
         Assert.Contains("flow g:", message);
-        Assert.Contains("node id \"batch\" is defined twice", message);
+        Assert.Contains("the id \"batch\" is used by two nodes", message);
         Assert.Contains("a.lsp:1", message);
         Assert.Contains("a.lsp:9", message);
     }
@@ -125,7 +125,7 @@ public class FlowGraphTests
     public void AReservedIdFailsAtOnce(string id)
     {
         var message = Fail($"(flow/append-node (flow/graph 'g) '{id} (flow/node (flow/map inc) '()))");
-        Assert.Contains("reserved", message);
+        Assert.Contains("cannot be used for a node", message);
         Assert.Contains(id, message);
     }
 

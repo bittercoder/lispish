@@ -212,7 +212,7 @@ public class FlowMacroTests
     public void ADuplicateIdSaysWhereBothAre()
     {
         var message = Fail("(flow g\n  (s (flow/source (list 1)))\n  (s (flow/source (list 2))))");
-        Assert.Contains("defined twice", message);
+        Assert.Contains("is used by two nodes", message);
         Assert.Contains("<input>:2", message);
         Assert.Contains("<input>:3", message);
     }

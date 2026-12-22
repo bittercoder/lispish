@@ -210,7 +210,7 @@ instead. The names are in the [specification](flow-spec.md); here are the everyd
 (flow/outline (flow/remove-node chain 'a :splice true))
 ;=> #(#(xs :source #()) #(b :map #(xs)) #(zs :sink #(b)))
 (flow/remove-node chain 'a)
-;error> flow chain: node a: node a is still read by b; remove or reconnect them first, or give :splice true
+;error> flow chain: node a: cannot be removed yet: b still reads from it
 ```
 
 `flow/inline` flattens a subflow into its graph, naming the inner nodes `outer/inner`:

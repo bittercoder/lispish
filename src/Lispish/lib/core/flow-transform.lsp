@@ -6,14 +6,25 @@
 
 ; ---- small helpers
 
-; The node of an id, or a failure that names the nearest id.
+; Ids as a phrase: "a", "a and b", "a, b and c".
+(define (%ft-phrase ids)
+  (let (names (map str ids)
+        n (%flow-count names))
+    (cond (= n 1) (first names)
+          :else (str (join ", " (take (- n 1) names)) " and " (last names)))))
+
+; The node of an id, or a failure that names the nearest id, or else the ids there are.
 (define (%ft-node graph id)
   (let (node (get (get graph :nodes) id))
     (if node
         node
-        (let (near (%flow-closest id (get graph :order)))
+        (let (near (%flow-closest id (get graph :order))
+              order (get graph :order))
           (%flow-fail (get graph :name) :unknown-node nil nil
-                      (str "there is no node " (pr-str (str id)) (if near (str "; did you mean " (pr-str (str near)) "?") ""))
+                      (str "there is no node " (pr-str (str id)) " in this flow"
+                           (cond near (str "; did you mean " (pr-str (str near)) "?")
+                                 (empty? order) "; it has no nodes yet"
+                                 :else (str "; its nodes are " (%ft-phrase order))))
                       (hash-map :id id))))))
 
 (define (%ft-put graph id node)
@@ -75,15 +86,21 @@
 
 (define (%ft-cannot-splice graph id why)
   (%flow-fail (get graph :name) :cannot-splice id (get (get (get graph :nodes) id) :loc)
-              (str "cannot splice " id " out: " why) (hash-map :id id)))
+              (str "cannot be spliced out: " why) (hash-map :id id)))
 
 ; Every consumer edge that read the node reads what it read.
 (define (%ft-splice graph id node)
   (let (producer (first (get node :in)))
     (when (some (lambda (k) (equals k (get node :kind))) %ft-no-splice)
-      (%ft-cannot-splice graph id (str "a " (%flow-kind-word node) " has no single input and single output")))
+      (%ft-cannot-splice graph id
+                         (str "a " (%flow-kind-word node) " does not have one input and one output, so there is nothing "
+                              "its readers could read in its place. Point its readers at another node with flow/reconnect, "
+                              "or remove them, and then remove it without :splice")))
     (unless (= (%flow-count (get node :in)) 1)
-      (%ft-cannot-splice graph id "it must have exactly one input"))
+      (%ft-cannot-splice graph id
+                         (str "it reads " (%flow-count (get node :in)) " inputs, and :splice needs exactly one, so its readers would "
+                              "not know which to read in its place. Point its readers at the one you want with flow/reconnect, "
+                              "and then remove it without :splice")))
     (reduce (lambda (g other)
               (let (n (get (get g :nodes) other))
                 (%ft-put g other
@@ -104,12 +121,18 @@
         given (%flow-pairs options)
         readers (%ft-consumers graph id))
     (when (some (lambda (k) (not (equals k :splice))) (keys given))
-      (raise-error (str "flow/remove-node: unknown option, the only one is :splice")))
+      (raise-error (str "flow/remove-node: unknown option " (pr-str (first (filter (lambda (k) (not (equals k :splice))) (keys given))))
+                        "; the only option is :splice, as in (flow/remove-node graph 'id :splice true)")))
     (cond (empty? readers) (flow/check (%ft-drop graph id))
           (get given :splice) (flow/check (%ft-drop (%ft-splice graph id node) id))
           :else (%flow-fail (get graph :name) :has-consumers id (get node :loc)
-                            (str "node " id " is still read by " (join ", " (map str readers))
-                                 "; remove or reconnect them first, or give :splice true")
+                            (let (many (> (%flow-count readers) 1)
+                                  who (%ft-phrase readers))
+                              (str "cannot be removed yet: " who (if many " still read" " still reads") " from it, and "
+                                   (if many "they would be left" "it would be left") " without an input. "
+                                   "Remove " (if many "them" who) " first, point " (if many "them" who)
+                                   " at another node with flow/reconnect, or give :splice true to have "
+                                   (if many "them" who) " read what " id " reads instead"))
                             (hash-map :id id :consumers (%flow-vec readers))))))
 
 ; ---- connect, disconnect, reconnect
@@ -120,7 +143,9 @@
         edge (flow/ref from-ref))
     (when (some (lambda (e) (%ft-same-ref? e edge)) (get to :in))
       (%flow-fail (get graph :name) :duplicate-edge to-id (get to :loc)
-                  (str "node " to-id " already reads " (%ft-edge-text edge)) (hash-map :from (get edge :from))))
+                  (str "already reads " (%ft-edge-text edge) ", and the same edge cannot be added twice. "
+                       "To change how it reads it, use flow/reconnect")
+                  (hash-map :from (get edge :from))))
     (flow/check (%ft-put graph to-id (assoc to :in (%flow-vec (append (get to :in) (list edge))))))))
 
 ; The place of the edge in the node's inputs, or a failure.
@@ -130,7 +155,10 @@
     (if i
         i
         (%flow-fail (get graph :name) :no-such-edge to-id (get to :loc)
-                    (str "node " to-id " does not read " (%ft-edge-text ref) ", so there is no edge to " what)
+                    (str "does not read " (%ft-edge-text ref) ", so there is no edge to " what
+                         (if (empty? (get to :in))
+                             ". It has no inputs"
+                             (str ". It reads " (%ft-phrase (map (lambda (e) (%ft-edge-text e)) (get to :in))))))
                     (hash-map :from (get ref :from))))))
 
 (define (flow/disconnect graph from-ref to-id)
@@ -240,7 +268,9 @@
 
 (define (%ft-bad-port graph id side port)
   (%flow-fail (get graph :name) :bad-subflow id nil
-              (str "subflow " id " has no " (%flow-kw-name side) " port " (if port port "to use without a name")) (hash-map :port port)))
+              (str "has no " (%flow-kw-name side) " port " (if port port "to use without a name")
+                   (let (named (keys (or (get (get (get graph :nodes) id) :graph side) {})))
+                     (if (empty? named) "" (str "; its " (%flow-kw-name side) " ports are " (%ft-phrase named))))) (hash-map :port port)))
 
 ; The inner node at a port of the subflow's :inputs or :outputs; no port is the one and only.
 (define (%ft-inner-end graph id inner side port)
@@ -290,7 +320,7 @@
   (let (node (%ft-node graph id)
         inner (get node :graph))
     (unless (equals (get node :kind) :subflow)
-      (%flow-fail (get graph :name) :not-subflow id (get node :loc) (str "node " id " is not a subflow, so it cannot be inlined") (hash-map :id id)))
+      (%flow-fail (get graph :name) :not-subflow id (get node :loc) (str "is a " (%flow-kind-word node) ", not a subflow, so there is nothing to inline. Only a node made from a flow can be inlined") (hash-map :id id)))
     (let (pre (lambda (x) (%ft-prefixed id x))
           defaults (or (get inner :defaults) {})
           renamed (reduce (lambda (m iid)
@@ -339,12 +369,12 @@
   (let (known (or (equals match :all) (some (lambda (k) (equals k match)) flow/kinds) (has? (flow/stages) match)))
     (cond (and (keyword? match) (not known))
           (%flow-fail (get graph :name) :bad-option nil nil
-                      (str "policy match " match " is not a kind or a stage op; use :all, a kind, an op or a set of ids") (hash-map :option :match))
+                      (str "the policy match " match " is not :all, a kind or a stage op. Use :all, a kind such as :map, a stage op, or a set of node ids") (hash-map :option :match))
           (set? match)
           (doseq (id match)
             (unless (has? (get graph :nodes) id)
               (%flow-fail (get graph :name) :bad-option nil nil
-                          (str "policy match " (pr-str (str id)) " is not a node") (hash-map :option :match))))
+                          (str "the policy match names " (pr-str (str id)) ", which is not a node of this flow. Its nodes are " (%ft-phrase (get graph :order))) (hash-map :option :match))))
           :else nil)))
 
 (define (flow/add-policy graph match & options)
@@ -354,7 +384,7 @@
     (doseq (k (keys given))
       (unless (some (lambda (x) (equals x k)) %ft-policy-keys)
         (%flow-fail (get graph :name) :bad-option nil nil
-                    (str "unknown option " k " in a policy; the options are :retry, :backoff and :then") (hash-map :option k))))
+                    (str "a policy has no option " k "; its options are :retry, :backoff and :then") (hash-map :option k))))
     (flow/check (assoc graph :policies
                        (%flow-vec (append (or (get graph :policies) '()) (list (assoc given :match match))))))))
 

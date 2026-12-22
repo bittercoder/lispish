@@ -94,7 +94,7 @@ public class FlowTransformTests
 
     [Fact]
     public void AddNodeRefusesADuplicateId() =>
-        Assert.Contains("node id \"dbl\" is defined twice", Fail(Linear + "(flow/add-node lin 'dbl (flow/map inc) :in 'src)"));
+        Assert.Contains("the id \"dbl\" is used by two nodes", Fail(Linear + "(flow/add-node lin 'dbl (flow/map inc) :in 'src)"));
 
     [Fact]
     public void AddNodeRefusesAnUnknownInput() =>
@@ -153,7 +153,7 @@ public class FlowTransformTests
 
     [Fact]
     public void ReplaceNodeRefusesAnUnknownId() =>
-        Assert.Contains("there is no node \"dpl\"; did you mean \"dbl\"?", Fail(Linear + "(flow/replace-node lin 'dpl inc)"));
+        Assert.Contains("there is no node \"dpl\" in this flow; did you mean \"dbl\"?", Fail(Linear + "(flow/replace-node lin 'dpl inc)"));
 
     [Fact]
     public void ReplaceNodeRefusesAReplacementThatLeavesAConsumerWithNothingToRead() =>
@@ -171,7 +171,7 @@ public class FlowTransformTests
 
     [Fact]
     public void RemoveNodeRefusesWhileConsumersRemain() =>
-        Assert.Contains("node dbl is still read by out", Fail(Linear + "(flow/remove-node lin 'dbl)"));
+        Assert.Contains("cannot be removed yet: out still reads from it", Fail(Linear + "(flow/remove-node lin 'dbl)"));
 
     [Fact]
     public void SpliceRewiresConsumersToTheProducerKeepingTheirEdgeOptions() =>
@@ -201,11 +201,11 @@ public class FlowTransformTests
 
     [Fact]
     public void SpliceRefusesANodeWithSeveralOutputs() =>
-        Assert.Contains("cannot splice route", Fail(Triage + "(flow/remove-node triage 'route :splice true)"));
+        Assert.Contains("cannot be spliced out", Fail(Triage + "(flow/remove-node triage 'route :splice true)"));
 
     [Fact]
     public void SpliceRefusesASource() =>
-        Assert.Contains("cannot splice src", Fail(Linear + "(flow/remove-node lin 'src :splice true)"));
+        Assert.Contains("cannot be spliced out", Fail(Linear + "(flow/remove-node lin 'src :splice true)"));
 
     [Fact]
     public void RemoveNodeRefusesAnUnknownId() =>
@@ -251,7 +251,7 @@ public class FlowTransformTests
 
     [Fact]
     public void ConnectRefusesTheSameEdgeTwice() =>
-        Assert.Contains("already reads a", Fail(Fan + "(flow/connect fan 'a 'm)"));
+        Assert.Contains("already reads a, and the same edge cannot be added twice", Fail(Fan + "(flow/connect fan 'a 'm)"));
 
     [Fact]
     public void ConnectRefusesAnEdgeThatMakesACycle() =>
@@ -283,7 +283,7 @@ public class FlowTransformTests
 
     [Fact]
     public void DisconnectRefusesAnEdgeThatIsNotThere() =>
-        Assert.Contains("node m does not read b", Fail(Fan + "(flow/disconnect fan 'b 'm)"));
+        Assert.Contains("does not read b, so there is no edge to remove", Fail(Fan + "(flow/disconnect fan 'b 'm)"));
 
     [Fact]
     public void DisconnectRefusesToLeaveANodeWithoutItsInput() =>
@@ -461,7 +461,7 @@ public class FlowTransformTests
 
     [Fact]
     public void InlineRefusesANodeThatIsNotASubflow() =>
-        Assert.Contains("dbl is not a subflow", Fail(Linear + "(flow/inline lin 'dbl)"));
+        Assert.Contains("is a stage, not a subflow", Fail(Linear + "(flow/inline lin 'dbl)"));
 
     [Fact]
     public void InlineLeavesTheOriginalAlone() =>
@@ -544,9 +544,9 @@ public class FlowTransformTests
     [Fact]
     public void AddPolicyRefusesAnUnknownKindOrOption()
     {
-        Assert.Contains("is not a kind", Fail(Linear + "(flow/add-policy lin :mapp :retry 3)"));
-        Assert.Contains("unknown option", Fail(Linear + "(flow/add-policy lin :map :retries 3)"));
-        Assert.Contains("is not a node", Fail(Linear + "(flow/add-policy lin (set 'nope) :retry 3)"));
+        Assert.Contains("is not :all, a kind or a stage op", Fail(Linear + "(flow/add-policy lin :mapp :retry 3)"));
+        Assert.Contains("has no option", Fail(Linear + "(flow/add-policy lin :map :retries 3)"));
+        Assert.Contains("which is not a node of this flow", Fail(Linear + "(flow/add-policy lin (set 'nope) :retry 3)"));
     }
 
     [Fact]
