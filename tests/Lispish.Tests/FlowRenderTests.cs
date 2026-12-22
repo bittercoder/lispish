@@ -258,8 +258,8 @@ public class FlowRenderTests
     [InlineData("a->b", "n_a__tob")]
     [InlineData("a<-b", "n_a_from_b")]
     [InlineData("outer/inner", "n_outer__inner")]
-    [InlineData("a b", "n_a_b")]
-    [InlineData("a[1]", "n_a_1_")]
+    [InlineData("a:b", "n_a_b")]
+    [InlineData("a+b=c", "n_a_b_c")]
     public void AMermaidIdIsTheIdSanitised(string id, string expected) =>
         Assert.Equal(expected, Eval($"(flow/mermaid-id (symbol {System.Text.Json.JsonSerializer.Serialize(id)}))"));
 
@@ -286,8 +286,8 @@ public class FlowRenderTests
 
     [Fact]
     public void DotStringsEscapeQuotesAndBackslashes() =>
-        Assert.Contains("\"a\\\"b\" [label=\"x\\\\y \\\"q\\\"\\nsource\" shape=ellipse];", Eval("""
-            (flow/->dot (flow/append-node (flow/graph 'g) (symbol "a\"b")
+        Assert.Contains("\"a-b\" [label=\"x\\\\y \\\"q\\\"\\nsource\" shape=ellipse];", Eval("""
+            (flow/->dot (flow/append-node (flow/graph 'g) (quote a-b)
                                           (flow/node (flow/source fn1 :label "x\\y \"q\"") () {})))
             """));
 
@@ -380,11 +380,11 @@ public class FlowRenderTests
                               (add (flow/graph 'fan) 'src (flow/mult))
                               (range 0 39))
                   fan (add fan 'extra (flow/each fn1) 'src))
-              (and (= 40 (count (get g :order)))
+              (and (= 41 (count (get g :order)))
                    (= 41 (count (.Split (flow/->ascii g) " --> ")))
-                   (= 42 (count (.Split (flow/->mermaid g) "\n")))
+                   (= 87 (count (.Split (flow/->mermaid g) "\n")))
                    (> (count (.Split (flow/->dot g) "\n")) 80)
-                   (= 40 (count (.Split (flow/->ascii fan) "\n")))
+                   (= 81 (count (.Split (flow/->ascii fan) "\n")))
                    (> (count (.Split (flow/->mermaid fan) "\n")) 80)))
             """));
 

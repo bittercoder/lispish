@@ -21,16 +21,33 @@
   "A value that is shown as the Mermaid diagram that the text describes, or as the text where it cannot be drawn."
   (display "text/vnd.mermaid" text))
 
+; Values that are displayed without being of a type of their own, such as the plain maps that describe a flow: a list of
+; (test bundle-function) in the order they were registered, which is asked before the protocol.
+(define %display-hooks (atom '()))
+
+(define (register-display! test bundle)
+  "Makes every value for which (test value) is true displayable, as the bundle that (bundle value) gives. For values that are plain data and so have no type to extend Displayable for."
+  (swap! %display-hooks (lambda (hooks) (append hooks (list (list test bundle))))))
+
+(define (%display-hook value)
+  (first (filter (lambda (hook) ((first hook) value)) (deref %display-hooks))))
+
+(define (%displayable? value) (or (%display-hook value) (satisfies? Displayable value)))
+
+(define (%bundle-of value)
+  (let (hook (%display-hook value))
+    (if hook ((second hook) value) (display-bundle value))))
+
 (define (update-display id value)
   "The displayable value, shown so that it replaces what was shown before with the same id."
-  (displayed (display-bundle value) (str id)))
+  (displayed (%bundle-of value) (str id)))
 
 ; For a host to call: nil for a value that is not displayable, otherwise a list of its update id (or nil) and the pairs
 ; of media type and text, the plain text first. It is an error for the bundle to lack text/plain or to hold anything
 ; but text.
 (define (%display-parts value)
-  (when (satisfies? Displayable value)
-    (let (bundle (display-bundle value))
+  (when (%displayable? value)
+    (let (bundle (%bundle-of value))
       (unless (and (hash-map? bundle) (string? (get bundle "text/plain")))
         (raise-error (str "display-bundle must give a map with text/plain as a string, got " (pr-str bundle))))
       (doseq (k (keys bundle))
