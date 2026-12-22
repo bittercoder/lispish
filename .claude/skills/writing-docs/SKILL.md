@@ -290,6 +290,19 @@ Don't put a map with two or more keys in a `;=>` line: its printed order can dif
 be checked with `;error>`, so run them through the language server. Give a probe script a timeout, because a hang is
 itself a finding.
 
+Check what the tests don't:
+
+- Run `csharp` fences in a scratch project, and `sh` and `curl` examples in a shell. Try setup commands with each SDK
+  version the page names.
+- Run code that's only shown, such as a test double that nothing calls.
+- For an error, check the printed message and what `catch` receives. `;error>` checks only the first, and they differ
+  for .NET exceptions. An `;error>` line has to be the last thing in its fence.
+- Measure a limit or a speed in more than one shape of code before you quote a number. For the browser, publish
+  `src/Lispish.Wasm` and measure there.
+
+An example must not depend on timing. Wait for the state you're about to show, not for a state that usually goes with
+it.
+
 ### 3. Act on the result
 
 | What you found | What to do |
