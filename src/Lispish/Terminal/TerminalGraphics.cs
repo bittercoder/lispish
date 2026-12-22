@@ -82,13 +82,13 @@ public sealed class TerminalGraphics
         {
             if (Png(mediaType, data) is not { } png) continue;
             var columns = KittyGraphics.PixelSize(png) is { } size ? KittyGraphics.FitColumns(size.Width, _columns()) : (int?)null;
+            int? id = null;
             if (display.UpdateId is { } updateId)
             {
                 if (_ids.TryGetValue(updateId, out var old)) _output.Write(KittyGraphics.Delete(old));
-                else _ids[updateId] = _ids.Count + 1;
+                id = _ids[updateId] = _ids.GetValueOrDefault(updateId, _ids.Count + 1);
             }
 
-            var id = display.UpdateId is { } u ? _ids[u] : (int?)null;
             _output.Write(KittyGraphics.Transmit(png, columns, id: id));
             _output.WriteLine();
             return true;
