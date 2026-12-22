@@ -79,6 +79,10 @@ names: demonitor exit exit-reason group-join group-leave group-members group-sen
 area: channels
 guide: channels.md
 names: chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout
+[Flows]
+area: flow
+guide: flow-spec.md
+names: flow/source flow/map flow/filter flow/mapcat flow/batch flow/distinct flow/each flow/split flow/merge flow/mult flow/pub flow/sink flow/subflow
 [The program and .NET]
 guide: dotnet.md dotnet-types.md modules.md loading.md embedding.md repl.md
 names: *args* awaits? dotnet-member-kind dotnet-member-name dotnet-member-params dotnet-member-returns dotnet-member-static dotnet-member? dotnet-type-kind dotnet-type-name dotnet-type-namespace dotnet-type? doc-string gensym load package sharing-check symbol lispish-name-kind lispish-name-name lispish-name?
