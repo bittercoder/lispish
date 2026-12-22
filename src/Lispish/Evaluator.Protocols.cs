@@ -44,10 +44,14 @@ public sealed partial class Evaluator
         RequireBindable(name);
 
         // Every signature is checked before anything is defined.
-        var functions = ImmutableArray.CreateBuilder<GenericFunction>(form.Count - 2);
-        foreach (var signature in form.Rest.Rest)
+        // A string after the name says what the protocol is for, and one after a signature what its function does.
+        var protocolDoc = form.Count > 2 && form[2] is StringValue text ? text.Value : null;
+        var signatures = protocolDoc is null ? form.Rest.Rest : form.Rest.Rest.Rest;
+        var functions = ImmutableArray.CreateBuilder<GenericFunction>(signatures.Count);
+        foreach (var signature in signatures)
         {
-            if (signature is not List { Count: 2 } pair
+            if (signature is not List { Count: 2 or 3 } pair
+                || pair.Count == 3 && pair[2] is not StringValue
                 || pair[0] is not Symbol { Package: null } function || pair[1] is not List parameters)
                 throw new EvalException(
                     $"defprotocol: expected (function (parameter...)), got {signature.ToSyntax()}",
@@ -67,10 +71,10 @@ public sealed partial class Evaluator
                 throw new EvalException(
                     $"defprotocol: {function.Name} is already a generic function", function.Position);
             functions.Add(new GenericFunction(function.Name, parameters.Count)
-                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name });
+                { Parameters = parameters, DefinedAt = parameters.Position, ProtocolName = name.Name, Doc = (pair.Count == 3 ? (StringValue)pair[2] : null)?.Value });
         }
 
-        var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable());
+        var protocol = new ProtocolValue(name.Name, functions.MoveToImmutable()) { Doc = protocolDoc };
         foreach (var function in protocol.Functions) env.Define(function.Name, function);
         env.Define(name.Name, protocol);
         return name;

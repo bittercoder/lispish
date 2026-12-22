@@ -20,6 +20,10 @@ public class ReplPagingTests
     private static string More(int shown) => $"; {shown} shown, more to come. Type (more) for the next page.\n";
 
     [Fact]
+    public void ADisplayableValueIsPrintedAsItsPlainText() =>
+        Assert.Contains("graph TD; A-->B\n", Run("(show-mermaid \"graph TD; A-->B\")\n"));
+
+    [Fact]
     public void FiftyItemsAreShownWhole() => Assert.Contains($"({Numbers(1, 50)})\n", Run(Quoted(50)));
 
     [Fact]

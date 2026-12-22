@@ -122,8 +122,8 @@ internal static partial class ExampleChecker
 
         foreach (var e in expectations.Where(e => e.Kind == ";=>"))
         {
-            // The note that there is more of a long sequence follows its first page.
-            var value = output.LastOrDefault(o => o.Kind == OutputKind.Value && !o.Text.StartsWith("; "))?.Text;
+            // The note that there is more of a long sequence follows its first page. A rich value is compared by its plain text.
+            var value = output.LastOrDefault(o => o.Kind is OutputKind.Value or OutputKind.Rich && !o.Text.StartsWith("; "))?.Text;
             if (value != e.Text)
                 problems.Add($"line {e.Line}: expected ;=> {e.Text}, got {value ?? "no value"}");
         }

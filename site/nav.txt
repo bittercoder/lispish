@@ -42,6 +42,7 @@ strings.md
 interpolation.md
 format.md
 fstr.md
+visuals.md
 [Macros]
 macros.md
 templates.md

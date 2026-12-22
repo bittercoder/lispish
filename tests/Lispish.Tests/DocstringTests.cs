@@ -29,6 +29,11 @@ public class DocstringTests : IDisposable
     }
 
     [Fact]
+    public void AProtocolAndItsFunctionsMayHaveDocstrings() =>
+        Assert.Equal("\"(area s)\\nThe area.\"", Last(
+            "(defprotocol shape \"Things with a size.\" (area (s) \"The area.\")) (doc-string 'area)"));
+
+    [Fact]
     public void AFunction_KeepsALeadingStringAsItsDoc() =>
         Assert.Equal("Adds one.", Run("(define (inc x) \"Adds one.\" (+ x 1))").DocOf("inc"));
 

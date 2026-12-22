@@ -63,7 +63,8 @@ public sealed partial class Evaluator
     {
         env.Define(type.Name, new BuiltinFunction(type.Name, (args, at) => args.Count == type.Fields.Length
             ? new RecordValue(type, [..args]) { Position = at }
-            : throw WrongArity(type, args.Count, definedAt)));
+            : throw WrongArity(type, args.Count, definedAt))
+            { Signature = string.Join(' ', type.Fields), Doc = $"Makes a {type.Name} record from its fields." });
         DefineRecordPredicateAndAccessors(type, env);
     }
 

@@ -4,7 +4,8 @@
 ; host that can draw a media type does, and one that cannot shows the plain text.
 
 (defprotocol Displayable
-  (display-bundle (x)))
+  "What can be shown as more than text. A type that has display-bundle is displayed by a host that can draw what it gives."
+  (display-bundle (x) "A map of media type to text, such as text/html, which must have text/plain, the text for a host that can draw none of the others."))
 
 ; A value that is only for showing: a bundle, and an id if it is to replace what was shown with the same one.
 (defrecord displayed (bundle update-id))

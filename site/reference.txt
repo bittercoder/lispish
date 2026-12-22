@@ -59,12 +59,12 @@ area: collections
 guide: collections.md
 names: assoc dissoc disj hash-map hash-map? immutable? keys vals set set? vector vector? atom atom? compare-and-set! deref reset! swap! ref?
 [Strings, output and formatting]
-area: strings output format-clojure format-dotnet format-cl fstr
-guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md
+area: strings output display format-clojure format-dotnet format-cl fstr
+guide: strings.md characters.md interpolation.md format.md fstr.md formatter.md parinfer.md visuals.md
 see: interpolation.md $
 see: format.md format net-format cj-format printf
 see: common-lisp.md cl-format
-names: pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
+names: display-bundle displayed-bundle displayed-update-id displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
 [Types, unions and matching]
 guide: values.md keywords.md unions.md pattern-matching.md records.md generics.md protocols.md
 see: pattern-matching.md match defpattern
