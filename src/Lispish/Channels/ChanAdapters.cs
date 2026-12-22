@@ -28,8 +28,7 @@ public static class ChanAdapters
     {
         if (chan.Closed.IsCompleted) return new CancellationToken(true);
         var source = new CancellationTokenSource();
-        chan.Closed.ContinueWith(static (_, s) => ((CancellationTokenSource)s!).Cancel(), source,
-            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        OnClosed(chan, static s => ((CancellationTokenSource)s).Cancel(), source);
         return source.Token;
     }
 
@@ -39,10 +38,13 @@ public static class ChanAdapters
         var chan = Chan.Rendezvous();
         if (!token.CanBeCanceled) return chan;
         var registration = token.Register(static c => ((Chan)c!).Close(), chan);
-        chan.Closed.ContinueWith(static (_, r) => ((CancellationTokenRegistration)r!).Dispose(), registration,
-            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        OnClosed(chan, static r => ((CancellationTokenRegistration)r).Dispose(), registration);
         return chan;
     }
+
+    private static void OnClosed(Chan chan, Action<object> action, object state) =>
+        chan.Closed.ContinueWith(static (_, s) => { var (act, st) = ((Action<object>, object))s!; act(st); }, (action, state),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>
     /// Feeds the channel from a <c>ChannelReader&lt;T&gt;</c>, and closes it when the reader completes (with the error if it faulted).
@@ -92,8 +94,7 @@ public static class ChanAdapters
     private static CancellationTokenSource Linked(Chan chan, CancellationToken lifetime)
     {
         var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
-        chan.Closed.ContinueWith(static (_, s) => { try { ((CancellationTokenSource)s!).Cancel(); } catch (ObjectDisposedException) { } },
-            source, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        OnClosed(chan, static s => { try { ((CancellationTokenSource)s).Cancel(); } catch (ObjectDisposedException) { } }, source);
         return source;
     }
 

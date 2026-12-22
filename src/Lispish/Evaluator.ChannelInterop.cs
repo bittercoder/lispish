@@ -90,8 +90,9 @@ public sealed partial class Evaluator
             if (args.Count is < 2 or > 3) throw new EvalException("to-writer takes a channel, a ChannelWriter and optionally :keep-open", default);
             var chan = ChanArgument("to-writer", args, 0);
             var writer = DotNetArgument("to-writer", args, 1, "a ChannelWriter");
-            var keepOpen = args.Count == 3 && args[2] is KeywordValue { Name: "keep-open" }
-                ? true : args.Count == 3 ? throw new EvalException($"to-writer: expected :keep-open, got {args[2].ToSyntax()}", default) : false;
+            if (args.Count == 3 && args[2] is not KeywordValue { Name: "keep-open" })
+                throw new EvalException($"to-writer: expected :keep-open, got {args[2].ToSyntax()}", default);
+            var keepOpen = args.Count == 3;
             return new DotNetObject(Adapt(() => ChanAdapters.PumpToWriter(chan, writer, keepOpen, _adapters.Token)));
         },
             signature: "ch writer [:keep-open]", doc: "Writes each value taken from the channel to a ChannelWriter<T>, waiting while it has no room, and completes the writer when the channel is closed and drained (with the error if it was closed with one) unless :keep-open. If the writer refuses a value the channel is closed with that error. Gives the pump's task.");
