@@ -76,3 +76,12 @@ test("vendoring copies what exists in the repository and names what is missing",
   assert.deepEqual(copied.map(([, to]) => to), ["/media/mermaid.min.js", "/media/lispish-visuals.js"]);
   assert.deepEqual(model.vendorMedia("/nowhere", "/media-empty", { ...files, existsSync: () => false }).sort(), ["lispish-visuals.js", "mermaid.LICENSE", "mermaid.min.js"]);
 });
+
+test("the live panel's page is locked down too, and has the controls the script drives", () => {
+  const html = model.liveHtml({ nonce: "N0NCE", cspSource: "vscode-resource:", viewUri: "vscode-resource:/flow-live.js", mermaidUri: "vscode-resource:/mermaid.min.js", title: "Lispish Flows" });
+  assert.match(html, /default-src 'none'/);
+  assert.match(html, /script-src 'nonce-N0NCE' vscode-resource:/);
+  assert.doesNotMatch(html.replace(/vscode-resource:/g, ""), /https?:\/\//);
+  for (const id of ["picker", "pause", "resume", "drain", "stop", "banner", "diagram", "detail", "tip", "notice"]) assert.match(html, new RegExp(`id="${id}"`));
+  assert.doesNotMatch(html, /onclick=|<script>(?!<)/);
+});

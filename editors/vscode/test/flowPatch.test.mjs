@@ -110,3 +110,11 @@ test("the structure of a graph is the same until its nodes or edges change", () 
   assert.equal(patch.structureKey(g1), patch.structureKey({ ...g1, nodes: [{ id: "a", kind: "source", loc: "x.lsp:3" }] }));
   assert.notEqual(patch.structureKey(g1), patch.structureKey({ ...g1, mermaid: g1.mermaid + "\n  n_c --> n_a" }));
 });
+
+test("a click on a drawn element gives the node id of the graph, however the id is spelled in the mermaid text", () => {
+  const g = { mermaidIds: { "slow-path?": "n_slow_path_q", a: "n_a" } };
+  assert.equal(patch.nodeIdOfElement(g, "flowchart-n_slow_path_q-12"), "slow-path?");
+  assert.equal(patch.nodeIdOfElement(g, "flowchart-n_a-0"), "a");
+  assert.equal(patch.nodeIdOfElement(g, "flowchart-zz-0"), null);
+  assert.equal(patch.nodeIdOfElement(g, undefined), null);
+});

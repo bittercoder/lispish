@@ -145,3 +145,10 @@ export function createPatcher(parts, graph) {
     },
   };
 }
+
+/** The id of the node of the graph that a drawn element stands for (flowchart-n_route-12 gives route), or null. */
+export function nodeIdOfElement(graph, elementId) {
+  const mermaidId = /^flowchart-(.+)-\d+$/.exec(elementId ?? "")?.[1];
+  if (!mermaidId) return null;
+  return Object.keys(graph.mermaidIds ?? {}).find((id) => graph.mermaidIds[id] === mermaidId) ?? null;
+}
