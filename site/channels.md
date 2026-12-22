@@ -350,9 +350,9 @@ vector) is a channel to take from, or a `#(channel value)` pair to put. With `:p
 
 ## Known limits
 
-- Every channel operation a process starts (`chan-take`, `chan-put`, `alts`, `select`, and so `<!` and `>!`) is withdrawn
+- Every `chan-take`, `chan-put`, `alts` or `select` a process starts (and so `<!` and `>!`) is withdrawn
   when that process ends, however it ends (exit, kill, a crash, a linked exit). It leaves no place in the queue of the
   channel, so it cannot swallow a later value, and the pending counts of `chan-info` fall back. If a take had already been
   given a value as the process ended, that value is lost with the process, as a message sent to it would be. A task made
-  in a process is cancelled when the process ends, even if another process holds it, so share the channel and not the task.
+  in a process is cancelled when the process ends, even if another process holds it, so share the channel and not the task. The .NET adapters keep to their own tokens.
 - `mailbox->chan` looks at tags and not patterns.

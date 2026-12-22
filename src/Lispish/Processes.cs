@@ -607,10 +607,11 @@ internal sealed class ProcessSystem
             {
                 reason = exit.Reason;
             }
-            else if (process.Reason is not null)
+            else if ((process.Reason ?? process.Doom) is { } ended)
             {
-                // Ended already, by a signal or by StopProcesses, and what is thrown now is only what that left behind.
-                reason = process.Reason;
+                // Ended already, by a signal or by StopProcesses, and what is thrown now is only what that left behind (a wait
+                // withdrawn as the process ended may throw before the reason is set, so the signal's is looked at too).
+                reason = ended;
             }
             else
             {

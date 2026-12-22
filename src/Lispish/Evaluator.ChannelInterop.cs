@@ -24,7 +24,9 @@ public sealed partial class Evaluator
         if (!lifetime.CanBeCanceled) return start(user);
         if (!user.CanBeCanceled) return start(lifetime);
         var linked = CancellationTokenSource.CreateLinkedTokenSource(user, lifetime);
-        var task = start(linked.Token);
+        Task<T> task;
+        try { task = start(linked.Token); }
+        catch { linked.Dispose(); throw; }
         task.ContinueWith(static (_, s) => ((CancellationTokenSource)s!).Dispose(), linked,
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return task;
