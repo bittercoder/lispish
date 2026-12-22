@@ -1,7 +1,7 @@
 (needs async binding control collections)
 
-; (<! ch) waits for the next value of a channel, which is nil once it is closed and drained. It awaits, so it is used in
-; an async function, a go block or a process.
+; (<! ch) waits for the next value of a channel, which is nil once it is closed and drained. It awaits, so it is used
+; where await is: at the top level, in an async function, a go block or a process.
 (defmacro <! (ch)
   "Waits for the next value of the channel: (await (chan-take ch))."
   `(await (chan-take ,ch)))

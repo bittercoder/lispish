@@ -88,9 +88,23 @@ public sealed partial class Evaluator
         }
     }
 
+    // Whether a macro of the core library puts an await in what it makes, as <! and select do. One that asks awaits?
+    // only does so where what it is given has one already, which is found without it.
+    private static bool AddsWaits(MacroValue macro)
+    {
+        return macro.Body.Any(e => Mentions(e, "await", "<!", ">!")) && !macro.Body.Any(e => Mentions(e, "awaits?"));
+
+        static bool Mentions(SExprBase code, params string[] names) => code switch
+        {
+            Symbol symbol => names.Contains(symbol.Name),
+            List list => list.Any(item => Mentions(item, names)),
+            _ => false
+        };
+    }
+
     // A quick look, so that the macros of code with nothing to wait for are not expanded just to find that out. What
-    // is waited for is written in the code, or made by a macro it uses, though the core library's macros add no waits of their
-    // own. A macro of the program's may make one with any function it calls, so it has to be expanded to know.
+    // is waited for is written in the code, or made by a macro it uses, though few of the core library's macros add a wait
+    // of their own. A macro of the program's may make one with any function it calls, so it has to be expanded to know.
     private bool MightSuspend(SExprBase code, Environment env)
     {
         if (_coreMacros is null) return false;
