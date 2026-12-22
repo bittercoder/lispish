@@ -105,15 +105,14 @@
 (define (%ch-work f shape opts)
   (let (drop-if (get opts :drop-if) skip? (equals (get opts :on-error) :skip))
     (async-lambda (x)
-      (if (and drop-if (let (d (drop-if x)) (if (%ch-task? d) (await d) d)))
-          '()
-          (let (failure (atom nil) result (atom '()))
-            (try
-              (reset! result (shape x (await (%ch-invoke f x opts))))
-              (catch System.Exception e (reset! failure e)))
-            (cond (nil? (deref failure)) (deref result)
-                  skip? '()
-                  :else (throw (deref failure))))))))
+      (let (failure (atom nil) result (atom '()))
+        (try
+          (unless (and drop-if (let (d (drop-if x)) (if (%ch-task? d) (await d) d)))
+            (reset! result (shape x (await (%ch-invoke f x opts)))))
+          (catch System.Exception e (reset! failure e)))
+        (cond (nil? (deref failure)) (deref result)
+              skip? '()
+              :else (throw (deref failure)))))))
 
 ; ---- the workers
 
@@ -259,6 +258,7 @@
                              (swap! n inc)
                              (when (>= (deref n) size) (await (emit! (take!))))))))
             (catch System.Exception e (reset! failure e)))
+          (when (deref failure) (await (%ch-flush out (deref items))))
           (if (deref failure) (do (close! out (deref failure)) (close! in)) (close! out))))
     out))
 
@@ -294,26 +294,32 @@
             (when (zero? (swap! remaining dec)) (close! out)))))
     out))
 
+(define (%ch-check-ports ports)
+  (unless (and (or (vector? ports) (list? ports)) (not (empty? ports)) (every? keyword? ports))
+    (%ch-fail "split" "needs :ports, a vector of keywords"))
+  ports)
+
 (define (ch/split classify & args)
   "(ch/split classify :ports #(:a :b) option... in) sends each item of in to the port (classify item) names, and gives a map from each port to its channel. Each port channel closes when in has. It takes :buffer and :overflow."
   (let (parsed (%ch-args "split" (%ch-allowed :split) 1 (cons classify args))
         opts (get parsed :opts)
         in (get parsed :in)
-        ports (get opts :ports)
+        ports (%ch-check-ports (get opts :ports))
         outs (reduce (lambda (m port) (assoc m port (%ch-out opts))) {} ports)
         close-all! (lambda (e) (doseq (port ports) (if e (close! (get outs port) e) (close! (get outs port)))))
         work (%ch-work classify (lambda (x r) (list r)) opts))
-    (unless (and ports (not (empty? ports))) (%ch-fail "split" "needs :ports, a vector of keywords"))
     (go (let (going (atom true) failure (atom nil))
           (try
             (while (deref going)
                    (let (x (<! in))
                      (if (nil? x)
                          (reset! going false)
-                         (let (port (first (await (work x))) target (get outs port))
-                           (when (nil? target)
-                             (throw (new System.InvalidOperationException (str "ch/split: classify gave " (pr-str port) ", which is not one of the ports " (pr-str ports)))))
-                           (unless (>! target x) (reset! going false) (close! in))))))
+                         (let (classes (await (work x)))
+                           (unless (empty? classes)
+                             (let (port (first classes) target (get outs port))
+                               (when (nil? target)
+                                 (throw (new System.InvalidOperationException (str "ch/split: classify gave " (pr-str port) ", which is not one of the ports " (pr-str ports)))))
+                               (unless (>! target x) (reset! going false) (close! in))))))))
             (catch System.Exception e (reset! failure e) (close! in)))
           (close-all! (deref failure))))
     outs))
@@ -398,12 +404,15 @@
   "(ch/reduce f init in) gives a task for the result of (f result item) over the items of in, from init, once in has closed. A closed-with-error in throws it."
   (%ch-fold f init (%ch-channel "reduce" in)))
 
-(define-async (ch/into coll in)
-  "(ch/into coll in) gives a task for coll with every item of in added, in the order they came, once in has closed. A vector stays a vector, a list a list, and a set or map is added to."
-  (let (items (reverse (await (%ch-fold (lambda (acc x) (cons x acc)) '() (%ch-channel "into" in)))))
+(define-async (%ch-into coll in)
+  (let (items (reverse (await (%ch-fold (lambda (acc x) (cons x acc)) '() in))))
     (cond (vector? coll) (apply vector (concat coll items))
           (list? coll) (apply list (concat coll items))
           :else (reduce conj coll items))))
+
+(define (ch/into coll in)
+  "(ch/into coll in) gives a task for coll with every item of in added, in the order they came, once in has closed. A vector stays a vector, a list a list, and a set or map is added to."
+  (%ch-into coll (%ch-channel "into" in)))
 
 ; ---- the stage table: what a later interpreter calls for an op, with the node's arguments, options and input channel
 
