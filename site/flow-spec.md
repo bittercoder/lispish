@@ -342,7 +342,7 @@ Cycle detection works on the graph after subflows are flattened, using node ids 
 (await (flow/stop fl))              ; end now
 ```
 
-`flow/start` validates, creates one channel per edge (buffer and overflow resolved edge, then producer, then defaults),
+`flow/start` validates (see `check`), creates one channel per edge (buffer and overflow resolved edge, then producer, then defaults),
 starts the workers of each node as [processes](processes.md) and returns the running flow, a value for which the
 functions below work. `flow/status` gives its status:
 
@@ -381,14 +381,14 @@ its result is discarded. Source channels given by the caller are left open.
 Only `:fail-flow` after retries ends the flow:
 
 1. The node becomes `:failed` and records the error.
-2. The flow status becomes `:failing` for the instant it takes, then every other node is cancelled as for `stop`, and all channels are
+2. Every other node is cancelled as for `stop`, and all channels are
    closed *with the error*: a consumer that takes from an edge after it drains gets the error thrown (the channel
    protocol, `(close! ch err)`), so a hand-written stage sitting in the flow sees what happened.
 3. The status becomes `:failed` when all workers have ended. The first failure wins; later errors are kept in
    `(flow/errors fl)`.
 
-(`:failing` is internal; it is never a visible status, because `inspect` of a flow in that instant reports `:running`
-with the failing node's `:state` already `:failed`.)
+Until the last worker has ended, `inspect` reports the status `:running` with the failing node's `:state` already
+`:failed`.
 
 **Close propagation forward.** A node that ends (all inputs closed and drained, or an own `:done`) closes all its
 output channels, normally. Close with error is only for failure. Closing is therefore "data first": items already in
@@ -448,9 +448,8 @@ putting and at least one is waiting to take; `:idle` if the node has not started
 outputs are closed; `:failed` after a failing error. If there is a mix, the first in the order running, blocked-on-put,
 blocked-on-take applies.
 
-`:edges` lists in the order of the renderers (consumer order, then `:in` position). The key `(:from :port :to)` is
-unique per edge unless the same pair appears twice, which is invalid anyway (validation does not allow a node to read the
-same edge twice).
+`:edges` lists in the order of the renderers (consumer order, then `:in` position). The triple `(:from :port :to)` is unique per edge: reading the same
+output twice is a `:bad-option` problem (use a mult for two copies).
 
 **`why-stuck`.** `(flow/why-stuck x)` takes a running flow or a snapshot, and is a pure function of a snapshot. It returns
 
@@ -707,7 +706,7 @@ The shapes for the stages that do not have one output:
 |--------------------------|------------------------------------------------|-----------------|
 | `ch/each f in`           | a task that completes when `in` has drained   | a stage descriptor |
 | `ch/split classify :ports [..] in` | a map from port to channel         | a split descriptor |
-| `ch/merge in...`         | one channel (takes channels, not options last: `(ch/merge opts... in-a in-b)`) | a merge descriptor, no inputs |
+| `ch/merge in...`         | one channel; the exception to channel-last: `(ch/merge opts... in-a in-b)` | a merge descriptor, no inputs |
 | `ch/mult in`             | a mult; `(ch/tap m)` gives a channel           | a mult descriptor |
 | `ch/pub key-fn in`       | a pub; `(ch/sub p topic)` gives a channel      | a pub descriptor |
 | `ch/sink x in`           | a task that completes when `in` has drained    | a sink descriptor |
