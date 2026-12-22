@@ -5,8 +5,14 @@ getting-started.md
 formatter.md
 parinfer.md
 editor-setup.md
+editor-features.md
 editor-warnings.md
+live-flows.md
 debugging.md
+debugging-processes.md
+debugging-library.md
+debugging-flows.md
+tool-protocol.md
 [Lisp for C# developers]
 s-expressions.md
 forms.md

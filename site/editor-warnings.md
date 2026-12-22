@@ -1,57 +1,66 @@
 # Editor warnings
 
-As well as parse errors, the [language server](editor-setup.md) reports mistakes that it can find without running
-your code. It is cautious, so a file with no warnings is not proof that every name is defined.
+The [language server](editor-setup.md) finds some mistakes without running your code, and reports them along with
+parse errors.
+
+```lisp no-run
+(define (area width height) (* width height))
+(area 2)   ; warning: 'area' takes 2 arguments but is given 1
+```
+
+It's cautious, so a file with no warnings can still use a name that isn't defined.
 
 | Code | Reports | Severity |
 | --- | --- | --- |
-| `undefined-symbol` | A name that is not defined | warning |
+| `undefined-symbol` | A name that isn't defined | warning |
 | `wrong-arity` | A call with the wrong number of arguments | warning |
-| `unknown-type` | A .NET type that does not exist | warning |
-| `unknown-member` | A static member that does not exist | warning |
+| `unknown-type` | A .NET type that doesn't exist | warning |
+| `unknown-member` | A static member that doesn't exist | warning |
 | `unawaited-task` | A call to an async function whose task is dropped | warning |
-| `flow` | A [flow or pipeline](flows.md#in-the-editor) that would be refused or has a loose end: an unbound input, a repeated id, a wrong number of inputs, an unread output, a cycle | error |
-| `unused` | An unused local, or an unused private definition | hint |
+| `flow` | A problem in a [flow or pipeline](flows.md#in-the-editor)'s wiring | error |
+| `unused` | An unused local or private definition | hint |
 
-Change a severity, or turn one `off`, with the [settings](editor-setup.md).
+You can change a severity, or turn one `off`, in the [settings](editor-setup.md#settings). Flow problems are reported
+with codes that start `flow-`, such as `flow-unbound-input`. A merge of one input is only a warning.
 
-## Undefined names
+## Names
 
-A name is reported if it is not a local, not defined in the file or brought in by `require` or `load`, and not part
-of the language. Dotted and capitalised names are taken to be .NET types, and quoted data is not checked.
+### Undefined names
 
-Where the server cannot know what a file brings in, it reports no undefined names in it: a plain `require` of a file
-it cannot find, or a `load` inside a function or of a path that is worked out.
+A name is reported if it isn't a local, isn't defined in the file or brought in by `require` or `load`, and isn't part
+of the language. Dotted and capitalized names are taken to be .NET types. Quoted data isn't checked.
 
-The names that `lispish-web` adds, such as `defendpoints`, `serve` and `ok`, are known when some file in the
-workspace has a `defendpoints` form, or requires or loads `web.lsp`.
+A file gets no undefined-name warnings if the server can't know what it brings in. That happens with a plain `require`
+of a file it can't find, or a `load` inside a function or of a computed path.
 
-## Arguments
+The names that `lispish-web` adds, such as `defendpoints`, `serve` and `ok`, are known when a file in the workspace has
+a `defendpoints` form, or requires or loads `web.lsp`.
 
-Calls are checked against functions, macros, generic and protocol functions, records, and the constructors and static
-methods of your classes. Instance methods are not checked, as an object's class is not known from the text. Nor are
-calls with `,@` arguments.
+### Unused names
 
-```lisp
-(define (area width height) (* width height))
-(area 2)
-;error> takes 2 argument(s) but was given 1
-```
+Unused parameters aren't reported. A definition is reported if it's a function, value, macro or record that is private
+and unused. It's private when it's in a module that doesn't export it.
 
-## .NET names
+A file that isn't a module makes everything global, so none of its definitions are reported. `main` is never reported,
+and neither is a name that starts with `_`.
 
-Only types in the `System` namespaces are looked up, in the .NET that the server runs on. Other namespaces, short
-names such as `Math`, and generic types are left alone.
+## Arguments and .NET names
 
-```lisp
-(System.Math:Cube 2)
-;error> Cube
+The server checks argument counts for your functions, macros, generic and protocol functions, records, and the
+constructors and static methods of your classes. It doesn't check built-ins, instance methods or calls that use `,@`.
+
+For .NET, only types in the `System` namespaces are looked up, in the .NET that the server runs on. Other namespaces,
+short names such as `Math`, and generic types are left alone. Missing static members of your own classes are reported
+too.
+
+```lisp no-run
+(System.Math:Cube 2)   ; warning: 'System.Math' has no public static member 'Cube'
 ```
 
 ## Macros
 
-The server can see into your macro if its whole body is one quasiquoted template that unquotes only its own
-parameters:
+The server can see into your macro if its whole body is one quasiquoted template that unquotes only its own parameters.
+It can't have a docstring.
 
 ```lisp
 (defmacro my-let1 (name value & body)
@@ -61,26 +70,21 @@ parameters:
 ;=> 4
 ```
 
-Uses of such a macro are checked as if written out. Other macros are not looked into: what is inside their calls goes
-unchecked, and a top-level call of one, which might define anything, turns off `undefined-symbol` for that file.
+Uses of such a macro are checked as if written out. What's inside calls of any other macro goes unchecked. A top-level
+call of one might define anything, so it turns off `undefined-symbol` for that file.
 
 ## Dropped tasks
 
-A call to a function that the file defines with `define-async` gives a task. If it is a statement of a `define-async`
-or `async-lambda` body, and so is either returned without `await` or dropped when it is not the last, nothing waits
-for it, as with CS4014 in C#. Wrap it in `await`, or keep it with `define`.
+A function defined with `define-async` returns a task. The server warns when a statement in a `define-async` or
+`async-lambda` body calls one without `await`, because nothing waits for the task. This is like CS4014 in C#.
 
 ```lisp
+(define-async (handle name) name)
+
 (define-async (run)
-  (handle "a")   ; reported: a task that nothing waits for
+  (handle "a")            ; reported: nothing waits for this task
   (await (handle "b")))
 ```
 
-Only statements of the body are looked at, and only functions defined in the same file. Returning a task from a plain
-function, or passing one on in a call, is not reported, as that may well be meant.
-
-## Unused names
-
-Unused parameters are not reported. A definition is private, and so reported if unused, when it is a function, value,
-macro or record in a module that does not export it. A file that is not a module makes everything global, so nothing
-in it is reported. `main` is never reported, and nor is any name that starts with `_`.
+Wrap the call in `await`, or keep the task with `define`. The server only looks at statements of the body and only at
+functions defined in the same file. Returning a task from a plain function or passing one to a call isn't reported.

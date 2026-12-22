@@ -1,0 +1,62 @@
+# Editor features
+
+The [language server](editor-setup.md) helps you write, read and change Lispish code without running it. What you see
+depends on which of these features your editor supports.
+
+## Writing code
+
+- **Problems** appear as you type: parse errors with a hint, and [warnings](editor-warnings.md) about names, calls and
+  .NET types.
+- **Completion** offers built-in names, .NET types and members, your definitions, `alias/` for a module's exports,
+  the static members of your classes (`Class:`), local names and keywords such as `:refer`. The chosen item shows its
+  signature and documentation.
+- **Parameter help** shows the function you're calling after a space or `(`, and marks the current parameter. It covers
+  special forms and the forms inside `defclass`, `definterface` and `reify`. A function held in a parameter or `let`
+  has none.
+- **Types** are suggested where you write one, such as a `property`, a return type, `new` or `cast`.
+- **Class bodies** offer `property`, `method`, `static`, `constructor`, `event`, `:extends`, `:implements` and
+  `:attributes` when you type `(`.
+- **Parameter names** are shown before the arguments of calls. They're left out for `& rest` parameters and when the
+  argument has the same name.
+- **Coloring** tells functions, macros, variables, parameters and types apart, if your color theme does.
+
+## Reading code
+
+- **Hover** shows the first line of your definition. For a built-in it shows the signature and documentation.
+- **Go to definition**, **find references** and highlighting respect scope, so a local and a global with the same name
+  are told apart. Quoted text isn't searched, and .NET members aren't followed.
+- **Outline** lists a file's definitions. **Symbol search** covers the workspace and finds names that contain your
+  letters in order.
+- **Reference counts** appear above definitions. In VS Code, click one to list the references.
+- **Call hierarchy** shows what calls a function, macro, method or record constructor, and what it calls.
+- **Folding** and **expand selection** follow lists, strings and comments.
+- **Flows** have a lens above each [`flow` or `pipeline`](flows.md#in-the-editor) form that shows its graph. Problems
+  in the wiring are reported, and node ids have hover, definition and completion.
+
+## Changing code
+
+- **Format** a document or a selection, laid out as [`lispish fmt`](formatter.md) does. A selection formats the whole
+  top-level forms it touches.
+- **Format as you type** indents each new line and formats a top-level form when you close it. In VS Code, turn on
+  `editor.formatOnType`.
+- **Rename** a local in its scope, or a global everywhere it's used, including export lists and importing files.
+- **Quick fixes** add a missing `)`, remove a stray one, close a string or block comment, or add a definition to a
+  module's export list. You can also format just the form you're in.
+
+A rename that would change what some code means is refused. So is renaming a built-in, keyword, literal, .NET name or
+a name that a module doesn't export. A quick fix guesses where a missing bracket or quote goes, so check it.
+
+While a file doesn't parse, the outline and definitions are unavailable. Completion still offers the names from the
+last successful parse, and parameter help, folding and selection still work.
+
+## Workspaces and modules
+
+The server reads every `.lsp` file in the folders you open, except under `bin`, `obj`, `node_modules` and `.git`. It
+reads an open file as it is in the editor, and leaves out a file that doesn't parse.
+
+It follows names between files the way [modules](modules.md) use them: export lists, `require` with `:as`, `:refer` and
+`:rename`, re-exports, and `load` of a literal path. A `require` or `load` inside a function or `let` isn't seen by the
+rest of the file. One under a condition such as `if` has every branch followed.
+
+A name you import with `:rename` belongs to your file. Renaming it changes your file and the files that import it from
+there, but not the module it came from.

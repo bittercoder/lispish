@@ -546,4 +546,4 @@ showing the end, or when you call `(stop-watch handle)` on what `watch` gave.
 the snapshot of the end (the last lines of the first example), and gives a function that unsubscribes. It may be called from any
 thread, and nothing is done for a flow that nobody subscribes to.
 
-A flow that runs under the [debugger](debugging.md#debugging-flows) is shown in its *Flows* scope, with its nodes, edges and diagnosis, and its state is sent as events a tool can draw.
+A flow that runs under the [debugger](debugging-flows.md) is shown in its *Flows* scope, with its nodes, edges and diagnosis, and its state is sent as events a tool can draw.
