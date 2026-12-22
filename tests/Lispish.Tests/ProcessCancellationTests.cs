@@ -112,4 +112,42 @@ public class ProcessCancellationTests : IDisposable
             (doseq (p ps) (await (wait-exit p)))
             (list (await (parked? ch 0 0 0)) (get (chan-info ch) :pending-takes) (get (chan-info ch) :pending-puts))
             """));
+
+    [Fact]
+    public async Task A_killed_pump_leaves_the_channel_to_the_next_taker() =>
+        Assert.Equal("(true 0 5)", await Run(Parked + """
+            (define ch (chan))
+            (define sink (spawn (async-lambda () (receive m m))))
+            (define pump (forward ch sink))
+            (define up (await (parked? ch 1 0 0)))
+            (exit pump :kill)
+            (await (wait-exit pump))
+            (define pending (get (chan-info ch) :pending-takes))
+            (define sender (chan-put ch 5))
+            (list up pending (await (chan-take ch)))
+            """));
+
+    [Fact]
+    public async Task A_process_waiting_on_a_go_block_that_parks_is_withdrawn_when_killed() =>
+        Assert.Equal("(true 0 3)", await Run(Parked + """
+            (define ch (chan))
+            (define p (spawn (async-lambda () (await (go (<! ch))))))
+            (define up (await (parked? ch 1 0 0)))
+            (exit p :kill)
+            (await (wait-exit p))
+            (define pending (get (chan-info ch) :pending-takes))
+            (define sender (chan-put ch 3))
+            (list up pending (await (chan-take ch)))
+            """));
+
+    [Fact]
+    public async Task A_take_with_its_own_token_is_still_cancelled_by_it() =>
+        Assert.Equal("(true :normal)", await Run(Parked + """
+            (define ch (chan))
+            (define source (new System.Threading.CancellationTokenSource))
+            (define p (spawn (async-lambda () (try (await (chan-take ch (.Token source))) (catch System.Exception e :cancelled)))))
+            (define up (await (parked? ch 1 0 0)))
+            (.Cancel source)
+            (list up (await (wait-exit p)))
+            """));
 }

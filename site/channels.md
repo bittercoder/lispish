@@ -350,7 +350,9 @@ vector) is a channel to take from, or a `#(channel value)` pair to put. With `:p
 
 ## Known limits
 
-- A process that is ended while it waits on a channel, as for `<!` outside a `select`, leaves its place in the queue of
-  that channel until a value comes to it, and that value is lost. Closing the channel ends the wait. A pump avoids this
-  by stopping itself in a `select`, so use `stop-forward` and not `(exit pump :kill)`.
+- Every channel operation a process starts (`chan-take`, `chan-put`, `alts`, `select`, and so `<!` and `>!`) is withdrawn
+  when that process ends, however it ends (exit, kill, a crash, a linked exit). It leaves no place in the queue of the
+  channel, so it cannot swallow a later value, and the pending counts of `chan-info` fall back. If a take had already been
+  given a value as the process ended, that value is lost with the process, as a message sent to it would be. A task made
+  in a process is cancelled when the process ends, even if another process holds it, so share the channel and not the task.
 - `mailbox->chan` looks at tags and not patterns.
