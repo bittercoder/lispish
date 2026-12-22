@@ -60,8 +60,8 @@ internal sealed record ReceiveTimeout : AtomBase
 }
 
 /// <summary>
-/// Runs every process on one thread of its own, so that processes never run at the same time, and what they share needs
-/// no locks. The thread is started when there is something to run and ends when nothing is, unless a process is alive,
+/// Runs the processes given to it on one thread of its own, so that what belongs to one of them needs no locks. There is one
+/// of these per thread, so processes on different ones run at the same time. The thread is started when there is something to run and ends when nothing is, unless a process is alive,
 /// as it may be waiting for a message.
 /// </summary>
 internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
@@ -903,8 +903,13 @@ internal sealed class ProcessSystem
     /// An exit signal to a process. One that traps exits is sent it as a message, as (:exit pid reason). Others end with
     /// its reason, unless it is normal, which they ignore. A kill ends even one that traps, with the reason killed.
     /// </summary>
-    public void Signal(LispishProcess target, PidValue from, SExprBase reason, bool kill) =>
+    public void Signal(LispishProcess target, PidValue from, SExprBase reason, bool kill)
+    {
+        // A kill cannot be trapped, so it can be set from here. A process that is busy on its thread then gives way to it
+        // where it next waits, and ends as killed even if its function returns first.
+        if (kill) target.SetDoom(Killed);
         RunOn(target, () => SignalHere(target, from, reason, kill));
+    }
 
     // The same, on the thread of the process that is signalled.
     private void SignalHere(LispishProcess target, PidValue from, SExprBase reason, bool kill)
