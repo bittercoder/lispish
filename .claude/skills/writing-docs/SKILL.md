@@ -17,7 +17,7 @@ The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/
 feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
 [README](../../../README.md#writing-pages).
 
-This guide covers the pages in `site/`, including long reference pages such as `flow-spec.md`. The marketing copy on
+This guide covers the pages in `site/`, including reference pages such as `flow-spec.md`. The marketing copy on
 `index.md` has its own voice, but its claims still have to be [accurate](#checking-facts).
 
 ## The reader
@@ -293,7 +293,8 @@ itself a finding.
 Check what the tests don't:
 
 - Run `csharp` fences in a scratch project, and `sh` and `curl` examples in a shell. Try setup commands with each SDK
-  version the page names.
+  version the page names. A `csharp` example run as a file-based app needs `#:property PublishAot=false`, or the evaluator
+  throws.
 - Run code that's only shown, such as a test double that nothing calls.
 - For an error, check the printed message and what `catch` receives. `;error>` checks only the first, and they differ
   for .NET exceptions. An `;error>` line has to be the last thing in its fence.
