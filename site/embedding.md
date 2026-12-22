@@ -1,7 +1,7 @@
 # Embedding Lispish
 
 A .NET program can run Lispish: give it source, add functions written in C#, call functions that the source defines,
-and show its errors. To serve HTTP from C#, see [Serving HTTP](web.md#serving-from-c). The C# on this page does not run in the browser.
+and show its errors. To serve HTTP from C#, see [Serving HTTP](web-services.md#serving-from-c). The C# on this page does not run in the browser.
 
 ## Reference the project
 

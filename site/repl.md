@@ -45,5 +45,5 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
 - **Format** lays the input out, breaking lines longer than 60 characters.
 - **Stop** appears when code has run for two seconds, and ends it. The session is lost with it.
 
-There are no packages, threads or web servers in the browser, and recursion that is not in tail position goes only
-about 180 calls deep.
+There are no packages, threads or web servers in the browser. Recursion that isn't in tail position goes only a
+[couple of hundred calls deep at most](browser.md#stack-depth).

@@ -249,7 +249,7 @@ place, so on this page the diagram changes as the flow goes on:
 ```
 
 In an editor, the debugger shows the same flow in a panel while the program runs, and a web host serves it
-([watching flows live](live-flows.md), [serving flows](web.md)). A flow that fails to be watched live can
+([watching flows live](live-flows.md), [serving flows](web-flows.md)). A flow that fails to be watched live can
 still be dumped at any time with `(println (flow/->ascii (flow/inspect running)))`.
 
 ### Why is it stuck?

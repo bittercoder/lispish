@@ -1,8 +1,11 @@
 # Loading modules
 
+`require` evaluates a [module](modules.md) once and remembers it. You can reload it, require it by name, and ask which
+modules are loaded.
+
 ## Loading once
 
-A module is evaluated once, however many times it is required. `:reload true` evaluates it again and points the alias
+A module is evaluated once, however many times you require it. `:reload true` evaluates it again and points the alias
 at the new definitions. Files that required the old version keep it until they reload too.
 
 ```lisp
@@ -21,23 +24,28 @@ v/number
 ;=> 2
 ```
 
+Two files can't require each other. It's an error that starts `require: circular reference to`.
+
 ## Requiring by name
 
-A module can be required by name, without quotes. `(require acme.strings :as s)` looks for `acme/strings.lsp` beside
-the file that asks, then in each folder above it, then in the folder the program was started in.
+You can require a module by name, without quotes. `(require acme.strings :as s)` looks for `acme/strings.lsp` in these
+places, in order:
+
+1. The folder of the file that requires it.
+2. Each folder above that one.
+3. The folder the program was started in.
+4. The modules that ship with the language. There is one, [`common-lisp`](common-lisp.md).
 
 ```lisp no-run
 (require acme.strings :as s)
 (s/shout "hello")
 ```
 
-A module that ships with the language is looked for last, so a file of the same name is used instead. The one there is [`common-lisp`](common-lisp.md).
-
-Module names are unique across a program: a second file that declares the same name is an error.
+A module's name must be unique in a program. A second file that declares the same name is an error.
 
 ## Looking around
 
-`(modules)` lists the names of the loaded modules, and `(names)` called inside a module lists what that module can see.
+`(modules)` lists the names of the loaded modules. `(names)`, called inside a module, lists what that module can see.
 
 ```lisp
 (System.IO.File:WriteAllText "tools.lsp" "(module demo.tools (export))")
@@ -46,15 +54,15 @@ Module names are unique across a program: a second file that declares the same n
 ;=> ("demo.tools")
 ```
 
-In a REPL, `(in-module demo.tools)` makes what you type run inside a loaded module, with its private names visible, and
-`(in-module)` goes back. The terminal REPL also completes `alias/` with the module's exports.
+In a REPL, `(in-module demo.tools)` evaluates what you type inside a loaded module, where its private names are
+visible. `(in-module)` goes back. The terminal REPL also completes `alias/` with the module's exports.
 
-## Files that are not modules
+## Files that aren't modules
 
-A file without a `module` form defines into the global scope. `(load "file.lsp")` runs such a file each time it is
-called, and refuses a module.
+A file without a `module` form defines its names in the global scope. `(load "file.lsp")` runs such a file each time
+you call it. `load` throws for a module.
 
 ## Speed
 
-Code in a module looks up global names such as `+` without the cache that top-level code has. A recursive Fibonacci
-was around 12-15% slower in a module than at the top level.
+Code in a module looks in the module's own names before it reaches global ones such as `+`. This costs a little: a
+recursive Fibonacci was about 5% slower in a module than at the top level.
