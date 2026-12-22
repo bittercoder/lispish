@@ -285,7 +285,7 @@ public class FlowRunTests : IDisposable
             (define fl (flow/start g))
             (define status (await (flow/wait fl)))
             (define err (try (await (flow/result fl)) (catch FlowFailed e e)))
-            (list status (.Node err) (.Item err) (.Attempts err) (and (= err (flow/error fl)) (= (count (flow/errors fl)) 1)))
+            (list status (.Node err) (.Item err) (.Attempts err) (and (= err (flow/error fl)) (= (%flow-count (flow/errors fl)) 1)))
             """));
     }
 
@@ -608,7 +608,34 @@ public class FlowRunTests : IDisposable
             """));
     }
 
-    // ---- lifecycle
+    [Fact]
+    public async Task A_sink_function_under_skip_is_not_reported_as_a_failure()
+    {
+        Assert.Equal("(:completed 0 1)", await Go(Boom + """
+            (define fl (flow/start (flow ss
+              (src (flow/source (list 1 2 3)))
+              (snk (flow/sink boom-on-two :on-error :skip) :in src))))
+            (list (await (flow/wait fl)) (%flow-count (flow/errors fl)) (get (get (flow/%node-stats fl) 'snk) :errors))
+            """));
+    }
+
+    [Fact]
+    public async Task A_graph_that_ends_in_no_sink_is_refused()
+    {
+        Assert.Equal("true", await Go("""
+            (define g (flow/append-node (flow/append-node (flow/graph 'x) 'src (flow/node (flow/source '(1)) '())) 'm (flow/node (flow/map inc) '(src))))
+            (try (flow/start g) false (catch FlowInvalid e true))
+            """));
+    }
+
+    [Fact]
+    public async Task An_unknown_start_option_is_refused()
+    {
+        Assert.Equal("true", await Go("""
+            (define g (flow o (src (flow/source '(1))) (snk (flow/sink identity) :in src)))
+            (try (flow/start g :nmae "x") false (catch System.Exception e true))
+            """));
+    }
 
     [Fact]
     public async Task Stop_ends_a_flow_in_flight_and_leaves_no_pending_operations()

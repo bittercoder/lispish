@@ -462,6 +462,8 @@
 (define (flow/start graph & options)
   "(flow/start graph [:name n]) checks the graph, flattens its subflows, makes a channel for each edge, starts every node, and gives the running flow: a map with :kind :running-flow, :id, :name, :graph (the graph as given), :flat (the graph with its subflows inlined, which is what runs) and the state the other flow/ functions use. Pass it to flow/status, pause, resume, drain, stop, wait, result, error and errors."
   (let (given (%flow-pairs options)
+        _ (doseq (k (keys given))
+            (unless (equals k :name) (raise-error (str "flow/start: unknown option " (pr-str k) ", the option is :name"))))
         _ (flow/check graph)
         _ (%frun-check-startable graph)
         flat (flow/inline graph)
@@ -508,9 +510,10 @@
 (define (flow/pause fl)
   "Stops the flow starting new work: sources stop pulling, and a worker that is working on an item finishes it and puts its result, but starts no other until flow/resume. Buffers keep their items. Gives a task for the status, which is :paused unless the flow was not running (then it is the status it had)."
   (%frun-flow "flow/pause" fl)
-  (when (and (not (deref (get fl :cancelled))) (compare-and-set! (get fl :status) :running :paused))
-    (reset! (get fl :gate) (promise-chan))
-    (when (deref (get fl :cancelled)) (%frun-open-gate! fl)))
+  (when (and (equals (deref (get fl :status)) :running) (not (deref (get fl :cancelled))))
+    (compare-and-set! (get fl :gate) nil (promise-chan))
+    (when (or (not (compare-and-set! (get fl :status) :running :paused)) (deref (get fl :cancelled)))
+      (%frun-open-gate! fl)))
   (go (flow/status fl)))
 
 (define (flow/resume fl)
