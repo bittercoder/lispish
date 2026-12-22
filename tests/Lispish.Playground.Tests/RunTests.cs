@@ -32,6 +32,18 @@ public class RunTests
     }
 
     [Fact]
+    public async Task AProcessThatCrashes_IsReportedAsAnErrorWithItsColours()
+    {
+        var output = await Run("(define p (spawn (async-lambda () (throw (new System.InvalidOperationException \"oops\"))))) (await (wait-exit p))");
+
+        var error = Assert.Single(output, o => o.Kind == OutputKind.Error);
+        Assert.StartsWith("Process #<pid", error.Text);
+        Assert.Contains("crashed:\n", error.Text);
+        Assert.NotEmpty(error.Spans);
+        Assert.DoesNotContain(output, o => o.Kind == OutputKind.Printed && o.Text.Contains("crashed"));
+    }
+
+    [Fact]
     public async Task ACodeThatEndsWithinTheLimit_IsRunToTheEnd() =>
         Assert.Equal([Value("3")], await RunLimited("(+ 1 2)", 100_000));
 
