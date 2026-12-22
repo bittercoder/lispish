@@ -138,8 +138,8 @@ endpoint is slower than the rest, because its .NET code is made then.
 
 ### Result helpers
 
-An `IResult` endpoint chooses its status and body as it runs. Its body has to end with one of these, and returning
-`nil` is a 500.
+An `IResult` endpoint chooses its status and body as it runs. Its body has to end with one of these. If it gives `nil`,
+the response is a 500 and the server's error names the endpoint.
 
 | Call | Response |
 | --- | --- |

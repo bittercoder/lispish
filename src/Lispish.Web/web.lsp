@@ -28,6 +28,12 @@
     (throw (new System.ArgumentException
                 (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")))))
 
+; Nil is no result, which ASP.NET would only report as a null reference.
+(define (%endpoint-result value endpoint)
+  (if (nil? value)
+      (raise-error (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult. End it with a result helper, such as (ok x) or (not-found)"))
+      value))
+
 ; (verb route (parameter...) [ReturnType] [(:attributes ...)] body...) as a static method of the endpoint class.
 (define (endpoint-member clause)
   (let (verb (first clause)
@@ -45,7 +51,12 @@
         written (and (not (empty? body)) (list? (first body)) (not (empty? (first body)))
                      (equals (first (first body)) :attributes))
         extra (if written (rest (first body)) ())
-        body (if written (rest body) body))
+        body (if written (rest body) body)
+        named (pr-str returns)
+        body (if (or (.EndsWith named "IResult") (.EndsWith named "IResult>"))
+                 (list `(%endpoint-result (do ,@body)
+                                          ,(System.String:Concat (.ToUpperInvariant (pr-str verb)) " " route)))
+                 body))
     `(static ,(endpoint-name verb route) ,parameters ,returns
        (:attributes (,(endpoint-verb-attribute verb) ,route) ,@extra)
        ,@body)))
