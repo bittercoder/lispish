@@ -488,6 +488,20 @@ they finish, and only the order of the items *within one `mapcat` result* is kep
 no output order. Across different edges and into a `:merge` there is never a guarantee, except that each input's own order is kept.
 `:batch` and `:distinct` are sequential and keep the order.
 
+### As built
+
+How `flow/start` and the lifecycle functions behave where this page leaves a choice. The examples are in [Flows and pipelines](flows.md).
+
+- `flow/start` checks the graph and inlines its subflows (`flow/inline`), so the nodes that run, and the ids `inspect` reports, are the flattened ones. A graph with open `:inputs` or `:outputs` is refused. The running flow is a map with `:kind :running-flow`, `:graph`, `:flat`, `:name`, `:id` and the state its functions use.
+- Stages, `merge`, `split` and `:each` run on the same `:run` functions as the eager `ch/` stages, which are given `:on-error :skip` and no `:retry`: the flow wraps each node's function itself, so the retries, the backoff, the counters and the policy (`:fail-flow`, `:skip`, `:dead-letter`) are the flow's, and an error in `:drop-if` is handled as an error of the node. A failure of a `mult`'s or `pub`'s key function, of a `batch` or `distinct`, or of a source fails the flow at once, whatever the policy.
+- A `split` has one buffer for all of its ports, which is the first of its edges that sets one, else the node's. The taps of a `mult` and the topics of a `pub` are sized per edge.
+- `:dead-letter` names a channel, which is put to (and is not closed), or the id of a sink of the flow, which then reads that sink's own input merged with the dead letters and ends after the other sinks have.
+- `pause` holds each worker before it calls the node's function, and a source before it pulls, so an item that was already taken waits for `resume` in the worker. `stop` cancels waits (including a wait for an async function's task) and discards what is in the channels; a function that is running is allowed to return.
+- Channels given to the flow are never closed by `stop` or by failure, only by `:close-source` and `:close-sink` when the flow ends them.
+- The status of a flow that has ended without failing is `:completed`, as in the table above. `flow/result` gives a map from the id of each sink or `:each` whose task gave a value to that value (empty for the usual sinks, whose work is their effect).
+- `(flow/%node-stats fl)` and `(flow/%edge-stats fl)` are what `inspect` is built from: the first is a map from node id to `{:kind :op :state :workers :in :out :dropped :errors :last-error}` (`:workers` is `#(busy total)`), the second a vector in edge order of `{:from :port :to :into :buffer :overflow :depth :cap :pending-puts :pending-takes :closed :error :in :out :dropped}`. A node's `:in` and `:out` are the totals through the channels on its edges, and a source's `:in` is the items it pulled.
+- Not done: a `mult` whose taps have all ended keeps taking and dropping items rather than closing its input, so backward close ends at the mult.
+
 ## Inspection
 
 `(flow/inspect fl)` returns a snapshot, a plain map; `(flow/inspect graph)` gives the same shape for a graph that is not

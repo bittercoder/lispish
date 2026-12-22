@@ -10,32 +10,32 @@
 
 ; ---- small helpers
 
-(define %fr-ids (atom 0))
+(define %frun-ids (atom 0))
 
-(define (%fr-now) (.ToUnixTimeMilliseconds System.DateTimeOffset:UtcNow))
+(define (%frun-now) (.ToUnixTimeMilliseconds System.DateTimeOffset:UtcNow))
 
-(define (%fr-in? x xs) (some (lambda (y) (equals x y)) xs))
+(define (%frun-in? x xs) (some (lambda (y) (equals x y)) xs))
 
-(define (%fr-task? x) (instance? (typeof System.Threading.Tasks.Task) x))
+(define (%frun-task? x) (instance? (typeof System.Threading.Tasks.Task) x))
 
-(define (%fr-cancelled-error) (new System.OperationCanceledException "the flow was stopped"))
+(define (%frun-cancelled-error) (new System.OperationCanceledException "the flow was stopped"))
 
-(define (%fr-cancelled? e) (instance? (typeof System.OperationCanceledException) e))
+(define (%frun-cancelled? e) (instance? (typeof System.OperationCanceledException) e))
 
-(define (%fr-node fl id) (get (get (get fl :flat) :nodes) id))
+(define (%frun-node fl id) (get (get (get fl :flat) :nodes) id))
 
-(define (%fr-count xs) (if (empty? xs) 0 (count xs)))
+(define (%frun-count xs) (if (empty? xs) 0 (count xs)))
 
 ; ---- settings of a node: its options, then the matching policy, then the graph's defaults
 
-(define (%fr-eff fl node k)
+(define (%frun-eff fl node k)
   (let (opts (or (get node :opts) {}) defaults (or (get (get fl :flat) :defaults) {}))
     (cond (has? opts k) (get opts k)
           (has? defaults k) (get defaults k)
           :else (get flow/default-options k))))
 
 ; k is the key of the option on the node, pk the key of the same thing in a policy.
-(define (%fr-resolve fl id node k pk)
+(define (%frun-resolve fl id node k pk)
   (let (opts (or (get node :opts) {}) flat (get fl :flat))
     (if (has? opts k)
         (get opts k)
@@ -44,18 +44,18 @@
                 (has? (or (get flat :defaults) {}) k) (get (get flat :defaults) k)
                 :else (get flow/default-options k))))))
 
-(define (%fr-policy fl id node)
-  (hash-map :retry (or (%fr-resolve fl id node :retry :retry) 0)
-            :backoff (%fr-resolve fl id node :backoff :backoff)
-            :action (or (%fr-resolve fl id node :on-error :then) :fail-flow)))
+(define (%frun-policy fl id node)
+  (hash-map :retry (or (%frun-resolve fl id node :retry :retry) 0)
+            :backoff (%frun-resolve fl id node :backoff :backoff)
+            :action (or (%frun-resolve fl id node :on-error :then) :fail-flow)))
 
 ; The buffer and overflow of an edge: its own, else the producer's, else the defaults. Without a buffer there is no overflow.
-(define (%fr-size fl producer e)
-  (let (buffer (or (and e (get e :buffer)) (%fr-eff fl producer :buffer))
-        overflow (or (and e (get e :overflow)) (%fr-eff fl producer :overflow)))
+(define (%frun-size fl producer e)
+  (let (buffer (or (and e (get e :buffer)) (%frun-eff fl producer :buffer))
+        overflow (or (and e (get e :overflow)) (%frun-eff fl producer :overflow)))
     (list buffer (if (zero? buffer) :block overflow))))
 
-(define (%fr-chan size)
+(define (%frun-chan size)
   (let (buffer (first size) overflow (second size))
     (cond (zero? buffer) (chan)
           (equals overflow :block) (chan buffer)
@@ -63,67 +63,67 @@
 
 ; ---- edges
 
-(define (%fr-key to i) (str to "#" i))
+(define (%frun-key to i) (str to "#" i))
 
-(define (%fr-edges flat)
+(define (%frun-edges flat)
   (%flow-vec
    (apply concat
           (map (lambda (id)
                  (let (ins (or (get (get (get flat :nodes) id) :in) #()))
                    (map (lambda (i)
                           (let (e (nth i ins))
-                            (assoc (assoc (assoc e :to id) :idx i) :key (%fr-key id i))))
-                        (range (%fr-count ins)))))
+                            (assoc (assoc (assoc e :to id) :idx i) :key (%frun-key id i))))
+                        (range (%frun-count ins)))))
                (get flat :order)))))
 
-(define (%fr-out-edges fl id)
+(define (%frun-out-edges fl id)
   (filter (lambda (e) (equals (get e :from) id)) (get fl :edges)))
 
-(define (%fr-register! fl e ch)
+(define (%frun-register! fl e ch)
   (swap! (get fl :chans) (lambda (m) (assoc m (get e :key) ch))))
 
-(define (%fr-input fl id i) (get (deref (get fl :chans)) (%fr-key id i)))
+(define (%frun-input fl id i) (get (deref (get fl :chans)) (%frun-key id i)))
 
-(define (%fr-inputs fl id node)
-  (map (lambda (i) (%fr-input fl id i)) (range (%fr-count (get node :in)))))
+(define (%frun-inputs fl id node)
+  (map (lambda (i) (%frun-input fl id i)) (range (%frun-count (get node :in)))))
 
-(define (%fr-all-chans fl)
+(define (%frun-all-chans fl)
   (concat (vals (deref (get fl :chans))) (deref (get fl :extra))))
 
 ; ---- failure, and shutting down
 
-(define (%fr-discard! c)
+(define (%frun-discard! c)
   (try (while (poll! c) nil) (catch System.Exception e nil)))
 
-(define (%fr-open-gate! fl)
+(define (%frun-open-gate! fl)
   (let (g (deref (get fl :gate)))
     (when g (reset! (get fl :gate) nil) (close! g))))
 
 ; Cancels every worker at its next wait and closes every channel the flow made, with the error if there is one. Items still
 ; in the channels are discarded, so that no more calls are made on them.
-(define (%fr-shutdown! fl err)
+(define (%frun-shutdown! fl err)
   (reset! (get fl :cancelled) true)
   (close! (get fl :halt))
   (close! (get fl :cancel))
-  (%fr-open-gate! fl)
-  (let (chans (%fr-all-chans fl))
+  (%frun-open-gate! fl)
+  (let (chans (%frun-all-chans fl))
     (doseq (c chans) (if err (close! c err) (close! c)))
-    (doseq (c chans) (%fr-discard! c))))
+    (doseq (c chans) (%frun-discard! c))))
 
-(define (%fr-note-error! ns x e attempt)
+(define (%frun-note-error! ns x e attempt)
   (swap! (get ns :errors) inc)
-  (reset! (get ns :last-error) (hash-map :at (%fr-now) :message (.Message e) :item x :attempt attempt)))
+  (reset! (get ns :last-error) (hash-map :at (%frun-now) :message (.Message e) :item x :attempt attempt)))
 
 ; A node's failure: the first one ends the flow, and later ones are kept.
-(define (%fr-fail! fl id x e attempts)
+(define (%frun-fail! fl id x e attempts)
   (unless (deref (get fl :stop-requested))
     (let (err (new FlowFailed (str "flow " (get fl :name) ": node " id ": " (.Message e)) id x attempts e))
       (swap! (get fl :errors) (lambda (xs) (append xs (list err))))
       (when (get (get fl :ns) id) (reset! (get (get (get fl :ns) id) :failed) true))
       (when (compare-and-set! (get fl :error) nil err)
-        (%fr-shutdown! fl err)))))
+        (%frun-shutdown! fl err)))))
 
-(define (%fr-finish! fl)
+(define (%frun-finish! fl)
   (let (status (cond (deref (get fl :error)) :failed
                      (deref (get fl :stop-requested)) :stopped
                      :else :completed))
@@ -132,141 +132,141 @@
 
 ; ---- calling a node's function
 
-(define-async (%fr-wait-gate fl)
+(define-async (%frun-wait-gate fl)
   (let (g (deref (get fl :gate)))
     (when g (<! g))))
 
 ; Waits for the result of a task, or for the flow to be cancelled.
-(define-async (%fr-await-or-cancel fl task)
+(define-async (%frun-await-or-cancel fl task)
   (let (c (chan 1))
     (go (try (>! c (vector :ok (await task)))
           (catch System.Exception e (>! c (vector :err e)))))
     (let (r (nth 0 (await (alts (list (get fl :cancel) c)))))
-      (cond (nil? r) (throw (%fr-cancelled-error))
+      (cond (nil? r) (throw (%frun-cancelled-error))
             (equals (nth 0 r) :ok) (nth 1 r)
             :else (throw (nth 1 r))))))
 
 ; Puts to a channel that is not the flow's, and gives up when the flow is cancelled. True if it was accepted.
-(define-async (%fr-put! fl to x)
+(define-async (%frun-put! fl to x)
   (select :priority
           ((<! (get fl :cancel)) _ false)
           ((>! to x) accepted accepted)))
 
-(define-async (%fr-dead-letter! fl id x e)
+(define-async (%frun-dead-letter! fl id x e)
   (let (dl (get fl :dl) record (hash-map :node id :value x :error e))
-    (unless (and dl (await (%fr-put! fl dl record)))
+    (unless (and dl (await (%frun-put! fl dl record)))
       (when (and (nil? dl) (not (deref (get fl :cancelled))))
-        (%fr-fail! fl id x e 1)))))
+        (%frun-fail! fl id x e 1)))))
 
 ; What a node does once its retries are used up.
-(define-async (%fr-exhausted! fl id ns x e attempts policy)
+(define-async (%frun-exhausted! fl id ns x e attempts policy)
   (let (action (get policy :action))
     (cond (equals action :skip) (swap! (get ns :dropped) inc)
-          (equals action :dead-letter) (await (%fr-dead-letter! fl id x e))
-          :else (%fr-fail! fl id x e attempts))))
+          (equals action :dead-letter) (await (%frun-dead-letter! fl id x e))
+          :else (%frun-fail! fl id x e attempts))))
 
 ; Calls (f x), retrying as the policy says, and gives the result. A failure that the policy handles is thrown after it has been
 ; handled, to be dropped by the stage, which is given :on-error :skip for that reason. check validates a result.
-(define-async (%fr-attempt fl id ns f x policy check)
+(define-async (%frun-attempt fl id ns f x policy check)
   (let (retries (get policy :retry)
         attempt (atom 0)
         failure (atom nil)
         result (atom nil)
         done (atom false))
     (while (not (deref done))
-           (when (deref (get fl :cancelled)) (throw (%fr-cancelled-error)))
+           (when (deref (get fl :cancelled)) (throw (%frun-cancelled-error)))
            (reset! failure nil)
            (try
              (let (r (f x))
-               (reset! result (check (if (%fr-task? r) (await (%fr-await-or-cancel fl r)) r))))
+               (reset! result (check (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r))))
              (catch System.Exception e (reset! failure e)))
            (let (e (deref failure))
              (cond (nil? e) (reset! done true)
-                   (%fr-cancelled? e) (throw e)
+                   (%frun-cancelled? e) (throw e)
                    :else
                    (do (swap! attempt inc)
-                     (%fr-note-error! ns x e (deref attempt))
+                     (%frun-note-error! ns x e (deref attempt))
                      (if (<= (deref attempt) retries)
                          (let (ms (%ch-backoff-ms (get policy :backoff) (- (deref attempt) 1)))
                            (when (pos? ms) (await (alts (list (timeout ms) (get fl :cancel))))))
-                         (do (await (%fr-exhausted! fl id ns x e (deref attempt) policy))
+                         (do (await (%frun-exhausted! fl id ns x e (deref attempt) policy))
                            (throw e)))))))
     (deref result)))
 
-(define (%fr-wrap fl id node ns f check)
-  (let (policy (%fr-policy fl id node))
+(define (%frun-wrap fl id node ns f check)
+  (let (policy (%frun-policy fl id node))
     (async-lambda (x)
-      (await (%fr-wait-gate fl))
+      (await (%frun-wait-gate fl))
       (swap! (get ns :busy) inc)
       (try
-        (await (%fr-attempt fl id ns f x policy check))
+        (await (%frun-attempt fl id ns f x policy check))
         (finally (swap! (get ns :busy) dec))))))
 
 ; :drop-if with the node's policy; an item it fails on is dropped when the policy drops it.
-(define (%fr-wrap-drop-if fl id node ns pred)
-  (let (policy (%fr-policy fl id node))
+(define (%frun-wrap-drop-if fl id node ns pred)
+  (let (policy (%frun-policy fl id node))
     (async-lambda (x)
       (let (failure (atom nil) result (atom false))
         (try
           (let (r (pred x))
-            (reset! result (if (%fr-task? r) (await (%fr-await-or-cancel fl r)) r)))
+            (reset! result (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r)))
           (catch System.Exception e (reset! failure e)))
         (let (e (deref failure))
-          (if (and e (not (%fr-cancelled? e)))
-              (do (%fr-note-error! ns x e 1)
-                (await (%fr-exhausted! fl id ns x e 1 policy))
+          (if (and e (not (%frun-cancelled? e)))
+              (do (%frun-note-error! ns x e 1)
+                (await (%frun-exhausted! fl id ns x e 1 policy))
                 true)
               (deref result)))))))
 
 ; ---- the arguments of a stage's run function
 
-(define %fr-reserved '(:id :label :retry :backoff :on-error :drop-if :buffer :overflow :parallel :ordered :dead-letter))
+(define %frun-reserved '(:id :label :retry :backoff :on-error :drop-if :buffer :overflow :parallel :ordered :dead-letter))
 
-(define (%fr-run-args fl id node ns size f check)
+(define (%frun-run-args fl id node ns size f check)
   (let (op (or (get node :op) (get node :kind))
         entry (flow/stage op)
         allowed (get entry :opts)
         names (get entry :args)
         fn-arg (get entry :fn-arg)
         opts (or (get node :opts) {})
-        excluded (concat %fr-reserved (map %flow-kw names))
-        wrapped (if (and f (%flow-fn? f)) (%fr-wrap fl id node ns f check) f)
+        excluded (concat %frun-reserved (map %flow-kw names))
+        wrapped (if (and f (%flow-fn? f)) (%frun-wrap fl id node ns f check) f)
         positional (map (lambda (n) (if (equals n fn-arg) wrapped (get opts (%flow-kw n)))) names)
-        plain (filter (lambda (k) (and (%fr-in? k allowed) (not (%fr-in? k excluded)))) (keys opts))
+        plain (filter (lambda (k) (and (%frun-in? k allowed) (not (%frun-in? k excluded)))) (keys opts))
         pairs (apply concat (map (lambda (k) (list k (get opts k))) plain))
         drop-if (get opts :drop-if)
         mine (concat
-              (if (%fr-in? :buffer allowed) (list :buffer (first size)) '())
-              (if (and (%fr-in? :overflow allowed) (not (equals (second size) :block))) (list :overflow (second size)) '())
-              (if (%fr-in? :parallel allowed) (list :parallel (%fr-eff fl node :parallel)) '())
-              (if (%fr-in? :ordered allowed) (list :ordered (%fr-eff fl node :ordered)) '())
-              (if (and drop-if (%fr-in? :drop-if allowed)) (list :drop-if (%fr-wrap-drop-if fl id node ns drop-if)) '())
-              (if (%fr-in? :on-error allowed) (list :on-error :skip) '())))
+              (if (%frun-in? :buffer allowed) (list :buffer (first size)) '())
+              (if (and (%frun-in? :overflow allowed) (not (equals (second size) :block))) (list :overflow (second size)) '())
+              (if (%frun-in? :parallel allowed) (list :parallel (%frun-eff fl node :parallel)) '())
+              (if (%frun-in? :ordered allowed) (list :ordered (%frun-eff fl node :ordered)) '())
+              (if (and drop-if (%frun-in? :drop-if allowed)) (list :drop-if (%frun-wrap-drop-if fl id node ns drop-if)) '())
+              (if (%frun-in? :on-error allowed) (list :on-error :skip) '())))
     (hash-map :run (get entry :run) :positional positional :options (concat pairs mine))))
 
 ; ---- the nodes
 
 ; A terminal node ends a branch, and the flow is complete when every terminal has finished. A failure of its task that no
 ; node reported (a source or a mult's key function, which has no policy) fails the flow at the terminal that saw it.
-(define (%fr-terminal? node)
+(define (%frun-terminal? node)
   (or (equals (get node :kind) :sink) (and (equals (get node :kind) :stage) (equals (get node :op) :each))))
 
-(define (%fr-watch! fl id ns task main?)
+(define (%frun-watch! fl id ns task main?)
   (go (try
         (let (v (await task))
           (unless (nil? v) (swap! (get fl :results) (lambda (m) (assoc m id v)))))
         (catch System.Exception e
-          (unless (or (deref (get fl :cancelled)) (%fr-cancelled? e))
-            (%fr-fail! fl id nil e 1))))
+          (unless (or (deref (get fl :cancelled)) (%frun-cancelled? e))
+            (%frun-fail! fl id nil e 1))))
       (reset! (get ns :ended) true)
       (when main?
         (when (and (zero? (swap! (get fl :main-remaining) dec)) (get fl :dl-sink))
           (close! (get fl :dl))))
       (when (zero? (swap! (get fl :remaining) dec))
-        (%fr-finish! fl))))
+        (%frun-finish! fl))))
 
 ; An output that nobody reads is emptied, and what it takes is counted as dropped.
-(define (%fr-discard-unread! fl ns ch)
+(define (%frun-discard-unread! fl ns ch)
   (swap! (get fl :extra) (lambda (xs) (cons ch xs)))
   (go (let (going (atom true))
         (try
@@ -275,32 +275,32 @@
                    (if (nil? x) (reset! going false) (swap! (get ns :dropped) inc))))
           (catch System.Exception e nil)))))
 
-(define (%fr-attach! fl ns e ch)
-  (if e (%fr-register! fl e ch) (%fr-discard-unread! fl ns ch)))
+(define (%frun-attach! fl ns e ch)
+  (if e (%frun-register! fl e ch) (%frun-discard-unread! fl ns ch)))
 
-(define (%fr-clr-type-names t)
+(define (%frun-clr-type-names t)
   (if (nil? t)
       '()
-      (concat (list (.Name t)) (map (lambda (i) (.Name i)) (.GetInterfaces t)) (%fr-clr-type-names (.BaseType t)))))
+      (concat (list (.Name t)) (map (lambda (i) (.Name i)) (.GetInterfaces t)) (%frun-clr-type-names (.BaseType t)))))
 
 ; A channel for a .NET object that is a ChannelReader or an IAsyncEnumerable, else nil.
-(define (%fr-clr-channel x)
-  (let (names (%fr-clr-type-names (.GetType x)))
+(define (%frun-clr-channel x)
+  (let (names (%frun-clr-type-names (.GetType x)))
     (cond (some (lambda (n) (.StartsWith n "ChannelReader")) names) (from-reader x)
           (some (lambda (n) (.StartsWith n "IAsyncEnumerable")) names) (from-async-seq x)
           :else nil)))
 
-(define (%fr-chan-pull fl src)
+(define (%frun-chan-pull fl src)
   (async-lambda ()
     (select :priority
             ((<! (get fl :halt)) _ nil)
             ((<! src) v v))))
 
-(define (%fr-fn-pull f)
+(define (%frun-fn-pull f)
   (async-lambda ()
-    (let (r (f)) (if (%fr-task? r) (await r) r))))
+    (let (r (f)) (if (%frun-task? r) (await r) r))))
 
-(define (%fr-seq-pull coll)
+(define (%frun-seq-pull coll)
   (let (s (atom coll))
     (async-lambda ()
       (let (cur (deref s))
@@ -310,17 +310,17 @@
 
 ; Takes items from pull, one at a time as the out channel has room, until it gives nil, the flow is drained or stopped, or
 ; the source fails. Then closes out, and the channel it read from if the flow owns it.
-(define-async (%fr-pump fl id ns pull out owned)
+(define-async (%frun-pump fl id ns pull out owned)
   (let (going (atom true) failure (atom nil))
     (try
       (while (deref going)
-             (await (%fr-wait-gate fl))
+             (await (%frun-wait-gate fl))
              (if (deref (get fl :halted))
                  (reset! going false)
                  (do (reset! (get ns :waiting) true)
                    (let (x (await (pull)))
                      (reset! (get ns :waiting) false)
-                     (await (%fr-wait-gate fl))
+                     (await (%frun-wait-gate fl))
                      (if (nil? x)
                          (reset! going false)
                          (do (swap! (get ns :pulled) inc)
@@ -330,132 +330,132 @@
     (when owned (close! owned))
     (let (e (deref failure))
       (if (and e (not (deref (get fl :cancelled))))
-          (%fr-fail! fl id nil e 1)
+          (%frun-fail! fl id nil e 1)
           (close! out)))))
 
-(define (%fr-start-source! fl id node ns out-edges)
+(define (%frun-start-source! fl id node ns out-edges)
   (let (x (get node :fn)
         e (first out-edges)
-        out (%fr-chan (%fr-size fl node e))
+        out (%frun-chan (%frun-size fl node e))
         close-source? (equals (get (or (get node :opts) {}) :close-source) true)
-        clr (if (or (%flow-fn? x) (chan? x)) nil (try (%fr-clr-channel x) (catch System.Exception e nil)))
+        clr (if (or (%flow-fn? x) (chan? x)) nil (try (%frun-clr-channel x) (catch System.Exception e nil)))
         src (cond clr clr (chan? x) x :else nil)
         owned (cond clr clr (and src close-source?) src :else nil)
-        pull (cond src (%fr-chan-pull fl src)
-                   (%flow-fn? x) (%fr-fn-pull x)
-                   :else (%fr-seq-pull x)))
-    (%fr-attach! fl ns e out)
-    (%fr-pump fl id ns pull out owned)))
+        pull (cond src (%frun-chan-pull fl src)
+                   (%flow-fn? x) (%frun-fn-pull x)
+                   :else (%frun-seq-pull x)))
+    (%frun-attach! fl ns e out)
+    (%frun-pump fl id ns pull out owned)))
 
-(define (%fr-start-stage! fl id node ns ins out-edges)
-  (let (size (%fr-size fl node (first out-edges))
-        args (%fr-run-args fl id node ns size (get node :fn) (lambda (r) r))
+(define (%frun-start-stage! fl id node ns ins out-edges)
+  (let (size (%frun-size fl node (first out-edges))
+        args (%frun-run-args fl id node ns size (get node :fn) (lambda (r) r))
         result (apply (get args :run) (concat (get args :positional) (get args :options) (list (first ins)))))
     (if (equals (get node :op) :each)
-        (%fr-watch! fl id ns result true)
-        (%fr-attach! fl ns (first out-edges) result))))
+        (%frun-watch! fl id ns result true)
+        (%frun-attach! fl ns (first out-edges) result))))
 
-(define (%fr-start-split! fl id node ns ins out-edges)
+(define (%frun-start-split! fl id node ns ins out-edges)
   (let (ports (get node :ports)
         check (lambda (r)
-                (unless (%fr-in? r ports)
+                (unless (%frun-in? r ports)
                   (throw (new System.InvalidOperationException
                               (str "classify gave " (pr-str r) ", which is not one of the ports " (pr-str ports)))))
                 r)
-        size (%fr-size fl node (first (filter (lambda (e) (get e :buffer)) out-edges)))
-        args (%fr-run-args fl id node ns size (get node :fn) check)
+        size (%frun-size fl node (first (filter (lambda (e) (get e :buffer)) out-edges)))
+        args (%frun-run-args fl id node ns size (get node :fn) check)
         outs (apply (get args :run) (concat (get args :positional) (list :ports ports) (get args :options) (list (first ins)))))
-    (doseq (e out-edges) (%fr-register! fl e (get outs (get e :port))))
+    (doseq (e out-edges) (%frun-register! fl e (get outs (get e :port))))
     (doseq (p ports)
       (unless (some (lambda (e) (equals (get e :port) p)) out-edges)
-        (%fr-discard-unread! fl ns (get outs p))))))
+        (%frun-discard-unread! fl ns (get outs p))))))
 
-(define (%fr-start-merge! fl id node ns ins out-edges)
-  (let (size (%fr-size fl node (first out-edges))
-        args (%fr-run-args fl id node ns size nil (lambda (r) r))
+(define (%frun-start-merge! fl id node ns ins out-edges)
+  (let (size (%frun-size fl node (first out-edges))
+        args (%frun-run-args fl id node ns size nil (lambda (r) r))
         out (apply (get args :run) (concat (get args :options) ins)))
-    (%fr-attach! fl ns (first out-edges) out)))
+    (%frun-attach! fl ns (first out-edges) out)))
 
-(define (%fr-taps fl node out-edges)
-  (map (lambda (e) (let (c (%fr-chan (%fr-size fl node e))) (%fr-register! fl e c) c)) out-edges))
+(define (%frun-taps fl node out-edges)
+  (map (lambda (e) (let (c (%frun-chan (%frun-size fl node e))) (%frun-register! fl e c) c)) out-edges))
 
-(define (%fr-start-mult! fl id node ns ins out-edges)
-  (let (taps (%fr-taps fl node out-edges))
+(define (%frun-start-mult! fl id node ns ins out-edges)
+  (let (taps (%frun-taps fl node out-edges))
     (reset! (get ns :object) ((get (flow/stage :mult) :run) node (first ins) (%flow-vec taps)))))
 
-(define (%fr-start-pub! fl id node ns ins out-edges)
-  (let (taps (%fr-taps fl node out-edges)
+(define (%frun-start-pub! fl id node ns ins out-edges)
+  (let (taps (%frun-taps fl node out-edges)
         topics (reduce (lambda (m i)
                          (let (topic (get (nth i out-edges) :port))
                            (assoc m topic (%flow-vec (append (or (get m topic) '()) (list (nth i taps)))))))
-                       {} (range (%fr-count out-edges))))
+                       {} (range (%frun-count out-edges))))
     (reset! (get ns :object) ((get (flow/stage :pub) :run) node (first ins) topics))))
 
 ; Puts each item of in on the channel to, until in closes or the flow is cancelled. Closes to after, if the sink says so.
-(define-async (%fr-sink-pump fl to in close?)
+(define-async (%frun-sink-pump fl to in close?)
   (let (going (atom true) failure (atom nil))
     (try
       (while (deref going)
-             (await (%fr-wait-gate fl))
+             (await (%frun-wait-gate fl))
              (let (x (<! in))
                (if (nil? x)
                    (reset! going false)
-                   (unless (await (%fr-put! fl to x)) (reset! going false) (close! in)))))
+                   (unless (await (%frun-put! fl to x)) (reset! going false) (close! in)))))
       (catch System.Exception e (reset! failure e)))
     (when close?
       (if (deref failure) (close! to (deref failure)) (close! to)))
     (when (deref failure) (throw (deref failure)))
     nil))
 
-(define (%fr-start-sink! fl id node ns ins out-edges)
+(define (%frun-start-sink! fl id node ns ins out-edges)
   (let (in (if (equals id (get fl :dl-sink))
                (ch/merge :buffer 16 (first ins) (get fl :dl))
                (first ins))
         x (get node :fn)
-        args (%fr-run-args fl id node ns (list 0 :block) x (lambda (r) r))
+        args (%frun-run-args fl id node ns (list 0 :block) x (lambda (r) r))
         result (if (chan? x)
-                   (%fr-sink-pump fl x in (equals (get (or (get node :opts) {}) :close-sink) true))
+                   (%frun-sink-pump fl x in (equals (get (or (get node :opts) {}) :close-sink) true))
                    (apply (get args :run) (concat (get args :positional) (get args :options) (list in)))))
-    (%fr-watch! fl id ns result (not (equals id (get fl :dl-sink))))))
+    (%frun-watch! fl id ns result (not (equals id (get fl :dl-sink))))))
 
-(define (%fr-start-node! fl id node)
+(define (%frun-start-node! fl id node)
   (let (kind (get node :kind)
         ns (get (get fl :ns) id)
-        ins (%fr-inputs fl id node)
-        out-edges (%fr-out-edges fl id))
-    (cond (equals kind :source) (%fr-start-source! fl id node ns out-edges)
-          (equals kind :stage) (%fr-start-stage! fl id node ns ins out-edges)
-          (equals kind :split) (%fr-start-split! fl id node ns ins out-edges)
-          (equals kind :merge) (%fr-start-merge! fl id node ns ins out-edges)
-          (equals kind :mult) (%fr-start-mult! fl id node ns ins out-edges)
-          (equals kind :pub) (%fr-start-pub! fl id node ns ins out-edges)
-          (equals kind :sink) (%fr-start-sink! fl id node ns ins out-edges)
+        ins (%frun-inputs fl id node)
+        out-edges (%frun-out-edges fl id))
+    (cond (equals kind :source) (%frun-start-source! fl id node ns out-edges)
+          (equals kind :stage) (%frun-start-stage! fl id node ns ins out-edges)
+          (equals kind :split) (%frun-start-split! fl id node ns ins out-edges)
+          (equals kind :merge) (%frun-start-merge! fl id node ns ins out-edges)
+          (equals kind :mult) (%frun-start-mult! fl id node ns ins out-edges)
+          (equals kind :pub) (%frun-start-pub! fl id node ns ins out-edges)
+          (equals kind :sink) (%frun-start-sink! fl id node ns ins out-edges)
           :else (raise-error (str "flow/start: node " id " is a " kind ", which cannot be run")))))
 
 ; Starts a node after the nodes it reads.
-(define (%fr-ensure! fl id)
+(define (%frun-ensure! fl id)
   (unless (has? (deref (get fl :started)) id)
     (swap! (get fl :started) (lambda (m) (assoc m id true)))
-    (let (node (%fr-node fl id))
-      (doseq (e (get node :in)) (%fr-ensure! fl (get e :from)))
-      (%fr-start-node! fl id node))))
+    (let (node (%frun-node fl id))
+      (doseq (e (get node :in)) (%frun-ensure! fl (get e :from)))
+      (%frun-start-node! fl id node))))
 
 ; ---- start
 
-(define (%fr-node-state node)
+(define (%frun-node-state node)
   (hash-map :busy (atom 0) :errors (atom 0) :last-error (atom nil) :pulled (atom 0) :waiting (atom false)
             :dropped (atom 0) :ended (atom false) :failed (atom false) :object (atom nil)
             :total (let (k (get node :kind))
-                     (cond (equals k :merge) (%fr-count (get node :in))
+                     (cond (equals k :merge) (%frun-count (get node :in))
                            (or (equals k :stage) (equals k :sink)) 0
                            :else 1))))
 
-(define (%fr-check-startable graph)
+(define (%frun-check-startable graph)
   (when (or (not (empty? (or (get graph :inputs) {}))) (not (empty? (or (get graph :outputs) {}))))
     (%flow-fail (get graph :name) :not-startable nil nil
                 "has open :inputs or :outputs, so it is meant to be a subflow, and cannot be started by itself" {})))
 
-(define (%fr-dead-letter-of flat)
+(define (%frun-dead-letter-of flat)
   (let (dl (get (or (get flat :defaults) {}) :dead-letter))
     (cond (chan? dl) (hash-map :dl dl :sink nil)
           dl (hash-map :dl (chan 16) :sink dl)
@@ -465,27 +465,27 @@
   "(flow/start graph [:name n]) checks the graph, flattens its subflows, makes a channel for each edge, starts every node, and gives the running flow: a map with :kind :running-flow, :id, :name, :graph (the graph as given), :flat (the graph with its subflows inlined, which is what runs) and the state the other flow/ functions use. Pass it to flow/status, pause, resume, drain, stop, wait, result, error and errors."
   (let (given (%flow-pairs options)
         _ (flow/check graph)
-        _ (%fr-check-startable graph)
+        _ (%frun-check-startable graph)
         flat (flow/inline graph)
-        edges (%fr-edges flat)
-        terminals (filter (lambda (id) (%fr-terminal? (get (get flat :nodes) id))) (get flat :order))
-        dead (%fr-dead-letter-of flat)
+        edges (%frun-edges flat)
+        terminals (filter (lambda (id) (%frun-terminal? (get (get flat :nodes) id))) (get flat :order))
+        dead (%frun-dead-letter-of flat)
         fl (hash-map :kind :running-flow
-                     :id (swap! %fr-ids inc)
+                     :id (swap! %frun-ids inc)
                      :name (or (get given :name) (get graph :name))
                      :graph graph :flat flat :edges edges
-                     :started-at (%fr-now)
+                     :started-at (%frun-now)
                      :status (atom :running) :halt (promise-chan) :cancel (promise-chan) :done (promise-chan)
                      :halted (atom false) :cancelled (atom false) :stop-requested (atom false)
                      :gate (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
                      :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
                      :started (atom {})
                      :dl (get dead :dl) :dl-sink (get dead :sink)
-                     :remaining (atom (%fr-count terminals))
-                     :main-remaining (atom (- (%fr-count terminals) (if (get dead :sink) 1 0)))
-                     :ns (reduce (lambda (m id) (assoc m id (%fr-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
-    (when (empty? terminals) (%fr-finish! fl))
-    (doseq (id (get flat :order)) (%fr-ensure! fl id))
+                     :remaining (atom (%frun-count terminals))
+                     :main-remaining (atom (- (%frun-count terminals) (if (get dead :sink) 1 0)))
+                     :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
+    (when (empty? terminals) (%frun-finish! fl))
+    (doseq (id (get flat :order)) (%frun-ensure! fl id))
     fl))
 
 (define (flow/run graph & options)
@@ -494,62 +494,62 @@
 
 ; ---- lifecycle
 
-(define (%fr-flow who fl)
+(define (%frun-flow who fl)
   (unless (and (hash-map? fl) (equals (get fl :kind) :running-flow))
     (raise-error (str who ": expected a running flow, from flow/start, got " (pr-str fl))))
   fl)
 
 (define (flow/status fl)
   "The status of a running flow: :running, :paused, :draining, or at the end :completed, :stopped or :failed."
-  (deref (get (%fr-flow "flow/status" fl) :status)))
+  (deref (get (%frun-flow "flow/status" fl) :status)))
 
 (define (flow/pause fl)
   "Stops the flow starting new work: sources stop pulling, and a worker that is working on an item finishes it and puts its result, but starts no other until flow/resume. Buffers keep their items. Gives a task for the status, which is :paused unless the flow was not running (then it is the status it had)."
-  (%fr-flow "flow/pause" fl)
+  (%frun-flow "flow/pause" fl)
   (when (compare-and-set! (get fl :status) :running :paused)
     (reset! (get fl :gate) (promise-chan)))
   (go (flow/status fl)))
 
 (define (flow/resume fl)
   "Lets a paused flow start new work again. Does nothing to a flow that is not paused. Gives a task for the status."
-  (%fr-flow "flow/resume" fl)
+  (%frun-flow "flow/resume" fl)
   (when (compare-and-set! (get fl :status) :paused :running)
-    (%fr-open-gate! fl))
+    (%frun-open-gate! fl))
   (go (flow/status fl)))
 
 (define (flow/wait fl)
   "A task for the end of the flow, however it ends: :completed, :stopped or :failed. It does not throw."
-  (chan-take (get (%fr-flow "flow/wait" fl) :done)))
+  (chan-take (get (%frun-flow "flow/wait" fl) :done)))
 
 (define (flow/drain fl)
   "Closes the sources (a channel given as a source is left open and is no longer read) and lets what is in flight flow out: each node, once its inputs have ended and emptied, flushes and ends. A paused flow is resumed. Gives a task for the end status, as flow/wait does."
-  (%fr-flow "flow/drain" fl)
+  (%frun-flow "flow/drain" fl)
   (when (or (compare-and-set! (get fl :status) :running :draining) (compare-and-set! (get fl :status) :paused :draining))
     (reset! (get fl :halted) true)
     (close! (get fl :halt))
-    (%fr-open-gate! fl))
+    (%frun-open-gate! fl))
   (flow/wait fl))
 
 (define (flow/stop fl)
   "Ends the flow now: workers are cancelled at their next wait, items in the channels are discarded and every channel the flow made is closed. A call that is running is let return, and its result is discarded. Channels given as sources or sinks are left open. Gives a task for the end status, as flow/wait does."
-  (%fr-flow "flow/stop" fl)
-  (when (%fr-in? (flow/status fl) '(:running :paused :draining))
+  (%frun-flow "flow/stop" fl)
+  (when (%frun-in? (flow/status fl) '(:running :paused :draining))
     (reset! (get fl :stop-requested) true)
     (reset! (get fl :halted) true)
-    (%fr-shutdown! fl nil))
+    (%frun-shutdown! fl nil))
   (flow/wait fl))
 
 (define (flow/errors fl)
   "A vector of the errors that failed nodes of the flow, the first first. Each is a FlowFailed, with Node, Item, Attempts and Cause."
-  (%flow-vec (deref (get (%fr-flow "flow/errors" fl) :errors))))
+  (%flow-vec (deref (get (%frun-flow "flow/errors" fl) :errors))))
 
 (define (flow/error fl)
   "The error that failed the flow, a FlowFailed with Node, Item, Attempts and Cause, or nil."
-  (deref (get (%fr-flow "flow/error" fl) :error)))
+  (deref (get (%frun-flow "flow/error" fl) :error)))
 
 (define (flow/result fl)
   "A task for the outcome of the flow: it throws the FlowFailed if the flow failed, and otherwise gives a map from the id of each sink that finished with a value to that value (nil values are left out)."
-  (%fr-flow "flow/result" fl)
+  (%frun-flow "flow/result" fl)
   (go (let (status (await (flow/wait fl)))
         (if (equals status :failed)
             (throw (deref (get fl :error)))
@@ -557,15 +557,15 @@
 
 ; ---- what flow/inspect reads
 
-(define (%fr-edge-chan fl e) (get (deref (get fl :chans)) (get e :key)))
+(define (%frun-edge-chan fl e) (get (deref (get fl :chans)) (get e :key)))
 
-(define (%fr-sum f xs) (reduce (lambda (a x) (+ a (f x))) 0 xs))
+(define (%frun-sum f xs) (reduce (lambda (a x) (+ a (f x))) 0 xs))
 
-(define (%fr-node-edges fl id node)
+(define (%frun-node-edges fl id node)
   (hash-map :ins (filter (lambda (e) (equals (get e :to) id)) (get fl :edges))
-            :outs (%fr-out-edges fl id)))
+            :outs (%frun-out-edges fl id)))
 
-(define (%fr-node-state-of fl id node ns ins outs)
+(define (%frun-node-state-of fl id node ns ins outs)
   (let (status (deref (get fl :status))
         closed? (lambda (i) (get i :closed?)))
     (cond (deref (get ns :failed)) :failed
@@ -576,36 +576,36 @@
           (or (deref (get ns :waiting)) (some (lambda (i) (> (get i :pending-takes) 0)) ins)) :blocked-on-take
           :else :running)))
 
-(define (%fr-node-stats-of fl id)
-  (let (node (%fr-node fl id)
+(define (%frun-node-stats-of fl id)
+  (let (node (%frun-node fl id)
         ns (get (get fl :ns) id)
-        edges (%fr-node-edges fl id node)
-        ins (map (lambda (e) (chan-info (%fr-edge-chan fl e))) (get edges :ins))
-        outs (map (lambda (e) (chan-info (%fr-edge-chan fl e))) (get edges :outs))
+        edges (%frun-node-edges fl id node)
+        ins (map (lambda (e) (chan-info (%frun-edge-chan fl e))) (get edges :ins))
+        outs (map (lambda (e) (chan-info (%frun-edge-chan fl e))) (get edges :outs))
         object (deref (get ns :object))
-        total (if (> (get ns :total) 0) (get ns :total) (%fr-eff fl node :parallel)))
+        total (if (> (get ns :total) 0) (get ns :total) (%frun-eff fl node :parallel)))
     (hash-map :kind (get node :kind)
               :op (get node :op)
-              :state (%fr-node-state-of fl id node ns ins outs)
+              :state (%frun-node-state-of fl id node ns ins outs)
               :workers (vector (min (deref (get ns :busy)) total) total)
-              :in (if (equals (get node :kind) :source) (deref (get ns :pulled)) (%fr-sum (lambda (i) (get i :out)) ins))
-              :out (%fr-sum (lambda (i) (get i :in)) outs)
-              :dropped (+ (deref (get ns :dropped)) (%fr-sum (lambda (i) (get i :dropped)) outs)
+              :in (if (equals (get node :kind) :source) (deref (get ns :pulled)) (%frun-sum (lambda (i) (get i :out)) ins))
+              :out (%frun-sum (lambda (i) (get i :in)) outs)
+              :dropped (+ (deref (get ns :dropped)) (%frun-sum (lambda (i) (get i :dropped)) outs)
                           (if (and object (equals (get object :kind) :pub)) (ch/dropped object) 0))
               :errors (deref (get ns :errors))
               :last-error (deref (get ns :last-error)))))
 
 (define (flow/%node-stats fl)
   "For flow/inspect: a map from the id of each node of the flattened graph to its live counters: :kind, :op, :state (:idle :running :blocked-on-put :blocked-on-take :done :failed), :workers #(busy total), :in and :out (items taken and put since the start), :dropped, :errors (counting attempts that were retried) and :last-error, nil or {:at ms :message :item :attempt}."
-  (%fr-flow "flow/%node-stats" fl)
-  (reduce (lambda (m id) (assoc m id (%fr-node-stats-of fl id))) {} (get (get fl :flat) :order)))
+  (%frun-flow "flow/%node-stats" fl)
+  (reduce (lambda (m id) (assoc m id (%frun-node-stats-of fl id))) {} (get (get fl :flat) :order)))
 
 (define (flow/%edge-stats fl)
   "For flow/inspect: a vector with an entry for each edge of the flattened graph, in the order of the renderers (consumer order, then input position): :from, :port, :to, :into, :buffer and :overflow as written on the edge, and the channel's :depth, :cap, :pending-puts, :pending-takes, :closed, :error, :in, :out and :dropped."
-  (%fr-flow "flow/%edge-stats" fl)
+  (%frun-flow "flow/%edge-stats" fl)
   (%flow-vec
    (map (lambda (e)
-          (let (i (chan-info (%fr-edge-chan fl e)))
+          (let (i (chan-info (%frun-edge-chan fl e)))
             (hash-map :from (get e :from) :port (get e :port) :to (get e :to) :into (get e :into)
                       :buffer (get e :buffer) :overflow (get e :overflow)
                       :depth (get i :count) :cap (get i :capacity)

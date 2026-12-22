@@ -301,3 +301,145 @@ checked while it is being written. In VS Code (see [editor setup](editor-setup.m
 What the editor draws is what is written, so a node whose descriptor is not a `flow/` or `ch/` call is drawn as an
 unknown node, a subflow is one node, and a graph built with `flow/add-node` and the other functions is not seen, as
 only the forms are read. The ids of a pipeline's steps are made as the `pipeline` macro makes them.
+
+## Running a flow
+
+`(flow/start graph)` checks the graph, makes a channel for each edge, starts every node, and gives the running flow. A
+running flow is a map: `:kind` is `:running-flow`, `:graph` is the graph you gave, `:flat` is the graph with its
+subflows inlined (which is what runs), and `:name` is the graph's name, or the `:name` given to `start`. The other
+keys are the state that the functions below use, so pass the whole value to them.
+
+`flow/wait` gives a task for the end of the flow. It does not throw: the value is `:completed`, `:stopped` or `:failed`.
+
+```lisp
+(define (shout s) (.ToUpper s))
+
+(flow greeting
+  (names (flow/source (list "ann" "bob")))
+  (loud  (flow/map shout) :in names)
+  (show  (flow/sink println) :in loud))
+
+(define running (flow/start greeting))
+(await (flow/wait running))
+;out> ANN
+;out> BOB
+;=> :completed
+(flow/status running)
+;=> :completed
+```
+
+`(flow/run graph)` is `start`, `wait` and `result` in one, and gives a task for the result. A source is a channel
+(taken from, and left open unless `:close-source true`), a sequence (pulled as fast as the flow takes it, so it may be
+endless), a function of no arguments that gives the next item and `nil` to end, or a `ChannelReader` or
+`IAsyncEnumerable`. A sink that is a channel is not closed unless `:close-sink true`, so to collect results give the
+flow a channel and read it:
+
+```lisp
+(define out (chan 10))
+
+(define total
+  (flow/run
+   (flow sums
+     (defaults :buffer 4)
+     (numbers (flow/source (range 1 6)))
+     (square  (flow/map (lambda (x) (* x x)) :parallel 2) :in numbers)
+     (results (flow/sink out :close-sink true) :in square))))
+
+(await total)
+(await (ch/into #() out))
+;=> #(1 4 9 16 25)
+```
+
+### When a node fails
+
+A node that raises an error is handled by its policy: `:retry n` calls again, up to `n` more times, after the
+`:backoff`, and then `:on-error` (or `:then`) says what to do with the item. `:fail-flow`, the default, ends the flow: every
+node is cancelled, every channel is closed with the error, `flow/wait` gives `:failed`, `flow/error` gives the first
+error and `flow/errors` all of them, and `flow/result` throws it. The error is a `FlowFailed`, with `Node`, `Item`,
+`Attempts` and `Cause` (the exception the node raised).
+
+```lisp
+(define (halve x) (if (odd? x) (raise-error "odd") (/ x 2)))
+
+(define sinking
+  (flow halving
+    (numbers (flow/source (list 2 4 5 6)))
+    (half    (flow/map halve) :in numbers)
+    (show    (flow/sink println) :in half)))
+
+(define failed (flow/start sinking))
+(await (flow/wait failed))
+;=> :failed
+(.Node (flow/error failed))
+;=> half
+(.Item (flow/error failed))
+;=> 5
+```
+
+`:skip` drops the item, and counts the error. `:dead-letter` puts a map `{:node id :value item :error exception}` on the
+graph's `:dead-letter`, a channel or the id of a sink of the flow, and carries on:
+
+```lisp
+(define dead (chan 10))
+(define (halve x) (if (odd? x) (raise-error "odd") (/ x 2)))
+
+(define lenient
+  (flow lenient
+    (defaults :on-error :dead-letter :dead-letter dead)
+    (numbers (flow/source (list 2 4 5 6)))
+    (half    (flow/map halve) :in numbers)
+    (show    (flow/sink println) :in half)))
+
+(await (flow/run lenient))
+;out> 1
+;out> 2
+;out> 3
+;=> {}
+(get (poll! dead) :value)
+;=> 5
+```
+
+### Pause, drain and stop
+
+`flow/pause` stops the flow starting new work: sources stop pulling, and a worker finishes the item it is on, puts the
+result, and starts no other until `flow/resume`. Buffers keep their items. `flow/drain` closes the sources and lets
+what is in flight flow out to the sinks; a channel that was a source is left open, and what is still in it is not
+read. `flow/stop` ends the flow now: workers are cancelled at their next wait, the items in the channels are discarded,
+and the channels of the flow are closed. Each gives a task for the end status (`pause` and `resume` for the status they
+leave).
+
+```lisp
+(define inbox (chan 10))
+(define seen (chan 10))
+(define live
+  (flow/start
+   (flow live
+     (inbox-source (flow/source inbox))
+     (keep (flow/sink seen :close-sink true) :in inbox-source))))
+
+(await (flow/pause live))
+;=> :paused
+(await (chan-put inbox "one"))
+(await (chan-put inbox "two"))
+(poll! seen)
+;=> nil
+(await (flow/resume live))
+;=> :running
+(await (chan-take seen))
+;=> "one"
+(await (chan-take seen))
+;=> "two"
+(await (flow/drain live))
+;=> :completed
+```
+
+A full buffer holds the producer back, so a slow sink slows the source down to its speed; the size is the edge's
+`:buffer`, else the producer's, else the `:buffer` of the graph's `:defaults` (16).
+
+### What inspection reads
+
+`flow/inspect` is built on two functions that read the counters of a running flow:
+`(flow/%node-stats running)` is a map from node id (the ids of the flattened graph, so `outer/inner` inside a subflow)
+to `{:kind :op :state :workers :in :out :dropped :errors :last-error}`, and `(flow/%edge-stats running)` is a vector, in
+the order of the renderers, of `{:from :port :to :into :buffer :overflow :depth :cap :pending-puts :pending-takes
+:closed :error :in :out :dropped}`.
