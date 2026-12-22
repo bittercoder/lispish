@@ -17,6 +17,7 @@ public sealed partial class Evaluator : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        StopAdapters();
         StopProcesses();
         lock (_methodIds) DefinedMethods.Release(_methodIds);
         foreach (var (link, _) in _links) link.Cut();

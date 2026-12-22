@@ -51,19 +51,19 @@ public sealed partial class Evaluator
 
         DefineBuiltin("chan-take", args =>
         {
-            if (args.Count != 1) throw new EvalException("chan-take takes a channel", default);
+            if (args.Count is < 1 or > 2) throw new EvalException("chan-take takes a channel and optionally a CancellationToken", default);
             var channel = ChanArgument("chan-take", args, 0);
-            return new DotNetObject(channel.TakeAsync().AsTask());
+            return new DotNetObject(channel.TakeAsync(TokenArgument("chan-take", args, 1)).AsTask());
         },
-            signature: "ch", doc: "Gives a task for the next value of the channel, which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
+            signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
         DefineBuiltin("chan-put", args =>
         {
-            if (args.Count != 2) throw new EvalException("chan-put takes a channel and a value", default);
+            if (args.Count is < 2 or > 3) throw new EvalException("chan-put takes a channel, a value and optionally a CancellationToken", default);
             var channel = ChanArgument("chan-put", args, 0);
             var value = Value("chan-put", args, 1);
-            return new DotNetObject(channel.PutAsync(value).AsTask());
+            return new DotNetObject(channel.PutAsync(value, TokenArgument("chan-put", args, 2)).AsTask());
         },
-            signature: "ch value", doc: "Gives a task for putting the value on the channel, which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
+            signature: "ch value [token]", doc: "Gives a task for putting the value on the channel (cancelled, withdrawing the put, if the CancellationToken is cancelled while it waits), which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
         DefineBuiltin("offer!", args =>
         {
             if (args.Count != 2) throw new EvalException("offer! takes a channel and a value", default);

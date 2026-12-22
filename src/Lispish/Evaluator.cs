@@ -104,6 +104,7 @@ public sealed partial class Evaluator
         DefineUnionMissing();
         DefineProcesses();
         DefineChannels();
+        DefineChannelInterop();
         DefineInstanceOf();
         DefineSymbol();
         DefineFormatting();

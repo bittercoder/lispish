@@ -55,6 +55,8 @@ public sealed class Chan
     private bool _closed;
     private Exception? _error;
     private long _totalIn, _totalOut, _totalDropped;
+    private readonly TaskCompletionSource _closedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private LinkedList<TaskCompletionSource<bool>>? _roomWaiters;
 
     private Chan(ChanBufferKind kind, int capacity, int maxPending)
     {
@@ -105,6 +107,9 @@ public sealed class Chan
 
     /// <summary>Whether the channel has been closed.</summary>
     public bool IsClosed { get { lock (_lock) return _closed; } }
+
+    /// <summary>A task that completes when the channel is closed. It never faults; the error is <see cref="Error"/>.</summary>
+    public Task Closed => _closedSource.Task;
 
     /// <summary>The error the channel was closed with, or null.</summary>
     public Exception? Error { get { lock (_lock) return _error; } }
@@ -181,6 +186,49 @@ public sealed class Chan
         if (!commit.TryClaim()) return;
         unregister();
         source.TrySetCanceled();
+    }
+
+    /// <summary>
+    /// Waits until a put could be accepted without waiting, and says so, or false if the channel is closed. For a channel with
+    /// no buffer that is when a take is waiting. It promises nothing: another put may take the room first.
+    /// </summary>
+    public Task<bool> WaitForRoomAsync(CancellationToken cancellationToken = default)
+    {
+        TaskCompletionSource<bool> source;
+        LinkedListNode<TaskCompletionSource<bool>> node;
+        lock (_lock)
+        {
+            if (_closed) return Task.FromResult(false);
+            if (HasRoom()) return Task.FromResult(true);
+            cancellationToken.ThrowIfCancellationRequested();
+            source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            node = (_roomWaiters ??= new()).AddLast(source);
+        }
+        if (cancellationToken.CanBeCanceled)
+            Watch(cancellationToken, () =>
+            {
+                lock (_lock) _roomWaiters?.Remove(node);
+                source.TrySetCanceled(cancellationToken);
+            }, source.Task);
+        return source.Task;
+    }
+
+    // Whether a put would be accepted at once. Called with the lock held.
+    private bool HasRoom()
+    {
+        if (Kind != ChanBufferKind.Rendezvous) return _buffer.Count < Capacity || Kind != ChanBufferKind.Fixed;
+        foreach (var take in _takes)
+            if (take.Commit.IsActive) return true;
+        return false;
+    }
+
+    // Called with the lock held: the waiters to tell that there is room, if there is.
+    private List<TaskCompletionSource<bool>>? TakeRoomWaiters()
+    {
+        if (_roomWaiters is not { Count: > 0 } waiters || !HasRoom()) return null;
+        var list = waiters.ToList();
+        waiters.Clear();
+        return list;
     }
 
     // ---- non-blocking operations ----
@@ -377,11 +425,17 @@ public sealed class Chan
     {
         var outbox = new Outbox();
         Outcome outcome;
+        List<TaskCompletionSource<bool>>? waiters;
         try
         {
-            lock (_lock) try { outcome = TakeLocked(take, park, ref outbox); } finally { Sync(); }
+            lock (_lock)
+            {
+                try { outcome = TakeLocked(take, park, ref outbox); } finally { Sync(); }
+                waiters = TakeRoomWaiters();
+            }
         }
         finally { outbox.Run(); }
+        if (waiters is not null) foreach (var waiter in waiters) waiter.TrySetResult(true);
         return outcome;
     }
 
@@ -482,6 +536,7 @@ public sealed class Chan
     public bool Close(Exception? error = null)
     {
         var outbox = new Outbox();
+        List<TaskCompletionSource<bool>>? waiters = null;
         try
         {
             lock (_lock)
@@ -489,6 +544,7 @@ public sealed class Chan
                 if (_closed) return false;
                 _closed = true;
                 _error = error;
+                if (_roomWaiters is { Count: > 0 }) { waiters = _roomWaiters.ToList(); _roomWaiters.Clear(); }
                 foreach (var put in _puts)
                     if (put.Commit.TryClaim()) outbox.Add(put, false);
                 _puts.Clear();
@@ -500,7 +556,15 @@ public sealed class Chan
                 return true;
             }
         }
-        finally { outbox.Run(); }
+        finally
+        {
+            try { outbox.Run(); }
+            finally
+            {
+                if (waiters is not null) foreach (var waiter in waiters) waiter.TrySetResult(false);
+                _closedSource.TrySetResult();
+            }
+        }
     }
 
     // ---- handlers behind the awaitable and non-blocking operations ----
