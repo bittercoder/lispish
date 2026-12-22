@@ -30,6 +30,19 @@ internal sealed partial class Adapter
         return _evaluator!.Call(function, arguments);
     }
 
+    // Whether there is a flow to show. A flow library that fails is not allowed to take the other scopes with it.
+    private bool HasFlows()
+    {
+        try
+        {
+            return RegisteredFlows().Count > 0;
+        }
+        catch (EvalException)
+        {
+            return false;
+        }
+    }
+
     private SExprBase Snapshot(SExprBase flow) =>
         Debugger.Quietly(() => CallGlobal("flow/inspect", flow));
 
@@ -49,6 +62,7 @@ internal sealed partial class Adapter
 
     private SExprBase FlowById(JsonObject a)
     {
+        if (_evaluator is null) throw new InvalidOperationException("There is no program running");
         var id = a["id"]?.GetValue<long>() ?? throw new ArgumentException("This request needs the id of a flow");
         return Debugger.Quietly(() => CallGlobal("flow/find", new IntValue(id))) is var found and not NilValue
             ? found
@@ -223,9 +237,20 @@ internal sealed partial class Adapter
                 try
                 {
                     var registered = _flows();
-                    foreach (var flow in registered.Where(f => !_told.Contains(IdOf(f)))) Sample(flow);
+                    foreach (var flow in registered.Where(f => !_told.Contains(IdOf(f))))
+                    {
+                        try
+                        {
+                            Sample(flow);
+                        }
+                        catch (Exception)
+                        {
+                            // one that cannot be read does not keep the others from being told of
+                        }
+                    }
                     var ids = registered.Select(IdOf).ToHashSet();
                     _told.RemoveWhere(id => !ids.Contains(id)); // the registry has let it go
+                    foreach (var id in _sent.Keys.Where(id => !ids.Contains(id)).ToList()) _sent.Remove(id);
                 }
                 catch (Exception)
                 {

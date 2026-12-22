@@ -185,7 +185,7 @@ it with `lispish/flowGraph`. The adapter samples every flow on a timer, every `f
 second), and sends a flow's state only when it differs from the last it sent, not counting `at` and the rates, which move
 on their own. When a flow ends there is one more with `final: true` and the end status (`completed`, `stopped` or `failed`),
 sent before the program's end is, if the program ends with it. A flow that starts and ends between two samples still gets
-its first and its final event.
+its first and its final event, unless the registry has already let it go, which it does once more than 16 have ended.
 
 **While the program is stopped.** The program stops on the thread that holds the scheduler, so the flow's workers do not
 advance while it is stopped. The adapter does not wait for them: a snapshot only reads atoms and the state of channels, and

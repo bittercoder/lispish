@@ -126,6 +126,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
 
         _evaluator = new Evaluator();
+        lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;
         StartWatching(a["flowStateIntervalMs"]?.GetValue<int>() ?? DefaultFlowStateIntervalMs);
@@ -326,7 +327,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
                     ["name"] = $"Process {pid}", ["variablesReference"] = Reference(() => ProcessDetails(pid)), ["expensive"] = false,
                 });
         }
-        if (RegisteredFlows().Count > 0)
+        if (HasFlows())
             scopes.Add(new JsonObject { ["name"] = "Flows", ["variablesReference"] = Raw(FlowVariables), ["expensive"] = false });
         return new JsonObject { ["scopes"] = scopes };
     }

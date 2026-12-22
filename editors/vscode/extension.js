@@ -8,6 +8,7 @@ let client;
 
 // What running flows tell: see debugFlows.js for the contract. It is what activate returns.
 const flowEvents = debugFlows.createFlowEvents();
+const lispishSessions = new Set(); // the Lispish debug sessions that are running
 
 function start() {
   const config = vscode.workspace.getConfiguration("lispish.server");
@@ -170,7 +171,11 @@ function registerDebugging(context) {
     }),
     // The flowState events of a running flow are passed on to flowEvents.
     vscode.debug.registerDebugAdapterTrackerFactory("lispish", {
-      createDebugAdapterTracker: (session) => debugFlows.trackerFor(flowEvents, session),
+      createDebugAdapterTracker: (session) => {
+        lispishSessions.add(session);
+        const tracker = debugFlows.trackerFor(flowEvents, session);
+        return { ...tracker, onExit: () => (lispishSessions.delete(session), tracker.onExit()) };
+      },
     }),
     vscode.commands.registerCommand("lispish.showRunningFlows", showRunningFlows),
     // Debugging with no launch.json runs the file that is open.
@@ -189,12 +194,19 @@ function registerDebugging(context) {
 
 // Asks the debug session (the active one, or the only Lispish one) for its running flows, and shows them to pick from.
 async function showRunningFlows() {
-  const session = vscode.debug.activeDebugSession?.type === "lispish" ? vscode.debug.activeDebugSession : undefined;
+  const active = vscode.debug.activeDebugSession;
+  const session = active?.type === "lispish" ? active : lispishSessions.size === 1 ? [...lispishSessions][0] : undefined;
   if (!session) {
     vscode.window.showInformationMessage("Start debugging a Lispish program to see its running flows.");
     return;
   }
-  const { flows } = await session.customRequest("lispish/flows");
+  let flows;
+  try {
+    ({ flows } = await session.customRequest("lispish/flows"));
+  } catch (error) {
+    vscode.window.showInformationMessage(`The flows could not be listed: ${error.message ?? error}`);
+    return;
+  }
   if (flows.length === 0) {
     vscode.window.showInformationMessage("No flow is running.");
     return;

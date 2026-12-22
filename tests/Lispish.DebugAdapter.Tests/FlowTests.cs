@@ -209,4 +209,12 @@ public sealed partial class AdapterTests
         _client.Request("threads");
         Assert.Single(_client.Events("lispish/flowState"), e => e["body"]!["final"]!.GetValue<bool>());
     }
+
+    [Fact]
+    public void AFlowRequestBeforeThereIsAProgramSaysSo()
+    {
+        var response = _client.Request("lispish/flowControl", new JsonObject { ["id"] = 1, ["action"] = "stop" });
+        Assert.False(response["success"]!.GetValue<bool>());
+        Assert.Contains("no program", response["message"]!.GetValue<string>());
+    }
 }
