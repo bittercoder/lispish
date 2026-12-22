@@ -347,12 +347,16 @@
 .lispish-json-string { color: var(--lispish-string, inherit); }
 .lispish-json-null, .lispish-json-empty { color: var(--lispish-muted); }
 /* A page may give every svg a stroke, as this site does for its icons. The text of a diagram inherits it, and drawn thick it
-   smears the letters, so it has none, or in the dark theme a thin one close to the text's own colour. */
+   smears the letters, so it has none. In the dark theme the text that Mermaid colours itself is light and gets a thin stroke
+   close to its colour, which reads better. Text that has a colour written out, such as a node that a classDef makes pale, has
+   dark letters, and a pale stroke would smear those, so it keeps none. */
 .lispish-visual svg :is(text, tspan) { stroke: none; }
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .lispish-visual svg :is(text, tspan) { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
+    :root:not([data-theme="light"]) .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]),
+    :root:not([data-theme="light"]) .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]) tspan { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
 }
-:root[data-theme="dark"] .lispish-visual svg :is(text, tspan) { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
+:root[data-theme="dark"] .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]),
+:root[data-theme="dark"] .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]) tspan { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
 
 .lispish-table { border-collapse: collapse; }
 .lispish-table th,
