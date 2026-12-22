@@ -67,18 +67,22 @@ embedding.md
 classes.md
 interfaces.md
 class-members.md
-[Larger programs]
+[Modules]
 modules.md
 loading.md
 common-lisp.md
+[Async]
 async.md
 async-dotnet.md
+[Processes]
 processes.md
+[Channels and flows]
 channels.md
 channels-dotnet.md
 flows.md
 channel-stages.md
 channel-broadcast.md
+[Flow graphs]
 flow-spec.md
 flow-render.md
 [Web]
