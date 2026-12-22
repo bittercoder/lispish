@@ -64,7 +64,7 @@
         shape (%sv-kind node)
         text (max (%sv-width (get entry :label) 12) (%sv-width (%sv-detail node) 10))
         base (max 84 (+ text 28)))
-    (cond (equals shape :diamond) (list (+ base 28) 68)
+    (cond (equals shape :diamond) (list (max 100 (+ (quot (* 3 text) 2) 24)) 68)
           (or (equals shape :circle) (equals shape :hexagon)) (let (d (max 60 (+ text 24))) (list d d))
           (equals shape :stadium) (list (+ base 12) 48)
           :else (list base 48))))
@@ -283,10 +283,10 @@
     (if (and found (get found :depth) (get found :cap) (> (get found :cap) 0))
         (let (full (>= (get found :depth) (get found :cap))
               filled (quot (* 40 (min (get found :depth) (get found :cap))) (get found :cap)))
-          (str "<rect" (%sv-a "x" (- mx 20)) (%sv-a "y" (+ my 2)) (%sv-a "width" 40) (%sv-a "height" 5) (%sv-a "rx" 2)
+          (str "<rect" (%sv-a "x" (- mx 20)) (%sv-a "y" (+ my 4)) (%sv-a "width" 40) (%sv-a "height" 5) (%sv-a "rx" 2)
                (%sv-a "fill" (get pal :bg)) (%sv-a "stroke" (get pal :muted)) (%sv-a "stroke-width" 0.75) "/>"
                (if (> filled 0)
-                   (str "<rect" (%sv-a "x" (- mx 20)) (%sv-a "y" (+ my 2)) (%sv-a "width" filled) (%sv-a "height" 5) (%sv-a "rx" 2)
+                   (str "<rect" (%sv-a "x" (- mx 20)) (%sv-a "y" (+ my 4)) (%sv-a "width" filled) (%sv-a "height" 5) (%sv-a "rx" 2)
                         (%sv-a "fill" (second (get pal (if full "blocked" "running")))) "/>")
                    "")))
         "")))
@@ -301,23 +301,26 @@
         y2 (+ (get b :y) (quot (get b :h) 2))
         back (<= x2 (+ x1 8))
         dx (max 24 (quot (- x2 x1) 2))
-        mx (quot (+ x1 x2) 2)
-        my (if back dip (quot (+ y1 y2) 2))
+        label (%fr-edge-label view e)
+        long? (> (- (get (get layout :layers) (get e :to)) (get (get layout :layers) (get e :from))) 1)
+        mx (cond back (quot (+ x1 x2) 2)
+                 long? (- x2 20 (quot (max 40 (+ 8 (%sv-width (or label "") 10))) 2))
+                 :else (quot (+ x1 x2) 2))
+        my (cond back dip long? y2 :else (quot (+ y1 y2) 2))
         d (if back
               (str "M " x1 " " y1 " C " (+ x1 50) " " y1 " " (+ mx 50) " " my " " mx " " my
                    " C " (- mx 50) " " my " " (- x2 50) " " y2 " " (- x2 9) " " y2)
-              (str "M " x1 " " y1 " C " (+ x1 dx) " " y1 " " (- x2 dx) " " y2 " " (- x2 9) " " y2))
-        base (%fr-edge-base e))
+              (str "M " x1 " " y1 " C " (+ x1 dx) " " y1 " " (- x2 dx) " " y2 " " (- x2 9) " " y2)))
     (hash-map
      :line (str "<path" (%sv-a "id" (str "e" n)) (%sv-a "class" "edge") (%sv-a "d" d) (%sv-a "fill" "none")
                 (%sv-a "stroke" (get pal :edge)) (%sv-a "stroke-width" 1.5) "/>")
      :tip (str "<polygon" (%sv-a "points" (str x2 "," y2 " " (- x2 10) "," (- y2 4) " " (- x2 10) "," (+ y2 4)))
                (%sv-a "fill" (get pal :edge)) "/>")
-     :label (if base
-                (let (w (+ 8 (%sv-width base 10)))
+     :label (if label
+                (let (w (+ 8 (%sv-width label 10)))
                   (str "<rect" (%sv-a "x" (- mx (quot w 2))) (%sv-a "y" (- my 17)) (%sv-a "width" w) (%sv-a "height" 14)
                        (%sv-a "rx" 3) (%sv-a "fill" (get pal :bg)) "/>"
-                       (%sv-label mx (- my 6) "middle" 10 (get pal :muted) base)))
+                       (%sv-label mx (- my 6) "middle" 10 (get pal :muted) label)))
                 "")
      :bar (%sv-edge-bar pal view e mx my))))
 
