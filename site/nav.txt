@@ -75,6 +75,7 @@ async.md
 async-dotnet.md
 processes.md
 channels.md
+channels-dotnet.md
 flow-spec.md
 [Web]
 web.md
