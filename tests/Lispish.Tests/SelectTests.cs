@@ -177,4 +177,111 @@ public class SelectTests : IDisposable
             (await (wait-exit worker))
             (list (poll! out))
             """));
+
+    // ---- select
+
+    [Fact]
+    public async Task Select_runs_the_clause_of_the_channel_that_gives_a_value() =>
+        Assert.Equal("(:from-b 5)", await Run("""
+            (define a (chan 1)) (define b (chan 1))
+            (offer! b 5)
+            (await (go (select ((<! a) v (list :from-a v))
+                               ((<! b) v (list :from-b v)))))
+            """));
+
+    [Fact]
+    public async Task Select_binds_the_channel_as_well_when_the_binding_is_a_pair() =>
+        Assert.Equal("(5 true)", await Run("""
+            (define a (chan 1)) (define b (chan 1))
+            (offer! b 5)
+            (await (go (select ((<! a) (v ch) (list v (equals ch a)))
+                               ((<! b) (v ch) (list v (equals ch b))))))
+            """));
+
+    [Fact]
+    public async Task A_bare_channel_expression_is_a_take() =>
+        Assert.Equal("9", await Run("""
+            (define a (chan 1))
+            (offer! a 9)
+            (await (go (select (a v v))))
+            """));
+
+    [Fact]
+    public async Task A_put_clause_binds_whether_it_was_accepted() =>
+        Assert.Equal("(:put true 3)", await Run("""
+            (define a (chan)) (define b (chan 1))
+            (await (go (select ((<! a) v (list :take v))
+                               ((>! b 3) ok (list :put ok (poll! b))))))
+            """));
+
+    [Fact]
+    public async Task A_put_to_a_closed_channel_is_false() =>
+        Assert.Equal("false", await Run("""
+            (define b (chan)) (close! b)
+            (await (go (select ((>! b 3) ok ok))))
+            """));
+
+    [Fact]
+    public async Task A_take_from_a_closed_channel_is_nil() =>
+        Assert.Equal("(:closed)", await Run("""
+            (define a (chan)) (close! a)
+            (list (await (go (select ((<! a) v (if (nil? v) :closed v))))))
+            """));
+
+    [Fact]
+    public async Task A_timeout_clause_ends_the_wait() =>
+        Assert.Equal(":timed-out", await Run("""
+            (define a (chan))
+            (await (go (select ((<! a) v v)
+                               ((timeout 20) _ :timed-out))))
+            """));
+
+    [Fact]
+    public async Task The_default_clause_runs_when_nothing_is_ready() =>
+        Assert.Equal("(:nothing :value)", await Run("""
+            (define a (chan 1))
+            (list (await (go (select ((<! a) v v) (:default :nothing))))
+                  (do (offer! a :value) (await (go (select ((<! a) v v) (:default :nothing))))))
+            """));
+
+    [Fact]
+    public async Task Priority_prefers_the_earlier_clause() =>
+        Assert.Equal("(:a :a :a :a :a)", await Run("""
+            (define a (chan 5)) (define b (chan 5))
+            (doseq (i (range 5)) (offer! a :a) (offer! b :b))
+            (define got (atom '()))
+            (doseq (i (range 5))
+              (let (v (await (go (select :priority ((<! a) v v) ((<! b) v v)))))
+                (swap! got (lambda (l) (cons v l)))))
+            (deref got)
+            """));
+
+    [Fact]
+    public async Task Select_waits_for_both_sides_of_a_rendezvous_to_meet() =>
+        Assert.Equal("(:sent :hello)", await Run("""
+            (define c (chan)) (define idle (chan))
+            (define sender (go (select ((>! c :hello) ok (if ok :sent :refused))
+                                       ((<! idle) v :idle))))
+            (define receiver (go (select ((<! c) v v) ((<! idle) v :idle))))
+            (list (await sender) (await receiver))
+            """));
+
+    [Fact]
+    public async Task A_channel_closed_with_an_error_throws_it_in_select() =>
+        await Assert.ThrowsAnyAsync<Exception>(() => Run("""
+            (define a (chan)) (close! a "boom")
+            (await (go (select ((<! a) v v))))
+            """));
+
+    [Fact]
+    public async Task Select_works_in_a_process_and_clause_bodies_can_await() =>
+        Assert.Equal("(:got 1 :after)", await Run("""
+            (define a (chan)) (define out (chan 1))
+            (define worker (spawn (async-lambda ()
+                                    (select ((<! a) v
+                                             (>! out (list :got v (await (go :after))))))))) 
+            (await (go (>! a 1)))
+            (await (wait-exit worker))
+            (poll! out)
+            """));
 }

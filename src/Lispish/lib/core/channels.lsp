@@ -47,3 +47,41 @@
                      ,@body
                      (await (loop#))))))
      (await (loop#))))
+
+; The operation a select clause tests, as a form that gives what alts takes: (<! ch) and a bare channel take from it, and
+; (>! ch value) puts to it as a (channel value) pair.
+(define (%select-operation test)
+  (cond (and (list? test) (equals (first test) '>!)) `(vector ,(nth 1 test) ,(nth 2 test))
+        (and (list? test) (equals (first test) '<!)) (nth 1 test)
+        true test))
+
+(define (%select-default? clause)
+  (equals (first clause) :default))
+
+; The code for a clause's body, with the clause's binding naming the value, and the channel if it is a (value channel) pair.
+(define (%select-body binding result body)
+  (let (names (if (list? binding) binding (list binding)))
+    `(let (,(first names) (nth 1 ,result)
+           ,@(if (> (count names) 1) `(,(second names) (nth 2 ,result)) '()))
+       ,@body)))
+
+; (select clause...) waits for the first of several channel operations, and gives the result of its clause. A clause is
+; (test binding body...), where the test is (<! ch) or a channel expression to take from, or (>! ch value) to put, and the binding is a
+; symbol for the value (the value taken, or true or false for a put), or (value channel) to name the channel as well. A clause
+; (:default body...) is used if no other is ready at once, and a first argument :priority prefers the clauses in order
+; rather than a random ready one. It awaits.
+(defmacro select (& forms)
+  "Waits for the first of several channel operations and gives the result of its clause. A clause is (test binding body...): the test is (<! ch), a channel to take from, or (>! ch value) to put, and the binding names the value, or is (value channel) to name the channel too. (:default body...) is used if nothing is ready at once, and a first argument :priority prefers earlier clauses. It awaits."
+  (let (priority? (equals (first forms) :priority)
+        clauses (if priority? (rest forms) forms)
+        default (first (filter %select-default? clauses))
+        operations (filter (lambda (c) (not (%select-default? c))) clauses)
+        result (gensym "select")
+        chosen (gensym "chosen"))
+    `(let (,result (await (%alts (list ,@(map (lambda (c) (%select-operation (first c))) operations))
+                                 ,@(if priority? '(:priority true) '())
+                                 ,@(if default '(:default nil) '())))
+           ,chosen (nth 0 ,result))
+       (cond
+        ,@(apply concat (map (lambda (i c) `((equals ,chosen ,i) ,(%select-body (second c) result (rest (rest c))))) (range (count operations)) operations))
+        true ,(if default `(do ,@(rest default)) `(throw (new InvalidOperationException "select: no clause was chosen")))))))

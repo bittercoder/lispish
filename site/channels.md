@@ -139,6 +139,74 @@ immutable for the [sharing check](processes.md), and may be given to `spawn`, ca
 ;=> ("a!" "b!" "c!")
 ```
 
+## Choosing between channels
+
+`select` waits for the first of several channel operations, and gives the result of its clause. A clause is
+`(test binding body...)`. The test is `(<! ch)` (or just a channel) to take from it, or `(>! ch value)` to put to it. The
+binding names what happened: the value taken (`nil` if the channel was closed and drained), or `true` for a put that was
+accepted and `false` if the channel was closed. A binding written `(value channel)` names the channel as well. Exactly one
+clause runs, and the operations of the others are withdrawn, so no value is taken or put by a clause that did not win.
+It awaits, as `<!` does.
+
+```lisp
+(define results (chan))
+(define errors (chan))
+
+(go (<! (timeout 10)) (>! results 42))
+
+(await (go (select ((<! results) v (list :result v))
+                   ((<! errors) e (list :error e)))))
+;=> (:result 42)
+```
+
+A timeout is a clause like any other, and `(:default body...)` runs at once if no operation is ready. With `:priority` as
+the first argument the clauses are tried in order, rather than a ready one being chosen at random.
+
+```lisp
+(define quiet (chan))
+
+(list (await (go (select ((<! quiet) v v)
+                         ((timeout 20) _ :timed-out))))
+      (await (go (select ((<! quiet) v v)
+                         (:default :nothing-yet)))))
+;=> (:timed-out :nothing-yet)
+```
+
+```lisp
+(define a (chan 1))
+(define b (chan 1))
+(offer! a :a)
+(offer! b :b)
+(await (go (select :priority
+                   ((<! b) v v)
+                   ((<! a) v v))))
+;=> :b
+```
+
+A put is a clause too, so a producer can give up on a slow consumer. Both ends of a rendezvous channel can be a `select`.
+
+```lisp
+(define pipe (chan))
+(define cancel (chan))
+
+(define producer (go (select ((>! pipe :hello) ok (if ok :sent :refused))
+                             ((<! cancel) _ :cancelled))))
+(define consumer (go (select ((<! pipe) (v ch) v))))
+(list (await producer) (await consumer))
+;=> (:sent :hello)
+```
+
+`(alts ops ...)` is what `select` is made of. It gives a task for the vector `#(value channel)`, where each of ops (a list or
+vector) is a channel to take from, or a `#(channel value)` pair to put. With `:priority true` it prefers earlier operations, and with
+`:default v` it gives `#(v :default)` at once if none is ready.
+
+```lisp
+(define c (chan 1))
+(offer! c 7)
+(await (alts (list c) :default :empty))
+;=> #(7 #<chan fixed 1>)
+```
+
 ## Looking inside
 
 `(chan-info ch)` gives a map of the state of a channel: `:kind`, `:capacity`, `:count` (values buffered),
@@ -166,6 +234,8 @@ immutable for the [sharing check](processes.md), and may be given to `spawn`, ca
 | `(go body...)` | runs the body as an async function and gives its task |
 | `(timeout ms)` | a channel that closes after `ms` milliseconds |
 | `(to-chan coll)`, `(onto-chan! ch coll [:keep-open])`, `(doseq-chan (x ch) body...)` | collections and loops |
+| `(select clause...)` | waits for the first of several channel operations, and runs its clause |
+| `(alts ops :priority :default)` | the task behind `select`, giving `#(value channel)` |
 | `(chan-info ch)` | the state of a channel as a map |
 
 `chan-take` and `chan-put` give the tasks themselves, for code that waits for several at once.
