@@ -85,7 +85,7 @@ async function showGraph(message) {
     parts = findParts(svg, graph);
     blind = isBlind(parts, graph);
     $("fallback").hidden = !blind;
-    if (blind) $("notice").textContent = "This diagram is not in the form the panel expects, so the state is shown as a table.";
+    $("notice").textContent = blind ? "This diagram is not in the form the panel expects, so the state is shown as a table." : "";
     patcher = createPatcher(parts, graph);
     if (state) latest = state;
     schedule();

@@ -26,7 +26,9 @@ for (const fixture of fixtures) {
       const back = Object.fromEntries(Object.entries(mermaidIds).map(([k, v]) => [v, k]));
       const edges = lines.map((l) => ({ from: back[l.from], to: back[l.to], port: null, depth: 7, cap: 8, in: 1 }));
       const nodes = Object.fromEntries(ids.map((id, i) => [id, { kind: "map", state: i % 2 ? "failed" : "running", workers: [1, 2], in: 1, out: 1, errors: 0, rate: {} }]));
-      const writes = patch.createPatcher(parts, graph).apply({ nodes, edges });
+      const patcher = patch.createPatcher(parts, graph);
+      patcher.apply({ nodes: Object.fromEntries(Object.entries(nodes).map(([k, n]) => [k, { ...n, state: "done" }])), edges });
+      const writes = patcher.apply({ nodes, edges }); // colours are written again when the state changes
       const fill = (id) => getComputedStyle(parts.nodes.get(mermaidIds[id]).querySelector("rect, polygon, circle, path")).fill;
       return {
         blind: patch.isBlind(parts, graph), writes, found: parts.nodes.size, ids,

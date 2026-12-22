@@ -169,7 +169,9 @@ export function createPatcher(parts, graph) {
     const el = parts.doc.createElementNS(SVG_NS, "text");
     el.setAttribute("class", "lf-edge-label");
     el.setAttribute("text-anchor", "middle");
-    if (ends) (el.setAttribute("x", (ends[0][0] + ends[1][0]) / 2), el.setAttribute("y", (ends[0][1] + ends[1][1]) / 2 - 4));
+    const mid = e.line.getPointAtLength?.(e.line.getTotalLength() / 2); // on the line, bent or not
+    if (mid) (el.setAttribute("x", mid.x), el.setAttribute("y", mid.y - 4));
+    else if (ends) (el.setAttribute("x", (ends[0][0] + ends[1][0]) / 2), el.setAttribute("y", (ends[0][1] + ends[1][1]) / 2 - 4));
     e.group.append(el);
     return el;
   }
@@ -178,14 +180,16 @@ export function createPatcher(parts, graph) {
   function fitBox(label, text) {
     const rect = label?.querySelector("rect");
     const box = text.getBBox?.();
-    if (!rect || !box) return;
+    if (!rect || !box) return true;
+    if (!box.width) return false; // a hidden webview measures nothing: try again at the next state
     const width = box.width + 16;
     rect.setAttribute("width", width);
     rect.setAttribute("x", box.x + box.width / 2 - width / 2);
+    return true;
   }
 
   function applyEdges(edges) {
-    const key = edges.length;
+    const key = edges.map((e) => `${e.from}>${e.to}`).join(",");
     let ids = idCache.get(key);
     if (!ids) idCache.set(key, (ids = edgeDataIds(graph, edges)));
     let writes = 0;
@@ -213,9 +217,9 @@ export function createPatcher(parts, graph) {
       if (b.textEl && b.text !== text) {
         b.text = text;
         b.textEl.textContent = text;
-        fitBox(drawn.label, b.textEl);
+        b.fitted = fitBox(drawn.label, b.textEl);
         writes++;
-      }
+      } else if (b.textEl && b.fitted === false) b.fitted = fitBox(drawn.label, b.textEl);
     });
     return writes;
   }

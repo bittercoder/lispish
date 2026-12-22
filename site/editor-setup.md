@@ -87,7 +87,7 @@ of a node's class are baked into its shapes when it is drawn, so the panel write
 of four flows (ports, a buffer that slides, a subflow, a snapshot and a plain definition) is kept in
 `editors/vscode/test/fixtures`, and the tests run the patcher against it without a browser. After updating Mermaid or
 changing `scripts/flows.lsp`, run `node editors/vscode/scripts/render-fixtures.mjs` to draw them again (it needs Chrome or
-Chromium and `playwright-core`; set `CHROME_PATH` and `PLAYWRIGHT_CORE` if they are not found), and `npm run test:panel-dom` to
+Chromium and `playwright-core`; set `CHROME_PATH` and `PLAYWRIGHT_CORE` if they are not found), and `pnpm run test:panel-dom` to
 draw, patch and read back the colours and label texts in the browser (it skips when there is none). If a drawing has none of the
 nodes the panel expects, the panel says so and shows the state as tables instead.
 

@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { openBrowser, repoRoot } from "./browser.mjs";
 
 /** The flows that flows.lsp printed: lines @@name TAB mermaid (a quoted string) TAB ids (a Lispish map of name to "mermaid-id"). */
@@ -17,7 +18,7 @@ export function parseFlows(output) {
   });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const framework = process.env.LISPISH_FRAMEWORK ? [`-p:LispishFramework=${process.env.LISPISH_FRAMEWORK}`] : [];
   const out = execFileSync("dotnet", ["run", ...framework, "--project", path.join(repoRoot, "src/Lispish"), "--", path.join(import.meta.dirname, "flows.lsp")], { encoding: "utf8", maxBuffer: 1 << 26 });
   const opened = await openBrowser();
