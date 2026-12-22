@@ -19,7 +19,7 @@
 
 ; ---- ids
 
-(define %flowm-reserved '(defaults on-error flow))
+(define %flowm-reserved '(defaults on-error flow pipeline))
 
 ; The id a name gives: the last part of a qualified name, without the dot of a method.
 (define (%flow-symbol-id sym)
@@ -88,6 +88,8 @@
       (unless (some (lambda (k) (equals k (get entry :kind))) kinds)
         (%flowm-fail name loc
                      (str op " cannot be a step of a pipeline, which is a line with one input and one output; use flow to branch")))
+      (when (or (< (%flow-count (rest step)) (%flow-count (get entry :args))) (some keyword? (take (%flow-count (get entry :args)) (rest step))))
+        (%flowm-fail name loc (str op " needs " (%flow-count (get entry :args)) " argument(s) before its options: " (join " " (get entry :args)) ", got " (%flowm-written step))))
       (let (args (rest step)
             n (%flow-count (get entry :args))
             positional (take n args)

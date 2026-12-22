@@ -399,6 +399,22 @@ public class FlowMacroTests
     public void APipelineNeedsASource() =>
         Assert.Contains("source", Fail("(pipeline p)"));
 
+    [Fact]
+    public void AGeneratedIdAvoidsTheWordsOfTheClauses() =>
+        Assert.Equal("#(source on-error-2 println)", Eval("""
+            (define (on-error x) x)
+            (pipeline p (list 1) (ch/map on-error) (ch/each println))
+            (get p :order)
+            """));
+
+    [Fact]
+    public void AStepWithoutItsFunctionIsRefused()
+    {
+        var message = Fail("(pipeline p (list 1) (ch/map :parallel 4) (ch/each println))");
+        Assert.Contains("map", message);
+        Assert.Contains("needs 1 argument", message);
+    }
+
     // ---- a pipeline inside a flow
 
     [Fact]
