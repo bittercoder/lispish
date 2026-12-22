@@ -79,6 +79,10 @@ names: demonitor exit exit-reason group-join group-leave group-members group-sen
 area: channels
 guide: channels.md channels-dotnet.md
 names: alts chan chan? chan-info chan-put chan-take close! offer! poll! promise-chan timeout ->reader ->writer ->async-seq chan-token chan-from-token from-reader from-async-seq to-writer from-writer
+[Channel stages]
+area: ch
+guide: channel-stages.md
+names: ch/map ch/filter ch/mapcat ch/batch ch/distinct ch/take ch/merge ch/split ch/pipe ch/each ch/sink ch/reduce ch/into
 [Flows]
 area: flow flow-macros
 guide: flow-spec.md
