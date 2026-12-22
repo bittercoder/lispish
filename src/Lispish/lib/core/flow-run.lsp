@@ -373,10 +373,10 @@
   (let (policy (%frun-policy fl id node))
     (async-lambda (x)
       (let (debug (flow/%debugging?)
-            ticket (if debug (await (%frun-step-gate fl id x)) nil)
-            _ (when debug (%frun-debug-enter fl id node x)))
+            ticket (if debug (await (%frun-step-gate fl id x)) nil))
         (swap! (get ns :busy) inc)
         (try
+          (when debug (%frun-debug-enter fl id node x))
           (await (%frun-attempt fl id ns f x policy check))
           (finally (swap! (get ns :busy) dec)
             (%frun-step-done! fl ticket)))))))

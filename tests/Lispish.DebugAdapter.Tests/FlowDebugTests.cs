@@ -180,6 +180,20 @@ public sealed partial class AdapterTests
     }
 
     [Fact]
+    public void AConditionOnAnOrdinaryLineIsNotVerified()
+    {
+        var path = Program(Chain);
+        _client.Request("initialize", new JsonObject { ["adapterID"] = "lispish" });
+        var answer = _client.Request("setBreakpoints", new JsonObject
+        {
+            ["source"] = new JsonObject { ["path"] = path },
+            ["breakpoints"] = new JsonArray(new JsonObject { ["line"] = 1, ["condition"] = "true" }, new JsonObject { ["line"] = Inc1Line, ["condition"] = "true" }),
+        });
+        var verified = answer["body"]!["breakpoints"]!.AsArray().Select(b => b!["verified"]!.GetValue<bool>());
+        Assert.Equal([false, true], verified);
+    }
+
+    [Fact]
     public void AHitCountStopsOnTheItemOfThatCount()
     {
         StartChain(Chain, null, functions: [("flow:chain/dbl", null, "2")]);

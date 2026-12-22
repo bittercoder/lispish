@@ -323,7 +323,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
         _debugger?.SetFlowLineBreakpoints(source, nodes.Select(r => FlowBreakpoint.AtLine(source, r.Line, r.Condition, r.Hits)));
         return new JsonObject
         {
-            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)new JsonObject { ["verified"] = true, ["line"] = r.Line })]),
+            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)(r.Condition is null && r.Hits is null || nodeLines.Contains(r.Line)
+                ? new JsonObject { ["verified"] = true, ["line"] = r.Line }
+                : new JsonObject { ["verified"] = false, ["line"] = r.Line, ["message"] = "A condition or hit count works on the line of a node of a flow, not on other lines" }))]),
         };
     }
 
