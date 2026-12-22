@@ -9,18 +9,20 @@ public sealed class TerminalGraphics
     private readonly TextWriter _output;
     private readonly Func<int> _columns;
     private readonly IReadOnlyList<IImageRasterizer> _rasterizers;
-    private readonly Dictionary<string, byte[]?> _cache = [];
+    private readonly Dictionary<string, byte[]> _cache = [];
     private readonly Dictionary<string, int> _ids = [];
     private readonly bool _detected;
+    private readonly bool _redirected;
     private string _mode = "auto";
     private bool _hinted;
 
     /// <param name="output">Where text and graphics are written.</param>
     /// <param name="detected">Whether the terminal can draw kitty graphics, as <see cref="Detect"/> found.</param>
     /// <param name="columns">The width of the terminal in columns.</param>
-    public TerminalGraphics(TextWriter output, bool detected, Func<int> columns, IReadOnlyList<IImageRasterizer> rasterizers)
+    public TerminalGraphics(TextWriter output, bool detected, Func<int> columns, IReadOnlyList<IImageRasterizer> rasterizers,
+        bool outputRedirected = false)
     {
-        (_output, _detected, _columns, _rasterizers) = (output, detected, columns, rasterizers);
+        (_output, _detected, _columns, _rasterizers, _redirected) = (output, detected, columns, rasterizers, outputRedirected);
     }
 
     /// <summary>The graphics for the real terminal, with the rasterizers that tools on the path give.</summary>
@@ -29,7 +31,7 @@ public sealed class TerminalGraphics
         var variables = System.Environment.GetEnvironmentVariables();
         var env = variables.Keys.Cast<string>().ToDictionary(k => k, k => variables[k]?.ToString() ?? "");
         return new TerminalGraphics(output, Detect(env, Console.IsOutputRedirected), () => Console.WindowWidth,
-            [CommandRasterizer.Mermaid(), .. CommandRasterizer.Svg()]);
+            [CommandRasterizer.Mermaid(), .. CommandRasterizer.Svg()], Console.IsOutputRedirected);
     }
 
     /// <summary>auto (what was detected), kitty (always), or off (never).</summary>
@@ -39,7 +41,7 @@ public sealed class TerminalGraphics
         set => _mode = value is "auto" or "kitty" or "off" ? value : throw new ArgumentException($"graphics mode must be auto, kitty or off, not {value}");
     }
 
-    public bool Enabled => _mode switch { "kitty" => true, "off" => false, _ => _detected };
+    public bool Enabled => !_redirected && _mode switch { "kitty" => true, "off" => false, _ => _detected };
 
     /// <summary>
     /// Whether to draw kitty graphics: not if output is redirected, or LISPISH_GRAPHICS is off; yes if it is kitty; otherwise
@@ -67,7 +69,7 @@ public sealed class TerminalGraphics
             return;
 
         _output.WriteLine(display.PlainText);
-        if (Enabled && !_hinted && display.Bundle.Any(e => e.Key != "text/plain"))
+        if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml" && !_rasterizers.Any(r => r.CanRasterize(e.Key))))
         {
             _hinted = true;
             _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams, or rsvg-convert to draw SVG, here. Shown as text.");
@@ -106,7 +108,9 @@ public sealed class TerminalGraphics
         var rasterizer = _rasterizers.FirstOrDefault(r => r.CanRasterize(mediaType));
         if (rasterizer is null) return null;
         var key = mediaType + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
-        if (!_cache.TryGetValue(key, out var png)) _cache[key] = png = rasterizer.Rasterize(mediaType, data);
+        if (_cache.TryGetValue(key, out var png)) return png;
+        png = rasterizer.Rasterize(mediaType, data);
+        if (png is not null) _cache[key] = png; // a failure may be a passing one, so it is tried again
         return png;
     }
 }

@@ -49,13 +49,13 @@ public sealed class CommandRasterizer(string mediaType, string tool, IReadOnlyLi
 
             return process.ExitCode == 0 && File.Exists(output) ? File.ReadAllBytes(output) : null;
         }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException or InvalidOperationException)
         {
             return null;
         }
         finally
         {
-            try { directory.Delete(recursive: true); } catch (IOException) { }
+            try { directory.Delete(recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 

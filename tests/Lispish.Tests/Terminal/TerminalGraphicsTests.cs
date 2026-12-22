@@ -169,6 +169,33 @@ public class TerminalGraphicsTests
     }
 
     [Fact]
+    public void ForcingKittyNeverDrawsToRedirectedOutput()
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        var graphics = new TerminalGraphics(output, true, () => 80, [], outputRedirected: true) { Mode = "kitty" };
+        Assert.False(graphics.Enabled);
+    }
+
+    [Fact]
+    public void AFailedRasterizationIsTriedAgainNextTime()
+    {
+        var rasterizer = new FakeRasterizer("text/vnd.mermaid", null);
+        var (graphics, _) = Make(true, rasterizer);
+        var display = Bundle(("text/plain", "g"), ("text/vnd.mermaid", "x"));
+        graphics.Show(display);
+        graphics.Show(display);
+        Assert.Equal(2, rasterizer.Calls);
+    }
+
+    [Fact]
+    public void NoHintIsGivenForAFormNoToolCouldDraw()
+    {
+        var (graphics, output) = Make(true);
+        graphics.Show(Bundle(("text/plain", "h"), ("text/html", "<b/>")));
+        Assert.Equal("h\n", output.ToString());
+    }
+
+    [Fact]
     public void AFailedRasterizerFallsBackToText()
     {
         var (graphics, output) = Make(true, new FakeRasterizer("image/svg+xml", null));
