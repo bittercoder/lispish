@@ -7,7 +7,7 @@ import { createRuntime } from './lispish-client.js';
 import { createExampleRunner } from './example-runner.js';
 import { create, createEditor, outputLine } from './lispish-editor.js';
 import { spansOfParts } from './highlight.js';
-import { followTheme, hydrate, registerDefaults, replaceOrAppend, showVisual } from './lispish-visuals.js';
+import { followTheme, hydrate, registerDefaults, showRich } from './lispish-visuals.js';
 
 registerDefaults();
 
@@ -53,10 +53,8 @@ export function mountExample(container, runtime = sharedRuntime()) {
         } else {
             const printed = output.lastChild?.className === 'lispish-printed' && output.lastChild.textContent;
             if (printed && !printed.endsWith('\n')) output.append('\n');
-            if (kind === 'rich' && showVisual(output, spans, shown)) return;
-            const line = outputLine(kind, shown, spans);
-            if (kind === 'rich' && spans?.updateId) line.setAttribute('data-update-id', spans.updateId);
-            replaceOrAppend(output, line, kind === 'rich' ? spans?.updateId : null);
+            if (kind === 'rich') showRich(output, spans, shown, () => outputLine(kind, shown, spans));
+            else output.append(outputLine(kind, shown, spans));
         }
     }
 

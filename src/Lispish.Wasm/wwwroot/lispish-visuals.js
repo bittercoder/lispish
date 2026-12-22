@@ -84,6 +84,14 @@ export function showVisual(pane, rich, text, theme = themeOf()) {
     return element;
 }
 
+/** Shows output of kind 'rich' in the pane: a visual if it has a drawable payload, else the line (from lineOf) of its text. Either takes the place of one of its update id. */
+export function showRich(pane, rich, text, lineOf, theme = themeOf()) {
+    if (showVisual(pane, rich, text, theme)) return;
+    const line = lineOf();
+    if (rich?.updateId) line.setAttribute('data-update-id', rich.updateId);
+    replaceOrAppend(pane, line, rich?.updateId);
+}
+
 /** Puts the node where the one of the same update id is, or at the end. */
 export function replaceOrAppend(pane, node, updateId) {
     const earlier = updateId && [...pane.children].find(child => child.getAttribute('data-update-id') === updateId);
