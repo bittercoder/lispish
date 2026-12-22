@@ -67,7 +67,7 @@ to write it.
 | --- | --- |
 | `~a` `~s` | a value, as `str` or `pr-str` shows it; `~10a` pads on the right, `~10@a` on the left |
 | `~d` `~x` `~o` `~b` | a whole number; `~@d` adds a sign, `~5,'0d` pads with zeros |
-| `~:d` | a whole number with commas |
+| `~:d` `~:x` `~:o` `~:b` | the same with a comma every three digits |
 | `~,2f` `~$` | a number to that many places; `~$` always uses 2 |
 | `~%` `~~` | a new line, a `~` |
 | `~p` `~:p` `~@p` | a plural ending; `:` reuses the last argument, `@` writes `y` or `ies` |

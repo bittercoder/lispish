@@ -64,10 +64,19 @@
           (.StartsWith text "'") (first (.ToCharArray (.Substring text 1)))
           :else (System.Int32:Parse text))))
 
+; The digits in groups counted from the right, with the comma character and the group size that ~: was given.
+(define (%cl-group digits parameters)
+  (let (comma (str (%cl-parameter parameters 2 ","))
+        size (%cl-parameter parameters 3 3))
+    (unless (and (integer? size) (> size 0)) (%format-fail "cl-format: digits are grouped in ones or more, not " size))
+    (System.Text.RegularExpressions.Regex:Replace
+     digits (str "(?<=[0-9a-zA-Z])(?=(?:[0-9a-zA-Z]{" size "})+$)") (.Replace comma "$" "$$"))))
+
 (define (%cl-integer value parameters colon? at? radix)
-  (let (digits (cond (not (integer? value)) (str value)
-                     (equals radix 10) (net-format (if colon? "N0" "D") value)
-                     :else (%signed-radix value radix))
+  (let (plain (cond (not (integer? value)) (str value)
+                    (equals radix 10) (net-format "D" value)
+                    :else (%signed-radix value radix))
+        digits (if (and colon? (integer? value)) (%cl-group plain parameters) plain)
         signed (if (and at? (integer? value) (>= value 0)) (str "+" digits) digits))
     (pad-left (%cl-parameter parameters 0 0) signed (%cl-parameter parameters 1 #\space))))
 
