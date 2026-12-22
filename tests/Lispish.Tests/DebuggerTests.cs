@@ -224,8 +224,26 @@ public sealed class DebuggerAsyncTests : IDisposable
             (await (wait-exit b))
             """);
         var stops = Run(path, d => d.SetBreakpoints(path, [2]));
-                Assert.Equal(2, stops.Count);
+        Assert.Equal(2, stops.Count);
         Assert.All(stops, s => Assert.StartsWith("handle:2 [handle < process ", s));
+    }
+
+    [Fact]
+    public void AMessageThatWakesAReceiveIsLookedAtWithoutStoppingInTheLineThatWaits()
+    {
+        // The worker is already waiting in receive when the message arrives: the worker's turn ends in receive, and
+        // only then does the helper, which is the next to run, send it.
+        var path = Write("""
+            (define helper (spawn (async-lambda () (receive w (send w :go)))))
+            (define-async (handle)
+              (send helper (self))
+              (receive :go (println "went")))
+            (define worker (spawn (async-lambda () (await (handle)))))
+            (await (wait-exit worker))
+            """);
+        var stops = Run(path, d => d.SetBreakpoints(path, [4]));
+        Assert.Single(stops);
+        Assert.StartsWith("handle:4 [handle < process ", stops[0]);
     }
 }
 
@@ -283,7 +301,22 @@ public sealed class DebuggerProcessTests : IDisposable
     [Fact]
     public void TheThreadsShowWhereEachProcessWaits()
     {
-        var path = Write(TwoWorkers);
+        // The program carries on only when a is waiting in receive, which it asks of the process, as a process may give
+        // up its turn at any call and has not necessarily got there because it has been running for a while.
+        var path = Write("""
+            (define-async (handle name)
+              (receive :go (println "got" name))
+              (println name))
+            (define a (spawn (async-lambda () (await (handle "a")))))
+            (define b (spawn (async-lambda () (await (handle "b")))))
+            (define-async (waiting? pid) (= :waiting (get (await (process-info pid)) :status)))
+            (while (not (await (waiting? a)))
+              (await (System.Threading.Tasks.Task:Delay 1)))
+            (send b :go)
+            (await (wait-exit b))
+            (send a :go)
+            (await (wait-exit a))
+            """);
         using var evaluator = new Evaluator();
         var debugger = new Debugger(evaluator);
         debugger.SetBreakpoints(path, [3]);
