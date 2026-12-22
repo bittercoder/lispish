@@ -1,11 +1,6 @@
 # Async with .NET
 
-## Given to .NET
-
-An async function given as a delegate, or a method that returns a task, has its result converted to the type wanted;
-one that cannot be converted fails the task. A delegate that returns nothing, such as an event handler, can't be waited
-for, so an error in it is given to `Evaluator.UnhandledAsyncError`, which writes it to standard error unless a host
-sets it.
+An [async function](async.md) returns a .NET task, so you can pass it to .NET code that expects one.
 
 ```lisp
 (await (System.Threading.Tasks.Task:Run
@@ -15,10 +10,17 @@ sets it.
 ;=> 42
 ```
 
+## Delegates and methods
+
+You can give an async function as a delegate, or use one in a method that returns a task. Its result is converted to the
+type .NET expects. If it can't be converted, the task fails.
+
+.NET can't wait for a delegate that returns nothing, such as an event handler. An error in one goes to
+`Evaluator.UnhandledAsyncError`. It writes the error to standard error unless the host program sets it.
+
 ## Making requests
 
-.NET's `HttpClient` gives tasks, so it is used with `await`. In the browser, a request only succeeds if the site you
-ask allows requests from other sites.
+.NET's `HttpClient` returns tasks, so you use it with `await`.
 
 ```lisp no-run
 (import (System.Net.Http HttpClient))
@@ -32,27 +34,12 @@ ask allows requests from other sites.
 
 ## Hosting
 
-A C# program that runs Lispish code which awaits can do so without blocking: see
+A C# program can run Lispish code that awaits without blocking a thread. See
 [Embedding Lispish](embedding.md#code-that-awaits).
 
 ## In the browser
 
-The browser runs your code on one thread, and `await` behaves there as it does in the terminal. The differences come
-from having one thread:
+`await` works in the browser, where your code runs on one thread. You can't block on a task with `.Wait` or `.Result`,
+and recursion is shallower. A request only succeeds if the site you call allows requests from other sites.
 
-- A task cannot be waited for by blocking, so `.Wait` and `.Result` fail on one that has not finished. Use `await`.
-- Tasks that are not awaited get their turn after the code that started them has finished, so what they print can
-  appear after the run has ended.
-- Recursion through `await` that is not in tail position, where the calls do not have to wait, fails at about 45
-  nested calls.
-
-```lisp
-(define-async (later)
-  (await (System.Threading.Tasks.Task:Delay 20))
-  (System.Console:WriteLine "second"))
-
-(define task (later))
-(System.Console:WriteLine "first")
-```
-
-See [Browser limitations](browser.md) for the rest.
+See [Browser limitations](browser.md) for the details.

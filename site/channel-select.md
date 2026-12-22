@@ -9,12 +9,12 @@ and returns the result.
 
 (go (<! (timeout 10)) (>! results 42))
 
-(await (go (select ((<! results) v (list :result v))
-                   ((<! errors) e (list :error e)))))
+(select ((<! results) v (list :result v))
+        ((<! errors) e (list :error e)))
 ;=> (:result 42)
 ```
 
-Like `<!`, `select` only works inside `define-async`, `async-lambda` or a `go` block.
+Like `<!`, `select` works wherever you can use [`await`](async.md), including the top level.
 
 ## Clauses
 
@@ -36,9 +36,9 @@ clauses in order.
 (define b (chan 1))
 (offer! a :a)
 (offer! b :b)
-(await (go (select :priority
-                   ((<! b) v v)
-                   ((<! a) v v))))
+(select :priority
+        ((<! b) v v)
+        ((<! a) v v))
 ;=> :b
 ```
 
@@ -47,12 +47,8 @@ clauses in order.
 `(timeout ms)` creates a channel that closes after `ms` milliseconds. A take from it waits that long and returns `nil`.
 
 ```lisp
-(define-async (wait-a-little)
-  (<! (timeout 10))
-  :done)
-
-(await (wait-a-little))
-;=> :done
+(<! (timeout 10))
+;=> nil
 ```
 
 In a `select`, a timeout is an ordinary clause. A `(:default body...)` clause runs at once if no operation is ready. A
@@ -61,10 +57,10 @@ In a `select`, a timeout is an ordinary clause. A `(:default body...)` clause ru
 ```lisp
 (define quiet (chan))
 
-(list (await (go (select ((<! quiet) v v)
-                         ((timeout 20) _ :timed-out))))
-      (await (go (select ((<! quiet) v v)
-                         (:default :nothing-yet)))))
+(list (select ((<! quiet) v v)
+              ((timeout 20) _ :timed-out))
+      (select ((<! quiet) v v)
+              (:default :nothing-yet)))
 ;=> (:timed-out :nothing-yet)
 ```
 

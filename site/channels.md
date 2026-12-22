@@ -11,17 +11,15 @@ buffer, so a put waits until something takes the value.
 
 (go (>! ch "hello"))
 
-(define-async (reader)
-  (<! ch))
-
-(await (reader))
+(<! ch)
 ;=> "hello"
 ```
 
-`(go body...)` runs the body as an async function and returns its task. Use `await` to wait for the task.
+`(go body...)` runs the body as an async function and returns its task. Here it lets the script carry on to the take
+while the put waits.
 
-`>!` and `<!` wait without blocking the thread. Use them inside `define-async`, `async-lambda` or a `go` block. At the
-top level they're an error, so wrap them in `go`, as in `(await (go (<! ch)))`.
+`>!` and `<!` wait without blocking the thread. You can use them wherever you can use [`await`](async.md): at the top
+level, and in `define-async`, `async-lambda` or a `go` block. Inside a `lambda` they're an error.
 
 Several tasks and [processes](processes.md) can share one channel. A channel is a value, so you can pass it to a
 function or capture it. [Channels and mailboxes](actors.md#compared-with-what-you-know) says when to use which.
@@ -83,10 +81,7 @@ on one is an error.
 (offer! ch 1)
 (close! ch)
 
-(define-async (read-all)
-  (list (<! ch) (<! ch) (>! ch 2)))
-
-(await (read-all))
+(list (<! ch) (<! ch) (>! ch 2))
 ;=> (1 nil false)
 ```
 
@@ -99,11 +94,8 @@ remaining values have been taken, each take throws that error. Catch it with `tr
 (offer! ch 1)
 (close! ch (new System.InvalidOperationException "gave up"))
 
-(define-async (read-all)
-  (let (first (<! ch))
-    (list first (try (<! ch) (catch System.InvalidOperationException e (.Message e))))))
-
-(await (read-all))
+(list (<! ch)
+      (try (<! ch) (catch System.InvalidOperationException e (.Message e))))
 ;=> (1 "gave up")
 ```
 

@@ -1,7 +1,7 @@
 # Async
 
-`await` waits for a .NET task without blocking the thread. `define-async` names a function that can use it, and
-`async-lambda` makes one without a name.
+`await` waits for a .NET task without blocking the thread. `define-async` defines a function that can use it.
+`async-lambda` creates one without a name.
 
 ```lisp
 (define-async (later ms value)
@@ -12,8 +12,8 @@
 ;=> "done"
 ```
 
-Calling such a function runs it as far as the first task it has to wait for, and gives a `Task<object>` for the rest.
-So to have several things under way at once, call them all and then await them:
+A call runs the function up to the first task it has to wait for, then returns a `Task<object>`. To run several
+things at once, call them all and then await them.
 
 ```lisp
 (define-async (later ms value)
@@ -31,9 +31,10 @@ So to have several things under way at once, call them all and then await them:
 
 ## `await`
 
-`(await x)` takes a `Task` or `ValueTask`, with a result or without, and gives the result, or `nil` if there is none.
-Anything else is an error. A task that failed or was cancelled is an error at the `await`, which `try` catches by the
-.NET exception's type:
+`(await x)` takes a `Task` or `ValueTask` and returns its result, or `nil` if it has none. Anything else throws an
+error.
+
+A task that failed or was cancelled throws at the `await`. Catch it with `try`, by the .NET exception's type.
 
 ```lisp
 (define-async (fail)
@@ -48,19 +49,21 @@ Anything else is an error. A task that failed or was cancelled is an error at th
 ;=> -1
 ```
 
-An error inside an async function is in its task, so it is seen by whatever awaits it. An error in a task that nothing
-awaits is not reported.
+An error inside an async function is stored in its task. Whatever awaits the task gets it. An error in a task that
+nothing awaits isn't reported.
 
 ## Where it can be written
 
-In the body of `define-async` or `async-lambda`, at the top level, and in a
+You can use `await` at the top level, in `define-async` and `async-lambda`, and in a
 [method that returns a task](class-members.md#async-methods). It works inside `if`, `cond`, `and`, `or`, `do`, `let`,
-`define`, `try` (including its `catch` and `finally`), `using`, `dotimes`, `doseq`, calls, and macros that expand to
-these.
+`define`, `try` (including `catch` and `finally`), `using`, `dotimes`, `doseq`, calls, and macros that expand to
+these. The same goes for forms that await for you, such as [`<!` and `select`](channels.md).
 
-It cannot be used in a `lambda` or `lazy-seq`, even one written inside an async function. To await something for each
-of a list of things, use `doseq`. To have them all under way at once, start the tasks first; `map` is lazy, so
-`(apply list ...)` is what makes all the calls before the first is awaited:
+You can't use it in a `lambda` or `lazy-seq`, even one written inside an async function. To await something for each
+item of a list, use `doseq`.
+
+To run them all at once, start the tasks first. `map` is lazy, so use `(apply list ...)` to make all the calls before
+the first `await`.
 
 ```lisp
 (define-async (later ms value)
@@ -77,11 +80,11 @@ of a list of things, use `doseq`. To have them all under way at once, start the 
 ;out> 3
 ```
 
-It also cannot be used in a `catch` pattern, or in forms such as `quasiquote` that do not evaluate their contents in
-the usual way; the error says so.
+A `catch` pattern can't use `await`. Neither can forms that don't evaluate their contents in the usual way, such as
+`quasiquote`. The error message names the form.
 
-`dotimes` and `doseq` that await run their bodies one at a time, in order. An `await` of a call of an async function in
-tail position uses neither stack nor a chain of tasks, so it can go on for as long as you like:
+`dotimes` and `doseq` run a body that awaits one item at a time, in order. In tail position, awaiting a call of an
+async function uses no stack and builds no chain of tasks. Such recursion can go on forever.
 
 ```lisp
 (define-async (count-down n)
@@ -93,13 +96,16 @@ tail position uses neither stack nor a chain of tasks, so it can go on for as lo
 ;=> :done
 ```
 
-`using` in an async function, or at a top level that awaits, disposes of an `IAsyncDisposable` asynchronously.
+In an async function, or in top-level code that awaits, [`using`](resources.md) disposes of an `IAsyncDisposable`
+asynchronously.
 
 ## Asking whether code awaits
 
-A [macro](macros.md) that puts its body inside a function would break an `await` written there. `(awaits? code)` says
-whether there is an `await` in the code once its macros are expanded, so that the macro can write an `async-lambda`
-instead. One inside a function written in the code does not count, as it belongs to that function.
+A [macro](macros.md) that puts its body inside a `lambda` breaks an `await` written there. `(awaits? code)` returns
+`true` if the code has an `await` once its macros are expanded. An `await` inside a function written in the code
+doesn't count.
+
+The macro can then write an `async-lambda` instead.
 
 ```lisp
 (defmacro twice (& body)
@@ -123,6 +129,7 @@ instead. One inside a function written in the code does not count, as it belongs
 
 ## The top level
 
-A script, a file that is loaded or required (a [module](modules.md) too), and the REPL can all await. The script or
-REPL waits there before going on. It does not wait for tasks that were started and never awaited, so a script can end
-while they are still running.
+A script, a loaded or required file (including a [module](modules.md)) and the REPL can all await. They wait there
+before going on.
+
+A script doesn't wait for tasks that were started and never awaited. It can end while they're still running.
