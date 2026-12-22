@@ -148,8 +148,8 @@
                    (str (first starved) " is waiting for items and none are arriving, so the flow downstream is idle")))))
 
 (define (%fi-why snapshot)
-  (let (order (%fi-order snapshot) status (get snapshot :status))
-    (cond (%fi-failed snapshot order) (%fi-failed snapshot order)
+  (let (order (%fi-order snapshot) status (get snapshot :status) failed (%fi-failed snapshot order))
+    (cond failed failed
           (equals status :paused) (%fi-verdict :paused nil nil "the flow is paused: no worker starts a new item until it is resumed")
           (not (%fi-in? status '(:running :draining))) %fi-fine
           :else (or (%fi-blocked snapshot order) (%fi-starved snapshot order) %fi-fine))))
