@@ -1,0 +1,359 @@
+using System.Text.Json.Nodes;
+
+namespace Lispish.LanguageServer.Tests;
+
+public class FlowGraphTests
+{
+    private const string Uri = "file:///flows.lsp";
+
+    private static FlowForm One(string text) => Assert.Single(Flows.Find(text));
+
+    private static string[] Ids(FlowForm form) => [.. form.Nodes.Select(n => n.Id)];
+
+    private const string Triage = """
+        (flow triage
+          (defaults :buffer 64 :on-error :skip)
+          (numbers (flow/source (list 1 200 3)))
+          (route   (flow/split classify :ports #(:urgent :normal)) :in numbers)
+          (slow    (flow/map inc :parallel 2) :in #(route :normal))
+          (all     (flow/merge) :in #(route :urgent) (slow :buffer 10 :slide))
+          (done    (flow/sink println) :in all)
+          (on-error slow :retry 3 :backoff 200 :then :skip))
+        """;
+
+    [Fact]
+    public void NodesOfAFlowAreReadWithKindsAndInputs()
+    {
+        var form = One(Triage);
+        Assert.Equal("triage", form.Name);
+        Assert.False(form.IsPipeline);
+        Assert.Equal(["numbers", "route", "slow", "all", "done"], Ids(form));
+        Assert.Equal(["source", "split", "stage", "merge", "sink"], form.Nodes.Select(n => n.Kind));
+        Assert.Equal("map", form.Nodes[2].Op);
+        var all = form.Nodes[3];
+        Assert.Equal(["route", "slow"], all.In.Select(r => r.From));
+        Assert.Equal("urgent", all.In[0].Port);
+        Assert.Equal(10, all.In[1].Buffer);
+        Assert.Equal("slide", all.In[1].Overflow);
+        Assert.Empty(form.Problems);
+    }
+
+    [Fact]
+    public void ANodeRangeCoversItsClauseAndItsIdRangeTheId()
+    {
+        var form = One(Triage);
+        var route = form.Nodes[1];
+        Assert.StartsWith("(route", Triage[route.Start..route.End]);
+        Assert.EndsWith(")", Triage[route.Start..route.End]);
+        Assert.Equal("route", Triage[route.IdStart..route.IdEnd]);
+    }
+
+    [Fact]
+    public void ChClausesAndQualifiedStagesAreRecognised()
+    {
+        var form = One("(flow f (a (ch/source xs)) (b (ch/map inc) :in a) (c (flow/mult) :in b) (d (flow/pub key :ports #(:x)) :in c) (e (flow/subflow g) :in #(d :x)))");
+        Assert.Equal(["source", "stage", "mult", "pub", "subflow"], form.Nodes.Select(n => n.Kind));
+    }
+
+    [Fact]
+    public void APipelineGeneratesIdsFromFunctionNames()
+    {
+        var form = One("""
+            (pipeline crawl
+              pages
+              (ch/mapcat fetch-links :parallel 8)
+              (ch/filter keep?)
+              (ch/batch 100)
+              (ch/each println))
+            """);
+        Assert.True(form.IsPipeline);
+        Assert.Equal(["pages", "fetch-links", "keep?", "batch", "println"], Ids(form));
+        Assert.Equal(["source", "stage", "stage", "stage", "stage"], form.Nodes.Select(n => n.Kind));
+        Assert.Equal(["pages", "fetch-links", "keep?", "batch"], form.Nodes.Skip(1).Select(n => n.In.Single().From));
+    }
+
+    [Fact]
+    public void PipelineIdsAreMadeUniqueAndHonourExplicitIds()
+    {
+        var form = One("""
+            (pipeline numbers-out
+              (list 1 2 3)
+              (ch/map (lambda (x) (* x 2)))
+              (ch/map (lambda (x) (+ x 1)) :id bump)
+              (ch/map (lambda (x) (- x 1)))
+              (ch/sink println))
+            """);
+        Assert.Equal(["source", "map", "bump", "map-2", "println"], Ids(form));
+    }
+
+    [Fact]
+    public void APipelineClauseInAFlowStartsFromAReference()
+    {
+        var form = One("""
+            (flow mixed
+              (numbers (flow/source (list 1 2 3)))
+              (route   (flow/split kind-of :ports #(:big :small)) :in numbers)
+              (pipeline :in #(route :big) (ch/map inc) (ch/each println))
+              (little  (flow/sink println) :in #(route :small)))
+            """);
+        Assert.Equal(["numbers", "route", "inc", "println", "little"], Ids(form));
+        Assert.Equal("route", form.Nodes[2].In.Single().From);
+        Assert.Equal("big", form.Nodes[2].In.Single().Port);
+        Assert.Empty(form.Problems);
+    }
+
+    [Fact]
+    public void ADotMethodPipelineStepGivesTheMethodNameAsItsId()
+    {
+        var form = One("(pipeline p xs (ch/map .ToUpper) (ch/sink println))");
+        Assert.Equal(["xs", "ToUpper", "println"], Ids(form));
+    }
+
+    [Fact]
+    public void TheMacroIdsAreTheOnesTheExtractorMakes()
+    {
+        string[] docs =
+        [
+            Triage,
+            "(pipeline p (list 1) (ch/map inc) (ch/map inc) (ch/map (lambda (x) x) :id inc-2) (ch/map inc) (ch/sink println))",
+            "(pipeline p src (ch/map str/upper) (ch/filter .Foo) (ch/batch 3) (ch/distinct) (ch/each println))",
+            "(flow mixed (numbers (flow/source (list 1 2 3))) (route (flow/split kind-of :ports #(:big :small)) :in numbers) (pipeline :in #(route :big) (ch/map inc) (ch/each println)) (little (flow/sink println) :in #(route :small)))"
+        ];
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define (classify x) x) (define (kind-of x) x) (define src (list 1)) (define pages (list 1))");
+        foreach (var doc in docs)
+        {
+            var form = One(doc);
+            var evaluated = evaluator.EvalAll($"(get {doc.Trim()} :order)").ToString();
+            Assert.Equal(evaluated, "#(" + string.Join(" ", Ids(form)) + ")");
+        }
+    }
+
+    // ---- diagnostics
+
+    [Fact]
+    public void AnUnboundInputIsAProblemOnTheReference()
+    {
+        var text = "(flow f (a (flow/source xs)) (b (flow/map inc) :in aa) (c (flow/sink println) :in b))";
+        var problem = Assert.Single(One(text).Problems);
+        Assert.Equal("unbound-input", problem.Code);
+        Assert.Equal("aa", text[problem.Start..problem.End]);
+        Assert.Contains("did you mean", problem.Message);
+    }
+
+    [Fact]
+    public void ADuplicateIdIsAProblemOnTheSecondClause()
+    {
+        var text = "(flow f (a (flow/source xs)) (a (flow/sink println) :in a))";
+        var problem = Assert.Single(One(text).Problems, p => p.Code == "duplicate-id");
+        Assert.Equal("a", text[problem.Start..problem.End]);
+        Assert.True(problem.Start > text.IndexOf("(a (flow/sink"));
+    }
+
+    [Fact]
+    public void InputCountsAreChecked()
+    {
+        var text = "(flow f (a (flow/source xs) :in b) (b (flow/map inc)) (c (flow/sink println) :in b))";
+        var form = One(text);
+        Assert.Contains(form.Problems, p => p.Code == "input-arity" && text[p.Start..p.End] == "a");
+        Assert.Contains(form.Problems, p => p.Code == "input-arity" && text[p.Start..p.End] == "b");
+    }
+
+    [Fact]
+    public void AnUnreadOutputIsAWarning()
+    {
+        var text = "(flow f (a (flow/source xs)) (b (flow/map inc) :in a))";
+        var problem = Assert.Single(One(text).Problems);
+        Assert.Equal("unread-output", problem.Code);
+        Assert.True(problem.IsWarning);
+        Assert.Equal("b", text[problem.Start..problem.End]);
+    }
+
+    [Fact]
+    public void AnUnknownStageIsAProblem()
+    {
+        var text = "(flow f (a (flow/source xs)) (b (flow/mapp inc) :in a))";
+        Assert.Contains(One(text).Problems, p => p.Code == "unknown-kind" && text[p.Start..p.End] == "(flow/mapp inc)");
+    }
+
+    [Fact]
+    public void ACycleIsAProblem()
+    {
+        var text = "(flow f (a (flow/source xs)) (b (flow/merge) :in a d) (c (flow/mult) :in b) (d (flow/map inc) :in c) (e (flow/sink println) :in c))";
+        Assert.Contains(One(text).Problems, p => p.Code == "cycle");
+    }
+
+    [Fact]
+    public void APortThatIsNotOfferedIsAProblem()
+    {
+        var text = "(flow f (a (flow/source xs)) (r (flow/split k :ports #(:x :y)) :in a) (b (flow/sink println) :in #(r :z)) (c (flow/sink println) :in #(r :x)) (d (flow/sink println) :in #(r :y)))";
+        Assert.Contains(One(text).Problems, p => p.Code == "port-not-offered");
+    }
+
+    [Fact]
+    public void ValidFlowsHaveNoProblems()
+    {
+        Assert.Empty(One(Triage).Problems);
+        Assert.Empty(One("(pipeline p xs (ch/map inc) (ch/sink println))").Problems);
+    }
+
+    [Fact]
+    public void TheErrorsAreTheOnesTheRealMacroRaises()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define xs (list 1))");
+        foreach (var doc in new[]
+                 {
+                     "(flow f (a (flow/source xs)) (b (flow/map inc) :in aa) (c (flow/sink println) :in b))",
+                     "(flow f (a (flow/source xs) :in a) (c (flow/sink println) :in a))",
+                     "(flow f (a (flow/source xs)) (b (flow/merge) :in a c) (c (flow/map inc) :in b) (d (flow/sink println) :in c))",
+                     "(flow f (a (flow/source xs)) (r (flow/split inc :ports #(:x)) :in a) (b (flow/sink println) :in #(r :z)))",
+                 })
+        {
+            Assert.Contains(One(doc).Problems, p => !p.IsWarning);
+            Assert.ThrowsAny<Exception>(() => evaluator.EvalAll(doc));
+        }
+
+        var valid = "(flow f (a (flow/source xs)) (b (flow/sink println) :in a))";
+        Assert.Empty(One(valid).Problems);
+        evaluator.EvalAll(valid);
+    }
+
+    // ---- mermaid
+
+    [Fact]
+    public void MermaidIsTheSameAsTheRendererOfTheRealGraph()
+    {
+        string[] docs =
+        [
+            Triage,
+            "(pipeline crawl pages (ch/mapcat fetch-links :parallel 8) (ch/filter keep?) (ch/batch 100) (ch/each println))",
+            "(flow g (a (flow/source xs)) (b (flow/map inc :label \"Add one\") :in a) (c (flow/sink println) :in b))"
+        ];
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define (classify x) x) (define (kind-of x) x) (define xs (list 1)) (define pages (list 1)) (define (fetch-links p) p) (define (keep? x) x)");
+        foreach (var doc in docs)
+        {
+            var expected = ((Lispish.StringValue)evaluator.EvalAll($"(flow/->mermaid {doc.Trim()})")).Value;
+            Assert.Equal(expected, Flows.Mermaid(One(doc)));
+        }
+    }
+
+    // ---- protocol
+
+    private static TestClient Open(string text)
+    {
+        var client = new TestClient();
+        client.Initialize();
+        client.Open(Uri, text);
+        return client;
+    }
+
+    private static JsonNode GraphAt(TestClient client, int line, int character) =>
+        client.Request("lispish/flowGraph", new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(line, character) })["result"]!;
+
+    [Fact]
+    public void FlowGraphGivesTheNodesEdgesAndMermaidOfTheFormAtAPosition()
+    {
+        using var client = Open("(define x 1)\n" + Triage);
+        var graph = GraphAt(client, 4, 4);
+        Assert.Equal("triage", (string?)graph["name"]);
+        Assert.Equal(1, (int?)graph["range"]!["start"]!["line"]);
+        var nodes = graph["nodes"]!.AsArray();
+        Assert.Equal(5, nodes.Count);
+        Assert.Equal("route", (string?)nodes[1]!["id"]);
+        Assert.Equal("split", (string?)nodes[1]!["kind"]);
+        Assert.Equal("numbers", (string?)nodes[1]!["in"]![0]);
+        Assert.Equal(2, (int?)nodes[1]!["range"]!["start"]!["line"] - 1);
+        var edges = graph["edges"]!.AsArray();
+        Assert.Equal(5, edges.Count);
+        Assert.Equal("route", (string?)edges[2]!["from"]);
+        Assert.Equal("normal", (string?)edges[2]!["port"]);
+        Assert.StartsWith("flowchart LR", (string?)graph["mermaid"]);
+    }
+
+    [Fact]
+    public void FlowGraphByFormIndexAndWithNoFormAtThePosition()
+    {
+        using var client = Open("(define x 1)\n(flow a (s (flow/source xs)) (k (flow/sink println) :in s))\n(flow b (s (flow/source xs)) (k (flow/sink println) :in s))");
+        var second = client.Request("lispish/flowGraph", new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["index"] = 1 })["result"]!;
+        Assert.Equal("b", (string?)second["name"]);
+        Assert.Null(GraphAt(client, 0, 3));
+    }
+
+    [Fact]
+    public void ProblemsArePublishedAsDiagnosticsOnTheClause()
+    {
+        using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/sink println) :in nope))");
+        var diagnostics = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
+        var d = Assert.Single(diagnostics, x => (string?)x!["code"] == "flow-unbound-input")!;
+        Assert.Equal(2, (int?)d["range"]!["start"]!["line"]);
+        Assert.Equal(1, (int?)d["severity"]);
+    }
+
+    [Fact]
+    public void CodeLensesOfferToShowTheGraph()
+    {
+        using var client = Open("(define x 1)\n" + Triage);
+        var lenses = client.Request("textDocument/codeLens", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!.AsArray();
+        var show = Assert.Single(lenses, l => (string?)l!["command"]?["command"] == "lispish.showFlowGraph")!;
+        Assert.Equal("Show graph", (string?)show["command"]!["title"]);
+        Assert.Equal(1, (int?)show["range"]!["start"]!["line"]);
+        Assert.Equal(Uri, (string?)show["command"]!["arguments"]![0]);
+        Assert.DoesNotContain(lenses, l => (string?)l!["command"]?["command"] == "lispish.watchFlow");
+    }
+
+    [Fact]
+    public void WatchLiveIsOfferedOnlyWhenTheSettingIsOn()
+    {
+        using var client = new TestClient();
+        client.Initialize(new JsonObject { ["flow"] = new JsonObject { ["live"] = true } });
+        client.Open(Uri, Triage);
+        var lenses = client.Request("textDocument/codeLens", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!.AsArray();
+        Assert.Contains(lenses, l => (string?)l!["command"]?["command"] == "lispish.watchFlow");
+    }
+
+    [Fact]
+    public void DefinitionOfAnInputReferenceIsTheNodeClause()
+    {
+        using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/map inc) :in a)\n  (c (flow/sink println) :in b))");
+        var result = client.Request("textDocument/definition",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(3, 31) })["result"]!;
+        Assert.Equal(2, (int?)result["range"]!["start"]!["line"]);
+        Assert.Equal(3, (int?)result["range"]!["start"]!["character"]);
+    }
+
+    [Fact]
+    public void HoverOnANodeIdShowsKindInputsAndConsumers()
+    {
+        using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/map inc) :in a)\n  (c (flow/sink println) :in b))");
+        var result = client.Request("textDocument/hover",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 4) })["result"]!;
+        var value = (string)result["contents"]!["value"]!;
+        Assert.Contains("map", value);
+        Assert.Contains("a", value);
+        Assert.Contains("c", value);
+        Assert.Contains("inputs", value);
+        Assert.Contains("consumers", value);
+    }
+
+    [Fact]
+    public void CompletionAfterInOffersTheNodeIds()
+    {
+        using var client = Open("(flow f\n  (alpha (flow/source xs))\n  (beta (flow/map inc) :in al)\n  (gamma (flow/sink println) :in beta))");
+        var items = client.Request("textDocument/completion",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 28) })["result"]!["items"]!.AsArray();
+        var labels = items.Select(i => (string?)i!["label"]).ToList();
+        Assert.Contains("alpha", labels);
+        Assert.DoesNotContain("beta", labels);
+    }
+
+    [Fact]
+    public void DocumentSymbolsListTheFlowNodes()
+    {
+        using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/sink println) :in a))");
+        var symbols = client.Request("textDocument/documentSymbol", new JsonObject { ["textDocument"] = TestClient.Uri(Uri) })["result"]!.AsArray();
+        var flow = Assert.Single(symbols, s => (string?)s!["name"] == "f")!;
+        Assert.Equal(["a", "b"], flow["children"]!.AsArray().Select(c => (string?)c!["name"]));
+    }
+}
