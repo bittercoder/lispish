@@ -2,10 +2,19 @@
 
 ; Runs the server: takes a message, has the handler answer it, and goes on with the state that gives. The terminate
 ; function is nil unless the server has one, and then it runs as the server ends, however it does.
+; What a clause gave, which is an error unless it is (reply value state), (noreply state) or one of stop-server.
+(define (%server-check result)
+  (if (and (list? result)
+           (some (lambda (tag) (equals (first result) tag)) (list :reply :noreply :stop :stop-reply)))
+      result
+      (%union-fail "defserver"
+                   (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
+                        (pr-str result)))))
+
 (define-async (%server-handle handler terminate kind message state)
   (if (nil? terminate)
-      (await (handler kind message state))
-      (try (await (handler kind message state))
+      (%server-check (await (handler kind message state)))
+      (try (%server-check (await (handler kind message state)))
         (catch System.Exception e
           (await (terminate (list :error (.Message e)) state))
           (throw e)))))
@@ -33,10 +42,7 @@
           (equals tag :noreply) (await (%server-loop handler terminate (second result)))
           (equals tag :stop) (await (%server-end terminate (second result) (nth 2 result)))
           (equals tag :stop-reply) (do (send from (list :reply ref (nth 2 result)))
-                                     (await (%server-end terminate (second result) (nth 3 result))))
-          :else (%union-fail "defserver"
-                             (str "a clause must give (reply value state), (noreply state) or (stop-server reason state), not "
-                                  (pr-str result))))))
+                                     (await (%server-end terminate (second result) (nth 3 result)))))))
 
 ; (defserver name (init (params) body...) (call pattern state body...) (tell pattern state body...) (info pattern state
 ; body...) (terminate reason state body...)) defines name as the function of a process, which is started with (spawn name

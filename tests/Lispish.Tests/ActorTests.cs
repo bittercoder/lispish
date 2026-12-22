@@ -694,6 +694,19 @@ public class ActorTests : IDisposable
     }
 
     [Fact]
+    public async Task TerminateRunsWhenAClauseGivesSomethingThatIsNotAResult()
+    {
+        var reason = await Run("""
+            (defserver s (init () 3) (tell :go state 5) (terminate reason state (log "terminate" state)))
+            (define p (spawn s))
+            (tell p :go)
+            (await (wait-exit p))
+            """);
+        Assert.Contains("a clause must give", reason);
+        Assert.Equal(["terminate 3"], Log);
+    }
+
+    [Fact]
     public async Task AServerWithoutTerminateDoesNotTrapExits() =>
         Assert.Equal("false", await Run(Counter + """
             (define c (spawn counter 1))
