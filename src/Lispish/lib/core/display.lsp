@@ -143,3 +143,7 @@
 ; Bytes that are the file of a picture are shown as one.
 (register-display! (lambda (x) (and (%bytes? x) (image-type x)))
                    (lambda (bytes) (displayed-bundle (show-image bytes))))
+
+; Pictures of ImageSharp and SkiaSharp, which are shown as PNG files.
+(register-display! (lambda (x) (Lispish.ImageEncoding:IsImage x))
+                   (lambda (image) (displayed-bundle (show-image (Lispish.ImageEncoding:ToPng image)))))
