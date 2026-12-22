@@ -17,6 +17,14 @@
 (define %frun-registry (atom {}))
 (define %frun-keep 16)
 
+; Registers a flow, and forgets the oldest of the flows that have ended beyond the newest %frun-keep.
+(define (%frun-keep-flow! fl)
+  (swap! %frun-registry
+         (lambda (m)
+           (let (added (assoc m (get fl :id) fl)
+                 ended (filter (lambda (id) (some (lambda (s) (equals s (deref (get (get added id) :status)))) '(:completed :stopped :failed))) (sort (keys added))))
+             (reduce dissoc added (take (max 0 (- (count ended) %frun-keep)) ended))))))
+
 (define (%frun-now) (.ToUnixTimeMilliseconds System.DateTimeOffset:UtcNow))
 
 (define (%frun-in? x xs) (some (lambda (y) (equals x y)) xs))
@@ -490,7 +498,7 @@
                      :main-remaining (atom (- (%flow-count terminals) (if (get dead :sink) 1 0)))
                      :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
     (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
-    (swap! %frun-registry (lambda (m) (assoc m (get fl :id) fl)))
+    (%frun-keep-flow! fl)
     (try
       (doseq (id (get flat :order)) (%frun-ensure! fl id))
       (catch System.Exception e

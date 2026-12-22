@@ -219,4 +219,46 @@ public class FlowEndpointTests
         await using var server = await LispishWeb.Start(evaluator, "http://0.0.0.0:0", flows: new FlowEndpointOptions { AllowRemote = true });
         evaluator.Dispose();
     }
+
+    [Fact]
+    public async Task Control_needs_a_json_body_and_no_foreign_origin()
+    {
+        await using var host = await Start(new FlowEndpointOptions { AllowControl = true });
+        var plain = await host.Client.PostAsync("/_lispish/flows/1/control", new StringContent("""{"action":"pause"}""", System.Text.Encoding.UTF8, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, plain.StatusCode);
+
+        var foreign = new HttpRequestMessage(HttpMethod.Post, "/_lispish/flows/1/control")
+        {
+            Content = new StringContent("""{"action":"pause"}""", System.Text.Encoding.UTF8, "application/json")
+        };
+        foreign.Headers.Add("Origin", "https://evil.example");
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.SendAsync(foreign)).StatusCode);
+
+        var rebound = new HttpRequestMessage(HttpMethod.Get, "/_lispish/flows");
+        rebound.Headers.Host = "evil.example";
+        Assert.Equal(HttpStatusCode.Forbidden, (await host.Client.SendAsync(rebound)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Controlling_a_flow_that_has_ended_is_a_conflict_not_a_server_error()
+    {
+        await using var host = await Start(new FlowEndpointOptions { AllowControl = true });
+        host.Evaluator.EvalAll("(close! src)");
+        await host.Evaluator.EvalAllAsync("(await (flow/wait fl))");
+        var response = await host.Client.PostAsync("/_lispish/flows/1/control", new StringContent("""{"action":"pause"}""", System.Text.Encoding.UTF8, "application/json"));
+        Assert.True(response.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict);
+        Assert.NotEqual(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Only_the_newest_ended_flows_are_kept_even_if_nobody_lists_them()
+    {
+        await using var host = await Start(new FlowEndpointOptions(), program: """
+            (define g (flow quick (in (flow/source (list 1))) (snk (flow/sink (lambda (x) nil)) :in in)))
+            (doseq (i (range 20)) (flow/start g))
+            """);
+        await Eventually(() => host.Evaluator.EvalAll("(every? (lambda (fl) (not (equals :running (flow/status fl)))) (flow/registered))").ToSyntax() == "true");
+        var list = await Json(await host.Client.GetAsync("/_lispish/flows"));
+        Assert.Equal(16, list.GetArrayLength());
+    }
 }

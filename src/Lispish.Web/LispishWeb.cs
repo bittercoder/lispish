@@ -146,6 +146,7 @@ public static class LispishWeb
             }
         }
 
+        if (!flows && (token is not null || control || remote)) throw new EvalException("the :flows-... options need :flows true", default);
         var options = flows ? new FlowEndpointOptions { Token = token, AllowControl = control, AllowRemote = remote } : null;
         var server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
         Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");

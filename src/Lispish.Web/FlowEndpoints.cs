@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -54,6 +53,9 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         }
     }
 
+    private static bool IsLoopbackHost(string host) =>
+        host == "localhost" || host.EndsWith(".localhost", StringComparison.Ordinal) || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
+
     public void Map(WebApplication app)
     {
         var group = app.MapGroup("/_lispish/flows").AddEndpointFilter(Authorise);
@@ -65,6 +67,7 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         group.MapPost("{id:long}/control", async (long id, HttpContext context) =>
         {
             if (!options.AllowControl) return Results.Json(new { error = "control is not enabled" }, statusCode: 403);
+            if (!context.Request.HasJsonContentType()) return Results.Json(new { error = "the body is application/json" }, statusCode: 415);
             string? action;
             try
             {
@@ -81,7 +84,14 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             if (Find(id) is not { } fl) return Results.NotFound();
             // drain waits for the end of the flow, so it is not waited for.
             var call = action == "drain" ? $"(do (flow/drain (flow/find {id})) (flow/info (flow/find {id})))" : $"(await (flow/control (flow/find {id}) \"{action}\"))";
-            return Json(await evaluator.EvalAllAsync(call));
+            try
+            {
+                return Json(await evaluator.EvalAllAsync(call));
+            }
+            catch (EvalException e)
+            {
+                return Results.Json(new { error = e.Message }, statusCode: 409);
+            }
         });
     }
 
@@ -95,6 +105,13 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
 
     private async ValueTask<object?> Authorise(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
+        var request = context.HttpContext.Request;
+        // A page in a browser can reach loopback by rebinding its name or by posting across origins.
+        if (!options.AllowRemote && !IsLoopbackHost(request.Host.Host))
+            return Results.Json(new { error = "the Host is not loopback" }, statusCode: 403);
+        if (request.Headers.Origin.ToString() is { Length: > 0 } origin
+            && !(Uri.TryCreate(origin, UriKind.Absolute, out var from) && from.Authority.Equals(request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+            return Results.Json(new { error = "requests from another origin are refused" }, statusCode: 403);
         if (options.Token is { } token)
         {
             var header = context.HttpContext.Request.Headers.Authorization.ToString();
@@ -115,8 +132,8 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             var queue = Channel.CreateUnbounded<(string Event, string Data)>();
             var callback = new BuiltinFunction("flow-events", (args, _) =>
             {
-                var snapshot = (MapValue)args[0];
-                var status = snapshot.Items.TryGetValue(new KeywordValue("status"), out var s) ? ((KeywordValue)s).Name : "";
+                var snapshot = args[0];
+                var status = snapshot is MapValue map && map.Items.TryGetValue(new KeywordValue("status"), out var s) && s is KeywordValue k ? k.Name : "";
                 var final = status is "completed" or "stopped" or "failed";
                 queue.Writer.TryWrite((final ? "final" : "snapshot", FlowJson.Serialize(snapshot)));
                 if (final) queue.Writer.TryComplete();
@@ -125,12 +142,14 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, owner._stopping);
             context.Response.ContentType = "text/event-stream";
             context.Response.Headers.CacheControl = "no-cache";
-            await context.Response.Body.FlushAsync(linked.Token);
+            context.Response.Headers["X-Accel-Buffering"] = "no";
 
             Interlocked.Increment(ref owner._subscriptions);
-            var unsubscribe = owner.Evaluator.Call(owner._subscribe, fl, callback, new KeywordValue("every"), new IntValue(every));
+            SExprBase? unsubscribe = null;
             try
             {
+                await context.Response.Body.FlushAsync(linked.Token);
+                unsubscribe = owner.Evaluator.Call(owner._subscribe, fl, callback, new KeywordValue("every"), new IntValue(every));
                 await foreach (var (name, data) in queue.Reader.ReadAllAsync(linked.Token))
                 {
                     await context.Response.WriteAsync($"event: {name}\ndata: {data}\n\n", linked.Token);
@@ -142,7 +161,7 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             }
             finally
             {
-                owner.Evaluator.Call(unsubscribe);
+                if (unsubscribe is not null) owner.Evaluator.Call(unsubscribe);
                 Interlocked.Decrement(ref owner._subscriptions);
             }
         }

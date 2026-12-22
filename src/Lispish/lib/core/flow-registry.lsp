@@ -6,12 +6,10 @@
 (define (%freg-ended? fl) (some (lambda (s) (equals s (flow/status fl))) %fi-terminal))
 
 (define (flow/registered)
-  "The flows started in this evaluator that are running or were kept after they ended, oldest first."
+  "The flows started in this evaluator that are running, and the newest 16 that have ended, oldest first."
   (let (all (map (lambda (id) (get (deref %frun-registry) id)) (sort (keys (deref %frun-registry))))
-        old (take (max 0 (- (count (filter %freg-ended? all)) %frun-keep)) (filter %freg-ended? all))
-        kept (filter (lambda (fl) (not (some (lambda (o) (= (get o :id) (get fl :id))) old))) all))
-    (swap! %frun-registry (lambda (m) (reduce (lambda (acc o) (dissoc acc (get o :id))) m old)))
-    (apply vector kept)))
+        old (take (max 0 (- (count (filter %freg-ended? all)) %frun-keep)) (filter %freg-ended? all)))
+    (apply vector (filter (lambda (fl) (not (some (lambda (o) (= (get o :id) (get fl :id))) old))) all))))
 
 (define (flow/find id)
   "The registered flow with the id, or nil."
