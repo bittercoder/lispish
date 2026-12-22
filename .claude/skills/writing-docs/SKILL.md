@@ -277,6 +277,19 @@ Use the strongest source you can:
 
 Another page of ours is not a source. If two pages disagree, check the code and fix both.
 
+Claims that are easy to get wrong:
+
+- **Where something works.** Try it at the top level, inside a function and inside a process.
+- **When something happens,** such as "before any code runs". Test it from inside a function too.
+- **Concurrency.** Processes run on more than one thread. Don't rely on the order or isolation you saw in one run.
+- **Every name on the page.** Search the source for each function and form you mention.
+- **What a language lacks.** "Lispish has no X" goes stale when X is added. Check it on every "coming from" page.
+- **`no-run` examples.** Nothing checks them, so run each one by hand, including loading any package it needs.
+
+Don't put a map with two or more keys in a `;=>` line: its printed order can differ between runs. Editor warnings can't
+be checked with `;error>`, so run them through the language server. Give a probe script a timeout, because a hang is
+itself a finding.
+
 ### 3. Act on the result
 
 | What you found | What to do |
