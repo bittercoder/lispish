@@ -76,10 +76,10 @@ public sealed class TerminalGraphics
             return;
 
         _output.WriteLine(display.PlainText);
-        if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml" && !_rasterizers.Any(r => r.CanRasterize(e.Key))))
+        if (Enabled && !_hinted && display.Bundle.Any(e => e.Key is "text/vnd.mermaid" or "image/svg+xml"))
         {
             _hinted = true;
-            _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams here. Shown as text.");
+            _output.WriteLine("; Install mermaid-cli (mmdc) to draw diagrams, or rsvg-convert to draw SVG that is beyond this program, here. Shown as text.");
         }
     }
 

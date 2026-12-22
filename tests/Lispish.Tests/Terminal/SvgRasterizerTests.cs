@@ -150,6 +150,43 @@ public class SvgRasterizerTests
         Assert.Null(rasterizer.Rasterize("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")); // no size
     }
 
+    [Fact]
+    public void AHostileDocumentGivesNullAndDoesNotThrow()
+    {
+        var rasterizer = new SvgRasterizer();
+        var deep = Open + string.Concat(Enumerable.Repeat("<g>", 20000)) + string.Concat(Enumerable.Repeat("</g>", 20000)) + "</svg>";
+        Assert.Null(rasterizer.Rasterize("image/svg+xml", deep));
+        var bomb = "<!DOCTYPE svg [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">]>" + Open + "<text x=\"1\" y=\"9\">&b;</text></svg>";
+        Assert.Null(rasterizer.Rasterize("image/svg+xml", bomb));
+    }
+
+    [Fact]
+    public void TheRootIsCheckedForWhatItCannotDrawToo()
+    {
+        var rasterizer = new SvgRasterizer();
+        Assert.Null(rasterizer.Rasterize("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\" style=\"background:#000\"/>"));
+        Assert.Null(rasterizer.Rasterize("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\" transform=\"scale(2)\"/>"));
+    }
+
+    [Fact]
+    public void ABigPictureIsDrawnSmallerAndAHugeOneNotAtAll()
+    {
+        var big = new SvgRasterizer(2).Rasterize("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4000 1900\"/>");
+        var image = Decode(big!);
+        Assert.True((long)image.Width * image.Height <= 4_000_000);
+        Assert.True(image.Width < 8000 && image.Width >= 2000);
+        Assert.Null(new SvgRasterizer(2).Rasterize("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100000 100000\"/>"));
+    }
+
+    [Fact]
+    public void ACurveStrokedAtNormalSizeHasNoGapsAtItsCorners()
+    {
+        // a thin stroke of a rounded outline, at scale 1: every pixel along the top edge is covered
+        var image = Draw(Open + "<rect x=\"5\" y=\"5\" width=\"30\" height=\"10\" rx=\"4\" fill=\"none\" stroke=\"#000\" stroke-width=\"1.5\"/></svg>");
+        for (var x = 11; x < 29; x++) Assert.True(image.At(x, 5).A > 150 || image.At(x, 4).A > 150, $"x={x}");
+        for (var y = 8; y < 12; y++) Assert.True(image.At(5, y).A > 150 || image.At(4, y).A > 150, $"y={y}");
+    }
+
     // ---- a flow picture
 
     private static string FlowSvg(string name) => FlowSvgTests.Eval($"(flow/->svg {name})");
@@ -220,6 +257,16 @@ public class SvgRasterizerTests
         var text = output.ToString();
         Assert.Equal(2, text.Split("\u001b_Ga=T,f=100,q=2").Length - 1);
         Assert.DoesNotContain("orders-queue (source)", text);
+    }
+
+    [Fact]
+    public void AnSvgNothingCanDrawIsShownAsTextWithAHint()
+    {
+        var output = new StringWriter { NewLine = "\n" };
+        var graphics = new TerminalGraphics(output, true, () => 120, TerminalGraphics.Rasterizers("/nowhere"));
+        graphics.Show(new Display([KeyValuePair.Create("text/plain", "plain"), KeyValuePair.Create("image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\"><style>a{}</style></svg>")], null));
+        Assert.StartsWith("plain\n; Install", output.ToString());
+        Assert.Contains("rsvg-convert", output.ToString());
     }
 
     [Fact]

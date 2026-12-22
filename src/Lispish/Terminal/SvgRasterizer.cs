@@ -13,7 +13,8 @@ namespace Lispish.Terminal;
 public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
 {
     private const string MediaType = "image/svg+xml";
-    private const int MaxPixels = 16_000_000;
+    private const int MaxPixels = 4_000_000;
+    private const int MaxDepth = 64;
 
     private static readonly HashSet<string> Containers = ["svg", "g"];
     private static readonly HashSet<string> Shapes = ["rect", "circle", "ellipse", "line", "polygon", "polyline", "path", "text"];
@@ -26,17 +27,21 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
         if (mediaType != MediaType) return null;
         try
         {
-            var root = XDocument.Parse(data).Root;
-            if (root is null || root.Name.LocalName != "svg" || Size(root) is not var (w, h, ox, oy)) return null;
-            var (width, height) = ((int)Math.Ceiling(w * scale), (int)Math.Ceiling(h * scale));
-            if (width < 1 || height < 1 || (long)width * height > MaxPixels) return null;
+            using var reader = XmlReader.Create(new StringReader(data), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var root = XDocument.Load(reader).Root;
+            if (root is null || root.Name.LocalName != "svg" || Unsupported(root) || Size(root) is not var (w, h, ox, oy)) return null;
+            // a big picture is drawn smaller rather than not at all
+            var drawn = Math.Min(scale, Math.Sqrt(MaxPixels / (w * h)) * 0.99);
+            if (drawn < 0.25) return null;
+            var (width, height) = ((int)Math.Ceiling(w * drawn), (int)Math.Ceiling(h * drawn));
+            if (width < 1 || height < 1) return null;
             var canvas = new Canvas(width, height);
-            if (!Draw(root, canvas, new Transform(scale, ox, oy))) return null;
+            if (!Draw(root, canvas, new Transform(drawn, ox, oy), 0)) return null;
             return PngEncoder.Encode(width, height, canvas.ToRgba());
         }
-        catch (Exception e) when (e is XmlException or FormatException or OverflowException)
+        catch (Exception e) when (e is not (OutOfMemoryException or StackOverflowException))
         {
-            return null;
+            return null; // not a document it can draw, whatever is wrong with it
         }
     }
 
@@ -83,14 +88,18 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
         return (r, g, b, (float)opacity);
     }
 
-    private static bool Draw(XElement element, Canvas canvas, Transform t)
+    private static bool Unsupported(XElement e) =>
+        e.Attribute("transform") is not null || e.Attribute("style") is not null || e.Attribute("filter") is not null || e.Attribute("clip-path") is not null;
+
+    private static bool Draw(XElement element, Canvas canvas, Transform t, int depth)
     {
+        if (depth > MaxDepth) return false;
         foreach (var child in element.Elements())
         {
             var name = child.Name.LocalName;
             if (Ignored.Contains(name)) continue;
-            if (child.Attribute("transform") is not null || child.Attribute("style") is not null || child.Attribute("filter") is not null || child.Attribute("clip-path") is not null) return false;
-            if (Containers.Contains(name)) { if (!Draw(child, canvas, t)) return false; continue; }
+            if (Unsupported(child)) return false;
+            if (Containers.Contains(name)) { if (!Draw(child, canvas, t, depth + 1)) return false; continue; }
             if (!Shapes.Contains(name)) return false;
             try { Paint(child, name, canvas, t); }
             catch (FormatException) { return false; }
@@ -276,8 +285,7 @@ public sealed class SvgRasterizer(double scale = 2) : IImageRasterizer
                 result.Add(Oriented([(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)]));
             }
 
-            if (half > 1.2)
-                foreach (var (x, y) in points) result.Add(Oriented(Ellipse(x, y, half, half)));
+            foreach (var (x, y) in points) result.Add(Oriented(Ellipse(x, y, half, half)));
         }
 
         return result;

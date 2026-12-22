@@ -140,6 +140,8 @@ public class FlowSvgTests
         var svg = Svg("(flow/->svg outer)");
         var cluster = svg.Elements(Ns + "g").First(g => (string?)g.Attribute("class") == "cluster");
         var (cx, cy, cw, ch) = Bounds(cluster);
+        var box = ((string)svg.Attribute("viewBox")!).Split(' ').Select(int.Parse).ToArray();
+        Assert.True(cx >= 0 && cy >= 0 && cx + cw <= box[2] && cy + ch <= box[3], "the cluster is inside the picture");
         foreach (var node in Nodes(svg).Where(n => ((string)n.Element(Ns + "title")!).StartsWith("enrich/")))
         {
             var (x, y, w, h) = Bounds(node);
