@@ -18,9 +18,9 @@
 
 (define (%frun-task? x) (instance? (typeof System.Threading.Tasks.Task) x))
 
-(define (%frun-cancelled-error) (new System.OperationCanceledException "the flow was stopped"))
-
-(define (%frun-cancelled? e) (instance? (typeof System.OperationCanceledException) e))
+; What a node's call is cut short with when the flow is cancelled. It is one object for the flow, so that a cancellation
+; that the node's own function raises (an HTTP timeout, say) is not mistaken for it.
+(define (%frun-cancelled? fl e) (equals e (get fl :cancelled-error)))
 
 (define (%frun-node fl id) (get (get (get fl :flat) :nodes) id))
 
@@ -142,7 +142,7 @@
     (go (try (>! c (vector :ok (await task)))
           (catch System.Exception e (>! c (vector :err e)))))
     (let (r (nth 0 (await (alts (list (get fl :cancel) c)))))
-      (cond (nil? r) (throw (%frun-cancelled-error))
+      (cond (nil? r) (throw (get fl :cancelled-error))
             (equals (nth 0 r) :ok) (nth 1 r)
             :else (throw (nth 1 r))))))
 
@@ -154,9 +154,7 @@
 
 (define-async (%frun-dead-letter! fl id x e)
   (let (dl (get fl :dl) record (hash-map :node id :value x :error e))
-    (unless (and dl (await (%frun-put! fl dl record)))
-      (when (and (nil? dl) (not (deref (get fl :cancelled))))
-        (%frun-fail! fl id x e 1)))))
+    (when dl (await (%frun-put! fl dl record)))))
 
 ; What a node does once its retries are used up.
 (define-async (%frun-exhausted! fl id ns x e attempts policy)
@@ -174,7 +172,7 @@
         result (atom nil)
         done (atom false))
     (while (not (deref done))
-           (when (deref (get fl :cancelled)) (throw (%frun-cancelled-error)))
+           (when (deref (get fl :cancelled)) (throw (get fl :cancelled-error)))
            (reset! failure nil)
            (try
              (let (r (f x))
@@ -182,7 +180,7 @@
              (catch System.Exception e (reset! failure e)))
            (let (e (deref failure))
              (cond (nil? e) (reset! done true)
-                   (%frun-cancelled? e) (throw e)
+                   (%frun-cancelled? fl e) (throw e)
                    :else
                    (do (swap! attempt inc)
                      (%frun-note-error! ns x e (deref attempt))
@@ -212,7 +210,7 @@
             (reset! result (if (%frun-task? r) (await (%frun-await-or-cancel fl r)) r)))
           (catch System.Exception e (reset! failure e)))
         (let (e (deref failure))
-          (if (and e (not (%frun-cancelled? e)))
+          (if (and e (not (%frun-cancelled? fl e)))
               (do (%frun-note-error! ns x e 1)
                 (await (%frun-exhausted! fl id ns x e 1 policy))
                 true)
@@ -230,7 +228,7 @@
         fn-arg (get entry :fn-arg)
         opts (or (get node :opts) {})
         excluded (concat %frun-reserved (map %flow-kw names))
-        wrapped (if (and f (%flow-fn? f)) (%frun-wrap fl id node ns f check) f)
+        wrapped (if (and f (not (chan? f))) (%frun-wrap fl id node ns f check) f)
         positional (map (lambda (n) (if (equals n fn-arg) wrapped (get opts (%flow-kw n)))) names)
         plain (filter (lambda (k) (and (%frun-in? k allowed) (not (%frun-in? k excluded)))) (keys opts))
         pairs (apply concat (map (lambda (k) (list k (get opts k))) plain))
@@ -256,7 +254,7 @@
         (let (v (await task))
           (unless (nil? v) (swap! (get fl :results) (lambda (m) (assoc m id v)))))
         (catch System.Exception e
-          (unless (or (deref (get fl :cancelled)) (%frun-cancelled? e))
+          (unless (deref (get fl :cancelled))
             (%frun-fail! fl id nil e 1))))
       (reset! (get ns :ended) true)
       (when main?
@@ -476,7 +474,7 @@
                      :graph graph :flat flat :edges edges
                      :started-at (%frun-now)
                      :status (atom :running) :halt (promise-chan) :cancel (promise-chan) :done (promise-chan)
-                     :halted (atom false) :cancelled (atom false) :stop-requested (atom false)
+                     :halted (atom false) :cancelled (atom false) :cancelled-error (new System.OperationCanceledException "the flow was stopped") :stop-requested (atom false)
                      :gate (atom nil) :error (atom nil) :errors (atom '()) :results (atom {})
                      :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
                      :started (atom {})
@@ -484,8 +482,12 @@
                      :remaining (atom (%frun-count terminals))
                      :main-remaining (atom (- (%frun-count terminals) (if (get dead :sink) 1 0)))
                      :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
-    (when (empty? terminals) (%frun-finish! fl))
-    (doseq (id (get flat :order)) (%frun-ensure! fl id))
+    (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
+    (try
+      (doseq (id (get flat :order)) (%frun-ensure! fl id))
+      (catch System.Exception e
+        (%frun-shutdown! fl e)
+        (throw e)))
     fl))
 
 (define (flow/run graph & options)
@@ -506,8 +508,9 @@
 (define (flow/pause fl)
   "Stops the flow starting new work: sources stop pulling, and a worker that is working on an item finishes it and puts its result, but starts no other until flow/resume. Buffers keep their items. Gives a task for the status, which is :paused unless the flow was not running (then it is the status it had)."
   (%frun-flow "flow/pause" fl)
-  (when (compare-and-set! (get fl :status) :running :paused)
-    (reset! (get fl :gate) (promise-chan)))
+  (when (and (not (deref (get fl :cancelled))) (compare-and-set! (get fl :status) :running :paused))
+    (reset! (get fl :gate) (promise-chan))
+    (when (deref (get fl :cancelled)) (%frun-open-gate! fl)))
   (go (flow/status fl)))
 
 (define (flow/resume fl)

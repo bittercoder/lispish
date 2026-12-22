@@ -503,6 +503,73 @@ public class FlowRunTests : IDisposable
             """));
     }
 
+    [Fact]
+    public async Task A_cancellation_raised_by_a_node_is_an_error_of_the_node()
+    {
+        Assert.Equal("(:failed 2 2)", await Go("""
+            (define g (flow tc
+              (src (flow/source (list 1)))
+              (m (flow/map (lambda (x) (throw (new System.Threading.Tasks.TaskCanceledException "timed out")))) :in src)
+              (on-error m :retry 1)
+              (snk (flow/sink (chan 10)) :in m)))
+            (define fl (flow/start g))
+            (define status (await (flow/wait fl)))
+            (list status (.Attempts (flow/error fl)) (get (get (flow/%node-stats fl) 'm) :errors))
+            """));
+    }
+
+    [Fact]
+    public async Task A_map_whose_function_is_not_callable_fails_the_flow()
+    {
+        Assert.Equal(":failed", await Go("""
+            (define g (flow/append-node (flow/append-node (flow/append-node (flow/graph 'x)
+                'src (flow/node (flow/source '(1)) '()))
+                'm (flow/node (flow/map 5) '(src)))
+                's (flow/node (flow/sink identity) '(m))))
+            (await (flow/wait (flow/start g)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_dead_letter_sink_that_is_the_only_sink_still_ends()
+    {
+        Assert.Equal(":completed", await Go("""
+            (define g (flow dd
+              (defaults :dead-letter dlq)
+              (src (flow/source (list 1 2)))
+              (dlq (flow/sink (chan 10)) :in src)))
+            (await (flow/wait (flow/start g)))
+            """));
+    }
+
+    [Fact]
+    public async Task A_flow_that_fails_to_start_stops_the_nodes_it_had_started()
+    {
+        Assert.Equal("(true false)", await Go("""
+            (flow/stage-run! :filter (lambda (& args) (raise-error "cannot start")))
+            (define in (chan 5))
+            (define g (flow fs
+              (src (flow/source in))
+              (f (flow/filter identity) :in src)
+              (snk (flow/sink identity) :in f)))
+            (define refused (try (flow/start g) false (catch System.Exception e true)))
+            (await (settle! (lambda () (zero? (get (chan-info in) :pending-takes)))))
+            (list refused (> (get (chan-info in) :pending-takes) 0))
+            """));
+    }
+
+    [Fact]
+    public async Task Pausing_a_flow_that_was_stopped_does_not_hold_it_up()
+    {
+        Assert.Equal("(true :stopped)", await Go("""
+            (define in (chan))
+            (define fl (flow/start (flow ps (src (flow/source in)) (m (flow/map identity) :in src) (snk (flow/sink identity) :in m))))
+            (define stopping (flow/stop fl))
+            (define paused (await (flow/pause fl)))
+            (list (not (= paused :paused)) (await stopping))
+            """));
+    }
+
     // ---- lifecycle
 
     [Fact]
