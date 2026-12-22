@@ -50,6 +50,17 @@ public class UnionTests
     public void TheUnionTestsForAnyOfItsCases(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
+    [InlineData("(defunion point (point x y)) (point? (point 1 2))", "true")]
+    [InlineData("(defunion point (point x y)) (point? 1)", "false")]
+    [InlineData("(defunion point (point x y)) (match (point 1 2) (point x y) y)", "2")]
+    public void AUnionOfOneCaseCanShareItsName(string source, string expected) => Assert.Equal(expected, Eval(source));
+
+    [Fact]
+    public void ACaseCannotHaveTheNameOfAUnionWithOtherCases() =>
+        Fails("defunion: tree is the name of the union, so it can only name a case that is the only one",
+            "(defunion tree (tree left right) (leaf))");
+
+    [Theory]
     [InlineData("(match (circle 2) (circle r) (* r r) (rect w h) (* w h) (dot) 0)", "4")]
     [InlineData("(match (rect 2 3) (circle r) (* r r) (rect w h) (* w h) (dot) 0)", "6")]
     [InlineData("(match (dot) (circle r) (* r r) (rect w h) (* w h) (dot) 0)", "0")]
