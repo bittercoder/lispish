@@ -172,7 +172,7 @@
 
 (defstage batch
   :kind :stage :op :batch :args (size)
-  :opts (:timeout :buffer :overflow :on-error :id :label) :output :one
+  :opts (:size :timeout :buffer :overflow :on-error :id :label) :output :one
   :doc "A stage node that emits vectors of up to size items, and the rest when its input ends; :timeout ms emits a partial one.")
 
 (defstage distinct
@@ -540,7 +540,7 @@
           (equals shape :ports)
           (map (lambda (p) (%flow-p ctx :unread-output id (str "output " p " is not read" %flow-unread-hint) (hash-map :port p)))
                (filter (lambda (p) (not (or (%flow-reads? ctx id p)
-                                            (and (= (%flow-count ports) 1) (%flow-reads? ctx id nil)))))
+                                            (and (equals (get node :kind) :subflow) (= (%flow-count ports) 1) (%flow-reads? ctx id nil)))))
                        (or ports '())))
           (or (equals shape :single) (equals shape :topics))
           (if (%flow-read-at-all? ctx id)

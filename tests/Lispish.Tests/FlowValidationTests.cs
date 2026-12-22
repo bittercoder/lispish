@@ -237,7 +237,7 @@ public class FlowValidationTests
     public void ASplitOfOnePortIsReadByNamingIt()
     {
         var g = "(mk 'g (list (list 's (flow/source (list 1)) '()) (list 'p (flow/split inc :ports #(:a)) '(s)) (list 'o (flow/sink inc) '(p))))";
-        Assert.Equal("(:port-not-offered :unread-output)", Eval($"(codes {g})"));
+        Assert.Equal("(:unread-output :port-not-offered)", Eval($"(codes {g})"));
     }
 
     [Fact]
