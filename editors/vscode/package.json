@@ -274,5 +274,8 @@
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
+  },
+  "scripts": {
+    "vscode:prepublish": "node scripts/vendor-media.js"
   }
 }

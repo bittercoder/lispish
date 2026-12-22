@@ -360,6 +360,22 @@ public class FlowGraphTests
     }
 
     [Fact]
+    public void AStageLikeCallAsTheSourceExpressionOfAPipelineIsJustASource()
+    {
+        var form = One("(pipeline p (ch/from-seq xs) (ch/map f) (ch/sink g))");
+        Assert.Empty(form.Problems);
+        Assert.Equal(["source", "f", "g"], Ids(form));
+        Assert.Equal("source", form.Nodes[0].Kind);
+    }
+
+    [Fact]
+    public void ADuplicateIdDoesNotAlsoReportTheRepeatAsUnread()
+    {
+        var problems = One("(flow f (a (flow/source xs)) (a (flow/map inc) :in a) (b (flow/sink println) :in a))").Problems;
+        Assert.DoesNotContain(problems, p => p.Code == "unread-output");
+    }
+
+    [Fact]
     public void NavigationInsideAPipelineStepIsNotTakenByTheFlow()
     {
         using var client = Open("(define (parse x) x)\n(pipeline p xs (ch/map parse) (ch/sink println))");

@@ -122,14 +122,11 @@ async function updateFlowPanel(state) {
   if (!client) return;
   const ask = ++state.asked; // an answer that is not to the latest question is out of date
   try {
-    // The form is followed by its name, and by its place if it was renamed.
-    const where = { textDocument: { uri: state.uri }, index: state.index };
-    const graph =
-      (await client.sendRequest("lispish/flowGraph", { ...where, name: state.name })) ??
-      (await client.sendRequest("lispish/flowGraph", where));
+    // The form is followed by its name, near where it was. A form that is gone or renamed leaves the panel empty.
+    const graph = await client.sendRequest("lispish/flowGraph", { textDocument: { uri: state.uri }, name: state.name, index: state.index });
     if (ask !== state.asked) return;
     state.graph = graph ?? null;
-    if (graph) Object.assign(state, { name: graph.name, index: graph.index });
+    if (graph) state.index = graph.index;
     postFlowGraph(state);
   } catch (error) {
     console.warn(`Lispish: could not update the flow graph: ${error}`);

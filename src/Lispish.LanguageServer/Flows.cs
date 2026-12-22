@@ -80,6 +80,8 @@ internal static class Flows
     public static IReadOnlyList<FlowForm> Find(string text)
     {
         var forms = new List<FlowForm>();
+        // Most documents have none, and are asked about on every hover and completion.
+        if (!text.Contains("flow", StringComparison.Ordinal) && !text.Contains("pipeline", StringComparison.Ordinal)) return forms;
         foreach (var top in Syntax.Of(text).Top)
         {
             if (top.Kind != NodeKind.List || top.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } name, ..]) continue;
@@ -147,7 +149,7 @@ internal static class Flows
             _nodes.Add(new FlowNode(Text(idNode), kind, op, label ?? Text(idNode), detail, clause.Start, clause.End, idNode.Start, idNode.End, refs, ports));
         }
 
-        private sealed record Step(Node Node, string Op, string? Explicit, string Base, bool Source, List<Item> Options);
+        private sealed record Step(Node Node, string Op, string? Explicit, string Base, bool Source, List<Item> Options, bool IsStage = true);
 
         private (FlowRef? Start, List<Step> Steps) ReadPipeline(Node clause, bool isForm, bool report = true)
         {
@@ -166,7 +168,7 @@ internal static class Flows
                 if (op == "source" && ReadStep(first.Node) is { } source) steps.Add(source);
                 else
                     steps.Add(new Step(first.Node, "source", null,
-                        first.Node.Kind == NodeKind.Atom && !first.Vector ? SymbolId(Text(first.Node)) : "source", true, []));
+                        first.Node.Kind == NodeKind.Atom && !first.Vector ? SymbolId(Text(first.Node)) : "source", true, [], IsStage: false));
                 body = body.Skip(1).ToList();
             }
 
@@ -220,7 +222,7 @@ internal static class Flows
                 var refs = new List<FlowRef>();
                 if (step.Source is false && previous is null && start is not null) refs.Add(start);
                 else if (previous is not null) refs.Add(new FlowRef(previous, null, null, null, null, step.Node.Start, step.Node.Start)); // implied, so written nowhere
-                var (kind, op, label, detail, ports) = step.Node.Kind == NodeKind.List && StepOp(step.Node) is not null
+                var (kind, op, label, detail, ports) = step.IsStage
                     ? Describe(step.Node, step.Options)
                     : ("source", "source", null, "source", null);
                 _nodes.Add(new FlowNode(id, kind, op, label ?? id, detail, step.Node.Start, step.Node.End, step.Node.Start, step.Node.End, refs, ports));
@@ -333,10 +335,10 @@ internal static class Flows
                 if (!first.TryAdd(node.Id, node))
                     _problems.Add(new FlowProblem("duplicate-id", $"node id \"{node.Id}\" is used by an earlier node too", node.IdStart, node.IdEnd, false));
 
-            var readers = _nodes.ToDictionary(n => n, _ => new List<FlowRef>(), ReferenceEqualityComparer.Instance as IEqualityComparer<FlowNode>);
+            var readers = first.Keys.ToDictionary(id => id, _ => new List<FlowRef>());
             foreach (var node in _nodes)
                 foreach (var r in node.In)
-                    if (first.TryGetValue(r.From, out var producer)) readers[producer].Add(r);
+                    if (readers.TryGetValue(r.From, out var list)) list.Add(r);
 
             foreach (var node in _nodes)
             {
@@ -357,7 +359,7 @@ internal static class Flows
 
                 if (!known) continue;
                 Arity(node);
-                Unread(node, readers[node]);
+                if (first[node.Id] == node) Unread(node, readers[node.Id]);
             }
 
             Cycles(first);
