@@ -45,7 +45,9 @@ internal sealed partial class Server
     private JsonArray Diagnose(string uri, string text)
     {
         var result = Diagnostics.Of(text);
-        if (result.Count > 0 || _workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver)
+        if (result.Count > 0) return result;
+        AddFlowProblems(result, text);
+        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver)
             return result;
 
         var index = new TextIndex(text);

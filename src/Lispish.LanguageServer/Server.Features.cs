@@ -7,7 +7,7 @@ internal sealed partial class Server
 {
     private void RegisterFeatures()
     {
-        _requests["textDocument/documentSymbol"] = parameters => Definitions.Symbols(TextOf(parameters));
+        _requests["textDocument/documentSymbol"] = parameters => WithFlowSymbols(TextOf(parameters));
         _requests["textDocument/definition"] = Definition;
         _requests["textDocument/references"] = References;
         _requests["textDocument/documentHighlight"] = DocumentHighlight;
@@ -61,6 +61,7 @@ internal sealed partial class Server
         var index = new TextIndex(text);
         var position = parameters!["position"]!;
         var offset = index.Offset((int)position["line"]!, (int)position["character"]!);
+        if (FlowDefinition(text, offset) is { } flowNode) return new JsonObject { ["uri"] = (string)parameters["textDocument"]!["uri"]!, ["range"] = index.Range(flowNode.IdStart, flowNode.IdEnd) };
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
         // A local name goes to its binding, which a global of the same name does not hide from the walk.
@@ -130,6 +131,7 @@ internal sealed partial class Server
     {
         var text = TextOf(parameters);
         var index = new TextIndex(text);
+        if (FlowHover(text, index, CursorOffset(index, parameters)) is { } flowHover) return flowHover;
         if (index.TokenAt(CursorOffset(index, parameters)) is not var (start, end)) return null;
         var name = text[start..end];
 
@@ -217,6 +219,7 @@ internal sealed partial class Server
                 });
         }
 
+        AddFlowCompletions(items, text, index, cursor);
         return new JsonObject { ["isIncomplete"] = false, ["items"] = items };
     }
 

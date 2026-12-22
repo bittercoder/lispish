@@ -37,6 +37,7 @@ internal sealed partial class Server
         RegisterWorkspaceHandlers();
         RegisterLensHandlers();
         RegisterSettingsHandlers();
+        RegisterFlowHandlers();
     }
 
     /// <summary>Serves the client until it says to exit or goes away.</summary>

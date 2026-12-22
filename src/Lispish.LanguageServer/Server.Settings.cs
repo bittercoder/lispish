@@ -10,9 +10,9 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "unknown-type", "unknown-member", "unused", "unawaited-task"];
+    private static readonly string[] SeverityCodes = ["undefined-symbol", "wrong-arity", "unknown-type", "unknown-member", "unused", "unawaited-task", "flow"];
 
-    private bool _inlayHintsEnabled = true;
+    private bool _inlayHintsEnabled = true, _flowLive;
     private Dictionary<string, int> _severities = [];
     private bool _clientPullsConfiguration, _clientRefreshesHints;
     private int _nextRequest = 100;
@@ -29,6 +29,7 @@ internal sealed partial class Server
     private void ApplySettings(JsonNode? settings)
     {
         _inlayHintsEnabled = (settings?["inlayHints"] as JsonObject)?["enabled"] is JsonValue enabled && enabled.TryGetValue<bool>(out var on) ? on : true;
+        _flowLive = (settings?["flow"] as JsonObject)?["live"] is JsonValue live && live.TryGetValue<bool>(out var watching) && watching;
         _severities = [];
         if ((settings?["diagnostics"] as JsonObject)?["severity"] is not JsonObject levels) return;
         foreach (var code in SeverityCodes)

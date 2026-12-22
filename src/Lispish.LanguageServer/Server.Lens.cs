@@ -27,6 +27,7 @@ internal sealed partial class Server
                 ["range"] = index.Range(d.NameStart, d.NameEnd),
                 ["data"] = new JsonObject { ["uri"] = uri, ["name"] = d.Name }
             });
+        AddFlowLenses(result, uri, text, index);
         return result;
     }
 

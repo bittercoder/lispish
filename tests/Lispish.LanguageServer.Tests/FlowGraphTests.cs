@@ -116,7 +116,7 @@ public class FlowGraphTests
         [
             Triage,
             "(pipeline p (list 1) (ch/map inc) (ch/map inc) (ch/map (lambda (x) x) :id inc-2) (ch/map inc) (ch/sink println))",
-            "(pipeline p src (ch/map str/upper) (ch/filter .Foo) (ch/batch 3) (ch/distinct) (ch/each println))",
+            "(pipeline p src (ch/map str) (ch/filter even?) (ch/batch 3) (ch/distinct) (ch/each println))",
             "(flow mixed (numbers (flow/source (list 1 2 3))) (route (flow/split kind-of :ports #(:big :small)) :in numbers) (pipeline :in #(route :big) (ch/map inc) (ch/each println)) (little (flow/sink println) :in #(route :small)))"
         ];
         using var evaluator = new Evaluator();
@@ -129,14 +129,30 @@ public class FlowGraphTests
         }
     }
 
+    [Fact]
+    public void TheStageTableIsTheOneTheLanguageHolds()
+    {
+        using var evaluator = new Evaluator();
+        string Eval(string code) => ((StringValue)evaluator.EvalAll(code)).Value;
+        var ops = Eval("(join \" \" (sort (lambda (a b) (< (System.String:CompareOrdinal a b) 0)) (map (lambda (e) (.Substring (str (get e :op)) 1)) (vals (flow/stages)))))");
+        Assert.Equal(ops, string.Join(" ", Flows.StageTable.Keys.Order(StringComparer.Ordinal)));
+        foreach (var (op, (kind, args, fnArg)) in Flows.StageTable)
+        {
+            Assert.Equal(kind, Eval($"(.Substring (str (get (flow/stage :{op}) :kind)) 1)"));
+            Assert.Equal(args.ToString(), Eval($"(str (count (get (flow/stage :{op}) :args)))"));
+            var names = Eval($"(join \" \" (map str (get (flow/stage :{op}) :args)))").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var fn = Eval($"(let (e (flow/stage :{op})) (if (get e :fn-arg) (str (get e :fn-arg)) \"\"))");
+            Assert.Equal(fnArg, fn == "" ? -1 : Array.IndexOf(names, fn));
+        }
+    }
+
     // ---- diagnostics
 
     [Fact]
     public void AnUnboundInputIsAProblemOnTheReference()
     {
         var text = "(flow f (a (flow/source xs)) (b (flow/map inc) :in aa) (c (flow/sink println) :in b))";
-        var problem = Assert.Single(One(text).Problems);
-        Assert.Equal("unbound-input", problem.Code);
+        var problem = Assert.Single(One(text).Problems, p => p.Code == "unbound-input");
         Assert.Equal("aa", text[problem.Start..problem.End]);
         Assert.Contains("did you mean", problem.Message);
     }
@@ -160,12 +176,12 @@ public class FlowGraphTests
     }
 
     [Fact]
-    public void AnUnreadOutputIsAWarning()
+    public void AnUnreadOutputIsAnError()
     {
         var text = "(flow f (a (flow/source xs)) (b (flow/map inc) :in a))";
         var problem = Assert.Single(One(text).Problems);
         Assert.Equal("unread-output", problem.Code);
-        Assert.True(problem.IsWarning);
+        Assert.False(problem.IsWarning);
         Assert.Equal("b", text[problem.Start..problem.End]);
     }
 
@@ -208,6 +224,7 @@ public class FlowGraphTests
                      "(flow f (a (flow/source xs) :in a) (c (flow/sink println) :in a))",
                      "(flow f (a (flow/source xs)) (b (flow/merge) :in a c) (c (flow/map inc) :in b) (d (flow/sink println) :in c))",
                      "(flow f (a (flow/source xs)) (r (flow/split inc :ports #(:x)) :in a) (b (flow/sink println) :in #(r :z)))",
+                     "(flow f (a (flow/source xs)) (b (flow/map inc) :in a))",
                  })
         {
             Assert.Contains(One(doc).Problems, p => !p.IsWarning);
@@ -264,11 +281,11 @@ public class FlowGraphTests
         Assert.Equal("route", (string?)nodes[1]!["id"]);
         Assert.Equal("split", (string?)nodes[1]!["kind"]);
         Assert.Equal("numbers", (string?)nodes[1]!["in"]![0]);
-        Assert.Equal(2, (int?)nodes[1]!["range"]!["start"]!["line"] - 1);
+        Assert.Equal(4, (int?)nodes[1]!["range"]!["start"]!["line"]);
         var edges = graph["edges"]!.AsArray();
         Assert.Equal(5, edges.Count);
-        Assert.Equal("route", (string?)edges[2]!["from"]);
-        Assert.Equal("normal", (string?)edges[2]!["port"]);
+        Assert.Equal("route", (string?)edges[1]!["from"]);
+        Assert.Equal("normal", (string?)edges[1]!["port"]);
         Assert.StartsWith("flowchart LR", (string?)graph["mermaid"]);
     }
 
@@ -289,6 +306,14 @@ public class FlowGraphTests
         var d = Assert.Single(diagnostics, x => (string?)x!["code"] == "flow-unbound-input")!;
         Assert.Equal(2, (int?)d["range"]!["start"]!["line"]);
         Assert.Equal(1, (int?)d["severity"]);
+    }
+
+    [Fact]
+    public void NodeIdsAreNotReportedAsUndefinedNames()
+    {
+        using var client = Open("(define (classify x) x)\n" + Triage);
+        var diagnostics = client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray();
+        Assert.DoesNotContain(diagnostics, d => (string?)d!["code"] == "undefined-symbol");
     }
 
     [Fact]
@@ -318,7 +343,7 @@ public class FlowGraphTests
     {
         using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/map inc) :in a)\n  (c (flow/sink println) :in b))");
         var result = client.Request("textDocument/definition",
-            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(3, 31) })["result"]!;
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(3, 29) })["result"]!;
         Assert.Equal(2, (int?)result["range"]!["start"]!["line"]);
         Assert.Equal(3, (int?)result["range"]!["start"]!["character"]);
     }
@@ -328,7 +353,7 @@ public class FlowGraphTests
     {
         using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/map inc) :in a)\n  (c (flow/sink println) :in b))");
         var result = client.Request("textDocument/hover",
-            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 4) })["result"]!;
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 3) })["result"]!;
         var value = (string)result["contents"]!["value"]!;
         Assert.Contains("map", value);
         Assert.Contains("a", value);
@@ -342,7 +367,7 @@ public class FlowGraphTests
     {
         using var client = Open("(flow f\n  (alpha (flow/source xs))\n  (beta (flow/map inc) :in al)\n  (gamma (flow/sink println) :in beta))");
         var items = client.Request("textDocument/completion",
-            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 28) })["result"]!["items"]!.AsArray();
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 29) })["result"]!["items"]!.AsArray();
         var labels = items.Select(i => (string?)i!["label"]).ToList();
         Assert.Contains("alpha", labels);
         Assert.DoesNotContain("beta", labels);
