@@ -18,10 +18,11 @@ System.Int32:MaxValue
 ;=> 7
 ```
 
-If you are used to .NET, a dot works in place of the colon: `System.Math.Max` is `System.Math:Max`. The longest start of
-the name that is a type is the type, so a nested type and a generic type work too. It only applies where nothing is bound
-to the name, so a name you define yourself wins. Error messages still use the colon, and it is the form to use where you
-want no doubt.
+If you are used to .NET, a dot works in place of the colon: `System.Math.Max` is `System.Math:Max`. It is less precise,
+because the dot is also how a chain reads one member after another, so Lispish has to work out where the type's name ends:
+the longest start of the name that is a type is the type, so a nested type and a generic type work too. It only applies
+where nothing is bound to the name, so a name you define yourself wins. Error messages still use the colon, and it is the
+form to use where you want no doubt.
 
 ```lisp
 (System.Math.Max 3 7)

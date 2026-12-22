@@ -21,6 +21,9 @@ name.ToUpper()
 ;=> "ADA"
 ```
 
+A static member is written with a colon, `System.Math:Max`. A dot works too, `System.Math.Max`, as it does in C#, but it is
+less precise: see [Calling .NET](dotnet.md#members).
+
 ## Reading a call
 
 Read `(f a b)` as `f(a, b)`: the opening parenthesis moves in front of the function name, and the commas go.

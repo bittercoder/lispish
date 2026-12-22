@@ -27,7 +27,7 @@ expect: `;=>` gives a value, `;out>` a printed line, and `;error>` part of an er
 ;=> 6
 ```
 
-To print, use `println`, or .NET's `System.Console:WriteLine`. Both give `nil`.
+To print, use `println`, or .NET's `System.Console:WriteLine` (`System.Console.WriteLine` works too, but is less precise). Both give `nil`.
 
 An error stops the run, so nothing after it is evaluated.
 
@@ -61,7 +61,7 @@ dotnet run --project src/Lispish
 
 That starts a REPL:
 
-```text
+```repl
 lispish> (define (square x) (* x x))
 square
 lispish> (square 12)

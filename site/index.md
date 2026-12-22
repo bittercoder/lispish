@@ -1,10 +1,29 @@
 # Lispish
 
-Lispish is an indulgent, Lisp-derived language on the .NET runtime. It is for the project that is yours alone: macros, actors,
-error messages that teach, a great deal of syntactic sugar, and all of the .NET libraries a call away. For work that others
-must maintain, use C#. It runs on .NET 11 (and .NET 10), from a REPL or as `.lsp` files.
+<div class="hero">
+<p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
+<p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, actors, error messages that teach, and every .NET library a call away.</p>
+<p class="cta"><a class="button" href="getting-started.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
+</div>
+<pre class="repl"><span class="p">λ</span> (should-i-use-lispish? :project "work, with a team")
+<span class="o">;=> false. Use C#, it's lovely. (really)</span>
+<span class="p">λ</span> (should-i-use-lispish? :project "mine, all mine")
+<span class="o">;=> true. Go on. You've earned it.</span>
+<span class="p">λ</span> (sugar-level)
+<span class="o">;=> 11 ; consult your dentist</span></pre>
+<div class="courses">
+<div><small>Course one</small><h3>Expressive macros</h3><p>Bend the language to the shape of your problem, not the other way round.</p></div>
+<div><small>Course two</small><h3>Erlang-like actors</h3><p>Processes, mailboxes and supervisors, built in.</p></div>
+<div><small>Course three</small><h3>Errors that teach</h3><p>Messages that say what went wrong, where, and what to try.</p></div>
+<div><small>Course four</small><h3>Syntactic sugar</h3><p>So much of it. Your dentist has been warned.</p></div>
+</div>
+<div class="honest">
+<div><h3>Use C# for work.</h3><p>If other people will maintain or extend it, write C#. It is a wonderful language and your colleagues will thank you.</p></div>
+<div><h3>Use Lispish for you.</h3><p>For the side project, the tool, the game, the experiment: nobody to impress and nobody to hand it to. Just the joy of it.</p></div>
+</div>
 
-The examples on these pages run in your browser. Change the code and watch the result change.
+Lispish runs on .NET 10 and up, from a REPL or as `.lsp` files. The examples on these pages run in your browser, so
+change the code and watch the result change.
 
 ```lisp
 (define (square x) (* x x))
@@ -26,32 +45,14 @@ New to Lisp? Read these in order. They assume that you know C#, and nothing abou
 
 After those, take whichever chapter you need from the contents in the sidebar. [Getting started](getting-started.md) says how to
 run the examples and install Lispish.
+If you already know Clojure, [Lispish for Clojure developers](clojure.md) lists what differs.
 There are also guides to [serving web APIs](web.md), [formatting code](formatter.md), [Parinfer](parinfer.md) and [setting up an editor](editor-setup.md).
-
-## If you know Clojure
-
-Forms have Clojure's shapes, with parentheses where Clojure has square brackets: `(let (x 1) x)`, not
-`(let [x 1] x)`. The main differences to expect:
-
-- Definitions use `define`, and anonymous functions use `lambda` or `=>`.
-- Vectors, maps and sets have literals: `#(1 2 3)`, `{:a 1}` and `#{1 2}`. As in Clojure they never change and their
-  items are evaluated, but a vector is written with `#(` and not `[`. Changeable .NET collections are `mutable-dict`
-  and `mutable-set`.
-- Numbers, strings and characters are .NET values, and `#\a` is how a character is written.
-
-```lisp
-(define (add-tax price) (* price 1.15M))
-(map add-tax (list 10 20))
-;=> (11.50M 23.00M)
-
-(map (=> x (+ x 1)) (list 1 2 3))
-;=> (2 3 4)
-```
 
 ## Coming from C#
 
 Code is written as lists, with the operator or function first: `(+ 1 2)` rather than `1 + 2`. A .NET static member is
-written `Type:Member`, and an instance member is written `.Member` with the object as its first argument.
+written `Type:Member`, and an instance member is written `.Member` with the object as its first argument. A dot also works
+in place of the colon, so `System.Math.Max` is `System.Math:Max`, but it is less precise (see [Calling .NET](dotnet.md#members)).
 
 ```lisp
 (System.Math:Max 3 7)
@@ -61,15 +62,35 @@ written `Type:Member`, and an instance member is written `.Member` with the obje
 ;=> "LISPISH"
 ```
 
-| C# | Lispish |
-| --- | --- |
-| `Math.Max(a, b)` | `(System.Math:Max a b)` |
-| `text.ToUpper()` | `(.ToUpper text)` |
-| `new StringBuilder()` | `(new System.Text.StringBuilder)` |
-| `var x = 1;` | `(define x 1)` |
-| `x => x * 2` | `(=> x (* x 2))` |
-| `test ? a : b` | `(if test a b)` |
-| `$"Hello {name}"` | `($ "Hello {name}")` |
+```compare csharp
+Math.Max(a, b)
+---
+(System.Math:Max a b)
+===
+text.ToUpper()
+---
+(.ToUpper text)
+===
+new StringBuilder()
+---
+(new System.Text.StringBuilder)
+===
+var x = 1;
+---
+(define x 1)
+===
+x => x * 2
+---
+(=> x (* x 2))
+===
+test ? a : b
+---
+(if test a b)
+===
+$"Hello {name}"
+---
+($ "Hello {name}")
+```
 
 The [reference](reference/index.md) lists every name the language has, with how a call is written, what it does, its definition
 and, for a macro, what a call of it expands to.
