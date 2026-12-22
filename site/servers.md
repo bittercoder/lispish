@@ -36,13 +36,39 @@ You can only `call` from inside a process.
 
 `(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it.
 
-The patterns are those of [`match`](pattern-matching.md), but a `:when` guard is an error. `state` names the current state, and
-the body can use `await`. It returns one of these:
+The patterns are those of [`match`](pattern-matching.md). `state` names the current state, and the body can use `await`.
+It returns one of these:
 
 - `(reply value new-state)` answers a call.
 - `(noreply new-state)` carries on without answering.
 - `(stop-server reason new-state)` ends the server.
 - `(stop-server reason value new-state)` answers a call, then ends the server.
+
+### Guards
+
+A `call`, `tell` or `info` clause can have a *guard*, a test written as `:when test` after the state name. The test sees
+the names in the pattern and the state. If it's false, the next clause is tried.
+
+```lisp
+(defserver account
+  (init (balance) balance)
+  (call (list :withdraw n) balance :when (> n balance) (reply :refused balance))
+  (call (list :withdraw n) balance (reply :ok (- balance n))))
+
+(define client
+  (spawn (async-lambda ()
+           (let (a (spawn account 10))
+             (println (await (call a (list :withdraw 50))))
+             (println (await (call a (list :withdraw 4))))))))
+
+(await (wait-exit client))
+;out> :refused
+;out> :ok
+;=> :normal
+```
+
+A `call` or `tell` that no clause takes crashes the server, and a message for `info` is ignored. A guard can't use
+`await`. `terminate` can't have a guard.
 
 ### Answering on a channel
 

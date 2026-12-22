@@ -638,14 +638,72 @@ public class ActorTests : IDisposable
             seen
             """));
 
+    private const string Guarded = """
+        (defserver gate
+          (init (limit) limit)
+          (call (list :take n) limit :when (> n limit) (reply :too-many limit))
+          (call (list :take n) limit (reply n (- limit n)))
+          (call :open limit :when (pos? limit) (reply :open limit))
+          (tell (list :set n) limit :when (> n limit) (noreply n))
+          (tell (list :set n) limit (do (log "ignored" n) (noreply limit)))
+          (info (list :add n) limit :when (pos? n) (noreply (+ limit n)))
+          (info (list :add n) limit (do (log "not positive" n) (noreply limit))))
+        """;
+
+    private async Task WithGate(string body)
+    {
+        await Run(Guarded + $$"""
+            (define me (spawn (async-lambda () (let (g (spawn gate 5)) {{body}}))))
+            (await (wait-exit me))
+            """);
+    }
+
+    [Fact]
+    public async Task ACallGuardSeesThePatternAndTheStateAndAFalseOneGoesOn()
+    {
+        await WithGate("""
+            (log (await (call g (list :take 9))))
+            (log (await (call g (list :take 2))))
+            (log (await (call g (list :take 4))))
+            """);
+        Assert.Equal([":too-many", "2", ":too-many"], Log);
+    }
+
+    [Fact]
+    public async Task ATellGuardThatIsFalseGoesOnToTheNextClause()
+    {
+        await WithGate("(tell g (list :set 8)) (tell g (list :set 3)) (log (await (call g :open)))");
+        Assert.Equal(["ignored 3", ":open"], Log);
+    }
+
+    [Fact]
+    public async Task AnInfoGuardThatIsFalseGoesOnToTheNextClause()
+    {
+        await WithGate("(send g (list :add 1)) (send g (list :add -1)) (log (await (call g (list :take 6))))");
+        Assert.Equal(["not positive -1", "6"], Log);
+    }
+
+    [Fact]
+    public async Task ACallThatNoGuardLetsInCrashesTheServer()
+    {
+        await WithGate("""
+            (await (call g (list :take 5)))
+            (try (await (call g :open)) (catch System.Exception e (log "failed")))
+            """);
+        Assert.Equal(["failed"], Log);
+        Assert.Contains(_crashes, e => e.Message.Contains("no call clause fits :open"));
+    }
+
     [Theory]
-    [InlineData("(call :get state :when (> state 1) (reply 1 state))", "call")]
-    [InlineData("(tell (list :set n) :when (> n 0) state (noreply n))", "tell")]
-    [InlineData("(info :tick state :when (> state 0) (noreply state))", "info")]
-    public async Task AGuardInAClauseSaysThatThereAreNone(string clause, string kind)
+    [InlineData("(call x state :when (await (System.Threading.Tasks.Task:FromResult true)) (reply 1 state))",
+        "a call clause's guard cannot await")]
+    [InlineData("(tell x state :when true)", "a tell clause with :when needs a test and a body")]
+    [InlineData("(info x :when true state (noreply state))", "write :when after the state name")]
+    [InlineData("(terminate reason state :when true (log reason))", "a terminate clause cannot have a :when guard")]
+    public async Task AGuardThatCannotBeUsedSaysWhy(string clause, string message)
     {
         var error = await Assert.ThrowsAnyAsync<Exception>(() => Run($"(defserver guarded (init () 1) {clause})"));
-        Assert.Contains($"defserver: a {kind} clause cannot have a :when guard", error.Message);
+        Assert.Contains($"defserver: {message}", error.Message);
     }
 
     // ---- terminate

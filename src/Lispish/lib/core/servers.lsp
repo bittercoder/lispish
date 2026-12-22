@@ -49,11 +49,39 @@
 ; argument...). The arguments are those of init, which gives the first state. A call is answered by (reply value state),
 ; a tell and any other message by (noreply state), and the state is passed on to the next. A call that no clause fits
 ; crashes the server, as does an error in one. The clauses are those of match, may await, and a message of no other kind
-; is info. A terminate clause runs as the server ends, with the reason and the last state: when it stops itself, when
+; is info. A guard, :when test after the state name, lets a clause be passed over, and cannot await. A terminate clause runs as the server ends, with the reason and the last state: when it stops itself, when
 ; its parent, the process that started it, ends, as a supervisor does to shut it down, and when a clause throws, which it
 ; does not stop. Such a server takes exit signals as messages, and those of processes other than its parent are info.
+; A call, tell or info clause is (kind pattern state body...), or (kind pattern state :when test body...). Both the test
+; and the body see the names of the pattern and, over them, the state.
+(define (%server-guarded? clause)
+  (and (> (count clause) 3) (equals (nth 3 clause) :when)))
+
+(define (%server-arm clause state)
+  (let (named (lambda (code) `(let (,(nth 2 clause) ,state) ,@code))
+        guarded (%server-guarded? clause)
+        body (drop (if guarded 5 3) clause))
+    (append (list (second clause))
+            (append (if guarded (list :when (named (list (nth 4 clause)))) '())
+                    (list (named body))))))
+
+; Only a call, tell or info clause takes a guard, after the state.
+(define (%server-check-clause clause)
+  (let (kind (str (first clause))
+        fail (lambda (message) (%union-fail "defserver" message)))
+    (cond (equals kind "init") nil
+          (equals kind "terminate")
+          (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
+            (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"))
+          (some (lambda (form) (equals form :when)) (take 1 (drop 2 clause)))
+          (fail (str "write :when after the state name: (" kind " pattern state :when test body...)"))
+          (%server-guarded? clause)
+          (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body"))
+                (awaits? (nth 4 clause))
+                (fail (str "a " kind " clause's guard cannot await. Await in the body instead"))))))
+
 (defmacro defserver (name & clauses)
-  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match."
+  "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call, tell or info clause may have :when test after its state name."
   (let (clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
         init (first (clauses-of "init"))
         terminate (first (clauses-of "terminate"))
@@ -63,20 +91,14 @@
         state (gensym "state")
         args (gensym "args")
         arms (lambda (of)
-               (apply concat (map (lambda (clause)
-                                    (list (second clause)
-                                          `(let (,(nth 2 clause) ,state) ,@(rest (rest (rest clause))))))
-                                  (clauses-of of))))
+               (apply concat (map (lambda (clause) (%server-arm clause state)) (clauses-of of))))
         otherwise (lambda (of)
                     (if (equals of "info")
                         `(:else (noreply ,state))
                         `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
     (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
-    ; A guard before or after the state, which would otherwise be bound as the state or run as part of the body.
     (doseq (clause clauses)
-      (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
-        (%union-fail "defserver"
-                     (str "a " (first clause) " clause cannot have a :when guard. Test the value with when or cond in its body"))))
+      (%server-check-clause clause))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
