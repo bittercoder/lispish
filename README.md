@@ -30,6 +30,15 @@ Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. 
 To change ports: `PORT=9000 pnpm site` (or `pnpm site:serve --port 9000`), and
 `LISPISH_URLS=http://localhost:5050 pnpm web`. macOS's AirPlay Receiver often holds port 5000.
 
+## Channels and flows
+
+Tasks talk through channels (`chan`, `<!`, `>!`, `select`), the `ch/` stages run the common shapes of a pipeline on them,
+and a `flow` writes a pipeline down as data, so that it can be checked, drawn (ASCII, Mermaid, Graphviz, SVG), run,
+watched live in VS Code or through the web host, tested by swapping its ends, debugged at a node and measured through
+.NET metrics. Start at [site/flows-overview.md](site/flows-overview.md), or follow
+[the order pipeline tutorial](site/flows-tutorial.md). [`examples/flows/live-demo.lsp`](examples/flows/live-demo.lsp)
+is a flow that is slow enough to watch.
+
 ## The documentation site
 
 `pnpm site:build` writes a static site to `artifacts/site`: a page for each page of `site/`, a contents page, one with

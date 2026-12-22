@@ -1,10 +1,10 @@
-# Flow graphs (draft specification)
+# Flow graphs: the specification
 
 This page is the specification of Lispish flow graphs, the `flow` and `pipeline` forms, and the `ch` and `flow`
-modules that build on channels. It is a draft. The graph value, input references, node descriptors, the stage table and validation are implemented, and
-their examples below are run and checked; the rest is marked `no-run` and is not checked. The work packages that implement it (graph model, macros, interpreter, renderers, transforms,
-inspection) follow this page and do not make design choices of their own; where this page is silent, ask and then
-amend the page.
+modules that build on channels, as they are built. Its examples are run and checked, and the blocks marked `no-run` are
+shapes to read. Where a section says how something behaves "as built", it is a choice that the first design left open.
+For a first read, [Flows and pipelines](flows.md) and the [tutorial](flows-tutorial.md) go gentler; the
+[overview](flows-overview.md) lists all the pages.
 
 The ideas, in a sentence each:
 
@@ -418,7 +418,7 @@ An input reference with options is normalised to its edge map:
 ```
 
 `flow/start` validates (see `check`), creates one channel per edge (buffer and overflow resolved edge, then producer, then defaults),
-starts the workers of each node as [processes](processes.md) and returns the running flow, a value for which the
+starts the workers of each node as tasks of the scheduler and returns the running flow, a value for which the
 functions below work. `flow/status` gives its status:
 
 | Status       | Meaning                                                          |
@@ -852,8 +852,7 @@ Both modules are generated from one table, so a name is in both with the same ar
 - **`ch/`** is *eager*. A function runs the stage on the channels now and returns its output channel. The channel is
   the **last** argument, so `->>` chains work: `(ch/map f :parallel 4 in)`. Options are keyword pairs before the
   channel. The function takes ownership of `in`: the output channel is closed when `in` is closed and drained.
-  Ch also holds the channel primitives of the Chan package (`ch/chan`, `ch/close!`, `ch/take`, `ch/put`, ...), which are
-  not in the stage table.
+  The channel primitives (`chan`, `close!`, `chan-take`, `chan-put`) are plain functions of the language, not in `ch/`.
 - **`flow/`** *describes*. The same name with the same arguments, without the channel, returns a descriptor.
 
 The shapes for the stages that do not have one output:
@@ -885,7 +884,7 @@ Each entry is declared once, in `lib/core/flow.lsp`, with `defstage`. The fields
 ```
 
 `defstage` takes keyword and value pairs, where `:args` and `:opts` are written as lists and not evaluated. It records the entry and
-defines `flow/map`. There is no `:run` in the form: the worker is attached to the entry by the package that implements it, with
+defines `flow/map`. There is no `:run` in the form: the worker is attached to the entry with
 `(flow/stage-run! :map f)`, and read back from `(get (flow/stage :map) :run)`. `(flow/stage op)` gives one entry.
 
 - `:args` and `:opts` drive both modules: the `ch/` function is `(fn [& args-opts-in])` split as args, option pairs, then
@@ -924,15 +923,16 @@ default there is 0, a rendezvous, matching channels; the graph default is 16 bec
 This is the one difference between the modules and it is stated here so that nobody is surprised: the `:buffer` default is
 `(:buffer defaults)` in a flow (16) and 0 in `ch/`.
 
-## Where each piece lives, and what it needs
+## Where each piece lives
 
-| Package | Delivers                                                                                          |
-|---------|---------------------------------------------------------------------------------------------------|
-| C1      | graph model (`graph`, `ref`, `node`, `append-node`), `flow/<op>` descriptors, `validate`, `check`, `stages`, `stage`, `stage-run!`, `options`, `default-options`, `defstage` table |
-| C2      | `flow`, `pipeline` macros (`lib/core/flow-macros.lsp`), `form-loc`, id generation; `ch/<op>` follows with the eager stages |
-| C3      | `flow/start`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors`   |
-| C4      | `->ascii`, `->mermaid`, `->dot`, `mermaid-id`, `mermaid-ids`                                      |
-| C5      | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `reconnect`, `diff`, `diff-summary`, `inline`, `outline`, `add-policy`, `with-fixture` |
-| C6      | `inspect`, `why-stuck`, `subscribe`, `watch`                                                                          |
+| Part | Functions |
+|------|-----------|
+| graph model | `flow/graph`, `ref`, `node`, `append-node`, the `flow/<op>` descriptors, `validate`, `check`, `stages`, `stage`, `stage-run!`, `options`, `default-options`, `defstage` |
+| forms | `flow` and `pipeline` (`lib/core/flow-macros.lsp`), `form-loc`, id generation; the `ch/<op>` stages |
+| running | `flow/start`, `run`, `status`, `pause`, `resume`, `drain`, `stop`, `wait`, `result`, `error`, `errors` |
+| drawing | `->ascii`, `->mermaid`, `->dot`, `->svg`, `mermaid-id`, `mermaid-ids` ([drawing a flow](flow-render.md)) |
+| transforms | `add-node`, `replace-node`, `remove-node`, `connect`, `disconnect`, `reconnect`, `diff`, `diff-summary`, `inline`, `outline`, `add-policy`, `with-fixture` |
+| inspection | `inspect`, `why-stuck`, `subscribe`, `watch`, `stop-watch` |
+| metrics | the meter `Lispish.Flows` ([flow metrics](flow-metrics.md)) |
 
-Everything is plain Lispish data: a package may use the others' output in tests only through this page's shapes.
+Everything is plain Lispish data, so each part reads what another builds through the shapes on this page.

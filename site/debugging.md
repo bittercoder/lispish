@@ -70,8 +70,9 @@ A program stops at a breakpoint, or at the first line when it is paused or run w
 - **Evaluate.** In the debug console, or by hovering, an expression is evaluated in the scope of the frame that is
   selected. It can call the program's functions, and it is never stopped at a breakpoint itself.
 
-What is not yet supported: conditional breakpoints and logpoints, stopping on an exception, attaching to a program that
-is already running, and changing a variable.
+Not supported: logpoints, stopping on an exception anywhere but in a node of a [flow](#breakpoints-in-flows), attaching
+to a program that is already running, and changing a variable. A condition or a hit count works on the breakpoints of a
+flow's nodes, and not on other lines.
 
 ## Async functions and processes
 
