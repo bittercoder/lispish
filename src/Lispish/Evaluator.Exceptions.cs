@@ -123,6 +123,8 @@ public sealed partial class Evaluator
         var symbol = (Symbol)name;
         var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), name.Position);
         if (!type.IsInstanceOfType(exception)) return false;
+        // A return on its way out of a loop is not an error, so a catch of errors in the loop leaves it be.
+        if (exception is ControlTransfer && !typeof(ControlTransfer).IsAssignableFrom(type)) return false;
 
         for (; !properties.IsEmpty; properties = properties.Rest.Rest)
         {

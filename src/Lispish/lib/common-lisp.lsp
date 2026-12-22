@@ -291,7 +291,7 @@
 ; repeat, while, until, do, collect, append, sum, count, return, when/if/unless followed by one clause, initially
 ; and finally. Each clause runs in order on every pass; a for clause that runs out ends the loop. A loop gives its
 ; collect, append, sum or count, or nil, unless a return clause or a (return) says otherwise.
-(defexception ClReturn (Value))
+(defexception ClReturn :base Lispish.ControlTransfer (Value))
 
 (define (return & value) (throw (new ClReturn "return" (first value))))
 (define (cl-run-block thunk) (try (thunk) (catch ClReturn e (.Value e))))
