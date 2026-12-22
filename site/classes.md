@@ -169,7 +169,7 @@ Where the base class or interface has several overloads of a method, write the p
 ```
 
 You have to implement every abstract member. To restrict which classes can extend yours, see
-[closed hierarchies](unions.md#closed-hierarchies).
+[closed classes](closed-classes.md).
 
 ## Redefining
 

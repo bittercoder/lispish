@@ -60,6 +60,22 @@ public class UnionTests
         Fails("defunion: tree is the name of the union, so it can only name a case that is the only one",
             "(defunion tree (tree left right) (leaf))");
 
+    // Each defines a test called name?, so the second would replace the first.
+    [Fact]
+    public void ACaseCannotHaveTheNameOfAnotherUnion() =>
+        Fails("defunion: shape is already the name of a union",
+            "(defunion drawing (shape) (blank))");
+
+    [Theory]
+    [InlineData("(defunion circle (big) (small))")]
+    [InlineData("(defunion circle (round r))")]
+    public void AUnionCannotHaveTheNameOfAnotherUnionsCase(string source) =>
+        Fails("defunion: circle is already a case of shape", source);
+
+    [Fact]
+    public void DefiningAUnionAgainIsNotAClash() =>
+        Assert.Equal("true", Eval("(defunion a (x) (y)) (defunion a (x) (z)) (a? (z))"));
+
     [Theory]
     [InlineData("(match (circle 2) (circle r) (* r r) (rect w h) (* w h) (dot) 0)", "4")]
     [InlineData("(match (rect 2 3) (circle r) (* r r) (rect w h) (* w h) (dot) 0)", "6")]

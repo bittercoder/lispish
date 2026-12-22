@@ -66,6 +66,8 @@ macro-arguments.md
 [Records and dispatch]
 records.md
 unions.md
+union-types.md
+closed-classes.md
 generics.md
 protocols.md
 [Errors and resources]

@@ -57,6 +57,26 @@ public class IntegerArithmeticTests
         var error = Assert.Throws<EvalException>(() => Eval("(/ 1 0)"));
         Assert.Equal("Division by zero", error.Detail);
     }
+
+    [Theory]
+    [InlineData("(quot 1 0)")]
+    [InlineData("(rem 1 0)")]
+    [InlineData("(mod 1 0)")]
+    [InlineData("(quot 9223372036854775808N 0)")]
+    public void WholeNumberDivisionByZeroSaysSo(string source)
+    {
+        var error = Assert.Throws<EvalException>(() => Eval(source));
+        Assert.Equal("Division by zero", error.Detail);
+        Assert.IsType<DivideByZeroException>(error.InnerException);
+    }
+
+    [Theory]
+    [InlineData("(/ 1 0)")]
+    [InlineData("(/ 1.5M 0M)")]
+    [InlineData("(quot 1 0)")]
+    public void CodeThatCatchesADivisionByZeroIsToldThatItIsOne(string source) =>
+        Assert.Equal("\"Division by zero\"",
+            Eval($"(try {source} (catch System.DivideByZeroException e (.Message e)))"));
 }
 
 public class SmallIntegerTests

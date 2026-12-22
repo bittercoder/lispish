@@ -1,7 +1,7 @@
 # Raising your own errors
 
 `(check-arg parameter test expected)` states what a function needs of an argument. When the test fails, the error
-underlines what the caller wrote for it, even if the function is in another file.
+underlines what the caller wrote for it, even in another file.
 
 ```lisp
 (define (withdraw balance amount)
@@ -30,7 +30,7 @@ But this argument has this value:
     -5
 ```
 
-The underline is in the caller's file, not in the module that checks:
+If `withdraw` were in a module, the underline would still be in the caller's file.
 
 ```lisp no-run
 ;; bank.lsp
@@ -65,18 +65,18 @@ But this argument has this value:
 
 ## `raise-error` and the options
 
-`(raise-error message option...)` raises such an error wherever it is reached. `check-arg` is a macro over it, and takes
-the same options after what was expected. The message of `raise-error` may be `nil`, to have one made from the options.
+`(raise-error message option...)` raises the same kind of error wherever the program reaches it. `check-arg` is a macro
+over it and takes the same options. The message can be `nil`, to have one made from the options.
 
-| Option | What it does |
+| Option | What it sets |
 | --- | --- |
-| `:title text` | the first line. It is `Bad argument` when a parameter is blamed or something was expected, else the message |
-| `:blame parameter` | underlines what the caller wrote for this parameter of a function around the code |
+| `:title text` | the first line. The default is `Bad argument` if a parameter is blamed or something is expected, else the message |
+| `:blame parameter` | the parameter whose argument is underlined |
 | `:expected text` | what was expected |
-| `:actual value` | what was found instead; a blamed parameter's value if not given |
-| `:label text` | what to write under the underline; `this is a String`, and so on, if not given |
+| `:actual value` | what was found instead. The default is the blamed parameter's value |
+| `:label text` | the text under the underline, such as `this is a String` |
 | `:hint text` | a paragraph at the end |
-| `:exception exception` | a .NET exception to raise, so that `catch` can match its type |
+| `:exception exception` | a .NET exception to throw, so that `catch` can match its type |
 
 ```lisp
 (define (area shape)
@@ -104,22 +104,23 @@ the same options after what was expected. The message of `raise-error` may be `n
 
 ## Where the underline goes
 
-`:blame` names the parameter itself, so it works from a function written inside the one that has it. Where there is no
-expression for the argument, the whole call is underlined and the value shown: with `apply`, a function passed to `map`,
-or a function that Lispish's library or .NET calls. A rest parameter is underlined only when it took exactly one
-argument. A call in tail position is underlined like any other. Without `:blame`, the check itself is underlined.
+`:blame` names a parameter of a function around the code, so an inner function can blame it too. Without `:blame`, the
+`check-arg` or `raise-error` itself is underlined.
 
-The error's position is that of the argument from the moment it is raised, so a `catch` inside the function sees it
-too, and so does a check in a `lazy-seq` that is read later.
+The whole call is underlined, and the value shown, when there's no expression for the argument. That happens with
+`apply`, a function passed to `map`, and calls made by Lispish's library or by .NET. A rest parameter's argument is
+underlined only when it took exactly one.
 
-Raising an error does not read a lazy sequence in order to show it, as it may be endless: what has not been produced
-yet is shown as `...`. A call that passes its checks pays only for the test.
+A `catch` inside the function sees the argument's line and column too. So does a check in a
+[`lazy-seq`](lazy.md) that's read later.
+
+The error never reads a lazy sequence to show it, as it may be endless. What hasn't been produced is shown as `...`. A
+call that passes its checks only pays for the test.
 
 ## Checking only after a failure
 
-`(check-on-error parameter test expected expression)` gives the value of the expression. Only if that fails is the test
-tried, and if it is false the parameter is blamed. Otherwise the original error stands, as does any exception that .NET
-threw, to be caught by its type. Use it where the test costs too much to run every time. `get`, `has?` and `put!` do.
+`(check-on-error parameter test expected expression)` returns the value of the expression. The test runs only if the
+expression fails. Use it where the test costs too much to run every time, as `get`, `has?` and `put!` do.
 
 ```lisp
 (define (double-it n)
@@ -131,3 +132,6 @@ threw, to be caught by its type. Use it where the test costs too much to run eve
 (double-it "four")
 ;error> double-it: expected a whole number, got "four"
 ```
+
+If the test is false, the parameter is blamed. Otherwise you get the original error. An exception thrown by .NET is
+always left as it is, so you can catch it by type.

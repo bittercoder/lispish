@@ -25,7 +25,8 @@ see: async-dotnet.md await async-lambda
 see: generics.md defgeneric defmethod
 see: protocols.md defprotocol extend
 see: records.md defrecord
-see: unions.md defunion-types
+see: union-types.md defunion-types typeof union-value instance?
+see: closed-classes.md defclass
 see: dotnet.md import using cast as typeof types namespaces reflect
 see: dotnet-types.md import typeof
 see: delegates.md lambda
@@ -67,7 +68,7 @@ see: format.md format net-format cj-format printf
 see: common-lisp.md cl-format
 names: display! display-bundle displayed-bundle displayed-update-id displayed? pr-str format-code parinfer-indent parinfer-paren parinfer-smart parinfer-next-indent
 [Types, unions and matching]
-guide: values.md keywords.md unions.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
+guide: values.md keywords.md unions.md union-types.md closed-classes.md pattern-matching.md matching-data.md custom-patterns.md records.md generics.md protocols.md
 see: pattern-matching.md match
 see: custom-patterns.md defpattern
 area: types unions patterns match-check match

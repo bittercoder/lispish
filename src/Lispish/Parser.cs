@@ -502,6 +502,11 @@ public static partial class Parser
                 while (end < _text.Length && !IsDelimiter(_text[end])) end++;
 
             var name = _text[start..end];
+
+            // #\u{1F600}, as in a string, would otherwise be read as #\u and then a map holding a float.
+            if (name is "u" && BracedHex(_text[end..]) is var braced and > 0)
+                throw new ParseException($"Unknown character name '#\\u{_text[end..(end + braced)]}'", line, column);
+
             Rune value;
             if (name.Length == firstLength) value = first;
             else if (name is "space") value = new Rune(' ');
@@ -521,6 +526,18 @@ public static partial class Parser
 
             SkipTo(end);
             return new CharacterValue(value) { Position = Pos(line, column) };
+        }
+
+        // The length of the {X...} that the text starts with, of 1 to 6 hex digits, or 0 if it does not.
+        private static int BracedHex(ReadOnlySpan<char> text)
+        {
+            if (text is not ['{', ..]) return 0;
+            var close = text.IndexOf('}');
+            if (close is < 2 or > 7) return 0;
+            foreach (var c in text[1..close])
+                if (!char.IsAsciiHexDigit(c))
+                    return 0;
+            return close + 1;
         }
 
         private SExprBase ReadAtom()

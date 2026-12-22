@@ -1,9 +1,10 @@
 # Generic functions
 
-A generic function picks what to run from the types of all its arguments, where C# picks from the object before the dot. The word "generic" here is unrelated to `List<T>`.
+A generic function chooses what to run from the types of all its arguments. C# chooses from the object before the dot.
+The word "generic" here is unrelated to `List<T>`.
 
-`defgeneric` declares a function and its parameters. Each `defmethod` adds a version of it: write a parameter as
-`(name type)` to say which values it is for.
+`defgeneric` declares a function and its parameters. Each `defmethod` adds a version of it. Write a parameter as
+`(name type)` to say which values it's for.
 
 ```lisp
 (defrecord circle (radius))
@@ -24,9 +25,19 @@ A generic function picks what to run from the types of all its arguments, where 
 ;error> area: no method for argument types (string)
 ```
 
-A type is a record, or one of the built-in names: `byte`, `int`, `bigint`, `decimal`, `ratio`, `float`, `double`,
-`string`, `char`, `symbol`, `keyword`, `boolean`, `nil`, `list`, `lazy-seq` and `function`. A parameter with no type
-accepts anything, so it can serve as the fallback.
+## Types
+
+A type is a [record](records.md) or one of these built-in names:
+
+- Numbers: `byte`, `int`, `bigint`, `decimal`, `ratio`, `float`, `double`
+- Text and names: `string`, `char`, `symbol`, `keyword`
+- Collections: `list`, `lazy-seq`, `vector`, `hash-map`, `set`, `enumerable` (other .NET collections)
+- The rest: `boolean`, `nil`, `function`, `atom`, `pid`, `ref`
+
+A [union](unions.md) name or a .NET type isn't allowed. Specialize on each case record instead. `int` is a 64-bit
+integer and doesn't accept a `bigint`.
+
+A parameter with no type accepts anything, so you can use it as the fallback.
 
 ```lisp
 (defgeneric describe (x))
@@ -38,8 +49,10 @@ accepts anything, so it can serve as the fallback.
 ;=> ("a whole number" "nothing" "something")
 ```
 
-All the arguments count. When more than one method fits, one with a type beats one without, comparing parameters
-from the left.
+## Choosing a method
+
+All the arguments count. When more than one method fits, the types are compared from the left, and the first method
+with a type where the other has none wins.
 
 ```lisp
 (defrecord rock ())
@@ -55,6 +68,9 @@ from the left.
 ;=> false
 ```
 
-A method can be added at any time after the `defgeneric`, so new types can join without changing old code. Defining
-a method again for the same types replaces it. Every method takes the same number of parameters as the generic
-function; `&` is not allowed.
+## Adding and replacing methods
+
+You can add a method at any time after the `defgeneric`, so a new type can join without changing old code. Defining a
+method again for the same types replaces it. Running `defgeneric` again makes a new function with no methods.
+
+Every method takes the same number of parameters as the generic function. `&` isn't allowed.

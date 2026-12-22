@@ -1,7 +1,9 @@
 # Protocols
 
-`defprotocol` declares several generic functions under one name. `extend` gives a type a method for every one of
-them, choosing by the first argument. `satisfies?` asks whether a value has them.
+A protocol is a group of [generic functions](generics.md) that a type implements together.
+
+`defprotocol` declares the functions. `extend` gives a type a method for every one of them, chosen by the first
+argument. `satisfies?` returns `true` if a value has them.
 
 ```lisp
 (defrecord square (side))
@@ -22,7 +24,7 @@ them, choosing by the first argument. `satisfies?` asks whether a value has them
 ;=> false
 ```
 
-`extend` checks that nothing is missing:
+The type can be a record or a built-in type such as `int`. `extend` checks that nothing is missing.
 
 ```lisp
 (defrecord dot ())
@@ -38,8 +40,8 @@ them, choosing by the first argument. `satisfies?` asks whether a value has them
 
 ## Making a record a sequence
 
-`seq` is a built-in protocol with the functions `empty?`, `first` and `rest`. A record that is extended with it can
-be used wherever a [sequence](sequences.md) can.
+`seq` is a built-in protocol with the functions `empty?`, `first` and `rest`. A record you extend with it works wherever
+a [sequence](sequences.md) does. It also prints like a list and equals a list with the same items.
 
 ```lisp
 (defrecord countdown (n))
@@ -54,5 +56,7 @@ be used wherever a [sequence](sequences.md) can.
 (cons 4 (countdown 3))
 ;=> (4 3 2 1)
 ```
+
+Only records can be made sequences.
 
 A protocol is for Lispish code. For an interface that C# code can use, see [`definterface`](interfaces.md).

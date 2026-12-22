@@ -1,10 +1,11 @@
 # Throwing and catching
 
-Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and define your own.
+Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET exception, and can
+[define your own](exceptions.md).
 
 ## Throwing
 
-`(throw exception)` takes a .NET exception object, made with `new`. It cannot throw a string or a number.
+`(throw exception)` takes a .NET exception object, made with `new`. You can't throw a string or a number.
 
 ```lisp
 (define (withdraw balance amount)
@@ -18,10 +19,12 @@ Lispish errors are .NET exceptions. You catch them by .NET type, throw any .NET 
 ;error> Not enough money
 ```
 
+To report a bad argument, use [`check-arg`](raising-errors.md). It underlines what the caller wrote.
+
 ## Catching
 
-`(try body... (catch Type name handler...))` runs the body. If it throws an exception of that type, `name` is bound to
-the exception and the handler gives the value of the whole `try`.
+`(try body... (catch Type name handler...))` evaluates the body. If the body throws an exception of that type, `name` is
+bound to the exception and the handler's value is the value of the `try`.
 
 ```lisp
 (define (parse-number text)
@@ -35,7 +38,7 @@ the exception and the handler gives the value of the whole `try`.
 ;=> :not-a-number
 ```
 
-There can be several `catch` clauses. The first that matches wins, so put specific types before general ones. `or`
+You can write several `catch` clauses. The first that matches wins, so put specific types before general ones. `or`
 matches any of several types.
 
 ```lisp
@@ -49,8 +52,13 @@ matches any of several types.
 ;=> (20 "zero" "not a number")
 ```
 
-A pattern can also require values of the exception's properties, as `(Type :Property value...)`. `:when` adds any
-test you like. A clause that does not match is passed over.
+`(throw e)` inside a handler throws the same exception again. For cleanup that always runs, add a
+[`finally` clause](resources.md).
+
+## Matching on properties
+
+A pattern can require values of the exception's properties, as `(Type :Property value...)`. `:when` adds any test you
+like. A clause that doesn't match is passed over.
 
 ```lisp
 (define (check name)
@@ -63,8 +71,10 @@ test you like. A clause that does not match is passed over.
 ;=> ("check the age" "check the name" "something else")
 ```
 
-Errors from Lispish itself, such as an unknown name, are caught by `System.Exception`. Their `.Message` ends with the
-line and column, and `.Detail` leaves that off.
+## What you catch
+
+An error from Lispish itself, such as an unknown name, is caught by `System.Exception`. Its `.Message` ends with the
+line and column. `.Detail` leaves them off.
 
 ```lisp
 (try (no-such-function)
@@ -72,6 +82,13 @@ line and column, and `.Detail` leaves that off.
 ;=> "Unbound symbol: no-such-function"
 ```
 
-`(throw e)` inside a handler throws the same exception again.
+When a .NET method throws, you catch the .NET exception itself. It has .NET's message and no `.Detail`. Dividing by
+zero throws a `System.DivideByZeroException` whose message is `Division by zero`.
 
-For what an error that nothing catches shows, see [Error messages](error-messages.md).
+```lisp
+(try (.Substring "abc" 5)
+  (catch System.ArgumentOutOfRangeException e (.ParamName e)))
+;=> "startIndex"
+```
+
+To see what an uncaught error shows, read [error messages](error-messages.md).
