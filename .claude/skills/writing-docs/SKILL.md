@@ -1,10 +1,21 @@
-# Writing style for the language docs
+---
+name: writing-docs
+description: Writing style, fact-checking and page structure rules for this repo's documentation. Use whenever documentation is added or updated, including any new or changed page in site/, site/nav.txt, or documentation prose in README.md, and also when a feature, fix or behaviour change means the docs need to change, even if the user didn't mention docs.
+---
 
-How to write the pages in `site/`. Read this before adding or rewriting one.
+# Writing the language docs
+
+How to write the pages in `site/`, and the documentation in `README.md`.
+
+| You are | Do this |
+|---|---|
+| Adding a page | Find [its home](#one-home-for-each-topic) first, write it, then run through [Before you commit](#before-you-commit) |
+| Adding to or changing part of a page | Apply these rules to the text you touch, and [check its facts](#checking-facts) |
+| Rewriting a page | Follow [Rewriting an existing page](#rewriting-an-existing-page) |
 
 The model is the [Gleam language tour](https://tour.gleam.run/table-of-contents/): short lessons that say what a
 feature is, show it, and stop. The mechanics of a page (headings, fences, `nav.txt`, the `;=>` checks) are in the
-[README](../README.md#writing-pages).
+[README](../../../README.md#writing-pages).
 
 This guide covers the pages in `site/`, including long reference pages such as `flow-spec.md`. The marketing copy on
 `index.md` has its own voice, but its claims still have to be [accurate](#checking-facts).
@@ -45,8 +56,8 @@ right. Readers use it to jump around a page. It stops being useful when the list
 | Words in a sentence | about 16 | rarely over 27 |
 | Sentences in a paragraph | 1 to 3 | 3 |
 
-A short page can have fewer than three sections, or none. The limits apply to old pages too: when you edit a page
-that's over one, split it.
+A short page can have fewer than three sections, or none. The limits apply to old pages too. When you rewrite or add a
+section to a page that's over one, split it. For a smaller edit, make the edit and tell the user the page is over.
 
 ### Splitting a long page
 

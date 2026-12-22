@@ -51,7 +51,7 @@ The builder is `src/Lispish.Site`, the runtime `src/Lispish.Wasm`, and the logo 
 
 ### Writing pages
 
-Follow the [writing style guide](docs/writing-style.md) for the words.
+Follow the [writing style guide](.claude/skills/writing-docs/SKILL.md) for the words. Claude Code loads it as a skill.
 
 A page is a Markdown file in `site/`, and must have a `# Title` heading. List each in `site/nav.txt`, in the order of
 the navigation; a line in square brackets there starts a chapter. Link to other pages by their `.md` file, with a
