@@ -1,16 +1,40 @@
-# Inspecting and grouping
+# Names, groups and inspecting
 
-The odds and ends: how to look at what's running, how to send to a set of processes at once, and the limits that are
-worth knowing before you build something big on top of them.
+You can give a process a name, send one message to a group of processes, and look at what's running.
+
+## Names
+
+A *registered name* lets you reach a process without passing its pid around. `(register :name pid)` gives it one. You
+can then use `(send :name message)`, or `(call :name request)` for a [server](servers.md).
+
+```lisp
+(define logger
+  (spawn (async-lambda ()
+           (receive m (println "log:" m)))))
+
+(register :logger logger)
+(send :logger :hello)
+(await (wait-exit logger))
+;out> log: :hello
+;=> :normal
+```
+
+A name belongs to one process, and a process has at most one. The name is freed when the process ends, so a restarted
+process can take it. `send` to a name that nothing has does nothing.
+
+`(whereis :name)` returns the pid or `nil`. `(unregister :name)` frees a name, and `(registered)` lists them.
 
 ## Looking at processes
 
-`(processes)` is the pids of the processes that are alive. `(process-info pid)` is a task that gives a dictionary of what
-is known of one: `:pid`, `:status` (`:running`, `:waiting` or `:exited`), `:reason`, `:name`, `:parent`, `:links`,
-`:monitoring`, `:monitored-by`, `:trap-exit`, `:mailbox-length` and `:reductions`. It's a task, as it is answered on the
-thread of the process, where it isn't changing. For one that has ended it still gives its status and reason.
-`(process-mailbox pid)` is a task for the messages that wait in a mailbox, and `(parent)` is the pid of the process that
-started the one that runs it.
+`(processes)` returns the pids of the live processes. `(parent)` returns the pid of the process that started the current
+one, or `nil` if it was started outside a process.
+
+`(process-info pid)` returns a task for a dictionary about a process. Its keys are `:pid`, `:status`, `:reason`,
+`:name`, `:parent`, `:links`, `:monitoring`, `:monitored-by`, `:trap-exit`, `:mailbox-length` and `:reductions` (the
+number of `await`s).
+
+`:status` is `:running` for the process that asks. For others it's `:waiting` in a `receive`, `:exited`, or `:runnable`.
+`(process-mailbox pid)` returns a task for the messages still in a mailbox.
 
 ```lisp
 (define p (spawn (async-lambda () (receive :never nil))))
@@ -23,10 +47,9 @@ started the one that runs it.
 
 ## Process groups
 
-A group is a name for a set of processes, to send one message to all of them. `(group-join name)` adds the process that
-runs it, or `(group-join name pid)` another, and `(group-leave name pid)` removes one. `(group-members name)` is the
-pids, `(groups)` is the names of the groups that have any, and `(group-send name message)` sends the message to each and
-says how many that was. A process is in a group once, however often it joins, and leaves every group when it ends.
+A *group* is a named set of processes that you can send to all at once. `(group-join name)` adds the current process,
+and `(group-join name pid)` adds another. `(group-send name message)` sends to every member and returns how many there
+were.
 
 ```lisp
 (define seen (atom {}))
@@ -48,28 +71,6 @@ says how many that was. A process is in a group once, however often it joins, an
 ;out> :hello
 ```
 
-## Limits
-
-- A guard in `receive` can't `await`, as it is run for each message that comes in.
-- `receive` waits with `await`, so it can be used where `await` can: in `define-async` and `async-lambda`, and in what
-  they hold, but not in a `lambda` or a `lazy-seq`. Anywhere else it's an error that says so, and `receive` outside a
-  process says `receive: not in a process`.
-- Processes take turns. Each `await` a process makes, such as each call of itself in a loop, is a reduction, and after
-  4,000 of them it lets the others run, as an Erlang process does. So one that loops without ever waiting for a message
-  doesn't stop the rest.
-- A turn is only ever ended at an `await`. A process that runs a long loop in a plain `lambda`, or a long call into .NET
-  code, keeps the thread until it is done, and the other processes wait.
-- A signal ends a process at once, wherever it waits. What it was waiting for goes on without it, such as a .NET task,
-  and the code it was running stops where it next awaits.
-- A `try` doesn't catch the end of its process, as it isn't an error, but its `finally` runs.
-
-## Threads
-
-Processes run on a thread for each core unless the host says otherwise, with `evaluator.ProcessThreads = n` before the
-first process starts. Each process stays on the thread it was started on, and is given one in turn, so processes on
-different threads do run at the same time, and one that blocks its thread doesn't stop those on the others. They share
-what they define, so a program that changes shared state should do it in a server (see [Copying and
-sharing](process-sharing.md)). The browser has one thread, and so always runs the one.
-
-A program that hosts the evaluator ends every process, and the thread that runs them, with `evaluator.StopProcesses()`.
-The thread also ends by itself when no process is alive.
+`(group-leave name)` or `(group-leave name pid)` removes a member. `(group-members name)` returns the pids, and
+`(groups)` returns the names of groups that have members. A process is in a group at most once, and leaves every group
+when it ends.

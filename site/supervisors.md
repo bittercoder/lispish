@@ -1,62 +1,60 @@
 # Supervisors
 
-A supervisor starts processes, linked to itself, and starts one again when it ends, so that a program keeps going
-through the crashes that it doesn't expect. It's the other half of "let it crash" (see [Actors](actors.md)): the
-processes are allowed to fail because something is watching them. It's built on the [links and exit
-signals](process-failure.md) of the last page, so that one is worth a read first.
+A *supervisor* is a process that starts other processes and starts them again when they end. It uses
+[links and exit signals](process-failure.md) to hear that a child has ended.
 
-`(child id function argument...)` says how to start one, and `(supervisor strategy children option...)` is the function
-of the process that does.
+```lisp
+(define attempts (atom 0))
+(define ready (chan 1))
+
+(define-async (worker)
+  (let (n (swap! attempts inc))
+    (println "start" n)
+    (if (< n 3) (exit :boom) (>! ready :up)))
+  (receive :never nil))
+
+(define sup (spawn supervisor :one-for-one (list (child :w worker))))
+
+(await (go (<! ready)))
+(exit sup :shutdown)
+(await (wait-exit sup))
+;out> start 1
+;out> start 2
+;out> start 3
+;=> :shutdown
+```
+
+`(child id function argument...)` says how to start a child. `(supervisor strategy children option...)` is the function
+that the supervisor process runs.
 
 ## Strategies
 
-- `:one-for-one` starts again only the child that ended.
-- `:one-for-all` ends the others as well and starts them all again, for children that can't do without each other.
-- `:rest-for-one` starts again the child that ended and those that were started after it.
+- `:one-for-one` restarts only the child that ended.
+- `:one-for-all` ends the other children too, and restarts them all.
+- `:rest-for-one` restarts the child that ended and those started after it.
 
-My rule of thumb is `:one-for-one` unless the children really do depend on each other, as the others cost more.
+Use `:one-for-one` unless the children depend on each other.
 
 ## Which children come back
 
-A child is started again whatever the reason it ended for. `(transient child)` is one that is started again only if it
-crashed, and `(temporary child)` is one that is never started again.
+A child is restarted whatever the reason it ended. `(transient (child ...))` is restarted only if it ends for a reason
+other than `:normal` or `:shutdown`. `(temporary (child ...))` is never restarted, even when `:one-for-all` or
+`:rest-for-one` ends it.
 
-## Giving up
+## Giving up and shutting down
 
-If a supervisor has had to start children again more than `:max-restarts` times, 3 unless the options say, in `:per`
-milliseconds, 5000, it gives up, as what it restarts isn't going to work, and ends its children and itself with the
-reason `:shutdown`. That's deliberate, as a restart loop that never stops hides the problem. The failure moves up to
-whatever supervises the supervisor.
+A supervisor gives up after too many restarts. The default allows 3 restarts in 5,000 milliseconds, and the next one
+makes it end its children and itself with the reason `:shutdown`. Change the limits with `:max-restarts` and `:per`.
 
-A supervisor that is told to end, as by `(exit supervisor :shutdown)`, or whose own parent ends, ends its children
-first. `(call supervisor :which-children)` gives the id and pid of each that is running.
+When you end a supervisor, or the process linked above it ends, it ends its children first, newest first. A child that
+hasn't ended 5 seconds after being asked is killed.
 
-```lisp
-(define-async (worker name)
-  (println "started" name)
-  (receive :never nil))
-
-(define manager
-  (spawn (async-lambda ()
-           (let (sup (spawn supervisor :one-for-one (list (child :a worker :a))))
-             (await (System.Threading.Tasks.Task:Delay 100))
-             (let (a (second (first (await (call sup :which-children)))))
-               (exit a :boom)
-               (await (System.Threading.Tasks.Task:Delay 100))
-               (exit sup :shutdown))))))
-
-(await (wait-exit manager))
-;out> started :a
-;out> started :a
-;=> :normal
-```
+`(call supervisor :which-children)` returns the id and pid of each running child.
 
 ## A pool of workers
 
 Processes that take from the same [channel](channels.md) share the work, and each value goes to only one of them. A
-supervisor can restart a worker that crashes, which keeps the pool going.
-
-The job a worker was doing when it crashed is lost. If a job matters, keep a record of it until it's done.
+supervisor keeps the pool going by restarting a worker that crashes.
 
 ```lisp
 (define jobs (chan 4))
@@ -76,7 +74,11 @@ The job a worker was doing when it crashed is lost. If a job matters, keep a rec
 ;=> (1 4 9 16 25 36)
 ```
 
+The job a worker was doing when it crashed is lost. If a job matters, keep a record of it until it's done.
+
 ## Trees
 
-A supervisor can be the child of another, which is how a program is made into a tree, with what can fail often at the
-bottom of it. [Servers](servers.md) and plain processes sit at the leaves.
+A supervisor can be the child of another, which makes a tree. Put the processes that fail most often near the bottom.
+
+A supervisor that gives up ends with `:shutdown`. The one above restarts it, unless it's a transient or temporary
+child.

@@ -69,6 +69,15 @@ public class MultiThreadTests : IDisposable
     // ---- running in parallel
 
     [Fact]
+    public async Task AKillSentToABusyProcessIsTheReasonItEnded() =>
+        Assert.Equal(":killed", await Run("""
+            (define busy (spawn (lambda () (log "started") (sleep 300))))
+            (await (log-count 1))
+            (exit busy :kill)
+            (await (wait-exit busy))
+            """));
+
+    [Fact]
     public async Task ProcessesRunOnMoreThanOneThread()
     {
         await Run("""

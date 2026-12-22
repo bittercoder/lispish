@@ -362,6 +362,22 @@ public class ActorTests : IDisposable
     }
 
     [Fact]
+    public async Task OneForAllKeepsTheChildrenInTheOrderTheyWereStarted()
+    {
+        await Run(Workers + """
+            (define sup (spawn supervisor :one-for-all (list (child :a worker :a) (child :b worker :b) (child :c worker :c))))
+            (await (log-count 3))
+            (define before (await (children-of sup)))
+            (exit (pid-of before :b) :boom)
+            (await (log-count 6))
+            (define-async (ids) (map first (await (call sup :which-children))))
+            (define asker (spawn (async-lambda () (log (await (ids))))))
+            (await (wait-exit asker))
+            """);
+        Assert.Equal(["start :a", "start :b", "start :c", "start :a", "start :b", "start :c", "(:a :b :c)"], Log);
+    }
+
+    [Fact]
     public async Task RestForOneRestartsTheChildThatEndedAndThoseStartedAfterIt()
     {
         await Run(Workers + """
@@ -675,6 +691,19 @@ public class ActorTests : IDisposable
         Assert.Single(Log);
         Assert.StartsWith("terminate (:error \"broke", Log[0]);
         Assert.EndsWith(" 3", Log[0]);
+    }
+
+    [Fact]
+    public async Task TerminateRunsWhenAClauseGivesSomethingThatIsNotAResult()
+    {
+        var reason = await Run("""
+            (defserver s (init () 3) (tell :go state 5) (terminate reason state (log "terminate" state)))
+            (define p (spawn s))
+            (tell p :go)
+            (await (wait-exit p))
+            """);
+        Assert.Contains("a clause must give", reason);
+        Assert.Equal(["terminate 3"], Log);
     }
 
     [Fact]

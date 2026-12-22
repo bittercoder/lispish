@@ -75,9 +75,11 @@
                     from (if (equals strategy :one-for-all) 0 index)
                     to (if (equals strategy :one-for-one) (+ index 1) (count running))
                     segment (apply list (take (- to from) (drop from running)))
-                    ended (filter (lambda (e) (equals (second e) (second entry))) segment)
                     stopping (filter (lambda (e) (not (equals (second e) (second entry)))) segment)
-                    starting (concat ended (filter (lambda (e) (not (equals (nth 4 (first e)) :temporary))) stopping)))
+                    ; In the order they were started: the one that ended, and the others that are not temporary.
+                    starting (filter (lambda (e) (or (equals (second e) (second entry))
+                                                     (not (equals (nth 4 (first e)) :temporary))))
+                                     segment))
                 (do (await (%children-shutdown (reverse stopping)))
                   (await (%supervisor-loop strategy
                                            (concat (take from running)
