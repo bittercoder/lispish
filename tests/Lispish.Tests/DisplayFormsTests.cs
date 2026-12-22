@@ -149,4 +149,19 @@ public class DisplayFormsTests
         var ex = Assert.Throws<EvalException>(() => e.EvalAll("""(show-image "hello")"""));
         Assert.Contains("show-image", ex.Message);
     }
+
+    [Theory]
+    [InlineData("(System.Convert:ToSingle (/ 0.0 0.0))")]
+    [InlineData("(System.Convert:ToSingle (/ 1.0 0.0))")]
+    public void ASingleThatIsNotFiniteIsNullInJsonToo(string number) =>
+        Assert.Equal("[null]", Json($"(show-json (list {number}))"));
+
+    [Fact]
+    public void ShowImageSendsSvgToShowSvg()
+    {
+        // An SVG is text in a bundle, and show-image would put it there in base64, which nothing can draw.
+        using var e = new Evaluator();
+        var ex = Assert.Throws<EvalException>(() => e.EvalAll($"""(show-image "image/svg+xml" "{Png}")"""));
+        Assert.Contains("show-svg", ex.Message);
+    }
 }

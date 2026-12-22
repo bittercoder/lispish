@@ -36,9 +36,8 @@
 
 ; A number as JSON writes it, the same in every culture; NaN and the infinities, which JSON has no way to write, are null.
 (define (%json-number x)
-  (if (and (instance? (typeof System.Double) x) (not (System.Double:IsFinite x)))
-      "null"
-      (.ToString x System.Globalization.CultureInfo:InvariantCulture)))
+  (let (text (.ToString x System.Globalization.CultureInfo:InvariantCulture))
+    (if (or (= text "NaN") (= text "Infinity") (= text "-Infinity")) "null" text)))
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
 (define (%json-key k)
@@ -102,6 +101,8 @@
     (let (found (and bytes (or mime (image-type bytes))))
       (when (and mime (not (and (string? mime) (.StartsWith mime "image/"))))
         (raise-error "show-image: the media type must be that of an image, such as image/png"))
+      (when (= mime "image/svg+xml")
+        (raise-error "show-image: an SVG is text, not base64; show it with show-svg"))
       (unless found
         (raise-error "show-image: expected the bytes of a PNG, JPEG, GIF or WebP picture, or text that is them in base64"))
       (%image found bytes))))
