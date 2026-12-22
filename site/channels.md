@@ -121,7 +121,7 @@ a channel of the items of a collection, and `(onto-chan! ch coll)` puts them on 
 ## In processes
 
 A process waits on a channel as it waits for a message, so it takes its turn and lets the others run. A channel is
-immutable for the [sharing check](processes.md), and may be given to `spawn`, captured, or sent.
+immutable for the [sharing check](process-sharing.md), and may be given to `spawn`, captured, or sent.
 
 ```lisp
 (define lines (chan))
@@ -145,7 +145,7 @@ A mailbox and a channel are both queues, and `forward` and `mailbox->chan` join 
 a process linked to the one that runs it, that takes each value of the channel and sends it to the pid. It gives the pid
 of the pump. The pump ends, with the reason `:normal`, when the channel is closed, when the target ends, when the process
 that started it ends for any reason, or when `(stop-forward pump)` is called, and it takes nothing more from the channel
-once it has. With `:tell true` the values are told (see `tell`), so that a [server](processes.md) gets them in a `tell`
+once it has. With `:tell true` the values are told (see `tell`), so that a [server](servers.md) gets them in a `tell`
 clause.
 
 ```lisp

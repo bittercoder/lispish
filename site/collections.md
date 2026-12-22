@@ -3,7 +3,7 @@
 Lists are the basic collection. Three more never change once they are made: vectors, written `#(1 2 3)`, maps, written
 `{:a 1}`, and sets, written `#{1 2}`. Because they never change, they can be shared between processes, and sent in a
 message without being copied, so they are the ones to use. When something does have to change, keep it in an atom, which
-holds one of them and swaps it for another, or in a server process (see [processes](processes.md)).
+holds one of them and swaps it for another, or in a server process (see [processes](servers.md)).
 
 The items of a literal are evaluated, as in Clojure, so `{:total (+ 1 2)}` is `{:total 3}`. Quote one to get the data:
 `'{:total (+ 1 2)}`. For a collection that is changed in place there are `mutable-dict` and `mutable-set`, further down,
