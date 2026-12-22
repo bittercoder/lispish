@@ -486,8 +486,8 @@ source behind it:
 ;=> #(inbox-source work)
 (get (flow/why-stuck live) :explanation)
 ;=> "inbox-source is blocked putting to work (1/1), work is the slowest: 1 of 1 workers busy"
-(get (flow/inspect live) :diagnosis)
-;=> {:bottleneck work :reason :slow-consumer}
+(get (get (flow/inspect live) :diagnosis) :bottleneck)
+;=> work
 
 (define last-status (atom nil))
 (define unsubscribe (flow/subscribe live (lambda (snapshot) (reset! last-status (get snapshot :status))) :every 50))

@@ -103,8 +103,11 @@
       (%fi-verdict :failed first-failed (list first-failed) (str first-failed " failed" (if message (str ": " message) ""))))))
 
 (define (%fi-consumers snapshot id)
-  (map (lambda (e) (get e :to))
-       (filter (lambda (e) (and (equals (get e :from) id) (> (get e :pending-puts) 0))) (get snapshot :edges))))
+  (reduce (lambda (cs e)
+            (if (and (equals (get e :from) id) (> (get e :pending-puts) 0) (not (%fi-in? (get e :to) cs)))
+                (append cs (list (get e :to)))
+                cs))
+          '() (get snapshot :edges)))
 
 ; The longest chain of blocked-on-put nodes that starts at id, ending at the first node that is not blocked putting.
 (define (%fi-chain snapshot id seen)
@@ -116,7 +119,7 @@
           (cons id (reduce (lambda (best t) (if (> (count t) (count best)) t best)) (first tails) (rest tails)))))))
 
 (define (%fi-edge-text snapshot from to)
-  (let (e (first (filter (lambda (e) (and (equals (get e :from) from) (equals (get e :to) to))) (get snapshot :edges))))
+  (let (e (first (filter (lambda (e) (and (equals (get e :from) from) (equals (get e :to) to) (> (get e :pending-puts) 0))) (get snapshot :edges))))
     (if e (str " (" (get e :depth) "/" (or (get e :cap) "unbounded") ")") "")))
 
 (define (%fi-workers-text node)
@@ -153,7 +156,7 @@
                    (str (first starved) " is waiting for items and none are arriving, so the flow downstream is idle")))))
 
 (define (%fi-why snapshot)
-  (let (order (%fi-order snapshot) status (get snapshot :status) failed (and (%fi-in? status '(:running :failed)) (%fi-failed snapshot order)))
+  (let (order (%fi-order snapshot) status (get snapshot :status) failed (and (not (%fi-in? status '(:completed :stopped :created))) (%fi-failed snapshot order)))
     (cond failed failed
           (equals status :failed) (%fi-verdict :failed nil nil "the flow failed")
           (equals status :paused) (%fi-verdict :paused nil nil "the flow is paused: no worker starts a new item until it is resumed")
