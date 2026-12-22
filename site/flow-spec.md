@@ -2,7 +2,7 @@
 
 This page is the specification of Lispish flow graphs, the `flow` and `pipeline` forms, and the `ch` and `flow`
 modules that build on channels, as they are built. Its examples are run and checked, and the blocks marked `no-run` are
-shapes to read. Where a section says how something behaves "as built", it is a choice that the first design left open.
+shapes to read. The section [As built](#as-built) says how the lifecycle behaves where the design left a choice.
 For a first read, [Flows and pipelines](flows.md) and the [tutorial](flows-tutorial.md) go gentler; the
 [overview](flows-overview.md) lists all the pages.
 

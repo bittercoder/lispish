@@ -51,8 +51,8 @@ failure in `checker` would leave `collect` waiting for ever.
 
 The `ch/` functions ([channel stages](channel-stages.md)) are the common shapes of that plumbing. Each starts its work
 and gives its output channel, so a `->>` chain reads in the order that the data flows. `ch/split` is the check, `ch/map`
-prices the orders on four workers (`:buffer 4` on the split lets it put an order aside while another is being read), and a stage that fails closes its input and its output with the error, so nothing
-waits for ever:
+prices the orders on four workers, and a stage that fails closes its input and its output with the error, so nothing
+waits for ever. The split has a buffer of 4 so that it can put an order aside while the other is not being read:
 
 ```lisp
 (define (valid? order) (if (> (get order :qty) 0) :ok :rejected))
@@ -322,7 +322,9 @@ place, so on this page the diagram changes as the flow goes on:
 (define (pack order) (assoc order :packed true))
 (define gate (promise-chan))
 (define inbox (chan 10))
-(define-async (wait-for pred) (while (not (pred)) (<! (timeout 5))))
+(define-async (wait-for pred)
+  (let (tries (atom 0))
+    (while (and (not (pred)) (< (swap! tries inc) 2000)) (<! (timeout 5)))))
 (define-async (price order) (<! gate) (assoc order :price (* 10 (get order :qty))))
 
 (define running
@@ -365,7 +367,9 @@ waiting on the gate, the source cannot put another order, and the stage is the b
 ```lisp
 (define gate (promise-chan))
 (define inbox (chan 10))
-(define-async (wait-for pred) (while (not (pred)) (<! (timeout 5))))
+(define-async (wait-for pred)
+  (let (tries (atom 0))
+    (while (and (not (pred)) (< (swap! tries inc) 2000)) (<! (timeout 5)))))
 (define-async (price order) (<! gate) order)
 
 (define running
@@ -461,7 +465,7 @@ at each step.
 
 Every running flow reports to the .NET meter `Lispish.Flows`: items in and out of each node, errors, how many workers
 are busy, how full each edge is, and how long a call takes ([flow metrics](flow-metrics.md)). The numbers that
-`flow/inspect` reports are the same ones. After the run of section 4, the pricing node has one error, which was
+`flow/inspect` reports are the same ones. In a run like that of section 4, the pricing node has one error, which was
 retried, and has taken two orders in:
 
 ```lisp
