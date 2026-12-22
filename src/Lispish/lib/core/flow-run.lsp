@@ -24,8 +24,6 @@
 
 (define (%frun-node fl id) (get (get (get fl :flat) :nodes) id))
 
-(define (%frun-count xs) (if (empty? xs) 0 (count xs)))
-
 ; ---- settings of a node: its options, then the matching policy, then the graph's defaults
 
 (define (%frun-eff fl node k)
@@ -73,7 +71,7 @@
                    (map (lambda (i)
                           (let (e (nth i ins))
                             (assoc (assoc (assoc e :to id) :idx i) :key (%frun-key id i))))
-                        (range (%frun-count ins)))))
+                        (range (%flow-count ins)))))
                (get flat :order)))))
 
 (define (%frun-out-edges fl id)
@@ -85,7 +83,7 @@
 (define (%frun-input fl id i) (get (deref (get fl :chans)) (%frun-key id i)))
 
 (define (%frun-inputs fl id node)
-  (map (lambda (i) (%frun-input fl id i)) (range (%frun-count (get node :in)))))
+  (map (lambda (i) (%frun-input fl id i)) (range (%flow-count (get node :in)))))
 
 (define (%frun-all-chans fl)
   (concat (vals (deref (get fl :chans))) (deref (get fl :extra))))
@@ -386,7 +384,7 @@
         topics (reduce (lambda (m i)
                          (let (topic (get (nth i out-edges) :port))
                            (assoc m topic (%flow-vec (append (or (get m topic) '()) (list (nth i taps)))))))
-                       {} (range (%frun-count out-edges))))
+                       {} (range (%flow-count out-edges))))
     (reset! (get ns :object) ((get (flow/stage :pub) :run) node (first ins) topics))))
 
 ; Puts each item of in on the channel to, until in closes or the flow is cancelled. Closes to after, if the sink says so.
@@ -444,7 +442,7 @@
   (hash-map :busy (atom 0) :errors (atom 0) :last-error (atom nil) :pulled (atom 0) :waiting (atom false)
             :dropped (atom 0) :ended (atom false) :failed (atom false) :object (atom nil)
             :total (let (k (get node :kind))
-                     (cond (equals k :merge) (%frun-count (get node :in))
+                     (cond (equals k :merge) (%flow-count (get node :in))
                            (or (equals k :stage) (equals k :sink)) 0
                            :else 1))))
 
@@ -479,8 +477,8 @@
                      :chans (atom {}) :extra (atom (if (get dead :sink) (list (get dead :dl)) '()))
                      :started (atom {})
                      :dl (get dead :dl) :dl-sink (get dead :sink)
-                     :remaining (atom (%frun-count terminals))
-                     :main-remaining (atom (- (%frun-count terminals) (if (get dead :sink) 1 0)))
+                     :remaining (atom (%flow-count terminals))
+                     :main-remaining (atom (- (%flow-count terminals) (if (get dead :sink) 1 0)))
                      :ns (reduce (lambda (m id) (assoc m id (%frun-node-state (get (get flat :nodes) id)))) {} (get flat :order))))
     (when (and (get dead :sink) (zero? (deref (get fl :main-remaining)))) (close! (get dead :dl)))
     (try
