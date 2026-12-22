@@ -1,15 +1,6 @@
 # Servers
 
-Most processes end up being the same shape: keep some state, take a request, answer it, loop. `defserver` writes that
-loop for you (it's the same loop as in [Processes and messages](processes.md), minus the bookkeeping).
-
-## Calls and tells
-
-`(init (params) body...)` gives the first state, from the arguments the server is started with. A
-`(call pattern state body...)` clause answers a request that a process makes with `(call server request)` and waits
-for, and a `(tell pattern state body...)` clause takes a message that `(tell server message)` sends and doesn't wait
-for. The patterns are those of [`match`](pattern-matching.md), `state` is the name that the clause gives to the state,
-and what a clause gives is `(reply value new-state)`, `(noreply new-state)` or `(stop-server reason new-state)`.
+A *server* is a process that keeps state and answers requests in a loop. `defserver` writes that loop for you.
 
 ```lisp
 (defserver counter
@@ -34,16 +25,31 @@ and what a clause gives is `(reply value new-state)`, `(noreply new-state)` or `
 ;=> :normal
 ```
 
-The server is the function `counter`, as a process is any function, so it's started with `spawn`, or `spawn-link`.
+`defserver` defines a function, so you start a server with `spawn` or `spawn-link`.
+
+## Calls and tells
+
+`(init (params) body...)` returns the first state, from the arguments you start the server with.
+
+`(call server request)` sends a request and waits for the answer. A `(call pattern state body...)` clause handles it.
+You can only `call` from inside a process.
+
+`(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it.
+
+The patterns are those of [`match`](pattern-matching.md), without `:when` guards. `state` names the current state, and
+the body can use `await`. It returns one of these:
+
+- `(reply value new-state)` answers a call.
+- `(noreply new-state)` carries on without answering.
+- `(stop-server reason new-state)` ends the server.
+- `(stop-server reason value new-state)` answers a call, then ends the server.
 
 ### Answering on a channel
 
-A request can carry a [channel](channels.md) for its answer. The sender then takes the answer from that channel and
-doesn't need `call`. With [`select`](channel-select.md), it can wait for several answers, or for an answer and a
-timeout.
+A request can carry a [channel](channels.md) for its answer. The sender takes the answer from the channel, and can use
+[`select`](channel-select.md) to wait for several answers or a timeout.
 
 ```lisp
-(sharing-check :strict)
 (defserver numbers
   (init () 0)
   (tell (list :next reply) n (do (>! reply (+ n 1)) (noreply (+ n 1)))))
@@ -58,20 +64,23 @@ timeout.
 
 ## When it goes wrong
 
-A server that gets a request that no clause fits crashes, as does one with an error in a clause, and the process that
-called it gets an error, since it was waiting for the answer. A call that has no answer in 5 seconds is an error too, or
-in the number of milliseconds that is its last argument.
+A server crashes if a clause throws, or if no clause fits a call or a tell. A caller that's waiting then gets an error
+too.
 
-A message that is not a call or a tell goes to a `(info pattern state body...)` clause, and is dropped if there is none.
-The clauses may `await`.
+A call that has no answer in 5 seconds throws `System.TimeoutException`. Pass a number of milliseconds as a last
+argument to `call` to change that.
 
-## Letting go
+A message sent with plain `send` goes to an `(info pattern state body...)` clause. It's dropped if none fits.
 
-A `(terminate reason state body...)` clause runs when the server ends, to let go of what it holds. It runs when a clause
-gives `stop-server`, when the process that started the server ends or signals it to (as a supervisor does), and when a
-clause throws, after which the server ends with the error as before. A server with a `terminate` clause traps exit
-signals, so the one from the process that started it is how it hears that it should end, and an exit signal from any
-other is an `info` message. The clause may `await`.
+## Cleaning up with terminate
+
+A `(terminate reason state body...)` clause runs as the server ends, to release what it holds. It runs:
+
+- when a clause returns `stop-server`
+- when a clause throws, after which the server still crashes
+- when the process that started the server ends, or signals it to end, as a supervisor does
+
+`(exit server :kill)` ends a server without running it.
 
 ```lisp
 (defserver cache
@@ -86,24 +95,8 @@ other is an `info` message. The clause may `await`.
 ;=> :normal
 ```
 
-## Names
+A server with a `terminate` clause [traps exits](process-failure.md#exit-signals). An exit signal from any process but
+the one that started it is an `info` message. This includes `(exit server :shutdown)` from the top level.
 
-Passing a pid around gets awkward, so a process can be given a name. `(register :name pid)` does it, and then
-`(send :name message)` sends to it, without the pid. A server is called by its name too, with `(call :name request)`.
-The name is free again when the process ends, so a process that is started again can take it. `(whereis :name)` gives
-the pid, or nil, `(unregister :name)` frees it, and `(registered)` lists the names. A name can be given to one process
-and a process can have one name.
-
-```lisp
-(define logger
-  (spawn (async-lambda ()
-           (receive m (println "log:" m)))))
-
-(register :logger logger)
-(send :logger :hello)
-(await (wait-exit logger))
-;out> log: :hello
-;=> :normal
-```
-
-A server that crashes still needs somebody to start it again, and that's the job of a [supervisor](supervisors.md).
+To reach a server by name, [register it](process-tools.md#names). To restart one that crashes, use a
+[supervisor](supervisors.md).

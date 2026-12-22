@@ -1,13 +1,7 @@
 # Processes and messages
 
-A process is a function that runs on its own, with a mailbox that other processes put messages in, as in Erlang. If the
-idea is new to you, [Actors](actors.md) is the background. Processes share nothing, they only send each other messages,
-so there are no locks to take. They're cheap too, about 4 KB each while waiting, so a program can have hundreds of
-thousands.
-
-`(spawn function argument...)` starts one and gives its pid at once. `(send pid message)` puts a message in its mailbox.
-`receive` waits for one. A process waits for a message with `await`, so what it runs is an
-[async function](async.md):
+A *process* is a function that runs on its own, with a mailbox that other processes put messages in, as in Erlang.
+[Actors](actors.md) explains why you'd use one.
 
 ```lisp
 (define pinger
@@ -20,22 +14,19 @@ thousands.
 ;=> :normal
 ```
 
-`(wait-exit pid)` gives a task for the reason the process ended, which is `:normal` when its function returned (and it
-gives it at once if the process has ended already).
+`(spawn function argument...)` starts a process and returns its *pid*, which identifies it. `(send pid message)` puts a
+message in its mailbox. `(wait-exit pid)` returns a task for the reason the process ended: `:normal` if its function
+returned.
 
-Processes run on a thread for each core, so several can run at the same time. Processes on the same thread take turns
-where they wait, or when they've used up a turn. There is more on threads in [Inspecting and grouping](process-tools.md).
-
-A process can also use [channels](channels.md). See [channels and mailboxes](actors.md#compared-with-what-you-know) for
-when to use which.
+`receive` waits with [`await`](async.md), so a process that receives runs a `define-async` or `async-lambda` function.
 
 ## Receive
 
-`receive` takes patterns like [`match`](pattern-matching.md), each followed by what to do for a message that it fits,
-and gives the value of that. A pattern can bind names, take a `:when` guard, and be `:else`.
+`receive` takes [`match`](pattern-matching.md) patterns, each followed by what to do with a message that fits. It
+returns the value of that. A pattern can bind names, take a `:when` guard, or be `:else`.
 
 ```lisp
-(defunion message (greet name) (add n) (stop))
+(defunion message (greet name) (add n))
 
 (define worker
   (spawn (async-lambda ()
@@ -50,8 +41,8 @@ and gives the value of that. A pattern can bind names, take a `:when` guard, and
 ;=> :normal
 ```
 
-A message that no pattern fits isn't lost. It stays in the mailbox, in the order it arrived, for a later `receive` to
-take. So a process can wait for the one message it needs while others queue up:
+A message that no pattern fits stays in the mailbox, in the order it arrived, for a later `receive`. A process can wait
+for one message while others queue up:
 
 ```lisp
 (define picky
@@ -67,10 +58,13 @@ take. So a process can wait for the one message it needs while others queue up:
 ;=> :normal
 ```
 
+A guard can't use `await`. You can't use `receive` in a `lambda` or a `lazy-seq`, and outside a process it throws
+`receive: not in a process`.
+
 ## Timeouts
 
-`(after milliseconds body...)`, as the last clause, runs when no message that fits came in that time. `(after 0 ...)`
-takes a message if one is there, and doesn't wait if none is.
+Put `(after milliseconds body...)` last to stop waiting. Its body runs if no message that fits arrives in that time.
+With `(after 0 ...)`, `receive` takes a message that's already there and never waits.
 
 ```lisp
 (define patient
@@ -85,8 +79,8 @@ takes a message if one is there, and doesn't wait if none is.
 
 ## A process that keeps state
 
-A process loops by calling itself in tail position, which uses no stack however many messages it handles. What it
-remembers is the arguments of the loop:
+A process keeps state in the arguments of a loop. It calls itself in tail position, which uses no stack however many
+messages it handles.
 
 ```lisp
 (defunion message (add n) (report from) (total n) (stop))
@@ -112,8 +106,8 @@ remembers is the arguments of the loop:
 ;=> :normal
 ```
 
-`(self)` is the pid of the process that runs it. A pid can be sent in a message, so that the one who gets it can reply.
-`pid?` tells whether a value is a pid, whether or not its process is still running.
+`(self)` is the pid of the process that runs it. Send it in a message so the receiver can reply. `pid?` returns `true`
+for a pid, whether or not its process is still running.
 
 ```lisp
 (define p (spawn (async-lambda () nil)))
@@ -122,5 +116,16 @@ remembers is the arguments of the loop:
 ;=> (true false)
 ```
 
-Writing that loop by hand gets repetitive, so for a process that answers requests there's [`defserver`](servers.md). What
-happens when a process ends or crashes is in [When a process ends](process-failure.md).
+For a process that answers requests, [`defserver`](servers.md) writes this loop for you.
+
+## Threads and turns
+
+Processes run on one thread for each core, so several can run at the same time. Something two processes both change
+needs care: see [Copying and sharing](process-sharing.md).
+
+Processes on the same thread take turns. A process gives up the thread when it waits, or after 4,000 `await`s, so a
+loop that awaits can't starve the others. A long loop with no `await`, or a long .NET call, keeps the thread until it
+finishes.
+
+Each process stays on one thread. A program that hosts the evaluator can set `evaluator.ProcessThreads` before the
+first process starts, and `evaluator.StopProcesses()` ends every process. The browser has only one thread.

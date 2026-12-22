@@ -1,12 +1,12 @@
 # When a process ends
 
-Processes fail on their own, and the rest keep going. That's the point of them, and this page is about how you hear
-about it when you want to (see "Let it crash" in [Actors](actors.md) for the thinking behind it).
+A process ends when its function returns or throws, or when a signal ends it. Other processes carry on, and you choose
+which of them hear about it.
 
 ## Ending
 
-A process ends when its function returns, or throws. `(exit-reason pid)` is nil while it runs, then `:normal`, or
-`(:error message)` for one that threw. A process that crashes doesn't affect any other:
+`(exit-reason pid)` is `nil` while the process runs. Then it's `:normal`, `(:error message)` if the function threw, or the
+reason from an exit signal.
 
 ```lisp
 (define bad (spawn (async-lambda () (throw (new System.InvalidOperationException "oops")))))
@@ -17,15 +17,18 @@ A process ends when its function returns, or throws. `(exit-reason pid)` is nil 
 ;error> Process #<pid 1> crashed
 ```
 
-A host program is told of a crash by `Evaluator.ProcessCrashed`, which writes it to standard error unless it is set.
-Sending to a process that has ended does nothing.
+A crash is written to standard error. A host program can set `Evaluator.ProcessCrashed` to handle it instead. `send`
+to a process that has ended does nothing.
 
-## Links and exit signals
+`(exit reason)` ends the process that runs it, with that reason. It isn't reported as a crash.
 
-A crash doesn't affect another process, unless they're linked. `(link pid)` links the process that runs it to another,
-and `(spawn-link function argument...)` starts one that is linked at once. When either ends for any reason but
-`:normal`, the other ends too, with the same reason, and so does any process linked to that one. So a group of
-processes that depend on each other all end together:
+## Links
+
+A *link* joins two processes, so that a failure in one ends the other. `(link pid)` links the current process to
+another. `(spawn-link function argument...)` starts a process that's already linked.
+
+When a process ends for any reason but `:normal`, the processes linked to it end with the same reason. So do the
+processes linked to those.
 
 ```lisp
 (define parent
@@ -38,29 +41,28 @@ processes that depend on each other all end together:
 ;error> Process #<pid 2> crashed
 ```
 
-A process that doesn't want to end can ask to be told instead. After `(trap-exit true)`, an exit signal that would have
-ended it is a message, `(:exit pid reason)`, for `receive`, and that includes a `:normal` end. It's how a process
-watches over others and starts them again (which is what a [supervisor](supervisors.md) does):
+`(unlink pid)` removes a link.
+
+## Exit signals
+
+A linked process that ends sends an *exit signal*. After `(trap-exit true)`, a process receives signals as messages,
+`(:exit pid reason)`, including `:normal` ones. A [supervisor](supervisors.md) uses this to restart its children.
 
 ```lisp
-(define supervisor
+(define boss
   (spawn (async-lambda ()
            (trap-exit true)
-           (let (child (spawn-link (async-lambda () (exit :tired))))
-             (receive (list :exit from reason)
-                      (println "the child ended:" reason))))))
+           (spawn-link (async-lambda () (exit :tired)))
+           (receive (list :exit from reason)
+                    (println "the child ended:" reason)))))
 
-(await (wait-exit supervisor))
+(await (wait-exit boss))
 ;out> the child ended: :tired
 ;=> :normal
 ```
 
-`(trap-exit flag)` gives what it was before. `(unlink pid)` undoes a link.
-
-`(exit reason)` ends the process that runs it with that reason, which isn't an error and isn't reported as one.
-`(exit pid reason)` sends an exit signal to another process, which ends it, or is a message if it traps exits. A signal
-with the reason `:normal` does nothing to another process, and `:kill` ends it even if it traps exits, with the reason
-`:killed`.
+`(exit pid reason)` sends a signal yourself. It ends the other process, unless that process traps exits or the reason
+is `:normal`. The reason `:kill` ends it even if it traps exits, and it ends as `:killed`.
 
 ```lisp
 (define sleeper (spawn (async-lambda () (receive :never nil))))
@@ -70,12 +72,18 @@ with the reason `:normal` does nothing to another process, and `:kill` ends it e
 ;=> :shutdown
 ```
 
+A signal ends a waiting process at once. A busy process gives way at its next `await`. If its function returns before
+then, it ends as `:normal`, except after `:kill`.
+
+A `try` can't catch the end of its process, but its `finally` runs.
+
 ## Monitors
 
-A link is both ways and ends processes. A monitor is one way and only tells, so it's the one to reach for when you just
-want to know. `(monitor pid)` gives a ref, and when the process ends, whatever the reason, the process that monitors it
-gets `(:down ref pid reason)`. If it has ended already, the reason is `:noproc`. `(spawn-monitor function argument...)`
-gives `(pid ref)`, and `(demonitor ref)` stops the message. `ref?` tells whether a value is a ref.
+A *monitor* tells one process when another ends, and doesn't end it. `(monitor pid)` returns a *ref*, which identifies
+the monitor. The message is `(:down ref pid reason)`, with the reason `:noproc` if the process had already ended.
+
+`(spawn-monitor function argument...)` starts a monitored process and returns `(pid ref)`. `(demonitor ref)` stops the
+monitor, and `ref?` returns `true` for a ref.
 
 ```lisp
 (define watcher
@@ -94,14 +102,12 @@ gives `(pid ref)`, and `(demonitor ref)` stops the message. `ref?` tells whether
 
 ## Channel operations
 
-When a process ends, every `chan-take`, `chan-put`, `alts` or `select` it started on a [channel](channels.md) is
-withdrawn. That includes `<!` and `>!`. It doesn't matter how the process ends: exit, kill, a crash or a linked exit.
+When a process ends for any reason, every `chan-take`, `chan-put`, `alts` or `select` it started on a
+[channel](channels.md) is withdrawn. That includes `<!` and `>!`.
 
 A withdrawn operation leaves the channel's queue, so it can't swallow a later value, and the pending counts in
-[`chan-info`](channels.md#looking-inside) go down. If a take had already received a value when the process ended, that
-value is lost, as a message sent to the process would be.
+[`chan-info`](channels.md#looking-inside) go down. If a take had already received a value, that value is lost, like a
+message sent to the process.
 
-A task created in a process is cancelled when the process ends, even if another process holds it. Share the channel,
-not the task. The [.NET adapters](channels-dotnet.md) use their own cancellation tokens.
-
-Next up are [servers](servers.md), the usual shape for a process that answers requests.
+The task from one of these operations is cancelled too, even if another process holds it. Share the channel, not the
+task. The [.NET adapters](channels-dotnet.md) use their own cancellation tokens.
