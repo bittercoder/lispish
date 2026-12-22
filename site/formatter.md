@@ -1,22 +1,23 @@
 # Formatting code
 
-The formatter re-indents code and tidies its spacing. It keeps your comments, your line breaks and the way you spelt
-each value. Runs of blank lines are reduced to one, and closing brackets move up to the line of what they close.
-
-With a width, it also breaks lines that are longer, where the forms allow it. It never joins lines.
-
-## In the browser and from Lispish
-
-In the examples on these pages, the **Format** button lays the code out to a width of 60.
-
-`format-code` takes code as a string and gives it back formatted. `:width` sets the width; without it, no line is
-broken.
+The formatter re-indents Lispish code and tidies its spacing. In the examples on these pages, the **Format** button
+runs it with a width of 60.
 
 ```lisp
 (print (format-code "(define (double x)\n(* x 2)\n)"))
 ;out> (define (double x)
 ;out>   (* x 2))
+```
 
+It keeps your comments, your line breaks and the spelling of each value. It reduces a run of blank lines to one and
+moves closing brackets up to the line of what they close.
+
+## Breaking long lines
+
+`format-code` takes code as a string and returns it formatted. With `:width`, it also breaks longer lines where the
+forms allow it. It never joins lines.
+
+```lisp
 (print (format-code "(list 100 200 300 400)" :width 16))
 ;out> (list 100
 ;out>       200
@@ -24,55 +25,44 @@ broken.
 ;out>       400)
 ```
 
-Text that does not parse is an error:
+Text that doesn't parse is an error:
 
 ```lisp
 (format-code "(+ 1")
 ;error> Unterminated list
 ```
 
-## Command line
+## Command line and REPL
 
-`lispish fmt` formats files. From a [source checkout](getting-started.md), format a file, or every `.lsp` file in a
-folder and the folders inside it, with:
+`lispish fmt` formats files. It takes files and folders, and formats every `.lsp` file under a folder. From a
+[source checkout](getting-started.md):
 
 ```sh
 dotnet run --project src/Lispish -- fmt examples
 ```
-
-The arguments after `fmt` are:
 
 ```text
 lispish fmt [--width columns] [--check] [file or folder ...]
 ```
 
 It rewrites the files that need it and prints their names. With no files, it formats standard input to standard
-output:
+output. A file that isn't UTF-8 is left alone.
 
-```sh
-echo '(f a
-b)' | dotnet run --project src/Lispish -- fmt
-```
-
-With `--check` it changes nothing, so it can be used in a build. It exits with:
+With `--check` it changes nothing, so you can use it in a build. The exit status is:
 
 | Status | Meaning |
 | --- | --- |
 | 0 | Done, or with `--check`, everything is formatted |
-| 1 | With `--check`, something is not formatted |
-| 2 | A file could not be read or parsed, or the arguments were wrong |
+| 1 | With `--check`, something isn't formatted |
+| 2 | A file couldn't be read or parsed, or the arguments were wrong |
 
-## Terminal REPL
-
-In the [terminal REPL](getting-started.md), `(fmt)` shows the last thing you entered, formatted, and
-`(fmt "file.lsp")` shows a file. Either takes a width, as in `(fmt 60)` or `(fmt "file.lsp" 60)`, and uses 80 without
-one. `(fmt)` never writes to a file.
-
-[Editors](editor-setup.md) can format too.
+In the [terminal REPL](getting-started.md), `(fmt)` shows your last input formatted and `(fmt "file.lsp")` shows a
+file. Both use a width of 80 unless you give one, as in `(fmt 60)` or `(fmt "file.lsp" 60)`. Neither writes to a file.
+[Editors](editor-features.md#changing-code) can format too.
 
 ## Layout
 
-A call's arguments line up under the first. `if`, `and`, `or` and `cond` are laid out like calls.
+The arguments of a call line up under the first one. `if`, `and`, `or` and `cond` are laid out like calls.
 
 ```lisp
 (define total (+ 1
@@ -82,8 +72,8 @@ total
 ;=> 6
 ```
 
-A form with a body, such as `define`, `let`, `when`, `lambda` or `defclass`, has its body indented by two. A list of
-data, such as the bindings of a `let`, lines up under its first item.
+A form with a body, such as `define`, `let`, `when`, `lambda` or `defclass`, indents the body by two. A list of data,
+such as the bindings of a `let`, lines up under its first item.
 
 ```lisp
 (define (sum-to n)
@@ -95,11 +85,8 @@ data, such as the bindings of a `let`, lines up under its first item.
 ;=> 10
 ```
 
-A macro in the same file whose parameters end with `& body` is treated as having a body, as is any name that starts
-with `def` or `with-`. Macros from other files are otherwise laid out as calls.
+A macro defined in the same file with a `& body` parameter is treated as having a body. So is any name that starts
+with `def` or `with-`. Other macros from other files are laid out as calls.
 
-## Limits
-
-- A line stays too long if nothing on it can be broken, such as a long string. Comments are not wrapped.
-- Comments after code keep the space before them, so ones lined up in a column can move apart when code is
-  re-indented.
+A line stays too long if nothing on it can be broken, such as a long string. Comments aren't wrapped. A comment after
+code keeps the space before it, so comments you lined up in a column can move apart when the code is re-indented.

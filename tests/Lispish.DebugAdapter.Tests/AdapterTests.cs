@@ -298,6 +298,38 @@ public sealed partial class AdapterTests : IDisposable
     }
 
     [Fact]
+    public void AStopInAProcessPausesTheOtherProcesses()
+    {
+        var path = Program("""
+            (define ticks (atom 0))
+            (define-async (ticker)
+              (receive (after 1 (swap! ticks inc)))
+              (await (ticker)))
+            (define-async (stopper)
+              (receive (after 50 nil))
+              (println "stop here"))
+            (spawn (async-lambda () (await (ticker))))
+            (define s (spawn (async-lambda () (await (stopper)))))
+            (await (wait-exit s))
+            """);
+        Start(path, null, (path, [7]));
+        _client.Event("stopped");
+
+        var before = Ticks();
+        Thread.Sleep(300);
+        Assert.Equal(before, Ticks());
+        _client.Request("continue");
+        _client.Event("terminated");
+
+        string Ticks()
+        {
+            var reply = _client.Request("evaluate", new JsonObject { ["expression"] = "(deref ticks)" });
+            Assert.True(reply["success"]!.GetValue<bool>(), reply.ToJsonString());
+            return reply["body"]!["result"]!.GetValue<string>();
+        }
+    }
+
+    [Fact]
     public void SteppingDoesNotGoIntoTheCoreLibraryUnlessAsked()
     {
         var path = Program("(define a 1)\n(second '(1 2 3))\n(define b 2)\n");

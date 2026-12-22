@@ -23,10 +23,10 @@ draws, watches, tests, debugs and measures it. It is the last page, as it draws 
 
 ## Tools for flows
 
-- **Debugging.** [Debugging flows](debugging.md#debugging-flows) shows a running flow in the Flows scope.
-  [Breakpoints in flows](debugging.md#breakpoints-in-flows) stop at a node, with a condition on the item, and
-  [stepping items](debugging.md#stepping-items) sends one item through at a time.
-- **The editor.** [The live panel](editor-setup.md#watching-flows-live) draws a running flow and its state, and
+- **Debugging.** [Debugging flows](debugging-flows.md) shows a running flow in the Flows scope.
+  [Breakpoints in flows](debugging-flows.md#breakpoints-in-flows) stop at a node, with a condition on the item, and
+  [stepping items](debugging-flows.md#stepping-items) sends one item through at a time.
+- **The editor.** [The live panel](live-flows.md) draws a running flow and its state, and
   [Show graph](flows.md#in-the-editor) draws a `flow` form that has not been run.
 - **The web host.** [The web host](web.md#watching-flows) serves a running flow's snapshots for a browser or a panel to watch.
 

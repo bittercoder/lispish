@@ -130,7 +130,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
         _stopOnEntry = a["stopOnEntry"]?.GetValue<bool>() ?? false;
         if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
 
-        _evaluator = new Evaluator();
+        // One thread for the processes, so that a stop in one of them holds the others too, as "allThreadsStopped" says.
+        _evaluator = new Evaluator { ProcessThreads = 1 };
         lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;

@@ -268,6 +268,11 @@
                 "description": "The least time, in milliseconds, between samples of a running flow, each sent as a lispish/flowState event when it has changed.",
                 "default": 250
               },
+              "breakOnFlowError": {
+                "type": "boolean",
+                "description": "Stop when a node of a flow fails on an item.",
+                "default": false
+              },
               "lispishSourceRoot": {
                 "type": "string",
                 "description": "The folder of the Lispish source (src/Lispish) to show the language's own library from, as files you can edit and set breakpoints in. Used only for a file with the same text as the embedded one.",

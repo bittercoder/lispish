@@ -249,7 +249,7 @@ place, so on this page the diagram changes as the flow goes on:
 ```
 
 In an editor, the debugger shows the same flow in a panel while the program runs, and a web host serves it
-([editor setup](editor-setup.md#watching-flows-live), [serving flows](web.md)). A flow that fails to be watched live can
+([watching flows live](live-flows.md), [serving flows](web.md)). A flow that fails to be watched live can
 still be dumped at any time with `(println (flow/->ascii (flow/inspect running)))`.
 
 ### Why is it stuck?
@@ -343,7 +343,7 @@ nothing but that node differs.
 
 ## 7. Debugging it
 
-The debugger ([debugging flows](debugging.md#debugging-flows)) stops at a node of a flow, when an item enters it,
+The debugger ([debugging flows](debugging-flows.md)) stops at a node of a flow, when an item enters it,
 whatever the line of the code that is running. Set a breakpoint on the line of the `price` clause in an editor, or a
 function breakpoint named `flow:fulfilment/price`, which may use `*` for either part. A condition that reads the item,
 such as `(> (get item :qty) 2)`, stops for the orders that satisfy it. The node's locals are `item`, `attempt`, `node`,

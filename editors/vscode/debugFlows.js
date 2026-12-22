@@ -1,6 +1,6 @@
 // Running flows in a debug session. The debug adapter (lispish-dap) sends a lispish/flowState event as a flow changes and
-// when it ends, and answers the lispish/flows, lispish/flowGraph and lispish/flowControl requests; see "Debugging flows" in
-// the site's debugging page for their shapes. This file is the part that needs no editor to test.
+// when it ends, and answers the lispish/flows, lispish/flowGraph and lispish/flowControl requests; see the site's "Requests for tools"
+// page (site/tool-protocol.md) for their shapes. This file is the part that needs no editor to test.
 //
 // What the extension exports (the value its activate function returns), for another extension or a view of its own:
 //   flows.onFlowState(listener)   listener({ session, state }): session is the vscode.DebugSession, state is the body of the event
