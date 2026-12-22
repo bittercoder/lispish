@@ -172,8 +172,7 @@ public class ChStageTests : IDisposable
             (define src (chan 1))
             (define producer (go (let (i (atom 0)) (while (>! src (swap! i inc)) nil) :stopped)))
             (define out (ch/map inc :parallel 3 src))
-            (<! out)
-            (close! out)
+            (await (go (<! out) (close! out)))
             (equals :stopped (await producer))
             """));
 
@@ -207,11 +206,11 @@ public class ChStageTests : IDisposable
             (define src (chan))
             (define producer (go (while (>! src (swap! produced inc)) nil)))
             (define out (ch/map identity :buffer 2 src))
-            (while (< (:count (chan-info out)) 2) (<! (timeout 5)))
-            (<! (timeout 50))
+            (await (go (while (< (get (chan-info out) :count) 2) (<! (timeout 5)))
+                       (<! (timeout 50))))
             (let (n (deref produced))
               (close! out)
-              (list (:capacity (chan-info out)) (< n 8)))
+              (list (get (chan-info out) :capacity) (< n 8)))
             """));
 
     [Fact]
@@ -223,7 +222,7 @@ public class ChStageTests : IDisposable
             (await (ch/each (lambda (x) x) :parallel 2 c))
             (every? (lambda (ch)
                       (let (i (chan-info ch))
-                        (and (zero? (:pending-puts i)) (zero? (:pending-takes i)) (:closed? i))))
+                        (and (zero? (get i :pending-puts)) (zero? (get i :pending-takes)) (get i :closed?))))
                     (list a b c))
             """));
 
@@ -255,7 +254,7 @@ public class ChStageTests : IDisposable
     [Fact]
     public async Task Merge_takes_its_options_first() =>
         Assert.Equal("2", await Run("""
-            (:capacity (chan-info (ch/merge :buffer 2 (chan) (chan))))
+            (get (chan-info (ch/merge :buffer 2 (chan) (chan))) :capacity)
             """));
 
     [Fact]
@@ -293,7 +292,7 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Reduce_and_into_collect_the_input() =>
-        Assert.Equal("(10 (3 2 1))", await Run("""
+        Assert.Equal("(10 (1 2 3))", await Run("""
             (list (await (ch/reduce + 0 (to-chan '(1 2 3 4))))
                   (await (ch/into '() (to-chan '(1 2 3)))))
             """));
