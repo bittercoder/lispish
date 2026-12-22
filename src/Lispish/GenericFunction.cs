@@ -17,6 +17,7 @@ internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase 
 /// A function made of methods, chosen by the types of all the arguments. Unlike most values it changes, as methods
 /// are added to it, so it is equal only to itself.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record GenericFunction : AtomBase
 {
     // Replaced rather than changed, so that a thread choosing a method works from one set of them throughout.

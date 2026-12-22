@@ -6,6 +6,7 @@ namespace Lispish;
 /// A map of keys to values that never changes: <c>{:a 1 :b 2}</c> or <c>(hash-map :a 1 :b 2)</c>. <c>assoc</c> and <c>dissoc</c>
 /// give another map and leave this one as it is. As a sequence it is its entries, each a two item vector, in no set order.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) : SExprBase
 {
     public static readonly MapValue Empty = new(ImmutableDictionary<SExprBase, SExprBase>.Empty);
@@ -27,6 +28,7 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 }
 
 /// <summary>A set of values that never changes, each held once: <c>#{1 2 3}</c> or <c>(set 1 2 3)</c>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
 {
     public static readonly SetValue Empty = new(ImmutableHashSet<SExprBase>.Empty);

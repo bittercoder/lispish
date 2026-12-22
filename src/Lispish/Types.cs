@@ -7,6 +7,7 @@ public abstract class LispType(string name)
 }
 
 /// <summary>One of the types every program has.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed class BuiltinType : LispType
 {
     private static readonly Dictionary<string, BuiltinType> ByName = new();

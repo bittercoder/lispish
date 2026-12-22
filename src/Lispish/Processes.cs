@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 /// <summary>A process, as a program sees it: something to send messages to. Pids are equal if they are the same process.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record PidValue(long Id) : AtomBase
 {
     // What a pid is the address of. A pid that is kept keeps its process's reason for ending, and no more.
@@ -19,6 +20,7 @@ public sealed record PidValue(long Id) : AtomBase
 }
 
 /// <summary>What a monitor is known by. Refs are equal if they are the same monitor.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RefValue(long Id) : AtomBase
 {
     public override string ToString() => ToSyntax();
@@ -48,6 +50,7 @@ public sealed class StepLimitExceeded() : Exception("the code took more steps th
 }
 
 /// <summary>What waiting for a message gives when none that was wanted arrived in time. A program never sees it.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 internal sealed record ReceiveTimeout : AtomBase
 {
     public static readonly ReceiveTimeout Instance = new();

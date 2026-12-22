@@ -111,8 +111,9 @@ curl http://localhost:5050/notes -H 'Content-Type: application/json' -d '{"text"
 
 JSON names start with a lower-case letter. A body that isn't valid JSON is a 400.
 
-[Records](records.md), lists, maps and other Lispish values don't turn into the JSON you'd expect. For a list, use a
-.NET one, such as `System.Collections.Generic.List<Note>`. [`import`](dotnet-types.md#import) gives it a shorter name.
+Lispish data can be sent too, with `(ok x)` or an `object` return type. A [record](records.md) or map is an object, a
+list, vector or set is an array, and a keyword is its name. A record's field names are written as they are. A request
+body can't be read into a Lispish value.
 
 The web host keeps endpoint classes for as long as the process runs. It can't serve a class that is in a
 [collectible context](embedding-lifetime.md#disposing-of-an-evaluator).

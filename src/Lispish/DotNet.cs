@@ -6,6 +6,7 @@ using System.Text;
 namespace Lispish;
 
 /// <summary>A .NET object that has no Lispish equivalent.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record DotNetObject(object Value) : AtomBase
 {
     public override string ToSyntax()

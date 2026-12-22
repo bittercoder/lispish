@@ -5,12 +5,14 @@ using System.Text;
 
 namespace Lispish;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record IntValue(long Value) : AtomBase
 {
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture);
 }
 
 /// <summary>Arbitrary-precision integer. Always written with an <c>N</c> suffix, so it is distinct from <see cref="IntValue"/>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record BigIntValue(BigInteger Value) : AtomBase
 {
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "N";
@@ -20,6 +22,7 @@ public record BigIntValue(BigInteger Value) : AtomBase
 /// An exact fraction, always in lowest terms with a denominator greater than one. Create with
 /// <see cref="Numbers.Ratio"/>, which reduces the fraction and collapses whole numbers to integers.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record RatioValue : AtomBase, IFormattable
 {
     public BigInteger Numerator { get; }
@@ -43,11 +46,13 @@ public record RatioValue : AtomBase, IFormattable
 }
 
 /// <summary>Base-10 decimal, written with an <c>M</c> suffix. Backed by <see cref="decimal"/> (28-29 significant digits).</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record DecimalValue(decimal Value) : AtomBase
 {
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "M";
 }
 
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record StringValue(string Value) : AtomBase
 {
     public override string ToSyntax()
@@ -76,12 +81,14 @@ public record StringValue(string Value) : AtomBase
     }
 }
 
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record FloatValue(float Value) : AtomBase
 {
     public override string ToSyntax() => Value.ToString("R", CultureInfo.InvariantCulture) + "f";
 }
 
 /// <summary>The default fractional type: <c>1.5</c>, <c>2.0</c>, <c>1e3</c>, <c>##NaN</c>, <c>##Inf</c>, <c>##-Inf</c>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record DoubleValue(double Value) : AtomBase
 {
     public override string ToSyntax()
@@ -97,12 +104,14 @@ public record DoubleValue(double Value) : AtomBase
     }
 }
 
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record ByteValue(byte Value) : AtomBase
 {
     public override string ToSyntax() => Value.ToString(CultureInfo.InvariantCulture) + "b";
 }
 
 /// <summary>A single Unicode code point, so characters outside the Basic Multilingual Plane (such as emoji) work.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record CharacterValue(Rune Value) : AtomBase
 {
     public override string ToSyntax() => Value.Value switch
@@ -122,6 +131,7 @@ public record CharacterValue(Rune Value) : AtomBase
 /// A symbol. Names are case-sensitive. Package-qualified symbols use Common Lisp syntax: <c>pkg:name</c> for an
 /// external symbol and <c>pkg::name</c> when <see cref="IsInternal"/> is set.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record Symbol(string Name, string? Package = null, bool IsInternal = false) : AtomBase
 {
     // Either the global binding that evaluating this symbol found, so that the next time is quicker, or the template a
@@ -182,6 +192,7 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
 }
 
 /// <summary>A self-evaluating name written with a leading colon, such as <c>:a</c>. <see cref="Name"/> excludes the colon.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record KeywordValue(string Name) : AtomBase
 {
     public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
@@ -190,6 +201,7 @@ public record KeywordValue(string Name) : AtomBase
 }
 
 /// <summary>The <c>nil</c> value. It is distinct from the empty list <c>()</c>, as in Clojure.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record NilValue : AtomBase
 {
     public static readonly NilValue Instance = new();
@@ -202,6 +214,7 @@ public sealed record NilValue : AtomBase
 }
 
 /// <summary><c>true</c> or <c>false</c>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record BooleanValue(bool Value) : AtomBase
 {
     public static readonly BooleanValue True = new(true);
@@ -214,6 +227,7 @@ public sealed record BooleanValue(bool Value) : AtomBase
 /// An immutable linked list. A list is either empty, or a <see cref="First"/> item followed by the
 /// <see cref="Rest"/>, which is another list. Adding to the front therefore shares the existing list.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
 {
     /// <summary>The empty list that ends every other list. It has no source position.</summary>

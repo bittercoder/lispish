@@ -7,6 +7,7 @@ namespace Lispish;
 /// <summary>
 /// A type made by <c>defrecord</c>. Types are compared by reference, so redefining a record makes a new type.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed class RecordType : LispType
 {
     internal RecordType(string name, ImmutableArray<string> fields, ISequenceProtocol protocol) : base(name) =>
@@ -32,6 +33,7 @@ internal interface ISequenceProtocol
 /// An immutable instance of a <see cref="RecordType"/>. It always implements <see cref="ISequence"/>, but only counts
 /// as a sequence while <see cref="IsSequence"/> is true, which it becomes when its type is given the methods.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Values) : SExprBase, ISequence
 {
     public bool IsSequence => Type.Protocol.IsSequence(Type);

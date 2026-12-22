@@ -2,6 +2,7 @@
 namespace Lispish;
 
 /// <summary>A function implemented in C#. It receives its already-evaluated arguments.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> Body) : AtomBase
 {
     /// <summary>

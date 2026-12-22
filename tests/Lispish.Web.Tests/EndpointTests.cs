@@ -21,6 +21,7 @@ public sealed class ServerFixture : IAsyncLifetime
         (configure-services (lambda (services) (.Add configured true)))
 
         (define canned (Results:Text "canned"))
+        (defrecord Pin (name points))
 
         (defclass Todo (property Id int) (property Title string) (property Done bool))
         (defclass NewTodo (property Title string))
@@ -55,7 +56,13 @@ public sealed class ServerFixture : IAsyncLifetime
                 (text (.ToString (/ n 2)))
                 (bad-request "the number is odd")))
           (get "/canned" ()
-            canned))
+            canned)
+          (get "/data/record" ()
+            (ok (Pin "a" (list 1 2))))
+          (get "/data/map" ()
+            (ok {:name "a" :tags #{}}))
+          (get "/data/object" () object
+            (list (Pin "b" nil))))
         """;
 
     public async ValueTask InitializeAsync()
@@ -95,6 +102,16 @@ public class EndpointTests(ServerFixture fixture) : IClassFixture<ServerFixture>
         var todo = await Client.GetFromJsonAsync<JsonElement>("/api/todos/1", TestContext.Current.CancellationToken);
         Assert.Equal(1, todo.GetProperty("id").GetInt32());
         Assert.False(todo.GetProperty("done").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("/api/data/record", """{"name":"a","points":[1,2]}""")]
+    [InlineData("/api/data/map", """{"name":"a","tags":[]}""")]
+    [InlineData("/api/data/object", """[{"name":"b","points":null}]""")]
+    public async Task LispishDataIsSentAsItsData(string path, string expected)
+    {
+        var body = await Client.GetStringAsync(path, TestContext.Current.CancellationToken);
+        Assert.True(JsonElement.DeepEquals(JsonDocument.Parse(expected).RootElement, JsonDocument.Parse(body).RootElement), body);
     }
 
     [Fact]

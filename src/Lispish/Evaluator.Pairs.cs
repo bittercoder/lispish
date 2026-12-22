@@ -6,6 +6,7 @@ namespace Lispish;
 /// Two values that can be replaced. Unlike a list, a pair changes in place, so two pairs are the same only if they are
 /// the very same pair, and a pair can hold itself.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record PairValue(SExprBase First, SExprBase Second) : SExprBase
 {
     public SExprBase First { get; set; } = First;

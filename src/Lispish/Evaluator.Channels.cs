@@ -6,6 +6,7 @@ namespace Lispish;
 /// <remarks>
 /// A stage, or <c>select</c>, that has to register handlers on the channel itself takes <see cref="Chan"/> from here.
 /// </remarks>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ChanValue(Chan Chan) : AtomBase
 {
     public override string ToSyntax() => Chan.Kind == ChanBufferKind.Rendezvous || Chan.Kind == ChanBufferKind.Promise

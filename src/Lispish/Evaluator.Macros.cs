@@ -7,6 +7,7 @@ namespace Lispish;
 /// A macro: a function from the unevaluated arguments of a call to the code to evaluate in its place. Its parameters
 /// may take apart a list argument, as <c>(x coll)</c> does.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SExprBase> Body, Environment Environment)
     : AtomBase
 {

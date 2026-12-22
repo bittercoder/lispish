@@ -13,6 +13,7 @@ public interface ISequence
 }
 
 /// <summary>An item in front of a sequence that is not a <see cref="List"/>, as made by <c>cons</c>.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, ISequence
 {
     public bool TryUncons(out SExprBase first, out ISequence rest)
@@ -32,6 +33,7 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
 /// A sequence whose contents are produced the first time they are needed, and then remembered. What it produces may
 /// refer to further lazy sequences, so it can be endless.
 /// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record LazySeq : SExprBase, ISequence
 {
     private Func<ISequence>? _produce; // null once it has run
