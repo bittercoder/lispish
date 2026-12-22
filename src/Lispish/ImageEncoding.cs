@@ -70,11 +70,19 @@ public static class ImageEncoding
             image = from?.Invoke(null, [value]) ?? throw new InvalidOperationException("cannot make an image of the bitmap");
         }
 
-        var encode = image.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(m => m.Name == "Encode" && m.GetParameters() is [{ ParameterType.IsEnum: true }, { ParameterType: var q }] && q == typeof(int));
-        if (encode is null) return null;
-        var format = Enum.Parse(encode.GetParameters()[0].ParameterType, "Png");
-        var data = encode.Invoke(image, [format, 100]);
-        return data?.GetType().GetMethod("ToArray", Type.EmptyTypes)?.Invoke(data, null) as byte[];
+        try
+        {
+            var encode = image.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(m => m.Name == "Encode" && m.GetParameters() is [{ ParameterType.IsEnum: true }, { ParameterType: var q }] && q == typeof(int));
+            if (encode is null) return null;
+            var format = Enum.Parse(encode.GetParameters()[0].ParameterType, "Png");
+            var data = encode.Invoke(image, [format, 100]);
+            try { return data?.GetType().GetMethod("ToArray", Type.EmptyTypes)?.Invoke(data, null) as byte[]; }
+            finally { (data as IDisposable)?.Dispose(); }
+        }
+        finally
+        {
+            if (!ReferenceEquals(image, value)) (image as IDisposable)?.Dispose(); // the one made from the bitmap; the caller's own is theirs
+        }
     }
 }

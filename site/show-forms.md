@@ -46,7 +46,7 @@ takes it first where they do not say. The plain text says what it is. [Images](i
 ## show-json
 
 `show-json` shows data as JSON. A page draws a tree whose branches open. It takes text that is JSON already, or a map,
-vector, list, string, number, boolean or `nil`, which it writes as JSON (the names of keywords are used for keys, and keys are written in the order of their names).
+vector, list, string, number, boolean or `nil`, which it writes as JSON (a number is written the same in every culture, `NaN` and the infinities as `null`, anything else as a string, the names of keywords are used for keys, and keys are written in the order of their names).
 
 ```lisp
 (show-json {"name" "Ada" "langs" #("lisp" "ml")})
@@ -56,7 +56,7 @@ vector, list, string, number, boolean or `nil`, which it writes as JSON (the nam
 ## show-table
 
 `show-table` takes the names of the columns and the rows, each a vector or list of cells. A page draws a table, whose
-cells are text; the plain text has its columns lined up.
+cells are text; the plain text has its columns lined up. A row with fewer cells than there are columns is padded with empty ones.
 
 ```lisp
 (define table (show-table #("name" "n") #(#("ann" 1) #("bob" 22))))

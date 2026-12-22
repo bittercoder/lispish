@@ -94,10 +94,11 @@ public sealed class TerminalGraphics
             _output.WriteLine("; Install rsvg-convert to draw SVG here, or mermaid-cli (mmdc) to draw diagrams. Shown as text.");
         }
 
-        if (Enabled && !_hintedPictures && display.Bundle.Any(e => e.Key is "image/jpeg" or "image/gif" or "image/webp"))
+        if (Enabled && !_hintedPictures
+            && display.Bundle.Any(e => e.Key is "image/jpeg" or "image/gif" or "image/webp" && !_rasterizers.Any(r => r.CanRasterize(e.Key))))
         {
             _hintedPictures = true;
-            _output.WriteLine("; Install ImageMagick (magick) to draw JPEG, GIF and WebP here (macOS has sips already). Shown as text.");
+            _output.WriteLine("; Install ImageMagick (magick) to draw JPEG, GIF and WebP here (or sips). Shown as text.");
         }
     }
 

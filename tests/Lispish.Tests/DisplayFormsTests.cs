@@ -54,6 +54,50 @@ public class DisplayFormsTests
         Assert.Equal("""{"columns":["n"],"rows":[[1],[2]]}""",
             Show("""(show-table #("n") (map (lambda (i) (map inc (list i))) (range 0 2)))""")!.Bundle.Single(e => e.Key == "application/x-lispish-table").Value);
 
+    private static string Json(string source) =>
+        Show(source)!.Bundle.Single(e => e.Key is "application/json" or "application/x-lispish-table").Value;
+
+    [Fact]
+    public void JsonThatIsWrittenCanAlwaysBeParsed()
+    {
+        foreach (var source in new[]
+        {
+            """(show-json (hash-map "t" System.DateTime:Now))""",
+            """(show-json (list 1.5 (/ 0.0 0.0) (/ 1.0 0.0)))""",
+            """(show-json (list (str "a" (System.Convert:ToChar 1) "b" (System.Convert:ToChar 8))))""",
+            """(show-json (list 'a/b (System.Guid:NewGuid)))""",
+        })
+            using (System.Text.Json.JsonDocument.Parse(Json(source))) { }
+    }
+
+    [Fact]
+    public void NumbersAreWrittenTheSameInEveryCulture()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+            Assert.Equal("[1.5,null]", Json("""(show-json (list 1.5 (/ 0.0 0.0)))"""));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
+    }
+
+    [Fact]
+    public void ARowWithFewerCellsThanColumnsIsPadded()
+    {
+        var d = Show("""(show-table #("a" "b") #(#(1)))""")!;
+        Assert.Equal("a  b\n1", d.PlainText);
+    }
+
+    [Fact]
+    public void ShowImageTakesOnlyAnImageMediaType()
+    {
+        using var e = new Evaluator();
+        var ex = Assert.Throws<EvalException>(() => e.EvalAll($"""(show-image "text/html" "{Png}")"""));
+        Assert.Contains("image", ex.Message);
+        Assert.Equal("image/bmp", e.DisplayOf(e.EvalAll($"""(show-image "image/bmp" "{Png}")"""))!.Bundle[1].Key);
+    }
+
     [Fact]
     public void ShowImageOfBase64NamesItsTypeAndPlainTextSaysWhatItIs()
     {

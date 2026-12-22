@@ -263,6 +263,14 @@ public class TerminalGraphicsTests
     }
 
     [Fact]
+    public void APictureThatAToolFailedToConvertIsNotToldToInstallATool()
+    {
+        var (graphics, output) = Make(true, new FakeRasterizer("image/jpeg", null));
+        graphics.Show(Bundle(("text/plain", "[image/jpeg, 4 bytes]"), ("image/jpeg", Convert.ToBase64String([0xFF, 0xD8, 0xFF, 0xE0]))));
+        Assert.Equal("[image/jpeg, 4 bytes]\n", output.ToString());
+    }
+
+    [Fact]
     public void APictureNothingCanConvertShowsItsTextWithAHintOnce()
     {
         var (graphics, output) = Make(true);

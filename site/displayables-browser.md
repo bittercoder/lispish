@@ -30,11 +30,13 @@ HTML is parsed in a document in which nothing runs, and then what could run or l
 
 * elements that run or load other pages: `script`, `iframe`, `object`, `embed`, `frame`, `form`, `link`, `meta`, `base`,
   `style`, `audio`, `video` and the SVG elements that can fetch or run (`foreignObject`, `use`, `animate`);
-* every attribute that begins `on`, and any whose value has `javascript:` or a `url()` that leaves the page;
+* every attribute that begins `on`, `background`, and any whose value has `javascript:` or a `url()` that leaves the page;
+* a `style` that is not written plainly: one with an escape (`\`), an at-rule, or any function other than `rgb`, `rgba`,
+  `hsl`, `hsla`, `calc`, `var`, `min`, `max` and `clamp`, so that `url()`, `image-set()` and `expression()` all go;
 * a `href` that is not `http:`, `https:`, `mailto:` or an anchor on the page, and a `src` that is not an inline PNG, JPEG,
   GIF or WebP picture. A link that is left is opened with `rel="noopener noreferrer"`, and `target` is removed.
 
-What is left is shown in a box of its own, so a page that is shown cannot run code or tell anyone that it was read. A
+What is left, with the text between the elements, is shown in a box of its own, so a page that is shown cannot run code or tell anyone that it was read. A
 picture can still be shown in HTML, by writing it inline: `(show-html (str "<img src='data:image/png;base64," data "'>"))`.
 
 ## Adding a renderer

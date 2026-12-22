@@ -36,7 +36,7 @@ without `show-image`:
 
 An array that is not one of those four formats is shown as an array is. A picture in a form that `image-type` does not
 know, a BMP say, is given to `show-image` with its media type, which a host that can draw it will:
-`(show-image "image/bmp" bytes)`.
+`(show-image "image/bmp" bytes)`. The media type must be that of an image.
 
 ## Base64 text
 
@@ -56,8 +56,8 @@ A picture object of a library that Lispish knows is displayable too, encoded as 
 - **SkiaSharp**: `SKImage` and `SKBitmap`.
 
 Lispish does not depend on the libraries. A picture is known by the name of its type, and encoded by calling the library,
-so a program that has loaded one can show what it draws with nothing more. A picture that the library cannot encode is an
-error with the name of the type.
+so a program that has loaded one can show what it draws with nothing more. A picture that the library cannot encode, a
+disposed one for instance, is shown as text, such as `[Image`1]`, and is not an error.
 
 ```lisp no-run
 (import SixLabors.ImageSharp)

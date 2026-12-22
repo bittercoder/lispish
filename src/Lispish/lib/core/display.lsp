@@ -31,7 +31,14 @@
 
 ; JSON, from data: maps (keys by their names), vectors and lists, strings, numbers, true, false and nil.
 (define (%json-string s)
-  (str "\"" (-> (str s) (.Replace "\\" "\\\\") (.Replace "\"" "\\\"") (.Replace "\n" "\\n") (.Replace "\r" "\\r") (.Replace "\t" "\\t")) "\""))
+  (let (text (-> (str s) (.Replace "\\" "\\\\") (.Replace "\"" "\\\"") (.Replace "\n" "\\n") (.Replace "\r" "\\r") (.Replace "\t" "\\t")))
+    (str "\"" (join (map (lambda (c) (let (code (System.Convert:ToInt32 c)) (if (< code 32) (str "\\u" (.ToString code "x4")) (str c)))) (.ToCharArray text))) "\"")))
+
+; A number as JSON writes it, the same in every culture; NaN and the infinities, which JSON has no way to write, are null.
+(define (%json-number x)
+  (if (and (instance? (typeof System.Double) x) (not (System.Double:IsFinite x)))
+      "null"
+      (.ToString x System.Globalization.CultureInfo:InvariantCulture)))
 
 ; Keys are written in the order of their names, as a map has none of its own, so that the same data is the same text.
 (define (%json-key k)
@@ -43,10 +50,11 @@
         (equals x true) "true"
         (equals x false) "false"
         (string? x) (%json-string x)
+        (number? x) (%json-number x)
         (keyword? x) (%json-string (%json-key x))
         (hash-map? x) (str "{" (join "," (map (lambda (k) (str (%json-string (%json-key k)) ":" (%json (get x k)))) (sort (lambda (a b) (ordered? (%json-key a) (%json-key b))) (keys x)))) "}")
         (or (vector? x) (list? x) (instance? (typeof Lispish.ISequence) x)) (str "[" (join "," (map %json x)) "]")
-        :else (str x)))
+        :else (%json-string (str x))))
 
 (define (show-json data)
   "A value that is shown as JSON, which a page draws as a tree that can be opened. The data is text that is JSON already, or maps, vectors, lists, strings, numbers, booleans and nil, which are written as JSON."
@@ -54,8 +62,8 @@
 
 (define (show-table columns rows)
   "A value that is shown as a table: the names of the columns, and the rows, each a vector or list of cells. A page draws it as a table, and where it cannot it is text with the columns aligned."
-  (let (cells (map (lambda (row) (map str row)) rows)
-        heads (map str columns)
+  (let (heads (map str columns)
+        cells (map (lambda (row) (map (lambda (i) (if (< i (count row)) (str (nth i row)) "")) (range 0 (count heads)))) rows)
         widths (map (lambda (i) (apply max (map (lambda (row) (count (nth i row))) (cons heads cells))))
                     (range 0 (count heads)))
         line (lambda (row)
@@ -92,6 +100,8 @@
                     (string? data) (%decode-base64 data)
                     :else nil))
     (let (found (and bytes (or mime (image-type bytes))))
+      (when (and mime (not (and (string? mime) (.StartsWith mime "image/"))))
+        (raise-error "show-image: the media type must be that of an image, such as image/png"))
       (unless found
         (raise-error "show-image: expected the bytes of a PNG, JPEG, GIF or WebP picture, or text that is them in base64"))
       (%image found bytes))))
@@ -147,4 +157,8 @@
 
 ; Pictures of ImageSharp and SkiaSharp, which are shown as PNG files.
 (register-display! (lambda (x) (Lispish.ImageEncoding:IsImage x))
-                   (lambda (image) (displayed-bundle (show-image (Lispish.ImageEncoding:ToPng image)))))
+                   (lambda (image)
+                     (let (png (Lispish.ImageEncoding:ToPng image))
+                       (if png
+                           (displayed-bundle (show-image png))
+                           (hash-map "text/plain" (str "[" (.Name (.GetType image)) "]"))))))
