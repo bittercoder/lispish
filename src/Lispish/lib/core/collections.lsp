@@ -25,20 +25,20 @@
         :else (check-on-error coll (as System.Collections.IEnumerable coll) "a dictionary or set"
                               (.Contains coll x))))
 
-; A set or a .NET list has Contains too, so get tells a dictionary by its interface or its ContainsKey method.
-(define (%dictionary? x)
-  (or (as System.Collections.Generic.IDictionary<string,object> x)
-      (as System.Collections.IDictionary x)
-      (and (as System.Collections.IEnumerable x) (.GetMethod (.GetType x) "ContainsKey"))))
+; A .NET set or list has Contains, as some dictionaries do, so get turns them away. OrderedDictionary<K,V> is a list too.
+(define (%set-or-list? x)
+  (and (as System.Collections.IEnumerable x)
+       (not (.GetMethod (.GetType x) "ContainsKey"))
+       (or (as System.Collections.IList x) (.GetMethod (.GetType x) "IsSubsetOf"))))
 
 ; The value for a key, or else the default, which is nil if none is given.
 (define (get dictionary key & default)
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
   (cond (hash-map? dictionary) (%map-get dictionary key (if (empty? default) nil (first default)))
-        (or (%sequence-or-string? dictionary) (set? dictionary)
-            (and (not (equals dictionary nil)) (not (%dictionary? dictionary))))
+        (or (%sequence-or-string? dictionary) (set? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary")
-        (has? dictionary key)
+        (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
+                        (has? dictionary key))
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))
