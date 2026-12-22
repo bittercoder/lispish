@@ -34,7 +34,7 @@ they print can appear after the run has ended.
 ## Only some .NET libraries
 
 Only the types of the libraries that were loaded in advance can be found. These include collections, LINQ, immutable
-collections, `BigInteger`, regular expressions, JSON, XML and `HttpClient`. Others, such as `System.Data`, sockets,
+collections, `System.Threading.Channels`, `BigInteger`, regular expressions, JSON, XML and `HttpClient`. Others, such as `System.Data`, sockets,
 processes and `Parallel`, are unknown:
 
 ```lisp no-run

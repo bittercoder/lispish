@@ -33,7 +33,8 @@ public static partial class Exports
             "System.Private.Xml.Linq",
             "System.Runtime.Numerics",
             "System.Text.Json",
-            "System.Text.RegularExpressions");
+            "System.Text.RegularExpressions",
+            "System.Threading.Channels");
 
         Repl = new PlaygroundSession(output => Send(_replOutput, output));
     }

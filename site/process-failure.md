@@ -14,6 +14,7 @@ A process ends when its function returns, or throws. `(exit-reason pid)` is nil 
 (define reason (await (wait-exit bad)))
 (list (first reason) (process-alive? bad))
 ;=> (:error false)
+;error> Process #<pid 1> crashed
 ```
 
 A host program is told of a crash by `Evaluator.ProcessCrashed`, which writes it to standard error unless it is set.
@@ -34,6 +35,7 @@ processes that depend on each other all end together:
 
 (first (await (wait-exit parent)))
 ;=> :error
+;error> Process #<pid 2> crashed
 ```
 
 A process that doesn't want to end can ask to be told instead. After `(trap-exit true)`, an exit signal that would have
