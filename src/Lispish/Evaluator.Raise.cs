@@ -106,20 +106,26 @@ internal sealed record Raised
     public EvalException Error(SourcePosition raisedAt)
     {
         var (at, mapped) = (raisedAt, false);
-        if (Scope is not null) (at, mapped) = Written();
+        var value = Value;
+        if (Scope is not null)
+        {
+            (at, mapped) = Written();
+            // What was written for a rest parameter that took one argument is that argument, not the list it is in.
+            if (mapped && IsRest && value is List { Count: 1 } only) value = only.First;
+        }
 
         var function = Scope?.Closure!.Name;
         var said = Message ?? Exception?.Message;
-        var detail = said ?? (function is null ? "" : $"{function}: ") + (this switch
+        var detail = said ?? (function is null ? "" : $"{function}: ") + ((Expected, value) switch
         {
-            { Expected: { } expected, Value: { } value } => $"expected {expected}, got {Blame.Shown(value)}",
-            { Expected: { } expected } => $"expected {expected}",
-            { Value: { } value } => $"bad argument {Parameter}: {Blame.Shown(value)}",
+            ({ } expected, { } got) => $"expected {expected}, got {Blame.Shown(got)}",
+            ({ } expected, _) => $"expected {expected}",
+            (_, { } got) => $"bad argument {Parameter}: {Blame.Shown(got)}",
             _ => "error"
         });
         var blames = Scope is not null;
         var title = Title ?? (blames || Expected is not null ? "Bad argument" : detail);
-        var actual = Actual ?? Value;
+        var actual = Actual ?? value;
 
         return new EvalException(detail, at, Exception)
         {
@@ -127,7 +133,7 @@ internal sealed record Raised
             Within = at.IsKnown ? null : Scope,
             Explain = _ => new Diagnostic(title)
             {
-                Primary = new Label(default, Label ?? (mapped ? $"this is {Blame.Describe(Value!)}" : null)),
+                Primary = new Label(default, Label ?? (mapped ? $"this is {Blame.Describe(value!)}" : null)),
                 Text = said is not null && said != title ? said : null,
                 Expected = Expected,
                 ExpectedIntro = !blames ? "Expected:"
@@ -139,6 +145,9 @@ internal sealed record Raised
             }
         };
     }
+
+    private bool IsRest =>
+        Scope!.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[^1];
 
     // Where the argument for the blamed parameter was written, or else where the call was.
     private (SourcePosition At, bool Mapped) Written()

@@ -62,7 +62,7 @@ public sealed partial class Evaluator
 
     internal static EvalException NoMethod(
         GenericFunction function, SExprBase[] args, string message, SourcePosition at) =>
-        new(message, at)
+        new(message + ForAnEarlierType(function, args), at)
         {
             Explain = _ =>
             {
@@ -74,12 +74,25 @@ public sealed partial class Evaluator
                     Primary = new Label(default, $"{function.Name} has no method for {given}"),
                     ExpectedIntro = "It has methods for:",
                     Expected = methods.Count == 0 ? null : string.Join('\n', methods),
+                    Text = ForAnEarlierType(function, args) is { Length: > 0 } earlier ? earlier.TrimStart('.', ' ') : null,
                     Hint = function.ProtocolName is { } protocol ? $"Use extend to give the type the protocol {protocol}."
                         : methods.Count == 0 ? "It has no methods yet. Add one with defmethod."
                         : null
                 };
             }
         };
+
+    // Says why a method that seems to fit does not, when it is for another record with the name of the argument's.
+    private static string ForAnEarlierType(GenericFunction function, SExprBase[] args)
+    {
+        var looksRight = function.Specialisers.Any(s =>
+            s.Count() == args.Length && s.Zip(args).All(p => p.First is null || p.First.Name == Blame.TypeName(p.Second))
+            && s.Zip(args).Any(p => p.First is RecordType type && p.Second is RecordValue record && record.Type != type));
+        return looksRight
+            ? ". A method for these names is for another definition of the record, as when defrecord has defined it again. " +
+              "Define the method again, and make new values"
+            : "";
+    }
 
     // The stack check covers a host thread too small for the depth limit to be reached, as a browser's is.
     private void EnterCall(SourcePosition at)

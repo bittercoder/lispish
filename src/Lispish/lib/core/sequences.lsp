@@ -78,7 +78,8 @@
 (defgeneric count (x)
   "How many items x has: nil has none, and a string has its characters.")
 
-(defmethod count (x) (System.Linq.Enumerable:Count x))
+(defmethod count (x)
+  (check-on-error x (as System.Collections.IEnumerable x) "a collection" (System.Linq.Enumerable:Count x)))
 
 (defmethod count ((x nil)) 0)
 
