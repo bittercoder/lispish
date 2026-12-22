@@ -10,6 +10,7 @@ your code. It is cautious, so a file with no warnings is not proof that every na
 | `unknown-type` | A .NET type that does not exist | warning |
 | `unknown-member` | A static member that does not exist | warning |
 | `unawaited-task` | A call to an async function whose task is dropped | warning |
+| `flow` | A [flow or pipeline](flows.md#in-the-editor) that would be refused or has a loose end: an unbound input, a repeated id, a wrong number of inputs, an unread output, a cycle | error |
 | `unused` | An unused local, or an unused private definition | hint |
 
 Change a severity, or turn one `off`, with the [settings](editor-setup.md).

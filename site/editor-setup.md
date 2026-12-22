@@ -97,6 +97,9 @@ What you see depends on which of these your editor supports.
 - **Reference counts** above definitions. In VS Code, click one to list them.
 - **Call hierarchy**: what calls a function, macro, method or record constructor, and what it calls.
 - **Folding** of lists, strings and comments, and **expand selection** outwards through the brackets.
+- **Flows**: above each [`flow` or `pipeline`](flows.md#in-the-editor) form, a lens that shows its graph (in VS Code,
+  beside the editor, and a click on a node goes to its clause), problems in the wiring, and hover, definition and
+  completion for node ids. Any client can ask for the graph with the request `lispish/flowGraph`, described below.
 
 ### Changing
 
@@ -131,7 +134,8 @@ import it from there, but not the module it came from.
 | VS Code setting | Default | |
 | --- | --- | --- |
 | `lispish.inlayHints.enabled` | `true` | Whether to show parameter names before arguments |
-| `lispish.diagnostics.severity` | `{}` | How serious each [kind of warning](editor-warnings.md) is |
+| `lispish.diagnostics.severity` | `{}` | How serious each [kind of warning](editor-warnings.md) is, and `flow` for the problems of [flows](flows.md#in-the-editor) |
+| `lispish.flow.live` | `false` | Whether to offer "Watch live" above flows, once the live view exists |
 
 Other clients send the same settings, as `initializationOptions` or as their `lispish` configuration section:
 
@@ -144,3 +148,23 @@ Other clients send the same settings, as `initializationOptions` or as their `li
 
 A severity is `error`, `warning`, `information`, `hint` or `off`. Anything missing or not understood keeps its
 default. Parse errors are always errors.
+
+## The flow graph request
+
+`lispish/flowGraph` is a request of this server's own, for clients that draw flows. Its parameters are the
+`textDocument`, and which form: a `position` inside it, or an `index` among the document's `flow` and `pipeline` forms
+(the first by default), with an optional `name` that picks the form of that name nearest the index. The answer is null
+when there is no such form, and otherwise:
+
+```text
+{ name, kind: "flow" | "pipeline", index, range, nameRange,
+  nodes: [{ id, kind, op, label, detail, range, idRange, in: [ids] }],
+  edges: [{ from, to, port, into, buffer, overflow, label, range }],
+  problems: [{ code, message, severity, range }],
+  mermaid: "flowchart LR ...",
+  mermaidIds: { id: mermaid-id } }
+```
+
+`mermaid` is the text that `flow/->mermaid` gives for the same flow, and `mermaidIds` says which Mermaid node each id
+is drawn as. The server also publishes the problems as ordinary diagnostics, with the codes `flow-unbound-input`,
+`flow-duplicate-id`, `flow-input-arity`, `flow-unread-output` and so on.

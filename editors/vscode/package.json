@@ -124,6 +124,18 @@
               "default": "hint",
               "description": "An unused local or unused private definition."
             },
+            "flow": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "error",
+              "description": "A flow or pipeline form with a wiring problem. Without a setting, an error as the flow itself is refused, and a warning for a lesser one."
+            },
             "unawaited-task": {
               "type": "string",
               "enum": [

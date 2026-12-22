@@ -280,3 +280,24 @@ A clause that is no kind of clause, or a node clause without its descriptor, is 
 (flow g 5)
 flow g (<input>:1): unknown clause 5: a clause is (defaults :key value ...), (on-error id ...), ...
 ```
+
+## In the editor
+
+The language server reads `flow` and `pipeline` forms from the text, without running them, so a flow can be drawn and
+checked while it is being written. In VS Code (see [editor setup](editor-setup.md)):
+
+- **Show graph** appears above each form. It opens the graph beside the editor, drawn as the
+  [Mermaid](flow-render.md) diagram that `flow/->mermaid` makes, and redraws as you type. Clicking a node puts the
+  cursor on its clause.
+- **Problems** the graph would be refused for are marked on the clause or reference at fault: an input that is not a
+  node (with the closest id), a repeated id, a node with too many or too few inputs, an output nobody reads, a cycle,
+  a port the producer does not offer, or a stage that does not exist. The mistakes are the ones listed under
+  Mistakes above, found before anything is evaluated; they can be turned off with the `flow` kind of
+  `lispish.diagnostics.severity`.
+- **Hover** on a node id shows what kind of node it is, what it reads and what reads it. **Go to definition** on an id
+  after `:in` goes to the node's clause, and completion after `:in` offers the ids of the flow.
+- The **outline** lists each flow with its nodes.
+
+What the editor draws is what is written, so a node whose descriptor is not a `flow/` or `ch/` call is drawn as an
+unknown node, a subflow is one node, and a graph built with `flow/add-node` and the other functions is not seen, as
+only the forms are read. The ids of a pipeline's steps are made as the `pipeline` macro makes them.
