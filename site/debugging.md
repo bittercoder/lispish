@@ -52,6 +52,7 @@ An editor that was not started from a shell may not have your `PATH`, so you can
 | `stopOnEntry` | Stop at the first line of the program. |
 | `stepIntoCore` | Let stepping go into the language's own library. Off by default. |
 | `flowStateIntervalMs` | The least time between samples of a running flow, 250 by default. See [debugging flows](#debugging-flows). |
+| `breakOnFlowError` | Stop whenever a node of a flow fails on an item, as `flow:*/*!error` does. See [breakpoints in flows](#breakpoints-in-flows). |
 | `lispishSourceRoot` | The `src/Lispish` folder of a checkout, to show the language's own library from. |
 
 ## What it can do
@@ -207,6 +208,62 @@ stop buttons send `lispish/flowControl`. The extension also passes each `lispish
 whoever listens, so that a view of a flow can be built on it: what `activate` returns has
 `flows.onFlowState(listener)`, called with `{ session, state }` (`state` being the body above), `flows.onSessionEnded(listener)`,
 called with the session, and `flows.request(session, command, args)` for the three requests.
+
+## Breakpoints in flows
+
+A breakpoint can be set on a node of a [flow](flows.md), and it stops when an item **enters** the node, before the node's
+function runs. There are two ways to set one.
+
+- **On the line of the node's clause.** A breakpoint on the line where a clause of a `flow` form or a step of a `pipeline` form
+  begins is a node breakpoint. It stops at each item that enters the node, and not where the line is evaluated as the program
+  defines the flow. A line breakpoint in the body of the node's function is an ordinary line breakpoint, and stops as
+  always, if that is on another line than the clause. The usual condition and hit count of an editor's breakpoint work on it.
+- **By name.** A function breakpoint named `flow:<flow>/<node>`, such as `flow:orders/validate`. Either part may be `*`. The
+  flow is the name that `flow/start` gives it (`:name`, else the graph's own). A name that does not look like this is not verified.
+  Add `!error` (`flow:orders/validate!error`) to stop when the node's function fails on an item instead. Setting
+  `breakOnFlowError` does that for every node.
+
+A *condition* is an expression evaluated with the item as `item`, for instance `(> (get item :total) 1000)`. An item that
+does not satisfy it does not count. A *hit count* says which of the items that count stop: `3` or `==3`, `>=3`, `>3`, `<3`,
+`<=3` or `%3` (every third). A condition that fails with an error stops.
+
+A stop is an ordinary one, with the reason `breakpoint` (a line), `function breakpoint` (a name) or `exception` (a failed
+node, with the message of the error as `text`), on the thread and in the frame of the code that called the node. The top
+frame is `flow <name>/<node>`, at the line the node is written on. Its locals are `item`, `attempt` (1, or the attempt that
+failed), `node`, `flow` and `stats` (the node's counters, as the Flows scope shows them), and for a failure `error` and
+`message`. You can evaluate in it, and `item` is what it is called with. Step into goes into the node's function, which is
+Lispish code, and stepping works as usual. Continue lets the item go on and the flow on to its end. The program stops as a
+whole, so every node is held while it is stopped.
+
+When no node breakpoint is set and nothing is being stepped, a flow makes one check of a flag for each item and does no
+more. Run without a debugger, it does not even know.
+
+## Stepping items
+
+`lispish/flowStep` lets one item of a **paused** flow go on a step, which is a stronger gate than `flow/pause`. A paused flow
+stops its sources, and the nodes finish what they have. Stepping a flow holds every item at the node it is about to enter,
+and at a source at the point of putting what it took onto its channel. The first step lifts the pause and starts the gate, and
+`lispish/flowControl` with `resume` (or `drain` or `stop`) ends it, letting everything go.
+
+| Request | Arguments | Answer |
+| --- | --- | --- |
+| `lispish/flowStep` | `{ id, mode }`, the mode being `node` or `item` | `{ id, mode }` at once. An error if the flow is not paused (or is stepped by a step that has not said where it is) |
+| `lispish/flowStepped` (event) | | `{ id, from, node, ended, itemSummary, path }` |
+
+A step admits **one item through one node at a time**. Which: the one waiting at the node furthest along the graph, then the one
+that came first, so an item is taken to its end before another is taken from a source. In mode `node` the item goes through
+the function of the node it is at and the step is over when it waits at the next node it can go on to. In mode `item` the
+same item goes on from node to node, through all of them, to the end of its path. The event says where the step ended:
+`from` is the last node the item was through, `node` the one it waits at (`null` and `ended: true` if its path is over:
+a sink, an item that a filter dropped, or a node, such as a batch, that holds it), `itemSummary` the item as written (the
+item that waits at `node`, or the one that was in `from`), and `path` the nodes it was taken through. A step that sees
+no arrival at a next node settles after 150 milliseconds and says it ended. Nodes without a function of the program (merge,
+mult, pub, batch and the like) hold nothing: the item is followed through them. The event is sent when the flow has taken the
+step, so while the program is stopped it comes once the program goes on.
+
+With `:parallel` and `:ordered` stages the gate is in front of the node, so a step admits one item to the stage, and the
+other workers idle: the function is never run by two workers while stepping, and `:ordered` stages put their results in the
+order they would anyway. Resuming the flow lets the workers go as they were.
 
 ## Errors
 
