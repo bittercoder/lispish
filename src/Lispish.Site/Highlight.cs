@@ -14,7 +14,8 @@ public static partial class Highlight
     public static string Html(string language, string code) => language switch
     {
         "csharp" => Colour(CSharpPieces, code, CSharpClass),
-        "clojure" => Colour(ClojurePieces, code, ClojureClass),
+        // Common Lisp's strings, comments, numbers and characters are close enough to Clojure's to colour the same way.
+        "clojure" or "commonlisp" => Colour(ClojurePieces, code, ClojureClass),
         "sh" or "bash" or "shell" => Colour(ShellPieces, code, ShellClass),
         "repl" => Repl(code),
         _ => WebUtility.HtmlEncode(code)

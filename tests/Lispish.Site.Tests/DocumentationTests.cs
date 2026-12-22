@@ -22,7 +22,7 @@ public sealed class DocumentationTests : IDisposable
     {
         var data = new TheoryData<string, int>();
         foreach (var page in SiteBuilder.Load(Pages))
-        foreach (var example in page.Examples)
+        foreach (var example in page.Examples.Concat(page.Compared))
             data.Add(page.Path, example.Line);
         return data;
     }
@@ -32,7 +32,7 @@ public sealed class DocumentationTests : IDisposable
     public async Task TheExample_DoesWhatThePageSays(string path, int line)
     {
         var page = Page.Parse(path, File.ReadAllText(Path.Combine(Pages, path)));
-        var example = page.Examples.Single(e => e.Line == line);
+        var example = page.Examples.Concat(page.Compared).Single(e => e.Line == line);
         Assert.SkipWhen(NeedsUnionTypes(example.Source) && !RuntimeHasUnionTypes, "unions of .NET types need .NET 11");
 
         var problems = await ExampleChecker.Check(example, TimeSpan.FromSeconds(30));

@@ -19,6 +19,21 @@ public class CompareTests
         Assert.Contains("<span>Clojure</span><span>Lispish</span>", Body("clojure", "[1 2]\n---\n#(1 2)"));
 
     [Fact]
+    public void CommonLisp_IsALanguageToo() =>
+        Assert.Contains("<span>Common Lisp</span><span>Lispish</span>", Body("commonlisp", "(progn 1)\n---\n(do 1)"));
+
+    [Fact]
+    public void TheLispishOfARowThatSaysWhatItGives_IsChecked()
+    {
+        var page = Page.Parse("index.md",
+            "# T\n\n```compare csharp\n1 + 2\n---\n(+ 1 2)\n;=> 3\n===\nx\n---\n(x)\n===\ny\nz\n---\n(println 1)\n;out> 1\n```\n",
+            _ => null);
+
+        Assert.Equal([(6, "(+ 1 2)\n;=> 3"), (16, "(println 1)\n;out> 1")],
+            page.Compared.Select(example => (example.Line, example.Source)));
+    }
+
+    [Fact]
     public void TheLeftIsEscaped_AndBothSidesAreColoured()
     {
         var body = Body("csharp", "$\"a<b>\"\n---\n($ \"a\")");
@@ -40,7 +55,7 @@ public class CompareTests
         Assert.Empty(Page.Parse("index.md", "# T\n\n```compare csharp\nx\n---\n(x)\n```\n", _ => null).Examples);
 
     [Theory]
-    [InlineData("ruby", "x\n---\n(x)", "index.md:3", "csharp or clojure")]
+    [InlineData("ruby", "x\n---\n(x)", "index.md:3", "csharp, clojure or commonlisp")]
     [InlineData("csharp", "x\n(x)", "index.md:4", "---")]
     [InlineData("csharp", "x\n---\n(x)\n===\ny", "index.md:8", "---")]
     public void AMistake_IsRefusedWithTheLine(string language, string rows, string line, string said)

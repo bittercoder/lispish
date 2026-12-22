@@ -38,6 +38,11 @@ public sealed record Page(
 
     public IReadOnlyList<Section> Sections { get; init; } = [];
 
+    /// <summary>
+    /// The Lispish sides of compare fences that say what they give, so that they can be checked. They are not shown run.
+    /// </summary>
+    public IReadOnlyList<Example> Compared { get; init; } = [];
+
     public IReadOnlyList<SearchEntry> Entries { get; init; } = [];
 
     /// <summary>Whether the page has a place for the REPL, written in it as a div of class lispish-repl.</summary>
@@ -79,6 +84,7 @@ public sealed record Page(
         return new Page(path, title, writer.ToString(), fences.Examples, links)
         {
             Sections = sections,
+            Compared = fences.Compared,
             Entries = SearchEntries(document)
         };
     }
@@ -221,16 +227,20 @@ public sealed record Page(
 
         public List<Example> Examples { get; } = [];
 
+        public List<Example> Compared { get; } = [];
+
         // Another language beside Lispish, as rows of a table: the other on the left and Lispish on the right. A row is
-        // the text between lines of ===, and its sides are the text either side of a line of ---. Neither is run.
+        // the text between lines of ===, and its sides are the text either side of a line of ---. Neither is shown run,
+        // but a Lispish side with a comment that says what it gives is kept, to be checked on its own.
         private void WriteCompare(HtmlRenderer renderer, FencedCodeBlock fence)
         {
             var language = fence.Arguments?.Trim() switch
             {
                 "csharp" => new KeyValuePair<string, string>("csharp", "C#"),
                 "clojure" => new KeyValuePair<string, string>("clojure", "Clojure"),
+                "commonlisp" => new KeyValuePair<string, string>("commonlisp", "Common Lisp"),
                 var other => throw new SiteException(
-                    $"{path}:{fence.Line + 1}: a compare fence is for csharp or clojure, not '{other}'")
+                    $"{path}:{fence.Line + 1}: a compare fence is for csharp, clojure or commonlisp, not '{other}'")
             };
 
             renderer.EnsureLine();
@@ -242,10 +252,16 @@ public sealed record Page(
                 var split = row.IndexOf("---");
                 if (split < 0)
                     throw new SiteException($"{path}:{first}: a row of a compare fence needs a line of --- between its sides");
+                var lispish = string.Join('\n', row.Skip(split + 1)).Trim('\n');
+                if (SaysWhatItGives(lispish))
+                {
+                    var above = row.Skip(split + 1).TakeWhile(line => line.Length == 0).Count();
+                    Compared.Add(new Example(first + split + 1 + above, lispish));
+                }
                 renderer.Write("<div class=\"compare-row\"><pre class=\"compare-other\"><code>")
                     .Write(Highlight.Html(language.Key, string.Join('\n', row.Take(split)).Trim('\n')))
                     .Write("</code></pre><pre class=\"compare-lispish\"><code>")
-                    .Write(ExampleHtml.Code(string.Join('\n', row.Skip(split + 1)).Trim('\n')))
+                    .Write(ExampleHtml.Code(lispish))
                     .Write("</code></pre></div>\n");
                 row.Clear();
             }
@@ -265,6 +281,9 @@ public sealed record Page(
             renderer.Write("</div>");
             renderer.WriteLine();
         }
+
+        private static bool SaysWhatItGives(string code) => code.Split('\n').Any(line =>
+            line.Contains(";=>") || line.Contains(";out>") || line.Contains(";error>"));
 
         protected override void Write(HtmlRenderer renderer, CodeBlock block)
         {
