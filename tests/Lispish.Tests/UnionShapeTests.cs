@@ -156,6 +156,8 @@ public class UnionBodyTests
     [InlineData("(property Name string)", "a union holds no fields")]
     [InlineData("(constructor (this) 1)", "a union's constructors are its cases")]
     [InlineData("(event Changed System.EventHandler)", "a union holds no fields")]
+    [InlineData("(field Name string)", "a union holds no fields")]
+    [InlineData("(field Name string :static)", "a union holds no fields")]
     public void AUnionHasNoFieldsOrConstructorsOfItsOwn(string member, string message) =>
         Assert.Contains(message,
             Assert.Throws<EvalException>(() => Eval($"(defunion U System.Int64 (:members {member}))")).Detail);

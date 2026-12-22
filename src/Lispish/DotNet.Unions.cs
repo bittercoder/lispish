@@ -150,6 +150,9 @@ internal static partial class DotNet
             if (spec.Base is not null) throw new EvalException("defunion: a union has no base class", default);
             if (spec.Constructors.Count > 0)
                 throw new EvalException("defunion: a union's constructors are its cases", spec.Constructors[0].At);
+            if (spec.Fields.Count > 0)
+                throw new EvalException(
+                    $"defunion: a union holds no fields, so it cannot declare {spec.Fields[0].Name}", spec.Fields[0].At);
             foreach (var attribute in spec.Attributes) builder.SetCustomAttribute(attribute);
             foreach (var implemented in spec.Interfaces.SelectMany(WithInherited).Distinct())
                 builder.AddInterfaceImplementation(implemented);
