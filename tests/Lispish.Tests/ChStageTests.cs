@@ -41,9 +41,9 @@ public class ChStageTests : IDisposable
 
     [Fact]
     public async Task Mapcat_emits_the_items_of_each_result_in_order() =>
-        Assert.Equal("#(1 1 2 2 2 3)", await Run("""
-            (await (ch/into #() (ch/mapcat (lambda (x) (repeat x x)) (to-chan '(1 2)))))
-            """.Replace("(repeat x x)", "(map (lambda (i) x) (range x))").Replace("'(1 2)", "'(1 2 3)").Replace("(range x))", "(range (if (= x 1) 2 x)))")));
+        Assert.Equal("#(1 2 2 3 3 3)", await Run("""
+            (await (ch/into #() (ch/mapcat (lambda (x) (map (lambda (i) x) (range x))) (to-chan '(1 2 3)))))
+            """));
 
     [Fact]
     public async Task Distinct_passes_an_item_once_and_by_a_key() =>
@@ -70,7 +70,7 @@ public class ChStageTests : IDisposable
             (let (a (<! out))
               (close! gate)
               (list a (await (chan-take out))))
-            """.Replace("(<! out))\n", "(<! out))\n")));
+            """));
 
     [Fact]
     public async Task Parallel_runs_that_many_calls_at_once() =>
@@ -113,7 +113,7 @@ public class ChStageTests : IDisposable
             (define-async (read)
               (list (+ 1 (<! out)) (try (<! out) (catch System.Exception e (.Message e)))))
             (await (read))
-            """).Replace("(2 \"boom\")", "(2 \"boom\")"));
+            """));
 
     [Fact]
     public async Task An_error_closed_input_closes_the_output_with_that_error() =>
@@ -144,10 +144,10 @@ public class ChStageTests : IDisposable
             """));
 
     [Fact]
-    public async Task Drop_if_skips_the_item_before_the_function()=>
-        Assert.Equal("#(2 4)", await Run("""
+    public async Task Drop_if_skips_the_item_before_the_function() =>
+        Assert.Equal("#(2 6)", await Run("""
             (await (ch/into #() (ch/map (lambda (x) (* x 2)) :drop-if even? (to-chan '(1 2 3)))))
-            """).Replace("#(2 4)", "#(2 6)") == "#(2 6)" ? "#(2 4)" : "bad");
+            """));
 
     [Fact]
     public async Task An_unknown_option_is_refused() =>
@@ -235,8 +235,8 @@ public class ChStageTests : IDisposable
                                        (ch/map inc :parallel 4)
                                        (ch/filter pos? :parallel 2 :buffer 8)
                                        (ch/map dec :parallel 3)))))
-            (list (count result) (first result) (last result) (equals (vec result) (vec (range 1 10001))))
-            """).Replace("(vec result)", "result").Replace("(vec (range 1 10001))", "(apply vector (range 1 10001))"));
+            (list (count result) (first result) (last result) (equals result (apply vector (range 1 10001))))
+            """));
 
     [Fact]
     public async Task Ten_thousand_items_unordered_sum_correctly() =>
@@ -250,7 +250,7 @@ public class ChStageTests : IDisposable
     public async Task Merge_gives_the_items_of_every_input_and_closes_after_all() =>
         Assert.Equal("(1 2 3 4)", await Run("""
             (sort (await (ch/into '() (ch/merge (to-chan '(1 2)) (to-chan '(3 4))))))
-            """).Replace("(1 2 3 4)", "(1 2 3 4)"));
+            """));
 
     [Fact]
     public async Task Merge_takes_its_options_first() =>
