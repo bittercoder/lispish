@@ -9,18 +9,23 @@ function makeNonce() {
   return crypto.randomBytes(16).toString("base64url");
 }
 
-/**
- * The page of the panel. Scripts run only with its nonce or from the extension's own files (cspSource); nothing is
- * fetched from elsewhere. Styles may be inline because Mermaid writes a style element into each diagram it draws.
- */
-function panelHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Flow graph" }) {
-  const csp = [
+/** The policy of both panels' pages: scripts only with the nonce or from the extension's files, nothing from elsewhere. */
+function contentSecurityPolicy(nonce, cspSource) {
+  return [
     "default-src 'none'",
     `script-src 'nonce-${nonce}' ${cspSource}`,
     `style-src ${cspSource} 'unsafe-inline'`,
     `img-src ${cspSource} data:`,
     `font-src ${cspSource}`,
   ].join("; ");
+}
+
+/**
+ * The page of the panel. Scripts run only with its nonce or from the extension's own files (cspSource); nothing is
+ * fetched from elsewhere. Styles may be inline because Mermaid writes a style element into each diagram it draws.
+ */
+function panelHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Flow graph" }) {
+  const csp = contentSecurityPolicy(nonce, cspSource);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -53,13 +58,7 @@ function panelHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Flow g
  * textContent.
  */
 function liveHtml({ nonce, cspSource, viewUri, mermaidUri = "", title = "Lispish Flows" }) {
-  const csp = [
-    "default-src 'none'",
-    `script-src 'nonce-${nonce}' ${cspSource}`,
-    `style-src ${cspSource} 'unsafe-inline'`,
-    `img-src ${cspSource} data:`,
-    `font-src ${cspSource}`,
-  ].join("; ");
+  const csp = contentSecurityPolicy(nonce, cspSource);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

@@ -43,7 +43,7 @@ export function findParts(svg, graph) {
   }
   return {
     nodes,
-    edgePaths: [...svg.querySelectorAll(".edgePaths path, path.flowchart-link")].filter((p, i, all) => all.indexOf(p) === i),
+    edgePaths: [...new Set(svg.querySelectorAll(".edgePaths path, path.flowchart-link"))],
     edgeLabels: [...svg.querySelectorAll(".edgeLabels .edgeLabel")],
     doc: svg.ownerDocument,
   };

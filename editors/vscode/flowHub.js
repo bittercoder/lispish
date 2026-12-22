@@ -194,8 +194,10 @@ function createHub({ post, autoSelect = true, onFlowSeen = () => {}, onLive = ()
     liveNodes() {
       if (!current?.graph || !current.state || current.state.final) return [];
       const name = flows.get(current.key)?.name ?? current.graph.name;
+      const into = new Map();
+      for (const e of current.state.edges) into.set(e.to, [...(into.get(e.to) ?? []), e]);
       return current.graph.nodes.map((g) => ({
-        flowName: name, nodeId: g.id, loc: g.loc, node: current.state.nodes[g.id], edgesIn: current.state.edges.filter((e) => e.to === g.id),
+        flowName: name, nodeId: g.id, loc: g.loc, node: current.state.nodes[g.id], edgesIn: into.get(g.id) ?? [],
       })).filter((n) => n.node);
     },
 

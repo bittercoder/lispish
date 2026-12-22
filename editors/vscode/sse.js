@@ -29,17 +29,18 @@ function createParser(onEvent) {
 
   return {
     push(chunk) {
-      for (const ch of chunk) {
-        if (skipLf) {
-          skipLf = false;
-          if (ch === "\n") continue;
-        }
-        if (ch === "\n" || ch === "\r") {
-          line(buffer);
-          buffer = "";
-          skipLf = ch === "\r";
-        } else buffer += ch;
+      if (skipLf) {
+        skipLf = false;
+        if (chunk.startsWith("\n")) chunk = chunk.slice(1);
       }
+      buffer += chunk;
+      const ends = /\r\n|\n|\r/g;
+      let start = 0;
+      for (let m; (m = ends.exec(buffer)); start = ends.lastIndex) {
+        if (m[0] === "\r" && ends.lastIndex === buffer.length) skipLf = true; // its line feed may start the next chunk
+        line(buffer.slice(start, m.index));
+      }
+      buffer = buffer.slice(start);
     },
   };
 }
