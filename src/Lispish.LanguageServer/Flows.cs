@@ -107,7 +107,7 @@ internal static class Flows
             foreach (var clause in clauses)
                 if (ClauseKind(clause.Node) == "node") _taken.Add(Text(clause.Node.Children[0]));
             foreach (var pipeline in isPipeline ? [new Item(top, top.Start, top.End, false)] : clauses.Where(c => ClauseKind(c.Node) == "pipeline"))
-                foreach (var step in ReadPipeline(pipeline.Node, isPipeline).Steps)
+                foreach (var step in ReadPipeline(pipeline.Node, isPipeline, report: false).Steps)
                     if (step.Explicit is { } explicitId) _taken.Add(explicitId);
 
             if (isPipeline) Pipeline(top, isPipeline);
@@ -149,7 +149,7 @@ internal static class Flows
 
         private sealed record Step(Node Node, string Op, string? Explicit, string Base, bool Source, List<Item> Options);
 
-        private (FlowRef? Start, List<Step> Steps) ReadPipeline(Node clause, bool isForm)
+        private (FlowRef? Start, List<Step> Steps) ReadPipeline(Node clause, bool isForm, bool report = true)
         {
             var body = Items(clause.Children.Skip(isForm ? 2 : 1).ToList());
             var steps = new List<Step>();
@@ -172,7 +172,7 @@ internal static class Flows
 
             foreach (var item in body)
                 if (item.Node.Kind == NodeKind.List && !item.Vector && ReadStep(item.Node) is { } step) steps.Add(step);
-                else _problems.Add(new FlowProblem("bad-step", $"a pipeline step is a call of a ch/ or flow/ stage, such as (ch/map f)", item.Start, item.End, false));
+                else if (report) _problems.Add(new FlowProblem("bad-step", $"a pipeline step is a call of a ch/ or flow/ stage, such as (ch/map f)", item.Start, item.End, false));
             return (start, steps);
         }
 
@@ -219,7 +219,7 @@ internal static class Flows
                 _taken.Add(id);
                 var refs = new List<FlowRef>();
                 if (step.Source is false && previous is null && start is not null) refs.Add(start);
-                else if (previous is not null) refs.Add(new FlowRef(previous, null, null, null, null, step.Node.Start, step.Node.End));
+                else if (previous is not null) refs.Add(new FlowRef(previous, null, null, null, null, step.Node.Start, step.Node.Start)); // implied, so written nowhere
                 var (kind, op, label, detail, ports) = step.Node.Kind == NodeKind.List && StepOp(step.Node) is not null
                     ? Describe(step.Node, step.Options)
                     : ("source", "source", null, "source", null);

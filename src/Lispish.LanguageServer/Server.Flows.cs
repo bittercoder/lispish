@@ -118,7 +118,7 @@ internal sealed partial class Server
         {
             foreach (var node in form.Nodes.Where(n => n.IdEnd - n.IdStart < n.End - n.Start && n.IdStart <= offset && offset <= n.IdEnd))
                 return (form, node);
-            foreach (var r in form.Nodes.SelectMany(n => n.In).Where(r => r.Start <= offset && offset <= r.End))
+            foreach (var r in form.Nodes.SelectMany(n => n.In).Where(r => r.End > r.Start && r.Start <= offset && offset <= r.End))
                 if (form.Nodes.FirstOrDefault(n => n.Id == r.From) is { } target) return (form, target);
         }
 
@@ -152,14 +152,13 @@ internal sealed partial class Server
             // The clause that holds the cursor, or the form itself for a pipeline form, after an :in.
             var clause = top.Children.Skip(1).FirstOrDefault(c => c.Kind == NodeKind.List && c.Start < cursor && cursor <= c.End) ?? top;
             if (!clause.Children.Any(c => c.Kind == NodeKind.Atom && text[c.Start..c.End] == ":in" && c.End <= cursor)) continue;
-            var own = clause.Children is [{ Kind: NodeKind.Atom } head, ..] && clause != top ? text[head.Start..head.End] : null;
             var from = index.NameStart(cursor) ?? cursor;
             var range = index.Range(from, cursor);
             var typed = text[from..cursor];
             var form = Flows.Find(text).FirstOrDefault(f => f.Start == top.Start);
             if (form is null) return;
             var order = 0;
-            foreach (var node in form.Nodes.Where(n => n.Id != own && n.Id.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
+            foreach (var node in form.Nodes.Where(n => !(n.Start < cursor && cursor <= n.End) && n.Id.StartsWith(typed, StringComparison.OrdinalIgnoreCase)))
                 items.Insert(order, new JsonObject
                 {
                     ["label"] = node.Id, ["kind"] = 6, ["detail"] = node.Detail, ["sortText"] = $"!{order++:D4}",

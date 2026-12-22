@@ -14,7 +14,7 @@ internal sealed partial class Server
 
     private bool _inlayHintsEnabled = true, _flowLive;
     private Dictionary<string, int> _severities = [];
-    private bool _clientPullsConfiguration, _clientRefreshesHints;
+    private bool _clientPullsConfiguration, _clientRefreshesHints, _clientRefreshesLenses;
     private int _nextRequest = 100;
     private readonly Dictionary<int, Action<JsonNode?>> _pending = [];
 
@@ -22,6 +22,7 @@ internal sealed partial class Server
     {
         _clientPullsConfiguration = (bool?)parameters?["capabilities"]?["workspace"]?["configuration"] ?? false;
         _clientRefreshesHints = (bool?)parameters?["capabilities"]?["workspace"]?["inlayHint"]?["refreshSupport"] ?? false;
+        _clientRefreshesLenses = (bool?)parameters?["capabilities"]?["workspace"]?["codeLens"]?["refreshSupport"] ?? false;
         ApplySettings(parameters?["initializationOptions"]);
     }
 
@@ -61,9 +62,10 @@ internal sealed partial class Server
 
     private void Reconfigure(JsonNode? settings)
     {
-        var hints = _inlayHintsEnabled;
+        var (hints, live) = (_inlayHintsEnabled, _flowLive);
         ApplySettings(settings);
         foreach (var (uri, text) in _documents.ToList()) PublishDiagnostics(uri, Diagnose(uri, text));
+        if (live != _flowLive && _clientRefreshesLenses) Ask("workspace/codeLens/refresh", null, _ => { });
         if (hints != _inlayHintsEnabled && _clientRefreshesHints) Ask("workspace/inlayHint/refresh", null, _ => { });
     }
 

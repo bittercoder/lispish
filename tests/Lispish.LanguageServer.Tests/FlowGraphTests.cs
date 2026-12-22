@@ -351,6 +351,51 @@ public class FlowGraphTests
     }
 
     [Fact]
+    public void AMalformedPipelineStepIsReportedOnce()
+    {
+        var problems = One("(pipeline p (range 3) 42 (ch/sink println))").Problems;
+        Assert.Single(problems, p => p.Code == "bad-step");
+        var inFlow = One("(flow f (pipeline (range 3) 42 (ch/sink println)))").Problems;
+        Assert.Single(inFlow, p => p.Code == "bad-step");
+    }
+
+    [Fact]
+    public void NavigationInsideAPipelineStepIsNotTakenByTheFlow()
+    {
+        using var client = Open("(define (parse x) x)\n(pipeline p xs (ch/map parse) (ch/sink println))");
+        var definition = client.Request("textDocument/definition",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(1, 23) })["result"]!;
+        Assert.Equal(0, (int?)definition["range"]!["start"]!["line"]);
+        var hover = (string)client.Request("textDocument/hover",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(1, 23) })["result"]!["contents"]!["value"]!;
+        Assert.DoesNotContain("consumers", hover);
+    }
+
+    [Fact]
+    public void CompletionInAPipelineDoesNotOfferTheStepItself()
+    {
+        using var client = Open("(pipeline p\n  xs\n  (ch/map f :in ))");
+        var labels = client.Request("textDocument/completion",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["position"] = TestClient.Position(2, 17) })["result"]!["items"]!.AsArray()
+            .Select(i => (string?)i!["label"]).ToList();
+        Assert.Contains("xs", labels);
+        Assert.DoesNotContain("f", labels);
+    }
+
+    [Fact]
+    public void TurningWatchLiveOnAsksTheClientToRefreshItsLenses()
+    {
+        using var client = new TestClient();
+        client.Initialize(null, lensRefresh: true);
+        client.Open(Uri, Triage);
+        client.Notify("workspace/didChangeConfiguration", new JsonObject
+        {
+            ["settings"] = new JsonObject { ["lispish"] = new JsonObject { ["flow"] = new JsonObject { ["live"] = true } } }
+        });
+        client.ServerRequest("workspace/codeLens/refresh");
+    }
+
+    [Fact]
     public void DefinitionOfAnInputReferenceIsTheNodeClause()
     {
         using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/map inc) :in a)\n  (c (flow/sink println) :in b))");

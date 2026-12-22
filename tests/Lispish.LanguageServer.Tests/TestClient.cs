@@ -145,11 +145,12 @@ internal sealed class TestClient : IDisposable
     }
 
     /// <summary>Initializes with options, and optionally says that the client can be asked for its configuration.</summary>
-    public JsonNode Initialize(JsonNode? options, bool pull = false, bool refresh = false)
+    public JsonNode Initialize(JsonNode? options, bool pull = false, bool refresh = false, bool lensRefresh = false)
     {
         var workspace = new JsonObject();
         if (pull) workspace["configuration"] = true;
         if (refresh) workspace["inlayHint"] = new JsonObject { ["refreshSupport"] = true };
+        if (lensRefresh) workspace["codeLens"] = new JsonObject { ["refreshSupport"] = true };
         var result = Request("initialize", new JsonObject
         {
             ["processId"] = null,

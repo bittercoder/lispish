@@ -87,8 +87,8 @@ async function showFlowGraph(context, media, uri, index) {
     return;
   }
 
-  const key = `${target.toString()}#${graph.name}`;
-  let state = flowPanels.get(key);
+  // Two forms of one name are two panels, told apart by where they are among the document's forms.
+  let state = [...flowPanels.values()].find((s) => s.uri === target.toString() && s.name === graph.name && s.index === graph.index);
   if (state) {
     state.panel.reveal(vscode.ViewColumn.Beside, true);
   } else {
@@ -97,9 +97,9 @@ async function showFlowGraph(context, media, uri, index) {
       localResourceRoots: [vscode.Uri.file(media)],
       retainContextWhenHidden: true,
     });
-    state = { panel, uri: target.toString(), name: graph.name, index: graph.index, graph, ready: false };
-    flowPanels.set(key, state);
-    panel.onDidDispose(() => flowPanels.delete(key));
+    state = { panel, uri: target.toString(), name: graph.name, index: graph.index, graph, ready: false, asked: 0 };
+    flowPanels.set(state, state);
+    panel.onDidDispose(() => flowPanels.delete(state));
     panel.webview.onDidReceiveMessage((message) => onFlowMessage(state, message));
     const asUri = (file) => panel.webview.asWebviewUri(vscode.Uri.file(path.join(media, file))).toString();
     panel.webview.html = flowModel.panelHtml({
@@ -120,11 +120,20 @@ function postFlowGraph(state) {
 
 async function updateFlowPanel(state) {
   if (!client) return;
-  const graph = await client.sendRequest("lispish/flowGraph", { textDocument: { uri: state.uri }, name: state.name, index: state.index });
-  if (!graph) return;
-  state.graph = graph;
-  state.index = graph.index;
-  postFlowGraph(state);
+  const ask = ++state.asked; // an answer that is not to the latest question is out of date
+  try {
+    // The form is followed by its name, and by its place if it was renamed.
+    const where = { textDocument: { uri: state.uri }, index: state.index };
+    const graph =
+      (await client.sendRequest("lispish/flowGraph", { ...where, name: state.name })) ??
+      (await client.sendRequest("lispish/flowGraph", where));
+    if (ask !== state.asked) return;
+    state.graph = graph ?? null;
+    if (graph) Object.assign(state, { name: graph.name, index: graph.index });
+    postFlowGraph(state);
+  } catch (error) {
+    console.warn(`Lispish: could not update the flow graph: ${error}`);
+  }
 }
 
 async function onFlowMessage(state, message) {
