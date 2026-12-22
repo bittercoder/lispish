@@ -89,10 +89,14 @@
     overflow: auto;
 }
 
-/* The textarea lies over a coloured copy of its text. The copy sizes them both, and the editor scrolls them. */
+/* The textarea lies over a coloured copy of its text. The copy sizes them both, and the editor scrolls them.
+   The text is the least that the column may be, and the width of the editor the most. The other way round, as
+   minmax(100%, max-content), the column stays as wide as the editor however long the text is, as a track only grows to
+   max-content when there is free space, and then the textarea is narrower than its text and scrolls by itself when
+   the selection is dragged past the edge, away from the copy. */
 .lispish-layers {
     display: grid;
-    grid-template-columns: minmax(100%, max-content);
+    grid-template-columns: minmax(max-content, 100%);
 }
 
 .lispish-layers > * {
