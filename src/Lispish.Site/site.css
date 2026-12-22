@@ -749,3 +749,186 @@ td code {
 .lispish-rule-arc::before { border-width: 0.1em 0 0 0.1em; }
 .lispish-rule-arc::before { border-top-left-radius: 50%; }
 .lispish-rule-bl::before { top: 0; bottom: calc(50% - 0.05em); border-width: 0 0 0.1em 0.1em; border-bottom-left-radius: 50%; }
+
+/* The home page. */
+.article:has(.hero) > h1:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.hero {
+    padding: 40px 0 8px;
+    text-align: center;
+}
+
+.hero .headline {
+    margin: 8px 0 16px;
+    font-size: clamp(34px, 6vw, 60px);
+    line-height: 1.08;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+
+.hero .headline em {
+    font-style: normal;
+    color: var(--coral);
+}
+
+.hero .lede {
+    max-width: 640px;
+    margin: 0 auto 24px;
+    font-size: 19px;
+    color: var(--muted);
+}
+
+.hero .cta {
+    margin: 0;
+}
+
+.button {
+    display: inline-block;
+    margin: 4px;
+    padding: 9px 20px;
+    border: 1.5px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.button.outline {
+    background: none;
+    color: var(--accent);
+}
+
+.button:hover {
+    text-decoration: none;
+    filter: brightness(1.08);
+}
+
+pre.repl {
+    max-width: 640px;
+    margin: 32px auto;
+    padding: 12px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--code-bg);
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+pre.repl .p {
+    color: var(--teal);
+}
+
+pre.repl .o {
+    color: var(--muted);
+}
+
+.courses {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin: 32px 0;
+}
+
+.courses > div {
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.courses small {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--coral);
+}
+
+.courses h3 {
+    margin: 2px 0 4px;
+}
+
+.courses p,
+.honest p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.honest {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+    margin: 0 0 32px;
+    padding: 24px 28px;
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+}
+
+.honest h3 {
+    margin: 0 0 4px;
+}
+
+/* Another language beside Lispish: the other on the left, Lispish on the right, with a line between. It is a
+   lispish-code, which sets the frame and the colours. */
+.compare-head,
+.compare-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.compare-head span {
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--code-bg);
+    font: 600 12px var(--sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.compare-head span + span,
+.compare-row > pre + pre {
+    border-left: 1px solid var(--line);
+}
+
+.compare-head span:last-child {
+    color: var(--accent);
+}
+
+.compare-row + .compare-row {
+    border-top: 1px solid var(--line);
+}
+
+
+@media (max-width: 640px) {
+    .compare-head,
+    .compare-row {
+        grid-template-columns: 1fr;
+    }
+
+    .compare-head span + span {
+        display: none;
+    }
+
+    .compare-row > pre + pre {
+        border-left: 0;
+        border-top: 1px dashed var(--line);
+    }
+}
+
+/* C# and Clojure, coloured roughly. The colours are those of Lispish's code, so that the two sides agree. */
+.tok-keyword,
+.tok-head { color: var(--coral); }
+.tok-string { color: var(--teal); }
+.tok-comment { color: var(--muted); font-style: italic; }
+.tok-number { color: var(--amber); }
+.tok-type { color: var(--iris); }
+
+/* A session of the REPL. */
+.tok-prompt { color: var(--teal); user-select: none; }
+.tok-output { color: var(--muted); }

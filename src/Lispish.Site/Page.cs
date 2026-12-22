@@ -221,6 +221,51 @@ public sealed record Page(
 
         public List<Example> Examples { get; } = [];
 
+        // Another language beside Lispish, as rows of a table: the other on the left and Lispish on the right. A row is
+        // the text between lines of ===, and its sides are the text either side of a line of ---. Neither is run.
+        private void WriteCompare(HtmlRenderer renderer, FencedCodeBlock fence)
+        {
+            var language = fence.Arguments?.Trim() switch
+            {
+                "csharp" => new KeyValuePair<string, string>("csharp", "C#"),
+                "clojure" => new KeyValuePair<string, string>("clojure", "Clojure"),
+                var other => throw new SiteException(
+                    $"{path}:{fence.Line + 1}: a compare fence is for csharp or clojure, not '{other}'")
+            };
+
+            renderer.EnsureLine();
+            renderer.Write($"<div class=\"compare lispish-code\">\n<div class=\"compare-head\"><span>{language.Value}</span><span>Lispish</span></div>\n");
+            var row = new List<string>();
+            var first = fence.Line + 2;
+            void Flush()
+            {
+                var split = row.IndexOf("---");
+                if (split < 0)
+                    throw new SiteException($"{path}:{first}: a row of a compare fence needs a line of --- between its sides");
+                renderer.Write("<div class=\"compare-row\"><pre class=\"compare-other\"><code>")
+                    .Write(Highlight.Html(language.Key, string.Join('\n', row.Take(split)).Trim('\n')))
+                    .Write("</code></pre><pre class=\"compare-lispish\"><code>")
+                    .Write(ExampleHtml.Code(string.Join('\n', row.Skip(split + 1)).Trim('\n')))
+                    .Write("</code></pre></div>\n");
+                row.Clear();
+            }
+
+            var number = fence.Line + 1;
+            foreach (var line in fence.Lines.ToString().Split('\n'))
+            {
+                number++;
+                if (line.TrimEnd() == "===")
+                {
+                    Flush();
+                    first = number + 1;
+                }
+                else row.Add(line.TrimEnd('\r'));
+            }
+            Flush();
+            renderer.Write("</div>");
+            renderer.WriteLine();
+        }
+
         protected override void Write(HtmlRenderer renderer, CodeBlock block)
         {
             // A sample of an error has its frame drawn as the frame of one that is run is.
@@ -229,6 +274,43 @@ public sealed record Page(
             {
                 renderer.EnsureLine();
                 renderer.Write("<pre><code class=\"language-text\">").Write(Ruled(text)).Write("\n</code></pre>");
+                renderer.WriteLine();
+                return;
+            }
+
+            if (block is FencedCodeBlock { Info: "compare" } compare)
+            {
+                WriteCompare(renderer, compare);
+                return;
+            }
+
+            if (block is FencedCodeBlock { Info: "csharp" or "clojure" } other)
+            {
+                renderer.EnsureLine();
+                renderer.Write($"<pre><code class=\"language-{other.Info}\">")
+                    .Write(Highlight.Html(other.Info, other.Lines.ToString().TrimEnd('\n', '\r')))
+                    .Write("\n</code></pre>");
+                renderer.WriteLine();
+                return;
+            }
+
+            if (block is FencedCodeBlock { Info: "sh" or "bash" or "shell" } shell)
+            {
+                renderer.EnsureLine();
+                renderer.Write($"<pre><code class=\"language-{shell.Info}\">")
+                    .Write(Highlight.Html("sh", shell.Lines.ToString().TrimEnd('\n', '\r')))
+                    .Write("\n</code></pre>");
+                renderer.WriteLine();
+                return;
+            }
+
+            // A session of the REPL is shown in the frame that code is, with the prompt and what it printed set apart.
+            if (block is FencedCodeBlock { Info: "repl" } session)
+            {
+                renderer.EnsureLine();
+                renderer.Write("<div class=\"lispish-code\"><pre><code>")
+                    .Write(Highlight.Html("repl", session.Lines.ToString().TrimEnd('\n', '\r')))
+                    .Write("</code></pre></div>");
                 renderer.WriteLine();
                 return;
             }
