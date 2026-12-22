@@ -299,6 +299,18 @@ public class FlowGraphTests
     }
 
     [Fact]
+    public void FlowGraphByNameFollowsAFormThatHasMovedAndFallsBackToTheIndex()
+    {
+        using var client = Open("(flow x (s (flow/source xs)) (k (flow/sink println) :in s))\n(flow b (s (flow/source xs)) (k (flow/sink println) :in s))\n(flow x (s (flow/source xs)) (k (flow/sink println) :in s))");
+        JsonNode Ask(string name, int index) => client.Request("lispish/flowGraph",
+            new JsonObject { ["textDocument"] = TestClient.Uri(Uri), ["name"] = name, ["index"] = index })["result"]!;
+        Assert.Equal(1, (int?)Ask("b", 0)["index"]);
+        Assert.Equal(2, (int?)Ask("x", 2)["index"]);
+        Assert.Equal(0, (int?)Ask("x", 1)["index"]);
+        Assert.Null(Ask("gone", 0));
+    }
+
+    [Fact]
     public void ProblemsArePublishedAsDiagnosticsOnTheClause()
     {
         using var client = Open("(flow f\n  (a (flow/source xs))\n  (b (flow/sink println) :in nope))");

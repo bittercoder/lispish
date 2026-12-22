@@ -14,16 +14,20 @@ internal sealed partial class Server
 
     // ---- the graph of a form, for the client to draw
 
-    // lispish/flowGraph { textDocument, position? | index? } gives the graph of the form at the position, or the form of
-    // that index among the document's flow forms (the first by default), or null when there is none.
+    // lispish/flowGraph { textDocument, position? | index? [, name?] } gives the graph of the form at the position, or the
+    // form of that index among the document's flow forms (the first by default), or null when there is none. With a name
+    // it is the form of that name nearest the index, which is how a panel keeps to its form as others are added above it.
     private JsonNode? FlowGraph(JsonNode? parameters)
     {
         var text = TextOf(parameters);
         var index = new TextIndex(text);
         var forms = Flows.Find(text);
-        var at = parameters!["position"] is { } position
-            ? forms.ToList().FindIndex(f => f.Start <= CursorOffset(index, parameters) && CursorOffset(index, parameters) <= f.End)
-            : (int?)parameters["index"] ?? 0;
+        var wanted = (int?)parameters!["index"] ?? 0;
+        var at = parameters["name"] is { } name
+            ? Enumerable.Range(0, forms.Count).Where(i => forms[i].Name == (string)name!).OrderBy(i => Math.Abs(i - wanted)).DefaultIfEmpty(-1).First()
+            : parameters["position"] is not null
+                ? forms.ToList().FindIndex(f => f.Start <= CursorOffset(index, parameters) && CursorOffset(index, parameters) <= f.End)
+                : wanted;
         return at >= 0 && at < forms.Count ? GraphJson(forms[at], at, index) : null;
     }
 

@@ -66,3 +66,8 @@ BenchmarkDotNet.Artifacts/
 node_modules/
 pnpm-lock.yaml
 .claude/worktrees/
+
+# The panel of the VS Code extension draws with copies of files kept elsewhere (editors/vscode/scripts/vendor-media.js)
+editors/vscode/media/mermaid.min.js
+editors/vscode/media/mermaid.LICENSE
+editors/vscode/media/lispish-visuals.js

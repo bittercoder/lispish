@@ -14,7 +14,8 @@
   "main": "./extension.js",
   "activationEvents": [
     "onLanguage:lispish",
-    "onDebugResolve:lispish"
+    "onDebugResolve:lispish",
+    "onCommand:lispish.showFlowGraph"
   ],
   "contributes": {
     "languages": [
@@ -149,6 +150,11 @@
           },
           "default": [],
           "description": "Arguments for the debug adapter, such as [\"run\", \"--project\", \"src/Lispish.DebugAdapter\", \"--no-launch-profile\"] for dotnet."
+        },
+        "lispish.flow.live": {
+          "type": "boolean",
+          "default": false,
+          "description": "Offer \"Watch live\" above each flow, for watching a running flow in its graph. It needs the live flow support, which is not part of the editor yet, so it is off."
         }
       }
     },
@@ -156,6 +162,16 @@
       {
         "command": "lispish.restartServer",
         "title": "Lispish: Restart Language Server"
+      },
+      {
+        "command": "lispish.showFlowGraph",
+        "title": "Lispish: Show Flow Graph",
+        "enablement": "editorLangId == lispish || resourceLangId == lispish"
+      },
+      {
+        "command": "lispish.watchFlow",
+        "title": "Lispish: Watch Flow Live",
+        "enablement": "config.lispish.flow.live"
       }
     ],
     "breakpoints": [
@@ -234,7 +250,15 @@
           }
         ]
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "lispish.watchFlow",
+          "when": "config.lispish.flow.live"
+        }
+      ]
+    }
   },
   "dependencies": {
     "vscode-languageclient": "^9.0.1"
