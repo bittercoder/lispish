@@ -1,7 +1,8 @@
 # Drawing a flow
 
 A [flow graph](flow-spec.md) is plain data, so it can be drawn without running it. `flow/->ascii`, `flow/->mermaid` and
-`flow/->dot` each take a graph, or a snapshot of one that says what each node is doing, and give text. They only read the
+`flow/->dot` each take a graph, or a snapshot of one that says what each node is doing, and give text, as does `flow/->svg`,
+which draws the picture itself. They only read the
 data, so the same graph always gives the same text, whatever order a map happens to keep its entries in. The text never
 ends with a newline.
 
@@ -11,7 +12,9 @@ each example defines again so that it runs by itself.
 ## Showing a graph
 
 A graph is displayable, so evaluating one draws it where the output can show a diagram (this page does), and gives
-its ASCII text where it cannot:
+its ASCII text where it cannot. Its display has three forms: the ASCII text, the Mermaid diagram (`text/vnd.mermaid`) and
+the SVG picture (`image/svg+xml`). A page draws the Mermaid, and a terminal that can show images draws the SVG, with
+nothing installed (see [Rich output](visuals.md)):
 
 ```lisp
 (define (add graph id descriptor & refs)
@@ -171,6 +174,46 @@ Labels are escaped so that quotes, brackets and the like are drawn as written.
 ;out>   "batch" -> "save-batch";
 ;out> }
 ```
+
+## SVG
+
+`flow/->svg` draws the graph itself as a standalone SVG document, with a `viewBox`, left to right, with no script and no
+style sheet, so any viewer shows it as it is and the terminal can draw it with no tool at all. The same graph always gives the
+same text.
+
+A node goes in a layer by the longest path to it, so that every edge goes to the right (an edge that closes a cycle bends
+back below the graph). The nodes of a layer are put in the order that brings each near those it is joined to, and the nodes of
+a subflow stay together inside a box with its name. A node has the shape of its kind: a source is a stadium, a stage a rounded
+box, a split or pub a diamond, a merge a circle, a mult a hexagon and a sink a box with a double border. It has its name, in
+the second line what it does, and a badge, such as `x4`, where it runs in parallel. An edge is a curve with an arrowhead, and
+the port and buffer it has are written beside it; an edge that skips layers has them just before its arrow.
+
+A snapshot fills each node with the colour of its state (idle, running, blocked, failed or done, which is also its class
+beside `node`) and writes the occupancy of each edge, with a bar of how full a bounded one is.
+
+The option `:theme` is `:light` (the default) or `:dark`, which change the colours, all of which are written out in the
+picture:
+
+```lisp
+(define (add graph id descriptor & refs)
+  (flow/append-node graph id (flow/node descriptor refs {:id id})))
+(define (identity-fn x) x)
+
+(define orders
+  (-> (flow/graph 'orders-etl)
+      (add 'orders-queue (flow/source (list 1 2 3)))
+      (add 'parse-order (flow/map identity-fn :parallel 4) 'orders-queue)
+      (add 'save-batch (flow/each identity-fn) 'parse-order)))
+
+(.StartsWith (flow/->svg orders) "<svg ")
+;=> true
+(.Contains (flow/->svg orders :theme :dark) "#0d1117")
+;=> true
+(.Contains (flow/->svg orders) "orders-queue")
+;=> true
+```
+
+`(display "image/svg+xml" (flow/->svg orders))` shows it by itself, as an image where the output can draw one.
 
 ## Subflows
 

@@ -70,7 +70,8 @@ replaces the earlier one, as a live view needs to change.
 
 Each thing a run shows reaches the host as an output of a kind: printed text, a value, an error, a request to clear,
 or, for a displayable value, a rich output. A rich output has its plain text, its bundle, the media type that is best
-drawn (the first that is not `text/plain`) and the id, if there is one. A host that does not know the media type shows
+drawn (the first that is not `text/plain`) and the id, if there is one. The forms come in the order of their names after the
+plain text, but with the images last, so that a page draws the Mermaid of a flow, which it can restyle, and not its SVG. A host that does not know the media type shows
 the plain text.
 
 In the browser, what draws a media type is found in a registry of renderers (`lispish-visuals.js`), which draws:
@@ -91,10 +92,16 @@ looks for them in the environment (`TERM_PROGRAM`, `TERM`, `KITTY_WINDOW_ID`, or
 draws nothing when output is redirected or when it runs inside tmux or screen, which do not pass the images on.
 
 The image is drawn at its natural size, but no wider than the terminal, and the next output follows below it. A bundle
-is drawn from the first form that can be made into a PNG:
+is drawn from the first form that can be made into a PNG, the images before the forms they were drawn from (so that a flow
+is drawn from its SVG, which needs nothing, and not from its Mermaid, which needs `mmdc`):
 
 * `image/png`, whose data is the PNG in base64, is drawn as it is.
-* `image/svg+xml` is made into a PNG by `rsvg-convert` or `resvg`, if either is on the path.
+* `image/svg+xml` is made into a PNG by the REPL itself, with no tool, if it is a document that [`flow/->svg`](flow-render.md)
+  could have written: rectangles, circles, polygons, paths of lines and cubic curves, and text, with colours written as
+  hex digits on each element. Text is drawn in a small built-in 5 by 7 bitmap font of ASCII (anything else is a question
+  mark), so it is plain rather than pretty, and drawn at twice the size of the picture for the sake of its edges. A picture
+  that uses more (a style sheet, a transform, a gradient, an image) is left to `rsvg-convert` or `resvg`, if either is on
+  the path.
 * `text/vnd.mermaid` is made into a PNG by `mmdc`, the command of
   [mermaid-cli](https://github.com/mermaid-js/mermaid-cli), if it is on the path.
 
