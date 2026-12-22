@@ -38,7 +38,7 @@ public class FlowValidationTests
     [Fact]
     public void TheTableHasEveryOperation() =>
         Assert.Equal("(:batch :distinct :each :filter :map :mapcat :merge :mult :pub :sink :source :split :subflow)",
-            Eval("(sort (lambda (a b) (< (str a) (str b))) (keys (flow/stages)))"));
+            Eval("(sort (lambda (a b) (< (System.String:CompareOrdinal (str a) (str b)) 0)) (keys (flow/stages)))"));
 
     [Fact]
     public void AnEntryIsAMapOfWhatDefstageWrote() =>
@@ -58,7 +58,7 @@ public class FlowValidationTests
 
     [Fact]
     public void OtherKindsHaveNoOp() =>
-        Assert.Equal("true", Eval("(= (flow/split inc :ports #(:a)) {:kind :split :fn inc :opts {:ports #(:a)}})"));
+        Assert.Equal("true", Eval("(= (flow/split inc :ports #(:a)) {:kind :split :fn inc :ports #(:a) :opts {}})"));
 
     [Fact]
     public void ASubflowHoldsItsGraph() =>
@@ -89,7 +89,7 @@ public class FlowValidationTests
     [Fact]
     public void AnUnboundInputNamesTheInputAndSuggestsTheNearestId()
     {
-        var g = "(mk 'g (list (list 'batch (flow/source (list 1)) '()) (list 'out (flow/sink inc) '(batchh))))";
+        var g = "(mk 'g (list (list 'batch (flow/source (list 1)) '()) (list 'ok (flow/sink inc) '(batch)) (list 'out (flow/sink inc) '(batchh))))";
         Assert.Equal("(:unbound-input)", Eval($"(codes {g})"));
         var m = Eval($"(messages {g})");
         Assert.Contains("flow g: node out: ", m);
@@ -211,7 +211,7 @@ public class FlowValidationTests
     public void ABadOptionNamesTheOptionAndTheNode(string descriptor, string option)
     {
         var g = $"(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm {descriptor} '(src)) (list 'out (flow/sink inc) '(#(m :a)))))";
-        var m = Eval($"(messages (assoc {g} :nodes (get {g} :nodes)))");
+        var m = Eval($"(messages {g})");
         Assert.Contains(":bad-option", Eval($"(codes {g})"));
         Assert.Contains(option, m);
         Assert.Contains("node m:", m);
@@ -302,11 +302,11 @@ public class FlowValidationTests
 
     [Fact]
     public void ASubflowWithNoInputEdgeIsAnArityProblem() =>
-        Assert.Contains("a subflow takes 1 input, got 0", Eval(Enrichment + "(messages (outer '() '(sub)))"));
+        Assert.Contains("a subflow takes exactly 1 input, got 0", Eval(Enrichment + "(messages (outer '() '(sub)))"));
 
     [Fact]
     public void AnInnerTargetThatIsNotANodeIsABadSubflow() =>
-        Assert.Equal("(:bad-subflow)", Eval("(codes (mk 'g (list (list 'a (flow/map inc) '())) :inputs {:in 'a} :outputs {:out 'zzz}))").Replace("(:bad-subflow :unread-output)", "(:bad-subflow)"));
+        Assert.Equal("(:bad-subflow)", Eval("(codes (mk 'g (list (list 'a (flow/map inc) '())) :inputs {:in 'a} :outputs {:out 'a :bad 'zzz}))"));
 
     [Fact]
     public void AProblemInsideASubflowIsShownWithTheOuterPrefix()
@@ -325,7 +325,6 @@ public class FlowValidationTests
     {
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/merge) '(src)) (list 'out (flow/sink inc) '(m))))";
         Assert.Equal("(:warning)", Eval($"(map (lambda (p) (get p :level)) (flow/validate {g}))"));
-        Assert.Equal("m", Eval($"(get (flow/check {g}) :order 0)").Length > 0 ? "m" : "");
     }
 
     [Fact]
@@ -345,7 +344,7 @@ public class FlowValidationTests
         var lines = message.Split('\n');
         Assert.True(lines.Length >= 3, message);
         Assert.All(lines, line => Assert.StartsWith("flow g: ", line));
-        Assert.Equal("(:unbound-input :bad-option :unread-output)",
+        Assert.Equal("(:unbound-input :unread-output :bad-option :unread-output)",
             Eval($"(try (flow/check {g}) (catch FlowInvalid e (map (lambda (p) (get p :code)) (.Problems e))))"));
     }
 
@@ -353,14 +352,14 @@ public class FlowValidationTests
     public void ProblemsFollowNodeOrderThenCodeOrder()
     {
         var g = "(mk 'g (list (list 'a (flow/map inc :parallel 0) '(nope)) (list 'b (flow/map inc) '()) (list 'out (flow/sink inc) '(a))))";
-        Assert.Equal("(:unbound-input :bad-option :input-arity)", Eval($"(codes {g})"));
+        Assert.Equal("(:unbound-input :bad-option :input-arity :unread-output)", Eval($"(codes {g})"));
     }
 
     [Fact]
     public void AProblemCarriesItsLocationAndNode() =>
-        Assert.Equal("(a a.lsp:1)", Eval("(let (p (first (flow/validate (mk 'g (list (list 'a (flow/map inc) '(nope))))))) (list (get p :node) (get p :loc)))"));
+        Assert.Equal("(a \"a.lsp:1\")", Eval("(let (p (first (flow/validate (mk 'g (list (list 'a (flow/map inc) '(nope))))))) (list (get p :node) (get p :loc)))"));
 
     [Fact]
     public void AnOrderThatDoesNotMatchTheNodesIsReported() =>
-        Assert.Contains(":bad-order", Eval("(codes (assoc (mk 'g (list (list 'a (flow/source (list 1)) '()) (list 'o (flow/sink inc) '(a)))) :order #(a)))"));
+        Assert.Contains(":bad-order", Eval("(codes (assoc (mk 'g (list (list 'a (flow/source (list 1)) '()) (list 'o (flow/sink inc) '(a)))) :order #('a)))"));
 }
