@@ -44,7 +44,7 @@ public sealed partial class Evaluator
     }
 
     // 53 and 24 are the significand bits; -1074 and -149 the exponents of the lowest bit of a subnormal.
-    private static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
+    internal static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
         RoundRatio(numerator, denominator, 53, -1074);
 
     // The result already has float precision, so the cast is exact (or infinity if too large).

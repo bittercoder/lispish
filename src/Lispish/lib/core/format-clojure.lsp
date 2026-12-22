@@ -17,6 +17,26 @@
 (define (%needs-number name x)
   (if (number? x) x (%format-fail "cj-format: " name " needs a number, got " (pr-str x))))
 
+; The digits of a number that is not negative, in a radix up to 16, in front of those already found. Written here
+; because .NET has no octal or binary for a BigInteger, and writes a large one in hex with a 0 in front.
+(define (%radix-digits n radix digits)
+  (let (found (str (.Substring "0123456789abcdef" (rem n radix) 1) digits))
+    (if (< n radix) found (%radix-digits (quot n radix) radix found))))
+
+; x in the radix, with a - in front of a negative one.
+(define (%signed-radix x radix)
+  (if (< x 0)
+      (str "-" (%radix-digits (- 0 x) radix ""))
+      (%radix-digits x radix "")))
+
+; %x and %o, as Java writes them: a negative number that fits a long shows as its two's complement.
+(define (%java-radix x radix)
+  (if (and (< x 0) (>= x System.Int64:MinValue))
+      (if (equals radix 16)
+          (net-format "x" (cast System.Int64 x))
+          (System.Convert:ToString (cast System.Int64 x) radix))
+      (%signed-radix x radix)))
+
 ; What a directive makes of its argument, before it is padded.
 (define (%format-value conversion commas precision x)
   (case conversion
@@ -25,8 +45,9 @@
     "S" (.ToUpperInvariant (%format-value "s" commas precision x))
     "c" (str x)
     "d" (net-format (if commas "N0" "D") (%needs-integer "%d" x))
-    ("x" "X") (net-format conversion (%needs-integer (str "%" conversion) x))
-    "o" (System.Convert:ToString (%needs-integer "%o" x) 8)
+    "x" (%java-radix (%needs-integer "%x" x) 16)
+    "X" (.ToUpperInvariant (%java-radix (%needs-integer "%X" x) 16))
+    "o" (%java-radix (%needs-integer "%o" x) 8)
     "b" (if x "true" "false")
     "f" (net-format (str (if commas "N" "F") (or precision 6)) (%needs-number "%f" x))
     "e" (net-format (str "0." (.PadLeft "" (or precision 6) #\0) "e+00") (%needs-number "%e" x))

@@ -20,7 +20,7 @@ public record BigIntValue(BigInteger Value) : AtomBase
 /// An exact fraction, always in lowest terms with a denominator greater than one. Create with
 /// <see cref="Numbers.Ratio"/>, which reduces the fraction and collapses whole numbers to integers.
 /// </summary>
-public record RatioValue : AtomBase
+public record RatioValue : AtomBase, IFormattable
 {
     public BigInteger Numerator { get; }
     public BigInteger Denominator { get; }
@@ -32,6 +32,11 @@ public record RatioValue : AtomBase
     }
 
     public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
+
+    // String.Format with a format such as N2 shows the value as a double, and without one as the fraction.
+    public string ToString(string? format, IFormatProvider? provider) => string.IsNullOrEmpty(format)
+        ? ToSyntax()
+        : Evaluator.RatioToDouble(Numerator, Denominator).ToString(format, provider);
 
     public override string ToSyntax() =>
         Numerator.ToString(CultureInfo.InvariantCulture) + "/" + Denominator.ToString(CultureInfo.InvariantCulture);
