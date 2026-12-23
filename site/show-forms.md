@@ -43,8 +43,8 @@ before drawing it.
 covers the types it recognises.
 
 ```lisp
-(show-image "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
-;=> [image/png, 70 bytes]
+(show-image "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEV8bPBc0LgiB9HrAAAAGklEQVR42mNgYPj/H4IHB2NwuYaBYTR88DIA8wL/AcYaMQYAAAAASUVORK5CYII=")
+;=> [image/png, 101 bytes]
 ```
 
 ## Data

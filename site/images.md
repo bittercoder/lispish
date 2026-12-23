@@ -3,11 +3,11 @@
 `show-image` shows the bytes of a PNG, JPEG, GIF or WebP file as a picture. It reads the type from the first bytes.
 
 ```lisp
-(define bytes (System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+(define bytes (System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEV8bPBc0LgiB9HrAAAAGklEQVR42mNgYPj/H4IHB2NwuYaBYTR88DIA8wL/AcYaMQYAAAAASUVORK5CYII="))
 (image-type bytes)
 ;=> "image/png"
 (show-image bytes)
-;=> [image/png, 70 bytes]
+;=> [image/png, 101 bytes]
 ```
 
 The plain text gives the type and size. A [bundle](displayables.md#bundles) holds only strings, so the picture goes in
@@ -26,8 +26,8 @@ A byte array that holds one of those four formats is displayable without `show-i
 or an HTTP response. Any other byte array shows as an ordinary value.
 
 ```lisp
-(System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
-;=> [image/png, 70 bytes]
+(System.Convert:FromBase64String "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAQMAAACQp+OdAAAABlBMVEV8bPBc0LgiB9HrAAAAGklEQVR42mNgYPj/H4IHB2NwuYaBYTR88DIA8wL/AcYaMQYAAAAASUVORK5CYII=")
+;=> [image/png, 101 bytes]
 ```
 
 `show-image` also takes base64 text, from a web API for example.
