@@ -29,7 +29,10 @@ public sealed partial class Evaluator
         var entries = ProcessSystem.Entries(process).Select(e => (((KeywordValue)e.Item1).Name, e.Item2)).ToList();
         entries.Add(("mailbox", new List([.. process.Mailbox.Snapshot()])));
         var status = entries.First(e => e.Name == "status").Item2 is KeywordValue k ? k.Name : "running";
-        return new DebugProcess(process.Pid.Id, process.Name, status, entries);
+        return new DebugProcess(process.Pid.Id, process.Name, status, entries)
+        {
+            OnProcessThread = process.Mailbox.Scheduler.IsCurrent,
+        };
     }
 
     internal string? ProcessName(long pid) => _processes?.NameOf(pid);

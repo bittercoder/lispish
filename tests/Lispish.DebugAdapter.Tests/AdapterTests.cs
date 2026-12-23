@@ -38,11 +38,20 @@ internal sealed class Client : IDisposable
         }
     }
 
-    public JsonNode Event(string name)
+    /// <summary>The next event of this name. The stops that only say what a stop holds are left to <see cref="Held"/>.</summary>
+    public JsonNode Event(string name) => First(e => e["event"]?.GetValue<string>() == name && !IsHeld(e));
+
+    /// <summary>The next stopped event for a process that is held by a stop in another.</summary>
+    public JsonNode Held() => First(IsHeld);
+
+    private static bool IsHeld(JsonNode e) =>
+        e["event"]?.GetValue<string>() == "stopped" && e["body"]!["preserveFocusHint"]?.GetValue<bool>() == true;
+
+    private JsonNode First(Predicate<JsonNode> wanted)
     {
         while (true)
         {
-            if (_events.FindIndex(e => e["event"]?.GetValue<string>() == name) is >= 0 and var found)
+            if (_events.FindIndex(wanted) is >= 0 and var found)
             {
                 var result = _events[found];
                 _events.RemoveAt(found);
@@ -327,6 +336,50 @@ public sealed partial class AdapterTests : IDisposable
             Assert.True(reply["success"]!.GetValue<bool>(), reply.ToJsonString());
             return reply["body"]!["result"]!.GetValue<string>();
         }
+    }
+
+    [Fact]
+    public void AStopInAProcessMarksTheProcessesItHoldsAsStopped()
+    {
+        var path = Program(Workers);
+        Start(path, null, (path, [3]));
+        var stopped = _client.Event("stopped")["body"]!;
+        Assert.False(stopped["allThreadsStopped"]!.GetValue<bool>()); // the main code goes on
+
+        var held = _client.Held()["body"]!;
+        Assert.False(held["allThreadsStopped"]!.GetValue<bool>());
+        Assert.NotEqual(stopped["threadId"]!.GetValue<int>(), held["threadId"]!.GetValue<int>());
+        Assert.NotEqual(1, held["threadId"]!.GetValue<int>());
+        Assert.Equal($"Held by a stop in process {stopped["threadId"]!.GetValue<int>() - 1}", held["description"]!.GetValue<string>());
+
+        // Stepping lets it go again, which the editor has to be told: it takes it that only one thread went on.
+        _client.Request("next", new JsonObject { ["threadId"] = stopped["threadId"]!.GetValue<int>() });
+        var continued = _client.Event("continued")["body"]!;
+        Assert.Equal(held["threadId"]!.GetValue<int>(), continued["threadId"]!.GetValue<int>());
+        Assert.False(continued["allThreadsContinued"]!.GetValue<bool>());
+
+        _client.Event("stopped"); // the other process, which then has its message
+        _client.Request("continue");
+        _client.Event("terminated");
+    }
+
+    [Fact]
+    public void AStopInTheMainCodeMarksNoOtherThreadAsStopped()
+    {
+        var path = Program("""
+            (define-async (waiter) (receive :go nil))
+            (define w (spawn (async-lambda () (await (waiter)))))
+            (println "stop here")
+            (send w :go)
+            (await (wait-exit w))
+            """);
+        Start(path, null, (path, [3]));
+        var stopped = _client.Event("stopped")["body"]!;
+        Assert.Equal(1, stopped["threadId"]!.GetValue<int>());
+        Assert.False(stopped["allThreadsStopped"]!.GetValue<bool>());
+        _client.Request("continue");
+        _client.Event("terminated");
+        Assert.DoesNotContain(_client.Events("stopped"), e => e["body"]!["preserveFocusHint"] is not null);
     }
 
     [Fact]

@@ -25,6 +25,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private readonly SemaphoreSlim _resume = new(0);
     private Resume _next;
     private readonly object _stopping = new(); // only one thread is stopped at a time
+    private readonly List<int> _held = []; // the threads of the processes that the stop holds
+    private readonly object _telling = new(); // so that a request to go on waits until the whole stop has been told of
 
     // What a stop shows, which is dropped as soon as the program goes on.
     private readonly List<Func<JsonArray>> _references = [];
@@ -130,7 +132,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         _stopOnEntry = a["stopOnEntry"]?.GetValue<bool>() ?? false;
         if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
 
-        // One thread for the processes, so that a stop in one of them holds the others too, as "allThreadsStopped" says.
+        // One thread for the processes, so that a stop in one of them holds the others too.
         _evaluator = new Evaluator { ProcessThreads = 1 };
         lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
@@ -207,7 +209,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
                 _ => "step",
             };
             _entered = true;
-            var stopped = new JsonObject { ["reason"] = reason, ["threadId"] = stop.ThreadId, ["allThreadsStopped"] = true };
+            var stopped = new JsonObject { ["reason"] = reason, ["threadId"] = stop.ThreadId, ["allThreadsStopped"] = false };
             if (stop.Description is { } description)
             {
                 stopped["text"] = description;
@@ -215,15 +217,44 @@ internal sealed partial class Adapter(JsonRpc rpc)
             }
             else if (stop.Process is { } process)
                 stopped["text"] = $"Stopped in process {process.Pid}{(process.Name is { } name ? $" ({name})" : "")}";
-            Send("stopped", stopped);
+            lock (_telling)
+            {
+                Send("stopped", stopped);
+                if (stop.Process is { OnProcessThread: true } holder) TellHeld(holder.Pid);
+            }
             _resume.Wait();
             _stop = null;
             return _next;
         }
     }
 
+    // The processes share one thread, so a stop in one holds the rest, and they are shown as stopped, with their calls.
+    // The main code and flows outside processes are not held, so the stop does not say that all threads are stopped.
+    private void TellHeld(long holder)
+    {
+        foreach (var thread in _debugger!.Threads())
+        {
+            if (thread.Pid is not { } pid || pid == holder) continue;
+            _held.Add(thread.Id);
+            Send("stopped", new JsonObject
+            {
+                ["reason"] = "pause", ["description"] = $"Held by a stop in process {holder}",
+                ["threadId"] = thread.Id, ["allThreadsStopped"] = false, ["preserveFocusHint"] = true,
+            });
+        }
+    }
+
     private void Go(Resume how)
     {
+        lock (_telling)
+        {
+            // A client takes it that a step lets only its own thread go on, so it is told that the held ones do too.
+            // To "continue", the response says that all threads do.
+            if (how != Resume.Continue)
+                foreach (var id in _held)
+                    Send("continued", new JsonObject { ["threadId"] = id, ["allThreadsContinued"] = false });
+            _held.Clear();
+        }
         if (_stop is null) throw new InvalidOperationException("The program is not stopped");
         _next = how;
         _references.Clear();

@@ -129,7 +129,7 @@ public sealed partial class AdapterTests
     {
         StartChain(Chain, null, lines: [(DblLine, null, null)]);
         var stopped = _client.Event("stopped")["body"]!;
-        Assert.True(stopped["allThreadsStopped"]!.GetValue<bool>());
+        Assert.False(stopped["allThreadsStopped"]!.GetValue<bool>()); // the flow's other nodes go on
         Assert.True(stopped["threadId"]!.GetValue<int>() >= 1);
         var top = Top();
         Assert.Equal("flow chain/dbl", top["name"]!.GetValue<string>());

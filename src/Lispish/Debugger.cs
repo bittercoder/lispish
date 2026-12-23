@@ -79,7 +79,11 @@ public sealed class DebugFrame
 }
 
 /// <summary>What there is to know of a process, as <c>process-info</c> gives it, when a program is stopped in one.</summary>
-public sealed record DebugProcess(long Pid, string? Name, string Status, IReadOnlyList<(string Name, SExprBase Value)> Details);
+public sealed record DebugProcess(long Pid, string? Name, string Status, IReadOnlyList<(string Name, SExprBase Value)> Details)
+{
+    /// <summary>Whether the stop is on the process's own thread, so that the other processes of that thread are held by it.</summary>
+    public bool OnProcessThread { get; init; }
+}
 
 /// <summary>A line of control: the program's own, or a process. Where it is, if the program is not stopped in it, is where it waits.</summary>
 public sealed record DebugThread(int Id, string Name, long? Pid, IReadOnlyList<DebugFrame> Frames);
