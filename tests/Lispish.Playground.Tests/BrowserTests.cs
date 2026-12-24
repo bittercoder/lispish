@@ -29,6 +29,26 @@ public class BrowserTests
     public async Task WhatNeedsMoreThanABrowser_NamesTheProgramThatHasIt(string source, string advice) =>
         Assert.Contains(advice, await Run(source));
 
+    [Theory]
+    [InlineData("(service System.Text.StringBuilder)")]
+    [InlineData("(defendpoints Todos (get \"/todos\" () System.String \"none\"))")]
+    public async Task WhatNeedsMoreThanABrowser_IsMarkedWhereItWasWritten(string source)
+    {
+        var shown = await Run(source);
+        Assert.Contains("input:1:1\n", shown);
+        Assert.Contains($"1 │ {source}\n", shown);
+        Assert.DoesNotContain("defmacro", shown);
+    }
+
+    [Theory]
+    [InlineData("(require \"other.lsp\")")]
+    [InlineData("(load \"other.lsp\")")]
+    [InlineData("(require lispish.frames :as f)\n(f/read \"nowhere.csv\")")]
+    [InlineData("(System.IO.File:ReadAllText \"data.txt\")")]
+    public async Task AMissingFile_IsSaidToBeBecauseTheBrowserHasNone(string source) =>
+        Assert.EndsWith("\nThe browser has none of your files. Run this with lispish on your own machine to read them.",
+            await Run(source));
+
     [Fact]
     public async Task AssembliesCanBeLoadedAhead_SoThatTheirTypesAreFound()
     {

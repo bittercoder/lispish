@@ -160,7 +160,8 @@ public sealed class PlaygroundSession
         public void Fail(Exception error, string heading = "")
         {
             var shown = DiagnosticRenderer.Style(error);
-            Emit(new PlaygroundOutput(OutputKind.Error, heading + shown.Text)
+            var note = Unavailable.AboutFiles(error) is { } files ? $"\n\n{files}" : "";
+            Emit(new PlaygroundOutput(OutputKind.Error, heading + shown.Text + note)
             {
                 Message = error.Message,
                 // An array, which is the same empty one as an output without fixes has, so that such are equal.

@@ -10,13 +10,33 @@ internal static class Unavailable
         foreach (var name in new[] { "serve", "configure-services", "configure-app" })
             evaluator.Define(name, _ => throw Error(name, "lispish-web"));
 
-        // Macros, as what follows these cannot be evaluated first: the clauses of an endpoint, or a type to register.
-        evaluator.Define("defendpoints-unavailable", _ => throw Error("defendpoints", "lispish-web"));
-        evaluator.EvalAll("(defmacro defendpoints (name & clauses) (defendpoints-unavailable))");
-        evaluator.Define("service-unavailable", _ => throw Error("service", "lispish-web"));
-        evaluator.EvalAll("(defmacro service (type & options) (service-unavailable))");
+        // Macros, as what follows these cannot be evaluated first: the clauses of an endpoint, or a type to register. An
+        // error that a macro raises is shown at its call, which is the code that was written.
+        evaluator.EvalAll(Macro("defendpoints", "name & clauses") + Macro("service", "type & options"));
     }
 
-    private static EvalException Error(string name, string program) => new(
-        $"{name} is not available in the browser. Run this with {program} on your own machine", default);
+    private static string Macro(string name, string parameters) =>
+        $"""
+        (defmacro {name} ({parameters})
+          (raise-error "{Message(name, "lispish-web")}"
+                       :label "the browser cannot do this"))
+
+        """;
+
+    private static string Message(string name, string program) =>
+        $"{name} is not available in the browser. Run this with {program} on your own machine";
+
+    private static EvalException Error(string name, string program) => new(Message(name, program), default);
+
+    /// <summary>What to add to an error about a file that is not there, which in a browser is any file.</summary>
+    public static string? AboutFiles(Exception error)
+    {
+        var missing = error.Message.Contains("file not found", StringComparison.Ordinal)
+            || error.Message.Contains("there is no file", StringComparison.Ordinal);
+        for (var cause = error; cause is not null; cause = cause.InnerException)
+            missing |= cause is FileNotFoundException or DirectoryNotFoundException;
+        return missing
+            ? "The browser has none of your files. Run this with lispish on your own machine to read them."
+            : null;
+    }
 }
