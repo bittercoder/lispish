@@ -33,6 +33,24 @@ names before it.
 ;=> 65
 ```
 
+## Names the language already has
+
+You can define a name that the language uses, such as `list` or `count`. Your code then sees your definition. The
+language's own functions and macros go on using theirs.
+
+```lisp
+(define (list a b) "mine")
+
+(list 1 2)
+;=> "mine"
+
+(-> 5 str) ; -> builds its code with the language's list
+;=> "5"
+```
+
+`set!` on such a name does the same. It changes what your code sees and leaves the language's definition alone. To add to
+what a [generic function](generics.md) such as `to-str` does, define a method with `defmethod`.
+
 ## Changing a variable
 
 C# code often changes a local as it goes. Lispish code usually makes a new name instead, or passes the new value to the

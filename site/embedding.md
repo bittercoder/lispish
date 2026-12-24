@@ -115,7 +115,8 @@ Console.WriteLine(((StringValue)result).Value); // example.com x3
 ```
 
 `Define` adds a function written in C# to the global scope. It receives the evaluated arguments and returns a
-`SExprBase`. It has to check the number and types of the arguments itself.
+`SExprBase`. It has to check the number and types of the arguments itself. A function with a name the language uses, such
+as `println`, is [seen by the program's code only](names.md#names-the-language-already-has).
 
 ```csharp
 using Lispish;

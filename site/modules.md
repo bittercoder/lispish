@@ -57,8 +57,8 @@ g/mark
 ;=> (9 27)
 ```
 
-Referring a name that you've already defined is an error. A name that the language defines, such as `count`, is
-replaced by the module's.
+Referring a name that you've already defined is an error. A name that the language defines, such as `count`, then
+[means the module's in your code](names.md#names-the-language-already-has).
 
 ```lisp
 (System.IO.File:WriteAllText "shapes.lsp" "
