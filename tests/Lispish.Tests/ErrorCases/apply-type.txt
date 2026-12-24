@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ apply-type.lsp:1:1
+  │
+1 │ (apply + (list 1 "a"))
+  │ ^^^^^^^^^^^^^^^^^^^^^^
+
+The + function expects arguments of this type:
+
+    Number
+
+But it was given this value:
+
+    "a"

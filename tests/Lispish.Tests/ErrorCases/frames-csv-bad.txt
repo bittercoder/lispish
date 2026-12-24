@@ -1,0 +1,5 @@
+error: f/parse-csv: line 2 has 1 field, but the header has 2
+  ┌─ frames-csv-bad.lsp:2:1
+  │
+2 │ (f/parse-csv "a,b\n1\n")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^

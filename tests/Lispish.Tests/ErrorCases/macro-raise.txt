@@ -1,0 +1,5 @@
+error: my-unless wants a symbol
+  ┌─ macro-raise.lsp:1:65
+  │
+1 │ …-unless (c body) (if (symbol? c) `(if ,c nil ,body) (throw (new System.ArgumentException "my-unless wants a symbol"))))
+  │                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

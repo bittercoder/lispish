@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-names-chan.lsp:1:4
+  │
+1 │ (+ (chan) 1)
+  │    ^^^^^^ this is a value
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    #<chan rendezvous>

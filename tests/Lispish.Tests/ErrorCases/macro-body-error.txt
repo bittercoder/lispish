@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ macro-body-error.lsp:1:26
+  │
+1 │ (defmacro bad (x) (first 5))
+  │                          ^ this is an Integer
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5

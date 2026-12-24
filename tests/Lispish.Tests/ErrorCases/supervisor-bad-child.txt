@@ -1,0 +1,10 @@
+Process #<pid N> crashed:
+error: Type mismatch
+
+The drop function expects this argument to be of this type:
+
+    List
+
+But it was given this value:
+
+    5

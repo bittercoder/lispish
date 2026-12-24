@@ -1,0 +1,5 @@
+error: flow f: node a: output is not read; connect it or end it with a sink (flow-nothing-connected.lsp:1) (in expansion of flow)
+  ┌─ flow-nothing-connected.lsp:1:1
+  │
+1 │ (flow f (a (flow/source (list 1))))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

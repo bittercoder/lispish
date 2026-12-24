@@ -1,0 +1,5 @@
+error: Parse error
+  ┌─ dict-literal-dup.lsp:1:17
+  │
+1 │ (define m {:a 1 :a 2})
+  │                 ^^ The key :a is in the map twice

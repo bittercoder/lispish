@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-map-notfn.lsp:1:6
+  │
+1 │ (map 5 (list 1 2))
+  │      ^ this is an Integer
+
+The map function expects this argument to be of this type:
+
+    Function
+
+But this argument has this value:
+
+    5

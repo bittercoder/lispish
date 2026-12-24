@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ int-overflow.lsp:1:6
+  │
+1 │ (int "99999999999999999999")
+  │      ^^^^^^^^^^^^^^^^^^^^^^ this is a String
+
+The int function expects this argument to be of this type:
+
+    Number
+
+But this argument has this value:
+
+    "99999999999999999999"

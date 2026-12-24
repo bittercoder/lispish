@@ -1,0 +1,7 @@
+error: Not exported
+  ┌─ module-refer-missing.lsp:1:38
+  │
+1 │ (require lispish.common-lisp :refer (defunn))
+  │                                      ^^^^^^
+
+Did you mean defun?

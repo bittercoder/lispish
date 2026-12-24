@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ when-empty.lsp:1:1
+  │
+1 │ (when)
+  │ ^^^^^^ 0 arguments given
+
+The macro when takes at least 1 argument:
+
+    (when test & body)

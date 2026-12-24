@@ -1,0 +1,5 @@
+error: Parse error
+  ┌─ parse-curly-close.lsp:1:16
+  │
+1 │ (define m {:a 1))
+  │                ^ Unexpected ')'

@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ record-wrong-type.lsp:3:13
+  │
+3 │ (book-title (film "x"))
+  │             ^^^^^^^^^^ this is a film
+
+The book-title function expects this argument to be of this type:
+
+    book
+
+But this argument has this value:
+
+    #<film :title "x">

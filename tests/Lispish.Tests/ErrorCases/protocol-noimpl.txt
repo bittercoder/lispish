@@ -1,0 +1,7 @@
+error: No method
+  ┌─ protocol-noimpl.lsp:2:1
+  │
+2 │ (area 5)
+  │ ^^^^^^^^ area has no method for (Integer)
+
+Use extend to give the type the protocol shape.

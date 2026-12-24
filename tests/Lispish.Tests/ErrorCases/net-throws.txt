@@ -1,0 +1,5 @@
+error: System.Int32:Parse failed: The input string 'forty' was not in a correct format.
+  ┌─ net-throws.lsp:1:1
+  │
+1 │ (System.Int32:Parse "forty")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

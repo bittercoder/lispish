@@ -1,0 +1,5 @@
+error: f/columns: column :b has 1 value, but :a has 2
+  ┌─ frames-uneven.lsp:2:1
+  │
+2 │ (f/columns :a #(1 2) :b #(1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

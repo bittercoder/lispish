@@ -1,0 +1,5 @@
+error: add! expects (add! event handler), where an event is Type:Event or (.Event object)
+  ┌─ vec-immut.lsp:1:1
+  │
+1 │ (add! #(1 2) 3)
+  │ ^^^^^^^^^^^^^^^

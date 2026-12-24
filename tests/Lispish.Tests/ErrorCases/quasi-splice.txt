@@ -1,0 +1,5 @@
+error: unquote-splicing (,@): expected a list or sequence, got 5
+  ┌─ quasi-splice.lsp:1:5
+  │
+1 │ `(a ,@5)
+  │     ^^^

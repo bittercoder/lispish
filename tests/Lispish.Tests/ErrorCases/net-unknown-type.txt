@@ -1,0 +1,5 @@
+error: Unknown .NET type
+  ┌─ net-unknown-type.lsp:1:6
+  │
+1 │ (new System.Text.StringBuildr)
+  │      ^^^^^^^^^^^^^^^^^^^^^^^^ no type is named System.Text.StringBuildr

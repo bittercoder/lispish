@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-first.lsp:1:8
+  │
+1 │ (first 5)
+  │        ^ this is an Integer
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5

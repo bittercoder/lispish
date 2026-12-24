@@ -1,0 +1,6 @@
+error: Parse error
+  ┌─ parse-wrong-bracket.lsp:1:1
+  │
+1 │ (define v #(1 2 3])
+  │ ^ Unterminated list, missing ')'
+  │                    - a ) is probably missing here

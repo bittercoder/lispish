@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-nil-plus.lsp:2:4
+  │
+2 │ (+ (get m :b) 1)
+  │    ^^^^^^^^^^ this is nil
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    nil

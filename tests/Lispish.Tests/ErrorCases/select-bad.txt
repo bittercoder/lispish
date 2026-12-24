@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ select-bad.lsp:2:19
+  │
+2 │ (define-async (f) (select (<! ch) v v))
+  │                   ^^^^^^^^^^^^^^^^^^^^
+
+The first function expects this argument to be of this type:
+
+    List
+
+But it was given this value:
+
+    v

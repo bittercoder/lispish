@@ -1,0 +1,23 @@
+error: No method takes these arguments
+  ┌─ net-wrong-args.lsp:1:1
+  │
+1 │ (System.Math:Max "a" 2)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^
+
+System.Math:Max can be given:
+
+    (Decimal Decimal)
+    (Double Double)
+    (Integer Integer)
+    (System.Byte System.Byte)
+    (System.Int16 System.Int16)
+    (System.IntPtr System.IntPtr)
+    (System.SByte System.SByte)
+    (System.Single System.Single)
+    (System.UInt16 System.UInt16)
+    (System.UInt32 System.UInt32)
+    and 2 more
+
+But it was given:
+
+    (String Integer)

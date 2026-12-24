@@ -1,0 +1,5 @@
+error: load: file not found: helper.lsp
+  ┌─ load-error.lsp:1:1
+  │
+1 │ (load "helper.lsp")
+  │ ^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: match: 2 has no result
+  ┌─ match-odd.lsp:1:1
+  │
+1 │ (match 3 1 :one 2)
+  │ ^^^^^^^^^^^^^^^^^^

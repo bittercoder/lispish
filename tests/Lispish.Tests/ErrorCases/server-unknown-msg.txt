@@ -1,0 +1,5 @@
+error: monitor: not in a process
+  ┌─ server-unknown-msg.lsp:3:30
+  │
+3 │ (define-async (go-) (println (await (call c :gett 100))))
+  │                              ^^^^^^^^^^^^^^^^^^^^^^^^^^

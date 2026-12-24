@@ -1,0 +1,5 @@
+error: unquote (,) can only be used inside a quasiquote (`)
+  ┌─ unquote-outside.lsp:1:11
+  │
+1 │ (define x ,y)
+  │           ^^

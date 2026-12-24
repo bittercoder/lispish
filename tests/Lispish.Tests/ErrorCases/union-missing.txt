@@ -1,0 +1,6 @@
+error: match: not exhaustive, missing String (in expansion of match)
+  ┌─ union-missing.lsp:2:1
+  │
+2 │ ╭ (match (new IntOrText 5)
+3 │ │   (long n) n)
+  │ ╰─────────────^

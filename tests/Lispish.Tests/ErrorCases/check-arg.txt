@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ check-arg.lsp:2:4
+  │
+2 │ (w -1)
+  │    ^^ this is an Integer
+
+The w function expects this argument to be:
+
+    a positive number
+
+But this argument has this value:
+
+    -1

@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ sym-type.lsp:1:2
+  │
+1 │ (name 5)
+  │  ^^^^ nothing is named name

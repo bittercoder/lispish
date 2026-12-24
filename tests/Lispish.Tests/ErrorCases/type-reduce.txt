@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-reduce.lsp:1:1
+  │
+1 │ (reduce + 0 {:a 1})
+  │ ^^^^^^^^^^^^^^^^^^^
+
+The + function expects arguments of this type:
+
+    Number
+
+But it was given this value:
+
+    #(:a 1)

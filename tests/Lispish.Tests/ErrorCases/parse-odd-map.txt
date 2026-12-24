@@ -1,0 +1,5 @@
+error: Parse error
+  ┌─ parse-odd-map.lsp:1:11
+  │
+1 │ (define m {:a 1 :b})
+  │           ^^^ A map is written with a value for each key

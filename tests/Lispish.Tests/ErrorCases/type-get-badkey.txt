@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ type-get-badkey.lsp:1:6
+  │
+1 │ (get 5 :a)
+  │      ^ this is an Integer
+
+The get function expects this argument to be:
+
+    a dictionary
+
+But this argument has this value:
+
+    5

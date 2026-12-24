@@ -1,0 +1,5 @@
+error: send expects (send pid message), or a name in place of the pid
+  ┌─ process-send-nonpid.lsp:1:1
+  │
+1 │ (send 5 :hi)
+  │ ^^^^^^^^^^^^

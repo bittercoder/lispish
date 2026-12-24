@@ -1,0 +1,5 @@
+error: .Substring failed: startIndex cannot be larger than length of string. (Parameter 'startIndex')
+  ┌─ str-index.lsp:1:1
+  │
+1 │ (.Substring "abc" 5)
+  │ ^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ net-unknown-instance.lsp:1:1
+  │
+1 │ (.ToUper "a")
+  │ ^^^^^^^^^^^^^
+
+System.String has no public instance member named ToUper.
+
+Did you mean ToUpper?

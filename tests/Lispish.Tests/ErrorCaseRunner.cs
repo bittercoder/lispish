@@ -1,0 +1,196 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
+using System.Text.RegularExpressions;
+
+namespace Lispish.Tests;
+
+/// <summary>A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp.</summary>
+public sealed record ErrorCase(string Name)
+{
+    public static string Folder { get; } = Path.Combine(Path.GetDirectoryName(Here())!, "ErrorCases");
+
+    private static string Here([CallerFilePath] string here = "") => here;
+
+    public bool IsFolder => Directory.Exists(Path.Combine(Folder, Name));
+    public string Expected => Path.Combine(Folder, Name + ".txt");
+
+    /// <summary>Its files, the one that is run first.</summary>
+    public IReadOnlyList<string> Files => IsFolder
+        ? [.. Directory.GetFiles(Path.Combine(Folder, Name), "*.lsp").OrderBy(f => Path.GetFileName(f) != "main.lsp")]
+        : [Path.Combine(Folder, Name + ".lsp")];
+
+    public static IReadOnlyList<ErrorCase> All() =>
+    [
+        .. Directory.GetFiles(Folder, "*.lsp").Select(f => Path.GetFileNameWithoutExtension(f)!)
+            .Concat(Directory.GetDirectories(Folder).Select(d => Path.GetFileName(d)!))
+            .Order(StringComparer.Ordinal).Select(n => new ErrorCase(n))
+    ];
+}
+
+/// <summary>A place an error was raised from: a line of C#, or what a raise-error or throw in a library holds.</summary>
+public sealed record Hit(string Message, string File, int Line, int Column);
+
+/// <summary>What running a case showed the user, and where that was raised from.</summary>
+public sealed record CaseResult(
+    string Source, string Output, IReadOnlyList<string> Files, IReadOnlyList<Violation> Violations,
+    IReadOnlyList<Hit> Hits);
+
+/// <summary>
+/// Runs a case as <c>lispish case.lsp</c> does, once per test run. Tests that use it must not run in parallel with
+/// others: it listens to every exception thrown in the process.
+/// </summary>
+public static partial class ErrorCaseRunner
+{
+    public static bool Recording => Mode is "record" or "accept";
+    public static string? Mode => System.Environment.GetEnvironmentVariable("LISPISH_ERRORS");
+
+    private static readonly ConcurrentDictionary<string, Lazy<CaseResult>> Results = new();
+
+    public static CaseResult Run(ErrorCase @case) =>
+        Results.GetOrAdd(@case.Name, _ => new Lazy<CaseResult>(() => Fresh(@case))).Value;
+
+    private static CaseResult Fresh(ErrorCase @case)
+    {
+        var folder = Directory.CreateTempSubdirectory("lispish-case-").FullName;
+        var thrown = new ConcurrentQueue<Exception>();
+        var hits = new ConcurrentQueue<Hit>();
+        var inHandler = new ThreadLocal<bool>();
+        var library = typeof(Evaluator).Assembly;
+
+        void FirstChance(object? sender, FirstChanceExceptionEventArgs e)
+        {
+            if (inHandler.Value) return;
+            inHandler.Value = true;
+            try
+            {
+                thrown.Enqueue(e.Exception);
+                var frames = new StackTrace(fNeedFileInfo: true).GetFrames();
+                var frame = frames.FirstOrDefault(f => f.GetMethod()?.DeclaringType?.Assembly == library);
+                if (frame?.GetFileName() is { } file)
+                    hits.Enqueue(new Hit(MessageOf(e.Exception), file.Replace('\\', '/'), frame.GetFileLineNumber(), 0));
+            }
+            finally
+            {
+                inHandler.Value = false;
+            }
+        }
+
+        try
+        {
+            var names = @case.Files.Select(f => Path.GetFileName(f)!).ToList();
+            foreach (var file in @case.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+            var source = string.Join('\n', @case.Files.Select(File.ReadAllText));
+
+            var shown = new StringWriter();
+            var background = new ConcurrentQueue<Exception>();
+            void Say(string text)
+            {
+                lock (shown) shown.WriteLine(text);
+            }
+
+            string Output()
+            {
+                string text;
+                lock (shown) text = shown.ToString();
+                text = text.ReplaceLineEndings("\n").TrimEnd('\n')
+                    .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
+                    .Replace(folder + Path.DirectorySeparatorChar, "");
+                return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
+            }
+
+            Exception? escaped = null;
+            using var evaluator = new Evaluator();
+            // As the defaults write them to standard error.
+            evaluator.ProcessCrashed = (pid, error) =>
+            {
+                background.Enqueue(error);
+                Say($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error)}");
+            };
+            evaluator.UnhandledAsyncError = error =>
+            {
+                background.Enqueue(error);
+                Say($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error)}");
+            };
+            evaluator.SharingWarning = message => Say("Warning: " + message);
+            evaluator.Raising = (form, error) =>
+            {
+                foreach (var part in form.Prepend(form))
+                    if (part.Position.SourceId is { } id && EmbeddedSources.IsEmbedded(id))
+                        hits.Enqueue(new Hit(
+                            MessageOf(error), RaiseSites.FileOf(id), part.Position.Line, part.Position.Column));
+            };
+
+            AppDomain.CurrentDomain.FirstChanceException += FirstChance;
+            try
+            {
+                var run = Task.Factory.StartNew(
+                    () => Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
+                    TaskCreationOptions.LongRunning);
+                if (!run.Wait(TimeSpan.FromSeconds(30))) Say("(the program did not finish)");
+            }
+            catch (AggregateException e)
+            {
+                escaped = e.InnerException;
+            }
+
+            // An error in a process or a go block may arrive after the program has ended.
+            var expected = File.Exists(@case.Expected)
+                ? File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n')
+                : null;
+            if (Concurrent().IsMatch(source))
+            {
+                if (Recording || expected is null) Thread.Sleep(500);
+                else SpinWait.SpinUntil(() => Output() == expected, TimeSpan.FromSeconds(3));
+            }
+
+            AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
+            var output = Output();
+
+            // Which of the exceptions thrown are the ones that were shown.
+            var reported = background.ToList();
+            var written = shown.ToString().ReplaceLineEndings("\n");
+            var last = thrown.Reverse().FirstOrDefault(e =>
+                e is EvalException or ParseException or IOException or UnauthorizedAccessException
+                && written.Contains(DiagnosticRenderer.Render(e)));
+            if (last is not null) reported.Add(last);
+
+            var messages = reported.SelectMany(Chain).Select(MessageOf).ToList();
+            var nextStep = reported.Count > 0 && reported.All(e => DiagnosticOf(e) is { Hint: not null } or { Expected: not null });
+            return new CaseResult(
+                source, output, names,
+                ErrorCriteria.Check(source, output, names, nextStep, escaped is null ? null : $"{escaped.GetType().Name}: {escaped.Message}"),
+                [.. hits.Where(h => h.Message.Length > 0 && messages.Any(m => m.Contains(h.Message)))]);
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static IEnumerable<Exception> Chain(Exception? e)
+    {
+        for (; e is not null; e = e.InnerException) yield return e;
+    }
+
+    private static string MessageOf(Exception e) => e is EvalException own ? own.Detail : e.Message;
+
+    private static Diagnostic? DiagnosticOf(Exception e) => e switch
+    {
+        EvalException x => x.Diagnostic,
+        ParseException x => x.Diagnostic,
+        _ => null
+    };
+
+    private sealed class Writer(Action<string> line) : StringWriter
+    {
+        public override void WriteLine(string? value) => line(value ?? "");
+    }
+
+    // A type that is made again in the same process is numbered.
+    [GeneratedRegex(@"(LispishDefined\.\w+?)_v\d+")] private static partial Regex Redefined();
+    [GeneratedRegex(@"#<pid \d+>")] private static partial Regex Pid();
+    [GeneratedRegex(@"spawn|\(go\b|go-loop|async|flow/|thread|\bserver\b")] private static partial Regex Concurrent();
+}

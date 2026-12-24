@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ recursion-mutual.lsp:1:25
+  │
+1 │ (define (ev n) (if (= n 0) true (od (- n 1))))
+  │                         ^ this is an Integer
+
+The = function expects this argument to be of this type:
+
+    String
+
+But this argument has this value:
+
+    0
+
+Called from:
+
+    recursion-mutual.lsp:3:1, calling ev

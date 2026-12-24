@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ unbound-println-str.lsp:1:2
+  │
+1 │ (printn "hi")
+  │  ^^^^^^ nothing is named printn
+
+Did you mean print, printf or println?

@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ call-nil.lsp:1:2
+  │
+1 │ (nil 1 2)
+  │  ^^^ this is nil
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    nil
+
+To write a list of values, use (list nil 1 2) or '(nil 1 2).

@@ -1,0 +1,5 @@
+error: Cannot use .Foo on #(1)
+  ┌─ type-names-bigdouble.lsp:1:1
+  │
+1 │ (.Foo #(1))
+  │ ^^^^^^^^^^^

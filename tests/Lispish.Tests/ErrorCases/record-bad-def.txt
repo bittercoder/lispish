@@ -1,0 +1,5 @@
+error: defrecord expects (defrecord name (field...))
+  ┌─ record-bad-def.lsp:1:1
+  │
+1 │ (defrecord book title)
+  │ ^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,5 @@
+error: chan: expected :drop or :slide, got :dorp
+  ┌─ chan-bad-policy.lsp:1:1
+  │
+1 │ (chan 1 :dorp)
+  │ ^^^^^^^^^^^^^^

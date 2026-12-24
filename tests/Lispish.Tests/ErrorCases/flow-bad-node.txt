@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ flow-bad-node.lsp:1:13
+  │
+1 │ (flow f (a (flow/mapp inc)))
+  │             ^^^^^^^^^ nothing is named flow/mapp
+
+Did you mean flow/map?

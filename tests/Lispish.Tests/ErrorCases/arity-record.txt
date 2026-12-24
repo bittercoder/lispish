@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ arity-record.lsp:2:1
+  │
+1 │ (defrecord book (title pages))
+  │ ------------------------------ book is defined here
+2 │ (book "Dune")
+  │ ^^^^^^^^^^^^^ 1 argument given
+
+The record book takes 2 arguments:
+
+    (book title pages)

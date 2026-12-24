@@ -1,0 +1,5 @@
+error: new expects (new Type argument...)
+  ┌─ net-generic.lsp:1:1
+  │
+1 │ (new (System.Collections.Generic.List System.Int32) "a")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,7 @@
+error: Parse error
+  ┌─ parse-extra.lsp:2:11
+  │
+1 │ ╭ (define (f x)
+2 │ │   (+ x 1)))
+  │ ╰──────────- this form is already complete
+  │             ^ Unexpected ')'

@@ -1,0 +1,5 @@
+error: flow f: node a: cycle a -> b -> a; feedback loops are not allowed (flow-cycle.lsp:1) (in expansion of flow)
+  ┌─ flow-cycle.lsp:1:1
+  │
+1 │ (flow f (a (flow/map inc) :in b) (b (flow/map inc) :in a))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

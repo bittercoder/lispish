@@ -1,0 +1,5 @@
+error: The macro dotimes expects (i n & result) here, but was given i
+  ┌─ dotimes-bad.lsp:1:1
+  │
+1 │ (dotimes i 10 (println i))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^

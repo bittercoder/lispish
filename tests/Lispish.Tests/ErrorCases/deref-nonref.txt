@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ deref-nonref.lsp:1:8
+  │
+1 │ (deref 5)
+  │        ^ this is an Integer
+
+The deref function expects this argument to be of this type:
+
+    atom
+
+But this argument has this value:
+
+    5

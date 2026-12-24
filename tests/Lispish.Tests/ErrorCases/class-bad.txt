@@ -1,0 +1,5 @@
+error: defclass: unknown member (x y)
+  ┌─ class-bad.lsp:1:17
+  │
+1 │ (defclass point (x y) (method (dist) 1))
+  │                 ^^^^^

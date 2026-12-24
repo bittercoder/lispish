@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ conversion.lsp:1:6
+  │
+1 │ (int "abc")
+  │      ^^^^^ this is a String
+
+The int function expects this argument to be of this type:
+
+    Number
+
+But this argument has this value:
+
+    "abc"

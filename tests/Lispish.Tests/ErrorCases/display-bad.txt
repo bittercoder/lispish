@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ display-bad.lsp:1:11
+  │
+1 │ (display (image "nope.png"))
+  │           ^^^^^ nothing is named image
+
+Did you mean %image?

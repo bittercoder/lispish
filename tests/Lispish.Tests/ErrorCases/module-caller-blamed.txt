@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ main.lsp:2:23
+  │
+2 │ (println (shapes/area "wide"))
+  │                       ^^^^^^ this is a String
+
+The area function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "wide"
+
+Pass the length of a side, as in (area 3).

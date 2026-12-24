@@ -1,0 +1,5 @@
+error: definterface: unknown member (System.Double Area ())
+  ┌─ interface-missing.lsp:1:22
+  │
+1 │ (definterface IShape (System.Double Area ()))
+  │                      ^^^^^^^^^^^^^^^^^^^^^^^

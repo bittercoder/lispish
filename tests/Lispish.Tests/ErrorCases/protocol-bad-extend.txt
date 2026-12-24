@@ -1,0 +1,5 @@
+error: extend: unknown type: System.String
+  ┌─ protocol-bad-extend.lsp:2:9
+  │
+2 │ (extend System.String shape (aera (s) 1))
+  │         ^^^^^^^^^^^^^

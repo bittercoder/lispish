@@ -1,0 +1,2 @@
+Process #<pid N> crashed:
+error: supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not :one-4-one

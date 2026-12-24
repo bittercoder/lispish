@@ -9,6 +9,18 @@ public sealed partial class Evaluator
         "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
         "[:label text] [:hint text] [:exception exception])";
 
+    /// <summary>
+    /// Told of each raise-error, check-on-error and throw as it raises, with the form and the error. The tests of error
+    /// messages use it to see which raises in the libraries they reach.
+    /// </summary>
+    internal Action<List, EvalException>? Raising { get; set; }
+
+    private EvalException Observed(List form, EvalException error)
+    {
+        Raising?.Invoke(form, error);
+        return error;
+    }
+
     private SExprBase EvalRaiseError(List form, Environment env)
     {
         if (form.Count % 2 != 0) throw new EvalException(RaiseUsage, form.Position);
@@ -39,7 +51,7 @@ public sealed partial class Evaluator
             };
         }
 
-        throw raised.Error(form.Position);
+        throw Observed(form, raised.Error(form.Position));
 
         static string? TextOf(SExprBase value) => value switch
         {
@@ -80,7 +92,7 @@ public sealed partial class Evaluator
         {
             if (IsTruthy(Eval(form[2], env))) throw;
             var expected = Eval(form[3], env) is StringValue text ? text.Value : null;
-            throw Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position);
+            throw Observed(form, Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position));
         }
     }
 }

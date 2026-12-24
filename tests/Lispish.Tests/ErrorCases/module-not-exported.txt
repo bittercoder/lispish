@@ -1,0 +1,7 @@
+error: Not exported
+  ┌─ module-not-exported.lsp:2:2
+  │
+2 │ (f/colums :a #(1))
+  │  ^^^^^^^^ lispish.frames does not export colums
+
+Did you mean f/column or f/columns?

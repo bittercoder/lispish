@@ -1,0 +1,5 @@
+error: cast: cannot cast 5 to System.String
+  ┌─ net-cast.lsp:1:1
+  │
+1 │ (cast System.String 5)
+  │ ^^^^^^^^^^^^^^^^^^^^^^

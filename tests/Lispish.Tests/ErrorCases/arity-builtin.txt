@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ arity-builtin.lsp:1:1
+  │
+1 │ (count)
+  │ ^^^^^^^ 0 arguments given
+
+The function count takes 1 argument:
+
+    (count x)

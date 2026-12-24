@@ -1,0 +1,14 @@
+error: No method takes these arguments
+  ┌─ union-wrong-value.lsp:2:1
+  │
+2 │ (new IntOrText :a)
+  │ ^^^^^^^^^^^^^^^^^^
+
+new LispishDefined.IntOrText can be given:
+
+    (Integer)
+    (String)
+
+But it was given:
+
+    (Keyword)

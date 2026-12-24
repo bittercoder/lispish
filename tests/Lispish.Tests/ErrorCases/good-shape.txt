@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ good-shape.lsp:5:7
+  │
+5 │ (area :blob)
+  │       ^^^^^ this is a Keyword
+
+Unknown shape
+
+But this argument has this value:
+
+    :blob
+
+Try :square.

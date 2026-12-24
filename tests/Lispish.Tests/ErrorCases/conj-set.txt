@@ -1,0 +1,5 @@
+error: conj: expected a map or set, got 5
+  ┌─ conj-set.lsp:1:1
+  │
+1 │ (conj 5 1)
+  │ ^^^^^^^^^^

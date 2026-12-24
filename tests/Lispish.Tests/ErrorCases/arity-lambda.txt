@@ -1,0 +1,10 @@
+error: Wrong number of arguments
+  ┌─ arity-lambda.lsp:1:1
+  │
+1 │ ((lambda (x) x))
+  │ ^^^^^^^^^^^^^^^^ 0 arguments given
+  │          --- the function is defined here
+
+This function takes 1 argument:
+
+    (lambda (x) ...)

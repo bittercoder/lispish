@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ str-upper.lsp:1:2
+  │
+1 │ (upper-case 5)
+  │  ^^^^^^^^^^ nothing is named upper-case

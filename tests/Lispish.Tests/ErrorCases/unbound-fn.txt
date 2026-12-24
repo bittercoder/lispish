@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ unbound-fn.lsp:1:7
+  │
+1 │ (map (fn (x) x) (list 1))
+  │       ^^ nothing is named fn

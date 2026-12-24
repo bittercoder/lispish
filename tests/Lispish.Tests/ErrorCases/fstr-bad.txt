@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ fstr-bad.lsp:1:10
+  │
+1 │ (println #f"hi {nme}")
+  │          ^^ nothing is named #f

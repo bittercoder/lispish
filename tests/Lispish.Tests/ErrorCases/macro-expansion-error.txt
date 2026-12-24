@@ -1,0 +1,13 @@
+error: Type mismatch (in expansion of bad)
+  ┌─ macro-expansion-error.lsp:2:1
+  │
+2 │ (bad 1)
+  │ ^^^^^^^
+
+The + function expects arguments of this type:
+
+    Number
+
+But it was given this value:
+
+    "a"

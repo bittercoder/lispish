@@ -1,0 +1,9 @@
+error: Parse error
+  ┌─ parse-unclosed.lsp:1:1
+  │
+1 │ (define (f x)
+  │ ^ Unterminated list, missing ')'
+2 │   (+ x 1)
+  │          - a ) is probably missing here
+
+Line 3 is indented as if the list opened on line 1 had been closed.

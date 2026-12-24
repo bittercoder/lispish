@@ -1,0 +1,5 @@
+error: defclass: An empty list has no first item
+  ┌─ class-field-ok.lsp:1:1
+  │
+1 │ (defclass point () (field x) (method (dist) 1))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

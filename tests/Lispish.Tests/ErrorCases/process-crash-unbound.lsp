@@ -1,0 +1,5 @@
+(define (worker) (frob 1))
+(define-async (w) (worker))
+(define p (spawn w))
+(await (wait-exit p))
+(<! (timeout 200))

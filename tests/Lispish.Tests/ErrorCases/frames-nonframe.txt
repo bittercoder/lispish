@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ frames-nonframe.lsp:2:1
+  │
+2 │ (f/head 5 1)
+  │ ^^^^^^^^^^^^
+
+The f/head function expects this argument to be of this type:
+
+    frame
+
+But it was given this value:
+
+    5

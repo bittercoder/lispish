@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ record-field.lsp:3:2
+  │
+3 │ (book-titel b)
+  │  ^^^^^^^^^^ nothing is named book-titel
+
+The record book has no field titel. Its fields are title and pages. Did you mean book-title?

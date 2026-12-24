@@ -1,0 +1,5 @@
+error: map takes a function and at least one sequence
+  ┌─ arity-builtin2.lsp:1:1
+  │
+1 │ (map inc)
+  │ ^^^^^^^^^

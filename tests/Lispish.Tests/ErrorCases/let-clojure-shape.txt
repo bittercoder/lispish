@@ -1,0 +1,5 @@
+error: let: x has no value
+  ┌─ let-clojure-shape.lsp:1:7
+  │
+1 │ (let (x) x)
+  │       ^

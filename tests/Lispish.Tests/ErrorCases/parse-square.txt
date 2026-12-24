@@ -1,0 +1,5 @@
+error: let expects (let (name value...) body...)
+  ┌─ parse-square.lsp:1:1
+  │
+1 │ (let [x 1] x)
+  │ ^^^^^^^^^^^^^

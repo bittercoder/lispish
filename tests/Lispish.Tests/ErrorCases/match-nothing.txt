@@ -1,0 +1,5 @@
+error: match: no clause matches 3 (in expansion of match)
+  ┌─ match-nothing.lsp:1:1
+  │
+1 │ (match 3 1 :one 2 :two)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^

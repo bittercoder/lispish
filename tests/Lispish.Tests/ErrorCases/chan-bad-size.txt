@@ -1,0 +1,5 @@
+error: chan takes a size, and optionally :drop or :slide
+  ┌─ chan-bad-size.lsp:1:1
+  │
+1 │ (chan -1)
+  │ ^^^^^^^^^

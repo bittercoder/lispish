@@ -1,0 +1,5 @@
+error: flow (chan-pipeline-nonfn.lsp:3): flow needs a name, a symbol, as in (flow name clause...), got 2
+  ┌─ chan-pipeline-nonfn.lsp:3:1
+  │
+3 │ (pipeline 2 b 5 a)
+  │ ^^^^^^^^^^^^^^^^^^

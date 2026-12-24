@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ chan-nonchan.lsp:1:23
+  │
+1 │ (define-async (f) (<! 5))
+  │                       ^ this is an Integer
+
+The chan-take function expects this argument to be of this type:
+
+    channel
+
+But this argument has this value:
+
+    5

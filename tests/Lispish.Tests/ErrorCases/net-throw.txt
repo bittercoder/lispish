@@ -1,0 +1,5 @@
+error: throw expects an exception, got "boom"
+  ┌─ net-throw.lsp:1:1
+  │
+1 │ (throw "boom")
+  │ ^^^^^^^^^^^^^^

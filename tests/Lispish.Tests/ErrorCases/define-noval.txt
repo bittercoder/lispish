@@ -1,0 +1,5 @@
+error: define expects (define name expression) or (define (name parameter...) body...)
+  ┌─ define-noval.lsp:1:1
+  │
+1 │ (define x)
+  │ ^^^^^^^^^^

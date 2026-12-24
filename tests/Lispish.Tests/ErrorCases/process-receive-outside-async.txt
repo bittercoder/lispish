@@ -1,0 +1,9 @@
+error: await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it (in expansion of receive)
+  ┌─ process-receive-outside-async.lsp:1:13
+  │
+1 │ (define (f) (receive :a 1))
+  │             ^^^^^^^^^^^^^^
+
+Called from:
+
+    process-receive-outside-async.lsp:2:1, calling f

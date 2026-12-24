@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ keyword-call.lsp:1:2
+  │
+1 │ (:a 5)
+  │  ^^ this is a Keyword
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    :a
+
+A keyword is not a function. To look an entry up, use (get collection :a).

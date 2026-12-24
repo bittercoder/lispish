@@ -1,0 +1,5 @@
+error: Duplicate parameter: a
+  ┌─ let-dup.lsp:1:14
+  │
+1 │ (define (f a a) 1)
+  │              ^

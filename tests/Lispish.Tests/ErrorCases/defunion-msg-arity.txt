@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ defunion-msg-arity.lsp:2:1
+  │
+1 │ (defunion msg (greet name) (add n))
+  │ ----------------------------------- add is defined here
+2 │ (add 1 2)
+  │ ^^^^^^^^^ 2 arguments given
+
+The record add takes 1 argument:
+
+    (add n)

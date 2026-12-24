@@ -1,0 +1,5 @@
+error: assoc takes a map, then keys and values in pairs
+  ┌─ assoc-odd.lsp:1:1
+  │
+1 │ (assoc {:a 1} :b)
+  │ ^^^^^^^^^^^^^^^^^

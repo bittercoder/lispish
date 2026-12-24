@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ good-hint.lsp:4:13
+  │
+4 │ (set-volume 11)
+  │             ^^ this is an Integer
+
+The set-volume function expects this argument to be:
+
+    a number from 0 to 10
+
+But this argument has this value:
+
+    11
+
+Did you mean (set-volume 10)?

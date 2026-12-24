@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ filter-pred.lsp:1:35
+  │
+1 │ (println (filter (lambda (x) (> x "a")) (list 1 2)))
+  │                                   ^^^ this is a String
+
+The > function expects this argument to be of this type:
+
+    Number
+
+But this argument has this value:
+
+    "a"
+
+Called from:
+
+    filter-pred.lsp:1:1, calling println

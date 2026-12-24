@@ -1,0 +1,14 @@
+error: Wrong number of arguments
+  ┌─ arity-higher.lsp:1:10
+  │
+1 │ (println (map (lambda (a b) a) (list 1 2)))
+  │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 1 argument given
+  │                       ----- the function is defined here
+
+This function takes 2 arguments:
+
+    (lambda (a b) ...)
+
+Called from:
+
+    arity-higher.lsp:1:1, calling println

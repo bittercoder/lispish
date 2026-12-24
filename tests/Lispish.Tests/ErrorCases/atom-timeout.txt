@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ atom-timeout.lsp:1:8
+  │
+1 │ (swap! 5 inc)
+  │        ^ this is an Integer
+
+The swap! function expects this argument to be of this type:
+
+    atom
+
+But this argument has this value:
+
+    5

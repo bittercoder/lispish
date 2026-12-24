@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ percent-leak6.lsp:1:2
+  │
+1 │ (merge-chans 5)
+  │  ^^^^^^^^^^^ nothing is named merge-chans

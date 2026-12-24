@@ -1,0 +1,1 @@
+(.Substring "abc" 5)

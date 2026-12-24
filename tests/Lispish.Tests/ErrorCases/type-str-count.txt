@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ type-str-count.lsp:1:2
+  │
+1 │ (subs "hello" 2 99)
+  │  ^^^^ nothing is named subs

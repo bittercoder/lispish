@@ -1,0 +1,5 @@
+error: using: 5 cannot be disposed
+  ┌─ net-using.lsp:1:9
+  │
+1 │ (using (x 5) x)
+  │         ^

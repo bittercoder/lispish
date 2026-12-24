@@ -1,0 +1,5 @@
+error: Cannot use .ToUpper on nil
+  ┌─ net-nil-method.lsp:2:1
+  │
+2 │ (.ToUpper s)
+  │ ^^^^^^^^^^^^

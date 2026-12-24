@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ str-split.lsp:1:2
+  │
+1 │ (split "a,b" 5)
+  │  ^^^^^ nothing is named split

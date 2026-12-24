@@ -1,0 +1,5 @@
+error: define: expected a symbol to define, got 1
+  ┌─ define-bad.lsp:1:9
+  │
+1 │ (define 1 2)
+  │         ^

@@ -1,0 +1,5 @@
+error: spawn expects (spawn function argument...)
+  ┌─ process-spawn-nonfn.lsp:1:1
+  │
+1 │ (spawn 5)
+  │ ^^^^^^^^^

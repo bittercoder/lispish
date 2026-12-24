@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ unbound-clojure-defn.lsp:1:2
+  │
+1 │ (defn add (a b) (+ a b))
+  │  ^^^^ nothing is named defn

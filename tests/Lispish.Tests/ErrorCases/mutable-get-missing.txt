@@ -1,0 +1,5 @@
+error: .Item failed: Value cannot be null. (Parameter 'key')
+  ┌─ mutable-get-missing.lsp:2:1
+  │
+2 │ (put! d nil 1)
+  │ ^^^^^^^^^^^^^^

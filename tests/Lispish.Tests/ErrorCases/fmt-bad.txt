@@ -1,0 +1,5 @@
+error: System.String:Format failed: Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
+  ┌─ fmt-bad.lsp:1:1
+  │
+1 │ (format "{0" 1)
+  │ ^^^^^^^^^^^^^^^

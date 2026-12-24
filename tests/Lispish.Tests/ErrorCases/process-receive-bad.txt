@@ -1,0 +1,6 @@
+Process #<pid N> crashed:
+error: match: :a has no result
+  ┌─ process-receive-bad.lsp:1:35
+  │
+1 │ (define p (spawn (async-lambda () (receive :a))))
+  │                                   ^^^^^^^^^^^^

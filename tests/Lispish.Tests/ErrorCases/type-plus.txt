@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-plus.lsp:1:6
+  │
+1 │ (+ 1 "a")
+  │      ^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "a"

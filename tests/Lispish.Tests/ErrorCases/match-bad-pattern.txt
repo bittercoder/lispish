@@ -1,0 +1,5 @@
+error: Unknown .NET type
+  ┌─ match-bad-pattern.lsp:1:20
+  │
+1 │ (match (list 1 2) (a &) a)
+  │                    ^ no type is named a

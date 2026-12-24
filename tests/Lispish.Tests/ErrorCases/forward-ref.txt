@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ forward-ref.lsp:1:10
+  │
+1 │ (println x)
+  │          ^ nothing is named x

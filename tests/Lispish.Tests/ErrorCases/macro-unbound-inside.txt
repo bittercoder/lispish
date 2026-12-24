@@ -1,0 +1,5 @@
+error: Unbound symbol (in expansion of m)
+  ┌─ macro-unbound-inside.lsp:2:1
+  │
+2 │ (m)
+  │ ^^^ nothing is named frobnicate

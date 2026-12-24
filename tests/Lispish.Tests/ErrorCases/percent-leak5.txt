@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ percent-leak5.lsp:1:9
+  │
+1 │ (close! 5)
+  │         ^ this is an Integer
+
+The close! function expects this argument to be of this type:
+
+    channel
+
+But this argument has this value:
+
+    5

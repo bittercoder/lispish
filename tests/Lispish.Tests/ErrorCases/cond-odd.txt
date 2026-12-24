@@ -1,0 +1,5 @@
+error: cond expects pairs of a test and a result
+  ┌─ cond-odd.lsp:1:1
+  │
+1 │ (cond (> 1 2) :a :else)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^

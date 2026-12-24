@@ -1,0 +1,5 @@
+error: let: expected a name to bind, got (x 1)
+  ┌─ let-nested.lsp:1:7
+  │
+1 │ (let ((x 1)) x)
+  │       ^^^^^

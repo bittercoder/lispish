@@ -1,0 +1,11 @@
+error: Not a function
+  ┌─ cond-cl-style.lsp:2:8
+  │
+2 │ (cond ((= x 1) :a) ((= x 2) :b))
+  │        ^^^^^^^ this is a Boolean
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    true

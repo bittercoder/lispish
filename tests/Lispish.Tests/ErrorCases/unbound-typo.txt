@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ unbound-typo.lsp:2:4
+  │
+2 │ (+ totl 1)
+  │    ^^^^ nothing is named totl
+
+Did you mean total?

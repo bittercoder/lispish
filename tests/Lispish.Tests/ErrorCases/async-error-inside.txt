@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ async-error-inside.lsp:1:26
+  │
+1 │ (define-async (g x) (+ x "a"))
+  │                          ^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "a"

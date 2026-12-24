@@ -1,0 +1,5 @@
+error: await expects a Task or ValueTask, got 5
+  ┌─ async-await-nontask.lsp:1:19
+  │
+1 │ (define-async (f) (await 5))
+  │                   ^^^^^^^^^

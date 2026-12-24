@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ keys-nonmap.lsp:1:7
+  │
+1 │ (keys (list 1 2))
+  │       ^^^^^^^^^^ this is a List
+
+The keys function expects this argument to be of this type:
+
+    hash-map
+
+But this argument has this value:
+
+    (1 2)

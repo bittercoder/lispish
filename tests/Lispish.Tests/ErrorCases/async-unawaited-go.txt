@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ async-unawaited-go.lsp:2:16
+  │
+2 │ (await (go (<! done)))
+  │                ^^^^ this is a System.Threading.Tasks.Task<System.Object>
+
+The chan-take function expects this argument to be of this type:
+
+    channel
+
+But this argument has this value:
+
+    #<System.Threading.Tasks.Task<System.Object>>

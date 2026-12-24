@@ -1,0 +1,9 @@
+error: await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it (in expansion of <!)
+  ┌─ async-take-outside.lsp:2:22
+  │
+2 │ (define f (lambda () (<! ch)))
+  │                      ^^^^^^^
+
+Called from:
+
+    async-take-outside.lsp:3:1, calling f

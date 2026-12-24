@@ -1,0 +1,14 @@
+error: No method takes these arguments
+  ┌─ exception-bad.lsp:2:8
+  │
+2 │ (throw (new Oops))
+  │        ^^^^^^^^^^
+
+new Oops can be given:
+
+    (String System.Object System.Exception)
+    (String System.Object)
+
+But it was given:
+
+    ()

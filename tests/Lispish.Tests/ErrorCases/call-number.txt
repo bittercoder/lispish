@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ call-number.lsp:1:2
+  │
+1 │ (5 1)
+  │  ^ this is an Integer
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    5
+
+To write a list of values, use (list 5 1) or '(5 1).

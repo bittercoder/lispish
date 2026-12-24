@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ str-join.lsp:1:1
+  │
+1 │ (join ", " 5)
+  │ ^^^^^^^^^^^^^
+
+The map function expects this argument to be of this type:
+
+    List
+
+But it was given this value:
+
+    5

@@ -1,0 +1,5 @@
+error: timeout takes a number of milliseconds
+  ┌─ percent-leak4.lsp:1:1
+  │
+1 │ (timeout "a")
+  │ ^^^^^^^^^^^^^

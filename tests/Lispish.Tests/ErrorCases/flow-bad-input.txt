@@ -1,0 +1,7 @@
+error: flow f: node a: output is not read; connect it or end it with a sink (flow-bad-input.lsp:1)
+flow f: node b: input "c" is not a node; did you mean "a"? (flow-bad-input.lsp:1)
+flow f: node b: output is not read; connect it or end it with a sink (flow-bad-input.lsp:1) (in expansion of flow)
+  ┌─ flow-bad-input.lsp:1:1
+  │
+1 │ (flow f (a (flow/source (list 1))) (b (flow/map inc) :in c))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

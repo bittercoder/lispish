@@ -1,0 +1,9 @@
+error: nope
+  ┌─ net-throw-custom.lsp:1:13
+  │
+1 │ (define (f) (throw (new System.InvalidOperationException "nope")))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Called from:
+
+    net-throw-custom.lsp:2:1, calling f

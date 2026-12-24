@@ -1,0 +1,9 @@
+error: Unknown member
+  ┌─ net-unknown-static.lsp:1:2
+  │
+1 │ (System.Math:Maxx 1 2)
+  │  ^^^^^^^^^^^^^^^^
+
+System.Math has no public static member named Maxx.
+
+Did you mean Max?

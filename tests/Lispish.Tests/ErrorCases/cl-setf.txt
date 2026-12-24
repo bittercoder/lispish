@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ cl-setf.lsp:2:1
+  │
+2 │ (setf (frob 1) 2)
+  │ ^^^^^^^^^^^^^^^^^ nothing is named cl-setf-frob

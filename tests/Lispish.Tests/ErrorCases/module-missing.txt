@@ -1,0 +1,5 @@
+error: require: file not found: nothere.lsp
+  ┌─ module-missing.lsp:1:1
+  │
+1 │ (require "nothere.lsp" :as n)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

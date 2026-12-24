@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ json-bad.lsp:1:2
+  │
+1 │ (json/parse "{")
+  │  ^^^^^^^^^^ nothing is named json/parse

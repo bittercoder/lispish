@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ set-undefined.lsp:1:7
+  │
+1 │ (set! countr 1)
+  │       ^^^^^^ nothing is named countr
+
+Did you mean count?

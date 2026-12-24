@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-compare.lsp:1:6
+  │
+1 │ (< 1 "2")
+  │      ^^^ this is a String
+
+The < function expects this argument to be of this type:
+
+    Number
+
+But this argument has this value:
+
+    "2"

@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ binding-bad.lsp:1:2
+  │
+1 │ (binding (x 1) x)
+  │  ^^^^^^^ nothing is named binding

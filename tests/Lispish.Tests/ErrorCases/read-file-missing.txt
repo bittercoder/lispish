@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ read-file-missing.lsp:1:2
+  │
+1 │ (slurp "nothing.txt")
+  │  ^^^^^ nothing is named slurp

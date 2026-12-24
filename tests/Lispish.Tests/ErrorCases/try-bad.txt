@@ -1,0 +1,5 @@
+error: catch expects (catch pattern name body...)
+  ┌─ try-bad.lsp:1:8
+  │
+1 │ (try 1 (catch e 2))
+  │        ^^^^^^^^^^^

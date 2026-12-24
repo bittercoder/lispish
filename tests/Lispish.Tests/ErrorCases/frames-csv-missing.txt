@@ -1,0 +1,7 @@
+error: Not exported
+  ┌─ frames-csv-missing.lsp:2:2
+  │
+2 │ (f/read-csv "nothing.csv")
+  │  ^^^^^^^^^^ lispish.frames does not export read-csv
+
+The module lispish.frames exports cell, column, column-names, columns, distinct, drop, drop-missing, fill-missing, frame?, from and 21 more.

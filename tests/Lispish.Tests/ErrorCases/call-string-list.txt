@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ call-string-list.lsp:1:13
+  │
+1 │ (define xs ("a" "b"))
+  │             ^^^ this is a String
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    "a"
+
+To write a list of values, use (list "a" "b") or '("a" "b").

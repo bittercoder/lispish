@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-names-pid.lsp:1:4
+  │
+1 │ (+ (spawn (async-lambda () 1)) 1)
+  │    ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a value
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    #<pid N>

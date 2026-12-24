@@ -1,0 +1,5 @@
+error: Unbound symbol
+  ┌─ unbound-cl-defun.lsp:1:2
+  │
+1 │ (defun add (a b) (+ a b))
+  │  ^^^^^ nothing is named defun

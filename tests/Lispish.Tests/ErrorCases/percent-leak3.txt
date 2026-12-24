@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ percent-leak3.lsp:1:23
+  │
+1 │ (define-async (f) (>! 5 1))
+  │                       ^ this is an Integer
+
+The chan-put function expects this argument to be of this type:
+
+    channel
+
+But this argument has this value:
+
+    5

@@ -1,0 +1,5 @@
+error: Unknown .NET type
+  ┌─ net-interface-arg.lsp:1:6
+  │
+1 │ (new System.Collections.Generic.List<System.Intt32>)
+  │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ no type is named System.Collections.Generic.List<System.Intt32>

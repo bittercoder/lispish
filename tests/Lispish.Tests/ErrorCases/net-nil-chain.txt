@@ -1,0 +1,5 @@
+error: .Length was read from nil in s.Length; write ?. to give nil along
+  ┌─ net-nil-chain.lsp:2:1
+  │
+2 │ s.Length
+  │ ^^^^^^^^

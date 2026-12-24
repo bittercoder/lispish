@@ -1,0 +1,9 @@
+error: Unbound symbol
+  ┌─ unbound-in-function.lsp:1:20
+  │
+1 │ (define (f x) (+ x y))
+  │                    ^ nothing is named y
+
+Called from:
+
+    unbound-in-function.lsp:2:1, calling f

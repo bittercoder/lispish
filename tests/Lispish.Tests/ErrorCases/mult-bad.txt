@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ mult-bad.lsp:1:2
+  │
+1 │ (tap 5 (chan))
+  │  ^^^ nothing is named tap
+
+Did you mean map?

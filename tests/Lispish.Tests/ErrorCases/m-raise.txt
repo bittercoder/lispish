@@ -1,0 +1,7 @@
+error: m needs a name
+  ┌─ m-raise.lsp:1:17
+  │
+1 │ (defmacro m (x) (raise-error "m needs a name" :hint "Write (m name)."))
+  │                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Write (m name).

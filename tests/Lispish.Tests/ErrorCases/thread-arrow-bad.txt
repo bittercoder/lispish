@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ thread-arrow-bad.lsp:1:5
+  │
+1 │ (-> 5 (first))
+  │     ^ this is an Integer
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5

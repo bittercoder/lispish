@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ type-map-notseq.lsp:1:10
+  │
+1 │ (map inc 5)
+  │          ^ this is an Integer
+
+The map function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5
