@@ -1,7 +1,8 @@
 ; Data frames: (require lispish.frames :as f). A frame is a table of named, typed columns that never changes, and a
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
-  (export frame? columns rows from column row cell column-names shape schema))
+  (export frame? columns rows from column row cell column-names shape schema
+          parse-csv to-csv))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -42,3 +43,11 @@
 (define (schema frame)
   "A frame with a row for each column of the frame: its name under :column, and under :type one of :int, :double, :decimal, :string, :bool, :date and :any."
   (%frame-schema frame))
+
+(define (parse-csv text & options)
+  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text."
+  (%frame-parse-csv text options))
+
+(define (to-csv frame & options)
+  "The frame as CSV text, with a line of column names. :separator is the character between fields, a comma unless given."
+  (%frame-to-csv frame options))

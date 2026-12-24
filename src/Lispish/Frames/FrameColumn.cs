@@ -35,15 +35,42 @@ internal abstract class FrameColumn(string name, FrameType type)
     /// <summary>Makes a column of the values, typed by what they are.</summary>
     public static FrameColumn Of(string name, IReadOnlyList<SExprBase> values) => TypeOf(values) switch
     {
-        FrameType.Int => Typed(name, FrameType.Int, values, v => v is IntValue i ? i.Value : ((ByteValue)v).Value, Numbers.Int),
-        FrameType.Double => Typed(name, FrameType.Double, values, ToDouble, v => new DoubleValue(v)),
-        FrameType.Decimal => Typed(name, FrameType.Decimal, values, ToDecimal, v => new DecimalValue(v)),
-        FrameType.String => Typed(name, FrameType.String, values, v => ((StringValue)v).Value, v => new StringValue(v)),
-        FrameType.Bool => Typed(name, FrameType.Bool, values, v => ((BooleanValue)v).Value,
-            v => v ? BooleanValue.True : BooleanValue.False),
-        FrameType.Date => Dates(name, values),
+        FrameType.Int => Typed(name, FrameType.Int, values, v => v is IntValue i ? i.Value : ((ByteValue)v).Value, BoxInt),
+        FrameType.Double => Typed(name, FrameType.Double, values, ToDouble, BoxDouble),
+        FrameType.Decimal => Typed(name, FrameType.Decimal, values, ToDecimal, BoxDecimal),
+        FrameType.String => Typed(name, FrameType.String, values, v => ((StringValue)v).Value, BoxString),
+        FrameType.Bool => Typed(name, FrameType.Bool, values, v => ((BooleanValue)v).Value, BoxBool),
+        FrameType.Date => DatesOf(name, values),
         _ => new AnyColumn(name, values.ToArray())
     };
+
+    // A column of cells that are already of its type. A missing cell is marked, and what is in its place is not read.
+    public static FrameColumn Ints(string name, long[] cells, bool[]? missing) =>
+        new TypedColumn<long>(name, FrameType.Int, cells, missing, BoxInt);
+
+    public static FrameColumn Doubles(string name, double[] cells, bool[]? missing) =>
+        new TypedColumn<double>(name, FrameType.Double, cells, missing, BoxDouble);
+
+    public static FrameColumn Decimals(string name, decimal[] cells, bool[]? missing) =>
+        new TypedColumn<decimal>(name, FrameType.Decimal, cells, missing, BoxDecimal);
+
+    public static FrameColumn Strings(string name, string[] cells, bool[]? missing) =>
+        new TypedColumn<string>(name, FrameType.String, cells, missing, BoxString);
+
+    public static FrameColumn Bools(string name, bool[] cells, bool[]? missing) =>
+        new TypedColumn<bool>(name, FrameType.Bool, cells, missing, BoxBool);
+
+    /// <summary>A column of dates, which gives them back as DateOnly where <paramref name="days"/>.</summary>
+    public static FrameColumn Dates(string name, DateTime[] cells, bool[]? missing, bool days) =>
+        new TypedColumn<DateTime>(name, FrameType.Date, cells, missing, days ? BoxDay : BoxTime);
+
+    private static readonly Func<long, SExprBase> BoxInt = Numbers.Int;
+    private static readonly Func<double, SExprBase> BoxDouble = v => new DoubleValue(v);
+    private static readonly Func<decimal, SExprBase> BoxDecimal = v => new DecimalValue(v);
+    private static readonly Func<string, SExprBase> BoxString = v => new StringValue(v);
+    private static readonly Func<bool, SExprBase> BoxBool = v => v ? BooleanValue.True : BooleanValue.False;
+    private static readonly Func<DateTime, SExprBase> BoxDay = v => new DotNetObject(DateOnly.FromDateTime(v));
+    private static readonly Func<DateTime, SExprBase> BoxTime = v => new DotNetObject(v);
 
     // The one type that every value that is not nil fits. An int fits a double or a decimal column; nothing else mixes.
     private static FrameType TypeOf(IReadOnlyList<SExprBase> values)
@@ -88,12 +115,12 @@ internal abstract class FrameColumn(string name, FrameType type)
     };
 
     // A column of DateOnly gives DateOnly back. One with any DateTime is of DateTime.
-    private static FrameColumn Dates(string name, IReadOnlyList<SExprBase> values)
+    private static FrameColumn DatesOf(string name, IReadOnlyList<SExprBase> values)
     {
         var days = values.All(v => v is NilValue or DotNetObject { Value: DateOnly });
         return Typed(name, FrameType.Date, values,
             v => ((DotNetObject)v).Value is DateOnly day ? day.ToDateTime(default) : (DateTime)((DotNetObject)v).Value,
-            days ? v => new DotNetObject(DateOnly.FromDateTime(v)) : v => new DotNetObject(v));
+            days ? BoxDay : BoxTime);
     }
 
     private static FrameColumn Typed<T>(string name, FrameType type, IReadOnlyList<SExprBase> values,
