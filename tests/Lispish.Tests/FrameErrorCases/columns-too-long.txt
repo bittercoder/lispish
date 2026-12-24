@@ -1,0 +1,10 @@
+error: Columns of different lengths
+  ┌─ input:2:37
+  │
+2 │ (f/columns :fruit #("apple") :price #(1 2 3))
+  │                   ---------- 1 value, one per row
+  │                                     ^^^^^^^^ 3 values for :price
+
+f/columns: column :price needs 1 value, one per row like :fruit, but it has 3
+
+Take 2 values out of :price, or give :fruit 2 more.

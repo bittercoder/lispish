@@ -34,9 +34,18 @@ internal static class FrameMarkdown
             }
         }
 
-        throw new EvalException(found == 0
-            ? $"{reading.Function}: there is no table"
-            : $"{reading.Function}: there {(found == 1 ? "is 1 table" : $"are {found} tables")}, so there is no table {table}", default);
+        if (found == 0)
+            throw EvalException.About($"{reading.Function}: there is no table",
+                new CallFault(Spot.Arg(0), "No table", "there is no table in this")
+                {
+                    Hint = "A table is a line of names, then a line such as |---|---|, then the rows."
+                });
+        var has = found == 1 ? "is 1 table" : $"are {found} tables";
+        throw EvalException.About($"{reading.Function}: there {has}, so there is no table {table}",
+            new CallFault(Spot.Named("table"), "No such table", $"there is no table {table}")
+            {
+                Hint = found == 1 ? "Give :table 0, or leave it out." : $"Give :table a number from 0 to {found - 1}."
+            });
     }
 
     // The rows that follow a header and its rule, up to a line without a pipe.
@@ -49,8 +58,12 @@ internal static class FrameMarkdown
         {
             var cells = Cells(lines[row]);
             if (cells.Count > names.Count)
-                throw new EvalException(
-                    $"{reading.Function}: line {row + 1} has {cells.Count} cells, but the header has {names.Count}", default);
+                throw EvalException.About(
+                    $"{reading.Function}: line {row + 1} has {cells.Count} cells, but the header has {names.Count}",
+                    new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {row + 1} of the data has {cells.Count} cells")
+                    {
+                        Hint = $"Take the extra cells off line {row + 1}, or add their names to the header. A pipe in a cell is written \\|."
+                    });
             for (var i = 0; i < columns.Length; i++) columns[i].Add(i < cells.Count ? cells[i] : null);
         }
 

@@ -107,32 +107,42 @@ public class EvalException(string message, SourcePosition position, Exception? c
         new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
 
     /// <summary>
-    /// For an error that a built-in module's function gives about one of its own arguments: which one, counting from 0,
-    /// or -1 for the whole call. It is placed once it is out of the module (see <see cref="Located"/>).
+    /// For an error that a built-in module's function gives about a call of it. It is placed once it is out of the module
+    /// (see <see cref="Located(Environment, SourcePosition)"/>).
     /// </summary>
-    internal int? Argument { get; init; }
+    internal CallFault? Fault { get; init; }
 
     /// <summary>
-    /// An error about an argument of the function that the program called, of a built-in module. The caret goes under
-    /// what the program wrote for it, or under the whole call where the argument is -1.
+    /// An error about a call of a function of a built-in module. The caret goes under what the program wrote for the part
+    /// at fault, or under the whole call.
     /// </summary>
-    internal static EvalException ForArgument(int argument, string message, Diagnostic details) =>
-        new(message, default) { Argument = argument, Details = details };
+    internal static EvalException About(string message, CallFault fault, Exception? cause = null) =>
+        new(message, default, cause) { Fault = fault };
 
     /// <summary>
-    /// The same error, once it is out of the code that ships with Lispish: under the argument it is about where the
+    /// The same error, once it is out of the code that ships with Lispish: under the part of the call it is about where the
     /// program's call is to be had, and otherwise under the whole call.
     /// </summary>
     internal EvalException Located(Environment env, SourcePosition call)
     {
-        if (Argument is not { } index) return At(call);
+        if (Fault is null) return At(call);
 
         List? written = null;
         for (var scope = env; scope is not null && written is null; scope = scope.Parent) written = scope.Call;
-        var at = index >= 0 && written is not null && index + 1 < written.Count && written[index + 1].Position.IsKnown
-            ? written[index + 1].Position
-            : call;
-        return new EvalException(Detail, at, InnerException) { Details = Details, CallAt = call, _trace = _trace };
+        return Located(written, call);
+    }
+
+    /// <summary>The same, given what was written for the call.</summary>
+    internal EvalException Located(List? written, SourcePosition call)
+    {
+        if (Fault is not { } fault) return At(call);
+
+        var at = fault.At.Find(written)?.Position ?? call;
+        return new EvalException(Detail, at, InnerException)
+        {
+            // The message says which form this is, so it does not say which macro made it as well.
+            InExpansion = true, Details = fault.Explain(Detail, written), CallAt = call, _trace = _trace
+        };
     }
 
     /// <summary>The same error, saying which macro made the code that failed.</summary>
@@ -143,7 +153,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             InExpansion = true,
             Blame = Blame,
-            Argument = Argument,
+            Fault = Fault,
             CallAt = CallAt,
             Within = Within,
             _trace = _trace,
@@ -155,10 +165,11 @@ public class EvalException(string message, SourcePosition position, Exception? c
     }
 
     /// <summary>The same error, at a position. What caused it, if .NET threw something, is kept.</summary>
-    internal EvalException At(SourcePosition at) => 
-        new(Detail, at, InnerException)
+    internal EvalException At(SourcePosition at) => Fault is not null && at.IsKnown
+        ? Located((List?)null, at)
+        : new(Detail, at, InnerException)
         {
-            Argument = Argument,
+            Fault = Fault,
             InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
             Within = Within, _trace = _trace
         };

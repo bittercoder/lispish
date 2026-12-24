@@ -24,9 +24,16 @@ public sealed partial class Evaluator
     private void DefineFrameExpressions()
     {
         _makeColumn = Maker("column", a => new ColumnExpression(((StringValue)a[0]).Value, a[1]));
-        _makeNamedColumn = Maker("col", a => new ColumnExpression(ColumnName("col", a[0]), a[0]));
-        _makeConstant = Maker("constant", a => new ConstantExpression(a[0], false));
-        _makeDelayed = Maker("delayed", a => new ConstantExpression(a[0], true));
+        _makeNamedColumn = Maker("col", a => new ColumnExpression(a[0] switch
+        {
+            KeywordValue keyword => keyword.Name,
+            StringValue text => text.Value,
+            _ => throw Wrong($"col: a column name is a keyword or a string, but was given {Blame.Shown(a[0])}",
+                a[1].Position, "Expected a column name", $"this is {Blame.Describe(a[0])}",
+                "Name a column, such as (col \"Unit Price\").")
+        }, a[1]));
+        _makeConstant = Maker("constant", a => new ConstantExpression(a[0], false, a[1]));
+        _makeDelayed = Maker("delayed", a => new ConstantExpression(a[0], true, a[1]));
         _makeLocal = Maker("local", a => new LocalExpression(((StringValue)a[0]).Value));
         _makeCall = Maker("call", a => new CallExpression(a[0], false, Expressions(a, 2), a[1]));
         _makeMember = Maker("member", a => new CallExpression(a[0], true, Expressions(a, 2), a[1]));
@@ -44,14 +51,22 @@ public sealed partial class Evaluator
         DefineBuiltin("%frame-named-expressions", args =>
         {
             var pairs = ItemsOf(One("%frame-named-expressions", args), () => "f/with takes a name and an expression in pairs");
-            if (pairs.Count == 0 || pairs.Count % 2 != 0)
-                throw new EvalException("f/with takes a name and an expression in pairs", default);
+            if (pairs.Count == 0)
+                throw Wrong("f/with takes a frame, then a name and an expression in pairs", default,
+                    "Missing columns", "no columns to make",
+                    "Give a name and an expression, such as :total (* :units :price).");
+            if (pairs.Count % 2 != 0)
+                throw Wrong($"f/with takes a name and an expression in pairs, but {pairs[^1].ToSyntax()} has no expression",
+                    pairs[^1].Position, "Name without an expression", "no expression follows this name",
+                    $"Put an expression after it, such as {pairs[^1].ToSyntax()} (* :units 2).");
             return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item))]);
         }, signature: "pairs", doc: "The names and expressions of f/with, each expression made into code.");
         DefineBuiltin("%frame-sort-keys", args =>
         {
             var keys = ItemsOf(One("%frame-sort-keys", args), () => "f/sort-by takes a frame, then what to sort by");
-            if (keys.Count == 0) throw new EvalException("f/sort-by takes a frame, then what to sort by", default);
+            if (keys.Count == 0)
+                throw Wrong("f/sort-by takes a frame, then what to sort by", default, "Missing sort key",
+                    "nothing to sort by", "Name a column, such as :units, or (desc :units) for largest first.");
             return new List([.. keys.Select(SortKey)]);
         }, signature: "keys", doc: "The keys of f/sort-by, each made into code.");
     }
@@ -63,10 +78,16 @@ public sealed partial class Evaluator
     private SExprBase Compiled(SExprBase written, bool summary = false) =>
         Compile(written, _expandingIn ?? _global, ImmutableHashSet<string>.Empty, summary);
 
-    private SExprBase SortKey(SExprBase written) =>
-        written is List { Count: 2, First: Symbol { Package: null, Name: "desc" } } descending
-            ? Make(_makeDescending!, Compiled(descending[1]))
-            : Compiled(written);
+    private SExprBase SortKey(SExprBase written)
+    {
+        if (written is not List { IsEmpty: false, First: Symbol { Package: null, Name: "desc" } } descending)
+            return Compiled(written);
+        if (descending.Count != 2)
+            throw Wrong($"desc takes one key, but was given {descending.Count - 1}", written.Position,
+                "Wrong number of arguments", descending.Count == 1 ? "desc is given nothing" : "desc takes only one",
+                "Write (desc :units), and give each key of f/sort-by its own desc.");
+        return Make(_makeDescending!, Compiled(descending[1]));
+    }
 
     private static List Make(BuiltinFunction maker, params SExprBase[] args) => new([maker, .. args]);
 
@@ -75,7 +96,7 @@ public sealed partial class Evaluator
     private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new EvalException("The expression is nested too deeply", code.Position);
+            throw TooDeep(code.Position);
         if (!ReadsRow(code, env, locals)) return Constant(code);
 
         switch (code)
@@ -95,23 +116,32 @@ public sealed partial class Evaluator
         if (SummaryOf(list, env, locals, summary) is { } kind) return CompileSummary(kind, list, env, locals);
 
         SExprBase Inner(SExprBase item) => Compile(item, env, locals, summary);
-        EvalException Wrong(string message) => new(message, list.Position);
+        EvalException Bad(string message, string title, string label, string hint) =>
+            Wrong(message, list.Position, title, label, hint);
 
         var head = list.First as Symbol;
         switch (head?.Name)
         {
             case "col" when head.Package is null:
                 if (list.Count != 2 || ReadsRow(list[1], env, locals))
-                    throw Wrong("col takes the name of a column, as (col \"Unit Price\")");
-                return Make(_makeNamedColumn!, list[1]);
+                    throw Bad("col takes the name of one column, as (col \"Unit Price\")", "Bad column name",
+                        "col takes one name", "Write (col \"Unit Price\"), with the name written out or held in a variable.");
+                return Make(_makeNamedColumn!, list[1], AsQuoted(list[1]));
             case "desc" when head.Package is null && !env.TryLookup("desc", out _):
-                throw Wrong("desc says which way to sort, so it goes around a whole key of f/sort-by");
+                throw Bad("desc says which way to sort, so it goes around a whole key of f/sort-by", "Misplaced desc",
+                    "desc is not a value here", "Put it around the whole key, such as (f/sort-by t (desc :units)).");
             case "if":
-                if (list.Count is not (3 or 4)) throw Wrong("if expects (if test then [else])");
+                if (list.Count is not (3 or 4))
+                    throw Bad("if expects (if test then [else])", "Bad if",
+                        list.Count < 3 ? "if needs a test and a result" : "if takes one result for each way",
+                        "Write it such as (if (> :units 1) \"many\" \"one\").");
                 return Make(_makeIf!, Inner(list[1]), Inner(list[2]),
                     list.Count == 4 ? Inner(list[3]) : Constant(NilValue.Instance));
             case "cond":
-                if (list.Count % 2 == 0) throw Wrong("cond expects pairs of a test and a result");
+                if (list.Count % 2 == 0)
+                    throw Wrong("cond expects pairs of a test and a result", list[list.Count - 1].Position, "Bad cond",
+                        "no result follows this",
+                        "Put a result after it, or put :else before it if it is what to give otherwise.");
                 var clauses = list.Rest.ToArray();
                 var result = Constant(NilValue.Instance);
                 for (var i = clauses.Length - 2; i >= 0; i -= 2)
@@ -132,24 +162,33 @@ public sealed partial class Evaluator
         }
 
         if (head is { Package: null } && SpecialForms.Contains(head.Name) && !IsRedefined(head, env))
-            throw Wrong($"{head.Name} cannot be used in a column expression. Write a function of the row, or of the values");
+            throw Bad($"{head.Name} cannot be used in a column expression", "Not allowed in a column expression",
+                $"{head.Name} is not a value of a column",
+                "Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.");
 
         if (head is not null && (head.Package is not null || head.Name.StartsWith('.')
                 || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
             return ThroughFunction(list, 1, true, env, locals, summary);
 
         if (head is null && ReadsRow(list.First, env, locals))
-            throw Wrong("The function that a column expression calls cannot itself depend on the row");
+            throw Bad("The function that a column expression calls cannot itself depend on the row",
+                "Function from a column", "this function is chosen by a row",
+                list.First is KeywordValue key
+                    ? $"To read a column, write it alone, as {key.ToSyntax()}. To call a function, put it first."
+                    : "Put the function's name first, and use a column only in its arguments.");
         return Make(_makeCall!, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
     }
+
+    private static EvalException TooDeep(SourcePosition at) => Wrong("The expression is nested too deeply", at,
+        "Expression too deep", "too many levels here", "Make it in steps, with more f/with columns.");
 
     private SExprBase Constant(SExprBase written)
     {
         var code = Unlit(written);
         // Awaiting can only be done here, not later in a function.
         return code is not List || MentionsAwait(code)
-            ? Make(_makeConstant!, code)
-            : Make(_makeDelayed!, new List(new Symbol("lambda"), List.Empty, code));
+            ? Make(_makeConstant!, code, AsQuoted(written))
+            : Make(_makeDelayed!, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
     }
 
     // The code with (lit x) as x, which is all that it says outside what reads it.
@@ -166,17 +205,21 @@ public sealed partial class Evaluator
 
     private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
+        const string Shape = "Write it such as (let (total (* :units :price)) (> total 10)).";
         if (list.Count < 3 || list[1] is not List bindings || bindings.Count % 2 != 0)
-            throw new EvalException("let expects (let (name value...) body...)", list.Position);
+            throw Wrong("let expects (let (name value...) body...)", list.Position, "Bad let", "not a let with names and a body",
+                Shape);
         if (list.Count != 3)
-            throw new EvalException("A let in a column expression has one expression for its body", list.Position);
+            throw Wrong("A let in a column expression has one expression for its body", list[3].Position, "Bad let",
+                "a second expression", "Keep one expression after the names.");
 
         var pairs = bindings.ToArray();
         SExprBase From(int i, ImmutableHashSet<string> bound)
         {
             if (i == pairs.Length) return Compile(list[2], env, bound, summary);
             var name = pairs[i] as Symbol
-                ?? throw new EvalException($"let: expected a name to bind, got {pairs[i].ToSyntax()}", pairs[i].Position);
+                ?? throw Wrong($"let: expected a name to bind, but was given {pairs[i].ToSyntax()}", pairs[i].Position,
+                    "Bad let", "this is not a name", Shape);
             var value = Compile(pairs[i + 1], env, bound, summary);
             return Make(_makeLet!, new StringValue(name.Name), value, From(i + 2, bound.Add(name.Name)));
         }
@@ -283,7 +326,7 @@ public sealed partial class Evaluator
     private bool ReadsRow(SExprBase code, Environment env, ImmutableHashSet<string> locals)
     {
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw new EvalException("The expression is nested too deeply", code.Position);
+            throw TooDeep(code.Position);
         switch (code)
         {
             case KeywordValue:
@@ -385,16 +428,40 @@ public sealed partial class Evaluator
         {
             if (perGroup)
                 throw Wrong($"{verb}: a function here needs the columns to be called with, as (my-function :units)",
-                    default, "Summary without columns", "this function is given nothing",
-                    "Call it on the columns it summarises, as (my-function :units).");
+                    constant.Written.Position, "Summary without columns", "this function is given nothing",
+                    "Call it on the columns it summarises, such as (my-function :units).");
             var values = new SExprBase[frame.Height];
             for (var row = 0; row < values.Length; row++)
-                values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
+            {
+                try
+                {
+                    values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
+                }
+                catch (EvalException e) when (!e.Position.IsKnown && e.Fault is null)
+                {
+                    var failed = FailedIn(e, $"{verb}: the function of a row failed", "this function failed",
+                        $"{verb} calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).");
+                    throw new EvalException(failed.Message, constant.Written.Position, e.InnerException)
+                    {
+                        Details = failed.Shown, InExpansion = true
+                    };
+                }
+            }
+
             return FrameColumn.Of("", values);
         }
 
         return Work(expression, rows);
     }
+
+    private static SourcePosition PositionOf(FrameExpression expression) => expression switch
+    {
+        ColumnExpression column => column.Written.Position,
+        ConstantExpression constant => constant.Written.Position,
+        CallExpression call => call.Written.Position,
+        SummaryExpression summary => summary.Written.Position,
+        _ => expression.Parts.Select(PositionOf).FirstOrDefault(p => p.IsKnown)
+    };
 
     // Every column is looked for first, so that a wrong name is told whatever the rows hold.
     private static void RequireColumns(string verb, FrameValue frame, FrameExpression expression)
@@ -405,7 +472,7 @@ public sealed partial class Evaluator
                 + $"To mean the keyword itself, write (lit :{column.Name})", column.Written.Position,
                 "Unknown column", $"the frame has no :{column.Name} column",
                 NearName(column.Name, frame.Columns.Select(c => c.Name))
-                ?? $"The columns are {ColumnList(frame)}. To mean the keyword itself, write (lit :{column.Name}).");
+                ?? $"{OneOfColumns(frame)} To mean the keyword itself, write (lit :{column.Name}).");
         }
 
         foreach (var part in expression.Parts) RequireColumns(verb, frame, part);
@@ -421,11 +488,13 @@ public sealed partial class Evaluator
             case ColumnExpression column when rows.PerGroup:
                 var summarise = rows.Frame.Column(column.Name)!.Type is FrameType.Int or FrameType.Double
                     or FrameType.Decimal ? "sum" : "first";
-                throw Wrong(
-                    $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each "
-                    + $"group. Summarise it, as ({summarise} :{column.Name})", column.Written.Position,
-                    "Column outside a summary", "this has a value in every row",
-                    $"Summarise it, as ({summarise} :{column.Name}), or group by it.");
+                var needs = $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each group";
+                throw new EvalException($"{needs}. Summarise it, as ({summarise} :{column.Name})", column.Written.Position)
+                {
+                    InExpansion = true,
+                    Details = Says("Column outside a summary", "this has a value in every row",
+                        $"Summarise it, as ({summarise} :{column.Name}), or group by it.") with { Text = needs }
+                };
             case ColumnExpression column:
                 var held = rows.Frame.Column(column.Name)!;
                 return rows.Selected is null ? held : held.Take(rows.Selected);
@@ -450,7 +519,9 @@ public sealed partial class Evaluator
             case CallExpression call:
                 return WorkCall(call, rows);
             default:
-                throw new EvalException("desc says which way to sort, so it goes around a whole key of f/sort-by", default);
+                throw Wrong("desc says which way to sort, so it goes around a whole key of f/sort-by", default,
+                    "Misplaced desc", "desc is not a value here",
+                    "Put it around the whole key, such as (f/sort-by t (desc :units)).");
         }
     }
 
@@ -583,11 +654,14 @@ public sealed partial class Evaluator
         }
         catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", at, e);
+            throw Overflowed(at, e);
         }
     }
 
-    private static EvalException Placed(EvalException error, SourcePosition at) => at.IsKnown ? error.At(at) : error;
+    private static EvalException Overflowed(SourcePosition at, Exception cause) => Wrong(
+        "A result is too large for the type of its column", at,
+        "Numeric overflow", "a result here is too large for its type",
+        "Make one of the numbers a double first, such as (double :units).", cause);
 
     private static FrameColumn? Kernel(string name, FrameColumn[] args)
     {

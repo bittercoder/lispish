@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ input:3:12
+  │
+3 │ (f/where t abs)
+  │            ^^^ this function failed
+
+f/where: the function of a row failed: <: cannot compare {:fruit "apple" :units 1} with 0
+
+The < function expects arguments of this type:
+
+    Number or Character
+
+But it was given this value:
+
+    {:fruit "apple" :units 1}
+
+f/where calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).

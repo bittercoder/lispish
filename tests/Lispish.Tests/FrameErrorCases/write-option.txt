@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ input:3:21
+  │
+3 │ (f/write t "a.json" :separator ",")
+  │                     ^^^^^^^^^^ f/write has no :separator option
+
+f/write: there is no option :separator; the options are :format :shape
+
+Its options are :format and :shape.

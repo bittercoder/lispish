@@ -1,0 +1,10 @@
+error: Row of the wrong length
+  ┌─ input:2:17
+  │
+2 │ (f/rows #(:a) #(#(1 2)))
+  │         ----- 1 column name
+  │                 ^^^^^^ 2 values
+
+f/rows: row 0 needs 1 value, one per column, but it has 2
+
+Take 1 value out of row 0, or add a column name.

@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ input:3:19
+  │
+3 │ (f/drop-missing t :nope)
+  │                   ^^^^^ the frame has no :nope column
+
+f/drop-missing: there is no column :nope; the columns are :fruit :units
+
+Use :fruit or :units.

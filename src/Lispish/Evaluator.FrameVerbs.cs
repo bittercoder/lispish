@@ -21,22 +21,27 @@ public sealed partial class Evaluator
         Define("%frame-select", "frame names", "A frame of some of a frame's columns.", args =>
         {
             var frame = AsFrame("f/select", args[0]);
-            return Of(frame, "f/select", [.. Names("f/select", args[1]).Select(n => Column("f/select", frame, n))]);
+            var names = Names("f/select", args[1]);
+            var columns = names.Select((n, i) => Column("f/select", frame, n, 1 + i)).ToImmutableArray();
+            var seen = new Dictionary<string, Spot>(StringComparer.Ordinal);
+            for (var i = 0; i < columns.Length; i++)
+                RequireNewName("f/select", seen, columns[i].Name, Spot.Arg(1 + i), $"Name :{columns[i].Name} once.");
+            return new FrameValue(columns, frame.Height);
         });
         Define("%frame-drop", "frame names", "A frame without some of a frame's columns.", args =>
         {
             var frame = AsFrame("f/drop", args[0]);
-            var dropped = Names("f/drop", args[1]).Select(n => Column("f/drop", frame, n)).ToHashSet();
-            return Of(frame, "f/drop", [.. frame.Columns.Where(c => !dropped.Contains(c))]);
+            var dropped = Names("f/drop", args[1]).Select((n, i) => Column("f/drop", frame, n, 1 + i)).ToHashSet();
+            return new FrameValue([.. frame.Columns.Where(c => !dropped.Contains(c))], frame.Height);
         });
         Define("%frame-rename", "frame names", "A frame with some columns renamed.",
             args => Renamed(AsFrame("f/rename", args[0]), args[1]));
-        Define("%frame-head", "frame count", "The first rows of a frame.", args =>
+        Define("%frame-head", "frame counts", "The first rows of a frame.", args =>
         {
             var frame = AsFrame("f/head", args[0]);
             return frame.Head(RowCount("f/head", args[1]));
         });
-        Define("%frame-tail", "frame count", "The last rows of a frame.", args =>
+        Define("%frame-tail", "frame counts", "The last rows of a frame.", args =>
         {
             var frame = AsFrame("f/tail", args[0]);
             var count = Math.Min(RowCount("f/tail", args[1]), frame.Height);
@@ -54,9 +59,20 @@ public sealed partial class Evaluator
             args => Filled(AsFrame("f/fill-missing", args[0]), args[1]));
     }
 
-    private static int RowCount(string verb, SExprBase value) => value is IntValue { Value: >= 0 } count
-        ? (int)Math.Min(count.Value, int.MaxValue)
-        : throw new EvalException($"{verb}: the number of rows is a whole number, 0 or more, got {value.ToSyntax()}", default);
+    // The number of rows that f/head or f/tail was asked for, from what was given after the frame.
+    private static int RowCount(string verb, SExprBase given)
+    {
+        var counts = Names(verb, given);
+        if (counts.Count > 1)
+            throw About($"{verb} takes a frame and one number of rows, but was given {counts.Count}", Spot.Arg(2),
+                "Wrong number of arguments", "this is one too many", $"Give one number, such as ({verb} df 5).");
+        return counts is not [var value] ? DefaultRows
+            : value is IntValue { Value: >= 0 } count ? (int)Math.Min(count.Value, int.MaxValue)
+            : throw About($"{verb}: the number of rows is a whole number, 0 or more, but was given {Blame.Shown(value)}",
+                Spot.Arg(1), "Bad number of rows",
+                value is IntValue ? "this is less than 0" : $"this is {Blame.Describe(value)}",
+                $"Give 0 or more, or leave it out for {DefaultRows} rows.");
+    }
 
     private static string ColumnList(FrameValue frame) => string.Join(" ", frame.Columns.Select(c => ":" + c.Name));
 
@@ -66,15 +82,7 @@ public sealed partial class Evaluator
     private static System.Collections.Generic.List<FrameColumn> NamedOrAll(string verb, FrameValue frame, SExprBase names)
     {
         var wanted = Names(verb, names);
-        return wanted.Count == 0 ? [.. frame.Columns] : [.. wanted.Select(n => Column(verb, frame, n))];
-    }
-
-    // A frame of the columns, with the rows of the one they came from.
-    private static FrameValue Of(FrameValue frame, string verb, ImmutableArray<FrameColumn> columns)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var column in columns) RequireNewName(verb, names, column.Name);
-        return new FrameValue(columns, frame.Height);
+        return wanted.Count == 0 ? [.. frame.Columns] : [.. wanted.Select((n, i) => Column(verb, frame, n, 1 + i))];
     }
 
     // Some of the rows of a frame, which is the frame itself where that is all of them in order.
@@ -98,7 +106,7 @@ public sealed partial class Evaluator
     {
         for (var i = 1; i + 1 < args.Count; i += 2)
         {
-            var name = ColumnName("f/with", args[i]);
+            var name = ColumnName("f/with", args[i], Spot.Arg(i));
             var made = ValuesOf("f/with", frame, args[i + 1]).Named(name);
             var at = 0;
             while (at < frame.Width && frame.Columns[at].Name != name) at++;
@@ -111,14 +119,40 @@ public sealed partial class Evaluator
 
     private static FrameValue Renamed(FrameValue frame, SExprBase written)
     {
-        var names = Names("f/rename", written);
-        if (names.Count % 2 != 0) throw new EvalException("f/rename takes old and new names in pairs", default);
+        const string function = "f/rename";
+        var names = Names(function, written);
+        if (names.Count % 2 != 0)
+        {
+            var old = Column(function, frame, names[^1], names.Count).Name;
+            throw About($"{function} takes old and new names in pairs, but :{old} has no new name", Spot.Arg(names.Count),
+                "Name without a new name", $"no new name follows :{old}",
+                $"Put the new name after it, such as :{old} :new-name.");
+        }
 
-        var renamed = new Dictionary<string, string>(StringComparer.Ordinal);
+        var renamed = new Dictionary<string, (string Name, int Argument)>(StringComparer.Ordinal);
         for (var i = 0; i < names.Count; i += 2)
-            renamed[Column("f/rename", frame, names[i]).Name] = ColumnName("f/rename", names[i + 1]);
-        return Of(frame, "f/rename",
-            [.. frame.Columns.Select(c => renamed.TryGetValue(c.Name, out var other) ? c.Named(other) : c)]);
+        {
+            var old = Column(function, frame, names[i], 1 + i).Name;
+            var name = ColumnName(function, names[i + 1], Spot.Arg(2 + i));
+            if (!renamed.TryAdd(old, (name, 2 + i)))
+                throw EvalException.About($"{function}: :{old} is renamed twice",
+                    new CallFault(Spot.Arg(1 + i), "Column renamed twice", $":{old} is here again")
+                    {
+                        Also = [(Spot.Arg(renamed[old].Argument - 1), "it was renamed here")],
+                        Hint = $"Give :{old} one new name."
+                    });
+        }
+
+        var columns = frame.Columns.Select(c => renamed.TryGetValue(c.Name, out var other) ? c.Named(other.Name) : c)
+            .ToImmutableArray();
+        var taken = new HashSet<string>(frame.Columns.Where(c => !renamed.ContainsKey(c.Name)).Select(c => c.Name),
+            StringComparer.Ordinal);
+        foreach (var (old, (name, argument)) in renamed.OrderBy(r => r.Value.Argument))
+            if (!taken.Add(name))
+                throw About($"{function}: two columns would be named :{name}", Spot.Arg(argument),
+                    "Two columns of one name", $"there would be two :{name} columns",
+                    $"Choose another name, or rename :{name} in the same call.");
+        return new FrameValue(columns, frame.Height);
     }
 
     private static FrameValue Distinct(FrameValue frame, SExprBase names)
@@ -147,14 +181,28 @@ public sealed partial class Evaluator
 
     private static FrameValue Filled(FrameValue frame, SExprBase written)
     {
-        var pairs = ItemsOf(written, () => "f/fill-missing takes column names and values in pairs");
-        if (pairs.Count == 0 || pairs.Count % 2 != 0)
-            throw new EvalException("f/fill-missing takes column names and values in pairs", default);
+        const string function = "f/fill-missing";
+        var pairs = ItemsOf(written, () => $"{function} takes column names and values in pairs");
+        if (pairs.Count == 0)
+            throw About($"{function} takes column names and values in pairs, but was given none", Spot.Call,
+                "Nothing to fill", "no columns to fill", "Name a column and a value, such as :units 0.");
 
         var columns = frame.Columns;
+        var filled = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < pairs.Count; i += 2)
         {
-            var column = Column("f/fill-missing", frame, pairs[i]);
+            var column = Column(function, frame, pairs[i], 1 + i);
+            if (i + 1 == pairs.Count)
+                throw About($"{function} takes column names and values in pairs, but :{column.Name} has no value",
+                    Spot.Arg(1 + i), "Name without a value", $"no value follows :{column.Name}",
+                    $"Put the value after it, such as :{column.Name} 0.");
+            if (!filled.TryAdd(column.Name, 1 + i))
+                throw EvalException.About($"{function}: :{column.Name} is given twice",
+                    new CallFault(Spot.Arg(1 + i), "Column given twice", $":{column.Name} is here again")
+                    {
+                        Also = [(Spot.Arg(filled[column.Name]), "it was given here")],
+                        Hint = $"Give one value for :{column.Name}."
+                    });
             var at = 0;
             while (columns[at].Name != column.Name) at++;
             column = columns[at];
@@ -180,10 +228,21 @@ public sealed partial class Evaluator
     {
         var orders = keys.Select(key =>
         {
-            var descending = key is DescendingExpression;
-            var values = ValuesOf("f/sort-by", frame,
-                key is DescendingExpression { Key: var inner } ? inner : key);
-            return Order(values, descending ? -1 : 1);
+            var expression = (FrameExpression)(key is DescendingExpression { Key: var inner } ? inner : key);
+            var order = Order(ValuesOf("f/sort-by", frame, expression), key is DescendingExpression ? -1 : 1);
+            return (Comparison<int>)((x, y) =>
+            {
+                try
+                {
+                    return order(x, y);
+                }
+                catch (EvalException e) when (!e.Position.IsKnown)
+                {
+                    throw Wrong($"f/sort-by cannot put these values in order: {e.Detail.Replace("f/sort-by: ", "")}", PositionOf(expression),
+                        "Values that cannot be compared", "not all of these can be compared",
+                        "Sort by a column of one type, or make the values one type first with f/with.", e.InnerException);
+                }
+            });
         }).ToArray();
 
         var rows = Enumerable.Range(0, frame.Height).ToArray();

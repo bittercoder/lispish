@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ input:3:15
+  │
+3 │ (f/with t :x (5 :units))
+  │               ^ this is an Integer
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    5
+
+To write a list of values, use (list 5 :units) or '(5 :units).

@@ -1,0 +1,9 @@
+error: Column outside a summary
+  ┌─ input:3:16
+  │
+3 │ (f/agg t :x (+ :units 1))
+  │                ^^^^^^ this has a value in every row
+
+f/agg: :units has a value in every row, but a summary needs one value for each group
+
+Summarise it, as (sum :units), or group by it.

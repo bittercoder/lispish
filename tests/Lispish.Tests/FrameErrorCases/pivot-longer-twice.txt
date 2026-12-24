@@ -1,0 +1,10 @@
+error: Column named twice
+  ┌─ input:3:28
+  │
+3 │ (f/pivot-longer t #(:units :units))
+  │                     ------ it was named here
+  │                            ^^^^^^ :units is here again
+
+f/pivot-longer: :units is named twice
+
+Name each column once.

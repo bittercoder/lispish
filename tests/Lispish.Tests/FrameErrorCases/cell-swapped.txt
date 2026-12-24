@@ -1,0 +1,11 @@
+error: Expected a row number
+  ┌─ input:3:11
+  │
+3 │ (f/cell t :units 0)
+  │           ^^^^^^ this is a Keyword
+
+f/cell: the row comes before the column, but was given :units
+
+Did you mean:
+
+    (f/cell t 0 :units)

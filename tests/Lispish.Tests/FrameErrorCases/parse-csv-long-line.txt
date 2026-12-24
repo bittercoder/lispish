@@ -1,0 +1,9 @@
+error: Rows of different lengths
+  ┌─ input:2:14
+  │
+2 │ (f/parse-csv "a\n1,2")
+  │              ^^^^^^^^ line 2 of the data has 2 fields
+
+f/parse-csv: line 2 has 2 fields, but the header has 1
+
+Take the extra fields off line 2, or name them in the header. A field with a separator in it goes in quotes.

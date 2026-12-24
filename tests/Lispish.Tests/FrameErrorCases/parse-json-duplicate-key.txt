@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ input:2:15
+  │
+2 │ (f/parse-json "[{\"a\":1,\"a\":2}]")
+  │               ^^^^^^^^^^^^^^^^^^^^^ there are two :a columns in this
+
+f/parse-json: two columns are named :a
+
+Give each column its own name in the data.

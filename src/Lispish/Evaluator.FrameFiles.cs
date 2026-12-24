@@ -16,15 +16,15 @@ public sealed partial class Evaluator
         Define("%frame-parse-csv", 2, "text options", "A frame from separated values.", args =>
         {
             const string function = "f/parse-csv";
-            var options = FrameOptions.Read(function, args[1], "separator", "types", "infer");
-            using var text = new StringReader(TextOf(function, args[0]));
+            var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer");
+            using var text = new StringReader(TextToParse(function, args[0]));
             return FrameCsv.Parse(text, options.Separator(','), options.Reading(function));
         });
         Define("%frame-to-csv", 2, "frame options", "A frame as separated values.", args =>
         {
             const string function = "f/to-csv";
             var frame = AsFrame(function, args[0]);
-            var options = FrameOptions.Read(function, args[1], "separator");
+            var options = FrameOptions.Read(function, args[1], 1, "separator");
             var text = new StringWriter(CultureInfo.InvariantCulture);
             FrameCsv.Write(frame, text, options.Separator(','));
             return new StringValue(text.ToString());
@@ -32,8 +32,8 @@ public sealed partial class Evaluator
         Define("%frame-parse-markdown", 2, "text options", "A frame from a Markdown table.", args =>
         {
             const string function = "f/parse-markdown";
-            var options = FrameOptions.Read(function, args[1], "table", "types", "infer");
-            return FrameMarkdown.Parse(TextOf(function, args[0]), options.Table(), options.Reading(function));
+            var options = FrameOptions.Read(function, args[1], 1, "table", "types", "infer");
+            return FrameMarkdown.Parse(TextToParse(function, args[0]), options.Table(), options.Reading(function));
         });
         Define("%frame-to-markdown", 1, "frame", "A frame as a Markdown table.", args =>
         {
@@ -45,8 +45,8 @@ public sealed partial class Evaluator
         Define("%frame-parse-html", 2, "text options", "A frame from a table in HTML.", args =>
         {
             const string function = "f/parse-html";
-            var options = FrameOptions.Read(function, args[1], "table", "types", "infer");
-            return FrameHtml.Parse(TextOf(function, args[0]), options.Get("table") ?? Numbers.Int(0),
+            var options = FrameOptions.Read(function, args[1], 1, "table", "types", "infer");
+            return FrameHtml.Parse(TextToParse(function, args[0]), options.Get("table") ?? Numbers.Int(0),
                 options.Reading(function));
         });
         Define("%frame-to-html", 1, "frame", "A frame as an HTML table.", args =>
@@ -59,7 +59,7 @@ public sealed partial class Evaluator
         Define("%frame-parse-json", 2, "source options", "A frame from JSON or data of its shapes.", args =>
         {
             const string function = "f/parse-json";
-            var reading = FrameOptions.Read(function, args[1], "types").Reading(function);
+            var reading = FrameOptions.Read(function, args[1], 1, "types").Reading(function);
             return args[0] switch
             {
                 StringValue text => FrameJson.Parse(text.Value, reading),
@@ -71,34 +71,38 @@ public sealed partial class Evaluator
         {
             const string function = "f/to-json";
             var frame = AsFrame(function, args[0]);
-            var shape = FrameOptions.Read(function, args[1], "shape").Shape();
+            var shape = FrameOptions.Read(function, args[1], 1, "shape").Shape();
             using var bytes = new MemoryStream();
             WriteJson(function, frame, bytes, shape);
             return new StringValue(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
         });
         Define("%frame-read", 2, "path options", "A frame from a file.",
-            args => ReadFrame(TextOf("f/read", args[0]), args[1]));
+            args => ReadFrame(PathOf("f/read", args[0], 0), args[1]));
         Define("%frame-write", 3, "frame path options", "Writes a frame to a file.", args =>
         {
-            WriteFrame(AsFrame("f/write", args[0]), TextOf("f/write", args[1]), args[2]);
+            WriteFrame(AsFrame("f/write", args[0]), PathOf("f/write", args[1], 1), args[2]);
             return NilValue.Instance;
         });
     }
 
     private static readonly string[] FrameFormats = ["csv", "tsv", "markdown", "html", "json"];
 
-    // What a file is, from :format or else the end of its name.
-    private static string FrameFormat(string function, string path, SExprBase written)
+    // What a file is, from :format or else the end of its name. The options begin at the argument after the path.
+    private static string FrameFormat(string function, string path, SExprBase written, int pathArgument)
     {
-        var options = ItemsOf(written, () => $"{function}: options are given in pairs");
-        for (var i = 0; i + 1 < options.Count; i += 2)
-            if (options[i] is KeywordValue { Name: "format" })
-                return options[i + 1] is KeywordValue { Name: var given } && FrameFormats.Contains(given)
+        var items = ItemsOf(written, () => $"{function}: options are given in pairs");
+        var list = string.Join(" ", FrameFormats.Select(f => ":" + f));
+        for (var i = 0; i + 1 < items.Count; i += 2)
+            if (items[i] is KeywordValue { Name: "format" })
+                return items[i + 1] is KeywordValue { Name: var given } && FrameFormats.Contains(given)
                     ? given
-                    : throw new EvalException(
-                        $"{function}: :format is one of {string.Join(" ", FrameFormats.Select(f => ":" + f))}, got {options[i + 1].ToSyntax()}",
-                        default);
+                    : throw About($"{function}: :format is one of {list}, but was given {Blame.Shown(items[i + 1])}",
+                        Spot.Arg(pathArgument + 1 + i + 1), "Unknown format", "this is not a format",
+                        (SpelledName(items[i + 1]) is { } meant
+                            ? FrameFormats.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, FrameFormats)
+                            : null) ?? $"Give one of {list}.");
 
+        if (path.Length == 0) throw CannotUse(function, pathArgument == 0 ? "read" : "write", path, pathArgument, new IOException());
         return Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".csv" => "csv",
@@ -106,9 +110,9 @@ public sealed partial class Evaluator
             ".md" or ".markdown" => "markdown",
             ".html" or ".htm" => "html",
             ".json" => "json",
-            _ => throw new EvalException(
-                $"{function}: cannot tell the format from {Path.GetFileName(path)}; give :format, one of {string.Join(" ", FrameFormats.Select(f => ":" + f))}",
-                default)
+            _ => throw About($"{function}: cannot tell the format from the name {Path.GetFileName(path)}", Spot.Arg(pathArgument),
+                "Unknown format", "this name does not say what format it is",
+                $"Add :format after the path, such as :format :csv. The formats are {list}.")
         };
     }
 
@@ -116,8 +120,8 @@ public sealed partial class Evaluator
     private static FrameValue ReadFrame(string path, SExprBase written)
     {
         const string function = "f/read";
-        var format = FrameFormat(function, path, written);
-        var options = FrameOptions.Read(function, written, format switch
+        var format = FrameFormat(function, path, written, 0);
+        var options = FrameOptions.Read(function, written, 1, format switch
         {
             "csv" or "tsv" => ["format", "separator", "types", "infer"],
             "markdown" or "html" => ["format", "table", "types", "infer"],
@@ -125,7 +129,7 @@ public sealed partial class Evaluator
         });
         var reading = options.Reading(function);
         var full = Path.GetFullPath(path);
-        if (!File.Exists(full)) throw new EvalException($"{function}: file not found: {full}", default);
+        if (!File.Exists(full)) throw NoFile(function, path);
         try
         {
             switch (format)
@@ -143,15 +147,45 @@ public sealed partial class Evaluator
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new EvalException($"{function}: {e.Message}", default, e);
+            throw CannotUse(function, "read", path, 0, e);
         }
+    }
+
+    private static EvalException NoFile(string function, string path)
+    {
+        var folder = Path.GetDirectoryName(path);
+        var name = Path.GetFileName(path);
+        if (Directory.Exists(path)) return CannotUse(function, "read", path, 0, new IOException());
+        var near = Directory.Exists(Path.GetFullPath(string.IsNullOrEmpty(folder) ? "." : folder))
+            ? Suggest.Similar(name, Directory.EnumerateFiles(Path.GetFullPath(string.IsNullOrEmpty(folder) ? "." : folder))
+                .Select(f => Path.GetFileName(f)!))
+            : [];
+        return About($"{function}: there is no file {path}", Spot.Arg(0), "File not found", "there is no such file",
+            near.Count > 0
+                ? $"Did you mean {Suggest.Join([.. near.Select(n => $"\"{Path.Combine(folder ?? "", n)}\"")], "or")}?"
+                : "Check the path. A relative path is looked for in the current folder.");
+    }
+
+    // .NET's own words have the full path, so say what can be told without them.
+    private static EvalException CannotUse(string function, string verb, string path, int argument, Exception cause)
+    {
+        var folder = Path.GetDirectoryName(path);
+        var (why, label, hint) =
+            path.Length == 0 ? ("the path is empty", "this is empty", "Give the name of a file, such as \"sales.csv\".")
+            : Directory.Exists(path) ? ($"{path} is a folder, not a file", "this is a folder", "Add the name of a file to it.")
+            : folder is { Length: > 0 } && !Directory.Exists(folder)
+                ? ($"there is no folder {folder}", "its folder does not exist", $"Make the folder {folder} first, or give another path.")
+                : ($"{path} could not be opened", "this file could not be opened",
+                    "Check that you may use the file and that no other program has it open.");
+        return EvalException.About($"{function} cannot {verb} the file: {why}",
+            new CallFault(Spot.Arg(argument), "Cannot use the file", label) { Hint = hint }, cause);
     }
 
     private static void WriteFrame(FrameValue frame, string path, SExprBase written)
     {
         const string function = "f/write";
-        var format = FrameFormat(function, path, written);
-        var options = FrameOptions.Read(function, written, format switch
+        var format = FrameFormat(function, path, written, 1);
+        var options = FrameOptions.Read(function, written, 2, format switch
         {
             "csv" or "tsv" => ["format", "separator"],
             "json" => ["format", "shape"],
@@ -164,8 +198,11 @@ public sealed partial class Evaluator
         {
             if (format == "json")
             {
+                // Made before the file is opened, so that a frame that cannot be written leaves what was there.
+                using var bytes = new MemoryStream();
+                WriteJson(function, frame, bytes, shape);
                 using var stream = File.Create(path);
-                WriteJson(function, frame, stream, shape);
+                bytes.WriteTo(stream);
                 return;
             }
 
@@ -176,7 +213,7 @@ public sealed partial class Evaluator
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            throw new EvalException($"{function}: {e.Message}", default, e);
+            throw CannotUse(function, "write", path, 1, e);
         }
     }
 
@@ -189,7 +226,11 @@ public sealed partial class Evaluator
         catch (Exception e) when (e is NotSupportedException or InvalidOperationException
                                       or System.Text.Json.JsonException)
         {
-            throw new EvalException($"{function}: {e.Message}", default, e);
+            throw EvalException.About($"{function}: a value in the frame cannot be written as JSON",
+                new CallFault(Spot.Arg(0), "Cannot write as JSON", "a value in this has no JSON form")
+                {
+                    Hint = "Drop the column that holds it, with f/drop, or make it a string with f/with."
+                }, e);
         }
     }
 
@@ -197,7 +238,7 @@ public sealed partial class Evaluator
     private static IReadOnlyList<(string, SExprBase)>? DataFields(SExprBase value) =>
         value is MapValue or RecordValue
             or DotNetObject { Value: System.Collections.IDictionary or IEnumerable<KeyValuePair<string, object?>> }
-            ? [.. FieldsOf("f/parse-json", value).Fields]
+            ? [.. FieldsOf("f/parse-json", value, Spot.Arg(0))!.Value.Fields]
             : null;
 
     private static IReadOnlyList<SExprBase>? DataItems(SExprBase value) =>
@@ -206,36 +247,39 @@ public sealed partial class Evaluator
             ? ItemsOf(value, () => "f/parse-json: expected a sequence")
             : null;
 
-    private static string TextOf(string function, SExprBase value) => value is StringValue text
+    private static string TextToParse(string function, SExprBase value) => value is StringValue text
         ? text.Value
-        : throw new EvalException($"{function}: expected a string, got {value.ToSyntax()}", default);
+        : throw About($"{function}: expected the text as a string, but was given {Blame.Shown(value)}", Spot.Arg(0),
+            "Type mismatch", $"this is {Blame.Describe(value)}",
+            value is FrameValue
+                ? "This is already a frame, so there is nothing to parse."
+                : "Give the text as a string. To read a file, use f/read.");
+
+    private static string PathOf(string function, SExprBase value, int argument) => value is StringValue text
+        ? text.Value
+        : throw About($"{function}: expected the path of a file as a string, but was given {Blame.Shown(value)}",
+            Spot.Arg(argument), "Type mismatch", $"this is {Blame.Describe(value)}",
+            function == "f/write"
+                ? "Give the frame first, then the path, such as (f/write df \"sales.csv\")."
+                : "Give the path as a string, such as \"sales.csv\".");
 
     // The options that a parser or a writer was given, in pairs.
     private sealed class FrameOptions
     {
         private readonly string _function;
-        private readonly Dictionary<string, SExprBase> _given = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (SExprBase Value, int Argument)> _given;
 
-        private FrameOptions(string function) => _function = function;
+        private FrameOptions(string function, Dictionary<string, (SExprBase, int)> given) =>
+            (_function, _given) = (function, given);
 
-        public static FrameOptions Read(string function, SExprBase written, params string[] allowed)
-        {
-            var items = ItemsOf(written, () => $"{function}: options are given in pairs");
-            if (items.Count % 2 != 0) throw new EvalException($"{function}: options are given in pairs", default);
-            var options = new FrameOptions(function);
-            for (var i = 0; i < items.Count; i += 2)
-            {
-                if (items[i] is not KeywordValue { Name: var name } || !allowed.Contains(name))
-                    throw new EvalException(
-                        $"{function}: the options are {string.Join(" ", allowed.Select(a => ":" + a))}, got {items[i].ToSyntax()}",
-                        default);
-                options._given[name] = items[i + 1];
-            }
+        // The first of the options is the argument at the given place.
+        public static FrameOptions Read(string function, SExprBase written, int first, params string[] allowed) =>
+            new(function, Options(function, written, first, allowed));
 
-            return options;
-        }
+        public SExprBase? Get(string name) => _given.TryGetValue(name, out var found) ? found.Value : null;
 
-        public SExprBase? Get(string name) => _given.GetValueOrDefault(name);
+        private EvalException Bad(string option, string message, string title, string label, string hint) =>
+            About($"{_function}: {message}", Spot.Arg(_given[option].Argument), title, label, hint);
 
         public char Separator(char otherwise)
         {
@@ -248,8 +292,9 @@ public sealed partial class Evaluator
                 _ => '"'
             };
             return separator is '"' or '\r' or '\n'
-                ? throw new EvalException(
-                    $"{_function}: :separator is one character, not a quote or a line end, got {given!.ToSyntax()}", default)
+                ? throw Bad("separator",
+                    $":separator is one character, not a quote or a line end, but was given {Blame.Shown(given!)}",
+                    "Bad separator", "this cannot separate fields", "Give one character, such as \";\" or \"\\t\".")
                 : separator;
         }
 
@@ -257,20 +302,28 @@ public sealed partial class Evaluator
         {
             null => 0,
             IntValue { Value: >= 0 and <= int.MaxValue } number => (int)number.Value,
-            var other => throw new EvalException(
-                $"{_function}: :table is the number of a table, counting from 0, got {other.ToSyntax()}", default)
+            var other => throw Bad("table", $":table is the number of a table, counting from 0, but was given {Blame.Shown(other)}",
+                "Bad table number", $"this is {Blame.Describe(other)}", "Give :table 0 for the first table.")
         };
 
-        public FrameJson.Shape Shape() => Get("shape") switch
+        public FrameJson.Shape Shape()
         {
-            null => FrameJson.Shape.Records,
-            KeywordValue { Name: "records" } => FrameJson.Shape.Records,
-            KeywordValue { Name: "rows" } => FrameJson.Shape.Rows,
-            KeywordValue { Name: "split" } => FrameJson.Shape.Split,
-            KeywordValue { Name: "columns" } => FrameJson.Shape.Columns,
-            var other => throw new EvalException(
-                $"{_function}: :shape is one of :records :rows :split :columns, got {other.ToSyntax()}", default)
-        };
+            var given = Get("shape");
+            string[] shapes = ["records", "rows", "split", "columns"];
+            return given switch
+            {
+                null => FrameJson.Shape.Records,
+                KeywordValue { Name: "records" } => FrameJson.Shape.Records,
+                KeywordValue { Name: "rows" } => FrameJson.Shape.Rows,
+                KeywordValue { Name: "split" } => FrameJson.Shape.Split,
+                KeywordValue { Name: "columns" } => FrameJson.Shape.Columns,
+                _ => throw Bad("shape", $":shape is one of :records :rows :split :columns, but was given {Blame.Shown(given)}",
+                    "Unknown shape", "this is not a shape of JSON",
+                    (SpelledName(given) is { } meant
+                        ? shapes.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, shapes)
+                        : null) ?? "Use :records, :rows, :split or :columns.")
+            };
+        }
 
         public FrameReading Reading(string function)
         {
@@ -278,24 +331,46 @@ public sealed partial class Evaluator
             {
                 null => true,
                 BooleanValue flag => flag.Value,
-                var other => throw new EvalException($"{function}: :infer is true or false, got {other.ToSyntax()}", default)
+                var other => throw Bad("infer", $":infer is true or false, but was given {Blame.Shown(other)}",
+                    "Type mismatch", $"this is {Blame.Describe(other)}", "Give :infer true or :infer false.")
             };
             var types = new Dictionary<string, FrameType>(StringComparer.Ordinal);
             if (Get("types") is { } given)
             {
                 if (given is not MapValue map)
-                    throw new EvalException($"{function}: :types is a map of column names to types, got {given.ToSyntax()}", default);
-                foreach (var (name, type) in map.Items)
-                    types[ColumnName(function, name)] = type is KeywordValue keyword
+                    throw Bad("types", $":types is a map of column names to types, but was given {Blame.Shown(given)}",
+                        "Type mismatch", $"this is {Blame.Describe(given)}", "Write a map, such as :types {:qty :int}.");
+                foreach (var (key, type) in map.Items)
+                {
+                    var name = ColumnName(function, key, Spot.Named("types"));
+                    types[name] = type is KeywordValue keyword
                         && Enum.TryParse<FrameType>(keyword.Name, ignoreCase: true, out var found)
                         && found != FrameType.Any && keyword.Name == TypeName(found)
                             ? found
-                            : throw new EvalException(
-                                $"{function}: a type is one of :int :double :decimal :string :bool :date, got {type.ToSyntax()}",
-                                default);
+                            : throw BadType(function, name, type);
+                }
             }
 
             return new FrameReading(function, types, infer);
+        }
+
+        private static EvalException BadType(string function, string column, SExprBase type)
+        {
+            string[] types = ["int", "double", "decimal", "string", "bool", "date"];
+            var meant = SpelledName(type)?.ToLowerInvariant() switch
+            {
+                "integer" or "long" => "int",
+                "str" or "text" => "string",
+                "float" or "number" => "double",
+                "boolean" => "bool",
+                "datetime" => "date",
+                var name => name
+            };
+            return About($"{function}: a type is one of :int :double :decimal :string :bool :date, but was given {Blame.Shown(type)}",
+                Spot.Named("types", column), "Unknown type", "this is not a type",
+                (meant is not null
+                    ? types.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, types)
+                    : null) ?? "Use :int, :double, :decimal, :string, :bool or :date.");
         }
     }
 }

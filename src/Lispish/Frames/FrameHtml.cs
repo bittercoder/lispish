@@ -11,20 +11,44 @@ internal static class FrameHtml
     {
         var tables = HtmlTables.Find(html);
         var function = reading.Function;
-        if (tables.Count == 0) throw new EvalException($"{function}: there is no <table>", default);
+        if (tables.Count == 0)
+            throw EvalException.About($"{function}: there is no <table>",
+                new CallFault(Spot.Arg(0), "No table", "there is no <table> in this")
+                {
+                    Hint = "Give HTML that has a <table> element."
+                });
+        var has = tables.Count == 1 ? "is 1 table" : $"are {tables.Count} tables";
+        var range = tables.Count == 1 ? "Give :table 0, or leave it out." : $"Give :table a number from 0 to {tables.Count - 1}.";
         var table = which switch
         {
             IntValue { Value: >= 0 } number => number.Value < tables.Count
                 ? tables[(int)number.Value]
-                : throw new EvalException(
-                    $"{function}: there {(tables.Count == 1 ? "is 1 table" : $"are {tables.Count} tables")}, so there is no table {number.Value}",
-                    default),
+                : throw EvalException.About($"{function}: there {has}, so there is no table {number.Value}",
+                    new CallFault(Spot.Named("table"), "No such table", $"there is no table {number.Value}") { Hint = range }),
             StringValue name => tables.FirstOrDefault(t => t.Id == name.Value || t.Caption == name.Value)
-                ?? throw new EvalException($"{function}: no table has the id or caption {name.ToSyntax()}", default),
-            _ => throw new EvalException(
-                $"{function}: :table is the number of a table, counting from 0, or its id or caption, got {which.ToSyntax()}", default)
+                ?? throw EvalException.About($"{function}: no table has the id or caption {name.ToSyntax()}",
+                    new CallFault(Spot.Named("table"), "No such table", "no table is called this")
+                    {
+                        Hint = Named(tables, name.Value)
+                    }),
+            _ => throw EvalException.About(
+                $"{function}: :table is the number of a table, counting from 0, or its id or caption, but was given {Blame.Shown(which)}",
+                new CallFault(Spot.Named("table"), "Bad table number", $"this is {Blame.Describe(which)}")
+                {
+                    Hint = "Give :table 0 for the first table, or its id or caption as a string."
+                })
         };
         return Read(table, reading);
+    }
+
+    private static string Named(IReadOnlyList<HtmlTables.Table> tables, string name)
+    {
+        var names = tables.SelectMany(t => new[] { t.Id, t.Caption }).OfType<string>().Where(n => n.Length > 0).ToList();
+        return Suggest.Similar(name, names) is { Count: > 0 } near
+            ? $"Did you mean {Suggest.Join([.. near.Select(n => new StringValue(n).ToSyntax())], "or")}?"
+            : names.Count > 0
+                ? $"The tables are called {Suggest.Join([.. names.Select(n => new StringValue(n).ToSyntax())])}."
+                : "No table here has an id or a caption, so give its number, such as :table 0.";
     }
 
     private sealed record Line(List<string?> Cells, bool IsHeader, bool InHead, int Number);
@@ -109,7 +133,12 @@ internal static class FrameHtml
             void Put(int at, string? text, bool header)
             {
                 if (total + at >= MostCells || (long)(lines.Count + 1) * Math.Max(at + 1, widest) > MostCells)
-                    throw new EvalException($"{function}: the table is too large, at more than {MostCells:N0} cells", default);
+                    throw EvalException.About(
+                        $"{function}: the table is too large, at more than {MostCells:N0} cells",
+                        new CallFault(Spot.Arg(0), "Table too large", "this table has too many cells")
+                        {
+                            Hint = "Check its rowspan and colspan, or cut the table into smaller ones."
+                        });
                 while (cells.Count <= at) cells.Add(null);
                 cells[at] = text;
                 isHeader &= header;

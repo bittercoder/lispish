@@ -68,17 +68,17 @@ public class FrameTests
     }
 
     [Theory]
-    [InlineData("(f/columns :a #(1) :b #(1 2))", "f/columns: column :b has 2 values, but :a has 1")]
+    [InlineData("(f/columns :a #(1) :b #(1 2))", "f/columns: column :b needs 1 value, one per row like :a, but it has 2")]
     [InlineData("(f/columns :a)", "f/columns takes a name and its values in pairs")]
-    [InlineData("(f/columns 1 #(1))", "f/columns: a column name is a keyword or a string, got 1")]
+    [InlineData("(f/columns 1 #(1))", "f/columns: a column name is a keyword or a string, but was given 1")]
     [InlineData("(f/columns :a #(1) \"a\" #(2))", "f/columns: two columns are named :a")]
-    [InlineData("(f/columns :a 1)", "f/columns: the values of column :a must be a sequence, got 1")]
-    [InlineData("(f/rows #(:a :b) #(#(1 2) #(3)))", "f/rows: row 1 has 1 value, but there are 2 columns")]
-    [InlineData("(f/rows #(:a) #(1))", "f/rows: row 0 must be a sequence of values, got 1")]
-    [InlineData("(f/from #(1 2))", "f/from: expected records, maps or .NET objects, got 1")]
+    [InlineData("(f/columns :a 1)", "f/columns: the values of column :a are a sequence, but were given 1")]
+    [InlineData("(f/rows #(:a :b) #(#(1 2) #(3)))", "f/rows: row 1 needs 2 values, one per column, but it has 1")]
+    [InlineData("(f/rows #(:a) #(1))", "f/rows: row 0 is a sequence of values, but was given 1")]
+    [InlineData("(f/from #(1 2))", "f/from: each item is a record, a map or a .NET object, but item 0 is 1")]
     [InlineData("(f/column people :height)", "f/column: there is no column :height; the columns are :name :age")]
     [InlineData("(f/cell people 0 :height)", "f/cell: there is no column :height; the columns are :name :age")]
-    [InlineData("(f/column #(1) :a)", "f/column: expected a frame, got #(1)")]
+    [InlineData("(f/column #(1) :a)", "f/column: expected a frame, but was given #(1)")]
     public void MistakesSaySo(string source, string expected) => Assert.Contains(expected, Fails(source));
 
     [Fact]

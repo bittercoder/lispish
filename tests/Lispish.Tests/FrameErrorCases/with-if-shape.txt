@@ -1,0 +1,9 @@
+error: Bad if
+  ┌─ input:3:14
+  │
+3 │ (f/with t :x (if :units))
+  │              ^^^^^^^^^^^ if needs a test and a result
+
+if expects (if test then [else])
+
+Write it such as (if (> :units 1) "many" "one").

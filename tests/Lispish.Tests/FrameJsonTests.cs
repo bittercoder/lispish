@@ -58,17 +58,17 @@ public class FrameJsonTests
     [InlineData("[{\"a\":1},\n{\"a\":}]", "", "f/parse-json: line 2: ")]
     [InlineData("[\"a", "", "f/parse-json: line 1: ")]
     [InlineData("", "", "f/parse-json: line 1: ")]
-    [InlineData("1", "", "f/parse-json: expected an array or an object, got 1")]
+    [InlineData("1", "", "f/parse-json: expected an array or an object, but was given 1")]
     [InlineData("[1]", "", "f/parse-json: expected an array of objects, or of arrays")]
     [InlineData("""[{"a":1},[2]]""", "", "f/parse-json: row 1 is not an object")]
-    [InlineData("""[["a","b"],[1]]""", "", "f/parse-json: row 0 has 1 value, but there are 2 columns")]
+    [InlineData("""[["a","b"],[1]]""", "", "f/parse-json: row 0 needs 2 values, one per column, but it has 1")]
     [InlineData("""[["a"],1]""", "", "f/parse-json: row 0 is not an array")]
     [InlineData("""[["a","a"]]""", "", "f/parse-json: two columns are named :a")]
     [InlineData("""{"a":1}""", "", "f/parse-json: column :a is not an array")]
-    [InlineData("""{"a":[1],"b":[]}""", "", "f/parse-json: column :b has 0 values, but :a has 1")]
+    [InlineData("""{"a":[1],"b":[]}""", "", "f/parse-json: column :b needs 1 value, one per row like :a, but it has 0")]
     [InlineData("""[{"a":1,"a":2}]""", "", "f/parse-json: two columns are named :a")]
     [InlineData("""[{"a":1.5}]""", ":types {:a :int}", "f/parse-json: row 0, column :a: \"1.5\" is not of type :int")]
-    [InlineData("[]", ":infer false", "f/parse-json: the options are :types, got :infer")]
+    [InlineData("[]", ":infer false", "f/parse-json: there is no option :infer; the options are :types")]
     public void WhatIsWrongIsSaid(string json, string options, string expected) =>
         Assert.Contains(expected, Fails(Parse(json, options)));
 
@@ -95,8 +95,8 @@ public class FrameJsonTests
                 """)).Value);
 
     [Theory]
-    [InlineData("(f/to-json 1)", "f/to-json: expected a frame, got 1")]
-    [InlineData("(f/to-json (f/columns) :shape :x)", "f/to-json: :shape is one of :records :rows :split :columns, got :x")]
+    [InlineData("(f/to-json 1)", "f/to-json: expected a frame, but was given 1")]
+    [InlineData("(f/to-json (f/columns) :shape :x)", "f/to-json: :shape is one of :records :rows :split :columns, but was given :x")]
     public void ToJsonSaysWhatIsWrong(string source, string expected) => Assert.Contains(expected, Fails(source));
 
     [Theory]

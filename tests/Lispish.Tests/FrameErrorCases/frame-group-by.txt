@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ input:3:13
+  │
+3 │ (f/group-by 5 :units)
+  │             ^ this is an Integer
+
+f/group-by: expected a frame, but was given 5
+
+Make one with f/columns, f/rows, f/from or f/read.

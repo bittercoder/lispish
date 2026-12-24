@@ -1,0 +1,13 @@
+error: Unknown column
+  ┌─ input:3:39
+  │
+3 │ (println (map (lambda (d) (f/select d :unit)) (list t)))
+  │                                       ^^^^^ the frame has no :unit column
+
+f/select: there is no column :unit; the columns are :fruit :units
+
+Did you mean :units?
+
+Called from:
+
+    input:3:1, calling println

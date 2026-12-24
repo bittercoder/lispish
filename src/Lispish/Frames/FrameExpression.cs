@@ -27,7 +27,7 @@ internal sealed record ColumnExpression(string Name, SExprBase Written) : FrameE
 /// if it is needed: <see cref="Source"/> is its value, or where <see cref="Delayed"/> a function of nothing that gives it.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record ConstantExpression(SExprBase Source, bool Delayed) : FrameExpression
+internal sealed record ConstantExpression(SExprBase Source, bool Delayed, SExprBase Written) : FrameExpression
 {
     public SExprBase? Value { get; set; }
 }

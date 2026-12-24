@@ -92,7 +92,12 @@ internal static class FrameJson
             // The message ends with where it was, counting from 0.
             var at = e.Message.IndexOf(" LineNumber:", StringComparison.Ordinal);
             var message = at < 0 ? e.Message : e.Message[..at];
-            throw new EvalException($"{reading.Function}: line {(e.LineNumber ?? 0) + 1}: {message}", default, e);
+            var line = (e.LineNumber ?? 0) + 1;
+            throw EvalException.About($"{reading.Function}: line {line}: this is not JSON that can be read: {message}",
+                new CallFault(Spot.Arg(0), "Bad JSON", $"line {line} of this is not JSON")
+                {
+                    Hint = $"Check line {line}: names and text go in double quotes, and no comma follows the last item."
+                }, e);
         }
 
         using (document) return From(new JsonData(document.RootElement), reading);
@@ -110,11 +115,12 @@ internal static class FrameJson
             if (items.Count == 0) return Make(reading, [], [], 0);
             if (items[0].Items is { } header) return Rows(reading, header, items.Skip(1).ToList());
             if (items[0].Fields is not null) return Objects(reading, items);
-            throw new EvalException($"{function}: expected an array of objects, or of arrays", default);
+            throw Shaped($"{function}: expected an array of objects, or of arrays", "the items are neither objects nor arrays");
         }
 
         if (data.Fields is not { } fields)
-            throw new EvalException($"{function}: expected an array or an object, got {data.Value.ToSyntax()}", default);
+            throw Shaped($"{function}: expected an array or an object, but was given {Blame.Shown(data.Value)}",
+                "this is neither an array nor an object");
 
         if (fields.Count == 2
             && fields.FirstOrDefault(f => f.Name == "columns").Value?.Items is { } names
@@ -133,7 +139,7 @@ internal static class FrameJson
         for (var row = 0; row < items.Count; row++)
         {
             var fields = items[row].Fields
-                ?? throw new EvalException($"{reading.Function}: row {row} is not an object", default);
+                ?? throw Shaped($"{reading.Function}: row {row} is not an object, though the first is", $"row {row} is not an object");
             foreach (var (name, value) in fields)
             {
                 if (!cells.TryGetValue(name, out var column))
@@ -158,8 +164,9 @@ internal static class FrameJson
         {
             StringValue text => text.Value,
             KeywordValue keyword => keyword.Name,
-            var other => throw new EvalException(
-                $"{reading.Function}: a column name is a string, got {other.ToSyntax()}", default)
+            var other => throw Shaped(
+                $"{reading.Function}: a column name is a string, but the header has {Blame.Shown(other)}",
+                "a name in the header is not a string")
         }).ToList();
         RequireDifferent(reading, names);
 
@@ -167,11 +174,16 @@ internal static class FrameJson
         for (var row = 0; row < rows.Count; row++)
         {
             var cells = rows[row].Items
-                ?? throw new EvalException($"{reading.Function}: row {row} is not an array", default);
+                ?? throw Shaped($"{reading.Function}: row {row} is not an array, though the header is", $"row {row} is not an array");
             if (cells.Count != names.Count)
-                throw new EvalException(
-                    $"{reading.Function}: row {row} has {Count(cells.Count, "value")}, but there are {Count(names.Count, "column")}",
-                    default);
+                throw EvalException.About(
+                    $"{reading.Function}: row {row} needs {Count(names.Count, "value")}, one per column, but it has {cells.Count}",
+                    new CallFault(Spot.Arg(0), "Row of the wrong length", $"row {row} has {Count(cells.Count, "value")}")
+                    {
+                        Hint = cells.Count < names.Count
+                            ? $"Give row {row} {Count(names.Count, "value")}, with null where there is none."
+                            : $"Take the extra values out of row {row}, or add their names to the header."
+                    });
             for (var i = 0; i < columns.Length; i++) columns[i][row] = cells[i];
         }
 
@@ -186,11 +198,16 @@ internal static class FrameJson
         for (var i = 0; i < columns.Length; i++)
         {
             columns[i] = [.. fields[i].Value.Items
-                ?? throw new EvalException($"{reading.Function}: column :{names[i]} is not an array", default)];
+                ?? throw Shaped($"{reading.Function}: column :{names[i]} is not an array", $"column :{names[i]} is not an array")];
             if (columns[i].Length != columns[0].Length)
-                throw new EvalException(
-                    $"{reading.Function}: column :{names[i]} has {Count(columns[i].Length, "value")}, but :{names[0]} has {columns[0].Length}",
-                    default);
+                throw EvalException.About(
+                    $"{reading.Function}: column :{names[i]} needs {Count(columns[0].Length, "value")}, one per row like :{names[0]}, but it has {columns[i].Length}",
+                    new CallFault(Spot.Arg(0), "Columns of different lengths", $"column :{names[i]} has {Count(columns[i].Length, "value")}")
+                    {
+                        Hint = columns[i].Length < columns[0].Length
+                            ? $"Give :{names[i]} one value for each row, with null where there is none."
+                            : $"Take the extra values out of :{names[i]}, or give :{names[0]} more."
+                    });
         }
 
         return Make(reading, names, columns, columns.Length == 0 ? 0 : columns[0].Length);
@@ -216,7 +233,18 @@ internal static class FrameJson
     }
 
     private static EvalException Twice(FrameReading reading, string name) =>
-        new($"{reading.Function}: two columns are named :{name}", default);
+        EvalException.About($"{reading.Function}: two columns are named :{name}",
+            new CallFault(Spot.Arg(0), "Two columns of one name", $"there are two :{name} columns in this")
+            {
+                Hint = "Give each column its own name in the data."
+            });
+
+    private static EvalException Shaped(string message, string label) =>
+        EvalException.About(message, new CallFault(Spot.Arg(0), "Wrong shape of data", label)
+        {
+            Hint = "Give an array of objects, an array of arrays whose first is the names, "
+                + "{\"columns\": [...], \"rows\": [...]}, or an object with an array of values for each name."
+        });
 
     private static string Count(int count, string word) => $"{count} {word}{(count == 1 ? "" : "s")}";
 

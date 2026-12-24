@@ -3,12 +3,12 @@ using System.Collections.Immutable;
 namespace Lispish;
 
 // f/describe, f/append, f/join and the pivots. Each is called from lib/frames.lsp by a function of the same arguments,
-// so that an argument's place here says which one of the program's to underline (see EvalException.ForArgument).
+// so that an argument's place here says which one of the program's to underline (see CallFault).
 public sealed partial class Evaluator
 {
     private void DefineFrameCombining()
     {
-        DefineBuiltin("%frame-describe", args => Described(FrameArgument("f/describe", args[0], 0)),
+        DefineBuiltin("%frame-describe", args => Described(AsFrame("f/describe", args[0])),
             signature: "frame", doc: "A frame that describes the columns of a frame.");
         DefineBuiltin("%frame-append", args => Appended(Names("f/append", args[0])),
             signature: "frames", doc: "The rows of frames, one after another.");
@@ -20,64 +20,38 @@ public sealed partial class Evaluator
             signature: "frame options", doc: "A frame with rows turned into columns.");
     }
 
-    // An error about the argument at a place, or about the whole call where the place is -1.
-    private static EvalException Argument(
-        int argument, string message, string title, string label, string? hint = null) =>
-        EvalException.ForArgument(argument, message, Says(title, label, hint));
-
-    private static FrameValue FrameArgument(string function, SExprBase value, int argument) => value switch
-    {
-        FrameValue frame => frame,
-        GroupedFrameValue => throw Argument(argument, $"{function}: expected a frame, but was given a grouped frame",
-            "Grouped frame", "this is a grouped frame", GroupedHint),
-        _ => throw Argument(argument, $"{function}: expected a frame, but was given {Blame.Shown(value)}",
-            "Expected a frame", $"this is {Blame.Describe(value)}")
-    };
-
     // The options that follow a function's other arguments, each with the place of its value among the arguments.
     private static Dictionary<string, (SExprBase Value, int Argument)> Options(
         string function, SExprBase written, int first, params string[] known)
     {
         var items = ItemsOf(written, () => $"{function}: options come in pairs of a name and a value");
         var options = new Dictionary<string, (SExprBase, int)>(StringComparer.Ordinal);
+        var list = known.Select(k => ":" + k).ToList();
         for (var i = 0; i < items.Count; i += 2)
         {
-            var list = string.Join(" ", known.Select(k => ":" + k));
             if (items[i] is not KeywordValue keyword || !known.Contains(keyword.Name))
-                throw Argument(first + i, $"{function}: there is no option {items[i].ToSyntax()}; the options are {list}",
-                    "Unknown option", $"{function} has no {items[i].ToSyntax()} option",
-                    (items[i] is KeywordValue near ? NearName(near.Name, known) : null) ?? $"Its options are {list}.");
+            {
+                var near = items[i] is KeywordValue word ? NearName(word.Name, known) : null;
+                throw About($"{function}: there is no option {Blame.Shown(items[i])}; the options are {string.Join(" ", list)}",
+                    Spot.Arg(first + i), "Unknown option", $"{function} has no {Blame.Shown(items[i])} option",
+                    near ?? (known.Length == 1
+                        ? $"Its only option is {list[0]}."
+                        : $"Its options are {Suggest.Join(list)}."));
+            }
+
             if (i + 1 == items.Count)
-                throw Argument(first + i, $"{function}: the option :{keyword.Name} has no value",
+                throw About($"{function}: the option :{keyword.Name} has no value", Spot.Arg(first + i),
                     "Option without a value", "no value follows this", $"Put a value after :{keyword.Name}.");
             if (!options.TryAdd(keyword.Name, (items[i + 1], first + i + 1)))
-                throw Argument(first + i, $"{function}: the option :{keyword.Name} is given twice",
-                    "Option given twice", "this was already given", $"Keep one :{keyword.Name}.");
+                throw EvalException.About($"{function}: the option :{keyword.Name} is given twice",
+                    new CallFault(Spot.Arg(first + i), "Option given twice", "this is here again")
+                    {
+                        Also = [(Spot.Arg(options[keyword.Name].Item2 - 1), "it was given here")],
+                        Hint = $"Keep one :{keyword.Name}."
+                    });
         }
 
         return options;
-    }
-
-    // A column name, or an error about what was given for one.
-    private static string NameArgument(string function, SExprBase name, int argument) => name switch
-    {
-        KeywordValue keyword => keyword.Name,
-        StringValue text => text.Value,
-        _ => throw Argument(argument, $"{function}: a column name is a keyword or a string, but was given {Blame.Shown(name)}",
-            "Expected a column name", $"this is {Blame.Describe(name)}", "Name a column, as :units.")
-    };
-
-    // The column of a name that was given as an argument.
-    private static FrameColumn ColumnArgument(string function, FrameValue frame, SExprBase name, int argument, string? side = null)
-    {
-        var wanted = NameArgument(function, name, argument);
-        var names = frame.Columns.Select(c => c.Name);
-        return frame.Column(wanted) ?? throw Argument(argument,
-            side is null
-                ? $"{function}: there is no column :{wanted}; the columns are {ColumnList(frame)}"
-                : $"{function}: the {side} frame has no column :{wanted}; its columns are {ColumnList(frame)}",
-            "Unknown column", $"the {(side is null ? "" : side + " ")}frame has no :{wanted} column",
-            NearName(wanted, names) ?? $"The columns are {ColumnList(frame)}.");
     }
 
     // ---- describe
@@ -119,7 +93,7 @@ public sealed partial class Evaluator
 
     private static FrameValue Appended(System.Collections.Generic.List<SExprBase> values)
     {
-        var frames = values.Select((v, i) => FrameArgument("f/append", v, i)).ToArray();
+        var frames = values.Select((v, i) => AsFrame("f/append", v, i)).ToArray();
         if (frames.Length == 1) return frames[0];
 
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -134,12 +108,13 @@ public sealed partial class Evaluator
     private static FrameValue Joined(SExprBase first, SExprBase second, SExprBase written)
     {
         const string function = "f/join";
-        var left = FrameArgument(function, first, 0);
-        var right = FrameArgument(function, second, 1);
+        var left = AsFrame(function, first);
+        var right = AsFrame(function, second, 1);
         var options = Options(function, written, 2, "on", "how", "suffix");
 
         var how = "inner";
         string[] kinds = ["inner", "left", "right", "full", "semi", "anti"];
+        const string Kinds = ":how is :inner, :left, :right, :full, :semi or :anti.";
         if (options.TryGetValue("how", out var kind))
         {
             var meant = kind.Value switch
@@ -150,54 +125,83 @@ public sealed partial class Evaluator
             };
             how = kind.Value is KeywordValue && kinds.Contains(meant)
                 ? meant
-                : throw Argument(kind.Argument,
+                : throw About(
                     $"{function}: :how is :inner, :left, :right, :full, :semi or :anti, but was given {Blame.Shown(kind.Value)}",
-                    "Unknown kind of join", "this is not a kind of join",
-                    (kinds.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, kinds))
-                    ?? ":how is :inner, :left, :right, :full, :semi or :anti.");
+                    Spot.Arg(kind.Argument), "Unknown kind of join", "this is not a kind of join",
+                    (kinds.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, kinds)) ?? Kinds);
         }
 
         var suffix = "-right";
         if (options.TryGetValue("suffix", out var ending))
             suffix = ending.Value is StringValue { Value: { Length: > 0 } text }
                 ? text
-                : throw Argument(ending.Argument,
+                : throw About(
                     $"{function}: :suffix is a string that is not empty, but was given {Blame.Shown(ending.Value)}",
-                    "Type mismatch", $"this is {Blame.Describe(ending.Value)}", "Give a string, as :suffix \"-other\".");
+                    Spot.Arg(ending.Argument), "Type mismatch", $"this is {Blame.Describe(ending.Value)}",
+                    "Give a string, such as :suffix \"-other\".");
 
         if (!options.TryGetValue("on", out var on))
         {
             var shared = left.Columns.Select(c => c.Name).Where(n => right.Column(n) is not null).ToList();
-            throw Argument(-1, $"{function} needs :on, the columns to match, such as :on :id", "Missing option",
-                "no :on option",
-                $"Add the column to match, such as :on :{(shared.Count > 0 ? shared[0] : "id")}.");
+            throw EvalException.About($"{function} needs :on, the columns to match, such as :on :id",
+                new CallFault(Spot.Call, "Missing option", "no :on option")
+                {
+                    Hint = shared.Count switch
+                    {
+                        0 => "The two frames share no column name, so say which match, as :on {:left-name :right-name}.",
+                        1 => $"Add the column to match, :on :{shared[0]}.",
+                        _ => $"Add the columns to match, from those both frames have: {string.Join(" ", shared.Select(n => ":" + n))}."
+                    },
+                    Corrected = shared.Count != 1
+                        ? null
+                        : call => CallFault.Rewrite($"Both frames have :{shared[0]}. To match on it, write:", call,
+                            call.Count - 1, $":on :{shared[0]}")
+                });
         }
 
+        // Each pair of names to match, and where each was written.
+        var whole = Spot.Arg(on.Argument);
         var pairs = on.Value switch
         {
-            KeywordValue or StringValue => [(on.Value, on.Value)],
-            MapValue map => [.. map.Items.Select(e => (e.Key, e.Value))],
-            VectorValue vector => vector.Items.Select(n => (n, n)).ToList(),
-            _ => throw Argument(on.Argument,
-                $"{function}: :on is a column name, a vector of them, or a map from the left frame's names to the right's",
-                "Expected a column name", $"this is {Blame.Describe(on.Value)}",
+            KeywordValue or StringValue => [(on.Value, whole, on.Value, whole)],
+            MapValue map =>
+            [
+                .. map.Items.Select(e => (e.Key, KeyOf(e.Key, on.Argument), e.Value, ValueOf(e.Key, on.Argument)))
+            ],
+            VectorValue vector => vector.Items
+                .Select((n, i) => (n, Spot.Arg(on.Argument, i), n, Spot.Arg(on.Argument, i))).ToList(),
+            _ => throw About(
+                $"{function}: :on is a column name, a vector of them, or a map from the left frame's names to the right's, but was given {Blame.Shown(on.Value)}",
+                whole, "Expected a column name", $"this is {Blame.Describe(on.Value)}",
                 "Write :on :id, :on #(:id :day) or :on {:customer :id}.")
         };
         if (pairs.Count == 0)
-            throw Argument(on.Argument, $"{function}: :on names no columns", "Missing columns", "this is empty",
+            throw About($"{function}: :on names no columns", whole, "Missing columns", "this is empty",
                 "Name a column to match, as :on :id.");
 
         var keys = pairs.Select(p => (
-            Left: ColumnArgument(function, left, p.Item1, on.Argument, "left"),
-            Right: ColumnArgument(function, right, p.Item2, on.Argument, "right"))).ToList();
-        var matchable = keys.Select(k => FrameJoining.Matchable(k.Left, k.Right) ?? throw Argument(on.Argument,
-            $"{function} cannot match :{k.Left.Name}, {Article(k.Left.Type)} column, with :{k.Right.Name}, "
-            + $"{Article(k.Right.Type)} column", "Type mismatch",
-            $"{Article(k.Left.Type)} column and {Article(k.Right.Type)} column",
-            k.Left.Type == FrameType.String || k.Right.Type == FrameType.String
-                ? $"Make both strings first with f/with, as (f/with df :{(k.Left.Type == FrameType.String ? k.Right : k.Left).Name} "
-                    + $"(str :{(k.Left.Type == FrameType.String ? k.Right : k.Left).Name}))."
-                : "Make the two columns one type first with f/with.")).ToList();
+            Left: JoinColumn(left, p.Item1, p.Item2, "left"),
+            Right: JoinColumn(right, p.Item3, p.Item4, "right"),
+            At: p.Item2)).ToList();
+        var matchable = keys.Select(k =>
+        {
+            if (FrameJoining.Matchable(k.Left, k.Right) is { } found) return found;
+            var message = $"{function} cannot match :{k.Left.Name}, {Article(k.Left.Type)} column, with :{k.Right.Name}, "
+                + $"{Article(k.Right.Type)} column";
+            var strings = k.Left.Type == FrameType.String || k.Right.Type == FrameType.String;
+            var other = k.Left.Type == FrameType.String ? k.Right : k.Left;
+            throw EvalException.About(message,
+                new CallFault(k.At, "Type mismatch", $"{Article(k.Left.Type)} column and {Article(k.Right.Type)} column")
+                {
+                    Hint = strings
+                        ? $"Make :{other.Name} a string first, with (f/with df :{other.Name} (str :{other.Name})) on its frame."
+                        : "Make the two columns one type first with f/with.",
+                    Corrected = !strings
+                        ? null
+                        : call => $"Make :{other.Name} a string first, on the {(k.Left.Type == FrameType.String ? "right" : "left")} frame:\n\n    "
+                            + $"(f/with {Blame.Shown(call[k.Left.Type == FrameType.String ? 2 : 1])} :{other.Name} (str :{other.Name}))"
+                });
+        }).ToList();
 
         var (leftRows, rightRows) = Matches(
             [.. matchable.Select(k => k.Left)], left.Height, [.. matchable.Select(k => k.Right)], right.Height, how);
@@ -223,12 +227,31 @@ public sealed partial class Evaluator
             var name = column.Name;
             if (names.Contains(name)) name += suffix;
             if (!names.Add(name))
-                throw Argument(1, $"{function}: two columns would be named :{name}", "Two columns of one name",
+                throw About($"{function}: two columns would be named :{name}", Spot.Arg(1), "Two columns of one name",
                     $"its column would be named :{name}", "Give another :suffix, or rename a column with f/rename.");
             columns.Add(column.Take(rights).Named(name));
         }
 
         return new FrameValue(columns.ToImmutable(), lefts.Length);
+    }
+
+    private static Spot KeyOf(SExprBase key, int argument) =>
+        SpelledName(key) is { } name ? Spot.Arg(argument, new MapKey(name)) : Spot.Arg(argument);
+
+    private static Spot ValueOf(SExprBase key, int argument) =>
+        SpelledName(key) is { } name ? Spot.Arg(argument, name) : Spot.Arg(argument);
+
+    private static string? SpelledName(SExprBase value) => value switch
+    {
+        KeywordValue keyword => keyword.Name,
+        StringValue text => text.Value,
+        _ => null
+    };
+
+    private static FrameColumn JoinColumn(FrameValue frame, SExprBase name, Spot at, string side)
+    {
+        var wanted = ColumnName("f/join", name, at);
+        return frame.Column(wanted) ?? throw UnknownColumn("f/join", frame, wanted, at, side);
     }
 
     private static string Article(FrameType type) =>
@@ -331,22 +354,33 @@ public sealed partial class Evaluator
     private static FrameValue PivotedLonger(SExprBase value, SExprBase written, SExprBase rest)
     {
         const string function = "f/pivot-longer";
-        var frame = FrameArgument(function, value, 0);
+        var frame = AsFrame(function, value);
         if (written is not (VectorValue or List))
-            throw Argument(1,
+            throw EvalException.About(
                 $"{function}: expected a vector of column names, as #(:q1 :q2), but was given {Blame.Shown(written)}",
-                "Type mismatch", $"this is {Blame.Describe(written)}", "Put the names in a vector, as #(:q1 :q2).");
-        var wanted = ItemsOf(written, () => $"{function}: expected a vector of column names, as #(:q1 :q2)");
+                new CallFault(Spot.Arg(1), "Type mismatch", $"this is {Blame.Describe(written)}")
+                {
+                    Hint = "Put the names in a vector, such as #(:q1 :q2).",
+                    Corrected = written is KeywordValue
+                        ? call => CallFault.Rewrite("Put the names in a vector:", call, 1, $"#({Blame.Shown(call[2])})")
+                        : null
+                });
+        var wanted = ItemsOf(written, () => "");
         if (wanted.Count == 0)
-            throw Argument(1, $"{function} needs at least one column to turn into rows", "Missing columns",
-                "this is empty", "Name the columns to turn into rows, as #(:q1 :q2).");
+            throw About($"{function} needs at least one column to turn into rows", Spot.Arg(1), "Missing columns",
+                "this is empty", "Name the columns to turn into rows, such as #(:q1 :q2).");
         var turned = new System.Collections.Generic.List<FrameColumn>();
-        foreach (var name in wanted)
+        for (var i = 0; i < wanted.Count; i++)
         {
-            var column = ColumnArgument(function, frame, name, 1);
-            if (turned.Contains(column))
-                throw Argument(1, $"{function}: :{column.Name} is named twice", "Column named twice",
-                    $":{column.Name} is here twice", "Name each column once.");
+            var at = Spot.Arg(1, i);
+            var name = ColumnName(function, wanted[i], at);
+            var column = frame.Column(name) ?? throw UnknownColumn(function, frame, name, at);
+            if (turned.IndexOf(column) is var before and >= 0)
+                throw EvalException.About($"{function}: :{column.Name} is named twice",
+                    new CallFault(at, "Column named twice", $":{column.Name} is here again")
+                    {
+                        Also = [(Spot.Arg(1, before), "it was named here")], Hint = "Name each column once."
+                    });
             turned.Add(column);
         }
 
@@ -356,12 +390,12 @@ public sealed partial class Evaluator
         string Name(string option, string otherwise)
         {
             var (name, argument) = options.TryGetValue(option, out var given)
-                ? (NameArgument(function, given.Value, given.Argument), given.Argument)
+                ? (ColumnName(function, given.Value, Spot.Arg(given.Argument)), given.Argument)
                 : (otherwise, 1);
             return names.Add(name)
                 ? name
-                : throw Argument(argument, $"{function}: two columns would be named :{name}", "Two columns of one name",
-                    $"there would be two :{name} columns", $"Give another name with :{option}.");
+                : throw About($"{function}: two columns would be named :{name}", Spot.Arg(argument),
+                    "Two columns of one name", $"there would be two :{name} columns", $"Give another name with :{option}.");
         }
 
         var (nameColumn, valueColumn) = (Name("names-to", "name"), Name("values-to", "value"));
@@ -386,27 +420,41 @@ public sealed partial class Evaluator
     private FrameValue PivotedWider(SExprBase value, SExprBase written)
     {
         const string function = "f/pivot-wider";
-        var frame = FrameArgument(function, value, 0);
+        var frame = AsFrame(function, value);
         var options = Options(function, written, 1, "names-from", "values-from", "combine");
 
         FrameColumn Needed(string option, string what)
         {
             if (!options.TryGetValue(option, out var given))
-                throw Argument(-1, $"{function} needs :{option}, the column that holds the {what}", "Missing option",
-                    $"no :{option} option", $"Add the column that holds the {what}, as :{option} :{frame.Columns[0].Name}.");
-            return ColumnArgument(function, frame, given.Value, given.Argument);
+            {
+                var other = options.TryGetValue(option == "names-from" ? "values-from" : "names-from", out var found)
+                    ? SpelledName(found.Value)
+                    : null;
+                var candidates = frame.Columns.Select(c => c.Name).Where(n => n != other).ToList();
+                throw About($"{function} needs :{option}, the column that holds the {what}", Spot.Call, "Missing option",
+                    $"no :{option} option",
+                    $"Add :{option} and the column that holds the {what}, from {string.Join(" ", candidates.Select(n => ":" + n))}.");
+            }
+
+            var at = Spot.Arg(given.Argument);
+            var name = ColumnName(function, given.Value, at);
+            return frame.Column(name) ?? throw UnknownColumn(function, frame, name, at);
         }
 
         var names = Needed("names-from", "names");
         var values = Needed("values-from", "values");
         if (names == values)
-            throw Argument(options["values-from"].Argument,
-                $"{function}: :names-from and :values-from are both :{names.Name}", "Column used twice",
-                "this is the column of names too", "Choose another column for the values.");
+            throw EvalException.About($"{function}: :names-from and :values-from are both :{names.Name}",
+                new CallFault(Spot.Arg(options["values-from"].Argument), "Column used twice", "this is the column of names too")
+                {
+                    Also = [(Spot.Arg(options["names-from"].Argument), "the names come from it")],
+                    Hint = "Choose another column for the values."
+                });
         var kept = frame.Columns.Where(c => c != names && c != values).ToArray();
 
         FrameSummaryKind? summary = null;
         SExprBase? combine = null;
+        string[] ways = ["sum", "mean", "min", "max", "median", "count", "first", "last"];
         if (options.TryGetValue("combine", out var how))
         {
             if (how.Value is KeywordValue { Name: var word } && Summaries.TryGetValue(word, out var kind)
@@ -414,13 +462,11 @@ public sealed partial class Evaluator
                 summary = kind;
             else if (IsFunction(how.Value)) combine = how.Value;
             else
-                throw Argument(how.Argument,
+                throw About(
                     $"{function}: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, "
                     + $"but was given {Blame.Shown(how.Value)}",
-                    "Unknown way to combine", "this is not a way to combine values",
-                    (how.Value is KeywordValue near
-                        ? NearName(near.Name, ["sum", "mean", "min", "max", "median", "count", "first", "last"])
-                        : null)
+                    Spot.Arg(how.Argument), "Unknown way to combine", "this is not a way to combine values",
+                    (how.Value is KeywordValue near ? NearName(near.Name, ways) : null)
                     ?? "Use :sum, :mean, :min, :max, :median, :count, :first, :last or a function of a vector.");
         }
 
@@ -434,17 +480,16 @@ public sealed partial class Evaluator
         var headings = new HashSet<string>(kept.Select(c => c.Name), StringComparer.Ordinal);
         var made = firstNames.Select(row =>
         {
+            var namesAt = Spot.Arg(options["names-from"].Argument);
             var name = names.IsMissing(row)
-                ? throw Argument(options["names-from"].Argument,
-                    $"{function}: :{names.Name} is missing in a row, so there is no name for its column",
+                ? throw About($"{function}: :{names.Name} is missing in a row, so there is no name for its column", namesAt,
                     "Missing column name", $":{names.Name} is nil in a row",
-                    $"Drop those rows first, as (f/drop-missing df :{names.Name}).")
+                    $"Drop those rows first, with (f/drop-missing df :{names.Name}).")
                 : names[row] is KeywordValue keyword ? keyword.Name : FrameDisplay.CellText(names[row]);
             return headings.Add(name)
                 ? name
-                : throw Argument(options["names-from"].Argument, $"{function}: two columns would be named :{name}",
-                    "Two columns of one name", $"a value here is already the name :{name}",
-                    "Rename the other column with f/rename.");
+                : throw About($"{function}: two columns would be named :{name}", namesAt, "Two columns of one name",
+                    $"a value here is already the name :{name}", $"Rename the column :{name} first, with f/rename.");
         }).ToArray();
 
         var (height, width) = (rowGrouper.Count, made.Length);
@@ -458,8 +503,14 @@ public sealed partial class Evaluator
             {
                 var where = kept.Append(names).Select(c => $":{c.Name} {c[row].ToSyntax()}").ToList();
                 var said = where.Count == 1 ? where[0] : $"{string.Join(", ", where[..^1])} and {where[^1]}";
-                throw Argument(-1, $"{function}: more than one row has {said}", "Two values for one cell",
-                    $"rows share {said}", "Say how to combine them, as :combine :sum.");
+                var way = values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal ? "sum" : "first";
+                throw EvalException.About($"{function}: more than one row has {said}",
+                    new CallFault(Spot.Call, "Two values for one cell", $"rows share {said}")
+                    {
+                        Hint = $"Say how to combine their values, with :combine :{way}.",
+                        Corrected = call => CallFault.Rewrite("Say how to combine their values, for example:", call,
+                            call.Count - 1, $":combine :{way}")
+                    });
             }
 
             holds[cell] = row;
@@ -477,7 +528,7 @@ public sealed partial class Evaluator
             }
             catch (EvalException e) when (!e.Position.IsKnown)
             {
-                throw Argument(how.Argument, $"{function}: {e.Detail}", "Type mismatch",
+                throw About($"{function}: {e.Detail}", Spot.Arg(how.Argument), "Type mismatch",
                     $":{values.Name} is a {TypeName(values.Type)} column", "Use :count, :first or :last for it.");
             }
         }
@@ -486,7 +537,7 @@ public sealed partial class Evaluator
             var groups = Enumerable.Range(0, holds.Length).Select(_ => new System.Collections.Generic.List<SExprBase>()).ToArray();
             for (var row = 0; row < cells.Length; row++) groups[cells[row]].Add(values[row]);
             combined = FrameColumn.Of("", [.. groups.Select(g =>
-                g.Count == 0 ? NilValue.Instance : Invoke(combine, [VectorValue.Of(g)], default))]);
+                g.Count == 0 ? NilValue.Instance : Combined(combine, VectorValue.Of(g), how.Argument))]);
         }
         else
         {
@@ -509,5 +560,25 @@ public sealed partial class Evaluator
         }
 
         return new FrameValue(columns.ToImmutable(), height);
+    }
+
+    // What the :combine function makes of the values of one cell. An error of it that has no place of its own, as when it
+    // is a built-in or takes the wrong number of arguments, goes where the function was given.
+    private SExprBase Combined(SExprBase combine, SExprBase values, int argument)
+    {
+        try
+        {
+            return Invoke(combine, [values], default);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            var said = FailedIn(e, "f/pivot-wider: the :combine function failed", "this :combine function failed",
+                "f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).");
+            throw EvalException.About(said.Message,
+                new CallFault(Spot.Arg(argument), said.Shown.Title, said.Shown.Primary!.Text!)
+                {
+                    Hint = said.Shown.Hint, Whole = said.Shown
+                }, e.InnerException);
+        }
     }
 }

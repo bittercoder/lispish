@@ -1,0 +1,11 @@
+error: Expected a frame
+  ┌─ input:3:8
+  │
+3 │ (f/row #({:a 1}) 0)
+  │        ^^^^^^^^^ this is a List
+
+f/row: expected a frame, but was given #({:a 1})
+
+Make a frame of it with f/from:
+
+    (f/row (f/from #({:a 1})) 0)

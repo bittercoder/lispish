@@ -1,0 +1,9 @@
+error: No table
+  ┌─ input:2:15
+  │
+2 │ (f/parse-html "hi")
+  │               ^^^^ there is no <table> in this
+
+f/parse-html: there is no <table>
+
+Give HTML that has a <table> element.

@@ -15,7 +15,7 @@ public sealed partial class Evaluator
             if (keys.Count == 0)
                 throw Wrong("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)",
                     default, "Missing columns", "no columns to group by",
-                    "Name one or more, as (f/group-by sales :region).");
+                    "Name one or more after the frame.");
             return new List([.. keys.SelectMany(GroupKey)]);
         }, signature: "keys", doc: "The names and expressions of the keys of f/group-by.");
 
@@ -24,10 +24,10 @@ public sealed partial class Evaluator
             var pairs = ItemsOf(One("%frame-summaries", args), () => "f/agg takes a name and a summary in pairs");
             if (pairs.Count == 0)
                 throw Wrong("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default,
-                    "Missing summaries", "nothing to summarise", "Give a name and a summary, as :n (count).");
+                    "Missing summaries", "nothing to summarise", "Add a name and a summary after the frame, such as :n (count).");
             for (var i = 0; i < pairs.Count; i += 2)
                 if (pairs[i] is not (KeywordValue or StringValue or Symbol))
-                    throw Wrong($"f/agg: expected a name for a column, got {pairs[i].ToSyntax()}", pairs[i].Position,
+                    throw Wrong($"f/agg: expected a name for a column, but was given {pairs[i].ToSyntax()}", pairs[i].Position,
                         "Expected a column name", "this is not a name",
                         "Each summary needs a name before it, as :n (count).");
             if (pairs.Count % 2 != 0)
@@ -88,10 +88,10 @@ public sealed partial class Evaluator
         for (var i = 1; i + 1 < args.Count; i += 2)
         {
             if (args[i] is not (KeywordValue or StringValue))
-                throw Wrong($"{function}: a column name is a keyword or a string, got {args[i].ToSyntax()}",
+                throw Wrong($"{function}: a column name is a keyword or a string, but was given {args[i].ToSyntax()}",
                     args[i + 1].Position, "Expected a column name",
                     $"this holds {Blame.Describe(args[i])}", "Give a column name, such as :region.");
-            var name = ColumnName(function, args[i]);
+            var name = SpelledName(args[i])!;
             RequireColumnName(function, names, name, args[i]);
             var expression = args[i + 1] as FrameExpression ?? new ColumnExpression(name, args[i]);
             expressions.Add(expression);
@@ -110,20 +110,15 @@ public sealed partial class Evaluator
     {
         const string function = "f/agg";
         var grouped = args[0] as GroupedFrameValue;
-        var frame = grouped?.Frame ?? args[0] as FrameValue ?? throw EvalException.Blaming(
-            $"{function}: expected a frame or a grouped frame, got {args[0].ToSyntax()}",
-            new Blame(0, function, "frame", args[0])
-            {
-                Fault = ("Expected a frame", $"this is {Blame.Describe(args[0])}"),
-                Hint = "Give it a frame, or what f/group-by returns."
-            });
+        var frame = grouped?.Frame ?? args[0] as FrameValue ?? throw NotAFrame(function, args[0], 0,
+            "a frame or a grouped frame", "Give it a frame, or what f/group-by returns.");
         var group = grouped is null ? Grouping.Whole : new Grouping(grouped.Ids, grouped.Count);
 
         var columns = grouped?.KeyColumns.ToBuilder() ?? ImmutableArray.CreateBuilder<FrameColumn>();
         var names = new HashSet<string>(columns.Select(c => c.Name), StringComparer.Ordinal);
         for (var i = 1; i + 1 < args.Count; i += 2)
         {
-            var name = ColumnName(function, args[i]);
+            var name = ColumnName(function, args[i], Spot.Arg(i));
             RequireColumnName(function, names, name, args[i]);
             columns.Add(ValuesOf(function, frame, args[i + 1], group, perGroup: true).Named(name));
         }
@@ -185,17 +180,22 @@ public sealed partial class Evaluator
             var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
             var of = written is { Count: > 1 } ? written[1].ToSyntax() : "it";
             var numeric = values is null || values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
-            throw new EvalException(e.Detail, at)
+            var message = e.Detail.StartsWith(rows.Verb, StringComparison.Ordinal) ? e.Detail : $"{rows.Verb}: {e.Detail}";
+            if (summary.Kind is FrameSummaryKind.Min or FrameSummaryKind.Max)
+                throw Wrong(message.Replace("f/sort-by: ", ""), at, "Values that cannot be compared", "not all of these can be compared",
+                    $"Make them one type first with f/with, or use (first {of}) or (n-distinct {of}).", e.InnerException);
+            throw new EvalException(message, at, e.InnerException)
             {
+                InExpansion = true,
                 Details = Says("Type mismatch",
                     numeric || values!.Type == FrameType.Any ? "not all of this is numbers"
                         : $"this is a {TypeName(values.Type)} column",
-                    $"To count the values, use (count {of}) or (n-distinct {of}).")
+                    $"To count the values, use (count {of}) or (n-distinct {of}).") with { Text = message }
             };
         }
         catch (OverflowException e)
         {
-            throw new EvalException("Numeric overflow", summary.Written.Position, e);
+            throw Overflowed(summary.Written.Position, e);
         }
 
         if (rows.PerGroup) return rows.Selected is null ? result : result.Take(rows.Selected);

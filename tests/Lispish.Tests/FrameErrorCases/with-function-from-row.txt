@@ -1,0 +1,9 @@
+error: Function from a column
+  ┌─ input:3:14
+  │
+3 │ (f/with t :x (:units 1))
+  │              ^^^^^^^^^^ this function is chosen by a row
+
+The function that a column expression calls cannot itself depend on the row
+
+To read a column, write it alone, as :units. To call a function, put it first.

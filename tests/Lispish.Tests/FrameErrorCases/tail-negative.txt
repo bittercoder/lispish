@@ -1,0 +1,9 @@
+error: Bad number of rows
+  ┌─ input:3:11
+  │
+3 │ (f/tail t -1)
+  │           ^^ this is less than 0
+
+f/tail: the number of rows is a whole number, 0 or more, but was given -1
+
+Give 0 or more, or leave it out for 10 rows.

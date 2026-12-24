@@ -1,0 +1,9 @@
+error: Unknown format
+  ┌─ input:2:28
+  │
+2 │ (f/read "data.csv" :format :cvs)
+  │                            ^^^^ this is not a format
+
+f/read: :format is one of :csv :tsv :markdown :html :json, but was given :cvs
+
+Did you mean :csv?

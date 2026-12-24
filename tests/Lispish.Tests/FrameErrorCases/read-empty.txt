@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ input:2:9
+  │
+2 │ (f/read "")
+  │         ^^ this is empty
+
+f/read cannot read the file: the path is empty
+
+Give the name of a file, such as "sales.csv".

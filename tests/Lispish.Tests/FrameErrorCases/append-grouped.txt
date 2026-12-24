@@ -1,0 +1,9 @@
+error: Grouped frame
+  ┌─ input:3:13
+  │
+3 │ (f/append t (f/group-by t :fruit))
+  │             ^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
+
+f/append: expected a frame, but was given a grouped frame
+
+Summarise it with f/agg, or use the frame from before f/group-by.

@@ -1,0 +1,9 @@
+error: Bad cond
+  ┌─ input:3:20
+  │
+3 │ (f/with t :x (cond :units))
+  │                    ^^^^^^ no result follows this
+
+cond expects pairs of a test and a result
+
+Put a result after it, or put :else before it if it is what to give otherwise.

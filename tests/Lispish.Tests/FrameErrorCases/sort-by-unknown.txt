@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ input:3:14
+  │
+3 │ (f/sort-by t :nope)
+  │              ^^^^^ the frame has no :nope column
+
+f/sort-by: there is no column :nope; the columns are :fruit :units. To mean the keyword itself, write (lit :nope)
+
+Use :fruit or :units. To mean the keyword itself, write (lit :nope).

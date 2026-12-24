@@ -140,16 +140,16 @@ public class FrameCsvTests
     [InlineData("a,b\n\"x\"y,2", "", "f/parse-csv: line 2: a quoted field has \"y\" after its closing quote")]
     [InlineData("a\n1\nx", ":types {:a :int}", "f/parse-csv: line 3, column :a: \"x\" is not of type :int")]
     [InlineData("a\n1", ":types {:b :int}", "f/parse-csv: there is no column :b; the columns are :a")]
-    [InlineData("a\n1", ":types {:a :money}", "f/parse-csv: a type is one of :int :double :decimal :string :bool :date, got :money")]
+    [InlineData("a\n1", ":types {:a :money}", "f/parse-csv: a type is one of :int :double :decimal :string :bool :date, but was given :money")]
     [InlineData("a\n1", ":separator \"ab\"", "f/parse-csv: :separator is one character")]
     [InlineData("a\n1", ":separator \"\\\"\"", "f/parse-csv: :separator is one character")]
-    [InlineData("a\n1", ":delimiter \",\"", "f/parse-csv: the options are :separator :types :infer, got :delimiter")]
-    [InlineData("a\n1", ":infer", "f/parse-csv: options are given in pairs")]
+    [InlineData("a\n1", ":delimiter \",\"", "f/parse-csv: there is no option :delimiter; the options are :separator :types :infer")]
+    [InlineData("a\n1", ":infer", "f/parse-csv: the option :infer has no value")]
     public void WhatIsWrongIsSaidWithItsLine(string csv, string options, string expected) =>
         Assert.Contains(expected, Fails(Parse(csv, options)));
 
     [Fact]
-    public void ParseCsvNeedsText() => Assert.Contains("f/parse-csv: expected a string, got 1", Fails("(f/parse-csv 1)"));
+    public void ParseCsvNeedsText() => Assert.Contains("f/parse-csv: expected the text as a string, but was given 1", Fails("(f/parse-csv 1)"));
 
     [Fact]
     public void EmptyTextIsAFrameOfNothing() => Assert.Equal("#<frame 0 rows>", Eval(Parse("")));

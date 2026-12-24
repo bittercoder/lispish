@@ -1,0 +1,9 @@
+error: Columns of different lengths
+  ┌─ input:2:15
+  │
+2 │ (f/parse-json "{\"a\":[1],\"b\":[]}")
+  │               ^^^^^^^^^^^^^^^^^^^^^^ column :b has 0 values
+
+f/parse-json: column :b needs 1 value, one per row like :a, but it has 0
+
+Give :b one value for each row, with null where there is none.

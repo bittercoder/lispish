@@ -1,0 +1,11 @@
+error: Two values for one cell
+  ┌─ input:3:1
+  │
+3 │ (f/pivot-wider s :names-from :fruit :values-from :units)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ rows share :day "mon" and :fruit "apple"
+
+f/pivot-wider: more than one row has :day "mon" and :fruit "apple"
+
+Say how to combine their values, for example:
+
+    (f/pivot-wider s :names-from :fruit :values-from :units :combine :sum)

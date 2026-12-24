@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ input:3:18
+  │
+3 │ (f/agg t :x (sum :fruit))
+  │                  ^^^^^^ this is a string column
+
+f/agg: sum needs numbers, but :fruit is a string column
+
+To count the values, use (count :fruit) or (n-distinct :fruit).

@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ input:4:15
+  │
+4 │     (f/select :unit))
+  │               ^^^^^ the frame has no :unit column
+
+f/select: there is no column :unit; the columns are :fruit :units
+
+Did you mean :units?

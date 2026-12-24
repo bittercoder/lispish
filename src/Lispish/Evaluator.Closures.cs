@@ -112,7 +112,7 @@ public sealed partial class Evaluator
         var required = closure.Required;
         var positional = required + closure.OptionalCount;
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
-            throw WrongArity(closure, args.Length, at);
+            throw WrongArity(closure, args.Length, at, call);
 
         var scope = new Environment(closure.Environment)
         {

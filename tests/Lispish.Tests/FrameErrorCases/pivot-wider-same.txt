@@ -1,0 +1,10 @@
+error: Column used twice
+  ┌─ input:3:48
+  │
+3 │ (f/pivot-wider s :names-from :day :values-from :day)
+  │                              ---- the names come from it
+  │                                                ^^^^ this is the column of names too
+
+f/pivot-wider: :names-from and :values-from are both :day
+
+Choose another column for the values.

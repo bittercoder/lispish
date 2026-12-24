@@ -111,7 +111,9 @@ public sealed partial class Evaluator
     // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
     // is there to say, and it was written rather than made by a macro; otherwise it goes on the call.
     internal static EvalException PlaceIn(EvalException error, List? call, SourcePosition at) =>
-        PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
+        // One about a call of a built-in module's function stays as it is until the call that was written is reached.
+        error.Fault is not null ? at.IsKnown ? error.Located(call, at) : error
+        : PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
             ? call[blame.Argument + 1]
             : null, at);
 

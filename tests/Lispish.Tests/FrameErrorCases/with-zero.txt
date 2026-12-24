@@ -1,0 +1,5 @@
+error: Division by zero
+  ┌─ input:3:24
+  │
+3 │ (f/with t :x (/ :units 0))
+  │                        ^ this is zero

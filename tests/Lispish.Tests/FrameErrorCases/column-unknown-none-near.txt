@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ input:3:13
+  │
+3 │ (f/column t :price)
+  │             ^^^^^^ the frame has no :price column
+
+f/column: there is no column :price; the columns are :fruit :units
+
+Use :fruit or :units.

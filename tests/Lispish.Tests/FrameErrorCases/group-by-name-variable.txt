@@ -1,0 +1,9 @@
+error: Expected a column name
+  ┌─ input:4:15
+  │
+4 │ (f/group-by t k)
+  │               ^ this holds an Integer
+
+f/group-by: a column name is a keyword or a string, but was given 5
+
+Give a column name, such as :region.

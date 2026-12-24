@@ -1,0 +1,9 @@
+error: Columns of different lengths
+  ┌─ input:2:1
+  │
+2 │ (apply f/columns (list :fruit #("apple" "pear") :price #(1)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ in this call
+
+f/columns: column :price needs 2 values, one per row like :fruit, but it has 1
+
+Add a value to :price, or nil where there is none.

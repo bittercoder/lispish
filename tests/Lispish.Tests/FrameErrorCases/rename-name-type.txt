@@ -1,0 +1,9 @@
+error: Expected a column name
+  ┌─ input:3:20
+  │
+3 │ (f/rename t :units 5)
+  │                    ^ this is an Integer
+
+f/rename: a column name is a keyword or a string, but was given 5
+
+Name a column, such as :units or "Unit Price".

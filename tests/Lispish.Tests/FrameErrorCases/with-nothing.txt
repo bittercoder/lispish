@@ -1,0 +1,9 @@
+error: Name without an expression
+  ┌─ input:3:11
+  │
+3 │ (f/with t :x)
+  │           ^^ no expression follows this name
+
+f/with takes a name and an expression in pairs, but :x has no expression
+
+Put an expression after it, such as :x (* :units 2).

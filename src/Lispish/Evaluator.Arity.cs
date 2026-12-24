@@ -45,22 +45,28 @@ public sealed partial class Evaluator
     private static string Written(string head, IEnumerable<string> parameters) =>
         $"({string.Join(' ', parameters.Prepend(head))})";
 
-    private static EvalException WrongArity(ClosureValue closure, int given, SourcePosition at)
+    // What a function or a macro of a built-in module is called in a program, which has its own name for the module:
+    // f/where. A definition there has no place to point at.
+    private static string? NameIn(List? call, SourcePosition definedAt) =>
+        !definedAt.IsKnown && call?.First is Symbol head && head.Name.IndexOf('/') > 0 ? head.Name : null;
+
+    private static EvalException WrongArity(ClosureValue closure, int given, SourcePosition at, List? call)
     {
         var required = closure.Required;
         var optional = closure.OptionalCount;
         var more = closure.TakesMore;
-        var subject = closure.Name is null ? "function" : $"function {closure.Name}";
+        var name = NameIn(call, closure.DefinedAt) ?? closure.Name;
+        var subject = name is null ? "function" : $"function {name}";
         var parameters = closure.Written().ToArray();
-        var written = closure.Name is null
+        var written = name is null
             ? $"(lambda ({string.Join(' ', parameters)}) ...)"
-            : Written(closure.Name, parameters);
+            : Written(name, parameters);
         var takes = more ? $"at least {required}" : optional > 0 ? $"{required} to {required + optional}" : $"{required}";
         return WrongArity(
             $"The {subject} takes {takes} argument(s) but was given {given}",
             at,
-            new Takes(closure.Name is null ? "This function" : $"The {subject}", written, required,
-                more, closure.DefinedAt, closure.Name ?? "the function") { Optional = more ? 0 : optional },
+            new Takes(name is null ? "This function" : $"The {subject}", written, required,
+                more, closure.DefinedAt, name ?? "the function") { Optional = more ? 0 : optional },
             given);
     }
 
@@ -81,16 +87,17 @@ public sealed partial class Evaluator
             given);
     }
 
-    private static EvalException WrongArity(MacroValue macro, int given, SourcePosition at)
+    private static EvalException WrongArity(MacroValue macro, int given, SourcePosition at, List? call)
     {
+        var name = NameIn(call, macro.DefinedAt) ?? macro.Name;
         var variadic = macro.Parameters.Count >= 2 && IsRestMarker(macro.Parameters[macro.Parameters.Count - 2]);
         var required = macro.Parameters.Count - (variadic ? 2 : 0);
         return WrongArity(
-            $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s) but was given {given}",
+            $"The macro {name} takes {(variadic ? "at least " : "")}{required} argument(s) but was given {given}",
             at,
-            new Takes($"The macro {macro.Name}",
-                Written(macro.Name, macro.Parameters.Select(p => p.ToSyntax())), required, variadic,
-                macro.DefinedAt, macro.Name),
+            new Takes($"The macro {name}",
+                Written(name, macro.Parameters.Select(p => p.ToSyntax())), required, variadic,
+                macro.DefinedAt, name),
             given);
     }
 }

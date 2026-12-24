@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ input:3:12
+  │
+3 │ (f/write t "")
+  │            ^^ this is empty
+
+f/write cannot write the file: the path is empty
+
+Give the name of a file, such as "sales.csv".

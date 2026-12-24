@@ -266,7 +266,7 @@ public sealed partial class Evaluator
         var scope = new Environment(macro.Environment) { Frame = Frame.Call };
         try
         {
-            Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false);
+            Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false, call);
         }
         catch (EvalException error)
         {
@@ -296,13 +296,13 @@ public sealed partial class Evaluator
     }
 
     private static void Destructure(
-        MacroValue macro, List pattern, List arguments, Environment scope, SourcePosition at, bool nested)
+        MacroValue macro, List pattern, List arguments, Environment scope, SourcePosition at, bool nested, List? call = null)
     {
         var variadic = pattern.Count >= 2 && IsRestMarker(pattern[pattern.Count - 2]);
         var required = pattern.Count - (variadic ? 2 : 0);
         if (variadic ? arguments.Count < required : arguments.Count != required)
             // Within a parameter that takes a list apart, it is that pattern which was not matched.
-            throw !nested ? WrongArity(macro, arguments.Count, at) : new EvalException(
+            throw !nested ? WrongArity(macro, arguments.Count, at, call) : new EvalException(
                 $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s)"
                 + $" for {pattern.ToSyntax()} but was given {arguments.Count}", at);
 

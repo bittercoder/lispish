@@ -38,9 +38,15 @@ internal static partial class FrameText
     {
         foreach (var name in reading.Types.Keys)
             if (!names.Contains(name))
-                throw new EvalException(
-                    $"{reading.Function}: there is no column :{name}; the columns are {string.Join(" ", names.Select(n => ":" + n))}",
-                    default);
+            {
+                var list = string.Join(" ", names.Select(n => ":" + n));
+                throw EvalException.About($"{reading.Function}: there is no column :{name}; the columns are {list}",
+                    new CallFault(Spot.Named("types", new MapKey(name)), "Unknown column", $"the data has no :{name} column")
+                    {
+                        Hint = Suggest.DidYouMean([.. Suggest.Similar(name, names).Select(n => ":" + n)])
+                            ?? $"The columns are {list}."
+                    });
+            }
     }
 
     /// <summary>A column of the text of its cells, of the type it was given or that is inferred.</summary>
@@ -164,9 +170,15 @@ internal static partial class FrameText
     {
         var row = 0;
         while (row < cells.Count - 1 && Typed(type, name, [cells[row]]) is not null) row++;
-        return new EvalException(
-            $"{reading.Function}: {where(row)}, column :{name}: {new StringValue(cells[row]!).ToSyntax()} is not of type :{type.ToString().ToLowerInvariant()}",
-            default);
+        var cell = new StringValue(cells[row]!).ToSyntax();
+        var wanted = type.ToString().ToLowerInvariant();
+        return EvalException.About(
+            $"{reading.Function}: {where(row)}, column :{name}: {cell} is not of type :{wanted}",
+            new CallFault(Spot.Arg(0), "Value of the wrong type", $"{where(row)} of the data has {cell}")
+            {
+                Also = [(Spot.Named("types", name), $":{name} is read as :{wanted} because of this")],
+                Hint = $"Correct that value, or leave :{name} out of :types."
+            });
     }
 
     /// <summary>

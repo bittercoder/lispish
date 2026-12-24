@@ -98,7 +98,12 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
         _field.Clear();
         while (true)
         {
-            if (!Fill()) throw new EvalException($"{function}: line {opened}: a quoted field is never closed", default);
+            if (!Fill())
+                throw EvalException.About($"{function}: line {opened}: a quoted field is never closed",
+                    new CallFault(Spot.Arg(0), "Unclosed quote", $"a quote opened on line {opened} is never closed")
+                    {
+                        Hint = "Close the field with a quote. A quote inside a quoted field is written twice (\"\")."
+                    });
             var rest = _buffer.AsSpan(_start, _length - _start);
             var quote = rest.IndexOf('"');
             var text = quote < 0 ? rest : rest[..quote];
@@ -119,9 +124,14 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
             }
 
             if (Fill() && !_ends.Contains(_buffer[_start]))
-                throw new EvalException(
-                    $"{function}: line {_line}: a quoted field has {new StringValue(_buffer[_start].ToString()).ToSyntax()} after its closing quote",
-                    default);
+            {
+                var after = new StringValue(_buffer[_start].ToString()).ToSyntax();
+                throw EvalException.About($"{function}: line {_line}: a quoted field has {after} after its closing quote",
+                    new CallFault(Spot.Arg(0), "Text after a closing quote", $"line {_line} has {after} after a closing quote")
+                    {
+                        Hint = "Write a quote inside a quoted field twice (\"\"), or put the separator after the closing quote."
+                    });
+            }
             return _field.ToString();
         }
     }
@@ -147,9 +157,17 @@ internal static class FrameCsv
             // Where there is one column, an empty line is a row in which it is missing.
             if (reader.IsBlank && columns.Length > 1) continue;
             if (fields.Count != columns.Length)
-                throw new EvalException(
-                    $"{reading.Function}: line {reader.Line} has {fields.Count} field{(fields.Count == 1 ? "" : "s")}, but the header has {columns.Length}",
-                    default);
+            {
+                var count = $"{fields.Count} field{(fields.Count == 1 ? "" : "s")}";
+                throw EvalException.About(
+                    $"{reading.Function}: line {reader.Line} has {count}, but the header has {columns.Length}",
+                    new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {reader.Line} of the data has {count}")
+                    {
+                        Hint = fields.Count < columns.Length
+                            ? $"Add {(columns.Length - fields.Count == 1 ? "a field" : $"{columns.Length - fields.Count} fields")} to line {reader.Line}, left empty where there is no value."
+                            : $"Take the extra fields off line {reader.Line}, or name them in the header. A field with a separator in it goes in quotes."
+                    });
+            }
             for (var i = 0; i < columns.Length; i++) columns[i].Add(fields[i]);
             lines.Add(reader.Line);
         }

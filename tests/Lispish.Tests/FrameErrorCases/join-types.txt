@@ -1,0 +1,11 @@
+error: Type mismatch
+  ┌─ input:3:41
+  │
+3 │ (f/join t (f/columns :units #("1")) :on :units)
+  │                                         ^^^^^^ an int column and a string column
+
+f/join cannot match :units, an int column, with :units, a string column
+
+Make :units a string first, on the left frame:
+
+    (f/with t :units (str :units))

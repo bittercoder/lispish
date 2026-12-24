@@ -73,8 +73,8 @@ public sealed class FrameFileTests : IDisposable
         Assert.Contains("f/read: file not found: " + Path.Combine(_folder, "no.csv"), Fails($"(f/read {At("no.csv")})"));
         Assert.Contains("f/write: ", Fails($"(f/write (f/columns) {At("no/such/folder.csv")})"));
         Assert.Contains("f/read: :format is one of", Fails($"(f/read {At("a.csv")} :format :xml)"));
-        Assert.Contains("f/read: the options are :format :separator :types :infer, got :table", Fails($"(f/read {At("a.csv")} :table 1)"));
-        Assert.Contains("f/read: expected a string", Fails("(f/read 1)"));
+        Assert.Contains("f/read: there is no option :table; the options are :format :separator :types :infer", Fails($"(f/read {At("a.csv")} :table 1)"));
+        Assert.Contains("f/read: expected the path of a file as a string", Fails("(f/read 1)"));
         Assert.Contains("f/write: expected a frame", Fails($"(f/write 1 {At("a.csv")})"));
     }
 

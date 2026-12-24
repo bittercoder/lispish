@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ input:2:9
+  │
+2 │ (f/read 5)
+  │         ^ this is an Integer
+
+f/read: expected the path of a file as a string, but was given 5
+
+Give the path as a string, such as "sales.csv".

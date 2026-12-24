@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ input:3:12
+  │
+3 │ (f/to-json 5)
+  │            ^ this is an Integer
+
+f/to-json: expected a frame, but was given 5
+
+Make one with f/columns, f/rows, f/from or f/read.

@@ -1,0 +1,9 @@
+error: Expected rows
+  ┌─ input:2:15
+  │
+2 │ (f/rows #(:a) 5)
+  │               ^ this is an Integer
+
+f/rows: the rows are a sequence, but were given 5
+
+Write a vector of rows, each a vector of values, such as #(#("apple" 1) #("pear" 2)).

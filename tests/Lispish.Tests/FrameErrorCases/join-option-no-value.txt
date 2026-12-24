@@ -1,0 +1,9 @@
+error: Option without a value
+  ┌─ input:3:13
+  │
+3 │ (f/join t t :on)
+  │             ^^^ no value follows this
+
+f/join: the option :on has no value
+
+Put a value after :on.

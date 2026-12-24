@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ input:3:14
+  │
+3 │ (f/sort-by t (desc))
+  │              ^^^^^^ desc is given nothing
+
+desc takes one key, but was given 0
+
+Write (desc :units), and give each key of f/sort-by its own desc.

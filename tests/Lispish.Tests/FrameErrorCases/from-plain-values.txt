@@ -1,0 +1,11 @@
+error: Expected a record or a map
+  ┌─ input:2:11
+  │
+2 │ (f/from #(1 2))
+  │           ^ this is an Integer
+
+f/from: each item is a record, a map or a .NET object, but item 0 is 1
+
+For one column of these values, write:
+
+    (f/columns :value #(1 2))

@@ -1,0 +1,9 @@
+error: Expected a record or a map
+  ┌─ input:2:18
+  │
+2 │ (f/from #({:a 1} "two"))
+  │                  ^^^^^ this is a String
+
+f/from: each item is a record, a map or a .NET object, but item 1 is "two"
+
+Make each item a map, such as {:value 1}, or give plain values to f/columns as one column.

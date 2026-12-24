@@ -1,0 +1,9 @@
+error: Summary without columns
+  ┌─ input:3:13
+  │
+3 │ (f/agg t :x abs)
+  │             ^^^ this function is given nothing
+
+f/agg: a function here needs the columns to be called with, as (my-function :units)
+
+Call it on the columns it summarises, such as (my-function :units).

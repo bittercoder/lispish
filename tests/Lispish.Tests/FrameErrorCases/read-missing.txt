@@ -1,0 +1,9 @@
+error: File not found
+  ┌─ input:2:9
+  │
+2 │ (f/read "no-such-file.csv")
+  │         ^^^^^^^^^^^^^^^^^^ there is no such file
+
+f/read: there is no file no-such-file.csv
+
+Check the path. A relative path is looked for in the current folder.

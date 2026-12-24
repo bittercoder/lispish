@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ input:3:8
+  │
+3 │ (f/agg 5 :n (count))
+  │        ^ this is an Integer
+
+f/agg: expected a frame or a grouped frame, but was given 5
+
+Give it a frame, or what f/group-by returns.

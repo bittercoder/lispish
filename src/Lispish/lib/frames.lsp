@@ -129,11 +129,11 @@
 
 (define (head frame & count)
   "The first rows of the frame: as many as the count, or 10."
-  (%frame-head frame (if (empty? count) 10 (first count))))
+  (%frame-head frame count))
 
 (define (tail frame & count)
   "The last rows of the frame: as many as the count, or 10."
-  (%frame-tail frame (if (empty? count) 10 (first count))))
+  (%frame-tail frame count))
 
 (define (distinct frame & names)
   "The frame without the rows that repeat an earlier one in the named columns, or in every column if none is named."

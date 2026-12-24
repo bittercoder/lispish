@@ -1,0 +1,10 @@
+error: Option given twice
+  ┌─ input:3:35
+  │
+3 │ (f/join t t :on :units :how :left :how :inner)
+  │                        ---- it was given here
+  │                                   ^^^^ this is here again
+
+f/join: the option :how is given twice
+
+Keep one :how.

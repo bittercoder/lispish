@@ -1,0 +1,9 @@
+error: Bad number of rows
+  ┌─ input:3:22
+  │
+3 │ (show-frame t :limit "all")
+  │                      ^^^^^ this is a String
+
+show-frame: :limit is a number of rows, or nil for all, but was given "all"
+
+Give 0 or more, or :limit nil to show every row.

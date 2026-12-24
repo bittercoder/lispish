@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ input:3:21
+  │
+3 │ (f/agg t :n (count) :n (count))
+  │                     ^^ there is already a :n column
+
+f/agg: two columns are named :n
+
+Give one of them another name.

@@ -176,9 +176,9 @@ public class FrameGroupTests
     [InlineData("(f/group-by sales :nope)", "f/group-by: there is no column :nope", ":nope")]
     [InlineData("(f/group-by sales (+ :units 1))", "a computed key needs a name, written (:name expression)", "(+ :units 1)")]
     [InlineData("(f/group-by sales :region :region)", "f/group-by: two columns are named :region", ":region")]
-    [InlineData("(f/where (f/group-by sales :region) (> :units 1))", "f/where: expected a frame, got a grouped frame", "(f/group-by sales :region)")]
-    [InlineData("(f/agg 5 :n (count))", "f/agg: expected a frame or a grouped frame, got 5", "5")]
-    [InlineData("(f/group-by 5 :a)", "f/group-by: expected a frame, got 5", "5")]
+    [InlineData("(f/where (f/group-by sales :region) (> :units 1))", "f/where: expected a frame, but was given a grouped frame", "(f/group-by sales :region)")]
+    [InlineData("(f/agg 5 :n (count))", "f/agg: expected a frame or a grouped frame, but was given 5", "5")]
+    [InlineData("(f/group-by 5 :a)", "f/group-by: expected a frame, but was given 5", "5")]
     public void Mistakes(string source, string message, string underlined)
     {
         var error = FrameErrors.Of(Require + Sales + source);
