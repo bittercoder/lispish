@@ -6,6 +6,9 @@ internal enum FrameArithmetic { Add, Subtract, Multiply, Divide }
 
 internal enum FrameComparison { Equal, NotEqual, Less, Greater, AtMost, AtLeast }
 
+/// <summary>The functions of the language's that have a loop over columns.</summary>
+internal enum FrameFunction { Inc, Dec, Abs, Quot, Min, Max }
+
 /// <summary>
 /// The loops that work out an expression over whole columns. The types of the columns are looked at once, and then each
 /// loop runs over spans of one type, with no value boxed. Each gives null for columns it has no loop for, which are then
@@ -21,7 +24,7 @@ internal static class FrameKernels
             return null;
 
         var length = Rows(a, b);
-        var missing = Missing(a, b, length);
+        var missing = Missing(length, a, b);
         if (a.Type == FrameType.Double || b.Type == FrameType.Double)
         {
             var result = Unset<double>(length);
@@ -57,6 +60,211 @@ internal static class FrameKernels
         };
         return fits ? FrameColumn.Ints("", ints, missing) : null;
     }
+
+    /// <summary>
+    /// A function of numbers over whole columns, giving what calling it for each row gives. Null where only that can:
+    /// for anything but numbers, a result that no cell of its type holds, a division of ints by zero, and a column with
+    /// no value in any row, which is of any type.
+    /// </summary>
+    public static FrameColumn? Function(FrameFunction function, FrameColumn[] args)
+    {
+        var fits = function switch
+        {
+            FrameFunction.Inc or FrameFunction.Dec or FrameFunction.Abs => args.Length == 1,
+            FrameFunction.Quot => args.Length == 2,
+            _ => args.Length > 1
+        };
+        if (!fits) return null;
+
+        var (length, doubles, decimals) = (0, false, false);
+        foreach (var arg in args)
+        {
+            if (!arg.Type.IsNumeric()) return null;
+            length = Math.Max(length, arg.Length);
+            doubles |= arg.Type == FrameType.Double;
+            decimals |= arg.Type == FrameType.Decimal;
+        }
+
+        if (length == 0 || doubles && decimals) return null;
+        var missing = Missing(length, args);
+        if (missing is not null && !missing.AsSpan().Contains(false)) return null;
+
+        return function switch
+        {
+            FrameFunction.Inc => Step(FrameArithmetic.Add, args[0]),
+            FrameFunction.Dec => Step(FrameArithmetic.Subtract, args[0]),
+            FrameFunction.Abs => Absolute(args[0], missing),
+            FrameFunction.Quot => Quotients(args[0], args[1], length, missing),
+            _ => Extremes(function == FrameFunction.Max, args, length, missing)
+        };
+    }
+
+    private static FrameColumn? Step(FrameArithmetic op, FrameColumn column)
+    {
+        try
+        {
+            return Arithmetic(op, column, FrameColumn.Ints("", [1], null));
+        }
+        catch (OverflowException)
+        {
+            // Of a decimal, which the function says in its own words.
+            return null;
+        }
+    }
+
+    private static FrameColumn? Absolute(FrameColumn column, bool[]? missing)
+    {
+        switch (column.Type)
+        {
+            case FrameType.Int:
+                var ints = Unset<long>(column.Length);
+                return FrameSimd.Absolute(Cells<long>(column), ints) ? FrameColumn.Ints("", ints, missing) : null;
+            case FrameType.Double:
+                var doubles = Unset<double>(column.Length);
+                FrameSimd.Absolute(Cells<double>(column), doubles);
+                return FrameColumn.Doubles("", doubles, missing);
+            default:
+                var cells = Cells<decimal>(column);
+                var result = new decimal[cells.Length];
+                for (var i = 0; i < result.Length; i++) result[i] = cells[i] < 0 ? -cells[i] : cells[i];
+                return FrameColumn.Decimals("", result, missing);
+        }
+    }
+
+    // One at a time, as no processor divides ints in a vector. Decimals are left to quot, which gives a double of them.
+    private static FrameColumn? Quotients(FrameColumn a, FrameColumn b, int length, bool[]? missing)
+    {
+        if (a.Type == FrameType.Decimal || b.Type == FrameType.Decimal) return null;
+        var (one, other) = (a.Length != length, b.Length != length);
+
+        if (a.Type == FrameType.Double || b.Type == FrameType.Double)
+        {
+            var x = ToDoubles(a);
+            var y = ToDoubles(b);
+            var result = Unset<double>(length);
+            for (var i = 0; i < length; i++) result[i] = Math.Truncate(x[one ? 0 : i] / y[other ? 0 : i]);
+            return FrameColumn.Doubles("", result, missing);
+        }
+
+        var dividends = Cells<long>(a);
+        var divisors = Cells<long>(b);
+        var quotients = new long[length];
+        for (var i = 0; i < length; i++)
+        {
+            if (missing is not null && missing[i]) continue;
+            var (x, y) = (dividends[one ? 0 : i], divisors[other ? 0 : i]);
+            // The one quotient of two longs that is not a long.
+            if (y == 0 || y == -1 && x == long.MinValue) return null;
+            quotients[i] = x / y;
+        }
+
+        return FrameColumn.Ints("", quotients, missing);
+    }
+
+    // min keeps the value it holds unless the next is less than it, and max unless it is greater, so of two that are
+    // equal, or where either is NaN, the first is kept.
+    private static FrameColumn? Extremes(bool largest, FrameColumn[] args, int length, bool[]? missing)
+    {
+        var type = args[0].Type;
+        foreach (var arg in args)
+            if (arg.Type != type)
+                return Mixed(largest, args, length, missing);
+
+        switch (type)
+        {
+            case FrameType.Int:
+                var ints = Spread(Cells<long>(args[0]), length);
+                foreach (var arg in args.AsSpan(1)) FrameSimd.Choose(largest, ints, Cells<long>(arg), ints);
+                return FrameColumn.Ints("", ints, missing);
+            case FrameType.Double:
+                var doubles = Spread(Cells<double>(args[0]), length);
+                foreach (var arg in args.AsSpan(1)) FrameSimd.Choose(largest, doubles, Cells<double>(arg), doubles);
+                return FrameColumn.Doubles("", doubles, missing);
+            default:
+                var decimals = Spread(Cells<decimal>(args[0]), length);
+                foreach (var arg in args.AsSpan(1))
+                {
+                    var next = Cells<decimal>(arg);
+                    for (var i = 0; i < length; i++)
+                    {
+                        var value = next[next.Length == length ? i : 0];
+                        if (largest ? value > decimals[i] : value < decimals[i]) decimals[i] = value;
+                    }
+                }
+
+                return FrameColumn.Decimals("", decimals, missing);
+        }
+    }
+
+    private static T[] Spread<T>(ReadOnlySpan<T> cells, int length)
+    {
+        if (cells.Length == length) return cells.ToArray();
+        var result = new T[length];
+        Array.Fill(result, cells[0]);
+        return result;
+    }
+
+    // Ints with doubles or decimals. Each row gives the value that was chosen, so the column is of ints where every
+    // chosen one was an int, and otherwise of the other type.
+    private static FrameColumn Mixed(bool largest, FrameColumn[] args, int length, bool[]? missing)
+    {
+        var chosen = new int[length];
+        var ints = true;
+        var sign = largest ? 1 : -1;
+        for (var i = 0; i < length; i++)
+        {
+            if (missing is not null && missing[i]) continue;
+            var held = 0;
+            for (var next = 1; next < args.Length; next++)
+                if (Order(args[next], args[held], i) * sign > 0)
+                    held = next;
+            chosen[i] = held;
+            ints &= args[held].Type == FrameType.Int;
+        }
+
+        if (ints)
+        {
+            var result = new long[length];
+            for (var i = 0; i < length; i++)
+                if (missing is null || !missing[i])
+                    result[i] = At<long>(args[chosen[i]], i);
+            return FrameColumn.Ints("", result, missing);
+        }
+
+        if (args.Any(a => a.Type == FrameType.Decimal))
+        {
+            var result = new decimal[length];
+            for (var i = 0; i < length; i++)
+                if (missing is null || !missing[i])
+                    result[i] = DecimalAt(args[chosen[i]], i);
+            return FrameColumn.Decimals("", result, missing);
+        }
+
+        var doubles = new double[length];
+        for (var i = 0; i < length; i++)
+            if (missing is null || !missing[i])
+                doubles[i] = args[chosen[i]].Type == FrameType.Int
+                    ? At<long>(args[chosen[i]], i)
+                    : At<double>(args[chosen[i]], i);
+        return FrameColumn.Doubles("", doubles, missing);
+    }
+
+    // The cell of a row, where a column of one cell gives it to every row.
+    private static T At<T>(FrameColumn column, int row) => Cells<T>(column)[column.Length == 1 ? 0 : row];
+
+    private static decimal DecimalAt(FrameColumn column, int row) =>
+        column.Type == FrameType.Int ? At<long>(column, row) : At<decimal>(column, row);
+
+    // Above, below or neither, by exact value. NaN is neither.
+    private static int Order(FrameColumn a, FrameColumn b, int row) => (a.Type, b.Type) switch
+    {
+        (FrameType.Int, FrameType.Int) => At<long>(a, row).CompareTo(At<long>(b, row)),
+        (FrameType.Int, FrameType.Double) => Evaluator.CompareExactly(At<long>(a, row), At<double>(b, row)) ?? 0,
+        (FrameType.Double, FrameType.Int) => -(Evaluator.CompareExactly(At<long>(b, row), At<double>(a, row)) ?? 0),
+        (FrameType.Double, FrameType.Double) => At<double>(a, row) is var x && At<double>(b, row) is var y && x < y ? -1
+            : At<double>(a, row) > At<double>(b, row) ? 1 : 0,
+        _ => DecimalAt(a, row).CompareTo(DecimalAt(b, row))
+    };
 
     // An array whose every cell is about to be written, so need not be cleared first.
     private static T[] Unset<T>(int length) => GC.AllocateUninitializedArray<T>(length);
@@ -136,7 +344,7 @@ internal static class FrameKernels
                 return null;
         }
 
-        if (Missing(a, b, length) is { } missing) FrameSimd.Clear(result, missing);
+        if (Missing(length, a, b) is { } missing) FrameSimd.Clear(result, missing);
         return FrameColumn.Bools("", result, null);
     }
 
@@ -252,11 +460,11 @@ internal static class FrameKernels
         return result;
     }
 
-    // Where either is missing, or null where neither ever is. A column of one cell marks every row or none.
-    private static bool[]? Missing(FrameColumn a, FrameColumn b, int length)
+    // Where any is missing, or null where none ever is. A column of one cell marks every row or none.
+    private static bool[]? Missing(int length, params ReadOnlySpan<FrameColumn> columns)
     {
         bool[]? result = null;
-        foreach (var column in (ReadOnlySpan<FrameColumn>)[a, b])
+        foreach (var column in columns)
         {
             var marks = column.Marks;
             if (!marks.Contains(true)) continue;

@@ -196,6 +196,113 @@ internal static class FrameSimd
         return overflow >= 0;
     }
 
+    /// <summary>False where a long is the smallest there is, whose size is not a long.</summary>
+    public static bool Absolute(ReadOnlySpan<long> cells, Span<long> result)
+    {
+        var i = 0;
+        var fits = true;
+        if (Vector.IsHardwareAccelerated)
+        {
+            ref var x = ref MemoryMarshal.GetReference(cells);
+            ref var to = ref MemoryMarshal.GetReference(result);
+            var smallest = new Vector<long>(long.MinValue);
+            var seen = Vector<long>.Zero;
+            for (; i <= result.Length - Vector<long>.Count; i += Vector<long>.Count)
+            {
+                var value = Vector.LoadUnsafe(ref x, (nuint)i);
+                seen |= Vector.Equals(value, smallest);
+                Vector.ConditionalSelect(Vector.LessThan(value, Vector<long>.Zero), -value, value)
+                    .StoreUnsafe(ref to, (nuint)i);
+            }
+
+            fits = seen == Vector<long>.Zero;
+        }
+
+        for (; i < result.Length; i++)
+        {
+            var value = cells[i];
+            fits &= value != long.MinValue;
+            result[i] = value < 0 ? unchecked(-value) : value;
+        }
+
+        return fits;
+    }
+
+    // Not Math.Abs, which takes the sign off -0.0 and NaN, where abs negates only what is less than 0.
+    public static void Absolute(ReadOnlySpan<double> cells, Span<double> result)
+    {
+        var i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            ref var x = ref MemoryMarshal.GetReference(cells);
+            ref var to = ref MemoryMarshal.GetReference(result);
+            for (; i <= result.Length - Vector<double>.Count; i += Vector<double>.Count)
+            {
+                var value = Vector.LoadUnsafe(ref x, (nuint)i);
+                Vector.ConditionalSelect(Vector.LessThan(value, Vector<double>.Zero), -value, value)
+                    .StoreUnsafe(ref to, (nuint)i);
+            }
+        }
+
+        for (; i < result.Length; i++) result[i] = cells[i] < 0 ? -cells[i] : cells[i];
+    }
+
+    /// <summary>
+    /// Of each row, the held value unless the next is greater than it, or less where not <paramref name="largest"/>. The
+    /// held values have a place for every row, and the next may be one value for all of them.
+    /// </summary>
+    public static void Choose(bool largest, ReadOnlySpan<long> held, ReadOnlySpan<long> next, Span<long> result)
+    {
+        var one = next.Length != result.Length;
+        var i = 0;
+        if (Vector.IsHardwareAccelerated && result.Length > 0)
+        {
+            ref var x = ref MemoryMarshal.GetReference(held);
+            ref var y = ref MemoryMarshal.GetReference(next);
+            ref var to = ref MemoryMarshal.GetReference(result);
+            var same = new Vector<long>(y);
+            for (; i <= result.Length - Vector<long>.Count; i += Vector<long>.Count)
+            {
+                var kept = Vector.LoadUnsafe(ref x, (nuint)i);
+                var other = one ? same : Vector.LoadUnsafe(ref y, (nuint)i);
+                var better = largest ? Vector.GreaterThan(other, kept) : Vector.LessThan(other, kept);
+                Vector.ConditionalSelect(better, other, kept).StoreUnsafe(ref to, (nuint)i);
+            }
+        }
+
+        for (; i < result.Length; i++)
+        {
+            var (kept, other) = (held[i], next[one ? 0 : i]);
+            result[i] = (largest ? other > kept : other < kept) ? other : kept;
+        }
+    }
+
+    public static void Choose(bool largest, ReadOnlySpan<double> held, ReadOnlySpan<double> next, Span<double> result)
+    {
+        var one = next.Length != result.Length;
+        var i = 0;
+        if (Vector.IsHardwareAccelerated && result.Length > 0)
+        {
+            ref var x = ref MemoryMarshal.GetReference(held);
+            ref var y = ref MemoryMarshal.GetReference(next);
+            ref var to = ref MemoryMarshal.GetReference(result);
+            var same = new Vector<double>(y);
+            for (; i <= result.Length - Vector<double>.Count; i += Vector<double>.Count)
+            {
+                var kept = Vector.LoadUnsafe(ref x, (nuint)i);
+                var other = one ? same : Vector.LoadUnsafe(ref y, (nuint)i);
+                var better = largest ? Vector.GreaterThan(other, kept) : Vector.LessThan(other, kept);
+                Vector.ConditionalSelect(better, other, kept).StoreUnsafe(ref to, (nuint)i);
+            }
+        }
+
+        for (; i < result.Length; i++)
+        {
+            var (kept, other) = (held[i], next[one ? 0 : i]);
+            result[i] = (largest ? other > kept : other < kept) ? other : kept;
+        }
+    }
+
     public static void ToDoubles(ReadOnlySpan<long> from, Span<double> result)
     {
         var i = 0;

@@ -17,6 +17,9 @@ internal sealed class Cell(Environment owner, SExprBase value)
     /// <summary>What a name of the language's was bound to when it was defined.</summary>
     private SExprBase? _asDefined;
 
+    /// <summary>That, or null for a name that is not the language's.</summary>
+    public SExprBase? AsDefined => _asDefined;
+
     /// <summary>
     /// Whether it is still what the language defined: defining the name again clears <see cref="Core"/>, and set! changes
     /// only the value.

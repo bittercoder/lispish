@@ -632,6 +632,12 @@ public sealed partial class Evaluator
 
     // ---- calls
 
+    /// <summary>Calls every function a row at a time, so that a test can compare that with the loops over columns.</summary>
+    internal bool NoFrameLoops { get; init; }
+
+    /// <summary>How many calls column expressions have made for single rows.</summary>
+    internal long FrameRowsCalled { get; private set; }
+
     // The operator that a call is, if its function is a core one that expressions know.
     private FrameOperator? OperatorOf(CallExpression call)
     {
@@ -640,6 +646,46 @@ public sealed partial class Evaluator
             if (_global.OwnCell(name) is { IsAsDefined: true } cell && ReferenceEquals(cell.Value, call.Function))
                 return known;
         return null;
+    }
+
+    // A loop over columns stands for a function of the language's only while every name the function goes by, and every
+    // name those go by, is what the language defined it to be: the program can change (+ a b), and so what inc does.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _calledBy = new();
+
+    private bool CallsWhatItDid(FrameOperator core)
+    {
+        foreach (var name in _calledBy.GetOrAdd(core.Name, CalledBy))
+            if (_global.OwnCell(name) is not { IsAsDefined: true })
+                return false;
+        return true;
+    }
+
+    private string[] CalledBy(string function)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var waiting = new Stack<SExprBase>([new Symbol(function)]);
+        while (waiting.TryPop(out var code))
+            switch (code)
+            {
+                case Symbol { Package: null } symbol
+                    when _global.OwnCell(symbol.Name)?.AsDefined is { } defined && names.Add(symbol.Name):
+                    waiting.Push(defined);
+                    break;
+                case ClosureValue closure:
+                    foreach (var form in closure.Body) waiting.Push(form);
+                    break;
+                case MacroValue macro:
+                    foreach (var form in macro.Body) waiting.Push(form);
+                    break;
+                case List list:
+                    foreach (var item in list) waiting.Push(item);
+                    break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) waiting.Push(item);
+                    break;
+            }
+
+        return [.. names];
     }
 
     private FrameColumn WorkCall(CallExpression call, Rows rows)
@@ -653,8 +699,9 @@ public sealed partial class Evaluator
             return PerGroup(call, rows);
 
         // A loop over columns can be given a constant as one cell, which spares making a column of it.
-        var single = rows.Count > 1 && call.Arguments.Length == 2
-            && core is { } known && (known.Arithmetic is not null || known.Comparison is not null);
+        var single = rows.Count > 1 && core is { } known
+            && (known.Function is not null && call.Arguments.Length > 1
+                || call.Arguments.Length == 2 && (known.Arithmetic is not null || known.Comparison is not null));
         var args = call.Arguments.Select(a => single && a is ConstantExpression constant
             ? FrameColumn.Of("", [ValueOf(constant)])
             : Work(a, rows)).ToArray();
@@ -662,7 +709,7 @@ public sealed partial class Evaluator
         Exception failure;
         try
         {
-            if (core?.Kernel(args) is { } result) return result;
+            if (!NoFrameLoops && core is not null && CallsWhatItDid(core) && core.Kernel(args) is { } result) return result;
             if (single)
                 for (var i = 0; i < args.Length; i++)
                     if (args[i].Length != rows.Count) args[i] = args[i].Repeat(rows.Count);
@@ -710,6 +757,7 @@ public sealed partial class Evaluator
         var rule = core?.Nil ?? FrameNilRule.Given;
         var written = call.Written as List;
         var at = call.Written.Position;
+        FrameRowsCalled += count;
         var values = new SExprBase[count];
         // A member is given what a column holds only where it holds something.
         var fromRow = call.Arguments.Select(a => call.Member && a is not ConstantExpression).ToArray();

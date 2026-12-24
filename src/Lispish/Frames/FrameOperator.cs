@@ -9,10 +9,9 @@ internal enum FrameNilRule { Given, Nil, False }
 /// does it, where there is one. The function itself is called value by value where there is none.
 /// </summary>
 internal sealed record FrameOperator(string Name, FrameNilRule Nil,
-    FrameArithmetic? Arithmetic = null, FrameComparison? Comparison = null)
+    FrameArithmetic? Arithmetic = null, FrameComparison? Comparison = null, FrameFunction? Function = null)
 {
-    private static readonly string[] Plain =
-        ["inc", "dec", "abs", "quot", "rem", "mod", "min", "max", "double", "float", "decimal", "int"];
+    private static readonly string[] Plain = ["rem", "mod", "double", "float", "decimal", "int"];
 
     private static readonly string[] Tests = ["zero?", "pos?", "neg?", "even?", "odd?"];
 
@@ -31,6 +30,12 @@ internal sealed record FrameOperator(string Name, FrameNilRule Nil,
         new("<=", FrameNilRule.False, Comparison: FrameComparison.AtMost),
         new(">=", FrameNilRule.False, Comparison: FrameComparison.AtLeast),
         new("not", FrameNilRule.Given),
+        new("inc", FrameNilRule.Nil, Function: FrameFunction.Inc),
+        new("dec", FrameNilRule.Nil, Function: FrameFunction.Dec),
+        new("abs", FrameNilRule.Nil, Function: FrameFunction.Abs),
+        new("quot", FrameNilRule.Nil, Function: FrameFunction.Quot),
+        new("min", FrameNilRule.Nil, Function: FrameFunction.Min),
+        new("max", FrameNilRule.Nil, Function: FrameFunction.Max),
         .. Plain.Select(n => new FrameOperator(n, FrameNilRule.Nil)),
         .. Tests.Select(n => new FrameOperator(n, FrameNilRule.False))
     ]).ToDictionary(o => o.Name, StringComparer.Ordinal);
@@ -70,6 +75,8 @@ internal sealed record FrameOperator(string Name, FrameNilRule Nil,
 
             return all;
         }
+
+        if (Function is { } function) return FrameKernels.Function(function, args);
 
         return Name == "not" && args.Length == 1 ? FrameKernels.Not(args[0]) : null;
     }
