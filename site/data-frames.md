@@ -13,8 +13,8 @@ every row, such as orders or test results. Frames are in `lispish.frames`, a
 
 The page draws the frame that the example returns. A frame never changes, so you can
 [send it to a process](process-sharing.md). [Making a frame](frames-creating.md) shows the other ways to make one. See
-[reading and writing](frames-files.md) for CSV and other files, and [showing a frame](frames-showing.md) for how it's
-drawn.
+[reading and writing](frames-files.md) for CSV and other files, [selecting and changing](frames-selecting.md) for
+filtering and sorting, and [showing a frame](frames-showing.md) for how it's drawn.
 
 ## Rows
 
@@ -33,7 +33,8 @@ A frame is also a [sequence](sequences.md) of its rows. Each row is a map keyed 
 ;=> 1
 ```
 
-These return ordinary sequences and numbers. To make a frame from the rows you kept, pass them to `f/from`.
+These return ordinary sequences and numbers. To keep rows and get a frame back, use
+[`f/where`](frames-selecting.md#choosing-rows).
 
 ## Taking a frame apart
 
