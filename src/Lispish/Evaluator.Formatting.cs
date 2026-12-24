@@ -30,7 +30,7 @@ public partial class Evaluator
 
     private static EvalException NotText(string name, IReadOnlyList<SExprBase> args, int index) =>
         EvalException.Blaming($"{name}: expected a string, got {args[index].ToSyntax()}",
-            new Blame(index, name, "String", args[index]) { Hint = "Give the code as a string, as in \"(+ 1 2\"." });
+            new Blame(index, name, "String", args[index]) { Hint = "Give the code as a string, as in \"(+ 1 2)\"." });
 
     private void DefineFormatCode() => DefineBuiltin("format-code", args =>
     {

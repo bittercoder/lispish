@@ -12,4 +12,4 @@ But this argument has this value:
 
     5
 
-Give the code as a string, as in "(+ 1 2".
+Give the code as a string, as in "(+ 1 2)".
