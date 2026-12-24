@@ -120,6 +120,51 @@ public class DuckTests : IDisposable
         Assert.Equal("#<frame 2 rows :a>", Eval($"(duck/read-parquet {File("p*.parquet")})"));
     }
 
+    // A column of any type that holds only whole numbers, as one has once its large values are filtered out.
+    private const string Mixed =
+        """(define mixed (f/where (f/columns :x (vector 1 99999999999999999999 2 nil)) (or (nil? :x) (< :x 10))))""";
+
+    [Theory]
+    [InlineData("parquet")]
+    [InlineData("arrow")]
+    public void Whole_numbers_in_a_column_of_any_type_are_written(string format)
+    {
+        Eval(Mixed);
+        Eval($"(duck/write-{format} mixed {File("m")})");
+
+        Assert.Equal("\"x\\n1\\n2\\n\\n\"", Eval($"(f/to-csv (duck/read-{format} {File("m")}))"));
+        Assert.True(Is("(= (f/cell (duck/sql \"select sum(x) as s from t\" {\"t\" mixed}) 0 :s) 3)"));
+    }
+
+    [Fact]
+    public void Whole_numbers_among_doubles_of_another_batch_are_written_as_doubles()
+    {
+        Eval("""
+            (define plan (-> (f/from (map (lambda (i) {:i i}) (range 20010))) f/lazy
+              (f/with :y (if (>= :i 20000) 1.5 (if (= :i 5) 99999999999999999999 :i)))))
+            """);
+        Eval($"(duck/write-parquet plan {File("m")})");
+
+        Assert.Equal("#(3.0 1E+20 1.5)", Eval($$"""
+            (define back (duck/read-parquet {{File("m")}}))
+            (vector (f/cell back 3 :y) (f/cell back 5 :y) (f/cell back 20005 :y))
+            """));
+    }
+
+    // The rows are read twice, to find the types and then to write them, and a function may not answer the same twice.
+    [Fact]
+    public void A_column_that_is_of_another_type_when_it_is_written_is_an_error()
+    {
+        var error = Assert.Throws<EvalException>(() => Eval($$"""
+            (define asked (atom 0))
+            (define (answer x) (if (> (swap! asked inc) 2) "late" x))
+            (duck/write-parquet (f/with (f/lazy (f/columns :a #(1 2))) :b (answer :a)) {{File("m")}})
+            """));
+
+        Assert.StartsWith("duck/write-parquet: column :b is of one type in some rows and another in others", error.Detail);
+        Assert.Empty(Directory.GetFiles(_folder));
+    }
+
     [Fact]
     public void A_query_reads_frames_and_plans_and_gives_a_frame()
     {

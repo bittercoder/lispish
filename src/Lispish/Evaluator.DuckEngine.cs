@@ -140,10 +140,7 @@ public sealed partial class Evaluator
             var numbers = _int || _huge || _double || _decimal;
             var dates = _day || _time;
             var groups = (numbers ? 1 : 0) + (dates ? 1 : 0) + (_string ? 1 : 0) + (_bool ? 1 : 0);
-            if (groups > 1 || _double && _decimal)
-                throw About($"{function}: column :{name}{of} is of one type in some rows and another in others", at,
-                    "Column of two types", $":{name}{of} does not have one type",
-                    "Make it one type where it is made, such as 0.0 rather than 0, or with (str ...).");
+            if (groups > 1 || _double && _decimal) throw TwoKinds(function, name, of, at);
             if (_string) return new(ArrowType.String);
             if (_bool) return new(ArrowType.Bool);
             if (dates) return new(_time ? ArrowType.Time : ArrowType.Day);
@@ -160,6 +157,23 @@ public sealed partial class Evaluator
             EvalException TooBig() => About($"{function}: column :{name}{of} has a number of more than 38 digits", at,
                 "Number too large", $":{name}{of} does not fit in a SQL number",
                 "Make it a double with (double ...), or a string with (str ...), in f/with.");
+        }
+    }
+
+    private static EvalException TwoKinds(string function, string name, string of, Spot at) =>
+        About($"{function}: column :{name}{of} is of one type in some rows and another in others", at,
+            "Column of two types", $":{name}{of} does not have one type",
+            "Make it one type where it is made, such as 0.0 rather than 0, or with (str ...).");
+
+    // A plan is run again for its rows, and a function of the program's may then answer with another type.
+    private static IEnumerable<FrameValue> Writable(
+        IEnumerable<FrameValue> batches, string function, string[] names, ArrowKind[] kinds, string of, Spot at)
+    {
+        foreach (var batch in batches)
+        {
+            for (var i = 0; i < names.Length; i++)
+                if (!ArrowFrames.CanWrite(batch.Columns[i], kinds[i])) throw TwoKinds(function, names[i], of, at);
+            yield return batch;
         }
     }
 
@@ -196,7 +210,8 @@ public sealed partial class Evaluator
         if (names is null or [])
             throw About($"{function}: the data has no columns", at, "No columns", "this has no columns",
                 "Give a frame that has at least one column.");
-        return new Feed(names, [.. surveys.Select((s, i) => s.Kind(function, names[i], of, at))], batches);
+        ArrowKind[] kinds = [.. surveys.Select((s, i) => s.Kind(function, names[i], of, at))];
+        return new Feed(names, kinds, () => Writable(batches(), function, names, kinds, of, at));
     }
 
     // ---- loading a table

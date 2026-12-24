@@ -1,0 +1,9 @@
+error: Column of two types
+  ┌─ duck-write-changed-type.lsp:6:21
+  │
+6 │ (duck/write-parquet (f/with (f/lazy (f/columns :qty #(1 2))) :label (label :qty)) path)
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :label does not have one type
+
+duck/write-parquet: column :label is of one type in some rows and another in others
+
+Make it one type where it is made, such as 0.0 rather than 0, or with (str ...).

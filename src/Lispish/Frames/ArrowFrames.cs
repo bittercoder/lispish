@@ -98,26 +98,25 @@ internal sealed class ArrowFrames(Assembly arrow)
             case ArrowType.String:
                 var offsets = new int[length + 1];
                 var text = new MemoryStream();
-                var strings = column as FrameColumn.TypedColumn<string>;
+                var strings = Typed<string>(column);
                 for (var row = 0; row < length; row++)
                 {
-                    if (strings is not null && !column.IsMissing(row))
-                        text.Write(Encoding.UTF8.GetBytes(strings.Cells[row]));
+                    if (!column.IsMissing(row)) text.Write(Encoding.UTF8.GetBytes(strings!.Cells[row]));
                     offsets[row + 1] = checked((int)text.Length);
                 }
 
                 return [Bytes<int>(offsets), text.ToArray()];
             case ArrowType.Bool:
                 var bits = new byte[(length + 7) / 8];
-                if (column is FrameColumn.TypedColumn<bool> flags)
-                    for (var row = 0; row < length; row++)
-                        if (!column.IsMissing(row) && flags.Cells[row]) bits[row / 8] |= (byte)(1 << (row % 8));
+                var flags = Typed<bool>(column);
+                for (var row = 0; row < length; row++)
+                    if (!column.IsMissing(row) && flags!.Cells[row]) bits[row / 8] |= (byte)(1 << (row % 8));
                 return [bits];
             case ArrowType.Int:
                 var longs = new long[length];
-                if (column is FrameColumn.TypedColumn<long> ints)
-                    for (var row = 0; row < length; row++)
-                        if (!column.IsMissing(row)) longs[row] = ints.Cells[row];
+                var ints = column as FrameColumn.TypedColumn<long>;
+                for (var row = 0; row < length; row++)
+                    if (!column.IsMissing(row)) longs[row] = ints is null ? ((IntValue)column[row]).Value : ints.Cells[row];
                 return [Bytes<long>(longs)];
             case ArrowType.Double:
                 var reals = new double[length];
@@ -127,22 +126,27 @@ internal sealed class ArrowFrames(Assembly arrow)
                         {
                             FrameColumn.TypedColumn<double> d => d.Cells[row],
                             FrameColumn.TypedColumn<long> n => n.Cells[row],
-                            _ => ((DoubleValue)column[row]).Value
+                            _ => column[row] switch
+                            {
+                                IntValue number => number.Value,
+                                BigIntValue big => (double)big.Value,
+                                var other => ((DoubleValue)other).Value
+                            }
                         };
                 return [Bytes<double>(reals)];
             case ArrowType.Day:
                 var days = new int[length];
-                if (column is FrameColumn.TypedColumn<DateTime> dates)
-                    for (var row = 0; row < length; row++)
-                        if (!column.IsMissing(row))
-                            days[row] = DateOnly.FromDateTime(dates.Cells[row]).DayNumber - Epoch.DayNumber;
+                var dates = Typed<DateTime>(column);
+                for (var row = 0; row < length; row++)
+                    if (!column.IsMissing(row))
+                        days[row] = DateOnly.FromDateTime(dates!.Cells[row]).DayNumber - Epoch.DayNumber;
                 return [Bytes<int>(days)];
             case ArrowType.Time:
                 var micros = new long[length];
-                if (column is FrameColumn.TypedColumn<DateTime> times)
-                    for (var row = 0; row < length; row++)
-                        if (!column.IsMissing(row))
-                            micros[row] = (times.Cells[row].Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMicrosecond;
+                var times = Typed<DateTime>(column);
+                for (var row = 0; row < length; row++)
+                    if (!column.IsMissing(row))
+                        micros[row] = (times!.Cells[row].Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMicrosecond;
                 return [Bytes<long>(micros)];
             default:
                 var wide = new byte[length * 16];
@@ -153,6 +157,41 @@ internal sealed class ArrowFrames(Assembly arrow)
                             (Int128)Unscaled(column, row, kind.Scale, scale));
                 return [wide];
         }
+    }
+
+    // The column as one of cells of a type, or null where it has no cells to write. A column that is of something else
+    // was refused before it got here (see CanWrite), so that the cast fails rather than a value being lost.
+    private static FrameColumn.TypedColumn<T>? Typed<T>(FrameColumn column) =>
+        column.Present() == 0 ? null : (FrameColumn.TypedColumn<T>)column;
+
+    /// <summary>Whether every value of a column can be written as a kind.</summary>
+    public static bool CanWrite(FrameColumn column, ArrowKind kind)
+    {
+        var number = kind.Type is ArrowType.Int or ArrowType.Huge or ArrowType.Double or ArrowType.Decimal;
+        if (column.Type == FrameType.Any)
+        {
+            for (var row = 0; row < column.Length; row++)
+                if (!(column[row] switch
+                    {
+                        NilValue => true,
+                        IntValue => number,
+                        BigIntValue => number && kind.Type != ArrowType.Int,
+                        _ => false
+                    }))
+                    return false;
+            return true;
+        }
+
+        return column.Present() == 0 || column.Type switch
+        {
+            FrameType.Int => number,
+            FrameType.Double => kind.Type == ArrowType.Double,
+            FrameType.Decimal => kind.Type == ArrowType.Decimal,
+            FrameType.String => kind.Type == ArrowType.String,
+            FrameType.Bool => kind.Type == ArrowType.Bool,
+            _ => kind.Type == ArrowType.Time
+                 || kind.Type == ArrowType.Day && column is FrameColumn.TypedColumn<DateTime> { Days: true }
+        };
     }
 
     private static readonly DateOnly Epoch = new(1970, 1, 1);

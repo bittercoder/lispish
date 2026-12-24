@@ -1,0 +1,6 @@
+(require lispish.frames :as f)
+(require lispish.duck :as duck)
+(define asked (atom 0))
+(define (label qty) (if (> (swap! asked inc) 2) "late" qty))
+(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-changed-type.parquet"))
+(duck/write-parquet (f/with (f/lazy (f/columns :qty #(1 2))) :label (label :qty)) path)
