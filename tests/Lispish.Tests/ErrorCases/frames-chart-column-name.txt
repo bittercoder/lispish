@@ -1,0 +1,9 @@
+error: Expected a column name
+  ┌─ frames-chart-column-name.lsp:3:24
+  │
+3 │ (f/bar t :x "fruit" :y 3)
+  │                        ^ this is an Integer
+
+f/bar: a column name is a keyword or a string, but was given 3
+
+Name a column, such as :units or "Unit Price".

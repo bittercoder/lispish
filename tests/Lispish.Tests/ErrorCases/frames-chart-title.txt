@@ -1,0 +1,9 @@
+error: Bad title
+  ┌─ frames-chart-title.lsp:3:41
+  │
+3 │ (f/scatter t :x :units :y :units :title 5)
+  │                                         ^ this is an Integer
+
+f/scatter: :title is a string, but was given 5
+
+Give text, such as :title "Sales by region".

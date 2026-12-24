@@ -16,6 +16,7 @@ public sealed partial class Evaluator
         DefineFrameChannels();
         DefineFramePlans();
         DefineFrameSinks();
+        DefineFrameCharts();
         DefineDuck();
 
         DefineBuiltin("%frame?",

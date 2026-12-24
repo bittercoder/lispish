@@ -1,0 +1,9 @@
+error: Missing :y
+  ┌─ frames-chart-no-y.lsp:3:8
+  │
+3 │ (f/bar t :x :fruit)
+  │        ^ no :y is given for this
+
+f/bar: there is no :y, which says what column to put on the y axis
+
+Name a column after :y, such as :y :units.

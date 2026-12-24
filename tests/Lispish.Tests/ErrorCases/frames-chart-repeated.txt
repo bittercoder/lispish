@@ -1,0 +1,9 @@
+error: More than one value
+  ┌─ frames-chart-repeated.lsp:3:13
+  │
+3 │ (f/bar t :x :fruit :y :units)
+  │             ^^^^^^ "apple" is in more than one row
+
+f/bar: :fruit has "apple" in more than one row, and each needs one value
+
+Summarise the rows first, such as with (f/agg (f/group-by t :fruit) :units (sum :units)), or give :series to draw a bar for each group.

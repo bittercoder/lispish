@@ -6,7 +6,8 @@
           parse-html to-html
           parse-json to-json
           read write sink batch from-chan scan lazy collect explain
-          where with select drop rename sort-by head tail distinct drop-missing fill-missing))
+          where with select drop rename sort-by head tail distinct drop-missing fill-missing
+          bar line scatter histogram))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -166,6 +167,24 @@
 (define (pivot-wider frame & options)
   "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
   (%frame-pivot-wider frame options))
+
+; Charts. Each gives a picture, as SVG, with the data as its plain text.
+
+(define (bar frame & options)
+  "A bar chart of a frame or lazy plan: (f/bar sales :x :fruit :y :units). :x names the column of names along the axis, one row for each, and :y a column of numbers. :series names a column whose values get a bar each, side by side. :title, :width and :height in pixels, and :theme :light or :dark are optional."
+  (displayed (%frame-bar frame options) nil))
+
+(define (line frame & options)
+  "A line chart of a frame or lazy plan: (f/line daily :x :day :y :total :series :region). :x is a column of dates or numbers, drawn in order, or of names, drawn in the order of the rows, and :y a column of numbers. :series names a column whose values get a line each. A missing y breaks the line. The other options are those of f/bar."
+  (displayed (%frame-line frame options) nil))
+
+(define (scatter frame & options)
+  "A chart with a point for each row of a frame or lazy plan: (f/scatter cars :x :weight :y :mpg). :x is a column of numbers or dates and :y of numbers. :series names a column whose values get a colour and a shape each. The other options are those of f/bar."
+  (displayed (%frame-scatter frame options) nil))
+
+(define (histogram frame column & options)
+  "A histogram of a column of numbers of a frame or lazy plan, which shows how many values fall in each of a row of ranges: (f/histogram sales :price). :bins says how many ranges there are, and :title, :width, :height and :theme are as for f/bar."
+  (displayed (%frame-histogram frame column options) nil))
 
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
 

@@ -1,0 +1,9 @@
+error: Wrong type of column
+  ┌─ frames-chart-scatter-names.lsp:3:17
+  │
+3 │ (f/scatter t :x :fruit :y :units)
+  │                 ^^^^^^ :fruit holds string
+
+f/scatter: :x is a column of numbers or dates, but :fruit is a column of string
+
+To compare amounts between names, use f/bar with :x :fruit.

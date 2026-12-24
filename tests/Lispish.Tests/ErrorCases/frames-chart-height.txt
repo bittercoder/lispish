@@ -1,0 +1,9 @@
+error: Bad height
+  ┌─ frames-chart-height.lsp:3:42
+  │
+3 │ (f/scatter t :x :units :y :units :height 10)
+  │                                          ^^ this is not from 150 to 4,000
+
+f/scatter: :height is a number of pixels from 150 to 4,000, but was given 10
+
+Give a whole number, such as :height 360.

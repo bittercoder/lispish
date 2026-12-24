@@ -1,0 +1,9 @@
+error: Bad width
+  ┌─ frames-chart-width.lsp:3:41
+  │
+3 │ (f/scatter t :x :units :y :units :width "wide")
+  │                                         ^^^^^^ this is a String
+
+f/scatter: :width is a number of pixels from 200 to 4,000, but was given "wide"
+
+Give a whole number, such as :width 640.

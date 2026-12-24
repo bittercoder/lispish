@@ -1,0 +1,9 @@
+error: Missing :x
+  ┌─ frames-chart-no-x.lsp:3:9
+  │
+3 │ (f/line t :y :units)
+  │         ^ no :x is given for this
+
+f/line: there is no :x, which says what column to put on the x axis
+
+Name a column after :x, such as :x :fruit.

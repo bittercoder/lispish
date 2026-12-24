@@ -1,0 +1,9 @@
+error: Too many points
+  ┌─ frames-chart-too-many-points.lsp:3:12
+  │
+3 │ (f/scatter (f/columns :n (range 0 5001)) :x :n :y :n)
+  │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 5,001 rows
+
+f/scatter: a chart shows at most 5,000 points, but was given 5,001 rows to plot
+
+Summarise the rows with f/group-by and f/agg, or show part of them with f/head or f/where.

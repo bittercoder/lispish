@@ -1,0 +1,9 @@
+error: Unknown theme
+  ┌─ frames-chart-theme.lsp:3:41
+  │
+3 │ (f/scatter t :x :units :y :units :theme :night)
+  │                                         ^^^^^^ this is not a theme
+
+f/scatter: :theme is :light or :dark, but was given :night
+
+Give :theme :light or :theme :dark, or leave it out to follow the page.

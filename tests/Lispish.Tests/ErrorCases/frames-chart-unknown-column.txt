@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-chart-unknown-column.lsp:3:23
+  │
+3 │ (f/bar t :x :fruit :y :unit)
+  │                       ^^^^^ the frame has no :unit column
+
+f/bar: there is no column :unit; the columns are :fruit :units :kind
+
+Did you mean :units?

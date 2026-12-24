@@ -1,0 +1,9 @@
+error: Bad number of bins
+  ┌─ frames-chart-bins.lsp:3:29
+  │
+3 │ (f/histogram t :units :bins 0)
+  │                             ^ this is not from 1 to 200
+
+f/histogram: :bins is a number of bins from 1 to 200, but was given 0
+
+Give a whole number, such as :bins 10.

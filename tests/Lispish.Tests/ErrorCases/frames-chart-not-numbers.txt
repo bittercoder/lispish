@@ -1,0 +1,9 @@
+error: Wrong type of column
+  ┌─ frames-chart-not-numbers.lsp:3:23
+  │
+3 │ (f/bar t :x :units :y :fruit)
+  │                       ^^^^^^ :fruit holds string
+
+f/bar: :y needs a column of numbers, but :fruit is a column of string
+
+The columns of numbers are :units.

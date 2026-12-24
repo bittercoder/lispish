@@ -1,0 +1,9 @@
+error: Grouped frame
+  ┌─ frames-chart-grouped.lsp:3:8
+  │
+3 │ (f/bar (f/group-by t :fruit) :x :fruit :y :units)
+  │        ^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
+
+f/bar: expected a frame, but was given a grouped frame
+
+Summarise it with f/agg, or use the frame from before f/group-by.

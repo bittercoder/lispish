@@ -1,0 +1,9 @@
+error: Wrong type of column
+  ┌─ frames-chart-histogram-text.lsp:3:16
+  │
+3 │ (f/histogram t :fruit)
+  │                ^^^^^^ :fruit holds string
+
+f/histogram: it needs a column of numbers, but :fruit is a column of string
+
+The columns of numbers are :units.

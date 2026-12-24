@@ -1,0 +1,9 @@
+error: Too many bars
+  ┌─ frames-chart-too-many-bars.lsp:3:40
+  │
+3 │ (f/bar (f/columns :n (range 0 101)) :x :n :y :n)
+  │                                        ^^ 101 different values
+
+f/bar: a bar chart shows at most 100 bars along :x, but :n has 101 different values
+
+Keep the largest, such as with (f/head (f/sort-by t (desc :n)) 20). For how values are spread, use f/histogram.
