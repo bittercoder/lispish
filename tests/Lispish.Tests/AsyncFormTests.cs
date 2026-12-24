@@ -3,6 +3,8 @@ namespace Lispish.Tests;
 public sealed class Holder
 {
     public static int Shared;
+    // Test cases run at the same time, so each one that writes a static field has its own.
+    public static int DottedShared;
     public int Number;
     public event EventHandler? Raised;
     public void Raise() => Raised?.Invoke(this, EventArgs.Empty);
@@ -28,7 +30,7 @@ public partial class AsyncTests
     [InlineData("(System.Math.Max 3 (await (later 7)))", "7")]
     [InlineData("(let (s \"abc\") (s.Substring 1 (await (later 1))))", "\"b\"")]
     [InlineData("(let (s nil) (s?.Substring (await (later 1))))", "nil")]
-    [InlineData("(set! Lispish.Tests.Holder.Shared (await (later 8))) Lispish.Tests.Holder.Shared", "8")]
+    [InlineData("(set! Lispish.Tests.Holder.DottedShared (await (later 8))) Lispish.Tests.Holder.DottedShared", "8")]
     [InlineData("(define h (new Lispish.Tests.Holder)) (set! (.Number (await (later h))) 6) (.Number h)", "6")]
     [InlineData("(define h (new Lispish.Tests.Holder)) (add! (.Raised h) (await (A:Ready (lambda (s e) (note \"x\"))))) "
         + "(.Raise h) " + Logged, "(\"x\")")]
