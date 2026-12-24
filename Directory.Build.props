@@ -11,6 +11,13 @@
     <LispishVersion>0.1.0</LispishVersion>
     <Version>$(LispishVersion)</Version>
     <InformationalVersion>$(LispishVersion)</InformationalVersion>
+    <!-- What the released packages say about where they are from. -->
+    <Authors>Alex Henderson</Authors>
+    <Copyright>Copyright (c) 2026 Alex Henderson</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://bittercoder.github.io/lispish/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/bittercoder/lispish</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <!-- A warning fails the build, so none are left to pile up. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- But for NuGet's audit of packages: an advisory can be published at any time, with no change here. -->

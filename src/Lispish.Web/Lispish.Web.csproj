@@ -6,6 +6,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>lispish-web</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <PackageId>lispish-web</PackageId>
+    <ToolCommandName>lispish-web</ToolCommandName>
+    <Description>Runs Lispish programs that serve HTTP, on ASP.NET Core.</Description>
+    <PackageTags>lisp;repl;scripting</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +23,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Lispish\Lispish.csproj" />
     <EmbeddedResource Include="web.lsp" LogicalName="Lispish.Web.web.lsp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

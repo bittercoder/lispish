@@ -5,6 +5,12 @@
     <TargetFramework>$(LispishFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <PackAsTool>true</PackAsTool>
+    <PackageId>lispish</PackageId>
+    <ToolCommandName>lispish</ToolCommandName>
+    <Description>Lispish, a Lisp on .NET: a REPL, a script runner and a formatter.</Description>
+    <PackageTags>lisp;repl;scripting</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +27,10 @@
   <ItemGroup>
     <EmbeddedResource Include="lib\core\*.lsp" LogicalName="Lispish.core.%(Filename)%(Extension)" />
     <EmbeddedResource Include="lib\*.lsp" LogicalName="Lispish.lib.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
