@@ -95,6 +95,8 @@ graph is checked.
 
 A graph's `:defaults` can set `:buffer`, `:overflow`, `:on-error`, `:dead-letter`, `:parallel` and `:ordered`.
 `flow/default-options` holds what applies otherwise: a buffer of 16, `:block`, `:fail-flow`, 1 worker and ordered output.
+To change these, use `:defaults`. Defining or `set!`ting `flow/default-options` in your program
+[doesn't change what flows use](names.md#names-the-language-already-has).
 A `ch/` stage differs in one way: its output buffer is 0 by default.
 
 `(flow/options)` returns every option with a description of its values.

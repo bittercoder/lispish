@@ -40,8 +40,8 @@ includes the functions in the table on other values too, such as `quot` of decim
 ;=> #(2 3)
 ```
 
-If your program redefines one of these functions, Lispish calls your definition for each row. The same happens if you
-redefine a function that one of them calls, such as `+` for `inc`.
+If your program redefines one of these functions, Lispish calls your definition for each row. Redefining `+` doesn't
+change what `inc` does, as the [language's functions go on using their own](names.md#names-the-language-already-has).
 
 `if`, `and` and `or` run each part only for the rows that need it. To do that they gather those rows into new, shorter
 columns, and put the results back together.
