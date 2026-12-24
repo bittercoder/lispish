@@ -103,7 +103,7 @@ internal sealed partial class Server
         return new JsonObject
         {
             ["capabilities"] = Capabilities(),
-            ["serverInfo"] = new JsonObject { ["name"] = "lispish", ["version"] = "0.1.0" }
+            ["serverInfo"] = new JsonObject { ["name"] = "lispish", ["version"] = LispishVersion.Current }
         };
     }
 

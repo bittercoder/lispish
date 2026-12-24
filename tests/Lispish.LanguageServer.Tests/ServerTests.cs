@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 
 namespace Lispish.LanguageServer.Tests;
@@ -21,6 +22,11 @@ public class ServerTests
         var response = client.Request("initialize", new JsonObject { ["capabilities"] = new JsonObject() });
         var result = response["result"]!;
         Assert.Equal("lispish", (string?)result["serverInfo"]?["name"]);
+        // Every project is given one version, so what these tests were built as is what the server was.
+        Assert.Equal(
+            typeof(ServerTests).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+                .InformationalVersion.Split('+')[0],
+            (string?)result["serverInfo"]?["version"]);
         Assert.Equal(2, (int?)result["capabilities"]?["textDocumentSync"]?["change"]); // incremental
         Assert.Equal(true, (bool?)result["capabilities"]?["textDocumentSync"]?["openClose"]);
     }
