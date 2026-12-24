@@ -138,10 +138,17 @@ public class FlowDebugTests : IDisposable
     public async Task Attaching_a_debugger_with_no_breakpoints_costs_a_flow_next_to_nothing()
     {
         await Seconds(_evaluator); // warms up
-        var detached = Math.Min(await Seconds(_evaluator), await Seconds(_evaluator));
-        using var debugger = new Debugger(_evaluator);
-        debugger.Stopped += _ => Resume.Continue;
-        var attached = Math.Min(await Seconds(_evaluator), await Seconds(_evaluator));
+        // The other test projects load the machine in bursts, so the two are timed in turn: a burst that
+        // lasts through one run then falls on both, and the best of each is compared.
+        double detached = double.MaxValue, attached = double.MaxValue;
+        for (var turn = 0; turn < 3; turn++)
+        {
+            detached = Math.Min(detached, await Seconds(_evaluator));
+            using var debugger = new Debugger(_evaluator);
+            debugger.Stopped += _ => Resume.Continue;
+            attached = Math.Min(attached, await Seconds(_evaluator));
+        }
+
         // generous: it is the same work and one check of a flag for each item, and the machine is shared
         Assert.True(attached < detached * 3 + 0.5, $"detached {detached:F3}s, attached {attached:F3}s");
     }
