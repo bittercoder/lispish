@@ -208,4 +208,13 @@ public sealed class SilentMistakeTests
         Assert.Contains("input:", shown);
         Assert.Equal(said, Assert.Throws<EvalException>(() => new Evaluator().EvalAll(Cl + source)).Detail);
     }
+
+    [Fact]
+    public void Defstage_refuses_an_option_it_does_not_have()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() =>
+            evaluator.EvalAll("(defstage thing :kind :stage :op :thing :dorp 1)"));
+        Assert.Contains("defstage: unknown option :dorp", error.Detail);
+    }
 }

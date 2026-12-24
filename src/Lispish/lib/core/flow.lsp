@@ -135,11 +135,17 @@
 ; (defstage name :kind k :op op :args (arg...) :fn-arg arg :opts (option...) :output o :doc "..." :run f) records the
 ; entry in the table and defines flow/name, which makes a descriptor of the node from its arguments and options. The
 ; :args and :opts are not evaluated.
+(define (%one-of? x items) (some (lambda (item) (equals item x)) items))
+
 (defmacro defstage (name & plist)
   "Records a node operation in the stage table and defines flow/name, which gives the descriptor of such a node. Give :kind, :op, :args, :opts, :output and :doc, and optionally :fn-arg and :run."
   (let (entry (%flow-pairs plist)
         doc (get entry :doc)
         fn-name (symbol (str "flow/" name)))
+    (doseq (option (keys entry))
+      (unless (%one-of? option '(:kind :op :args :fn-arg :opts :output :doc :run))
+        (raise-error (str "defstage: unknown option " (pr-str option)
+                          "; the options are :kind, :op, :args, :fn-arg, :opts, :output, :doc and :run"))))
     `(do (%flow-register!
           (hash-map :kind ,(get entry :kind) :op ,(get entry :op) :args ',(or (get entry :args) '())
                     :fn-arg ',(get entry :fn-arg) :opts ',(get entry :opts) :output ,(get entry :output)
