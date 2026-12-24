@@ -98,7 +98,8 @@
             taken-id (%flowm-take-id name step (drop n args))
             fn-index (if (get entry :fn-arg) (%flowm-index-of (get entry :args) (get entry :fn-arg)) nil)
             fn-form (if (and fn-index (< fn-index (%flow-count positional))) (nth fn-index positional) nil))
-        (hash-map :desc (cons (symbol (str "flow/" op)) (concat positional (second taken-id)))
+        ; The descriptor is made from the stage, as flow/map and the rest make it, so a program's own flow/map is not used.
+        (hash-map :desc `(%flow-describe (flow/stage ,(get entry :op)) (list ,@positional ,@(second taken-id)))
                   :explicit (first taken-id)
                   :base (if (symbol? fn-form) (%flow-symbol-id fn-form) (symbol op))
                   :step step

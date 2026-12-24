@@ -167,4 +167,21 @@ public sealed class CoreScopeTests
 
         Assert.Equal((0, "2 mine", ""), folder.Run("main.lsp"));
     }
+
+    [Fact]
+    public void A_flow_step_is_the_languages_stage_whatever_the_program_defines() =>
+        Assert.Equal("(:map :filter)", Run("""
+            (define (flow/map f) "mine")
+            (define (flow/filter f) "mine")
+            (pipeline p (list 1 2) (ch/map inc) (flow/filter odd?) (ch/each println))
+            (list (get (get (get p :nodes) 'inc) :op) (get (get (get p :nodes) 'odd?) :op))
+            """));
+
+    [Fact]
+    public void A_stage_of_the_programs_own_can_be_a_step() =>
+        Assert.Equal(":twice", Run("""
+            (defstage twice :kind :stage :op :twice :args (f) :fn-arg f :opts (:id) :output :one :doc "Calls f twice.")
+            (pipeline p (list 1) (flow/twice inc) (ch/each println))
+            (get (get (get p :nodes) 'inc) :op)
+            """));
 }
