@@ -25,10 +25,49 @@ internal static class ParseDiagnostics
                 Primary = new Label(at, e.Detail) { Length = 2 },
                 Hint = text.IndexOf("#|", offset + 2, StringComparison.Ordinal) < 0
                     ? "Close it with |#."
-                    : "Block comments nest, so each #| needs a |# of its own."
+                    : "Block comments nest, so each #| needs a |# of its own.",
+                Fixes = FirstThatReads(text, ClosingComment(text))
             },
             var detail => BadLiteral(plain, text, offset, detail)
         };
+    }
+
+    // A way of putting a bracket or quote right, which is offered if the text then reads.
+    private readonly record struct Repair(
+        string Title, Confidence Confidence, params (int At, int Length, string Text)[] Edits);
+
+    private static IReadOnlyList<Fix> FirstThatReads(string text, IEnumerable<Repair> repairs)
+    {
+        foreach (var repair in repairs)
+        {
+            var fix = new Fix(repair.Title,
+                [.. repair.Edits.Select(e => new Edit(PositionOf(text, e.At), e.Length, e.Text))], repair.Confidence);
+            try
+            {
+                Parser.ParseAll(Fix.Apply(text, fix.Edits));
+                return [fix];
+            }
+            catch (ParseException)
+            {
+                // Not this one.
+            }
+        }
+
+        return [];
+    }
+
+    private static SourcePosition PositionOf(string text, int offset)
+    {
+        var before = text.AsSpan(0, offset);
+        return new SourcePosition(before.Count('\n') + 1, offset - before.LastIndexOf('\n'));
+    }
+
+    private static IEnumerable<Repair> ClosingComment(string text)
+    {
+        var end = text.AsSpan().TrimEnd().Length;
+        for (var n = 1; n <= 3; n++)
+            yield return new Repair("Close the block comment with |#", Confidence.Likely,
+                (end, 0, string.Concat(Enumerable.Repeat(" |#", n))));
     }
 
     private static Diagnostic BadLiteral(Diagnostic plain, string text, int offset, string detail)
@@ -99,7 +138,8 @@ internal static class ParseDiagnostics
                 {
                     Primary = plain.Primary! with { Length = 1 },
                     Secondary = [Missing(before)],
-                    Hint = $"Line {token.Line} is indented as if the list opened on line {left.Line} had been closed."
+                    Hint = $"Line {token.Line} is indented as if the list opened on line {left.Line} had been closed.",
+                    Fixes = FirstThatReads(text, ClosingList(text, before, token.Indent))
                 };
             }
 
@@ -111,11 +151,49 @@ internal static class ParseDiagnostics
         return plain with
         {
             Primary = plain.Primary! with { Length = 1 },
-            Secondary = last is { } end ? [Missing(end)] : []
+            Secondary = last is { } end ? [Missing(end)] : [],
+            Fixes = last is { } final ? FirstThatReads(text, ClosingList(text, final, null)) : []
         };
 
         static Label Missing(Token before) =>
             new(new SourcePosition(before.EndLine, before.EndColumn), "a ) is probably missing here") { Length = 1 };
+    }
+
+    // The ways a list that was never closed may be put right: by closing those that the indentation says were left,
+    // by a ] or } that was meant for a ), or by closing what is open at the end.
+    private static IEnumerable<Repair> ClosingList(string text, Token before, int? indent)
+    {
+        // The parser stops at the innermost list left open, and there may be others around it.
+        var open = new Stack<Token>();
+        var (left, end) = (0, 0);
+        var after = before.Offset + before.Length;
+        foreach (var token in Tokens(text, 0))
+        {
+            if (token.Kind == '(') open.Push(token);
+            else if (token.Kind == ')') open.TryPop(out _);
+            end = token.Offset + token.Length;
+            if (token.Offset == before.Offset) left = indent is { } line ? open.Count(l => line <= l.Indent) : 0;
+        }
+
+        var depth = open.Count;
+        if (left > 0)
+        {
+            var closing = new string(')', left);
+            yield return new Repair($"Add the missing {closing}", Confidence.Likely, (after, 0, closing));
+            // More than one bracket may be missing, further on.
+            if (depth > left)
+                yield return new Repair($"Add the missing {closing}", Confidence.Suggestion,
+                    (after, 0, closing), (end, 0, new string(')', depth - left)));
+        }
+
+        for (var i = end - 1; i >= 0; i--)
+            if (text[i] is ']' or '}')
+                yield return new Repair($"Replace {text[i]} with )", Confidence.Likely, (i, 1, ")"));
+
+        // Where more than one list is open, any of them may have been meant to close sooner.
+        if (depth > 0)
+            yield return new Repair($"Add the missing {new string(')', depth)}",
+                depth == 1 && left == 0 ? Confidence.Likely : Confidence.Suggestion, (end, 0, new string(')', depth)));
     }
 
     // The stray bracket is at the offset. What it closes too many of is before it.
@@ -126,6 +204,14 @@ internal static class ParseDiagnostics
         Token? closed = null; // the opening of the latest list to be complete at the top level
         Token? closer = null; // the latest closing bracket
         var after = false;
+
+        // Taking out a bracket, or making it the one that a map or a set was waiting for.
+        IReadOnlyList<Fix> Removing(int at, Confidence confidence) => FirstThatReads(text,
+        [
+            new Repair("Remove the extra )", confidence, (at, 1, "")),
+            new Repair("Replace ) with }", Confidence.Likely, (offset, 1, "}"))
+        ]);
+
         foreach (var token in Tokens(text, 0))
         {
             if (token.Offset == offset)
@@ -140,7 +226,8 @@ internal static class ParseDiagnostics
             {
                 var hint = $"Line {token.Line} is indented as if the list opened on line {list.Line} were still open.";
                 return after || closer is not { } extra
-                    ? plain with { Hint = hint }
+                    // The one to remove may not be the one the parser stopped at.
+                    ? plain with { Hint = hint, Fixes = Removing(offset, Confidence.Suggestion) }
                     : plain with
                     {
                         Secondary =
@@ -148,7 +235,8 @@ internal static class ParseDiagnostics
                             new Label(new SourcePosition(extra.Line, extra.Column), "this ) may be one too many")
                                 { Length = 1 }
                         ],
-                        Hint = hint
+                        Hint = hint,
+                        Fixes = Removing(extra.Offset, Confidence.Likely)
                     };
             }
 
@@ -164,6 +252,7 @@ internal static class ParseDiagnostics
             }
         }
 
+        plain = plain with { Fixes = Removing(offset, Confidence.Likely) };
         return closed is { } complete
             ? plain with
             {
@@ -180,6 +269,9 @@ internal static class ParseDiagnostics
         plain = plain with { Primary = plain.Primary! with { Length = 1 } };
         if (text.EndsWith("\\\"", StringComparison.Ordinal) || text.AsSpan().TrimEnd().EndsWith("\\\")"))
             plain = plain with { Hint = "The \\\" near the end is a quote inside the string, so it does not end it." };
+
+        // After a \" near the end, a backslash may have been what was meant, so nothing is proposed.
+        if (plain.Hint is null) plain = plain with { Fixes = FirstThatReads(text, ClosingString(text, offset)) };
 
         // A missing quote pairs the later ones wrongly, leaving the last of them as the one never closed.
         foreach (var token in Tokens(text, 0))
@@ -199,9 +291,23 @@ internal static class ParseDiagnostics
         return plain;
     }
 
+    // A string may run over lines, so the quote is taken to be missing at the end of the line that opens it, before
+    // as few of the brackets that are there as will let the text read.
+    private static IEnumerable<Repair> ClosingString(string text, int offset)
+    {
+        var end = text.IndexOf('\n', offset) is var newline and >= 0 ? newline : text.Length;
+        while (end > offset + 1 && char.IsWhiteSpace(text[end - 1])) end--;
+        for (var at = end; at > offset; at--)
+        {
+            yield return new Repair("Close the string with \"", Confidence.Likely, (at, 0, "\""));
+            if (text[at - 1] != ')') yield break;
+        }
+    }
+
     // A bracket, string or other token. Indent is its column with tabs taken to the next multiple of four.
     private readonly record struct Token(
-        char Kind, int Offset, int Line, int Column, int Indent, bool FirstOnLine, int EndLine, int EndColumn);
+        char Kind, int Offset, int Line, int Column, int Indent, bool FirstOnLine, int EndLine, int EndColumn,
+        int Length);
 
     // Reads as the parser does, but only so far as to tell brackets from what is in strings, characters and comments,
     // and never fails.
@@ -248,7 +354,7 @@ internal static class ParseDiagnostics
                 });
                 var first = atLine != lastLine;
                 lastLine = line;
-                yield return new Token(kind, at, atLine, atColumn, atIndent, first, line, column);
+                yield return new Token(kind, at, atLine, atColumn, atIndent, first, line, column, i - at);
             }
         }
     }

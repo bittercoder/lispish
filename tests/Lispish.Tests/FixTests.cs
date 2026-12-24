@@ -83,4 +83,34 @@ public class FixTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll(corrected);
     }
+
+    [Theory]
+    // Where the indentation says it was left out.
+    [InlineData("(define (f x)\n  (+ x 1)\n(println (f 2))", "(define (f x)\n  (+ x 1))\n(println (f 2))")]
+    [InlineData("(define (f x)\n  (+ x (* x 2)\n(println 1)", "(define (f x)\n  (+ x (* x 2)))\n(println 1)")]
+    // At the end, where nothing says otherwise.
+    [InlineData("(println (+ 1 2)", "(println (+ 1 2))")]
+    [InlineData("(define (f x)\n  (+ x 1)))", "(define (f x)\n  (+ x 1))")]
+    [InlineData("(define m {:a 1))", "(define m {:a 1})")]
+    [InlineData("(define v #(1 2 3])", "(define v #(1 2 3))")]
+    [InlineData("(println \"hello)", "(println \"hello\")")]
+    [InlineData("(define x 1) #| note", "(define x 1) #| note |#")]
+    public void A_bracket_or_quote_that_does_not_balance_has_a_fix(string source, string corrected)
+    {
+        var error = Assert.Throws<ParseException>(() => SourceStore.Parse(source));
+
+        var fix = Assert.Single(error.Diagnostic.Fixes);
+        Assert.Equal(corrected, Applied(source, fix));
+        Parser.ParseAll(corrected);
+    }
+
+    [Fact]
+    public void A_missing_bracket_is_shown_put_in()
+    {
+        var error = Assert.Throws<ParseException>(() => SourceStore.Parse("(println (+ 1 2)"));
+
+        Assert.EndsWith(
+            "Add the missing )\n\n    (println (+ 1 2))",
+            DiagnosticRenderer.Render(error));
+    }
 }

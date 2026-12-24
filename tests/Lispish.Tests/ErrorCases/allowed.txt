@@ -183,14 +183,10 @@ net-using: label: audit D: nothing is written under the caret
 net-using: next-step: audit D/F: says what is wrong, not what to do now
 net-using: title: audit D: the whole message is the title, not a short kind
 net-wrong-args: label: audit D: nothing is written under the caret
-parse-curly-close: next-step: audit D/F: says what is wrong, not what to do now
-parse-extra: next-step: audit D/F: says what is wrong, not what to do now
 parse-odd-map: next-step: audit D/F: says what is wrong, not what to do now
 parse-square: label: audit D: nothing is written under the caret
 parse-square: next-step: audit D/F: says what is wrong, not what to do now
 parse-square: title: audit D: the whole message is the title, not a short kind
-parse-string: next-step: audit D/F: says what is wrong, not what to do now
-parse-wrong-bracket: next-step: audit D/F: says what is wrong, not what to do now
 percent-leak: label: audit D: nothing is written under the caret
 percent-leak2: label: audit D: nothing is written under the caret
 percent-leak2: next-step: audit D/F: says what is wrong, not what to do now

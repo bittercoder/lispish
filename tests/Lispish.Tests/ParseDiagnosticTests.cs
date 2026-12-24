@@ -22,6 +22,10 @@ public class ParseDiagnosticTests
             1 │ (+ 1
               │ ^ Unterminated list, missing ')'
               │     - a ) is probably missing here
+
+            Add the missing )
+
+                (+ 1)
             """), Render("(+ 1"));
 
     [Fact]
@@ -37,6 +41,8 @@ public class ParseDiagnosticTests
               │           - a ) is probably missing here
 
             Line 4 is indented as if the list opened on line 3 had been closed.
+
+                (g (h x)) ; note
             """), Render("(define (f x)\n  (+ x 1)\n  (g (h x) ; note\n  x)\n"));
 
     [Fact]
@@ -62,6 +68,10 @@ public class ParseDiagnosticTests
             1 │ (+ 1 2))
               │ ------- this form is already complete
               │        ^ Unexpected ')'
+
+            Remove the extra )
+
+                (+ 1 2)
             """), Render("(+ 1 2))"));
 
     [Fact]

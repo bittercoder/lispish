@@ -3,3 +3,7 @@ error: Parse error
   │
 1 │ (println "hello)
   │          ^ Unterminated string
+
+Close the string with "
+
+    (println "hello")

@@ -7,3 +7,5 @@ error: Parse error
   │          - a ) is probably missing here
 
 Line 3 is indented as if the list opened on line 1 had been closed.
+
+    (+ x 1))

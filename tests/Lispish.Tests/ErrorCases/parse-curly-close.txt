@@ -3,3 +3,7 @@ error: Parse error
   │
 1 │ (define m {:a 1))
   │                ^ Unexpected ')'
+
+Replace ) with }
+
+    (define m {:a 1})

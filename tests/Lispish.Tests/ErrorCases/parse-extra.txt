@@ -5,3 +5,7 @@ error: Parse error
 2 │ │   (+ x 1)))
   │ ╰──────────- this form is already complete
   │             ^ Unexpected ')'
+
+Remove the extra )
+
+    (+ x 1))
