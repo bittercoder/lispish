@@ -168,4 +168,20 @@ public sealed class CrashTests
         A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one.
         """.ReplaceLineEndings("\n"),
         Rendered("(defclass point () (field x System.Int32))"));
+
+    [Theory]
+    [InlineData("(", "", ")")]
+    [InlineData("(+ 1 ", "1", ")")]
+    [InlineData("(if (if ", "true", " 1 2) 1 2)")]
+    public void Deeply_nested_source_is_an_error_and_not_a_stack_overflow(string open, string middle, string close)
+    {
+        var source = string.Concat(Enumerable.Repeat(open, 200_000)) + middle
+                                                                     + string.Concat(Enumerable.Repeat(close, 200_000));
+        using var evaluator = new Evaluator();
+        // The parser or the evaluator says so, whichever runs out of stack first.
+        var error = Assert.ThrowsAny<Exception>(() => evaluator.EvalAll(source));
+        Assert.True(error is EvalException or ParseException, error.GetType().Name);
+        Assert.Contains("The code is nested too deeply", error.Message);
+        Assert.Contains("The code is nested too deeply", DiagnosticRenderer.Render(error));
+    }
 }

@@ -140,6 +140,11 @@ public sealed partial class Evaluator
         $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; " +
         "a tail call can go on for ever", at);
 
+    private static EvalException TooDeep((string Name, SourcePosition At)? expanded, SourcePosition at) =>
+        expanded is { } macro && _nestedExpansions > RunawayExpansions
+            ? new EvalException($"Macro expansion of {macro.Name} does not end", macro.At)
+            : _depth > 0 ? StackFull(at) : new EvalException("The code is nested too deeply", at);
+
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call

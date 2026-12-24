@@ -206,6 +206,11 @@ public sealed partial class Evaluator
                 var list = (List)expr;
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
+                // A form inside a form is evaluated by recursing, and running out of stack would end the process. A call
+                // by name is left to what follows, which can tell a macro that never stops from deep nesting.
+                if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()
+                    && (head is List || head is Symbol named && SpecialFormTable.ContainsKey(named.Name)))
+                    throw TooDeep(expanded, list.Position);
                 if (head is Symbol { Package: null } special)
                 {
                     switch (special.Name)
@@ -320,6 +325,7 @@ public sealed partial class Evaluator
 
                 if (!IsFunction(callee))
                     throw NotAFunction(list, callee);
+                if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) throw TooDeep(expanded, list.Position);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
                 if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary })

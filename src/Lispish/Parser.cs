@@ -296,6 +296,10 @@ public static partial class Parser
 
         public SExprBase ReadExpr()
         {
+            // Lists are read by recursing, and running out of stack would end the process.
+            if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw Error("The code is nested too deeply");
+
             switch (_text[_pos])
             {
                 case '(': return ReadList();

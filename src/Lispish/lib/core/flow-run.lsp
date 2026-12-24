@@ -137,7 +137,7 @@
       (swap! (get fl :errors) (lambda (xs) (append xs (list err))))
       (when (get (get fl :ns) id) (reset! (get (get (get fl :ns) id) :failed) true))
       (when (compare-and-set! (get fl :error) nil err)
-        (flow/%failed! (get fl :seen) (str (get fl :name)) (str id) x e (get (get (get (get fl :flat) :nodes) id) :loc))
+        (%flow-failed! (get fl :seen) (str (get fl :name)) (str id) x e (get (get (get (get fl :flat) :nodes) id) :loc))
         (%frun-shutdown! fl err)))))
 
 (define (%frun-finish! fl)

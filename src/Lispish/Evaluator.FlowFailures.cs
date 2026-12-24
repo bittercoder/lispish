@@ -55,8 +55,8 @@ public sealed partial class Evaluator
     }
 
     private void DefineFlowFailures() =>
-        // (flow/%failed! seen flow node item error location)
-        DefineBuiltin("flow/%failed!", args =>
+        // (%flow-failed! seen flow node item error location)
+        DefineBuiltin("%flow-failed!", args =>
         {
             if (args is not [AtomCell seen, var flow, var node, var item, DotNetObject { Value: Exception error }, var at])
                 return NilValue.Instance;
