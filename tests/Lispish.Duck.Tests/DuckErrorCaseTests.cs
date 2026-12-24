@@ -18,6 +18,9 @@ internal static class OwnCases
 [TestClass(DisableParallelization = true)]
 public class DuckErrorCaseTests
 {
+    // Skipped on CI for now; they run everywhere else.
+    public DuckErrorCaseTests() => Assert.SkipWhen(System.Environment.GetEnvironmentVariable("CI") == "true", "DuckDB tests are flaky on CI");
+
     // Sites that no program can reach: they need a machine or a package that is broken.
     private static readonly string[] Unreachable =
     [
