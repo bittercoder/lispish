@@ -55,7 +55,26 @@ public static partial class ErrorCaseRunner
     /// <summary>Runs a case again with some of its files changed, as a fix would change them.</summary>
     public static CaseResult Run(ErrorCase @case, IReadOnlyDictionary<string, string> changed) => Fresh(@case, changed);
 
+    /// <summary>
+    /// Held by whatever reads or writes files by relative path, or changes the current folder, which is the whole
+    /// process's. DisableParallelization does not keep such test classes apart.
+    /// </summary>
+    public static readonly SemaphoreSlim CurrentFolder = new(1, 1);
+
     private static CaseResult Fresh(ErrorCase @case, IReadOnlyDictionary<string, string>? changed)
+    {
+        CurrentFolder.Wait();
+        try
+        {
+            return InFolder(@case, changed);
+        }
+        finally
+        {
+            CurrentFolder.Release();
+        }
+    }
+
+    private static CaseResult InFolder(ErrorCase @case, IReadOnlyDictionary<string, string>? changed)
     {
         var folder = Directory.CreateTempSubdirectory("lispish-case-").FullName;
         var thrown = new ConcurrentQueue<Exception>();

@@ -20,6 +20,7 @@ public partial class DuckDocumentationTests
         var fences = Fences().Matches(page);
         Assert.Equal(4, fences.Count);
 
+        await ErrorCaseRunner.CurrentFolder.WaitAsync(TestContext.Current.CancellationToken);
         var before = Directory.GetCurrentDirectory();
         var folder = Directory.CreateTempSubdirectory("lispish-duck-docs-").FullName;
         Directory.SetCurrentDirectory(folder);
@@ -40,6 +41,7 @@ public partial class DuckDocumentationTests
         {
             Directory.SetCurrentDirectory(before);
             Directory.Delete(folder, recursive: true);
+            ErrorCaseRunner.CurrentFolder.Release();
         }
     }
 
