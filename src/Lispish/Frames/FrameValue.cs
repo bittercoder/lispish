@@ -83,3 +83,27 @@ internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequ
     public override string ToSyntax() => Sequences.ToSyntax(this);
     public override string ToString() => ToSyntax();
 }
+
+/// <summary>
+/// A frame with its rows in groups, which f/group-by gives and f/agg summarises. It never changes.
+/// <see cref="Keys"/> are what it was grouped by, as data, <see cref="KeyColumns"/> hold the value of each key for each
+/// group, and <see cref="Ids"/> the group of each row.
+/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
+internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameExpression> Keys,
+    ImmutableArray<FrameColumn> KeyColumns, int[] Ids, int Count) : SExprBase
+{
+    public string KeyNames => string.Join(" ", KeyColumns.Select(c => ":" + c.Name));
+
+    public string Summary => $"grouped by {KeyNames}, {Count} {(Count == 1 ? "group" : "groups")}";
+
+    public bool Equals(GroupedFrameValue? other) => other is not null && Frame.Equals(other.Frame)
+        && KeyColumns.Length == other.KeyColumns.Length && KeyNames == other.KeyNames && Ids.SequenceEqual(other.Ids);
+
+    public override int GetHashCode() => HashCode.Combine(KeyNames, Count, Ids.Length);
+
+    public override string ToSyntax() =>
+        $"#<grouped frame by {KeyNames}, {Count} {(Count == 1 ? "group" : "groups")}, {Frame.Height} {(Frame.Height == 1 ? "row" : "rows")}>";
+
+    public override string ToString() => ToSyntax();
+}

@@ -72,3 +72,14 @@ internal sealed record DescendingExpression(FrameExpression Key) : FrameExpressi
 {
     public override IEnumerable<FrameExpression> Parts => [Key];
 }
+
+/// <summary>
+/// A summary of what an expression comes to over the rows of each group, or of the whole frame. Where it has no
+/// argument it counts the rows.
+/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
+internal sealed record SummaryExpression(FrameSummaryKind Kind, FrameExpression? Argument, SExprBase Written)
+    : FrameExpression
+{
+    public override IEnumerable<FrameExpression> Parts => Argument is null ? [] : [Argument];
+}

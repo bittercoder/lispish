@@ -1,7 +1,7 @@
 ; Data frames: (require lispish.frames :as f). A frame is a table of named, typed columns that never changes, and a
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
-  (export frame? columns rows from column row cell column-names shape schema
+  (export frame? grouped? group-by agg columns rows from column row cell column-names shape schema
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
@@ -102,6 +102,18 @@
 (defmacro sort-by (frame & keys)
   "The frame with its rows in order, smallest first, by each key in turn: a column, an expression as for where, or (desc key) for largest first. Rows that tie stay as they were, and missing values go last either way."
   `(%frame-sort ,frame ,@(%frame-sort-keys keys)))
+
+(define (grouped? x)
+  "True if x is a grouped frame, which f/group-by gives."
+  (%grouped-frame? x))
+
+(defmacro group-by (frame & keys)
+  "The rows of the frame in groups that have the same values in the keys, for f/agg to summarise. A key is a column, or a name and an expression as (:year (.Year :day)), where the expression is as for where. Groups come in the order they first appear, and missing values make a group of their own."
+  `(%frame-group ,frame ,@(%frame-group-keys keys)))
+
+(defmacro agg (frame & names-and-summaries)
+  "A frame with a row for each group of a grouped frame, with its keys and then a column for each name and summary, in pairs, as (f/agg g :n (count) :total (sum :units)). A frame that is not grouped is one group. The summaries are (count), (count x), sum, mean, min, max, median, n-distinct, first and last, which skip missing values; any other function given a column gets a vector of the group's values."
+  `(%frame-agg ,frame ,@(%frame-summaries names-and-summaries)))
 
 (define (select frame & names)
   "A frame of the named columns, in the order given."

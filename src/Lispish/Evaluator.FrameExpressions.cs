@@ -15,7 +15,8 @@ public sealed partial class Evaluator
     // ---- making the code, at expansion time
 
     private BuiltinFunction? _makeColumn, _makeNamedColumn, _makeConstant, _makeDelayed, _makeLocal, _makeCall, _makeMember,
-        _makeIf, _makeAnd, _makeOr, _makeLet, _makeDescending;
+        _makeIf, _makeAnd, _makeOr, _makeLet, _makeDescending,
+        _makeSummary;
 
     private static BuiltinFunction Maker(string name, Func<IReadOnlyList<SExprBase>, FrameExpression> make) =>
         new("%" + name, (args, _) => make(args));
@@ -35,6 +36,8 @@ public sealed partial class Evaluator
         _makeLet = Maker("let",
             a => new LetExpression(((StringValue)a[0]).Value, (FrameExpression)a[1], (FrameExpression)a[2]));
         _makeDescending = Maker("desc", a => new DescendingExpression((FrameExpression)a[0]));
+        _makeSummary = Maker("summary", a => new SummaryExpression(
+            Enum.Parse<FrameSummaryKind>(((StringValue)a[0]).Value), a.Count > 2 ? (FrameExpression)a[2] : null, a[1]));
 
         DefineBuiltin("%frame-expression", args => Compiled(One("%frame-expression", args)),
             signature: "x", doc: "The code that makes a column expression, for the macros of lispish.frames.");
@@ -56,8 +59,9 @@ public sealed partial class Evaluator
     private static ImmutableArray<FrameExpression> Expressions(IReadOnlyList<SExprBase> args, int from) =>
         [.. args.Skip(from).Cast<FrameExpression>()];
 
-    private SExprBase Compiled(SExprBase written) =>
-        Compile(written, _expandingIn ?? _global, ImmutableHashSet<string>.Empty);
+    // In a summary, count, first and last of a column are of the group, and elsewhere they are of each row's value.
+    private SExprBase Compiled(SExprBase written, bool summary = false) =>
+        Compile(written, _expandingIn ?? _global, ImmutableHashSet<string>.Empty, summary);
 
     private SExprBase SortKey(SExprBase written) =>
         written is List { Count: 2, First: Symbol { Package: null, Name: "desc" } } descending
@@ -68,7 +72,7 @@ public sealed partial class Evaluator
 
     private static List AsQuoted(SExprBase value) => new(new Symbol("quote"), value);
 
-    private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals)
+    private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The expression is nested too deeply", code.Position);
@@ -86,9 +90,11 @@ public sealed partial class Evaluator
 
         var list = (List)code;
         if (TryExpandOnce(list, env, out var expansion) && !IsColumnSyntax(list))
-            return Compile(expansion, env, locals);
+            return Compile(expansion, env, locals, summary);
 
-        SExprBase Inner(SExprBase item) => Compile(item, env, locals);
+        if (SummaryOf(list, env, locals, summary) is { } kind) return CompileSummary(kind, list, env, locals);
+
+        SExprBase Inner(SExprBase item) => Compile(item, env, locals, summary);
         EvalException Wrong(string message) => new(message, list.Position);
 
         var head = list.First as Symbol;
@@ -116,13 +122,13 @@ public sealed partial class Evaluator
             case "and" or "or":
                 return Make(head.Name == "and" ? _makeAnd! : _makeOr!, [.. list.Rest.Select(Inner)]);
             case "let":
-                return CompileLet(list, env, locals);
+                return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
                 return Inner(list[1]);
             case "lambda" or "async-lambda" or "quasiquote":
                 return Opaque(list, env, locals);
             case "new" or "cast" or "as" when list.Count >= 3:
-                return ThroughFunction(list, 2, false, env, locals);
+                return ThroughFunction(list, 2, false, env, locals, summary);
         }
 
         if (head is { Package: null } && SpecialForms.Contains(head.Name) && !IsRedefined(head, env))
@@ -130,7 +136,7 @@ public sealed partial class Evaluator
 
         if (head is not null && (head.Package is not null || head.Name.StartsWith('.')
                 || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
-            return ThroughFunction(list, 1, true, env, locals);
+            return ThroughFunction(list, 1, true, env, locals, summary);
 
         if (head is null && ReadsRow(list.First, env, locals))
             throw Wrong("The function that a column expression calls cannot itself depend on the row");
@@ -158,7 +164,7 @@ public sealed partial class Evaluator
         _ => code
     };
 
-    private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals)
+    private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         if (list.Count < 3 || list[1] is not List bindings || bindings.Count % 2 != 0)
             throw new EvalException("let expects (let (name value...) body...)", list.Position);
@@ -168,10 +174,10 @@ public sealed partial class Evaluator
         var pairs = bindings.ToArray();
         SExprBase From(int i, ImmutableHashSet<string> bound)
         {
-            if (i == pairs.Length) return Compile(list[2], env, bound);
+            if (i == pairs.Length) return Compile(list[2], env, bound, summary);
             var name = pairs[i] as Symbol
                 ?? throw new EvalException($"let: expected a name to bind, got {pairs[i].ToSyntax()}", pairs[i].Position);
-            var value = Compile(pairs[i + 1], env, bound);
+            var value = Compile(pairs[i + 1], env, bound, summary);
             return Make(_makeLet!, new StringValue(name.Name), value, From(i + 2, bound.Add(name.Name)));
         }
 
@@ -189,7 +195,8 @@ public sealed partial class Evaluator
 
     // A call that is made through a function written around it, whose parameters take the place of the arguments that read
     // the row: a .NET member, or a form such as new, which has no function of its own.
-    private List ThroughFunction(List list, int from, bool member, Environment env, ImmutableHashSet<string> locals)
+    private List ThroughFunction(
+        List list, int from, bool member, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         var items = list.ToArray();
         var parameters = new System.Collections.Generic.List<SExprBase>();
@@ -201,14 +208,14 @@ public sealed partial class Evaluator
             {
                 if (!ReadsRow(cast, env, locals)) continue;
                 var name = Gensym("value");
-                values.Add(Compile(cast[2], env, locals));
+                values.Add(Compile(cast[2], env, locals, summary));
                 parameters.Add(name);
                 items[i] = new List(cast[0], cast[1], name);
             }
             else
             {
                 var name = Gensym("value");
-                values.Add(Compile(items[i], env, locals));
+                values.Add(Compile(items[i], env, locals, summary));
                 parameters.Add(name);
                 items[i] = name;
             }
@@ -217,6 +224,48 @@ public sealed partial class Evaluator
         var call = List.Cons(items[0], new List([.. items[1..].Select(Unlit)]), list.Position);
         var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
         return Make(member ? _makeMember! : _makeCall!, [function, AsQuoted(list), .. values]);
+    }
+
+    private static readonly Dictionary<string, FrameSummaryKind> Summaries = new(StringComparer.Ordinal)
+    {
+        ["count"] = FrameSummaryKind.Count, ["sum"] = FrameSummaryKind.Sum, ["mean"] = FrameSummaryKind.Mean,
+        ["min"] = FrameSummaryKind.Min, ["max"] = FrameSummaryKind.Max, ["median"] = FrameSummaryKind.Median,
+        ["n-distinct"] = FrameSummaryKind.NDistinct, ["first"] = FrameSummaryKind.First,
+        ["last"] = FrameSummaryKind.Last
+    };
+
+    // Which summary a call is, if it is one. A program's own function of the name is called instead. Count with nothing
+    // counts the rows. In f/agg each summary of one thing is of the group's values of it; elsewhere count, first and last
+    // are of each row's value, so only the others are summaries.
+    private FrameSummaryKind? SummaryOf(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
+    {
+        if (list.First is not Symbol { Package: null } head || !Summaries.TryGetValue(head.Name, out var kind)
+            || locals.Contains(head.Name)) return null;
+        if ((head.Home ?? env).TryLookup(head.Name, out var bound)
+            && !(_global.OwnCell(head.Name) is { Core: true } core && ReferenceEquals(core.Value, bound))) return null;
+
+        var given = list.Count - 1;
+        return kind switch
+        {
+            FrameSummaryKind.Count when given == 0 => kind,
+            FrameSummaryKind.Count or FrameSummaryKind.First or FrameSummaryKind.Last =>
+                summary && given == 1 && ReadsRow(list[1], env, locals) ? kind : null,
+            FrameSummaryKind.Min or FrameSummaryKind.Max => given == 1 && ReadsRow(list[1], env, locals) ? kind : null,
+            _ => kind
+        };
+    }
+
+    // What a summary summarises is worked out in each row, as in f/with.
+    private List CompileSummary(FrameSummaryKind kind, List list, Environment env, ImmutableHashSet<string> locals)
+    {
+        var name = new StringValue(kind.ToString());
+        if (list.Count == 1 && kind == FrameSummaryKind.Count) return Make(_makeSummary!, name, AsQuoted(list));
+        if (list.Count != 2)
+            throw new EvalException(
+                $"{((Symbol)list.First).Name} takes one column or expression, but was given {list.Count - 1}"
+                + (kind == FrameSummaryKind.Sum && list.Count > 2 ? ". To add columns in each row, use +" : ""),
+                list.Count > 2 && list[2].Position.IsKnown ? list[2].Position : list.Position);
+        return Make(_makeSummary!, name, AsQuoted(list), Compile(list[1], env, locals, false));
     }
 
     private static bool IsColumnSyntax(List list) => list.First is Symbol { Package: null, Name: "col" or "lit" or "desc" };
@@ -239,6 +288,7 @@ public sealed partial class Evaluator
         }
 
         var list = (List)code;
+        if (list is { Count: 1 } && SummaryOf(list, env, locals, false) is not null) return true;
         bool Any(IEnumerable<SExprBase> items) => items.Any(item => ReadsRow(item, env, locals));
         switch ((list.First as Symbol)?.Name)
         {
@@ -272,15 +322,30 @@ public sealed partial class Evaluator
 
     // ---- working it out
 
-    // The rows an expression is being worked out for, which are all of them where Selected is null, and what each name
-    // that a let has bound holds for those rows.
-    private sealed record Rows(FrameValue Frame, int[]? Selected, ImmutableDictionary<string, FrameColumn> Locals)
+    // The group of each row, and how many groups there are. With no Ids, every row is in one group.
+    private sealed record Grouping(int[]? Ids, int Count)
     {
-        public int Count => Selected?.Length ?? Frame.Height;
+        public static readonly Grouping Whole = new(null, 1);
+    }
 
-        /// <summary>Some of these rows, given by their place among them.</summary>
-        public Rows Only(int[] places) => new(Frame, Selected is null ? places : [.. places.Select(p => Selected[p])],
-            Locals.ToImmutableDictionary(e => e.Key, e => e.Value.Take(places)));
+    // What an expression is being worked out for: rows of the frame or, where PerGroup, groups of them. All of them where
+    // Selected is null. Locals is what each name that a let has bound holds for those, and Lets what it was bound to.
+    private sealed record Rows(string Verb, FrameValue Frame, Grouping Group, bool PerGroup)
+    {
+        public int[]? Selected { get; init; }
+        public ImmutableDictionary<string, FrameColumn> Locals { get; init; } =
+            ImmutableDictionary<string, FrameColumn>.Empty;
+        public ImmutableList<(string Name, FrameExpression Value)> Lets { get; init; } =
+            ImmutableList<(string, FrameExpression)>.Empty;
+
+        public int Count => Selected?.Length ?? (PerGroup ? Group.Count : Frame.Height);
+
+        /// <summary>Some of these, given by their place among them.</summary>
+        public Rows Only(int[] places) => this with
+        {
+            Selected = Selected is null ? places : [.. places.Select(p => Selected[p])],
+            Locals = Locals.ToImmutableDictionary(e => e.Key, e => e.Value.Take(places))
+        };
     }
 
     /// <summary>The columns an expression reads, or null if it is a function of a row, which may read any.</summary>
@@ -298,22 +363,27 @@ public sealed partial class Evaluator
         return names;
     }
 
-    // What an expression comes to in each row of a frame.
-    private FrameColumn ValuesOf(string verb, FrameValue frame, SExprBase made)
+    // What an expression comes to in each row of a frame, or in each group of it where perGroup.
+    private FrameColumn ValuesOf(
+        string verb, FrameValue frame, SExprBase made, Grouping? group = null, bool perGroup = false)
     {
         var expression = (FrameExpression)made;
         RequireColumns(verb, frame, expression);
+        var rows = new Rows(verb, frame, group ?? Grouping.Whole, perGroup);
 
         // An expression that reads nothing and gives a function is a function of the row.
-        if (expression is ConstantExpression constant && frame.Height > 0 && IsFunction(ValueOf(constant)))
+        if (expression is ConstantExpression constant && rows.Count > 0 && IsFunction(ValueOf(constant)))
         {
+            if (perGroup)
+                throw new EvalException(
+                    $"{verb}: a function here needs the columns to be called with, as (my-function :units)", default);
             var values = new SExprBase[frame.Height];
             for (var row = 0; row < values.Length; row++)
                 values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
             return FrameColumn.Of("", values);
         }
 
-        return Work(expression, new Rows(frame, null, ImmutableDictionary<string, FrameColumn>.Empty));
+        return Work(expression, rows);
     }
 
     // Every column is looked for first, so that a wrong name is told whatever the rows hold.
@@ -337,6 +407,10 @@ public sealed partial class Evaluator
     {
         switch (expression)
         {
+            case ColumnExpression column when rows.PerGroup:
+                throw new EvalException(
+                    $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each "
+                    + $"group. Summarise it, as (sum :{column.Name})", column.Written.Position);
             case ColumnExpression column:
                 var held = rows.Frame.Column(column.Name)!;
                 return rows.Selected is null ? held : held.Take(rows.Selected);
@@ -347,7 +421,13 @@ public sealed partial class Evaluator
             case LocalExpression local:
                 return rows.Locals[local.Name];
             case LetExpression let:
-                return Work(let.Body, rows with { Locals = rows.Locals.SetItem(let.Name, Work(let.Value, rows)) });
+                return Work(let.Body, rows with
+                {
+                    Locals = rows.Locals.SetItem(let.Name, Work(let.Value, rows)),
+                    Lets = rows.Lets.Add((let.Name, let.Value))
+                });
+            case SummaryExpression summary:
+                return WorkSummary(summary, rows);
             case IfExpression branch:
                 return WorkIf(branch, rows);
             case LogicalExpression logical:
@@ -465,11 +545,13 @@ public sealed partial class Evaluator
     {
         var at = call.Written.Position;
         var written = call.Written as List;
-        var args = call.Arguments.Select(a => Work(a, rows)).ToArray();
         var core = call.Member ? null : CoreName(call.Function);
-        if (core is "min" or "max" && args.Length == 1 && call.Arguments[0] is not ConstantExpression)
-            throw Placed(new EvalException(
-                $"{core} of one column summarises it, which f/with and f/where do not do. Give it two values or more", default), at);
+
+        // Out of a summary, a function that does not work value by value is given all of a group's values.
+        if (rows.PerGroup && !call.Member && core is null && call.Arguments.Any(a => IsRowLevel(a, rows)))
+            return PerGroup(call, rows);
+
+        var args = call.Arguments.Select(a => Work(a, rows)).ToArray();
 
         try
         {

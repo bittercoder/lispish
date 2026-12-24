@@ -214,7 +214,7 @@ public sealed partial class Evaluator
             x => double.IsNaN(doubles.Cells[x]), (x, y) => doubles.Cells[x].CompareTo(doubles.Cells[y])),
         FrameColumn.TypedColumn<string> strings => Ranked(column, direction, _ => false,
             (x, y) => StringComparer.InvariantCulture.Compare(strings.Cells[x], strings.Cells[y])),
-        _ => Ranked(column, direction, x => IsNaN(column[x]), (x, y) => CompareValues(column[x], column[y]))
+        _ => Ranked(column, direction, x => IsNotANumber(column[x]), (x, y) => CompareValues(column[x], column[y]))
     };
 
     private static Comparison<int> Order<T>(FrameColumn column, int direction, Func<int, T> cell) where T : IComparable<T> =>
@@ -229,7 +229,7 @@ public sealed partial class Evaluator
         int Rank(int row) => column.IsMissing(row) ? 2 : notANumber(row) ? 1 : 0;
     };
 
-    private static bool IsNaN(SExprBase value) =>
+    internal static bool IsNotANumber(SExprBase value) =>
         value is DoubleValue { Value: double.NaN } or FloatValue { Value: float.NaN };
 
     // For a column of any type, in the order that sort would put them.

@@ -32,6 +32,18 @@ internal abstract class FrameColumn(string name, FrameType type)
     /// <summary>The cells at the rows, in that order, copied.</summary>
     public abstract FrameColumn Take(ReadOnlySpan<int> rows);
 
+    /// <summary>What numbers rows by the values of columns of this type.</summary>
+    public abstract FrameGrouper.Key NewGroupKey();
+
+    /// <summary>What counts the different values of columns of this type in each group.</summary>
+    public abstract FrameSummariser NewDistinctCounter();
+
+    /// <summary>What keeps the first value of each group, or the last.</summary>
+    public abstract FrameSummariser NewPicker(bool last);
+
+    /// <summary>What keeps the smallest value of each group, or the largest. NaN beats every number either way.</summary>
+    public abstract FrameSummariser NewExtreme(bool largest, Comparison<SExprBase> compare);
+
     /// <summary>The same cells under another name.</summary>
     public abstract FrameColumn Named(string name);
 
@@ -165,6 +177,30 @@ internal abstract class FrameColumn(string name, FrameType type)
 
         public override bool IsMissing(int row) => !missing.IsEmpty && missing.Span[row];
 
+        /// <summary>A column of the same kind as this one, of other cells.</summary>
+        public FrameColumn With(T[] other, bool[]? otherMissing) =>
+            new TypedColumn<T>(Name, Type, other, otherMissing, box);
+
+        public override FrameGrouper.Key NewGroupKey() => new FrameGrouper.Key<T>();
+
+        public override FrameSummariser NewDistinctCounter() => new FrameSummariser.Distinct<T>();
+
+        public override FrameSummariser NewPicker(bool last) => new FrameSummariser.Keep<T>(this, (_, _) => last);
+
+        public override FrameSummariser NewExtreme(bool largest, Comparison<SExprBase> compare)
+        {
+            var sign = largest ? 1 : -1;
+            Func<T, T, bool> replaces = this switch
+            {
+                TypedColumn<double> => (Func<T, T, bool>)(object)(Func<double, double, bool>)((value, held) =>
+                    double.IsNaN(value) || !double.IsNaN(held) && value.CompareTo(held) * sign > 0),
+                TypedColumn<string> => (Func<T, T, bool>)(object)(Func<string, string, bool>)((value, held) =>
+                    StringComparer.InvariantCulture.Compare(value, held) * sign > 0),
+                _ => (value, held) => Comparer<T>.Default.Compare(value, held) * sign > 0
+            };
+            return new FrameSummariser.Keep<T>(this, replaces);
+        }
+
         public override FrameColumn Slice(int start, int count) => new TypedColumn<T>(Name, Type,
             cells.Slice(start, count), missing.IsEmpty ? missing : missing.Slice(start, count), box);
 
@@ -205,6 +241,13 @@ internal abstract class FrameColumn(string name, FrameType type)
         public override FrameColumn Named(string name) => new AnyColumn(name, cells);
         public override bool IsMissing(int row) => cells.Span[row] is NilValue;
         public override bool SameCell(int row, int other) => cells.Span[row].Equals(cells.Span[other]);
+        public override FrameGrouper.Key NewGroupKey() => new FrameGrouper.AnyKey();
+        public override FrameSummariser NewDistinctCounter() => new FrameSummariser.AnyDistinct();
+        public override FrameSummariser NewPicker(bool last) => new FrameSummariser.KeepAny((_, _) => last);
+
+        public override FrameSummariser NewExtreme(bool largest, Comparison<SExprBase> compare) =>
+            new FrameSummariser.KeepAny((value, held) => Evaluator.IsNotANumber(value)
+                || !Evaluator.IsNotANumber(held) && compare(value, held) * (largest ? 1 : -1) > 0);
         public override int CellHash(int row) => cells.Span[row].GetHashCode();
 
         public override FrameColumn Take(ReadOnlySpan<int> rows)

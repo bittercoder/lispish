@@ -146,7 +146,7 @@
                         (cons "text/plain" (%display-order (filter (lambda (k) (not (= k "text/plain"))) (keys bundle))))))))))
 
 ; A data frame (see the lispish.frames module) is shown as a table.
-(register-display! (lambda (x) (%frame? x))
+(register-display! (lambda (x) (or (%frame? x) (%grouped-frame? x)))
                    (lambda (frame) (%frame-bundle frame '())))
 
 ; Bytes that are the file of a picture are shown as one.

@@ -106,6 +106,38 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal EvalException Reblame(int argument) =>
         new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
 
+    /// <summary>
+    /// For an error that a built-in module's function gives about one of its own arguments: which one, counting from 0,
+    /// and what to say under it. It is placed once it is out of the module (see <see cref="Located"/>).
+    /// </summary>
+    internal (int Index, string? Label)? Argument { get; init; }
+
+    /// <summary>
+    /// An error about an argument of the function that the program called, of a built-in module. The caret goes under
+    /// what the program wrote for it.
+    /// </summary>
+    internal static EvalException ForArgument(int argument, string message, string? label = null) =>
+        new(message, default) { Argument = (argument, label) };
+
+    /// <summary>
+    /// The same error, once it is out of the code that ships with Lispish: under the argument it is about where the
+    /// program's call is to be had, and otherwise under the whole call.
+    /// </summary>
+    internal EvalException Located(Environment env, SourcePosition call)
+    {
+        if (Argument is not var (index, label)) return At(call);
+
+        List? written = null;
+        for (var scope = env; scope is not null && written is null; scope = scope.Parent) written = scope.Call;
+        return written is not null && index + 1 < written.Count && written[index + 1].Position.IsKnown
+            ? new EvalException(Detail, written[index + 1].Position, InnerException)
+            {
+                Details = new Diagnostic(Detail) { Primary = new Label(written[index + 1].Position, label) },
+                CallAt = call, _trace = _trace
+            }
+            : At(call);
+    }
+
     /// <summary>The same error, saying which macro made the code that failed.</summary>
     internal EvalException InExpansionOf(string macro)
     {
@@ -114,6 +146,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             InExpansion = true,
             Blame = Blame,
+            Argument = Argument,
             CallAt = CallAt,
             Within = Within,
             _trace = _trace,
@@ -128,6 +161,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal EvalException At(SourcePosition at) => 
         new(Detail, at, InnerException)
         {
+            Argument = Argument,
             InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
             Within = Within, _trace = _trace
         };

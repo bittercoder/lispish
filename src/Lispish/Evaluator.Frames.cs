@@ -11,6 +11,7 @@ public sealed partial class Evaluator
     {
         DefineFrameExpressions();
         DefineFrameVerbs();
+        DefineFrameSummaries();
 
         void Define(string name, int count, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
             DefineBuiltin(name, args => args.Count == count
@@ -63,7 +64,8 @@ public sealed partial class Evaluator
     // The bundle of a frame as show-frame draws it, from the options it was given.
     private static MapValue FrameBundle(SExprBase value, SExprBase written)
     {
-        var frame = AsFrame("show-frame", value);
+        var grouped = value as GroupedFrameValue;
+        var frame = grouped?.Frame ?? AsFrame("show-frame", value);
         var options = ItemsOf(written, () => "show-frame takes a frame, then options in pairs");
         if (options.Count % 2 != 0) throw new EvalException("show-frame takes a frame, then options in pairs", default);
 
@@ -82,15 +84,24 @@ public sealed partial class Evaluator
         }
 
         var bundle = MapValue.Empty.Items.ToBuilder();
-        bundle[new StringValue("text/plain")] = new StringValue(FrameDisplay.Text(frame, limit));
-        bundle[new StringValue("application/x-lispish-table")] = new StringValue(FrameDisplay.Table(frame, limit));
+        bundle[new StringValue("text/plain")] = new StringValue(FrameDisplay.Text(frame, limit, grouped?.Summary));
+        bundle[new StringValue("application/x-lispish-table")] = new StringValue(FrameDisplay.Table(frame, limit, grouped?.Summary));
         return new MapValue(bundle.ToImmutable());
     }
 
     private static string TypeName(FrameType type) => type.ToString().ToLowerInvariant();
 
-    private static FrameValue AsFrame(string name, SExprBase value) => value as FrameValue
-        ?? throw EvalException.Blaming($"{name}: expected a frame, got {value.ToSyntax()}", new Blame(0, name, "frame", value));
+    private static FrameValue AsFrame(string name, SExprBase value) => value switch
+    {
+        FrameValue frame => frame,
+        GroupedFrameValue => throw EvalException.Blaming($"{name}: expected a frame, got a grouped frame",
+            new Blame(0, name, "frame", value)
+            {
+                Fault = ($"{name}: expected a frame, got a grouped frame", "this is grouped"),
+                Hint = "Summarise it with f/agg, or use the frame from before f/group-by."
+            }),
+        _ => throw EvalException.Blaming($"{name}: expected a frame, got {value.ToSyntax()}", new Blame(0, name, "frame", value))
+    };
 
     private static FrameColumn Column(string function, FrameValue frame, SExprBase name)
     {

@@ -18,7 +18,7 @@ internal static class FrameDisplay
     private const long WidestInteger = 9007199254740991;
 
     /// <summary>The ruled text of the first rows, with each column's type, and the shape of the whole frame.</summary>
-    public static string Text(FrameValue frame, int limit)
+    public static string Text(FrameValue frame, int limit, string? note = null)
     {
         var shown = frame.Head(limit);
         var text = new StringBuilder();
@@ -69,15 +69,18 @@ internal static class FrameDisplay
 
         var rows = Counted(frame.Height, "row");
         if (shown.Height < frame.Height) rows = $"showing {Number(shown.Height)} of {rows}";
-        return text.Append(rows).Append(", ").Append(Counted(frame.Width, "column")).ToString();
+        text.Append(rows).Append(", ").Append(Counted(frame.Width, "column"));
+        if (note is not null) text.Append(", ").Append(note);
+        return text.ToString();
     }
 
     /// <summary>
-    /// The first rows as {"columns", "types", "rows", "total"}, where total is the number of rows of the whole frame. A cell
+    /// The first rows as {"columns", "types", "rows", "total"}, where total is the number of rows of the whole frame, and
+    /// "note" is more to say after the number of rows, if there is any. A cell
     /// is a number or boolean where JSON holds it exactly and writes it the same, null where it is missing, and otherwise
     /// its text.
     /// </summary>
-    public static string Table(FrameValue frame, int limit)
+    public static string Table(FrameValue frame, int limit, string? note = null)
     {
         var shown = frame.Head(limit);
         var buffer = new ArrayBufferWriter<byte>();
@@ -100,6 +103,7 @@ internal static class FrameDisplay
 
             json.WriteEndArray();
             json.WriteNumber("total", frame.Height);
+            if (note is not null) json.WriteString("note", note);
             json.WriteEndObject();
         }
 

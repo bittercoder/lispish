@@ -253,14 +253,15 @@ function compareCells(type, numeric) {
 }
 
 /**
- * A table, from {"columns": [..], "types": [..], "rows": [[..]..], "total": n}, of which types and total can be left out.
+ * A table, from {"columns": [..], "types": [..], "rows": [[..]..], "total": n, "note": ".."}, of which types, total and
+ * note can be left out. The note follows the number of rows.
  * A null cell is missing. A click on a heading sorts the rows that are here. Cells are text.
  */
 export function tableRenderer() {
     return {
         // no label: a label would make the box an image to a screen reader, and hide the table in it
         render(payload) {
-            const { columns = [], types = [], rows = [], total = rows.length } = JSON.parse(payload);
+            const { columns = [], types = [], rows = [], total = rows.length, note } = JSON.parse(payload);
             const element = (tag, properties) => Object.assign(document.createElement(tag), properties);
             const numeric = columns.map((_, i) => types[i] ? numberTypes.has(types[i])
                 : rows.some(r => typeof r[i] === 'number') && rows.every(r => r[i] == null || typeof r[i] === 'number'));
@@ -316,7 +317,7 @@ export function tableRenderer() {
             const word = total === 1 ? 'row' : 'rows';
             const footer = element('div', {
                 className: 'lispish-table-footer',
-                textContent: rows.length < total ? `showing ${count(rows.length)} of ${count(total)} ${word}` : `${count(total)} ${word}`,
+                textContent: (rows.length < total ? `showing ${count(rows.length)} of ${count(total)} ${word}` : `${count(total)} ${word}`) + (note ? `, ${note}` : ''),
             });
             const box = element('div', { className: 'lispish-table-box' });
             box.append(scroll, footer);

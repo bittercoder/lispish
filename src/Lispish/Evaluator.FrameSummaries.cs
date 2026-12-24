@@ -1,0 +1,210 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+// Grouping and summarising. A summary is part of a column expression (see Evaluator.FrameExpressions.cs): in f/agg it
+// gives a value for each group, and in f/with and f/where that value in each of the group's rows. The loops are in
+// Frames/FrameGrouper.cs and Frames/FrameSummary.cs.
+public sealed partial class Evaluator
+{
+    private void DefineFrameSummaries()
+    {
+        DefineBuiltin("%frame-group-keys", args =>
+        {
+            var keys = ItemsOf(One("%frame-group-keys", args), () => "f/group-by takes a frame, then the columns to group by");
+            if (keys.Count == 0)
+                throw new EvalException("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)", default);
+            return new List([.. keys.SelectMany(GroupKey)]);
+        }, signature: "keys", doc: "The names and expressions of the keys of f/group-by.");
+
+        DefineBuiltin("%frame-summaries", args =>
+        {
+            var pairs = ItemsOf(One("%frame-summaries", args), () => "f/agg takes a name and a summary in pairs");
+            if (pairs.Count == 0)
+                throw new EvalException("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default);
+            if (pairs.Count % 2 != 0)
+                throw new EvalException(
+                    $"f/agg takes a name and a summary in pairs, but {pairs[^1].ToSyntax()} has no summary",
+                    pairs[^1].Position);
+            return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item, summary: true))]);
+        }, signature: "pairs", doc: "The names and summaries of f/agg, each summary made into code.");
+
+        DefineBuiltin("%frame-group", args => Grouped(args),
+            signature: "frame & keys", doc: "A frame with its rows in groups.");
+        DefineBuiltin("%frame-agg", args => Aggregated(args),
+            signature: "frame & names-and-summaries", doc: "A frame with a row of summaries for each group.");
+        DefineBuiltin("%grouped-frame?", args => Boolean(One("f/grouped?", args) is GroupedFrameValue),
+            signature: "x", doc: "True if x is a grouped frame.");
+    }
+
+    // A key as its name and the expression that gives it, or nil where it is the column of that name.
+    private SExprBase[] GroupKey(SExprBase written)
+    {
+        switch (written)
+        {
+            case KeywordValue keyword:
+                return [keyword, Make(_makeColumn!, new StringValue(keyword.Name), keyword)];
+            case StringValue text:
+                return [text, Make(_makeColumn!, text, text)];
+            case Symbol:
+                return [written, NilValue.Instance];
+            case List { Count: 2, First: Symbol { Package: null, Name: "col" } } column:
+                return [column[1], NilValue.Instance];
+            case List { Count: 2, First: KeywordValue name } computed:
+                return [name, Compiled(computed[1])];
+            default:
+                throw new EvalException(
+                    "f/group-by: a computed key needs a name, written (:name expression), such as (:year (.Year :day))",
+                    written.Position);
+        }
+    }
+
+    // Says that a name is taken, under the second of the two.
+    private static void RequireColumnName(string function, HashSet<string> names, string name, SExprBase written)
+    {
+        if (!names.Add(name))
+            throw new EvalException($"{function}: two columns are named :{name}", written.Position);
+    }
+
+    private GroupedFrameValue Grouped(IReadOnlyList<SExprBase> args)
+    {
+        const string function = "f/group-by";
+        var frame = AsFrame(function, args[0]);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var expressions = ImmutableArray.CreateBuilder<FrameExpression>();
+        var columns = new System.Collections.Generic.List<FrameColumn>();
+        for (var i = 1; i + 1 < args.Count; i += 2)
+        {
+            var name = ColumnName(function, args[i]);
+            RequireColumnName(function, names, name, args[i]);
+            var expression = args[i + 1] as FrameExpression ?? new ColumnExpression(name, args[i]);
+            expressions.Add(expression);
+            columns.Add(ValuesOf(function, frame, expression).Named(name));
+        }
+
+        var grouper = new FrameGrouper(columns.Count);
+        var first = new System.Collections.Generic.List<int>(); // the first row of each group
+        var ids = grouper.Add(columns, frame.Height, first);
+        var rows = first.ToArray();
+        return new GroupedFrameValue(
+            frame, expressions.ToImmutable(), [.. columns.Select(c => c.Take(rows))], ids, grouper.Count);
+    }
+
+    private FrameValue Aggregated(IReadOnlyList<SExprBase> args)
+    {
+        const string function = "f/agg";
+        var grouped = args[0] as GroupedFrameValue;
+        var frame = grouped?.Frame ?? args[0] as FrameValue ?? throw EvalException.Blaming(
+            $"{function}: expected a frame or a grouped frame, got {args[0].ToSyntax()}",
+            new Blame(0, function, "frame", args[0]));
+        var group = grouped is null ? Grouping.Whole : new Grouping(grouped.Ids, grouped.Count);
+
+        var columns = grouped?.KeyColumns.ToBuilder() ?? ImmutableArray.CreateBuilder<FrameColumn>();
+        var names = new HashSet<string>(columns.Select(c => c.Name), StringComparer.Ordinal);
+        for (var i = 1; i + 1 < args.Count; i += 2)
+        {
+            var name = ColumnName(function, args[i]);
+            RequireColumnName(function, names, name, args[i]);
+            columns.Add(ValuesOf(function, frame, args[i + 1], group, perGroup: true).Named(name));
+        }
+
+        return new FrameValue(columns.ToImmutable(), group.Count);
+    }
+
+    // Whether an expression has a value in each row, as one that names a column outside a summary does. A function that
+    // is given a whole group's values gives one value for the group.
+    private bool IsRowLevel(FrameExpression expression, Rows rows) => expression switch
+    {
+        ColumnExpression => true,
+        SummaryExpression => false,
+        CallExpression { Member: false } call when CoreName(call.Function) is null => false,
+        LocalExpression local => !rows.Locals.ContainsKey(local.Name),
+        _ => expression.Parts.Any(part => IsRowLevel(part, rows))
+    };
+
+    private static bool UsesLocals(FrameExpression expression) =>
+        expression is LocalExpression || expression.Parts.Any(UsesLocals);
+
+    // Every row, with what the lets around bind them to, to work out what is summarised.
+    private Rows Every(Rows rows, IEnumerable<FrameExpression> expressions)
+    {
+        var every = new Rows(rows.Verb, rows.Frame, rows.Group, false);
+        if (!expressions.Any(UsesLocals)) return every;
+        foreach (var (name, value) in rows.Lets)
+            every = every with
+            {
+                Locals = every.Locals.SetItem(name, Work(value, every)),
+                Lets = every.Lets.Add((name, value))
+            };
+        return every;
+    }
+
+    private FrameColumn WorkSummary(SummaryExpression summary, Rows rows)
+    {
+        var argument = summary.Argument;
+        var values = argument is null ? null : Work(argument, Every(rows, [argument]));
+        var (frame, group) = (rows.Frame, rows.Group);
+        var ids = group.Ids ?? new int[frame.Height];
+
+        FrameColumn result;
+        try
+        {
+            var name = summary.Kind.ToString().ToLowerInvariant();
+            var summariser = FrameSummariser.For(summary.Kind, values,
+                argument is ColumnExpression column ? ":" + column.Name : "the expression", Add,
+                value => IsNumber(value)
+                    ? ToDouble(value)
+                    : throw new EvalException($"{name} needs numbers, but got {value.ToSyntax()}", default),
+                (a, b) => CompareValues(a, b));
+            summariser.Add(values, ids, group.Count);
+            result = summariser.Finish(group.Count);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            var written = summary.Written as List;
+            var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
+            throw Placed(e, at);
+        }
+        catch (OverflowException e)
+        {
+            throw new EvalException("Numeric overflow", summary.Written.Position, e);
+        }
+
+        if (rows.PerGroup) return rows.Selected is null ? result : result.Take(rows.Selected);
+        return result.Take(rows.Selected is null ? ids : [.. rows.Selected.Select(row => ids[row])]);
+    }
+
+    // A function given the values that each group has, in a vector for each argument that has one in every row.
+    private FrameColumn PerGroup(CallExpression call, Rows rows)
+    {
+        if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
+            throw NotAFunction(form, call.Function);
+
+        var every = Every(rows, call.Arguments);
+        var rowLevel = call.Arguments.Select(a => IsRowLevel(a, rows)).ToArray();
+        var args = call.Arguments.Select((a, i) => Work(a, rowLevel[i] ? every : rows)).ToArray();
+
+        // The rows of each group: those of group g are from starts[g] to starts[g + 1] of members.
+        var ids = rows.Group.Ids ?? new int[rows.Frame.Height];
+        var starts = new int[rows.Group.Count + 1];
+        foreach (var id in ids) starts[id + 1]++;
+        for (var g = 0; g < rows.Group.Count; g++) starts[g + 1] += starts[g];
+        var members = new int[ids.Length];
+        var next = starts[..];
+        for (var row = 0; row < ids.Length; row++) members[next[ids[row]]++] = row;
+
+        var values = new SExprBase[rows.Count];
+        for (var i = 0; i < values.Length; i++)
+        {
+            var g = rows.Selected?[i] ?? i;
+            var given = new SExprBase[args.Length];
+            for (var a = 0; a < args.Length; a++)
+                given[a] = !rowLevel[a]
+                    ? args[a][i]
+                    : VectorValue.Of(Enumerable.Range(starts[g], starts[g + 1] - starts[g]).Select(m => args[a][members[m]]));
+            values[i] = Invoke(call.Function, given, call.Written.Position, call.Written as List);
+        }
+
+        return FrameColumn.Of("", values);
+    }
+}

@@ -142,7 +142,6 @@ public class FrameExpressionTests
     [InlineData("(f/with sales :x (+ :region 1))", "not a number")]
     [InlineData("(f/where sales (< :region \"n\"))", "cannot compare")]
     [InlineData("(f/with sales :x (+ :price (decimal 1) (.ToUpper :region)))", "not a number")]
-    [InlineData("(f/with sales :x (max :units))", "max of one column")]
     [InlineData("(f/with sales :x (try :units))", "try cannot be used in a column expression")]
     [InlineData("(f/with sales :x (desc :units))", "desc")]
     [InlineData("(f/with sales :x)", "name")]

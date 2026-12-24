@@ -408,7 +408,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown && calledAt.IsKnown && !e.IsWithin(env))
         {
-            throw e.At(calledAt);
+            throw e.Located(env, calledAt);
         }
         finally
         {
