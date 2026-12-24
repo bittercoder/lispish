@@ -1,4 +1,4 @@
-error: The stack is full after 376 nested calls. Recursion that is not a tail call nests; a tail call can go on for ever
+error: The stack is full after N nested calls. Recursion that is not a tail call nests; a tail call can go on for ever
   ┌─ recur-depth.lsp:1:20
   │
 1 │ (define (f n) (+ 1 (f n)))

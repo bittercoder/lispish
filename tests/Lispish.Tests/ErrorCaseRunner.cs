@@ -102,7 +102,9 @@ public static partial class ErrorCaseRunner
                 text = text.ReplaceLineEndings("\n").TrimEnd('\n')
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
                     .Replace(folder + Path.DirectorySeparatorChar, "");
-                return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
+                // How deep the stack goes depends on the machine that runs it.
+            text = Depth().Replace(text, "after N nested calls");
+            return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
             }
 
             Exception? escaped = null;
@@ -199,5 +201,6 @@ public static partial class ErrorCaseRunner
     // A type that is made again in the same process is numbered.
     [GeneratedRegex(@"(LispishDefined\.\w+?)_v\d+")] private static partial Regex Redefined();
     [GeneratedRegex(@"#<pid \d+>")] private static partial Regex Pid();
+    [GeneratedRegex(@"after \d+ nested calls")] private static partial Regex Depth();
     [GeneratedRegex(@"spawn|\(go\b|go-loop|async|flow/|thread|\bserver\b")] private static partial Regex Concurrent();
 }
