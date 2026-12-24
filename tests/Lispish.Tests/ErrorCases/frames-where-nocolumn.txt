@@ -1,5 +1,7 @@
-error: f/where: there is no column :unit; the columns are :fruit :units. To mean the keyword itself, write (lit :unit)
+error: Unknown column
   ┌─ frames-where-nocolumn.lsp:3:15
   │
 3 │ (f/where s (> :unit 1))
-  │               ^^^^^
+  │               ^^^^^ the frame has no :unit column
+
+Did you mean :units?

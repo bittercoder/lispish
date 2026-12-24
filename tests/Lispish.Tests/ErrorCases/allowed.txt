@@ -102,9 +102,6 @@ frames-nonframe: label: audit D: nothing is written under the caret
 frames-uneven: label: audit D: nothing is written under the caret
 frames-uneven: next-step: audit D/F: says what is wrong, not what to do now
 frames-uneven: title: audit D: the whole message is the title, not a short kind
-frames-where-nocolumn: label: audit D: nothing is written under the caret
-frames-where-nocolumn: next-step: audit D/F: says what is wrong, not what to do now
-frames-where-nocolumn: title: audit D: the whole message is the title, not a short kind
 fstr-bad: next-step: audit D/F: says what is wrong, not what to do now
 go-ok-take: clr-name: audit C: a .NET or unnamed type reaches the reader
 hash-map-odd: label: audit D: nothing is written under the caret
