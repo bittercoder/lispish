@@ -76,6 +76,108 @@ public sealed partial class Evaluator
             WriteJson(function, frame, bytes, shape);
             return new StringValue(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
         });
+        Define("%frame-read", 2, "path options", "A frame from a file.",
+            args => ReadFrame(TextOf("f/read", args[0]), args[1]));
+        Define("%frame-write", 3, "frame path options", "Writes a frame to a file.", args =>
+        {
+            WriteFrame(AsFrame("f/write", args[0]), TextOf("f/write", args[1]), args[2]);
+            return NilValue.Instance;
+        });
+    }
+
+    private static readonly string[] FrameFormats = ["csv", "tsv", "markdown", "html", "json"];
+
+    // What a file is, from :format or else the end of its name.
+    private static string FrameFormat(string function, string path, SExprBase written)
+    {
+        var options = ItemsOf(written, () => $"{function}: options are given in pairs");
+        for (var i = 0; i + 1 < options.Count; i += 2)
+            if (options[i] is KeywordValue { Name: "format" })
+                return options[i + 1] is KeywordValue { Name: var given } && FrameFormats.Contains(given)
+                    ? given
+                    : throw new EvalException(
+                        $"{function}: :format is one of {string.Join(" ", FrameFormats.Select(f => ":" + f))}, got {options[i + 1].ToSyntax()}",
+                        default);
+
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".csv" => "csv",
+            ".tsv" or ".tab" => "tsv",
+            ".md" or ".markdown" => "markdown",
+            ".html" or ".htm" => "html",
+            ".json" => "json",
+            _ => throw new EvalException(
+                $"{function}: cannot tell the format from {Path.GetFileName(path)}; give :format, one of {string.Join(" ", FrameFormats.Select(f => ":" + f))}",
+                default)
+        };
+    }
+
+    // Separated values are read a record at a time, and the others whole. A relative path is from the current folder.
+    private static FrameValue ReadFrame(string path, SExprBase written)
+    {
+        const string function = "f/read";
+        var format = FrameFormat(function, path, written);
+        var options = FrameOptions.Read(function, written, format switch
+        {
+            "csv" or "tsv" => ["format", "separator", "types", "infer"],
+            "markdown" or "html" => ["format", "table", "types", "infer"],
+            _ => ["format", "types"]
+        });
+        var reading = options.Reading(function);
+        var full = Path.GetFullPath(path);
+        if (!File.Exists(full)) throw new EvalException($"{function}: file not found: {full}", default);
+        try
+        {
+            switch (format)
+            {
+                case "csv" or "tsv":
+                    using (var input = new StreamReader(full))
+                        return FrameCsv.Parse(input, options.Separator(format == "tsv" ? '\t' : ','), reading);
+                case "markdown":
+                    return FrameMarkdown.Parse(File.ReadAllText(full), options.Table(), reading);
+                case "html":
+                    return FrameHtml.Parse(File.ReadAllText(full), options.Get("table") ?? Numbers.Int(0), reading);
+                default:
+                    return FrameJson.Parse(File.ReadAllText(full), reading);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new EvalException($"{function}: {e.Message}", default, e);
+        }
+    }
+
+    private static void WriteFrame(FrameValue frame, string path, SExprBase written)
+    {
+        const string function = "f/write";
+        var format = FrameFormat(function, path, written);
+        var options = FrameOptions.Read(function, written, format switch
+        {
+            "csv" or "tsv" => ["format", "separator"],
+            "json" => ["format", "shape"],
+            _ => ["format"]
+        });
+        // What can be wrong with the options is said before the file is touched.
+        var separator = options.Separator(format == "tsv" ? '\t' : ',');
+        var shape = options.Shape();
+        try
+        {
+            if (format == "json")
+            {
+                using var stream = File.Create(path);
+                WriteJson(function, frame, stream, shape);
+                return;
+            }
+
+            using var output = new StreamWriter(path);
+            if (format == "markdown") FrameMarkdown.Write(frame, output);
+            else if (format == "html") FrameHtml.Write(frame, output);
+            else FrameCsv.Write(frame, output, separator);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new EvalException($"{function}: {e.Message}", default, e);
+        }
     }
 
     private static void WriteJson(string function, FrameValue frame, Stream output, FrameJson.Shape shape)

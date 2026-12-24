@@ -4,7 +4,8 @@
   (export frame? columns rows from column row cell column-names shape schema
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
-          parse-json to-json))
+          parse-json to-json
+          read write))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -77,3 +78,11 @@
 (define (to-json frame & options)
   "The frame as JSON text: an array of an object for each row, or what :shape asks for, which is :records (that array), :rows (arrays, the first of names), :split (an object of \"columns\" and \"rows\") or :columns (an object of each column's values). NaN and the infinities are written as null."
   (%frame-to-json frame options))
+
+(define (read path & options)
+  "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. :format gives it for another, as :csv, :tsv, :markdown, :html or :json. The other options are those of the parser for the format. A relative path is from the current folder."
+  (%frame-read path options))
+
+(define (write frame path & options)
+  "Writes the frame to a file, in the format that the end of its name says, as for read, and returns nil. :separator is for CSV and TSV, and :shape for JSON. A file that is there is replaced."
+  (%frame-write frame path options))
