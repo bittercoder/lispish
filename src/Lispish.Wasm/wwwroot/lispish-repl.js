@@ -91,9 +91,17 @@ export function mountRepl(container, runtime = createRuntime()) {
             else {
                 if (unended) printed.firstChild.appendData('\n');
                 if (kind === 'rich') showRich(log, spans, shown, () => outputLine(kind, shown, spans));
-                else log.append(outputLine(kind, shown, spans));
+                else log.append(outputLine(kind, shown, spans, amend));
             }
         });
+    }
+
+    // A fix is put in the input, to be looked over and evaluated, not run.
+    function amend(source) {
+        editor.set(source);
+        input.setSelectionRange(source.length, source.length);
+        input.focus();
+        input.scrollIntoView({ block: 'nearest' });
     }
 
     function echo(source) {

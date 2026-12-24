@@ -163,6 +163,9 @@ public sealed class PlaygroundSession
             Emit(new PlaygroundOutput(OutputKind.Error, heading + shown.Text)
             {
                 Message = error.Message,
+                // An array, which is the same empty one as an output without fixes has, so that such are equal.
+                Fixes = Correction.Of(error).Where(f => f is { Runnable: true, File: null })
+                    .Select(f => new PlaygroundFix(f.Title, f.Code)).ToArray(),
                 Spans = [..shown.Spans.Select(s => new HighlightSpan(heading.Length + s.Start, s.Length, s.Class))]
             });
         }

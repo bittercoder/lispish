@@ -23,6 +23,9 @@ public enum OutputKind
     Rich
 }
 
+/// <summary>A way to put an error right: what it does, and what was run with the change made in it.</summary>
+public sealed record PlaygroundFix(string Title, string Source);
+
 /// <summary>Something for the page to show.</summary>
 public sealed record PlaygroundOutput(OutputKind Kind, string Text)
 {
@@ -31,6 +34,9 @@ public sealed record PlaygroundOutput(OutputKind Kind, string Text)
 
     /// <summary>For an error, the parts of its text that are coloured.</summary>
     public IReadOnlyList<HighlightSpan> Spans { get; init; } = [];
+
+    /// <summary>For an error, the fixes that need nothing filled in.</summary>
+    public IReadOnlyList<PlaygroundFix> Fixes { get; init; } = [];
 
     /// <summary>For rich output, what is best shown of the bundle, such as text/vnd.mermaid.</summary>
     public string? MediaType { get; init; }

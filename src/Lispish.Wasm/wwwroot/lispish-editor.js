@@ -38,11 +38,24 @@ const ruled = text => rules(text).map(([part, name]) =>
     name ? create('span', { class: `lispish-rule lispish-rule-${name}` }, part) : part);
 
 /** What a run showed, of a kind. An error that says how its parts are coloured is shown that way; rich output, which gives what it is instead, is shown as its text. */
-export const outputLine = (kind, text, spans) => create('span',
-    { class: Array.isArray(spans) ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
-    ...Array.isArray(spans) ? segments(text, spans).map(([part, cls]) =>
-        cls ? create('span', { class: `lispish-${cls}` }, ...ruled(part)) : create('span', {}, ...ruled(part))) : [text],
-    '\n');
+// An error that can be put right comes with {spans, fixes}: apply is told of the source with a fix made in it, when its
+// button is pressed.
+export const outputLine = (kind, text, shape, apply) => {
+    const spans = Array.isArray(shape) ? shape : shape?.spans;
+    const fixes = (apply && shape?.fixes) || [];
+    return create('span',
+        { class: spans ? `lispish-${kind} lispish-framed` : `lispish-${kind}` },
+        ...spans ? segments(text, spans).map(([part, cls]) =>
+            cls ? create('span', { class: `lispish-${cls}` }, ...ruled(part)) : create('span', {}, ...ruled(part))) : [text],
+        '\n',
+        ...fixes.map(fix => {
+            const button = create('button', { type: 'button', class: 'lispish-fix', title: fix.title },
+                fixes.length === 1 ? 'Apply fix' : `Apply: ${fix.title}`);
+            button.addEventListener('click', () => apply(fix.source));
+            return button;
+        }),
+        ...fixes.length ? ['\n'] : []); // so that what follows is not beside the buttons
+};
 
 /** Highlighting is not asked for until show() is called, so that nothing loads the runtime before it is wanted. */
 let editors = 0;

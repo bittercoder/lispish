@@ -50,6 +50,15 @@ public static class Repl
         evaluator.DisplaySink = display => { lock (output) { if (graphics is null) output.WriteLine(display.PlainText); else graphics.Show(display); } };
         var pending = "";
         var last = ""; // what was entered last, which (fmt) formats
+        IReadOnlyList<Correction>? fixes = null; // those of the error that the last entry gave, or null if it gave none
+        // Shows an error, keeping its fixes for (fix).
+        void Failed(Exception error)
+        {
+            output.WriteLine(DiagnosticRenderer.Render(error, color));
+            fixes = Correction.Of(error);
+            if (Offer(fixes) is { } offer) output.WriteLine($"\n{offer}");
+        }
+
         while (true)
         {
             var line = readLine(pending.Length == 0 ? Prompt : ContinuationPrompt, pending);
@@ -81,7 +90,7 @@ public static class Repl
             if (command == "(in-module)" || command.StartsWith("(in-module ", StringComparison.Ordinal) && command.EndsWith(')'))
             {
                 var name = command == "(in-module)" ? null : command[11..^1].Trim();
-                Report(output, color, () => evaluator.EnterModule(name));
+                Report(Failed, () => evaluator.EnterModule(name));
                 continue;
             }
 
@@ -91,9 +100,17 @@ public static class Repl
                 continue;
             }
 
+            if (!evaluator.IsDefined("fix")
+                && (command == "(fix)" || command.StartsWith("(fix ", StringComparison.Ordinal) && command.EndsWith(')')))
+            {
+                if (Chosen(output, fixes, command[4..^1].Trim()) is not { } corrected) continue;
+                foreach (var codeLine in corrected.Split('\n')) output.WriteLine($"    {codeLine}");
+                (text, command) = (corrected, "");
+            }
+
             if (command == "(more)")
             {
-                Report(output, color, pager.ShowMore);
+                Report(Failed, pager.ShowMore);
                 continue;
             }
 
@@ -121,26 +138,27 @@ public static class Repl
             }
             catch (ParseException e)
             {
-                output.WriteLine(DiagnosticRenderer.Render(e, color));
+                Failed(e);
                 pending = "";
                 continue;
             }
             catch (Exception e)
             {
-                output.WriteLine(DiagnosticRenderer.Render(Evaluator.Unexpected(e, null, default), color));
+                Failed(Evaluator.Unexpected(e, null, default));
                 pending = "";
                 continue;
             }
 
             pending = "";
             last = text;
+            fixes = null;
             foreach (var expression in expressions)
             {
                 // An expansion is code to be read, so it is laid out as code.
                 var isExpansion = expression is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
                     && head.Name.StartsWith("macroexpand", StringComparison.Ordinal);
                 if (tracker is not null) tracker.AtLineStart = true;
-                if (!Report(output, color, () =>
+                if (!Report(Failed, () =>
                     {
                         var value = evaluator.Eval(expression);
                         // What print wrote has no newline, so the result would run on from it.
@@ -151,6 +169,42 @@ public static class Repl
                     break;
             }
         }
+    }
+
+    // What to say under an error of the fixes there are for it, if any of them can be run.
+    private static string? Offer(IReadOnlyList<Correction> fixes) =>
+        !fixes.Any(f => f is { Runnable: true, File: null }) ? null
+        : fixes.Count == 1 ? "(fix) makes that change and runs it."
+        : $"{Choices(fixes.Count)} makes one of these changes and runs it.";
+
+    private static string Choices(int count) =>
+        Suggest.Join([.. Enumerable.Range(1, Math.Min(count, 3)).Select(n => $"(fix {n})")], "or");
+
+    // The code that (fix) or (fix n) is to run, or null when there is none, having said why.
+    private static string? Chosen(TextWriter output, IReadOnlyList<Correction>? fixes, string number)
+    {
+        if (fixes is null) output.WriteLine("There is nothing to fix: no entry has just failed.");
+        else if (fixes.Count == 0) output.WriteLine("The last error has no fix to make. Its hint says what to do.");
+        else if (number.Length == 0 && fixes.Count > 1)
+        {
+            output.WriteLine($"There are {fixes.Count} fixes. Choose one with {Choices(fixes.Count)}:");
+            for (var i = 0; i < fixes.Count; i++) output.WriteLine($"  {i + 1}. {fixes[i].Title}");
+        }
+        else
+        {
+            var chosen = 1;
+            if (number.Length > 0 && (!int.TryParse(number, out chosen) || chosen < 1 || chosen > fixes.Count))
+                output.WriteLine(fixes.Count == 1
+                    ? "There is 1 fix: write (fix)."
+                    : $"There are {fixes.Count} fixes: write (fix n) with n from 1 to {fixes.Count}.");
+            else if (fixes[chosen - 1] is { File: { } file } elsewhere)
+                output.WriteLine($"That fix is to {Path.GetFileName(file)}, which (fix) does not change: {elsewhere.Title}");
+            else if (!fixes[chosen - 1].Runnable)
+                output.WriteLine($"That fix has a part to fill in, so type it yourself:\n\n    {fixes[chosen - 1].Code.ReplaceLineEndings("\n    ")}");
+            else return fixes[chosen - 1].Code;
+        }
+
+        return null;
     }
 
     private static void Unfinished(TextWriter output, bool color, string text)
@@ -215,7 +269,7 @@ public static class Repl
     }
 
     // Runs something that may fail to evaluate, which printing a lazy sequence can do too.
-    private static bool Report(TextWriter output, bool color, Action action)
+    private static bool Report(Action<Exception> failed, Action action)
     {
         try
         {
@@ -224,13 +278,13 @@ public static class Repl
         }
         catch (EvalException e)
         {
-            output.WriteLine(DiagnosticRenderer.Render(e, color));
+            failed(e);
             return false;
         }
         // Nothing should get this far, but whatever does must not end the REPL.
         catch (Exception e)
         {
-            output.WriteLine(DiagnosticRenderer.Render(Evaluator.Unexpected(e, null, default), color));
+            failed(Evaluator.Unexpected(e, null, default));
             return false;
         }
     }

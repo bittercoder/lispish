@@ -37,8 +37,11 @@ public sealed partial record Fix(string Title, IReadOnlyList<Edit> Edits, Confid
 
         var written = source.Text[offset..end];
         return new Fix(title ?? $"Replace {written} with {code}", [new Edit(at, end - offset, code)],
-            Placeholder().IsMatch(code) ? Confidence.Suggestion : confidence);
+            HasPlaceholder(code) ? Confidence.Suggestion : confidence);
     }
+
+    /// <summary>Whether code has a part such as &lt;value&gt; that the reader has to fill in.</summary>
+    internal static bool HasPlaceholder(string code) => Placeholder().IsMatch(code);
 
     /// <summary>The text with edits made in it. They must be of this text, and not overlap.</summary>
     public static string Apply(string text, IEnumerable<Edit> edits)

@@ -9,7 +9,8 @@ namespace Lispish.Wasm;
 
 /// <summary>
 /// The playground as JavaScript calls it. What there is to show is given to a function, as a kind (printed, value,
-/// error, clear or rich), a text and, for an error, how its parts are coloured as a JSON array or, for rich output, a JSON
+/// error, clear or rich), a text and, for an error, how its parts are coloured as a JSON array (or, when it can be put
+/// right, a JSON object {spans, fixes: [{title, source}]}) or, for rich output, a JSON
 /// object {mediaType, updateId, bundle}; the text of a rich output is its plain-text fallback. These are given while the code runs and possibly after it has.
 /// </summary>
 public static partial class Exports
@@ -122,5 +123,7 @@ public static partial class Exports
             shown.Kind == OutputKind.Rich
                 ? JsonSerializer.Serialize(
                     new { mediaType = shown.MediaType, updateId = shown.UpdateId, bundle = shown.Bundle }, JsonSerializerOptions.Web)
-                : shown.Spans.Count == 0 ? "" : JsonSerializer.Serialize(shown.Spans, JsonSerializerOptions.Web));
+                : shown.Fixes.Count > 0
+                    ? JsonSerializer.Serialize(new { spans = shown.Spans, fixes = shown.Fixes }, JsonSerializerOptions.Web)
+                    : shown.Spans.Count == 0 ? "" : JsonSerializer.Serialize(shown.Spans, JsonSerializerOptions.Web));
 }

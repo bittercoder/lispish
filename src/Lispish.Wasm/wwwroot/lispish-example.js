@@ -54,7 +54,12 @@ export function mountExample(container, runtime = sharedRuntime()) {
             const printed = output.lastChild?.className === 'lispish-printed' && output.lastChild.textContent;
             if (printed && !printed.endsWith('\n')) output.append('\n');
             if (kind === 'rich') showRich(output, spans, shown, () => outputLine(kind, shown, spans));
-            else output.append(outputLine(kind, shown, spans));
+            else output.append(outputLine(kind, shown, spans, source => {
+                editor.set(source);
+                input.focus();
+                changed();
+                runner.edited();
+            }));
         }
     }
 
@@ -78,6 +83,8 @@ export function mountExample(container, runtime = sharedRuntime()) {
         runner.reset();
     });
     input.addEventListener('input', () => {
+        // A fix was made of the code as it was, and would undo what has been typed since.
+        for (const button of output.querySelectorAll('.lispish-fix')) button.remove();
         changed();
         runner.edited();
     });
