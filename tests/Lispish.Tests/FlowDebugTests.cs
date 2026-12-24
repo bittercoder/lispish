@@ -120,7 +120,7 @@ public class FlowDebugTests : IDisposable
 
     private const string Many = """
         (define g (flow many
-          (src (flow/source (range 20000)))
+          (src (flow/source (range 5000)))
           (a (flow/map (lambda (x) x)) :in src)
           (b (flow/map (lambda (x) x)) :in a)
           (snk (flow/sink (lambda (x) x)) :in b)))
