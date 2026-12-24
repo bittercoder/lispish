@@ -16,7 +16,7 @@ Put this in `hello.lsp`:
 (serve :urls "http://localhost:5050")
 ```
 
-Run it with `lispish-web`, which is the project `src/Lispish.Web`:
+Run it with `lispish-web`. From a source checkout, that's the project `src/Lispish.Web`:
 
 ```sh
 dotnet run --project src/Lispish.Web -- hello.lsp
@@ -28,6 +28,8 @@ Then, from another terminal:
 curl http://localhost:5050/hello/Ada
 # Hello Ada
 ```
+
+An [installed release](installing.md) has a `lispish-web` command: `lispish-web hello.lsp`.
 
 `(serve)` serves until you press **Ctrl+C**. Without `:urls` it uses `http://localhost:5000`.
 

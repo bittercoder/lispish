@@ -6,6 +6,10 @@
 An indulgent, Lisp-derived language on the .NET runtime. The documentation is in [site/index.md](site/index.md), which reads as it is on GitHub, and is also built into a site,
 whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
+A tag such as `v0.2.0` releases that version. [Installing a release](site/installing.md) says what it publishes, and
+[`release.yml`](.github/workflows/release.yml) how. NuGet.org gets the packages only if the repository has a
+`NUGET_API_KEY` secret.
+
 ## Common tasks
 
 Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. .NET 10 still works: add

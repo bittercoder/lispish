@@ -47,7 +47,8 @@ most, and less in async functions. [Browser limitations](browser.md) has the ful
 
 ## Installing
 
-You need Git and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Lispish runs from its source.
+You can [install a release](installing.md) as a .NET tool or a container image. To run Lispish from its source, you need
+Git and the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0).
 
 It also builds for .NET 10 if you add `-p:LispishFramework=net10.0` to each `dotnet` command. That build can't define a
 [union of .NET types](unions.md).

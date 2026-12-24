@@ -1,6 +1,7 @@
 # The pages of the site, a line each, in the order of the navigation. A line in square brackets starts a chapter.
 index.md
 getting-started.md
+installing.md
 [Tools]
 formatter.md
 parinfer.md
