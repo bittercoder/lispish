@@ -162,6 +162,7 @@ public partial class FrameStreamTests
     [Fact]
     public void A_sink_leaves_a_file_that_may_not_be_written()
     {
+        Assert.SkipWhen(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, "root may write any file");
         using var data = new Data();
         var path = data.Path("locked.csv");
         File.WriteAllText(path, "kept\n");
