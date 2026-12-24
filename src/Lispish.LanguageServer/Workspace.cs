@@ -25,6 +25,12 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
 
     public IReadOnlyList<string> ExportList { get; init; } = [];
 
+    /// <summary>
+    /// Whether it is a module that ships in the assembly, such as lispish.frames. It is read for what it exports, and
+    /// there is no file of it to go to or to change.
+    /// </summary>
+    public bool IsBuiltIn { get; init; }
+
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
 
@@ -254,7 +260,7 @@ internal sealed class Workspace
     public FileInfo? Resolve(FileInfo from, RequireInfo require)
     {
         // A name that starts lispish. is a module that ships with the language, whatever files there are.
-        if (require.ByName && Libraries.IsReserved(require.Target.Replace('/', '.'))) return null;
+        if (require.ByName && require.Target[..^4].Replace('/', '.') is var named && Libraries.IsReserved(named)) return BuiltIn(named);
 
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
@@ -273,6 +279,13 @@ internal sealed class Workspace
         var module = require.Target[..^4].Replace('/', '.');
         return _files.Values.FirstOrDefault(f => f.ModuleName == module);
     }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FileInfo?> BuiltIns = new();
+
+    private static FileInfo? BuiltIn(string name) => BuiltIns.GetOrAdd(name, static name =>
+        Libraries.PathOf(name) is { } path
+            ? Index(EmbeddedSources.IdOf(path), Libraries.Read(path), open: false) is { } info ? info with { IsBuiltIn = true } : null
+            : null);
 
     /// <summary>A path as part of a URI: escaped, but for the characters that have a meaning in one.</summary>
     private static string EscapePath(string path) =>

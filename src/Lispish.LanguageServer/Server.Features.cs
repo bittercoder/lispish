@@ -72,7 +72,7 @@ internal sealed partial class Server
                 : (-1, -1);
         var uri = (string)parameters["textDocument"]!["uri"]!;
         if (from < 0)
-            return OriginAt(uri, offset) is { } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
+            return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } there
                 ? new JsonObject { ["uri"] = DisplayUri(origin.File.Uri), ["range"] = new TextIndex(origin.File.Text).Range(there.NameStart, there.NameEnd) }
                 : null;
         return new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) };
@@ -157,6 +157,8 @@ internal sealed partial class Server
 
         if (origin is not null && origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind != 6) is { } imported)
         {
+            if (origin.File.IsBuiltIn) return DescribeBuiltIn(origin.File, imported, name);
+
             var signature = imported.Signature(origin.File.Text);
             return (signature, $"```lispish\n{signature}\n```\n{imported.Form} from {origin.File.ModuleName ?? Path.GetFileName(origin.File.Uri)}");
         }
@@ -168,6 +170,19 @@ internal sealed partial class Server
             return (signature, $"```lispish\n{signature}\n```\n{kind}" + (doc is null ? "" : $"\n\n{doc}"));
         }
         return null;
+    }
+
+    // A name of a built-in module, whose text the reader cannot see, so it is told as the language's own names are.
+    private static (string Detail, string Markdown)? DescribeBuiltIn(FileInfo module, Definition definition, string name)
+    {
+        if (Parser.ParseAll(module.Text[definition.Start..definition.End]) is not [List { Count: > 2 } form]) return null;
+        var macro = definition.Form == "defmacro";
+        // (define (name parameter...) doc body...) or (defmacro name (parameter...) doc body...)
+        var parameters = (macro ? form.ElementAt(2) as List : (form.ElementAt(1) as List)?.Rest) ?? List.Empty;
+        var doc = form.ElementAtOrDefault(macro ? 3 : 2) is StringValue text ? text.Value : null;
+        var signature = $"({string.Join(' ', parameters.Select(p => p.ToSyntax()).Prepend(name))})";
+        return (signature, $"```lispish\n{signature}\n```\n{(macro ? "macro" : "function")} from {module.ModuleName}"
+            + (doc is null ? "" : $"\n\n{doc}"));
     }
 
     private JsonNode? ResolveCompletionItem(JsonNode? item)

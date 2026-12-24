@@ -171,7 +171,7 @@ internal sealed partial class Server
     }
 
     private bool IsUserMacro(FileInfo file, string name) =>
-        _crossFile.OriginOf(file, name) is { } origin
+        _crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin
         && origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is { Count: > 0 } defined
         && defined.All(d => d.Form == "defmacro");
 
@@ -179,7 +179,8 @@ internal sealed partial class Server
     {
         if (OpaqueHeads.Contains(name)) return true;
         if (file.Definitions.Any(d => d.Name == name && d.Form == "defmacro")) return true;
-        if (_crossFile.OriginOf(file, name) is { } origin && origin.File.Definitions.Any(d => d.Name == origin.Name && d.Form == "defmacro"))
+        // What is written in a built-in macro, such as an expression of f/where, is checked as any code is.
+        if (_crossFile.OriginOf(file, name) is { File.IsBuiltIn: false } origin && origin.File.Definitions.Any(d => d.Name == origin.Name && d.Form == "defmacro"))
             return true;
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
     }
@@ -213,6 +214,8 @@ internal sealed partial class Server
 
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
+        // The words that the expressions of a data frame's verbs are written with.
+        if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit"]);
 
         var usesWebHost = file.UsesWebHost || _workspace.Files.Any(f => f.UsesWebHost);
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))

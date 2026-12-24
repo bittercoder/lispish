@@ -97,7 +97,10 @@ internal sealed partial class Server
         {
             bare = origin.Name;
             if (origin.File.Definitions.FirstOrDefault(d => d.Name == origin.Name && d.SymbolKind is 12) is { } imported)
-                return ParametersOfDefinition(origin.File.Text, imported);
+                // A built-in module's function is named as it is written here.
+                return ParametersOfDefinition(origin.File.Text, imported) is { } its && origin.File.IsBuiltIn
+                    ? (name, its.Parameters)
+                    : ParametersOfDefinition(origin.File.Text, imported);
         }
 
         if (Evaluator.Describe(bare) is (_, { } signature) && signature.Length > 2)

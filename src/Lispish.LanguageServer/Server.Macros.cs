@@ -107,7 +107,7 @@ internal sealed partial class Server
     // The template of the one defmacro that a name means, if it can be followed.
     private MacroTemplate? FindTemplate(FileInfo file, string name, Dictionary<string, Syntax> syntaxes)
     {
-        if (_crossFile.OriginOf(file, name) is not { } origin) return null;
+        if (_crossFile.OriginOf(file, name) is not { File.IsBuiltIn: false } origin) return null;
         if (origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList() is not [{ Form: "defmacro" } definition]) return null;
         if (!syntaxes.TryGetValue(origin.File.Uri, out var syntax)) syntaxes[origin.File.Uri] = syntax = Syntax.Of(origin.File.Text);
         return syntax.Top.FirstOrDefault(n => n.Kind == NodeKind.List && n.Start == definition.Start) is { } form

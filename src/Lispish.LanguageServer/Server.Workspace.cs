@@ -29,7 +29,8 @@ internal sealed partial class Server
         if (_workspace.Find(uri) is { } file && SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is { IsLocal: false } resolution
             && _crossFile.LocalNameOf(file, resolution.Name) is { } local)
             return local;
-        return OriginAt(uri, offset);
+        // A built-in module's names are not followed into it.
+        return OriginAt(uri, offset) is { File.IsBuiltIn: false } origin ? origin : null;
     }
 
     private void RegisterWorkspaceHandlers()

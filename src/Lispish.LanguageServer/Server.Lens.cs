@@ -108,7 +108,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         if (_workspace.Find(uri) is not { } file
             || SymbolResolver.TryCreate(text)?.Resolve(CursorOffset(new TextIndex(text), parameters)) is not { IsLocal: false } resolution
-            || _crossFile.OriginOf(file, resolution.Name) is not { } origin
+            || _crossFile.OriginOf(file, resolution.Name) is not { File.IsBuiltIn: false } origin
             || FunctionNamed(origin.File, origin.Name) is not { } definition)
             return null;
         return new JsonArray(CallItem(origin.File, definition));
@@ -149,7 +149,7 @@ internal sealed partial class Server
         foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && definition.Start <= u.Range.Start && u.Range.End <= definition.End
                 && !(definition.SymbolKind == 6 && u.Range.Start == definition.NameStart)))
         {
-            if (_crossFile.OriginOf(file, use.Name) is not { } origin || FunctionNamed(origin.File, origin.Name) is not { } callee) continue;
+            if (_crossFile.OriginOf(file, use.Name) is not { File.IsBuiltIn: false } origin || FunctionNamed(origin.File, origin.Name) is not { } callee) continue;
             var entry = callees.FirstOrDefault(c => c.File.Uri == origin.File.Uri && c.Callee.Start == callee.Start);
             if (entry.Ranges is null) callees.Add(entry = (origin.File, callee, []));
             entry.Ranges.Add(index.Range(use.Range.Start, use.Range.End));
