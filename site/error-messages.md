@@ -128,13 +128,13 @@ Write the names and values one after another. Did you mean:
     (let (x 1) x)
 ```
 
-Nothing changes your code unless you ask. If several names are near, each is shown on its own line. The
-[editor](editor-features.md) offers fixes as quick fixes, and [`--errors=json`](errors-as-json.md) lists them as
-edits.
+Nothing changes your code unless you ask. In the REPL, `(fix)` runs the entry with the fix made. In the browser, press
+**Apply fix**. The [editor](editor-features.md) offers quick fixes, and [`--errors=json`](errors-as-json.md) lists
+fixes as edits.
 
 Fixes are proposed for:
 
-- misspelt names, members, types, keywords and exports
+- misspelt names, members, types, keywords, exports, options and frame columns
 - a name that another loaded module exports
 - the names of parameters or parts written before their values
 - `let` and `cond` written with a list around each pair

@@ -93,7 +93,7 @@ A hash table is a dictionary. `gethash` returns its default for a missing key.
 ```
 
 `setf` can change an element of an array, but not of a list, string or vector. `aref` and `elt` walk to an item of a
-list or vector, which is slow for a long one. A fill pointer is the length of the list, and an array with several
+list or vector, which is slow for a long one. An index past the end throws an error. A fill pointer is the length of the list, and an array with several
 dimensions prints as a .NET object.
 
 The reader takes Common Lisp's [number](numbers.md), character and [vector](collections.md#vectors) syntax with or
@@ -127,7 +127,7 @@ Anywhere else, the result of `(values a b)` is an ordinary value, not `a`.
 
 `typep` knows the types of numbers, strings, characters, symbols, keywords, lists and `nil`. Any other value has the
 name of its record or .NET class. It also reads `or`, `and`, `not`, `member`, `(integer lo hi)` and `(satisfies f)`,
-and throws for other compound types.
+and throws for other compound types. It also throws for a name that no type has, such as `'integr`.
 
 `typep` is a macro, so you can't pass it to `map`. Pass `cl-typep`, the function behind it. `(satisfies f)` with a
 function's name works only where the type is written out in the `typep` call.

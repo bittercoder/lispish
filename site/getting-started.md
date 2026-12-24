@@ -40,7 +40,7 @@ An error stops the run, so nothing after it is evaluated.
 ### What the browser can't do
 
 The browser runs the same interpreter, compiled to WebAssembly. It has no NuGet packages (`package`), new threads or
-web servers. Code that needs them doesn't run here, so run it on your own machine.
+web servers, and it can't read your files. Code that needs these doesn't run here, so run it on your own machine.
 
 [Recursion](recursion.md#recursion-that-is-too-deep) that isn't a tail call goes only a couple of hundred calls deep at
 most, and less in async functions. [Browser limitations](browser.md) has the full list.
@@ -76,6 +76,8 @@ lispish> (exit)
 - Suggestions appear as you type. Choose one with **Up** and **Down**, take it with **Tab** and close the list with
   **Esc**.
 - A long list is shown 50 items at a time. Type `(more)` for the next page.
+- After an error that offers a fix, `(fix)` shows the corrected entry and runs it. With several fixes, write
+  `(fix 1)` or `(fix 2)`.
 - `(clear)` clears the screen. `(exit)`, `(quit)` or **Ctrl+D** on an empty line leaves.
 - Set the `NO_COLOR` environment variable to turn colour off.
 
@@ -97,5 +99,7 @@ dotnet run --project src/Lispish -- hello.lsp Ada
 
 Running a file prints only what the code prints. The values of its expressions aren't shown. An error makes it exit
 with status 1.
+
+`dotnet run --project src/Lispish -- --help` lists what else the command takes.
 
 [S-expressions](s-expressions.md) is where the language itself starts.

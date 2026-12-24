@@ -40,6 +40,8 @@ Try anything. Definitions are kept until you press Reset or Stop, or leave the p
   input, and **Alt+Enter** or **Ctrl+J** starts an indented line wherever it is.
 - **Ctrl+]** adds the brackets that finish the forms open at the cursor, leaving those that the text after it closes
   already. The terminal REPL has it too.
+- When an error has a fix, **Apply fix** under it puts the corrected code in the input. In the terminal, `(fix)` runs
+  the corrected entry, and `(fix 2)` picks one of several.
 - `(more)` shows the next page of a long list, `(in-module name)` moves into a module, and `(clear)` clears what is
   shown.
 - **Format** lays the input out, breaking lines longer than 60 characters.
