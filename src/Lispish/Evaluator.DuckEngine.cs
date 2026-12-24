@@ -135,6 +135,14 @@ public sealed partial class Evaluator
             void Whole(BigInteger value) => _largestWhole = BigInteger.Max(_largestWhole, BigInteger.Abs(value));
         }
 
+        // Rows that are not written may have made the column of doubles, or of times, that eager would write.
+        public void Widen(HashSet<(FrameType Type, bool Days)> made)
+        {
+            if (_int && made.Contains((FrameType.Double, false))
+                     && made.All(k => k.Type is FrameType.Int or FrameType.Double)) _double = true;
+            if (_day && made.Contains((FrameType.Date, false)) && made.All(k => k.Type == FrameType.Date)) _time = true;
+        }
+
         public ArrowKind Kind(string function, string name, string of, Spot at)
         {
             var numbers = _int || _huge || _double || _decimal;
@@ -184,10 +192,11 @@ public sealed partial class Evaluator
     {
         var of = table is null ? "" : $" of table {table}";
         Func<IEnumerable<FrameValue>> batches;
+        Batches? opened = null;
         if (data is LazyFrameValue { Plan: var plan })
         {
             RequireRows(function, plan, at.Argument < 0 ? 0 : at.Argument);
-            batches = () => Open(Optimize(plan), null, _ => false, new Run(DefaultBatch, true, function)).Rows;
+            batches = () => (opened = Open(Optimize(plan), null, _ => false, new Run(DefaultBatch, true, function))).Rows;
         }
         else
         {
@@ -211,6 +220,9 @@ public sealed partial class Evaluator
         if (names is null or [])
             throw About($"{function}: the data has no columns", at, "No columns", "this has no columns",
                 "Give a frame that has at least one column.");
+        for (var i = 0; i < names.Length; i++)
+            if (opened?.Made.GetValueOrDefault(names[i]) is { } made)
+                surveys[i].Widen(made);
         ArrowKind[] kinds = [.. surveys.Select((s, i) => s.Kind(function, names[i], of, at))];
         return new Feed(names, kinds, () => Writable(batches(), function, names, kinds, of, at));
     }

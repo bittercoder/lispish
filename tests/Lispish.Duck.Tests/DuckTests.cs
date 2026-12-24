@@ -153,6 +153,21 @@ public class DuckTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder));
     }
 
+    [Theory]
+    [InlineData("parquet")]
+    [InlineData("arrow")]
+    public void A_column_is_written_as_the_type_it_was_made(string format)
+    {
+        Eval("""
+            (define plan (-> (f/from (map (lambda (i) {:i i}) (range 20010))) f/lazy
+              (f/with :y (if (>= :i 20000) 1.5 0)) (f/where (< :i 3))))
+            """);
+        Eval($"(duck/write-{format} plan {File("m")})");
+
+        Assert.True(Is($"(= (duck/read-{format} {File("m")}) (f/collect plan))"));
+        Assert.Equal("\":double\"", Eval($"(str (get (last (f/schema (duck/read-{format} {File("m")}))) :type))"));
+    }
+
     // The rows are read twice, to find the types and then to write them, and a function may not answer the same twice.
     [Fact]
     public void A_column_that_is_of_another_type_when_it_is_written_is_an_error()

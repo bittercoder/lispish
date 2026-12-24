@@ -100,7 +100,8 @@ public sealed partial class Evaluator
 
             var writer = new CsvWriter(output!, separator);
             var first = true;
-            foreach (var batch in open().Rows)
+            var batches = open();
+            foreach (var batch in batches.Rows)
             {
                 Writing(() =>
                 {
@@ -124,7 +125,9 @@ public sealed partial class Evaluator
 
             Writing(output!.Dispose);
             var result = written[0];
-            var changes = names.Select(n => Change(n, seen.GetValueOrDefault(n), run.Verb)).ToArray();
+            var changes = names
+                .Select(n => Change(n, Widened(seen.GetValueOrDefault(n), batches.Made.GetValueOrDefault(n)), run.Verb))
+                .ToArray();
             if (changes.Any(c => c is not null))
                 Writing(() =>
                 {
@@ -164,7 +167,7 @@ public sealed partial class Evaluator
         }
     }
 
-    // What has to be done to the text of a column of which some batches were written as a narrower type than the column of
+    // What has to be done to the text of a column of which some rows were written as a narrower type than the column of
     // the whole frame is, or null where nothing has.
     private static Func<string, string>? Change(string name, HashSet<(FrameType Type, bool Days)>? kinds, string verb)
     {

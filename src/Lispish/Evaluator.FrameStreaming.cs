@@ -217,7 +217,13 @@ public sealed partial class Evaluator
         public System.Collections.Generic.List<Func<FrameValue, FrameValue>> Steps { get; } = [];
     }
 
-    private sealed record Batches(IEnumerable<FrameValue> Rows, Origin Origin);
+    // Made is, for each column that a step has made, the types that it was in the batches as they were made, which are
+    // what the whole column is typed by even where later steps drop the rows of one.
+    private sealed record Batches(IEnumerable<FrameValue> Rows, Origin Origin)
+    {
+        public ImmutableDictionary<string, HashSet<(FrameType Type, bool Days)>> Made { get; init; } =
+            ImmutableDictionary.Create<string, HashSet<(FrameType Type, bool Days)>>(StringComparer.Ordinal);
+    }
 
     private sealed record Run(int Size, bool SaysLines, string Verb);
 
@@ -297,9 +303,11 @@ public sealed partial class Evaluator
         {
             case FrameFlow.Rows:
                 var rows = Open(step.Inputs[0], needed[0], ReadLater(step, later), run);
-                return step.Verb.Short is "where" or "with" or "fill-missing" or "pivot-longer"
-                    ? Steadily(rows, step, later, run, frame => Apply(frame))
-                    : Mapped(rows, step.Site, run, frame => Apply(frame));
+                Func<FrameValue, FrameValue> apply = frame => Apply(frame);
+                var made = TypesMade(step, rows.Made, ref apply);
+                return (step.Verb.Short is "where" or "with" or "fill-missing" or "pivot-longer"
+                    ? Steadily(rows, step, later, run, apply)
+                    : Mapped(rows, step.Site, run, apply)) with { Made = made };
             case FrameFlow.Join:
                 FrameValue? right = null;
                 var left = Open(step.Inputs[0], needed[0], ReadLater(step, later), run);
@@ -317,6 +325,66 @@ public sealed partial class Evaluator
             default:
                 return Whole(() => Apply([.. step.Inputs.Select((i, n) => (SExprBase)Entire(i, needed[n], run))]), run);
         }
+    }
+
+    // The types of the made columns after a step, which the step is made to add to as it makes its columns.
+    private static ImmutableDictionary<string, HashSet<(FrameType Type, bool Days)>> TypesMade(FrameStep step,
+        ImmutableDictionary<string, HashSet<(FrameType Type, bool Days)>> made, ref Func<FrameValue, FrameValue> apply)
+    {
+        var args = step.Arguments;
+        var names = new System.Collections.Generic.List<string>();
+        switch (step.Verb.Short)
+        {
+            case "rename":
+                var pairs = ItemsOf(args[1]).Select(n => SpelledName(n)!).ToList();
+                var before = made;
+                for (var i = 0; i + 1 < pairs.Count; i += 2) made = made.Remove(pairs[i]);
+                for (var i = 0; i + 1 < pairs.Count; i += 2)
+                    made = before.TryGetValue(pairs[i], out var moved)
+                        ? made.SetItem(pairs[i + 1], moved)
+                        : made.Remove(pairs[i + 1]);
+                return made;
+            case "with":
+                names.AddRange(args.Where((_, i) => i % 2 == 1).Select(n => SpelledName(n)!));
+                foreach (var name in names) made = made.SetItem(name, []);
+                break;
+            case "fill-missing":
+                // What it fills was made as whatever it already was, too.
+                names.AddRange(ItemsOf(args[1]).Where((_, i) => i % 2 == 0).Select(n => SpelledName(n)!));
+                foreach (var name in names)
+                    if (!made.ContainsKey(name)) made = made.SetItem(name, []);
+                break;
+            case "pivot-longer":
+                var options = Options("f/pivot-longer", args[2], 2, "names-to", "values-to");
+                names.Add(options.TryGetValue("values-to", out var given) ? SpelledName(given.Value)! : "value");
+                made = made.SetItem(names[0], []);
+                break;
+            default:
+                return made;
+        }
+
+        var (inner, record) = (apply, names.Select(n => (Name: n, Kinds: made[n])).ToArray());
+        apply = frame =>
+        {
+            var result = inner(frame);
+            foreach (var (name, kinds) in record)
+                if (result.Column(name) is { } column && KindOf(column) is { } kind)
+                    kinds.Add(kind);
+            return result;
+        };
+        return made;
+    }
+
+    // The types that a column was written as, with those it was made as where they only widen what was written: ints
+    // among doubles, and days among times.
+    private static HashSet<(FrameType Type, bool Days)>? Widened(
+        HashSet<(FrameType Type, bool Days)>? written, HashSet<(FrameType Type, bool Days)>? made)
+    {
+        if (written is null || made is null) return written;
+        var both = written.Union(made).ToHashSet();
+        return both.All(k => k.Type is FrameType.Int or FrameType.Double) || both.All(k => k.Type == FrameType.Date)
+            ? both
+            : written;
     }
 
     // All of the rows of a plan, or for a group-by of them, the groups.
@@ -447,7 +515,7 @@ public sealed partial class Evaluator
             }
         }
 
-        return new Batches(Rows(), origin);
+        return input with { Rows = Rows() };
     }
 
     // The line of the first row that fails on its own, or else the lines of the batch.
@@ -494,7 +562,7 @@ public sealed partial class Evaluator
             }
         }
 
-        return new Batches(Rows(), origin);
+        return input with { Rows = Rows() };
     }
 
     // The batches that hold the last rows, as many of them as the count needs.

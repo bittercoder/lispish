@@ -198,6 +198,20 @@ public partial class FrameStreamTests
     public void Columns_of_two_types_put_into_one_are_as_they_are_eagerly(string steps) =>
         SinksAsEager("n,d\n1,\n2,\n3,1.5\n", steps);
 
+    // The rows that made a column of doubles are dropped after it is made, or left out of what is written.
+    [Theory]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (< :n 5))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 nil)) (f/with :c (if (> :n 4) 0.5 2)) (f/where (< :n 5))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 :a)) (f/drop-missing :a) (f/where (< :n 5))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/rename :b :d) (f/where (< :n 5)) (f/select :n :d)")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3)")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (< :n 5)) (f/sort-by :n)")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (< :n 5)) (f/with :z :n)")]
+    [InlineData("(f/with :b (if (> :n 4) (System.DateTime:Parse \"2026-01-01 10:00\") (System.DateOnly:Parse \"2026-01-02\"))) (f/where (< :n 5))")]
+    [InlineData("(f/fill-missing :a 0.5) (f/where (> :n 3)) (f/where (< :n 6))")]
+    [InlineData("(f/with :a (if (> :n 4) 1.5 :a)) (f/with :a :n) (f/where (< :n 5))")]
+    public void A_column_is_written_as_the_type_it_was_made(string steps) => SinksAsEager(Late, steps);
+
     [Theory]
     [InlineData("(f/with :t (if (> (int :units) 4) 1.5 0))")]
     [InlineData("(f/with :t (if (> (int :units) 4) 1.5 0)) (f/head 9)")]
