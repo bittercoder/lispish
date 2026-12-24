@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Lispish;
 
@@ -55,7 +56,53 @@ public sealed partial class Evaluator
             FrameHtml.Write(frame, text);
             return new StringValue(text.ToString());
         });
+        Define("%frame-parse-json", 2, "source options", "A frame from JSON or data of its shapes.", args =>
+        {
+            const string function = "f/parse-json";
+            var reading = FrameOptions.Read(function, args[1], "types").Reading(function);
+            return args[0] switch
+            {
+                StringValue text => FrameJson.Parse(text.Value, reading),
+                FrameValue frame => frame,
+                var data => FrameJson.From(new LispData(data, DataFields, DataItems), reading)
+            };
+        });
+        Define("%frame-to-json", 2, "frame options", "A frame as JSON.", args =>
+        {
+            const string function = "f/to-json";
+            var frame = AsFrame(function, args[0]);
+            var shape = FrameOptions.Read(function, args[1], "shape").Shape();
+            using var bytes = new MemoryStream();
+            WriteJson(function, frame, bytes, shape);
+            return new StringValue(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
+        });
     }
+
+    private static void WriteJson(string function, FrameValue frame, Stream output, FrameJson.Shape shape)
+    {
+        try
+        {
+            FrameJson.Write(frame, output, shape);
+        }
+        catch (Exception e) when (e is NotSupportedException or InvalidOperationException
+                                      or System.Text.Json.JsonException)
+        {
+            throw new EvalException($"{function}: {e.Message}", default, e);
+        }
+    }
+
+    // The names and values of a map, a record or a dictionary, as f/from takes them.
+    private static IReadOnlyList<(string, SExprBase)>? DataFields(SExprBase value) =>
+        value is MapValue or RecordValue
+            or DotNetObject { Value: System.Collections.IDictionary or IEnumerable<KeyValuePair<string, object?>> }
+            ? [.. FieldsOf("f/parse-json", value).Fields]
+            : null;
+
+    private static IReadOnlyList<SExprBase>? DataItems(SExprBase value) =>
+        value is not (StringValue or MapValue) && DataFields(value) is null
+        && (value is DotNetObject { Value: System.Collections.IEnumerable and not string } || Sequences.IsSequence(value))
+            ? ItemsOf(value, () => "f/parse-json: expected a sequence")
+            : null;
 
     private static string TextOf(string function, SExprBase value) => value is StringValue text
         ? text.Value
@@ -110,6 +157,17 @@ public sealed partial class Evaluator
             IntValue { Value: >= 0 and <= int.MaxValue } number => (int)number.Value,
             var other => throw new EvalException(
                 $"{_function}: :table is the number of a table, counting from 0, got {other.ToSyntax()}", default)
+        };
+
+        public FrameJson.Shape Shape() => Get("shape") switch
+        {
+            null => FrameJson.Shape.Records,
+            KeywordValue { Name: "records" } => FrameJson.Shape.Records,
+            KeywordValue { Name: "rows" } => FrameJson.Shape.Rows,
+            KeywordValue { Name: "split" } => FrameJson.Shape.Split,
+            KeywordValue { Name: "columns" } => FrameJson.Shape.Columns,
+            var other => throw new EvalException(
+                $"{_function}: :shape is one of :records :rows :split :columns, got {other.ToSyntax()}", default)
         };
 
         public FrameReading Reading(string function)

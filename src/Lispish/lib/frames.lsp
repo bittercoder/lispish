@@ -3,7 +3,8 @@
 (module lispish.frames
   (export frame? columns rows from column row cell column-names shape schema
           parse-csv to-csv parse-markdown to-markdown
-          parse-html to-html))
+          parse-html to-html
+          parse-json to-json))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -68,3 +69,11 @@
 (define (to-html frame)
   "The frame as an HTML table element, with its text escaped."
   (%frame-to-html frame))
+
+(define (parse-json source & options)
+  "A frame from JSON text, or from maps and vectors of the same shapes: an array of objects, an array of arrays whose first is the column names, an object with \"columns\" and \"rows\", or an object of each column's values by its name. Types are those of the JSON, so a string stays a string unless :types {:day :date} says otherwise."
+  (%frame-parse-json source options))
+
+(define (to-json frame & options)
+  "The frame as JSON text: an array of an object for each row, or what :shape asks for, which is :records (that array), :rows (arrays, the first of names), :split (an object of \"columns\" and \"rows\") or :columns (an object of each column's values). NaN and the infinities are written as null."
+  (%frame-to-json frame options))
