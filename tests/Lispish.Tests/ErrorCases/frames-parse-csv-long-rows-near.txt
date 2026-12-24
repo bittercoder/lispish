@@ -1,0 +1,11 @@
+error: Unknown way to read long rows
+  ┌─ frames-parse-csv-long-rows-near.lsp:2:34
+  │
+2 │ (f/parse-csv "a,b\n1" :long-rows :truncat)
+  │                                  ^^^^^^^^ this is not a way to read long rows
+
+f/parse-csv: :long-rows is one of :error :truncate :skip, but was given :truncat
+
+Did you mean :truncate?
+
+    (f/parse-csv "a,b\n1" :long-rows :truncate)

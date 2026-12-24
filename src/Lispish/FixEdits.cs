@@ -70,6 +70,24 @@ internal static class FixEdits
             confidence);
     }
 
+    /// <summary>
+    /// A fix that gives a call of a function an option, or another value for one that it has. Null if the call is not
+    /// written as one of that function, as through apply.
+    /// </summary>
+    public static Fix? Option(List call, string function, string option, string value, string why)
+    {
+        var name = function[(function.IndexOf('/') + 1)..];
+        if (call.First is not Symbol { Name: var written }
+            || written != name && !written.EndsWith('/' + name, StringComparison.Ordinal))
+            return null;
+        var items = call.ToList();
+        var at = items.FindIndex(item => item is KeywordValue keyword && keyword.Name == option);
+        if (at >= 0 && at + 1 < items.Count) items[at + 1] = new KeywordValue(value);
+        else items.AddRange([new KeywordValue(option), new KeywordValue(value)]);
+        return Rewrite(call.Position, call, new List(items.ToArray()), $"{why} with :{option} :{value}",
+            Confidence.Suggestion);
+    }
+
     private static SExprBase? Read(string text)
     {
         try

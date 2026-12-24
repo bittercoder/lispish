@@ -1,0 +1,11 @@
+error: Rows of different lengths
+  ┌─ frames-parse-csv-short-rows-lines.lsp:2:14
+  │
+2 │ ╭ (f/parse-csv "a,b
+3 │ │ 1,2
+4 │ │ 3")
+  │ ╰──^ line 3 of the data has 1 field
+
+f/parse-csv: line 3 has 1 field, but the header has 2
+
+Add a field to line 3, left empty where there is no value. Or add :short-rows :fill to read what is missing as nil, or :short-rows :skip to leave such rows out.

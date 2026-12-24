@@ -1,0 +1,9 @@
+error: Reading option on a writer
+  ┌─ frames-sink-short-rows.lsp:2:41
+  │
+2 │ (f/sink (f/columns :a #(1)) "fruit.csv" :short-rows :fill)
+  │                                         ^^^^^^^^^^^ the :short-rows here has nothing to read
+
+f/sink: :short-rows is for reading a file, and f/sink writes one
+
+Give :short-rows to the f/scan that reads the file.

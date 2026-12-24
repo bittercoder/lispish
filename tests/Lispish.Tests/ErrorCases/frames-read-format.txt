@@ -4,6 +4,6 @@ error: Unknown format
 2 │ (f/read "data.csv" :format :cvs)
   │                            ^^^^ this is not a format
 
-f/read: :format is one of :csv :tsv :markdown :html :json, but was given :cvs
+f/read: :format is one of :csv :tsv :markdown :html :json or a media type such as "text/csv", but was given :cvs
 
 Did you mean :csv?

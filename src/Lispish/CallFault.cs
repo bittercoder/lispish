@@ -77,6 +77,9 @@ internal sealed partial record CallFault(Spot At, string Title, string Label)
     /// <summary>What to do, with the program's own code rewritten. Where it gives null, <see cref="Hint"/> is said.</summary>
     public Func<List, string?>? Corrected { get; init; }
 
+    /// <summary>Edits of the call that would put it right.</summary>
+    public Func<List, IReadOnlyList<Fix>>? Fixes { get; init; }
+
     /// <summary>The other places that are part of it.</summary>
     public ImmutableArray<(Spot At, string Text)> Also { get; init; } = [];
 
@@ -96,7 +99,8 @@ internal sealed partial record CallFault(Spot At, string Title, string Label)
             Secondary = [.. Whole?.Secondary ?? [], .. Also.Select(a => new Label(a.At.Find(call)?.Position ?? default, a.Text))
                 .Where(l => l.At.IsKnown && l.At != primary)],
             Text = message,
-            Hint = (call is null ? null : Corrected?.Invoke(call)) ?? Hint
+            Hint = (call is null ? null : Corrected?.Invoke(call)) ?? Hint,
+            Fixes = call is null || Fixes is null ? Whole?.Fixes ?? [] : Fixes(call)
         };
     }
 

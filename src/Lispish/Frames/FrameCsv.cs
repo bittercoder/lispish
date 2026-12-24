@@ -214,7 +214,7 @@ internal static class FrameCsv
 
         var columns = names.Select(_ => new List<string?>()).ToArray();
         var lines = new List<int>();
-        while (NextRow(reader, fields, all.Count, reading.Function))
+        while (NextRow(reader, fields, all.Count, reading))
         {
             for (var i = 0; i < kept.Length; i++) columns[i].Add(fields[kept[i]]);
             lines.Add(reader.Line);
@@ -239,23 +239,53 @@ internal static class FrameCsv
         reader.Skip = skip;
     }
 
-    // Reads the next row, which has to have a field for each column.
-    private static bool NextRow(CsvReader reader, List<string?> fields, int width, string function)
+    // Reads the next row that is to be kept, with a field for each column.
+    private static bool NextRow(CsvReader reader, List<string?> fields, int width, FrameReading reading)
     {
-        do
+        while (reader.Read(fields))
         {
-            if (!reader.Read(fields)) return false;
             // Where there is one column, an empty line is a row in which it is missing.
-        } while (width > 1 && reader.IsBlank);
-
-        if (fields.Count == width) return true;
-        var count = Suggest.Plural(fields.Count, "field");
-        throw EvalException.About($"{function}: line {reader.Line} has {count}, but the header has {width}",
-            new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {reader.Line} of the data has {count}")
+            if (width > 1 && reader.IsBlank) continue;
+            if (fields.Count == width) return true;
+            switch (fields.Count < width ? reading.ShortRows : reading.LongRows)
             {
-                Hint = fields.Count < width
-                    ? $"Add {(width - fields.Count == 1 ? "a field" : $"{width - fields.Count} fields")} to line {reader.Line}, left empty where there is no value."
-                    : $"Take the extra fields off line {reader.Line}, or name them in the header. A field with a separator in it goes in quotes."
+                case RaggedRows.Skip:
+                    continue;
+                case RaggedRows.Fill:
+                    while (fields.Count < width) fields.Add(null);
+                    return true;
+                case RaggedRows.Truncate:
+                    fields.RemoveRange(width, fields.Count - width);
+                    return true;
+                default:
+                    throw Ragged(reading.Function, reader.Line, fields.Count, width);
+            }
+        }
+
+        return false;
+    }
+
+    private static EvalException Ragged(string function, int line, int found, int width)
+    {
+        var count = Suggest.Plural(found, "field");
+        var isShort = found < width;
+        var option = isShort ? "short-rows" : "long-rows";
+        var repair = isShort ? "fill" : "truncate";
+        return EvalException.About($"{function}: line {line} has {count}, but the header has {width}",
+            new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {line} of the data has {count}")
+            {
+                Hint = isShort
+                    ? $"Add {(width - found == 1 ? "a field" : $"{width - found} fields")} to line {line}, left empty where there is no value. Or add :{option} :{repair} to read what is missing as nil, or :{option} :skip to leave such rows out."
+                    : $"Take the extra fields off line {line}, or name them in the header. A field with a separator in it goes in quotes. Or add :{option} :{repair} to drop the extra values, or :{option} :skip to leave such rows out.",
+                Fixes = call =>
+                [
+                    .. new[]
+                    {
+                        FixEdits.Option(call, function, option, repair,
+                            isShort ? "Read missing values as nil" : "Drop the extra values"),
+                        FixEdits.Option(call, function, option, "skip", "Leave such rows out")
+                    }.OfType<Fix>()
+                ]
             });
     }
 
@@ -291,7 +321,7 @@ internal static class FrameCsv
             : reading.Infer ? null : FrameType.String)).ToArray();
         if (surveys.Any(s => s.NeedsCells))
         {
-            while (NextRow(reader, fields, all.Count, reading.Function))
+            while (NextRow(reader, fields, all.Count, reading))
                 for (var i = 0; i < kept.Length; i++) surveys[i].Add(fields[kept[i]]);
             file.Position = 0;
             (reader, all, kept) = Open();
@@ -303,7 +333,7 @@ internal static class FrameCsv
         {
             var builders = names.Select((name, i) => surveys[i].NewBuilder(name)).ToArray();
             lines.Clear();
-            while (lines.Count < size && NextRow(reader, fields, all.Count, reading.Function))
+            while (lines.Count < size && NextRow(reader, fields, all.Count, reading))
             {
                 for (var i = 0; i < kept.Length; i++)
                     if (!builders[i].Add(fields[kept[i]]))

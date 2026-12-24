@@ -32,6 +32,12 @@ public sealed partial class Evaluator
             throw About($"{function} writes CSV and TSV a batch at a time, but was asked for {format}", Spot.Arg(1),
                 "Format that cannot be streamed", $"this is {format}",
                 "Write a .csv or .tsv file, or give f/write the frame that f/collect returns.");
+        var given = ItemsOf(written);
+        for (var i = 0; i < given.Count; i += 2)
+            if (given[i] is KeywordValue { Name: "short-rows" or "long-rows" } option)
+                throw About($"{function}: :{option.Name} is for reading a file, and {function} writes one", Spot.Arg(2 + i),
+                    "Reading option on a writer", $"the :{option.Name} here has nothing to read",
+                    $"Give :{option.Name} to the f/scan that reads the file.");
         var options = FrameOptions.Read(function, written, 2, "format", "separator", "batch");
         var separator = options.Separator(format == "tsv" ? '\t' : ',');
         var run = new Run(options.Count("batch", DefaultBatch), true, function);

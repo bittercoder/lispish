@@ -3,10 +3,21 @@ using System.Text.RegularExpressions;
 
 namespace Lispish;
 
+/// <summary>What to do with a row that has fewer or more values than the header.</summary>
+internal enum RaggedRows
+{
+    Error,
+    Fill,
+    Truncate,
+    Skip
+}
+
 /// <summary>What a program asked of a parser: which types to give columns, and whether to infer the others.</summary>
 internal sealed record FrameReading(string Function, IReadOnlyDictionary<string, FrameType> Types, bool Infer)
 {
     public int LongestRecord { get; init; } = CsvReader.DefaultLongestRecord;
+    public RaggedRows ShortRows { get; init; }
+    public RaggedRows LongRows { get; init; }
 }
 
 /// <summary>

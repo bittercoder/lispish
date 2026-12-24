@@ -1,0 +1,9 @@
+error: Unknown format
+  ┌─ frames-write-no-extension.lsp:3:16
+  │
+3 │ (f/write fruit "fruit")
+  │                ^^^^^^^ this name does not say what format it is
+
+f/write: cannot tell the format from the name fruit
+
+Add :format after the path, such as :format :csv or a media type such as :format "text/csv". The formats are :csv :tsv :markdown :html :json.

@@ -49,7 +49,7 @@
   (%frame-schema frame))
 
 (define (parse-csv text & options)
-  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text. A record may be at most :max-record characters, 1,000,000 unless given."
+  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text. A record may be at most :max-record characters, 1,000,000 unless given. A row with fewer values than the header is an error unless :short-rows is :fill, which reads them as nil, or :skip, which leaves the row out. One with more is an error unless :long-rows is :truncate, which drops them, or :skip."
   (%frame-parse-csv text options))
 
 (define (to-csv frame & options)
@@ -81,7 +81,7 @@
   (%frame-to-json frame options))
 
 (define (read path & options)
-  "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. :format gives it for another, as :csv, :tsv, :markdown, :html or :json. The other options are those of the parser for the format. A relative path is from the current folder."
+  "A frame from a file, whose format is told by the end of its name: .csv, .tsv or .tab, .md or .markdown, .html or .htm, and .json. :format gives it for another, as :csv, :tsv, :markdown, :html or :json, or as a media type: \"text/csv\", \"text/tab-separated-values\", \"text/markdown\", \"text/html\", \"application/json\" or one ending +json. The other options are those of the parser for the format. A relative path is from the current folder."
   (%frame-read path options))
 
 (define (write frame path & options)
@@ -170,7 +170,7 @@
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
 
 (define (sink plan path & options)
-  "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written. :batch is the number of rows in a batch, :separator the character between fields, and :format :csv or :tsv where the name does not say."
+  "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written. :batch is the number of rows in a batch, :separator the character between fields, and :format :csv or :tsv, or their media type, where the name does not say."
   (%frame-sink plan path options))
 
 (define (scan path & options)

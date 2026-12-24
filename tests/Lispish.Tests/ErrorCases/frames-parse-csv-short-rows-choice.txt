@@ -1,0 +1,9 @@
+error: Unknown way to read short rows
+  ┌─ frames-parse-csv-short-rows-choice.lsp:2:35
+  │
+2 │ (f/parse-csv "a,b\n1" :short-rows :truncate)
+  │                                   ^^^^^^^^^ this is not a way to read short rows
+
+f/parse-csv: :short-rows is one of :error :fill :skip, but was given :truncate
+
+A short row has nothing to cut off. Use :fill to read the missing values as nil, or :skip to leave the row out.

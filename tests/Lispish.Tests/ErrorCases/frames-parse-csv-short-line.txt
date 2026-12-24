@@ -6,4 +6,7 @@ error: Rows of different lengths
 
 f/parse-csv: line 3 has 1 field, but the header has 2
 
-Add a field to line 3, left empty where there is no value.
+Add a field to line 3, left empty where there is no value. Or add :short-rows :fill to read what is missing as nil, or :short-rows :skip to leave such rows out.
+
+    (f/parse-csv "a,b\n1,2\n3" :short-rows :fill)
+    (f/parse-csv "a,b\n1,2\n3" :short-rows :skip)

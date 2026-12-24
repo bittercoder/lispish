@@ -11,7 +11,8 @@ public sealed partial class Evaluator
         DefineBuiltin("%frame-parse-csv", args =>
         {
             const string function = "f/parse-csv";
-            var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer", "max-record");
+            var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer", "max-record",
+                "short-rows", "long-rows");
             using var text = new StringReader(TextToParse(function, args[0]));
             return FrameCsv.Parse(text, options.Separator(','), options.Reading(function));
         },
@@ -92,6 +93,56 @@ public sealed partial class Evaluator
 
     private static readonly string[] FrameFormats = ["csv", "tsv", "markdown", "html", "json"];
 
+    // The media types that :format takes, beside any that ends +json.
+    private static readonly Dictionary<string, string> MediaTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["text/csv"] = "csv",
+        ["text/tab-separated-values"] = "tsv",
+        ["text/markdown"] = "markdown",
+        ["text/html"] = "html",
+        ["application/json"] = "json"
+    };
+
+    // The format that a media type such as "text/csv; charset=utf-8" names. Of its parameters only a charset matters, as
+    // files are UTF-8.
+    private static string MediaType(string function, string written, int argument)
+    {
+        var parts = written.Split(';', StringSplitOptions.TrimEntries);
+        var type = parts[0];
+        var slash = type.IndexOf('/');
+        var format = MediaTypes.GetValueOrDefault(type)
+            ?? (slash > 0 && type.Length > slash + "/+json".Length
+                             && type.EndsWith("+json", StringComparison.OrdinalIgnoreCase) ? "json" : null)
+            ?? throw UnknownFormat(function, new StringValue(written), argument);
+        foreach (var parameter in parts.Skip(1))
+        {
+            var equals = parameter.IndexOf('=');
+            if (equals < 0 || !parameter[..equals].Trim().Equals("charset", StringComparison.OrdinalIgnoreCase)) continue;
+            var charset = parameter[(equals + 1)..].Trim().Trim('"');
+            if (charset.Equals("utf-8", StringComparison.OrdinalIgnoreCase)
+                || charset.Equals("utf8", StringComparison.OrdinalIgnoreCase)) continue;
+            var done = function is "f/read" or "f/scan" ? "read" : "written";
+            var instead = done == "read"
+                ? "Save the file as UTF-8, and leave the charset out or give charset=utf-8."
+                : "Leave the charset out, or give charset=utf-8.";
+            throw About($"{function}: files are {done} as UTF-8, but the media type says charset={charset}",
+                Spot.Arg(argument), "Charset that is not UTF-8", $"charset={charset} is not UTF-8", instead);
+        }
+
+        return format;
+    }
+
+    private static EvalException UnknownFormat(string function, SExprBase given, int argument)
+    {
+        var list = string.Join(" ", FrameFormats.Select(f => ":" + f));
+        var near = Suggest.DidYouMeanKeyword(
+            given is StringValue text ? text.Value.TrimStart(':', '.') : SpelledName(given), FrameFormats);
+        return About(
+            $"{function}: :format is one of {list} or a media type such as \"text/csv\", but was given {Blame.Shown(given)}",
+            Spot.Arg(argument), "Unknown format", "this is not a format",
+            near ?? $"Give one of {list}, or {Suggest.Join([.. MediaTypes.Keys.Select(t => $"\"{t}\""), "a type ending +json"], "or")}.");
+    }
+
     // What a file is, from :format or else the end of its name. The options begin at the argument after the path.
     private static string FrameFormat(string function, string path, SExprBase written, int pathArgument)
     {
@@ -99,11 +150,15 @@ public sealed partial class Evaluator
         var list = string.Join(" ", FrameFormats.Select(f => ":" + f));
         for (var i = 0; i + 1 < items.Count; i += 2)
             if (items[i] is KeywordValue { Name: "format" })
-                return items[i + 1] is KeywordValue { Name: var given } && FrameFormats.Contains(given)
-                    ? given
-                    : throw About($"{function}: :format is one of {list}, but was given {Blame.Shown(items[i + 1])}",
-                        Spot.Arg(pathArgument + 1 + i + 1), "Unknown format", "this is not a format",
-                        Suggest.DidYouMeanKeyword(SpelledName(items[i + 1]), FrameFormats) ?? $"Give one of {list}.");
+            {
+                var argument = pathArgument + 1 + i + 1;
+                return items[i + 1] switch
+                {
+                    KeywordValue { Name: var given } when FrameFormats.Contains(given) => given,
+                    StringValue { Value: var type } when type.Contains('/') => MediaType(function, type, argument),
+                    var other => throw UnknownFormat(function, other, argument)
+                };
+            }
 
         if (path.Length == 0) throw CannotUse(function, pathArgument == 0 ? "read" : "write", path, pathArgument, new IOException());
         return Path.GetExtension(path).ToLowerInvariant() switch
@@ -117,7 +172,7 @@ public sealed partial class Evaluator
             ".arrow" or ".feather" or ".arrows" => throw ThroughDuck(function, path, pathArgument, "arrow", "Arrow"),
             _ => throw About($"{function}: cannot tell the format from the name {Path.GetFileName(path)}", Spot.Arg(pathArgument),
                 "Unknown format", "this name does not say what format it is",
-                $"Add :format after the path, such as :format :csv. The formats are {list}.")
+                $"Add :format after the path, such as :format :csv or a media type such as :format \"text/csv\". The formats are {list}.")
         };
     }
 
@@ -142,7 +197,7 @@ public sealed partial class Evaluator
         var format = FrameFormat(function, path, written, 0);
         var options = FrameOptions.Read(function, written, 1, format switch
         {
-            "csv" or "tsv" => ["format", "separator", "types", "infer", "max-record"],
+            "csv" or "tsv" => ["format", "separator", "types", "infer", "max-record", "short-rows", "long-rows"],
             "markdown" or "html" => ["format", "table", "types", "infer"],
             _ => ["format", "types"]
         });
@@ -406,7 +461,42 @@ public sealed partial class Evaluator
                 }
             }
 
-            return new FrameReading(function, types, infer) { LongestRecord = Count("max-record", CsvReader.DefaultLongestRecord) };
+            return new FrameReading(function, types, infer)
+            {
+                LongestRecord = Count("max-record", CsvReader.DefaultLongestRecord),
+                ShortRows = Rows("short-rows", "short", RaggedRows.Fill,
+                    "A short row has nothing to cut off. Use :fill to read the missing values as nil, or :skip to leave the row out."),
+                LongRows = Rows("long-rows", "long", RaggedRows.Truncate,
+                    "A long row has nothing to fill. Use :truncate to drop the extra values, or :skip to leave the row out.")
+            };
+        }
+
+        // What to do with rows of one side: :error, :skip, or what mends a row of that side.
+        private RaggedRows Rows(string option, string side, RaggedRows mend, string otherSide)
+        {
+            var given = Get(option);
+            if (given is null) return RaggedRows.Error;
+            var name = (given as KeywordValue)?.Name;
+            var repair = mend.ToString().ToLowerInvariant();
+            if (name == "error") return RaggedRows.Error;
+            if (name == "skip") return RaggedRows.Skip;
+            if (name == repair) return mend;
+            var other = side == "short" ? "truncate" : "fill";
+            string[] ways = ["error", repair, "skip"];
+            var near = name == other ? [] : Suggest.Similar(SpelledName(given) ?? "", ways);
+            var function = _function;
+            throw EvalException.About(
+                $"{function}: :{option} is one of :error :{repair} :skip, but was given {Blame.Shown(given)}",
+                new CallFault(Spot.Arg(_given[option].Argument), $"Unknown way to read {side} rows",
+                    $"this is not a way to read {side} rows")
+                {
+                    Hint = name == other ? otherSide
+                        : Suggest.DidYouMeanKeyword(SpelledName(given), ways) ?? $"Use :error, :{repair} or :skip.",
+                    Fixes = call =>
+                        [.. near.Select(way => FixEdits.Option(call, function, option, way, "Read the rows"))
+                            .OfType<Fix>()
+                            .Select(fix => near.Count == 1 ? fix with { Confidence = Confidence.Likely } : fix)]
+                });
         }
 
         private static EvalException BadType(string function, string column, SExprBase type)

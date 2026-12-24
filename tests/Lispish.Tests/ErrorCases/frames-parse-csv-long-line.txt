@@ -6,4 +6,7 @@ error: Rows of different lengths
 
 f/parse-csv: line 2 has 2 fields, but the header has 1
 
-Take the extra fields off line 2, or name them in the header. A field with a separator in it goes in quotes.
+Take the extra fields off line 2, or name them in the header. A field with a separator in it goes in quotes. Or add :long-rows :truncate to drop the extra values, or :long-rows :skip to leave such rows out.
+
+    (f/parse-csv "a\n1,2" :long-rows :truncate)
+    (f/parse-csv "a\n1,2" :long-rows :skip)

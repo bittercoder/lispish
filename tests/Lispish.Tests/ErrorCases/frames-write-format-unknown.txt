@@ -6,4 +6,4 @@ error: Unknown format
 
 f/write: cannot tell the format from the name data.foo
 
-Add :format after the path, such as :format :csv. The formats are :csv :tsv :markdown :html :json.
+Add :format after the path, such as :format :csv or a media type such as :format "text/csv". The formats are :csv :tsv :markdown :html :json.

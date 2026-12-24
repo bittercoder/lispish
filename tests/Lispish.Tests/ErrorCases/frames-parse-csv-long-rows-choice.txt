@@ -1,0 +1,9 @@
+error: Unknown way to read long rows
+  ┌─ frames-parse-csv-long-rows-choice.lsp:2:34
+  │
+2 │ (f/parse-csv "a,b\n1" :long-rows :fill)
+  │                                  ^^^^^ this is not a way to read long rows
+
+f/parse-csv: :long-rows is one of :error :truncate :skip, but was given :fill
+
+A long row has nothing to fill. Use :truncate to drop the extra values, or :skip to leave the row out.

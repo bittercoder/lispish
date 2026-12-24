@@ -1,0 +1,9 @@
+error: Unknown format
+  ┌─ frames-read-format-media.lsp:2:25
+  │
+2 │ (f/read "fruit" :format "application/xml")
+  │                         ^^^^^^^^^^^^^^^^^ this is not a format
+
+f/read: :format is one of :csv :tsv :markdown :html :json or a media type such as "text/csv", but was given "application/xml"
+
+Give one of :csv :tsv :markdown :html :json, or "text/csv", "text/tab-separated-values", "text/markdown", "text/html", "application/json" or a type ending +json.
