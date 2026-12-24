@@ -18,9 +18,12 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
       prerelease: ${{ steps.release.outputs.prerelease }}
+      image-tags: ${{ steps.release.outputs.image-tags }}
     steps:
+      # Every tag is fetched, to know whether this release is the highest of its major and minor versions.
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -44,7 +47,7 @@ jobs:
           version: ${{ needs.version.outputs.version }}
 
   pack:
-    needs: [version, test]
+    needs: version
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -63,9 +66,7 @@ jobs:
           for tool in lispish lispish-web; do
             dotnet tool install "$tool" --tool-path "$RUNNER_TEMP/tools" --source "$PWD/artifacts/packages" --version "$VERSION"
           done
-          test "$("$RUNNER_TEMP/tools/lispish" --version)" = "lispish $VERSION"
-          echo '(System.Console:WriteLine (lispish-version))' > "$RUNNER_TEMP/version.lsp"
-          test "$("$RUNNER_TEMP/tools/lispish-web" "$RUNNER_TEMP/version.lsp")" = "$VERSION"
+          scripts/smoke-release.sh "$VERSION" tools "$RUNNER_TEMP/tools"
       - uses: actions/upload-artifact@v7
         with:
           name: packages
@@ -73,7 +74,7 @@ jobs:
           if-no-files-found: error
 
   images:
-    needs: [version, pack]
+    needs: [version, test, pack]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -81,36 +82,32 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      # Every tag is fetched, to know whether this release is the highest of its major and minor versions.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: packages
           path: artifacts/packages
+      # One builder for both steps, so that what is pushed is made from what was tried.
+      - run: docker buildx create --use
       - name: Build the images and try them
         run: |
           for image in lispish lispish-web; do
-            docker build -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" -t "try/$image" artifacts/packages
+            docker buildx build --load -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
+              -t "try/$image" artifacts/packages
           done
-          test "$(docker run --rm try/lispish --version)" = "lispish $VERSION"
-          echo '(System.Console:WriteLine (lispish-version))' > "$RUNNER_TEMP/version.lsp"
-          test "$(docker run --rm -v "$RUNNER_TEMP/version.lsp:/app/version.lsp:ro" try/lispish-web version.lsp)" = "$VERSION"
+          scripts/smoke-release.sh "$VERSION" images try
       - name: Push them to ghcr.io
         env:
-          TAG: ${{ github.ref_name }}
+          IMAGE_TAGS: ${{ needs.version.outputs.image-tags }}
           TOKEN: ${{ github.token }}
         run: |
-          released=$(node scripts/release-tags.mjs "$TAG")
-          read -r -a image_tags <<< "$(sed -n 's/^image-tags=//p' <<< "$released")"
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # Nothing is run in the images' own stages, so the other processor needs no emulation.
-          docker buildx create --use
           for image in lispish lispish-web; do
             tags=()
-            for tag in "${image_tags[@]}"; do tags+=(-t "ghcr.io/$GITHUB_REPOSITORY_OWNER/$image:$tag"); done
+            for tag in $IMAGE_TAGS; do tags+=(-t "ghcr.io/$GITHUB_REPOSITORY_OWNER/$image:$tag"); done
             docker buildx build --platform linux/amd64,linux/arm64 --provenance=false \
               -f "docker/$image.Dockerfile" --build-arg VERSION="$VERSION" \
               --label "org.opencontainers.image.version=$VERSION" \

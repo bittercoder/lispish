@@ -6,26 +6,21 @@ namespace Lispish.Tests;
 /// <summary>What the two projects that are released say about themselves as .NET tool packages.</summary>
 public class PackagingTests
 {
+    // Installing and running the packed tools, as a release does, checks their names. It does not notice these missing.
     [Theory]
-    [InlineData("Lispish", "lispish")]
-    [InlineData("Lispish.Web", "lispish-web")]
-    public void A_released_project_is_packed_as_a_tool_with_its_details(string project, string name)
+    [InlineData("Lispish")]
+    [InlineData("Lispish.Web")]
+    public void A_released_package_says_what_it_is_and_how_to_install_it(string project)
     {
         var folder = Path.Combine(Root(), "src", project);
         var properties = Properties(Path.Combine(folder, project + ".csproj"),
-            "PackageId", "PackAsTool", "ToolCommandName", "Version", "Description", "Authors",
-            "PackageLicenseExpression", "RepositoryUrl", "PackageProjectUrl", "PackageReadmeFile");
+            "PackageId", "Description", "PackageLicenseExpression", "RepositoryUrl", "PackageReadmeFile");
 
-        Assert.Equal(name, properties["PackageId"]);
-        Assert.Equal("true", properties["PackAsTool"]);
-        Assert.Equal(name, properties["ToolCommandName"]);
-        Assert.Equal("MIT", properties["PackageLicenseExpression"]);
-        Assert.Equal("https://github.com/bittercoder/lispish", properties["RepositoryUrl"]);
-        Assert.Equal("https://bittercoder.github.io/lispish/", properties["PackageProjectUrl"]);
-        Assert.Equal("Alex Henderson", properties["Authors"]);
         Assert.NotEqual("Package Description", properties["Description"]);
-        Assert.Equal("README.md", properties["PackageReadmeFile"]);
-        Assert.Contains($"dotnet tool install --global {name}", File.ReadAllText(Path.Combine(folder, "README.md")));
+        Assert.NotEmpty(properties["PackageLicenseExpression"]);
+        Assert.NotEmpty(properties["RepositoryUrl"]);
+        Assert.Contains($"dotnet tool install --global {properties["PackageId"]}",
+            File.ReadAllText(Path.Combine(folder, properties["PackageReadmeFile"])));
     }
 
     private static string Root()

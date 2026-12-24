@@ -4,11 +4,13 @@
 #   docker build -f docker/lispish-web.Dockerfile --build-arg VERSION=0.2.0 artifacts/packages
 
 # Unpacked on the machine that builds, as in lispish.Dockerfile.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS tool
+FROM --platform=$BUILDPLATFORM busybox:stable AS tool
 ARG VERSION
-COPY lispish-web.${VERSION}.nupkg /packages/
-RUN dotnet tool install lispish-web --tool-path /tool --source /packages --version "$VERSION" \
-    && cp -r /tool/.store/*/*/*/*/tools/*/any /lispish-web
+COPY lispish-web.${VERSION}.nupkg /package.nupkg
+# A tool package holds what it runs in tools/<framework>/any.
+RUN unzip -q /package.nupkg 'tools/*' -d /package \
+    && mv /package/tools/*/any /lispish-web \
+    && chmod -R a+rX /lispish-web
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 LABEL org.opencontainers.image.source="https://github.com/bittercoder/lispish" \

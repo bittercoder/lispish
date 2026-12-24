@@ -5,11 +5,13 @@
 
 # Unpacked on the machine that builds, whatever the image is for: the files are the same for every processor, and
 # nothing has to be run under emulation.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS tool
+FROM --platform=$BUILDPLATFORM busybox:stable AS tool
 ARG VERSION
-COPY lispish.${VERSION}.nupkg /packages/
-RUN dotnet tool install lispish --tool-path /tool --source /packages --version "$VERSION" \
-    && cp -r /tool/.store/*/*/*/*/tools/*/any /lispish
+COPY lispish.${VERSION}.nupkg /package.nupkg
+# A tool package holds what it runs in tools/<framework>/any.
+RUN unzip -q /package.nupkg 'tools/*' -d /package \
+    && mv /package/tools/*/any /lispish \
+    && chmod -R a+rX /lispish
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0
 LABEL org.opencontainers.image.source="https://github.com/bittercoder/lispish" \
