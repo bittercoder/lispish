@@ -37,7 +37,11 @@ public class DuckErrorCaseTests
         var result = ErrorCaseRunner.Run(@case);
         if (ErrorCaseRunner.Recording) File.WriteAllText(@case.Expected, result.Output + "\n");
 
-        Assert.Equal(File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n'), result.Output);
+        // All of what was shown, since Assert.Equal cuts long strings short and a failure that comes and goes
+        // can only be understood from what it showed the one time.
+        var recorded = File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n');
+        Assert.True(recorded == result.Output,
+            $"{name}.txt records something else.\nShown:\n{result.Output}\nRecorded:\n{recorded}");
         Assert.True(result.Violations.Count == 0,
             $"{name} breaks rules of the writing-errors skill:\n" +
             string.Join('\n', result.Violations.Select(v => $"  {v.Rule}: {v.Found}")) + $"\n\n{result.Output}");

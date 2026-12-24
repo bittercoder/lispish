@@ -38,7 +38,11 @@ public class ErrorCaseTests
             File.WriteAllText(@case.Expected, result.Output.Length == 0 ? "" : result.Output + "\n");
 
         Assert.True(File.Exists(@case.Expected), $"{name} has no {name}.txt. {How}");
-        Assert.Equal(File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n'), result.Output);
+        // All of what was shown, since Assert.Equal cuts long strings short and a failure that comes and goes
+        // can only be understood from what it showed the one time.
+        var recorded = File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n');
+        Assert.True(recorded == result.Output,
+            $"{name}.txt records something else.\nShown:\n{result.Output}\nRecorded:\n{recorded}");
 
         var allowed = Allowed().Where(a => a.Case == name).Select(a => a.Rule).ToHashSet();
         var broken = result.Violations.Where(v => !allowed.Contains(v.Rule)).ToList();
