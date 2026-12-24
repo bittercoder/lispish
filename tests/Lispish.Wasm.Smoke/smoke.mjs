@@ -29,6 +29,13 @@ const tests = {
         assert.equal(lispish.ParinferIndent('(defn f', 7), '  ');
         assert.equal(lispish.Closers('(a "text', 7), null);
     },
+    async 'an error that can be put right says how, with the whole source put right'() {
+        const seen = [];
+        await lispish.RunAsync('(define total 1)\n(+ totl 1)', 0, (kind, text, shape) => seen.push([kind, shape]));
+        const [kind, shape] = seen.at(-1);
+        assert.equal(kind, 'error');
+        assert.deepEqual(JSON.parse(shape).fixes, [{ title: 'Did you mean total?', source: '(define total 1)\n(+ total 1)' }]);
+    },
     async 'code that never ends is stopped at the limit of steps, and what follows is run'() {
         const output = await collect((code, shown) => lispish.RunAsync(code, 100_000, shown),
             '(define (spin n) (spin (+ n 1))) (spin 0)');
