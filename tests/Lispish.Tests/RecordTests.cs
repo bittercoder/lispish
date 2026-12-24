@@ -113,11 +113,11 @@ public class RecordTests
     [Theory]
     [InlineData("(chain 100000 (unit))", "A record is nested too deeply to print")]
     [InlineData("(equals (chain 100000 (unit)) (chain 100000 (unit)))", "Records are nested too deeply to compare")]
-    public void VeryDeepRecords_AreReportedNotCrashed(string expression, string message)
+    public void VeryDeepRecords_AreReportedNotCrashed(string expression, string message) => SmallStack.Run(() =>
     {
         var error = Assert.Throws<EvalException>(() => Eval(
             "(define (chain n r) (if (= n 0) r (chain (- n 1) (circle r))))" + expression));
         Assert.Equal(message, error.Detail);
         Assert.True(error.Position.IsKnown);
-    }
+    });
 }

@@ -45,13 +45,13 @@ public class MacroErrorTests
     }
 
     [Fact]
-    public void CodeNestedTooDeeplyIsAnError() => Assert.Equal(
+    public void CodeNestedTooDeeplyIsAnError() => SmallStack.Run(() => Assert.Equal(
         "The code made by the macro m is nested too deeply",
         Fail("""
             (define (nest n acc) (if (= n 0) acc (nest (- n 1) (list 'list acc))))
             (defmacro m () (nest 200000 1))
             (m)
-            """).Detail);
+            """).Detail));
 
     [Fact]
     public void AnErrorInAnArgumentKeepsItsOwnPlace()
