@@ -36,9 +36,9 @@
                        "Write (after milliseconds body...) as the last clause."))
       (unless (empty? following)
         (%receive-check-timeout
-          (if (and (equals (first following) :when) (not (empty? (rest following))))
-              (rest (rest (rest following)))
-              (rest following)))))))
+         (if (and (equals (first following) :when) (not (empty? (rest following))))
+             (rest (rest (rest following)))
+             (rest following)))))))
 
 (defmacro receive (& clauses)
   "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."
