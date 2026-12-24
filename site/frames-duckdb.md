@@ -69,7 +69,8 @@ a plan, and return the number of rows.
 ;=> 3
 ```
 
-`duck/read-parquet` also takes a pattern, such as `"logs/*.parquet"`. The files need columns of the same types.
+`duck/read-parquet` also takes a pattern, such as `"logs/*.parquet"`. The files need columns of the same types. A file with exactly the name you give, such as `data[1].parquet`,
+is read as that one file.
 
 Arrow files are the IPC file or stream format, which includes Feather version 2. Compressed files can't be read. pandas
 and pyarrow compress Feather files unless you pass `compression="uncompressed"`.

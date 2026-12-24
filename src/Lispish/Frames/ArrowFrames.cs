@@ -366,7 +366,8 @@ internal sealed class ArrowFrames(Assembly arrow)
             case "LargeString":
             case "StringView":
                 return FrameColumn.Strings(name, Strings(data, kind, offset, length, missing), missing);
-            case "Dictionary" when IsText(Get(type, "ValueType")!):
+            // Arrow's indexes are whole numbers of 8 to 64 bits. Any others are refused below.
+            case "Dictionary" when IsText(Get(type, "ValueType")!) && IsIndex(TypeName(Get(type, "IndexType")!)):
                 var values = Get(data, "Dictionary")!;
                 var held = (FrameColumn.TypedColumn<string>)Read(name, values, (int)Get(values, "Length")!, unsupported);
                 var width = TypeName(Get(type, "IndexType")!);
@@ -374,7 +375,11 @@ internal sealed class ArrowFrames(Assembly arrow)
                 {
                     "Int8" or "UInt8" => Numbers<byte, int>(data, offset, length, v => v),
                     "Int16" or "UInt16" => Numbers<ushort, int>(data, offset, length, v => v),
-                    _ => Numbers<int, int>(data, offset, length, v => v)
+                    "Int32" => Numbers<int, int>(data, offset, length, v => v),
+                    // A missing cell may hold anything, so is not converted with a check.
+                    "UInt32" => Numbers<uint, int>(data, offset, length, v => unchecked((int)v)),
+                    "Int64" => Numbers<long, int>(data, offset, length, v => unchecked((int)v)),
+                    _ => Numbers<ulong, int>(data, offset, length, v => unchecked((int)v))
                 };
                 var cells = new string[length];
                 for (var row = 0; row < length; row++)
@@ -384,6 +389,9 @@ internal sealed class ArrowFrames(Assembly arrow)
                 throw unsupported(name, kind);
         }
     }
+
+    private static bool IsIndex(string type) =>
+        type is "Int8" or "UInt8" or "Int16" or "UInt16" or "Int32" or "UInt32" or "Int64" or "UInt64";
 
     private static string[] Strings(object data, string kind, int offset, int length, bool[]? missing)
     {

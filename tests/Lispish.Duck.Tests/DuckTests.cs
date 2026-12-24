@@ -281,6 +281,41 @@ public class DuckTests : IDisposable
         Assert.True(Is($"""(= (duck/read-arrow {File("d.arrow")}) (f/columns :x #("b" "a" nil "b")))"""));
     }
 
+    public static TheoryData<string> IndexTypes() => ["Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64"];
+
+    [Theory]
+    [MemberData(nameof(IndexTypes))]
+    public void A_dictionary_column_is_read_whatever_the_width_of_its_indexes(string width)
+    {
+        var values = new Apache.Arrow.StringArray.Builder().Append("a").Append("b").Build();
+        var (indexType, indexes) = width switch
+        {
+            "Int16" => ((Apache.Arrow.Types.IntegerType)Apache.Arrow.Types.Int16Type.Default,
+                (Apache.Arrow.IArrowArray)new Apache.Arrow.Int16Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build()),
+            "UInt16" => (Apache.Arrow.Types.UInt16Type.Default,
+                new Apache.Arrow.UInt16Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build()),
+            "Int32" => (Apache.Arrow.Types.Int32Type.Default,
+                new Apache.Arrow.Int32Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build()),
+            "UInt32" => (Apache.Arrow.Types.UInt32Type.Default,
+                new Apache.Arrow.UInt32Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build()),
+            "Int64" => (Apache.Arrow.Types.Int64Type.Default,
+                new Apache.Arrow.Int64Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build()),
+            _ => (Apache.Arrow.Types.UInt64Type.Default,
+                new Apache.Arrow.UInt64Array.Builder().Append(1).Append(0).AppendNull().Append(1).Build())
+        };
+        var type = new Apache.Arrow.Types.DictionaryType(indexType, Apache.Arrow.Types.StringType.Default, false);
+        var schema = new Apache.Arrow.Schema([new Apache.Arrow.Field("x", type, true)], null);
+        using (var stream = System.IO.File.Create(Path.Combine(_folder, "d.arrow")))
+        using (var writer = new Apache.Arrow.Ipc.ArrowFileWriter(stream, schema))
+        {
+            writer.WriteRecordBatch(new Apache.Arrow.RecordBatch(schema,
+                [new Apache.Arrow.DictionaryArray(type, indexes, values)], 4));
+            writer.WriteEnd();
+        }
+
+        Assert.Equal("\"x\\nb\\na\\n\\nb\\n\"", Eval($"(f/to-csv (duck/read-arrow {File("d.arrow")}))"));
+    }
+
     [Fact]
     public void Views_of_text_and_slices_are_read()
     {
