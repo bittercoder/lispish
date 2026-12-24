@@ -36,6 +36,29 @@ all of the difference is SIMD.
 
 `f/where` costs far more than the comparison in it, because it copies every column.
 
+### Functions of numbers
+
+Each row is one `f/with` on 1,000,000 rows, with no missing values. *Each row* is the same build with the
+[kernel](frames-kernels.md) turned off, which calls the function once for each row. `:i` and `:j` are ints and `:x` is
+doubles. The load average was about 7.
+
+| Expression | Each row | Kernel |
+|---|--:|--:|
+| `(inc :i)` | 334 ms | 0.65 ms |
+| `(dec :x)` | 377 ms | 0.38 ms |
+| `(abs :i)` | 448 ms | 0.59 ms |
+| `(abs :x)` | 659 ms | 0.43 ms |
+| `(quot :i :j)` | 1,649 ms | 2.2 ms |
+| `(rem :i :j)` | 2,038 ms | 2.5 ms |
+| `(mod :i :j)` | 3,582 ms | 7.4 ms |
+| `(min :i :j)` | 6,723 ms | 1.1 ms |
+| `(max :x 0.0)` | 7,037 ms | 1.0 ms |
+| `(min :i :x)`, ints with doubles | 7,079 ms | 25 ms |
+| `(zero? :i)` | 180 ms | 0.21 ms |
+| `(even? :i)` | 2,258 ms | 0.73 ms |
+| `(double :i)` | 180 ms | 1.0 ms |
+| `(int :x)` | 53 ms | 1.1 ms |
+
 ### Without SIMD
 
 The last column has `DOTNET_EnableHWIntrinsic=0`, which also slows parts of .NET that aren't frame code. Grouping has no
@@ -43,15 +66,15 @@ vector loops, so its two columns differ only by noise. At 10,000,000 rows, `if` 
 
 ## Calls for each row
 
-An expression [with no kernel](frames-kernels.md#which-expressions-have-a-kernel) calls a function for every row. It's
-hundreds of times slower.
+An expression [with no kernel](frames-kernels.md#which-expressions-have-a-kernel) calls a function for every row. Here
+that's hundreds of times slower or more. The load average fell from 6 to 3 during these.
 
 | `f/with` on 1,000,000 rows | Time | Allocated |
 |---|--:|--:|
-| `(+ :i 1)` | 0.51 ms | 8 MB |
-| `(inc :i)` | 335 ms | 332 MB |
-| `(next :i)`, your own function | 292 ms | 332 MB |
-| `(.ToUpper :s)`, a .NET member | 840 ms | 1,015 MB |
+| `(+ :i 1)`, a kernel | 0.52 ms | 8 MB |
+| `(next :i)`, your own function | 293 ms | 332 MB |
+| `(.ToUpper :s)`, a .NET member | 850 ms | 1,015 MB |
+| `(str :i)`, a function with no kernel | 8,891 ms | 10,411 MB |
 
 ## Reading and joining
 

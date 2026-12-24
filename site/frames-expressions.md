@@ -24,8 +24,9 @@ and a symbol is an ordinary variable. [Selecting and changing](frames-selecting.
 
 ## Functions
 
-You can call any function. It gets the values from one row, and is called once for each row. A function of the whole row
-works too: pass it instead of an expression, and it gets the row as a map.
+You can call any function. It gets the values from one row, and is called once for each row. Lispish works out
+[some core functions](frames-kernels.md#which-expressions-have-a-kernel), such as `inc`, over whole columns instead. A
+function of the whole row works too: pass it instead of an expression, and it gets the row as a map.
 
 ```lisp
 (require lispish.frames :as f)
