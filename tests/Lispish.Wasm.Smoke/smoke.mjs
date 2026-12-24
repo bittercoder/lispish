@@ -48,6 +48,11 @@ const tests = {
         await once('(define x 1)');
         assert.equal((await once('x'))[0][0], 'error');
     },
+    async 'a go block that fails with nothing looking at it is told of'() {
+        const output = await repl('(go (first 5))');
+        for (let i = 0; i < 200 && !output.some(([kind]) => kind === 'error'); i++) await sleep(50);
+        assert.match(output.find(([kind]) => kind === 'error')?.[1] ?? '', /^A go block failed and nothing was waiting for it:/);
+    },
     async 'rich output is given with its plain text, and its media type and bundle in place of the spans'() {
         const seen = [];
         await lispish.RunAsync('(update-display "g" (show-mermaid "graph TD; A-->B"))', 0,
