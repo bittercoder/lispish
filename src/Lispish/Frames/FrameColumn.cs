@@ -29,7 +29,7 @@ internal abstract class FrameColumn(string name, FrameType type)
     /// <summary>Some of the cells, which shares them with this column.</summary>
     public abstract FrameColumn Slice(int start, int count);
 
-    /// <summary>The cells at the rows, in that order, copied.</summary>
+    /// <summary>The cells at the rows, in that order, copied. A row below 0 gives a missing cell.</summary>
     public abstract FrameColumn Take(ReadOnlySpan<int> rows);
 
     /// <summary>What numbers rows by the values of columns of this type.</summary>
@@ -68,6 +68,9 @@ internal abstract class FrameColumn(string name, FrameType type)
         FrameType.Date => DatesOf(name, values),
         _ => new AnyColumn(name, values.ToArray())
     };
+
+    /// <summary>A column that holds each value as it is, whatever type it could be given.</summary>
+    public static FrameColumn Any(string name, SExprBase[] cells) => new AnyColumn(name, cells);
 
     // A column of cells that are already of its type. A missing cell is marked, and what is in its place is not read.
     public static FrameColumn Ints(string name, long[] cells, bool[]? missing) =>
@@ -208,17 +211,17 @@ internal abstract class FrameColumn(string name, FrameType type)
         {
             var taken = new T[rows.Length];
             var from = cells.Span;
-            for (var i = 0; i < rows.Length; i++) taken[i] = from[rows[i]];
+            for (var i = 0; i < rows.Length; i++)
+                if (rows[i] >= 0) taken[i] = from[rows[i]];
             return new TypedColumn<T>(Name, Type, taken, TakeMissing(rows), box);
         }
 
         private bool[]? TakeMissing(ReadOnlySpan<int> rows)
         {
-            if (missing.IsEmpty) return null;
             var from = missing.Span;
             bool[]? taken = null;
             for (var i = 0; i < rows.Length; i++)
-                if (from[rows[i]]) (taken ??= new bool[rows.Length])[i] = true;
+                if (rows[i] < 0 || !from.IsEmpty && from[rows[i]]) (taken ??= new bool[rows.Length])[i] = true;
             return taken;
         }
 
@@ -254,7 +257,7 @@ internal abstract class FrameColumn(string name, FrameType type)
         {
             var taken = new SExprBase[rows.Length];
             var from = cells.Span;
-            for (var i = 0; i < rows.Length; i++) taken[i] = from[rows[i]];
+            for (var i = 0; i < rows.Length; i++) taken[i] = rows[i] >= 0 ? from[rows[i]] : NilValue.Instance;
             return new AnyColumn(Name, taken);
         }
 

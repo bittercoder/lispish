@@ -12,6 +12,7 @@ public sealed partial class Evaluator
         DefineFrameExpressions();
         DefineFrameVerbs();
         DefineFrameSummaries();
+        DefineFrameCombining();
 
         void Define(string name, int count, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
             DefineBuiltin(name, args => args.Count == count

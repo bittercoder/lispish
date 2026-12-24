@@ -127,7 +127,7 @@ internal static class FrameDisplay
         }
     }
 
-    private static string CellText(SExprBase value) => value switch
+    internal static string CellText(SExprBase value) => value switch
     {
         StringValue text => text.Value,
         DecimalValue number => number.Value.ToString(CultureInfo.InvariantCulture),

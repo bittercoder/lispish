@@ -1,7 +1,7 @@
 ; Data frames: (require lispish.frames :as f). A frame is a table of named, typed columns that never changes, and a
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
-  (export frame? grouped? group-by agg columns rows from column row cell column-names shape schema
+  (export frame? grouped? group-by agg describe join append pivot-longer pivot-wider columns rows from column row cell column-names shape schema
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
@@ -146,3 +146,23 @@
 (define (fill-missing frame & names-and-values)
   "The frame with the missing values of columns filled in, given as names and values in pairs: (f/fill-missing df :units 0)."
   (%frame-fill-missing frame names-and-values))
+
+(define (describe frame)
+  "A frame with a row for each column of the frame: :column, :type, :count of the values that are there, :missing, :distinct, and then :mean and :median of numbers, and :min and :max of numbers, strings and dates."
+  (%frame-describe frame))
+
+(define (append frame & frames)
+  "The rows of each frame after those of the one before, as a frame. The columns are those of any of them, by name, and a frame without one has nil in its rows. Ints widen to doubles or decimals, and other types that differ make a column of :any."
+  (%frame-append (cons frame frames)))
+
+(define (join left right & options)
+  "The rows of two frames matched where their keys are equal, as (f/join orders people :on :who :how :left). :on is a column name, a vector of names, or a map from the left frame's names to the right's. :how is :inner unless given, or :left, :right, :full, or :semi and :anti, which keep only the left frame's rows that have a match or that have none. A missing key matches nothing. A column of the right that has a name of the left gets the ending -right, or :suffix."
+  (%frame-join left right options))
+
+(define (pivot-longer frame columns & options)
+  "The frame with the named columns turned into rows: a row for each of them in each row, with its name under :names-to (:name unless given) and its value under :values-to (:value). The other columns are repeated."
+  (%frame-pivot-longer frame columns options))
+
+(define (pivot-wider frame & options)
+  "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
+  (%frame-pivot-wider frame options))
