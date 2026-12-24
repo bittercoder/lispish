@@ -14,8 +14,25 @@
 ; match. A message that no pattern fits is left in the mailbox for a later receive, in the order it arrived. If there is
 ; an after, and no message that fits comes in that many milliseconds, it is the body of the after that is run. After 0
 ; takes a message if one is there, and does not wait if none is. It can be used where await can.
+; A timeout written any other way would be read as a pattern, and the receive would wait for ever.
+(define (%receive-check-timeout clauses)
+  (unless (empty? clauses)
+    (let (form (first clauses)
+          following (rest clauses)
+          keyword? (and (equals form :after) (not (empty? following))
+                        (or (number? (first following)) (instance? (typeof System.String) (first following))))
+          misplaced? (and (list? form) (not (empty? form)) (equals (str (first form)) "after")
+                          (not (empty? (rest form))) (number? (second form))
+                          (not (empty? following))))
+      (when (or keyword? misplaced?)
+        (%syntax-error form "Misplaced timeout" "receive: write (after milliseconds body...) as the last clause"
+                       (if keyword? "this is read as a pattern" "this is not the last clause")
+                       "Write (after milliseconds body...) as the last clause."))
+      (%receive-check-timeout following))))
+
 (defmacro receive (& clauses)
   "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."
+  (%receive-check-timeout clauses)
   (let (final (if (empty? clauses) nil (last clauses))
         timed? (and (list? final) (not (empty? final)) (symbol? (first final)) (equals (str (first final)) "after")
                     (odd? (count clauses)))

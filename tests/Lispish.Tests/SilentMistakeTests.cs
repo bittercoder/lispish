@@ -106,4 +106,21 @@ public sealed class SilentMistakeTests
         Assert.Contains(expected, said);
         Assert.Contains("┌─ input:1:", said);
     }
+
+    [Theory]
+    [InlineData("(receive :go 1 :after 50)", "1:16", "^^^^^^")]
+    [InlineData("(receive :go 1 :after -1)", "1:16", "^^^^^^")]
+    [InlineData("(receive :go 1 :after \"x\")", "1:16", "^^^^^^")]
+    [InlineData("(receive (after 10 :a) :go 1)", "1:10", "^^^^^^^^^^^^^")]
+    [InlineData("(receive (after 10 :a) (after 20 :b))", "1:10", "^^^^^^^^^^^^^")]
+    public void A_receive_timeout_that_is_not_the_last_after_clause_is_an_error(string receive, string at, string caret)
+    {
+        // It is checked where it is written, so it need not be called.
+        var said = Rendered($"(define-async (f) {receive})\n(await (f))");
+        var column = int.Parse(at.Split(':')[1]) + "(define-async (f) ".Length;
+        Assert.StartsWith("error: Misplaced timeout", said);
+        Assert.Contains("Write (after milliseconds body...) as the last clause.", said);
+        Assert.Contains($"input:1:{column}", said);
+        Assert.Contains(caret, said);
+    }
 }
