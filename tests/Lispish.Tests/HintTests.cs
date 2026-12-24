@@ -17,6 +17,13 @@ public sealed class HintTests : IDisposable
 
     private static Diagnostic Explains(string source) => Fails(source).Diagnostic;
 
+    // What the source says once the one fix is made in it, or no fix at all where none is expected.
+    private static void Rewrites(string? corrected, string source, Diagnostic diagnostic)
+    {
+        if (corrected is null) Assert.Empty(diagnostic.Fixes);
+        else Assert.Contains(corrected, Fix.Apply(source, Assert.Single(diagnostic.Fixes).Edits));
+    }
+
     [Fact]
     public void An_unbound_symbol_suggests_a_similar_name()
     {
@@ -182,7 +189,7 @@ public sealed class HintTests : IDisposable
     [InlineData("(5)", "Parentheses always mean a call, so (5) calls 5. To give the value itself, write it without them: 5. "
         + "To make a list of it, use (list 5) or '(5).")]
     [InlineData("(if false (5) (4))", "Parentheses always mean a call, so (4) calls 4. To give the value itself, write it "
-        + "without them: 4. To make a list of it, use (list 4) or '(4).\n\nDid you mean:\n\n    (if false 5 4)")]
+        + "without them: 4. To make a list of it, use (list 4) or '(4).\n\nDid you mean:")]
     public void A_value_alone_in_parentheses_says_to_leave_them_off(string source, string hint) =>
         Assert.Equal(hint, Explains(source).Hint);
 
@@ -197,9 +204,9 @@ public sealed class HintTests : IDisposable
     public void Naming_the_parts_of_if_shows_it_written_without_them(string source, string corrected)
     {
         var diagnostic = Explains(source);
-        Assert.Equal("if expects (if test then) or (if test then else)", diagnostic.Title);
+        Assert.Equal("The parts of if are given by position", diagnostic.Title);
         Assert.Contains("given by position", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Fact]
@@ -221,7 +228,7 @@ public sealed class HintTests : IDisposable
         var diagnostic = Explains(source);
         Assert.Equal("Unbound symbol", diagnostic.Title);
         Assert.Contains("name of a parameter", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Theory]
@@ -238,7 +245,7 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains(source);
         Assert.Contains("cond takes a test and then its result", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Fact]
@@ -246,7 +253,8 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains("(defmacro m (a b) `(list ,a ,b)) (m a 1 b 2)");
         Assert.Equal("Wrong number of arguments", diagnostic.Title);
-        Assert.EndsWith("Did you mean:\n\n    (m 1 2)", diagnostic.Hint);
+        Assert.EndsWith("Did you mean:", diagnostic.Hint);
+        Rewrites("(m 1 2)", "(defmacro m (a b) `(list ,a ,b)) (m a 1 b 2)", diagnostic);
     }
 
     [Fact]
@@ -264,7 +272,7 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains(source);
         Assert.Contains("name of a parameter", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Theory]
@@ -290,17 +298,17 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains(source);
         Assert.Contains("not words to write", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Theory]
     [InlineData("(let (value 1) other)")]
     [InlineData("(define name 1 2)")]
     [InlineData("(define value 1) (do value missing)")]
-    public void A_variable_called_as_a_part_is_left_alone(string source) => Assert.Null(Explains(source).Expected);
+    public void A_variable_called_as_a_part_is_left_alone(string source) => Assert.Empty(Explains(source).Fixes);
 
     [Theory]
-    [InlineData("(define (add parameter a parameter b) a)", "(a b)")]
+    [InlineData("(define (add parameter a parameter b) a)", "(define (add a b) a)")]
     [InlineData("(lambda (parameter a parameter b) a)", "(a b)")]
     [InlineData("(defmacro m (parameter a parameter b) a)", "(a b)")]
     [InlineData("(defgeneric area (parameter a parameter b))", "(defgeneric area (a b))")]
@@ -319,7 +327,7 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains(source);
         Assert.Contains("not words to write", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Theory]
@@ -327,7 +335,7 @@ public sealed class HintTests : IDisposable
     [InlineData("(defclass C (constructor (this (name System.String))) (property Y Nope))")]
     [InlineData("(defgeneric area (parameter) 5)")]
     public void Members_and_parameters_called_as_parts_are_left_alone(string source) =>
-        Assert.Null(Explains(source).Expected);
+        Assert.Empty(Explains(source).Fixes);
 
     [Theory]
     [InlineData("(try (prnt \"x\") (catch System.IO.IOException name (str name)))")]
@@ -352,7 +360,8 @@ public sealed class HintTests : IDisposable
         var diagnostic = Explains(source);
         Assert.Equal("Wrong number of arguments", diagnostic.Title);
         if (corrected is null) Assert.Null(diagnostic.Hint);
-        else Assert.EndsWith($"\n\n    {corrected}", diagnostic.Hint);
+        else Assert.EndsWith("Did you mean:", diagnostic.Hint);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Fact]
@@ -361,9 +370,11 @@ public sealed class HintTests : IDisposable
             Explains("(defmacro make (n o) `(lambda (,n &optional (,o ,+)) ,n)) (define g (make x f)) (g 1 2 3 4)").Title);
 
     [Fact]
-    public void A_class_may_be_redefined_with_its_parts_named() =>
-        Assert.Equal("(defclass C (property X System.Int32))",
-            Explains("(defclass C) (defclass name C (property X System.Int32))").Expected);
+    public void A_class_may_be_redefined_with_its_parts_named()
+    {
+        const string source = "(defclass C) (defclass name C (property X System.Int32))";
+        Rewrites("(defclass C (property X System.Int32))", source, Explains(source));
+    }
 
     [Theory]
     [InlineData("(define (make) \"hello\") (.Substring (make) startIndex 1)", "(.Substring (make) 1)")]
@@ -380,20 +391,20 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains(source);
         Assert.Contains("name of a parameter", diagnostic.Text);
-        Assert.Equal(corrected, diagnostic.Expected);
+        Rewrites(corrected, source, diagnostic);
     }
 
     [Theory]
     [InlineData("(define (make) (new System.Collections.Generic.List<System.Int32>)) (.ConvertAll<System.String> (make) converter str)", "(.ConvertAll<System.String> (make) str)")]
     [InlineData("(System.Linq.Enumerable:Repeat<System.Int32> element 1 3)", "(System.Linq.Enumerable:Repeat<System.Int32> 1 3)")]
     public void A_method_written_with_type_arguments_is_found_by_its_name(string source, string corrected) =>
-        Assert.Equal(corrected, Explains(source).Expected);
+        Rewrites(corrected, source, Explains(source));
 
     [Theory]
     [InlineData("(define (make) \"hello\") (-> (make) (.Substring startIndex 1 length 2))")]
     [InlineData("(doto (new System.Text.StringBuilder) (.Insert index 0 value \"x\"))")]
     public void A_step_that_leaves_its_target_to_a_macro_is_not_shown_corrected(string source) =>
-        Assert.Null(Explains(source).Expected);
+        Assert.Empty(Explains(source).Fixes);
 
     [Fact]
     public void A_name_in_a_macro_of_a_module_is_looked_up_in_that_module()
@@ -409,7 +420,7 @@ public sealed class HintTests : IDisposable
     {
         var diagnostic = Explains("(define (make) nil) (.Substring (make) startIndex 1)");
         Assert.Equal("Unbound symbol", diagnostic.Title);
-        Assert.Null(diagnostic.Expected);
+        Assert.Empty(diagnostic.Fixes);
     }
 
     [Fact]
@@ -418,7 +429,7 @@ public sealed class HintTests : IDisposable
         using var evaluator = new Evaluator();
         var error = Fails("(define made (new System.Text.StringBuilder)) "
             + "(define (make) (.Append made \"x\") made) (.Append (make) value 1)", evaluator);
-        Assert.NotNull(error.Diagnostic.Expected);
+        Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal("\"x\"", evaluator.EvalAll("(.ToString made)").ToSyntax());
     }
 

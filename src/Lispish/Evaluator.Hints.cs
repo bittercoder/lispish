@@ -43,11 +43,15 @@ public sealed partial class Evaluator
         if (EnclosingForms(at) is [var form, ..] && form.First is Symbol { Package: null, Name: "cond" } cond
             && !env.TryLookup(cond, out _) && form.Rest.Any(item => IsCondWord(item, env))
             && IsCondWord(new Symbol(name), env))
-            return ExplainCondWords(form, env) with { Title = "Unbound symbol", Primary = new Label(default, $"nothing is named {name}") };
+            return ExplainCondWords(form, env, at.Moved(form.Position.Line, form.Position.Column))
+                with { Title = "Unbound symbol", Primary = new Label(default, $"nothing is named {name}") };
 
         foreach (var around in EnclosingForms(at).Take(2))
-            if ((ExplainPartWords(around, env, name) ?? ExplainClauseWords(around, env, name)) is { } parts)
-                return parts with { Primary = new Label(default, $"nothing is named {name}") };
+        {
+            var formAt = at.Moved(around.Position.Line, around.Position.Column);
+            var parts = ExplainPartWords(around, formAt, env, name) ?? ExplainClauseWords(around, formAt, env, name);
+            if (parts is not null) return parts with { Primary = new Label(default, $"nothing is named {name}") };
+        }
 
         if (ExplainParameterName(name, env, at, target) is { } explained) return explained;
 

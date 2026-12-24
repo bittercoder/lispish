@@ -123,15 +123,44 @@ public sealed partial class Evaluator
             scope.Bind(closure.Parameters[i], i < args.Length ? args[i] : DefaultOf(closure, i, scope));
         if (closure.IsVariadic)
             scope.Bind(closure.Parameters[^1], new List(args.Length > positional ? args[positional..] : []));
-        if (closure.KeyCount > 0) BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at);
+        if (closure.KeyCount > 0)
+            BindKeys(closure, args.Length > positional ? args[positional..] : [], scope, at, call);
         return scope;
     }
 
     private SExprBase DefaultOf(ClosureValue closure, int index, Environment scope) =>
         closure.Defaults[index] is { } expression ? Eval(expression, scope) : NilValue.Instance;
 
+    private static EvalException UnknownKeyword(
+        ClosureValue closure, string keyword, string[] known, List? call, SourcePosition at)
+    {
+        var name = closure.Name ?? "the function";
+        var keywords = known.Select(k => ":" + k).ToList();
+        var takes = string.Join(", ", keywords);
+        return new EvalException($"{name}: unknown keyword :{keyword}; it takes {takes}", at)
+        {
+            Explain = _ =>
+            {
+                // Where the keyword was written, if it was written in the call.
+                var written = call?.Rest
+                    .FirstOrDefault(item => item is KeywordValue k && k.Name == keyword)?.Position ?? default;
+                var near = Suggest.Similar(keyword, known).Select(k => ":" + k).ToList();
+                return new Diagnostic("Unknown keyword")
+                {
+                    Primary = new Label(written, $"{name} has no :{keyword} keyword"),
+                    Secondary = closure.DefinedAt.IsKnown
+                        ? [new Label(closure.DefinedAt, $"{name} takes {takes}")]
+                        : [],
+                    Hint = Suggest.DidYouMean(near) ?? $"Its keywords are {Suggest.Join(keywords)}.",
+                    Fixes = written.IsKnown ? FixEdits.Renames(written, ":" + keyword, near) : []
+                };
+            }
+        };
+    }
+
     // The arguments after the positional ones are :name value pairs.
-    private void BindKeys(ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at)
+    private void BindKeys(
+        ClosureValue closure, SExprBase[] pairs, Environment scope, SourcePosition at, List? call)
     {
         var name = closure.Name ?? "the function";
         var first = closure.Parameters.Length - closure.KeyCount;
@@ -145,8 +174,7 @@ public sealed partial class Evaluator
             if (pairs[i] is not KeywordValue keyword)
                 throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at);
             if (!known.Contains(keyword.Name))
-                throw new EvalException(
-                    $"{name}: unknown keyword {keyword.ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}", at);
+                throw UnknownKeyword(closure, keyword.Name, known.ToArray(), call, at);
             if (!given.TryAdd(keyword.Name, pairs[i + 1]))
                 throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at);
         }

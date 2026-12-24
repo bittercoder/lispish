@@ -113,4 +113,51 @@ public class FixTests
             "Add the missing )\n\n    (println (+ 1 2))",
             DiagnosticRenderer.Render(error));
     }
+
+    [Theory]
+    [InlineData("(define x 1)\n(if (> x 0)\n    then \"yes\" ; told\n    else \"no\")",
+        "(define x 1)\n(if (> x 0)\n    \"yes\" ; told\n    \"no\")", Confidence.Certain)]
+    [InlineData("(define x 1)\n(if true then (5))", "(define x 1)\n(if true 5)", Confidence.Certain)]
+    [InlineData("(define x 1)\n(cond (= x 2) :a else :b)", "(define x 1)\n(cond (= x 2) :a true :b)", Confidence.Certain)]
+    [InlineData("(define x 1)\n(cond ((= x 2) :a)\n      (else :b))",
+        "(define x 1)\n(cond (= x 2) :a\n      true :b)", Confidence.Likely)]
+    [InlineData("(let ((x 1)\n      (y 2)) ; both\n  (+ x y))", "(let (x 1\n      y 2) ; both\n  (+ x y))",
+        Confidence.Certain)]
+    [InlineData("(define (area w h) (* w h))\n(area w 2 h 3)", "(define (area w h) (* w h))\n(area 2 3)",
+        Confidence.Certain)]
+    [InlineData("(define (f &key width) width)\n(f width 2)", "(define (f &key width) width)\n(f :width 2)",
+        Confidence.Certain)]
+    [InlineData("(define (f &key width) width)\n(f :widht 2)", "(define (f &key width) width)\n(f :width 2)",
+        Confidence.Likely)]
+    [InlineData("(cast Type System.Int32 value 1)", "(cast System.Int32 1)", Confidence.Likely)]
+    [InlineData("(defrecord name point fields (x y))", "(defrecord point (x y))", Confidence.Likely)]
+    [InlineData("(define (add parameter a parameter b) (+ a b))", "(define (add a b) (+ a b))", Confidence.Likely)]
+    [InlineData("(define x (5))", "(define x 5)", Confidence.Likely)]
+    public void Code_of_the_wrong_shape_has_a_fix_that_runs(string source, string corrected, Confidence confidence)
+    {
+        var fix = Assert.Single(Fails(source).Diagnostic.Fixes);
+
+        Assert.Equal(corrected, Applied(source, fix));
+        Assert.Equal(confidence, fix.Confidence);
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(corrected);
+    }
+
+    [Fact]
+    public void An_unknown_keyword_is_underlined_and_replaced() =>
+        Assert.Equal(
+            """
+            error: Unknown keyword
+              ┌─ input:2:4
+              │
+            1 │ (define (f &key width) width)
+              │         -------------- f takes :width
+            2 │ (f :widht 2)
+              │    ^^^^^^ f has no :widht keyword
+
+            Did you mean :width?
+
+                (f :width 2)
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(Fails("(define (f &key width) width)\n(f :widht 2)")));
 }

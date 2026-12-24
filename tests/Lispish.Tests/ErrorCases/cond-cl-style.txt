@@ -9,3 +9,7 @@ Only a function can be called, and the first item of a list is what is called.
 But this has the value:
 
     true
+
+cond takes a test and then its result, without parentheses around each pair. Did you mean:
+
+    (cond (= x 1) :a (= x 2) :b)

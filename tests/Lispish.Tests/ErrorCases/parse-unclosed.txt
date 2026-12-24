@@ -8,4 +8,5 @@ error: Parse error
 
 Line 3 is indented as if the list opened on line 1 had been closed.
 
-    (+ x 1))
+    (define (f x)
+      (+ x 1))

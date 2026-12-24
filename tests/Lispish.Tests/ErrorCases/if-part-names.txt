@@ -1,0 +1,13 @@
+error: The parts of if are given by position
+  ┌─ if-part-names.lsp:3:5
+  │
+3 │     then "yes"
+  │     ^^^^ then is not a word to write
+
+then and else are the names of parts of if, not words to write. The parts are given by position.
+
+Did you mean:
+
+    (if (> x 0)
+        "yes"
+        "no")

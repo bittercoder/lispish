@@ -44,7 +44,6 @@ class-empty-parens: title: audit D: the whole message is the title, not a short 
 class-field-ok: label: audit D: nothing is written under the caret
 class-field-ok: next-step: audit D/F: says what is wrong, not what to do now
 class-field-ok: title: audit D: the whole message is the title, not a short kind
-cond-cl-style: next-step: audit D/F: says what is wrong, not what to do now
 cond-odd: label: audit D: nothing is written under the caret
 cond-odd: next-step: audit D/F: says what is wrong, not what to do now
 conj-set: label: audit D: nothing is written under the caret
@@ -113,9 +112,6 @@ let-clojure-shape: title: audit D: the whole message is the title, not a short k
 let-dup: label: audit D: nothing is written under the caret
 let-dup: next-step: audit D/F: says what is wrong, not what to do now
 let-dup: title: audit D: the whole message is the title, not a short kind
-let-nested: label: audit D: nothing is written under the caret
-let-nested: next-step: audit D/F: says what is wrong, not what to do now
-let-nested: title: audit D: the whole message is the title, not a short kind
 load-error: label: audit D: nothing is written under the caret
 load-error: next-step: audit D/F: says what is wrong, not what to do now
 load-error: title: audit D: the whole message is the title, not a short kind

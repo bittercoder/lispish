@@ -1,5 +1,9 @@
-error: let: expected a name to bind, got (x 1)
+error: let takes names and values in one list
   ┌─ let-nested.lsp:1:7
   │
 1 │ (let ((x 1)) x)
-  │       ^^^^^
+  │       ^^^^^ this name and value are in a list of their own
+
+Write the names and values one after another. Did you mean:
+
+    (let (x 1) x)

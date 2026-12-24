@@ -8,4 +8,5 @@ error: Parse error
 
 Remove the extra )
 
-    (+ x 1))
+    (define (f x)
+      (+ x 1))

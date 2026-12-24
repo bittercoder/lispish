@@ -8,35 +8,68 @@ public sealed partial class Evaluator
     private static EvalException NotAFunction(List call, SExprBase value) =>
         new($"Not a function: {call.First.ToSyntax()}", call.First.Position)
         {
-            Explain = where => new Diagnostic("Not a function")
+            Explain = where => AdviseNotAFunction(new Diagnostic("Not a function")
             {
                 Primary = new Label(default, $"this is {Blame.Describe(value)}"),
                 Text = "Only a function can be called, and the first item of a list is what is called.",
                 ActualIntro = "But this has the value:",
-                Actual = Blame.Shown(value),
-                Hint = NotAFunctionHint(call, where)
-            }
+                Actual = Blame.Shown(value)
+            }, call, where)
         };
 
     // A literal at the front of a list is more likely to have been meant as data.
-    private static string? NotAFunctionHint(List call, SourcePosition at) => call.First switch
+    private static Diagnostic AdviseNotAFunction(Diagnostic diagnostic, List call, SourcePosition at)
     {
-        KeywordValue keyword =>
-            $"A keyword is not a function. To look an entry up, use (get collection {keyword.ToSyntax()}).",
-        Symbol or List => null,
-        var value when call.Count == 1 && IsValue(value) => ValueAloneHint(value.ToSyntax(), at),
-        _ => $"To write a list of values, use {Written("list", call.Select(i => i.ToSyntax()))} or '{call.ToSyntax()}."
-    };
+        if (CondOfPairs(diagnostic, at) is { } cond) return cond;
+
+        return call.First switch
+        {
+            KeywordValue keyword => diagnostic with
+            {
+                Hint = $"A keyword is not a function. To look an entry up, use (get collection {keyword.ToSyntax()})."
+            },
+            Symbol or List => diagnostic,
+            var value when call.Count == 1 && IsValue(value) => AdviseValueAlone(diagnostic, value.ToSyntax(), at),
+            _ => diagnostic with
+            {
+                Hint = $"To write a list of values, use {Written("list", call.Select(i => i.ToSyntax()))} or '{call.ToSyntax()}."
+            }
+        };
+    }
 
     // The position is that of the value, so the call it is alone in is found first, and then what that is written in.
-    private static string ValueAloneHint(string value, SourcePosition at)
+    private static Diagnostic AdviseValueAlone(Diagnostic diagnostic, string value, SourcePosition at)
     {
         var hint = $"Parentheses always mean a call, so ({value}) calls {value}. To give the value itself, write it "
             + $"without them: {value}. To make a list of it, use (list {value}) or '({value}).";
-        if (EnclosingForms(at) is not [_, var outer, ..]) return hint;
+        diagnostic = diagnostic with { Hint = hint };
+        if (EnclosingForms(at) is not [_, var outer, ..]) return diagnostic;
 
-        var corrected = new List([.. outer.Select(Unwrapped)]).ToSyntax();
-        return corrected.Length > MaxCorrection ? hint : $"{hint}\n\nDid you mean:\n\n    {corrected}";
+        return Corrected(diagnostic, at.Moved(outer.Position.Line, outer.Position.Column), outer,
+            new List([.. outer.Select(Unwrapped)]), Confidence.Likely, $"Write {value} without parentheses",
+            $"{hint}\n\nDid you mean:");
+    }
+
+    // (cond ((> x 1) :a) (else :b)), with each test and its result in a list, as Scheme and Common Lisp write them.
+    private static Diagnostic? CondOfPairs(Diagnostic diagnostic, SourcePosition at)
+    {
+        if (EnclosingForms(at) is not [var clause, var form, ..]
+            || form.First is not Symbol { Package: null, Name: "cond" } || form.Count < 2
+            || !form.Rest.All(item => item is List { Count: 2 })
+            || form.Rest.First is not List first || first.First is not List || first.Position != clause.Position)
+            return null;
+
+        var flat = new System.Collections.Generic.List<SExprBase> { form.First };
+        foreach (var item in form.Rest)
+        {
+            var pair = (List)item;
+            flat.Add(pair.First is Symbol { Package: null, Name: "else" or "t" } ? BooleanValue.True : pair.First);
+            flat.Add(pair.Rest.First);
+        }
+
+        return Corrected(diagnostic, at.Moved(form.Position.Line, form.Position.Column), form, new List([.. flat]),
+            Confidence.Likely, "Take the parentheses from around each test and result",
+            "cond takes a test and then its result, without parentheses around each pair. Did you mean:");
     }
 
     // The divisor is the first zero after what is divided, or the only argument. It is underlined if it was written.

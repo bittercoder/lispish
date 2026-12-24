@@ -498,7 +498,7 @@ public sealed partial class Evaluator
         var scope = env;
         for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
         {
-            var name = LetName(rest);
+            var name = LetName(rest, form);
             // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
             // value is evaluated inside it, so that a function can call itself.
             scope = new Environment(scope);
@@ -514,14 +514,39 @@ public sealed partial class Evaluator
         : throw BadForm("let expects (let (name value...) body...)", form, env);
 
     // The name at the front of what is left of a let's bindings, which has a value after it.
-    private static Symbol LetName(List rest)
+    private static Symbol LetName(List rest, List? form = null)
     {
         if (rest.First is not Symbol { Package: null } name)
-            throw new EvalException($"let: expected a name to bind, got {rest.First.ToSyntax()}", rest.First.Position);
+        {
+            var message = $"let: expected a name to bind, got {rest.First.ToSyntax()}";
+            throw new EvalException(message, rest.First.Position)
+            {
+                Explain = form is null ? null : _ => ExplainLetPairs(form) ?? new Diagnostic(message)
+            };
+        }
+
         if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
 
         RequireBindable(name);
         return name;
+    }
+
+    // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
+    private static Diagnostic? ExplainLetPairs(List form)
+    {
+        if (form.Rest.First is not List bindings
+            || !bindings.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null }))
+            return null;
+
+        var flat = new List([.. bindings.SelectMany(pair => (List)pair)]);
+        var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);
+        return Corrected(
+            new Diagnostic("let takes names and values in one list")
+            {
+                Primary = new Label(default, "this name and value are in a list of their own")
+            },
+            form.Position, form, corrected, Confidence.Certain, "Take the parentheses from around each name and value",
+            "Write the names and values one after another. Did you mean:");
     }
 
     // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body

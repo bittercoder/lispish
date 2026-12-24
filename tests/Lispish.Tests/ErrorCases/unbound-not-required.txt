@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ unbound-not-required.lsp:2:2
+  │
+2 │ (defun twice (x) (* 2 x))
+  │  ^^^^^ nothing is named defun
+
+The module lispish.common-lisp exports defun: (require lispish.common-lisp :refer (defun))

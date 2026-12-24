@@ -17,6 +17,20 @@ public sealed partial class Evaluator
     private static SExprBase Unwrapped(SExprBase code) =>
         code is List { Count: 1 } list && IsValue(list.First) ? list.First : code;
 
+    // Shows a form written correctly: as a fix, where its text is to be had, and otherwise as code to read. The intro
+    // says what leads up to it, and ends with "Did you mean:".
+    private static Diagnostic Corrected(
+        Diagnostic diagnostic, SourcePosition at, SExprBase written, SExprBase corrected, Confidence confidence,
+        string title, string intro = "Did you mean:")
+    {
+        if (FixEdits.Rewrite(at, written, corrected, title, confidence) is { } fix)
+            return diagnostic with { Hint = intro, Fixes = [fix] };
+
+        var code = corrected.ToSyntax();
+        if (code.Length > MaxClauses) return diagnostic;
+        return diagnostic with { Hint = $"{intro}\n\n    {code}" };
+    }
+
     // then or else, written as if it said what follows it. It may be the name of a variable, which is fine.
     private static bool IsPartName(SExprBase code, Environment env) =>
         code is Symbol { Package: null, Name: "then" or "else" } name && !env.TryLookup(name, out _);
@@ -35,18 +49,20 @@ public sealed partial class Evaluator
             {
                 var names = named.Select(s => s.Name).Distinct().ToList();
                 var kept = list.Where(item => !named.Any(n => ReferenceEquals(n, item))).ToList();
-                var corrected = kept.Count is 3 or 4 ? new List([.. kept.Select(Unwrapped)]).ToSyntax() : null;
+                var fits = kept.Count is 3 or 4;
                 var are = names.Count == 1 ? "is the name of a part" : "are the names of parts";
-                return new Diagnostic(message)
+                var diagnostic = new Diagnostic("The parts of if are given by position")
                 {
-                    Text = $"{Suggest.Join(names)} {are} of if, not words to write. "
-                        + "The parts are given by position.",
-                    ExpectedIntro = "Did you mean:",
-                    Expected = corrected,
-                    Hint = corrected is not null && kept.Any(item => Unwrapped(item) != item)
-                        ? "Parentheses mean a call, so a value such as 5 is written without them."
-                        : null
+                    Primary = new Label(named[0].Position, $"{named[0].Name} is not a word to write"),
+                    Text = $"{Suggest.Join(names)} {are} of if, not words to write. The parts are given by position."
+                        + (fits && kept.Any(item => Unwrapped(item) != item)
+                            ? " Parentheses mean a call, so a value such as 5 is written without them."
+                            : "")
                 };
+                return fits
+                    ? Corrected(diagnostic, list.Position, list, new List([.. kept.Select(Unwrapped)]),
+                        Confidence.Certain, $"Take out {Suggest.Join(names)}")
+                    : diagnostic;
             }
         };
     }
@@ -59,10 +75,12 @@ public sealed partial class Evaluator
     private static EvalException BadCond(List form, Environment env) =>
         new("cond expects pairs of a test and a result", form.Position)
         {
-            Explain = form.Rest.Any(item => IsCondWord(item, env)) ? _ => ExplainCondWords(form, env) : null
+            Explain = form.Rest.Any(item => IsCondWord(item, env))
+                ? _ => ExplainCondWords(form, env, form.Position)
+                : null
         };
 
-    private static Diagnostic ExplainCondWords(List form, Environment env)
+    private static Diagnostic ExplainCondWords(List form, Environment env, SourcePosition formAt)
     {
         var kept = new System.Collections.Generic.List<SExprBase>();
         foreach (var item in form)
@@ -71,15 +89,20 @@ public sealed partial class Evaluator
             else if (((Symbol)item).Name == "else") kept.Add(BooleanValue.True);
         }
 
-        var corrected = kept.Count >= 3 && kept.Count % 2 == 1 ? new List([.. kept]).ToSyntax() : null;
-        return new Diagnostic("cond expects pairs of a test and a result")
+        var diagnostic = new Diagnostic("cond expects pairs of a test and a result")
         {
             Text = "cond takes a test and then its result, over and over, with no words to say which is which. "
-                + "For a result when no other test is true, make the last test true.",
-            ExpectedIntro = "Did you mean:",
-            Expected = corrected?.Length > MaxCorrection ? null : corrected
+                + "For a result when no other test is true, make the last test true."
         };
+        return kept.Count >= 3 && kept.Count % 2 == 1
+            ? Corrected(diagnostic, formAt, form, new List([.. kept]), Confidence.Certain,
+                "Write the tests and results without the words")
+            : diagnostic;
     }
+
+    private const string ByPositionTitle = "Take out the names of the parameters";
+    private const string ByPosition =
+        "Arguments are given by position, without the names of the parameters. Did you mean:";
 
     // A macro's arguments are not evaluated, so names written in its call are only found out by there being too many.
     private static EvalException WithNamesHint(EvalException error, MacroValue macro, List call, Environment env)
@@ -87,11 +110,8 @@ public sealed partial class Evaluator
         var takes = Listed(macro.Parameters.Select(p => p.ToSyntax()));
         if (WithoutNames(call, takes, env) is not { } corrected) return error;
 
-        return error.Placed(error.Position, error.Diagnostic with
-        {
-            Hint = "Arguments are given by position, without the names of the parameters. "
-                + $"Did you mean:\n\n    {corrected}"
-        });
+        return error.Placed(error.Position, Corrected(
+            error.Diagnostic, call.Position, call, corrected, Confidence.Certain, ByPositionTitle, ByPosition));
     }
 
     // What a function takes: the names given by position, how few and how many of those it takes, and its &key names.
@@ -189,25 +209,29 @@ public sealed partial class Evaluator
     {
         if (EnclosingForms(at) is not [var call, ..] || Called(call, env, target) is not var (called, skip, all)) return null;
 
-        var named = all.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
+        var takes = all.ToList();
+        var named = takes.Where(t => t.Positional.Contains(name) || t.Keys.Contains(name)).ToList();
         if (named.Count == 0) return null;
 
-        return new Diagnostic("Unbound symbol")
+        var diagnostic = new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),
             Text = $"{name} is the name of a parameter of {called}, not something to write before its "
                 + (named[0].Keys.Contains(name)
                     ? $"value. It is an &key parameter, so write :{name}."
-                    : "value. Arguments are given by position."),
-            ExpectedIntro = "Did you mean:",
-            // Of a member with several methods, the first that the values would fit.
-            Expected = named.Select(t => WithoutNames(call, t, env, skip)).FirstOrDefault(c => c is not null)
+                    : "value. Arguments are given by position.")
         };
+
+        // Of a member with several methods, the first that the values would fit.
+        return named.Select(t => WithoutNames(call, t, env, skip)).FirstOrDefault(c => c is not null) is { } corrected
+            ? Corrected(diagnostic, at.Moved(call.Position.Line, call.Position.Column), call, corrected,
+                takes.Count == 1 ? Confidence.Certain : Confidence.Likely, ByPositionTitle)
+            : diagnostic;
     }
 
     // The call with each parameter's name taken from before its value, or changed to a keyword for &key. It is only
     // given if every name was where its value would then go, and the number of arguments is one the function takes.
-    private static string? WithoutNames(List call, Parameters takes, Environment env, int skip = 1)
+    private static List? WithoutNames(List call, Parameters takes, Environment env, int skip = 1)
     {
         var items = call.ToArray();
         var kept = items.Take(skip).ToList();
@@ -241,13 +265,12 @@ public sealed partial class Evaluator
         }
 
         if (!changed || positional < takes.Required || positional > takes.Most) return null;
-        var corrected = new List([.. kept]).ToSyntax();
-        return corrected.Length > MaxCorrection ? null : corrected;
+        return new List([.. kept]);
     }
 
     // Names that are also variables are evaluated like any argument, so only their number gives them away. Each
     // parameter's name has to be there before a value, in order, for this to be what was meant.
-    private static string? NamedInPairs(string signature, SourcePosition at)
+    private static (List Call, List Corrected)? NamedInPairs(string signature, SourcePosition at)
     {
         // With one pair, a variable that is passed first looks just the same, so there have to be two.
         if (EnclosingForms(at, itself: true) is not [var call, ..] || call.Count < 5 || call.Count % 2 == 0)
@@ -272,8 +295,7 @@ public sealed partial class Evaluator
             values.Add(Unwrapped(items[2 * i]));
         }
 
-        var corrected = new List([.. values]).ToSyntax();
-        return corrected.Length > MaxCorrection ? null : corrected;
+        return (call, new List([.. values]));
     }
 
     // The lists, as they are in the source, around what is at a position, the innermost first. The first has it as one

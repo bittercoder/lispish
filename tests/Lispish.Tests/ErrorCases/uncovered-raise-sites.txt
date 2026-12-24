@@ -167,7 +167,6 @@ src/Lispish/Evaluator.Channels.cs | throw new EvalException($"close!: expected a
 src/Lispish/Evaluator.Channels.cs | throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error)
 src/Lispish/Evaluator.ClauseWords.cs | throw explained
 src/Lispish/Evaluator.Closures.cs | throw BadRestMarker(parameter.Position)
-src/Lispish/Evaluator.Closures.cs | throw new EvalException( $"{name}: unknown keyword {keyword.ToSyntax()}; it takes {string.Join(", ", known.Select(k => ":" + k))}", at)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("& and &key cannot be combined", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("&optional must come before & and &key", marker.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("A function needs at least one body expression", at)

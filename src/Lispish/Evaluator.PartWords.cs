@@ -39,13 +39,13 @@ public sealed partial class Evaluator
     private static EvalException BadForm(string message, List form, Environment env) =>
         new(message, form.Position)
         {
-            Explain = _ => ExplainPartWords(form, env) is { } explained
+            Explain = _ => ExplainPartWords(form, form.Position, env) is { } explained
                 ? explained with { Title = message }
                 : new Diagnostic(message)
         };
 
     // Null if no part is named, or taking the names out does not give a form that would do.
-    private static Diagnostic? ExplainPartWords(List form, Environment env, string? unbound = null)
+    private static Diagnostic? ExplainPartWords(List form, SourcePosition at, Environment env, string? unbound = null)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head || !PartsOf.TryGetValue(head.Name, out var parts))
             return null;
@@ -60,15 +60,13 @@ public sealed partial class Evaluator
         if (unbound is not null && !parts.Words.Contains(unbound) && !(bindings && followed.Contains(unbound)))
             return null;
 
-        var corrected = new List([.. kept]).ToSyntax();
         var names = named.Distinct().ToList();
-        return new Diagnostic("Unbound symbol")
+        var diagnostic = new Diagnostic("Unbound symbol")
         {
             Text = $"{Suggest.Join(names)} {(names.Count == 1 ? "is the name of a part" : "are the names of parts")} "
-                + $"of {head.Name}, not words to write. The parts are given by position.",
-            ExpectedIntro = "Did you mean:",
-            Expected = corrected.Length > MaxCorrection ? null : corrected
+                + $"of {head.Name}, not words to write. The parts are given by position."
         };
+        return Corrected(diagnostic, at, form, new List([.. kept]), Confidence.Likely, $"Take out {Suggest.Join(names)}");
 
         // A name is one that means nothing here, with something after it that it would be the name of.
         System.Collections.Generic.List<SExprBase> Without(List list, int from)

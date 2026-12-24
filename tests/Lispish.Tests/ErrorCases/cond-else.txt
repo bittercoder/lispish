@@ -1,0 +1,12 @@
+error: Unbound symbol
+  ┌─ cond-else.lsp:3:7
+  │
+3 │       else "other")
+  │       ^^^^ nothing is named else
+
+cond takes a test and then its result, over and over, with no words to say which is which. For a result when no other test is true, make the last test true.
+
+Did you mean:
+
+    (cond (= x 2) "two"
+          true "other")

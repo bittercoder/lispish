@@ -102,12 +102,22 @@ public static class DiagnosticRenderer
         }
 
         var all = changed.Split('\n');
-        var shown = lines.Where(n => n < all.Length).Select(n => all[n].TrimEnd('\r', ' ', '\t')).ToList();
-        if (shown.Count is 0 or > MaxSpan || shown.Any(l => l.Length > MaxWidth)) return null;
-        var indent = shown.Where(l => l.Length > 0).Select(l => l.Length - l.TrimStart(' ', '\t').Length)
-            .DefaultIfEmpty(0).Min();
+        lines.RemoveWhere(n => n >= all.Length);
+        if (lines.Count == 0) return null;
+
+        // With the lines that an indented one is inside, it reads as part of something.
+        var (first, last) = (lines.Min, lines.Max);
+        var start = first;
+        while (start > 0 && (all[start].Length == 0 || IndentOf(all[start]) > 0)) start--;
+        if (last - start >= MaxSpan) start = first;
+        var numbers = last - start < MaxSpan ? Enumerable.Range(start, last - start + 1) : lines;
+
+        var shown = numbers.Select(n => all[n].TrimEnd('\r', ' ', '\t')).ToList();
+        if (shown.Count > MaxSpan || shown.Any(l => l.Length > MaxWidth)) return null;
+        var indent = shown.Where(l => l.Length > 0).Select(IndentOf).DefaultIfEmpty(0).Min();
         return string.Join('\n', shown.Select(l => l.Length > indent ? l[indent..] : "")).Replace("\t", "    ");
 
+        static int IndentOf(string line) => line.Length - line.TrimStart(' ', '\t').Length;
         static int LineOf(string s, int index) => s.AsSpan(0, Math.Min(index, s.Length)).Count('\n');
     }
 

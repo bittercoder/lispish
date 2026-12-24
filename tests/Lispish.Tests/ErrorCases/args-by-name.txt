@@ -1,0 +1,11 @@
+error: Unbound symbol
+  ┌─ args-by-name.lsp:2:7
+  │
+2 │ (area width 2 height 3)
+  │       ^^^^^ nothing is named width
+
+width is the name of a parameter of area, not something to write before its value. Arguments are given by position.
+
+Did you mean:
+
+    (area 2 3)

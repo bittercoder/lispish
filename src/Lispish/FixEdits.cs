@@ -194,6 +194,11 @@ internal static class FixEdits
     // An item is taken out with the space before it, and the line too if that is left empty and holds no comment.
     private static (int, int, string) Removal(string text, int start, int end)
     {
+        var next = end;
+        while (next < text.Length && text[next] is ' ' or '\t') next++;
+        // With more on its line, it is taken from in front of that, which leaves the line indented as it was.
+        if (next < text.Length && text[next] is not ('\n' or '\r' or ')' or ';')) return (start, next - start, "");
+
         var from = start;
         while (from > 0 && text[from - 1] is ' ' or '\t') from--;
         if (from > 0 && text[from - 1] == '\n')
@@ -207,10 +212,6 @@ internal static class FixEdits
                 while (from > 0 && text[from - 1] is ' ' or '\t') from--;
             }
         }
-
-        // With nothing before it in the list, it is the space after it that goes.
-        if (from > 0 && text[from - 1] == '(')
-            while (end < text.Length && text[end] is ' ' or '\t') end++;
         return (from, end - from, "");
     }
 }

@@ -1,0 +1,11 @@
+error: Unknown keyword
+  ┌─ keyword-unknown.lsp:2:4
+  │
+1 │ (define (f &key width) width)
+  │         -------------- f takes :width
+2 │ (f :widht 2)
+  │    ^^^^^^ f has no :widht keyword
+
+Did you mean :width?
+
+    (f :width 2)

@@ -42,7 +42,9 @@ public class ParseDiagnosticTests
 
             Line 4 is indented as if the list opened on line 3 had been closed.
 
-                (g (h x)) ; note
+                (define (f x)
+                  (+ x 1)
+                  (g (h x)) ; note
             """), Render("(define (f x)\n  (+ x 1)\n  (g (h x) ; note\n  x)\n"));
 
     [Fact]

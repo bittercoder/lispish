@@ -76,23 +76,20 @@ public sealed partial class Evaluator
     };
 
     // Null if no part is named in the form or its clauses.
-    private static Diagnostic? ExplainClauseWords(List form, Environment env, string? unbound = null)
+    private static Diagnostic? ExplainClauseWords(
+        List form, SourcePosition at, Environment env, string? unbound = null)
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head
             || !ClausesOf.TryGetValue(head.Name, out var shape))
             return null;
 
         var named = new System.Collections.Generic.List<string>();
-        var corrected = Correct(form, shape).ToSyntax();
+        var corrected = Correct(form, shape);
         // An unbound symbol is only explained by this if it is one of the words.
         if (named.Count == 0 || unbound is not null && !named.Contains(unbound)) return null;
 
-        return new Diagnostic("Unbound symbol")
-        {
-            Text = NotWords(named, head.Name),
-            ExpectedIntro = "Did you mean:",
-            Expected = corrected.Length > MaxClauses ? null : corrected
-        };
+        return Corrected(new Diagnostic("Unbound symbol") { Text = NotWords(named, head.Name) }, at, form, corrected,
+            Confidence.Likely, $"Take out {Suggest.Join(named.Distinct().ToList())}");
 
         List Correct(List list, Clause clause)
         {
@@ -148,7 +145,7 @@ public sealed partial class Evaluator
     {
         if (!IsAboutWriting(error.Detail, ((Symbol)form.First).Name)) return error;
         var at = error.Position.IsKnown ? error.Position : form.Position;
-        return error.Explaining(at, _ => ExplainClauseWords(form, env) is { } explained
+        return error.Explaining(at, _ => ExplainClauseWords(form, form.Position, env) is { } explained
             ? explained with { Title = error.Detail }
             : error.Diagnostic);
     }
@@ -178,11 +175,15 @@ public sealed partial class Evaluator
     private static EvalException DuplicateParameter(string message, Symbol symbol, List parameters) =>
         new(message, symbol.Position)
         {
-            Explain = symbol.Name != "parameter" ? null : _ => new Diagnostic(message)
+            Explain = symbol.Name != "parameter" ? null : _ =>
             {
-                Text = NotWords(["parameter"], "a list of parameters"),
-                ExpectedIntro = "Did you mean:",
-                Expected = new List([.. parameters.Where(p => p is not Symbol { Name: "parameter" })]).ToSyntax()
+                var diagnostic = new Diagnostic(message) { Text = NotWords(["parameter"], "a list of parameters") };
+                // The list as it is written, which for (define (name a b) ...) has the name in it too.
+                if (EnclosingForms(symbol.Position) is not [var written, ..]) return diagnostic;
+                return Corrected(diagnostic,
+                    symbol.Position.Moved(written.Position.Line, written.Position.Column), written,
+                    new List([.. written.Where(p => p is not Symbol { Name: "parameter" })]), Confidence.Likely,
+                    "Take out parameter");
             }
         };
 }
