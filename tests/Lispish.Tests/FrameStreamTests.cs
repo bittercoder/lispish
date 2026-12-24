@@ -290,13 +290,36 @@ public partial class FrameStreamTests
     [InlineData("(f/sink (f/where (f/scan SALES) (> (/ 100 (int :units)) 0)) OUT :batch 4)", "line 3 of")]
     [InlineData("(f/sink (f/with (f/scan SALES) :x (/ 1 (- (int :units) 1))) OUT :batch 2)", "line 7 of")]
     [InlineData("(f/sink (f/scan SALES :types {:product :int}) OUT :batch 2)", "line 2")]
-    [InlineData("(define (check x) (if (= x \"fig\") (throw (new System.Exception \"no figs\")) x))\n(f/sink (f/with (f/scan SALES) :x (check :product)) OUT :batch 4)", "line 4 of")]
+    // Which row a function of the program's fails on is only found by calling it again, so the lines of the batch are said.
+    [InlineData("(define (check x) (if (= x \"fig\") (throw (new System.Exception \"no figs\")) x))\n(f/sink (f/with (f/scan SALES) :x (check :product)) OUT :batch 4)", "lines 2 to 5 of")]
     public void A_failed_sink_says_the_line_and_leaves_the_file(string source, string line)
     {
         using var data = new Data();
         var (message, file) = Failing(data, source);
         Assert.Contains(line, message);
         Assert.Equal("kept\n", file);
+    }
+
+    [Theory]
+    [InlineData("(f/with (f/scan SALES) :x (check (seen :units)))")]
+    [InlineData("(f/with (f/scan SALES) :x (seen :units) :y (/ 1 (- (int :x) 1)))")]
+    [InlineData("(f/with (f/scan SALES) :x ((lambda (u) (check (seen u))) :units))")]
+    [InlineData("(f/where (f/scan SALES) (lambda (row) (check (seen (get row :units)))))")]
+    [InlineData("(f/with (f/scan SALES) :x (map (lambda (u) (check (seen u))) (list :units)))")]
+    [InlineData("(-> (f/scan SALES) (f/with :x (seen :units)) (f/where (> (/ 1 (- (int :x) 1)) 0)))")]
+    [InlineData("(f/agg (f/group-by (f/scan SALES) (:k (check (seen :units)))) :n (count))")]
+    public void Finding_the_line_that_failed_does_not_call_the_programs_functions_again(string plan)
+    {
+        using var data = new Data();
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(data.Program("""
+            (define asked (atom 0))
+            (define (seen x) (swap! asked inc) x)
+            (define (check x) (if (= x 1) (throw (new System.Exception "one")) x))
+            """));
+        Assert.Throws<EvalException>(() => evaluator.EvalAll($"(f/sink {plan.Replace("SALES", $"\"{data.Path("sales.csv")}\"")} \"{data.Path("out.csv")}\" :batch 100)"));
+        var rows = File.ReadAllLines(data.Path("sales.csv")).Length - 1;
+        Assert.InRange(((IntValue)evaluator.EvalAll("(deref asked)")).Value, 0, rows);
     }
 
     [Fact]

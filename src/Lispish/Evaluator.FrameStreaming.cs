@@ -214,7 +214,8 @@ public sealed partial class Evaluator
         public string? Path { get; init; }
         public FrameValue? Batch { get; set; }
         public int[]? Lines { get; set; }
-        public System.Collections.Generic.List<Func<FrameValue, FrameValue>> Steps { get; } = [];
+        // Each step that has been done, with the expressions that it works out.
+        public System.Collections.Generic.List<(Func<FrameValue, FrameValue> Step, FrameExpression[] Works)> Steps { get; } = [];
     }
 
     // Made is, for each column that a step has made, the types that it was in the batches as they were made, which are
@@ -307,11 +308,11 @@ public sealed partial class Evaluator
                 var made = TypesMade(step, rows.Made, ref apply);
                 return (step.Verb.Short is "where" or "with" or "fill-missing" or "pivot-longer"
                     ? Steadily(rows, step, later, run, apply)
-                    : Mapped(rows, step.Site, run, apply)) with { Made = made };
+                    : Mapped(rows, step, run, apply)) with { Made = made };
             case FrameFlow.Join:
                 FrameValue? right = null;
                 var left = Open(step.Inputs[0], needed[0], ReadLater(step, later), run);
-                return Mapped(left, step.Site, run,
+                return Mapped(left, step, run,
                     frame => Apply(frame, right ??= Gather(Open(step.Inputs[1], needed[1], _ => true, run), run)));
             case FrameFlow.Head:
                 return Headed(Open(step.Inputs[0], needed[0], _ => true, run), RowCount("f/head", args[1]),
@@ -456,10 +457,10 @@ public sealed partial class Evaluator
     }
 
     // Each batch with a step done to it. What fails is said with the line of the file it failed on.
-    private static Batches Mapped(Batches input, FrameSite site, Run run, Func<FrameValue, FrameValue> step)
+    private Batches Mapped(Batches input, FrameStep done, Run run, Func<FrameValue, FrameValue> step)
     {
         var origin = input.Origin;
-        origin.Steps.Add(step);
+        origin.Steps.Add((step, Worked(done)));
         var depth = origin.Steps.Count;
 
         IEnumerable<FrameValue> Rows()
@@ -470,7 +471,7 @@ public sealed partial class Evaluator
         return new Batches(Rows(), origin);
     }
 
-    private static T Traced<T>(Origin origin, int depth, Func<T> step)
+    private T Traced<T>(Origin origin, int depth, Func<T> step)
     {
         EvalException failure;
         try
@@ -490,7 +491,7 @@ public sealed partial class Evaluator
         Func<FrameValue, FrameValue> apply)
     {
         var origin = input.Origin;
-        origin.Steps.Add(apply);
+        origin.Steps.Add((apply, Worked(step)));
         var depth = origin.Steps.Count;
 
         IEnumerable<FrameValue> Rows()
@@ -518,16 +519,32 @@ public sealed partial class Evaluator
         return input with { Rows = Rows() };
     }
 
-    // The line of the first row that fails on its own, or else the lines of the batch.
-    private static string LineOf(Origin origin, int depth)
+    private static FrameExpression[] Worked(FrameStep step) => [.. step.Arguments.OfType<FrameExpression>()];
+
+    // Whether working an expression out can call a function of the program's, which may do more than give a value.
+    private bool CallsTheProgram(FrameExpression expression) => expression switch
+    {
+        // One that has not been worked out yet would be called to see.
+        ConstantExpression constant => constant.Delayed && constant.Value is null
+                                       || constant.Value is { } value && IsFunction(value),
+        CallExpression { Member: false } call when OperatorOf(call) is null
+                                                   && !(call.Written is List { First: Symbol name }
+                                                        && IsCore(name.Name, call.Function)) => true,
+        _ => expression.Parts.Any(CallsTheProgram)
+    };
+
+    // The line of the first row that fails on its own, or else the lines of the batch. A row is tried by doing the steps
+    // to it again, which is not done where that would call the program's functions again.
+    private string LineOf(Origin origin, int depth)
     {
         var lines = origin.Lines!;
-        for (var row = 0; row < lines.Length; row++)
+        var repeatable = !origin.Steps.Take(depth).Any(s => s.Works.Any(CallsTheProgram));
+        for (var row = 0; repeatable && row < lines.Length; row++)
         {
             var frame = origin.Batch!.Slice(row, 1);
             try
             {
-                for (var i = 0; i < depth; i++) frame = origin.Steps[i](frame);
+                for (var i = 0; i < depth; i++) frame = origin.Steps[i].Step(frame);
             }
             catch (EvalException)
             {
@@ -542,7 +559,7 @@ public sealed partial class Evaluator
     {
         var origin = input.Origin;
         // Done again a row at a time, every row is taken.
-        origin.Steps.Add(frame => frame);
+        origin.Steps.Add((frame => frame, []));
 
         IEnumerable<FrameValue> Rows()
         {
@@ -612,11 +629,11 @@ public sealed partial class Evaluator
         );
 
         var origin = input.Origin;
-        origin.Steps.Add(frame =>
+        origin.Steps.Add((frame =>
         {
             Evaluate(frame);
             return frame;
-        });
+        }, [.. keys.Select(k => k.Expression), .. arguments.OfType<FrameExpression>()]));
         var depth = origin.Steps.Count;
 
         FrameValue Result()

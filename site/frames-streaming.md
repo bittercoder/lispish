@@ -104,7 +104,8 @@ rows and text in others.
 Return one type from the function, such as with `str`. `f/group-by` gives the same error for a key that mixes `int` and
 `double` where two whole numbers above 2 to the power 53 become one double.
 
-An error from a step names the line of the file. `f/head` stops reading once it has its rows, so it doesn't
+An error from a step names the line of the file. If a step up to that point calls your own function, the error names
+the lines of the batch instead. Finding the one line would call your function again. `f/head` stops reading once it has its rows, so it doesn't
 check the lines after them. It reads on if an earlier step computes a column whose type isn't known in advance.
 
 A record of a CSV or TSV file can have 1,000,000 characters. This stops a quote that's never closed from reading the
