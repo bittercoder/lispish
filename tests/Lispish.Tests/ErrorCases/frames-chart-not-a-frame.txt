@@ -1,11 +1,11 @@
 error: Expected a frame
   ┌─ frames-chart-not-a-frame.lsp:3:8
   │
-3 │ (f/bar (list (sale "apple" 3)) :x :fruit :y :units)
-  │        ^^^^^^^^^^^^^^^^^^^^^^^ this is a List
+3 │ (f/bar #({:fruit "apple"} {:units 3}) :x :fruit :y :units)
+  │        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Vector
 
-f/bar: expected a frame, but was given (#<sale :fruit "apple" :units 3>)
+f/bar: expected a frame, but was given #({:fruit "apple"} {:units 3})
 
 Make a frame of it with f/from:
 
-    (f/bar (f/from (list (sale "apple" 3))) :x :fruit :y :units)
+    (f/bar (f/from #({:fruit "apple"} {:units 3})) :x :fruit :y :units)
