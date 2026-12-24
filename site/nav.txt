@@ -70,6 +70,8 @@ frames-creating.md
 frames-files.md
 frames-selecting.md
 frames-expressions.md
+frames-grouping.md
+frames-joining.md
 frames-showing.md
 [Macros]
 macros.md

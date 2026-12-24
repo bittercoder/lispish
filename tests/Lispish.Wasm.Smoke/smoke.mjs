@@ -187,6 +187,15 @@ const tests = {
         assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
         assert.equal(output.at(-1)[1], '#("APPLE 6.00" "PEAR 2.25")');
     },
+    async 'data frames are grouped, joined and reshaped'() {
+        const output = await once(`
+            (require lispish.frames :as f)
+            (define sales (f/columns :fruit #("fig" "fig" "plum") :quarter #("q1" "q2" "q2") :sold #(1.50M 2M 3M)))
+            (define totals (f/agg (f/group-by sales :fruit) :sold (sum :sold) :mid (median :sold)))
+            (f/to-json (f/join totals (f/pivot-wider sales :names-from :quarter :values-from :sold) :on :fruit))`);
+        assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
+        assert.match(output.at(-1)[1], /fig.*3\.50.*plum/);
+    },
     async '.NET exception messages are sentences, not resource keys'() {
         const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
         assert.equal(kind, 'error');

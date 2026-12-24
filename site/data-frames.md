@@ -14,7 +14,8 @@ every row, such as orders or test results. Frames are in `lispish.frames`, a
 The page draws the frame that the example returns. A frame never changes, so you can
 [send it to a process](process-sharing.md). [Making a frame](frames-creating.md) shows the other ways to make one. See
 [reading and writing](frames-files.md) for CSV and other files, [selecting and changing](frames-selecting.md) for
-filtering and sorting, and [showing a frame](frames-showing.md) for how it's drawn.
+filtering and sorting, [grouping](frames-grouping.md) for totals, [joining and reshaping](frames-joining.md) to
+combine frames, and [showing a frame](frames-showing.md) for how it's drawn.
 
 ## Rows
 

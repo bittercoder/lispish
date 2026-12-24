@@ -93,7 +93,8 @@ returns a double, because a column has no ratios. Use `quot` for a whole number.
 Dividing integers or decimals by zero throws. Dividing doubles by zero returns `Infinity` or `NaN`. An integer result too large
 for 64 bits becomes a `BigInteger`, and the column's type becomes `:any`.
 
-`min` and `max` compare values within a row, so they need at least two.
+With two or more values, `min` and `max` compare them within a row. With one column, they [summarise
+it](frames-grouping.md#summaries-in-other-verbs), as `sum` and `mean` do.
 
 ## Text and dates
 
