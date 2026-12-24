@@ -15,6 +15,7 @@ public sealed partial class Evaluator
                 : throw new EvalException($"{name} takes {signature}", default), signature: signature, doc: doc);
 
         Define("%frame?", 1, "x", "True if x is a data frame.", args => Boolean(args[0] is FrameValue));
+        Define("%frame-bundle", 2, "frame options", "What a frame is displayed as.", args => FrameBundle(args[0], args[1]));
         Define("%frame-columns", 1, "names-and-values", "A frame from column names and their values, in pairs.",
             args => FrameFromColumns(args[0]));
         Define("%frame-rows", 2, "names rows", "A frame from column names and rows of values.",
@@ -54,6 +55,33 @@ public sealed partial class Evaluator
                 FrameColumn.Of("type", [.. columns.Select(c => new KeywordValue(TypeName(c.Type)))])
             ], columns.Length);
         });
+    }
+
+    // The bundle of a frame as show-frame draws it, from the options it was given.
+    private static MapValue FrameBundle(SExprBase value, SExprBase written)
+    {
+        var frame = AsFrame("show-frame", value);
+        var options = ItemsOf(written, () => "show-frame takes a frame, then options in pairs");
+        if (options.Count % 2 != 0) throw new EvalException("show-frame takes a frame, then options in pairs", default);
+
+        var limit = FrameDisplay.DefaultLimit;
+        for (var i = 0; i < options.Count; i += 2)
+        {
+            if (options[i] is not KeywordValue { Name: "limit" })
+                throw new EvalException($"show-frame: the only option is :limit, got {options[i].ToSyntax()}", default);
+            limit = options[i + 1] switch
+            {
+                NilValue => int.MaxValue,
+                IntValue { Value: >= 0 } rows => (int)Math.Min(rows.Value, int.MaxValue),
+                var other => throw new EvalException(
+                    $"show-frame: :limit is a number of rows, or nil for all, got {other.ToSyntax()}", default)
+            };
+        }
+
+        var bundle = MapValue.Empty.Items.ToBuilder();
+        bundle[new StringValue("text/plain")] = new StringValue(FrameDisplay.Text(frame, limit));
+        bundle[new StringValue("application/x-lispish-table")] = new StringValue(FrameDisplay.Table(frame, limit));
+        return new MapValue(bundle.ToImmutable());
     }
 
     private static string TypeName(FrameType type) => type.ToString().ToLowerInvariant();

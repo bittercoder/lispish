@@ -59,16 +59,9 @@
   "A value that is shown as JSON, which a page draws as a tree that can be opened. The data is text that is JSON already, or maps, vectors, lists, strings, numbers, booleans and nil, which are written as JSON."
   (display "application/json" (if (string? data) data (%json data))))
 
-(define (show-table columns rows)
-  "A value that is shown as a table: the names of the columns, and the rows, each a vector or list of cells. A page draws it as a table, and where it cannot it is text with the columns aligned."
-  (let (heads (map str columns)
-        cells (map (lambda (row) (map (lambda (i) (if (< i (count row)) (str (nth i row)) "")) (range 0 (count heads)))) rows)
-        widths (map (lambda (i) (apply max (map (lambda (row) (count (nth i row))) (cons heads cells))))
-                    (range 0 (count heads)))
-        line (lambda (row)
-               (.TrimEnd (join "  " (map (lambda (i) (pad-right (nth i widths) (nth i row))) (range 0 (count heads))))))
-        bundle (str "{\"columns\":" (%json columns) ",\"rows\":" (%json rows) "}"))
-    (displayed (hash-map "text/plain" (join "\n" (map line (cons heads cells))) "application/x-lispish-table" bundle) nil)))
+(define (show-frame frame & options)
+  "A value that is shown as a data frame with options: (show-frame frame :limit 100) shows its first 100 rows, and :limit nil all of them. Without show-frame, a frame shows its first 50. A page draws a table that sorts, and elsewhere it is ruled text."
+  (displayed (%frame-bundle frame options) nil))
 
 ; Pictures from bytes. A picture is told by the first bytes of it, and its data in a bundle is base64, as media types that
 ; are not text go.
@@ -151,6 +144,10 @@
             (apply list
                    (map (lambda (k) (list k (get bundle k)))
                         (cons "text/plain" (%display-order (filter (lambda (k) (not (= k "text/plain"))) (keys bundle))))))))))
+
+; A data frame (see frames.lsp) is shown as a table.
+(register-display! (lambda (x) (%frame? x))
+                   (lambda (frame) (%frame-bundle frame '())))
 
 ; Bytes that are the file of a picture are shown as one.
 (register-display! (lambda (x) (and (%bytes? x) (image-type x)))

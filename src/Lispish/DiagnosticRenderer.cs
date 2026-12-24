@@ -313,7 +313,7 @@ public static class DiagnosticRenderer
     }
 
     // As terminals show them: East Asian wide characters and emoji take two columns, combining marks none.
-    private static int WidthOf(Rune rune)
+    internal static int WidthOf(Rune rune)
     {
         if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark
             or UnicodeCategory.Format)

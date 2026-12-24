@@ -40,22 +40,8 @@ public class DisplayFormsTests
     public void MapKeysAreWrittenInTheOrderOfTheirNames() =>
         Assert.Equal("""{"a":1,"b":2,"c":3}""", Show("""(show-json {"c" 3 "a" 1 :b 2})""")!.Bundle.Single(e => e.Key == "application/json").Value);
 
-    [Fact]
-    public void ShowTableIsATableOfTextWithAnAlignedPlainText()
-    {
-        var d = Show("""(show-table #("name" "n") #(#("ann" 1) #("bob" 22)))""")!;
-        Assert.Equal("""{"columns":["name","n"],"rows":[["ann",1],["bob",22]]}""",
-            d.Bundle.Single(e => e.Key == "application/x-lispish-table").Value);
-        Assert.Equal("name  n\nann   1\nbob   22", d.PlainText);
-    }
-
-    [Fact]
-    public void LazySequencesAreWrittenAsJsonArraysToo() =>
-        Assert.Equal("""{"columns":["n"],"rows":[[1],[2]]}""",
-            Show("""(show-table #("n") (map (lambda (i) (map inc (list i))) (range 0 2)))""")!.Bundle.Single(e => e.Key == "application/x-lispish-table").Value);
-
     private static string Json(string source) =>
-        Show(source)!.Bundle.Single(e => e.Key is "application/json" or "application/x-lispish-table").Value;
+        Show(source)!.Bundle.Single(e => e.Key is "application/json").Value;
 
     [Fact]
     public void JsonThatIsWrittenCanAlwaysBeParsed()
@@ -83,11 +69,8 @@ public class DisplayFormsTests
     }
 
     [Fact]
-    public void ARowWithFewerCellsThanColumnsIsPadded()
-    {
-        var d = Show("""(show-table #("a" "b") #(#(1)))""")!;
-        Assert.Equal("a  b\n1", d.PlainText);
-    }
+    public void LazySequencesAreWrittenAsJsonArraysToo() =>
+        Assert.Equal("[[1],[2]]", Json("""(show-json (map (lambda (i) (map inc (list i))) (range 0 2)))"""));
 
     [Fact]
     public void ShowImageTakesOnlyAnImageMediaType()
