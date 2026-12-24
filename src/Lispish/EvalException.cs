@@ -17,6 +17,27 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>Whether the message already says which macro made the code that failed.</summary>
     internal bool InExpansion { get; init; }
 
+    /// <summary>Whether raise-error or throw raised this, to say something about what the code was given.</summary>
+    internal bool Deliberate { get; set; }
+
+    /// <summary>The same error, shown at the call of the macro that raised it.</summary>
+    internal EvalException RefusedBy(string macro, SourcePosition call)
+    {
+        var error = this;
+        return new EvalException(Detail, call, InnerException)
+        {
+            InExpansion = true, _trace = _trace,
+            Explain = _ =>
+            {
+                var shown = error.Diagnostic;
+                return shown with
+                {
+                    Primary = new Label(call, shown.Primary?.Text ?? $"the macro {macro} refused this"), Fixes = []
+                };
+            }
+        };
+    }
+
     /// <summary>What more there is to say than the message does, if anything.</summary>
     public Diagnostic? Details { get; init; }
 
@@ -125,8 +146,16 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal static EvalException Blaming(string message, Blame blame) => new(message, default) { Blame = blame };
 
     /// <summary>The same error, about another of the arguments.</summary>
-    internal EvalException Reblame(int argument) =>
-        new(Detail, default, InnerException) { Blame = Blame! with { Argument = argument }, _trace = _trace };
+    internal EvalException Reblame(int argument, int? other = null) =>
+        new(Detail, default, InnerException)
+        {
+            Blame = Blame! with
+            {
+                Argument = argument,
+                Other = Blame.Other is { } side && other is { } moved ? (moved, side.Value, side.Title) : Blame.Other
+            },
+            _trace = _trace
+        };
 
     /// <summary>
     /// For an error that a built-in module's function gives about a call of it. It is placed once it is out of the module
@@ -171,6 +200,18 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal EvalException InExpansionOf(string macro)
     {
         var suffix = $" (in expansion of {macro})";
+
+        // Nothing at the call is at fault as written, so it says where to look.
+        Diagnostic Said(Diagnostic made) => made with
+        {
+            Title = made.Title + suffix,
+            Primary = made.Primary is { Text: null } primary
+                ? primary with { Text = $"in the code that {macro} makes of this" }
+                : made.Primary,
+            Hint = made.Hint ?? $"(macroexpand-1 '({macro} ...)) shows the code that was made."
+        };
+
+        var error = this;
         return new(Detail + suffix, Position, InnerException)
         {
             InExpansion = true,
@@ -179,10 +220,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
             CallAt = CallAt,
             Within = Within,
             _trace = _trace,
-            Details = Details is null ? null : Details with { Title = Details.Title + suffix },
-            Explain = Explain is not { } explain ? null : at => explain(at) is var made
-                ? made with { Title = made.Title + suffix }
-                : made
+            Explain = _ => Said(error.Diagnostic)
         };
     }
 
@@ -193,6 +231,7 @@ public class EvalException(string message, SourcePosition position, Exception? c
         {
             Fault = Fault,
             InExpansion = InExpansion, Details = Details, Explain = Explain, Blame = Blame, CallAt = CallAt,
+            Deliberate = Deliberate,
             Within = Within, _trace = _trace
         };
 

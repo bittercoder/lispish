@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ macro-unquote-tilde.lsp:2:10
+  │
+2 │ (println ~total)
+  │          ^^^^^^ nothing is named ~total
+
+Lispish unquotes with , and ,@ inside a ` template, not with ~.

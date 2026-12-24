@@ -32,14 +32,7 @@ let-dup: title: audit D: the whole message is the title, not a short kind
 load-error: label: audit D: nothing is written under the caret
 load-error: next-step: audit D/F: says what is wrong, not what to do now
 load-error: title: audit D: the whole message is the title, not a short kind
-m-checkarg: label: audit D: nothing is written under the caret
-m-checkarg: next-step: audit D/F: says what is wrong, not what to do now
-m-checkarg: title: audit D: the whole message is the title, not a short kind
-m-raise: label: audit D: nothing is written under the caret
-macro-expansion-error: label: audit D: nothing is written under the caret
-macro-raise: label: audit D: nothing is written under the caret
 macro-raise: next-step: audit D/F: says what is wrong, not what to do now
-macro-unbound-inside: next-step: audit D/F: says what is wrong, not what to do now
 module-missing: label: audit D: nothing is written under the caret
 module-missing: next-step: audit D/F: says what is wrong, not what to do now
 module-missing: title: audit D: the whole message is the title, not a short kind
@@ -84,9 +77,6 @@ net-wrong-args: label: audit D: nothing is written under the caret
 parse-odd-map: next-step: audit D/F: says what is wrong, not what to do now
 percent-leak6: next-step: audit D/F: says what is wrong, not what to do now
 process-crash-unbound: next-step: audit D/F: says what is wrong, not what to do now
-quasi-splice: label: audit D: nothing is written under the caret
-quasi-splice: next-step: audit D/F: says what is wrong, not what to do now
-quasi-splice: title: audit D: the whole message is the title, not a short kind
 read-file-missing: clr-name: the hint is code that calls .NET, which is how Lispish does this
 require-error: label: audit D: nothing is written under the caret
 require-error: next-step: audit D/F: says what is wrong, not what to do now
@@ -100,7 +90,6 @@ type-names-bigdouble: label: audit D: nothing is written under the caret
 type-names-bigdouble: next-step: audit D/F: says what is wrong, not what to do now
 type-names-bigdouble: title: audit D: the whole message is the title, not a short kind
 type-reduce: label: audit D: nothing is written under the caret
-type-sort: label: audit D: nothing is written under the caret
 unbound-in-function: next-step: audit D/F: says what is wrong, not what to do now
 union-wrong-value: label: audit D: nothing is written under the caret
 unquote-outside: label: audit D: nothing is written under the caret

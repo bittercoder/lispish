@@ -1,7 +1,7 @@
 error: Wrong number of arguments
-  ┌─ doseq-no-coll.lsp:1:1
+  ┌─ doseq-no-coll.lsp:1:8
   │
 1 │ (doseq (x) (println x))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^ doseq needs a name and what it is over
+  │        ^^^ doseq needs a name and what it is over
 
 Write it as (doseq (x items) (println x)).

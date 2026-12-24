@@ -16,12 +16,31 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
 
     public string? Hint { get; init; }
 
+    /// <summary>
+    /// For two arguments that only clash with each other, so that neither is expected: the other one, and what is said
+    /// of the two.
+    /// </summary>
+    public (int Argument, SExprBase Value, string Title)? Other { get; init; }
+
     /// <summary>For an argument that is wrong for another reason than its type: the title, and what to say under it.</summary>
     public (string Title, string Note)? Fault { get; init; }
 
     /// <summary>The diagnostic. It is mapped if the argument's own expression can be underlined.</summary>
-    public Diagnostic Explain(bool mapped)
+    public Diagnostic Explain(bool mapped, SourcePosition other = default)
     {
+        if (Other is var (argument, value2, heading))
+        {
+            var (first, second) = argument < Argument ? (value2, Actual) : (Actual, value2);
+            return new Diagnostic(heading)
+            {
+                Primary = mapped ? new Label(default, $"this is {Describe(Actual)}") : null,
+                Secondary = mapped && other.IsKnown ? [new Label(other, $"this is {Describe(value2)}")] : [],
+                Text = $"{Function} compares two values of one kind, and was given {Shown(first)}, {Describe(first)}, "
+                    + $"and {Shown(second)}, {Describe(second)}.",
+                Hint = Hint
+            };
+        }
+
         if (Fault is var (title, note))
             return new Diagnostic(title) { Primary = mapped ? new Label(default, note) : null, Hint = Hint };
 

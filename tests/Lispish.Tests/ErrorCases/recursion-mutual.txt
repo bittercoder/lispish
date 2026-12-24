@@ -1,18 +1,13 @@
-error: Type mismatch
+error: Values of different kinds
   ┌─ recursion-mutual.lsp:1:25
   │
 1 │ (define (ev n) (if (= n 0) true (od (- n 1))))
+  │                       - this is a String
   │                         ^ this is an Integer
 
-The = function expects this argument to be of this type:
+= compares two values of one kind, and was given "x", a String, and 0, an Integer.
 
-    String
-
-But this argument has this value:
-
-    0
-
-It is compared with "x", which is a String, and = takes two values of one kind. (equals a b) is false for two kinds, and never an error.
+(equals a b) is false for two kinds, and never an error.
 
 Called from:
 

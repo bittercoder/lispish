@@ -128,13 +128,14 @@ public sealed partial class Evaluator
     {
         if (written is Symbol { Package: null } name)
             for (var scope = env; scope is not null; scope = scope.Parent)
-                if (scope.Closure is { } closure && closure.Parameters.Contains(name.Name)
+                if ((scope.Closure is { } closure && closure.Parameters.Contains(name.Name)
+                        || scope.Expanding is { } expanding && NamesIn(expanding.Macro.Parameters).Contains(name.Name))
                     && scope.TryLookup(name.Name, out var value))
                     return raised with { Scope = scope, Parameter = name.Name, Value = value };
 
-        throw new EvalException(
-            $"raise-error: :blame names a parameter of a function around it, and {written.ToSyntax()} is not one",
-            written.Position);
+        throw BadOption(
+            $"raise-error: :blame names a parameter of a function or macro around it, and {written.ToSyntax()} is not one",
+            written.Position, "this is not such a parameter", "Name one of the parameters, as they are written there.");
     }
 
     // (check-on-error parameter test expected expression) gives the expression's value. If that fails and the test is
@@ -199,7 +200,8 @@ internal sealed record Raised
                 value = list.Skip(item).First();
         }
 
-        var function = Scope?.Closure!.Name;
+        var function = Scope?.Closure?.Name ?? Scope?.Expanding?.Macro.Name;
+        var sort = Scope?.Expanding is null ? "function" : "macro";
         var said = Message ?? Exception?.Message;
         var detail = said ?? (function is null ? "" : $"{function}: ") + ((Expected, value) switch
         {
@@ -214,6 +216,7 @@ internal sealed record Raised
 
         return new EvalException(detail, at, Exception)
         {
+            Deliberate = Scope is null,
             CallAt = Scope?.CalledAt ?? default,
             Within = at.IsKnown ? null : Scope,
             Explain = _ => new Diagnostic(title)
@@ -222,7 +225,7 @@ internal sealed record Raised
                 Text = said is not null && said != title ? said : null,
                 Expected = Expected,
                 ExpectedIntro = !blames ? "Expected:"
-                    : $"{(function is null ? "This" : $"The {function}")} function expects this argument to be:",
+                    : $"{(function is null ? "This" : $"The {function}")} {sort} expects this argument to be:",
                 Actual = actual is null ? null : Blame.Shown(actual),
                 ActualIntro = !blames ? "But found:"
                     : Expected is null ? mapped ? "This argument has this value:" : "It was given this value:"
@@ -240,12 +243,25 @@ internal sealed record Raised
             Fixes.Count == 1 ? Confidence : Confidence.Suggestion)).OfType<Fix>()
     ];
 
-    private bool IsRest =>
-        Scope!.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[^1];
+    private bool IsRest => Scope!.Expanding is { } expanding
+        ? expanding.Macro.Parameters is { Count: >= 2 } all && all.Last() is Symbol last && last.Name == Parameter
+          && all.Skip(all.Count - 2).First() is Symbol { Name: "&" }
+        : Scope.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[^1];
 
     // Where the argument for the blamed parameter was written, or else where the call was.
     private (SourcePosition At, bool Mapped) Written()
     {
+        // A macro is given the code itself, which says where it was written.
+        if (Scope!.Expanding is var (_, macroCall))
+        {
+            var code = Value is List many && IsRest && (Item ?? (many.Count == 1 ? 0 : null)) is { } n && n < many.Count
+                ? many.Skip(n).First()
+                : IsRest ? null : Value;
+            return code is { Position.IsKnown: true } && code.Position != macroCall.Position
+                ? (code.Position, true)
+                : (macroCall.Position, false);
+        }
+
         var (closure, call, calledAt) = (Scope!.Closure!, Scope.Call, Scope.CalledAt);
         var index = closure.Parameters.IndexOf(Parameter!);
 

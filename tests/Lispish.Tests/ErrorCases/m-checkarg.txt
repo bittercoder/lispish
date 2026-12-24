@@ -1,5 +1,13 @@
-error: raise-error: :blame names a parameter of a function around it, and x is not one
-  ┌─ m-checkarg.lsp:1:28
+error: Bad argument
+  ┌─ m-checkarg.lsp:2:4
   │
-1 │ (defmacro m (x) (check-arg x (symbol? x) "a name") x)
-  │                            ^
+2 │ (m 5)
+  │    ^ this is an Integer
+
+The m macro expects this argument to be:
+
+    a name
+
+But this argument has this value:
+
+    5

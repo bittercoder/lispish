@@ -184,13 +184,16 @@ public sealed partial class Evaluator
         if (form.Count != 2) throw BadForm("throw expects (throw exception)", form, env);
 
         var value = Eval(form[1], env);
-        throw Observed(form, value switch
+        var raised = value switch
         {
             // An error from Lispish that was caught goes on as it was.
             DotNetObject { Value: EvalException error } => error.Again(form.Position),
             DotNetObject { Value: Exception exception } =>
                 new EvalException(exception.Message, form.Position, exception),
             _ => new EvalException($"throw expects an exception, got {value.ToSyntax()}", form.Position)
-        });
+        };
+        // One that was caught and is thrown again is still about where it happened.
+        if (value is DotNetObject { Value: not EvalException and Exception }) raised.Deliberate = true;
+        throw Observed(form, raised);
     }
 }

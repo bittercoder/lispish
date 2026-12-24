@@ -1,5 +1,7 @@
-error: unquote-splicing (,@): expected a list or sequence, got 5
+error: Nothing to splice
   ┌─ quasi-splice.lsp:1:5
   │
 1 │ `(a ,@5)
-  │     ^^^
+  │     ^^^ this is an Integer, not a list
+
+To put in one value, write , rather than ,@.

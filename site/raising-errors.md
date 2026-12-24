@@ -144,6 +144,22 @@ A `catch` inside the function sees the argument's line and column too. So does a
 The error never reads a lazy sequence to show it, as it may be endless. What hasn't been produced is shown as `...`. A
 call that passes its checks only pays for the test.
 
+### In a macro
+
+In [a macro](macros.md), `:blame` can name one of the macro's parameters. The underline goes under the code that was
+passed for it.
+
+```lisp
+(defmacro defconstant (name value)
+  (check-arg name (symbol? name) "a name")
+  `(define ,name ,value))
+
+(defconstant 5 10)
+;error> defconstant: expected a name, got 5
+```
+
+A `raise-error` or `throw` in a macro that blames nothing is shown at the call of the macro.
+
 ## Checking only after a failure
 
 `(check-on-error parameter test expected expression)` returns the value of the expression. The test runs only if the

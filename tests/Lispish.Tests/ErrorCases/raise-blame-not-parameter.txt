@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-blame-not-parameter.lsp:3:30
+  │
+3 │     (raise-error "no" :blame y)))
+  │                              ^ this is not such a parameter
+
+raise-error: :blame names a parameter of a function or macro around it, and y is not one
+
+Name one of the parameters, as they are written there.
+
+Called from:
+
+    raise-blame-not-parameter.lsp:4:1, calling f

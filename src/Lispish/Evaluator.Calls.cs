@@ -181,7 +181,8 @@ public sealed partial class Evaluator
     // A macro of the core library is written by the program as any form is, so an error at its call does not say that it
     // was in an expansion.
     private bool IsCoreMacro(string name) =>
-        _global.TryLookup(name, out var value) && value is MacroValue { DefinedAt.IsKnown: false };
+        _global.TryLookup(name, out var value) && value is MacroValue macro
+        && (!macro.DefinedAt.IsKnown || macro.Environment.ModuleName?.StartsWith("lispish.", StringComparison.Ordinal) == true);
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
@@ -192,14 +193,17 @@ public sealed partial class Evaluator
         error.Fault is not null ? at.IsKnown ? error.Located(call, at) : error
         : PlaceOn(error, error.Blame is { } blame && call is not null && blame.Argument + 1 < call.Count
             ? call[blame.Argument + 1]
-            : null, at);
+            : null, at,
+            error.Blame?.Other is { } side && call is not null && side.Argument + 1 < call.Count ? call[side.Argument + 1] : null);
 
-    private static EvalException PlaceOn(EvalException error, SExprBase? written, SourcePosition at)
+    private static EvalException PlaceOn(
+        EvalException error, SExprBase? written, SourcePosition at, SExprBase? other = null)
     {
         if (error.Blame is not { } blame) return error.At(at);
 
         var mapped = written is { Position.IsKnown: true } && written.Position != at;
-        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped));
+        var beside = other is { Position.IsKnown: true } && other.Position != at ? other.Position : default;
+        return error.Placed(mapped ? written!.Position : at, blame.Explain(mapped, beside));
     }
 
     private static SExprBase CallBuiltin(

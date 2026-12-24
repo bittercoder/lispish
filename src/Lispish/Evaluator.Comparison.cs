@@ -31,7 +31,7 @@ public sealed partial class Evaluator
 
     private static void RequireArguments(IReadOnlyList<SExprBase> args, string name)
     {
-        if (args.Count == 0) throw new EvalException($"{name} needs at least one argument", default);
+        if (args.Count == 0) throw EvalException.Misused($"{name} needs at least one argument");
     }
 
     // True when every adjacent pair passes. All pairs are compared, so a type error is reported wherever it is.
@@ -48,7 +48,7 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (e.Blame is { } blame)
         {
-            throw e.Reblame(i - 1 + blame.Argument);
+            throw e.Reblame(i - 1 + blame.Argument, i - 1 + blame.Other?.Argument);
         }
 
         return Boolean(result);
@@ -68,7 +68,7 @@ public sealed partial class Evaluator
                 }
                 catch (EvalException e) when (e.Blame is { } blame)
                 {
-                    throw e.Reblame(blame.Argument == 0 ? i : j);
+                    throw e.Reblame(blame.Argument == 0 ? i : j, blame.Other?.Argument == 0 ? i : j);
                 }
             }
         return Boolean(result);
@@ -151,21 +151,27 @@ public sealed partial class Evaluator
 
     private static EvalException CannotCompare(SExprBase a, SExprBase b, string name)
     {
-        // Only a pair of numbers can be fixed with a cast.
-        var hint = IsNumber(a) && IsNumber(b) ? "; convert one first, e.g. with (double x) or (decimal x)" : "";
-        // It is the second that is at fault, unless the first is of a kind that the function cannot take at all.
-        var unordered = name is not ("=" or "/=") && !IsNumber(a) && a is not (CharacterValue or DotNetObject);
-        var blame = unordered
-            ? new Blame(0, name, "Number or Character", a) { Every = true }
-            : new Blame(1, name, IsNumber(a) && !IsNumber(b) ? "Number" : Blame.TypeName(a), b);
-        if (hint.Length > 0) blame = blame with { Hint = "Convert one first, e.g. with (double x) or (decimal x)." };
-        // Equality has no side that is wrong on its own, so the other value is shown as well.
-        else if (name is "=" or "/=")
-            blame = blame with
-            {
-                Hint = $"It is compared with {Blame.Shown(a)}, which is {Blame.Describe(a)}, and {name} takes two values "
-                    + "of one kind. (equals a b) is false for two kinds, and never an error."
-            };
-        return EvalException.Blaming($"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{hint}", blame);
+        var equality = name is "=" or "/=";
+        var numbers = IsNumber(a) && IsNumber(b);
+        var suffix = numbers ? "; convert one first, e.g. with (double x) or (decimal x)" : "";
+        var message = $"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{suffix}";
+
+        // Two values that could each be ordered, or any two for equality, are only wrong together.
+        if (equality || Ordered(a) && Ordered(b))
+        {
+            var hint = numbers ? "Convert one first, e.g. with (double x) or (decimal x)."
+                : equality ? "(equals a b) is false for two kinds, and never an error."
+                : "To compare a character by its code, convert it first with (int c).";
+            var title = equality ? "Values of different kinds" : "Values that cannot be compared";
+            return EvalException.Blaming(message,
+                new Blame(1, name, "", b) { Hint = hint, Other = (0, a, title) });
+        }
+
+        // It is the second that is at fault, unless the first is of a kind that cannot be ordered at all.
+        return EvalException.Blaming(message, Ordered(a)
+            ? new Blame(1, name, IsNumber(a) ? "Number" : "Character", b)
+            : new Blame(0, name, "Number or Character", a) { Every = true });
+
+        static bool Ordered(SExprBase x) => IsNumber(x) || x is CharacterValue or DotNetObject;
     }
 }

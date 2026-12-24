@@ -144,7 +144,14 @@ public sealed partial class Evaluator
             if (value is NilValue) return;
             if (!Sequences.IsSequence(value))
                 throw new EvalException(
-                    $"unquote-splicing (,@): expected a list or sequence, got {value.ToSyntax()}", splice.Position);
+                    $"unquote-splicing (,@): expected a list or sequence, got {value.ToSyntax()}", splice.Position)
+                {
+                    Explain = _ => new Diagnostic("Nothing to splice")
+                    {
+                        Primary = new Label(default, $"this is {Blame.Describe(value)}, not a list"),
+                        Hint = "To put in one value, write , rather than ,@."
+                    }
+                };
             for (var rest = (ISequence)value; rest.TryUncons(out var first, out var next); rest = next)
                 items.Add(first);
         }

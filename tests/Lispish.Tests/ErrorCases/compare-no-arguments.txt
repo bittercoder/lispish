@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ compare-no-arguments.lsp:1:1
+  │
+1 │ (<)
+  │ ^^^ < needs its x argument
+
+< is written:
+
+    (< x & more)

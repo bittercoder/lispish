@@ -174,6 +174,9 @@ public sealed partial class Evaluator
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);
 
+        if (name.StartsWith('~') && name.Length > 1)
+            return ("Lispish unquotes with , and ,@ inside a ` template, not with ~.", []);
+
         if (NumberHint(name) is { } number) return (number, []);
         if (ForeignNames.Hint(name) is { } foreign) return (foreign, []);
 

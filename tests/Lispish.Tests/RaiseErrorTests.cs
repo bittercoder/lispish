@@ -141,7 +141,7 @@ public sealed class RaiseErrorTests : IDisposable
 
     [Fact]
     public void Blaming_what_is_not_a_parameter_says_so() =>
-        Assert.StartsWith("raise-error: :blame names a parameter of a function around it, and y is not one",
+        Assert.StartsWith("raise-error: :blame names a parameter of a function or macro around it, and y is not one",
             Fails("(define (f x) (let (y x) (raise-error \"no\" :blame y)))\n(f 1)").Detail);
 
     [Fact]

@@ -1,0 +1,14 @@
+error: Values of different kinds
+  ┌─ compare-kinds.lsp:1:21
+  │
+1 │ (define (ev n) (= n 0))
+  │                   - this is a String
+  │                     ^ this is an Integer
+
+= compares two values of one kind, and was given "x", a String, and 0, an Integer.
+
+(equals a b) is false for two kinds, and never an error.
+
+Called from:
+
+    compare-kinds.lsp:2:1, calling ev

@@ -200,6 +200,9 @@ public sealed class Environment(Environment? parent = null)
     internal List? Call { get; init; }
     internal SourcePosition CalledAt { get; init; }
 
+    // For the scope a macro's body runs in: the macro and the call of it, so that raise-error can blame what was written.
+    internal (MacroValue Macro, List Call)? Expanding { get; init; }
+
     /// <summary>
     /// The scope in which the function or macro being run here was defined, or this scope if none is being run. A
     /// lambda is part of what it is written in, so it is passed over, unless there is nothing around it.

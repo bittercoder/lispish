@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ macro-pattern-atom.lsp:2:14
+  │
+2 │ (dolist-like 5)
+  │              ^ dolist-like takes a list here, as (x coll)
+
+Put it in a list, as (x coll).

@@ -267,7 +267,7 @@ public sealed partial class Evaluator
             && (known.Generation is null || known.Generation == generation && known.ForAsync == forAsync))
             return known.Code;
 
-        var scope = new Environment(macro.Environment) { Frame = Frame.Call };
+        var scope = new Environment(macro.Environment) { Frame = Frame.Call, Expanding = (macro, call) };
         try
         {
             Destructure(macro, macro.Parameters, call.Rest, scope, call.Position, nested: false, call);
@@ -289,6 +289,11 @@ public sealed partial class Evaluator
             foreach (var expression in macro.Body) result = Eval(expression, scope);
             code = ToCode(result, macro, call.Position);
         }
+        // What a macro raises on purpose is about the call of it, as what a function raises is about its argument.
+        catch (EvalException e) when (e.Deliberate && call.Position.IsKnown)
+        {
+            throw e.RefusedBy(macro.Name, call.Position);
+        }
         finally
         {
             asked = _expansionAsked;
@@ -300,7 +305,8 @@ public sealed partial class Evaluator
     }
 
     private static void Destructure(
-        MacroValue macro, List pattern, List arguments, Environment scope, SourcePosition at, bool nested, List? call = null)
+        MacroValue macro, List pattern, List arguments, Environment scope, SourcePosition at, bool nested, List? call = null,
+        SourcePosition written = default)
     {
         var variadic = pattern.Count >= 2 && IsRestMarker(pattern[pattern.Count - 2]);
         var required = pattern.Count - (variadic ? 2 : 0);
@@ -308,18 +314,19 @@ public sealed partial class Evaluator
             // Within a parameter that takes a list apart, it is that pattern which was not matched.
         {
             if (!nested) throw WrongArity(macro, arguments.Count, at, call);
-            var message = $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s)"
-                + $" for {pattern.ToSyntax()} but was given {arguments.Count}";
-            throw LoopShape(macro.Name) is { } shape
-                ? new EvalException(message, at)
+            var count = (variadic ? "at least " : "") + required;
+            var shape = LoopShape(macro.Name);
+            throw new EvalException(
+                $"The macro {macro.Name} takes {count} argument(s) for {pattern.ToSyntax()} but was given {arguments.Count}", at)
+            {
+                Explain = _ => new Diagnostic("Wrong number of arguments")
                 {
-                    Explain = _ => new Diagnostic("Wrong number of arguments")
-                    {
-                        Primary = new Label(default, $"{macro.Name} needs a name and what it is over"),
-                        Hint = $"Write it as {shape}."
-                    }
+                    Primary = new Label(written.IsKnown && written != at ? written : default, shape is null
+                        ? $"{macro.Name} takes {pattern.ToSyntax()} here, and this has {arguments.Count}"
+                        : $"{macro.Name} needs a name and what it is over"),
+                    Hint = shape is null ? $"Write it as {pattern.ToSyntax()}." : $"Write it as {shape}."
                 }
-                : new EvalException(message, at);
+            };
         }
 
         var parameters = pattern;
@@ -330,7 +337,8 @@ public sealed partial class Evaluator
         void Bind(SExprBase parameter, SExprBase argument)
         {
             if (parameter is Symbol symbol) scope.Define(symbol.Name, argument);
-            else if (argument is List list) Destructure(macro, (List)parameter, list, scope, at, nested: true);
+            else if (argument is List list)
+                Destructure(macro, (List)parameter, list, scope, at, nested: true, written: list.Position);
             else
                 throw new EvalException(
                     $"The macro {macro.Name} expects {parameter.ToSyntax()} here, but was given {argument.ToSyntax()}",
@@ -352,6 +360,7 @@ public sealed partial class Evaluator
     private static string? LoopShape(string macro) => macro switch
     {
         "dotimes" => "(dotimes (i 10) (println i))",
+        "dolist" => "(dolist (x items) (println x))",
         "doseq" => "(doseq (x items) (println x))",
         "doseq-chan" => "(doseq-chan (x in) (println x))",
         _ => null

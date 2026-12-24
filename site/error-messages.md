@@ -108,7 +108,9 @@ another built-in. The whole call is underlined then, and the value is shown.
 This covers arithmetic, conversions, comparisons, the list and sequence functions, record readers and `satisfies?`. It
 also covers the items of `mutable-set` and `mutable-dict`, including a nil or repeated key, and a zero you divide by.
 
-For your own functions, see [raising your own errors](raising-errors.md).
+A comparison of two kinds, such as `(= 0 "x")`, underlines both values, as neither is wrong on its own.
+
+For your own functions and macros, see [raising your own errors](raising-errors.md).
 
 ## Fixes
 

@@ -9,7 +9,8 @@
         (catch System.Exception e
           (raise-error (str "cannot order " (pr-str a) " and " (pr-str b))
                        :title "Values that cannot be ordered"
-                       :hint "Numbers and strings order among their own kind. To order other values, sort by a key, as in (sort-by (lambda (x) (str x)) items)."
+                       :label "these cannot be put in order"
+                       :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items)."
                        :exception e)))))
 
 ; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first

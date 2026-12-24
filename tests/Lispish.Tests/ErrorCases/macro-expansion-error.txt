@@ -2,7 +2,7 @@ error: Type mismatch (in expansion of bad)
   ┌─ macro-expansion-error.lsp:2:1
   │
 2 │ (bad 1)
-  │ ^^^^^^^
+  │ ^^^^^^^ in the code that bad makes of this
 
 The + function expects arguments of this type:
 
@@ -11,3 +11,5 @@ The + function expects arguments of this type:
 But it was given this value:
 
     "a"
+
+(macroexpand-1 '(bad ...)) shows the code that was made.

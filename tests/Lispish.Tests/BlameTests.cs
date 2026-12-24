@@ -61,8 +61,6 @@ public sealed class BlameTests
     [InlineData("(< 1 \"a\")", 6, "this is a String")]
     [InlineData("(< 1 2 \"a\")", 8, "this is a String")]
     [InlineData("(< \"a\" 1)", 4, "this is a String")]
-    [InlineData("(= 1 1 :a)", 8, "this is a Keyword")]
-    [InlineData("(/= 1 2 \"a\")", 9, "this is a String")]
     // lists and sequences
     [InlineData("(cons 1 2)", 9, "this is an Integer")]
     [InlineData("(first 5)", 8, "this is an Integer")]

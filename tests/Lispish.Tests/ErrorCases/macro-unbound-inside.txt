@@ -3,3 +3,5 @@ error: Unbound symbol (in expansion of m)
   │
 2 │ (m)
   │ ^^^ nothing is named frobnicate
+
+(macroexpand-1 '(m ...)) shows the code that was made.

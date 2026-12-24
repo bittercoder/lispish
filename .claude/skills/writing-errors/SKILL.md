@@ -163,7 +163,8 @@ But this argument has this value:
 swap! calls the function with the atom's value. To set the atom to 5, write (reset! a 5).
 ```
 
-Two arguments that only clash with each other (`(= 0 "x")`) need both labelled. Don't call one of them "expected".
+Two arguments that only clash with each other (`(= 0 "x")`) need both labelled. Don't call one of them "expected". In
+C#, give the `Blame` its `Other` argument.
 
 ### Wrong number of arguments
 
@@ -251,9 +252,9 @@ Underline the part that's wrong, say the shape, and show the reader's own code r
 (`BadIf`, `BadCond`, `WithNamesHint` and `ExplainClauseWords` in `Evaluator.Corrections.cs` and
 `Evaluator.ClauseWords.cs` do this). In C#, pass the sub-form's `Position`, not the form's.
 
-For a macro, validate in the macro and use `raise-error`. **Missing:** a macro can't yet underline one of its
-arguments. `check-arg` fails inside `defmacro` ("x is not one"), and `raise-error` underlines itself. Don't paper over
-it; if your macro needs it, build the machinery or report the gap.
+For a macro, validate in the macro. `check-arg`, or `raise-error` with `:blame`, naming a parameter of the macro,
+underlines the code that was passed for it. A `raise-error` or `throw` that blames nothing is shown at the macro's call.
+For a part inside an argument, such as one clause, use `%syntax-error` or `%unknown-word` (built-in libraries only).
 
 Bad, today:
 
