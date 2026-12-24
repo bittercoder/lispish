@@ -5,3 +5,5 @@ error: Unbound symbol
   │  ^^^^^^^^^^ nothing is named book-titel
 
 The record book has no field titel. Its fields are title and pages. Did you mean book-title?
+
+    (book-title b)

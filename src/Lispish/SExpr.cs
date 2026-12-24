@@ -540,6 +540,10 @@ public readonly record struct SourcePosition
         }
     }
 
+    /// <summary>Another place in the same source.</summary>
+    internal SourcePosition Moved(int line, int column) =>
+        new(FileId == EntryFile ? line | Entry << LineBits : line, column, FileId);
+
     /// <summary>The same place, in a file that <see cref="Intern"/> gave a number.</summary>
     internal SourcePosition In(int file) => new(Line, Column, file);
 

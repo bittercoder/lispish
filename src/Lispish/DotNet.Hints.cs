@@ -7,10 +7,15 @@ internal static partial class DotNet
     private static EvalException UnknownType(string name, SourcePosition at) =>
         new($"Unknown .NET type: {name}", at)
         {
-            Explain = _ => new Diagnostic("Unknown .NET type")
+            Explain = where =>
             {
-                Primary = new Label(default, $"no type is named {name}"),
-                Hint = Suggest.DidYouMean(TypesNamed(name[(name.LastIndexOf('.') + 1)..]))
+                var near = TypesNamed(name[(name.LastIndexOf('.') + 1)..]);
+                return new Diagnostic("Unknown .NET type")
+                {
+                    Primary = new Label(default, $"no type is named {name}"),
+                    Hint = Suggest.DidYouMean(near),
+                    Fixes = FixEdits.Renames(where, name, near)
+                };
             }
         };
 
@@ -30,14 +35,19 @@ internal static partial class DotNet
     private static EvalException UnknownMember(Type type, string name, bool isStatic, SourcePosition at, string message) =>
         new(message, at)
         {
-            Explain = _ => new Diagnostic("Unknown member")
+            Explain = where =>
             {
-                Text = $"{NameOf(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
-                Hint = MemberHint(type, name, isStatic)
+                var (hint, near) = MemberHint(type, name, isStatic);
+                return new Diagnostic("Unknown member")
+                {
+                    Text = $"{NameOf(type)} has no public {(isStatic ? "static" : "instance")} member named {name}.",
+                    Hint = hint,
+                    Fixes = FixEdits.Renames(where, name, near)
+                };
             }
         };
 
-    private static string? MemberHint(Type type, string name, bool isStatic)
+    private static (string? Hint, IReadOnlyList<string> Near) MemberHint(Type type, string name, bool isStatic)
     {
         var names = MembersOf(type, isStatic ? StaticFlags : InstanceFlags)
             .Where(m => m is FieldInfo { IsSpecialName: false } or PropertyInfo or EventInfo
@@ -46,8 +56,8 @@ internal static partial class DotNet
             .Distinct()
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return Suggest.DidYouMean(Suggest.Similar(name, names))
-            ?? (names.Count == 0 ? null : $"Its members are {Suggest.Join(names)}.");
+        var near = Suggest.Similar(name, names);
+        return (Suggest.DidYouMean(near) ?? (names.Count == 0 ? null : $"Its members are {Suggest.Join(names)}."), near);
     }
 
     private const int MaxSignatures = 10;

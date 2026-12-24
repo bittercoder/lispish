@@ -5,3 +5,5 @@ error: Unbound symbol
   │    ^^^^ nothing is named totl
 
 Did you mean total?
+
+    (+ total 1)

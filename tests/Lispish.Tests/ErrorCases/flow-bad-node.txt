@@ -5,3 +5,5 @@ error: Unbound symbol
   │             ^^^^^^^^^ nothing is named flow/mapp
 
 Did you mean flow/map?
+
+    (flow f (a (flow/map inc)))

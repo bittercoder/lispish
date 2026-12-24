@@ -31,6 +31,8 @@ public sealed class HintTests : IDisposable
               │    ^^^^ nothing is named totl
 
             Did you mean total?
+
+                (+ total 1)
             """.ReplaceLineEndings("\n"),
             DiagnosticRenderer.Render(error));
     }

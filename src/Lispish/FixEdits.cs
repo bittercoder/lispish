@@ -1,0 +1,216 @@
+namespace Lispish;
+
+/// <summary>
+/// Works out the edits for the fixes that Lispish itself proposes. An edit is only made to text that is checked to say
+/// what the error is about, so code that a macro made, or that has changed, gets no fix rather than a wrong one. All of
+/// this is done only when an error is shown.
+/// </summary>
+internal static class FixEdits
+{
+    /// <summary>
+    /// A fix for each name that was probably meant by one that is written at a position, on its own or as part of a
+    /// word such as s.Lenght. A list at the position is looked at by what it starts with.
+    /// </summary>
+    public static IReadOnlyList<Fix> Renames(SourcePosition at, string written, IReadOnlyList<string> meant)
+    {
+        // A name that starts with % is for the libraries' own use.
+        var names = meant.Where(n => !n.Contains('%')).ToList();
+        var sure = names.Count == 1 ? Confidence.Likely : Confidence.Suggestion;
+        return names.Select(name => Rename(at, written, name, sure)).OfType<Fix>().ToList();
+    }
+
+    /// <summary>A fix that changes one name, or keyword, at a position. Null if it is not written there.</summary>
+    public static Fix? Rename(SourcePosition at, string written, string meant, Confidence confidence)
+    {
+        if (SourceStore.Find(at) is not { } source || Fix.OffsetOf(source.Text, at) is not { } offset) return null;
+        var text = source.Text;
+        while (offset < text.Length && (text[offset] == '(' || char.IsWhiteSpace(text[offset]))) offset++;
+
+        var end = offset;
+        while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] is not ('(' or ')' or '"' or ';')) end++;
+        var index = text[offset..end].LastIndexOf(written, StringComparison.Ordinal);
+        if (index < 0) return null;
+
+        var (from, to) = (offset + index, offset + index + written.Length);
+        if (from > offset && text[from - 1] is not ('.' or '/' or ':' or '-' or '\'') || to < end && text[to] is not ('.' or ':' or '<'))
+            return null;
+        return new Fix($"Did you mean {meant}?", [new Edit(PositionOf(at, text, from), written.Length, meant)], confidence);
+    }
+
+    /// <summary>A fix that adds a line, such as a require, at a position that starts a line.</summary>
+    public static Fix Insert(SourcePosition at, string text, string title, Confidence confidence) =>
+        new(title, [new Edit(at, 0, text)], confidence);
+
+    /// <summary>
+    /// A fix that makes the form written at a position into another, changing as little of the text as will do it, so
+    /// that its layout and comments are kept. Null if the form written there is not <paramref name="written"/>.
+    /// </summary>
+    public static Fix? Rewrite(
+        SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
+    {
+        if (SourceStore.Find(at) is not { } source || Fix.OffsetOf(source.Text, at) is not { } start
+            || Parser.EndOfExpression(source.Text, start) is not { } end)
+            return null;
+
+        var form = source.Text[start..end];
+        if (Read(form) is not { } read || read.ToSyntax() != written.ToSyntax()) return null;
+
+        var wanted = corrected.ToSyntax();
+        var changes = new System.Collections.Generic.List<(int At, int Length, string Text)>();
+        if (!Changes(form, read, corrected, changes) || Read(Made(form, changes))?.ToSyntax() != wanted)
+        {
+            // Writing it all again loses the layout, so it is only done to what is on one line.
+            if (form.Contains('\n')) return null;
+            changes = [(0, form.Length, wanted)];
+        }
+
+        return new Fix(
+            title,
+            [.. changes.Select(c => new Edit(PositionOf(at, source.Text, start + c.At), c.Length, c.Text))],
+            confidence);
+    }
+
+    private static SExprBase? Read(string text)
+    {
+        try
+        {
+            return Parser.ParseAll(text) is [var only] ? only : null;
+        }
+        catch (ParseException)
+        {
+            return null;
+        }
+    }
+
+    private static string Made(string text, System.Collections.Generic.List<(int At, int Length, string Text)> changes)
+    {
+        foreach (var (at, length, with) in changes.OrderByDescending(c => c.At).ThenByDescending(c => c.Length))
+            text = string.Concat(text.AsSpan(0, at), with, text.AsSpan(at + length));
+        return text;
+    }
+
+    private static SourcePosition PositionOf(SourcePosition inSame, string text, int offset)
+    {
+        var before = text.AsSpan(0, offset);
+        return inSame.Moved(before.Count('\n') + 1, offset - before.LastIndexOf('\n'));
+    }
+
+    // Where an expression that was read from the text starts and ends.
+    private static (int Start, int End)? Where(string text, SExprBase expression)
+    {
+        if (!expression.Position.IsKnown || Fix.OffsetOf(text, expression.Position) is not { } start
+            || Parser.EndOfExpression(text, start) is not { } end)
+            return null;
+        return (start, end);
+    }
+
+    // What to change in the text for an expression in it to read as another. False if that cannot be told.
+    private static bool Changes(
+        string text, SExprBase from, SExprBase to, System.Collections.Generic.List<(int, int, string)> changes)
+    {
+        if (from.ToSyntax() == to.ToSyntax()) return true;
+        if (Where(text, from) is not var (start, end)) return false;
+
+        if (from is List { Count: 1 } only && only.First.ToSyntax() == to.ToSyntax())
+            return Unwrap(text, start, end, changes);
+
+        if (from is not List list || to is not List wanted || text[start] != '(')
+        {
+            changes.Add((start, end - start, to.ToSyntax()));
+            return true;
+        }
+
+        var (old, made) = (list.ToArray(), wanted.ToArray());
+        var spans = old.Select(o => Where(text, o)).ToArray();
+        if (spans.Any(s => s is null)) return false;
+
+        // The cheapest way to make the old items into the new: cost[i, j] is for those from i and from j.
+        var cost = new int[old.Length + 1, made.Length + 1];
+        var step = new (int Old, int New)[old.Length + 1, made.Length + 1];
+        for (var i = old.Length; i >= 0; i--)
+        for (var j = made.Length; j >= 0; j--)
+        {
+            if (i == old.Length && j == made.Length) continue;
+            var best = int.MaxValue;
+            void Try(int taken, int givenBack, int price)
+            {
+                if (cost[i + taken, j + givenBack] + price >= best) return;
+                best = cost[i + taken, j + givenBack] + price;
+                step[i, j] = (taken, givenBack);
+            }
+
+            if (i < old.Length && j < made.Length)
+                Try(1, 1, old[i].ToSyntax() == made[j].ToSyntax() ? 0
+                    : old[i] is List { Count: 1 } one && one.First.ToSyntax() == made[j].ToSyntax() ? 1
+                    : old[i] is List && made[j] is List ? 4 : 5);
+            if (i < old.Length && old[i] is List { Count: > 1 } pair && j + pair.Count <= made.Length
+                && pair.Select((item, n) => item.ToSyntax() == made[j + n].ToSyntax()).All(same => same))
+                Try(1, pair.Count, 1);
+            if (i < old.Length) Try(1, 0, 3);
+            if (j < made.Length) Try(0, 1, 4);
+            cost[i, j] = best;
+        }
+
+        for (int i = 0, j = 0; i < old.Length || j < made.Length;)
+        {
+            var (taken, given) = step[i, j];
+            if (taken == 1 && given == 1)
+            {
+                if (!Changes(text, old[i], made[j], changes)) return false;
+            }
+            else if (taken == 1 && given > 1)
+            {
+                Unwrap(text, spans[i]!.Value.Start, spans[i]!.Value.End, changes);
+            }
+            else if (taken == 1)
+            {
+                var (from_, upTo) = spans[i]!.Value;
+                changes.Add(Removal(text, from_, upTo));
+            }
+            else
+            {
+                var at = i > 0 ? spans[i - 1]!.Value.End : start + 1;
+                changes.Add((at, 0, i > 0 ? " " + made[j].ToSyntax() : made[j].ToSyntax() + " "));
+            }
+
+            i += taken;
+            j += given;
+        }
+
+        return true;
+    }
+
+    // Takes off the brackets around an expression, leaving a space where one of them held two words apart.
+    private static bool Unwrap(string text, int start, int end, System.Collections.Generic.List<(int, int, string)> changes)
+    {
+        if (text[start] != '(' || text[end - 1] != ')') return false;
+        var openSpaced = start == 0 || char.IsWhiteSpace(text[start - 1]) || text[start - 1] == '(';
+        var closeSpaced = end == text.Length || char.IsWhiteSpace(text[end]) || text[end] is ')' or '(';
+        changes.Add((start, 1, openSpaced ? "" : " "));
+        changes.Add((end - 1, 1, closeSpaced ? "" : " "));
+        return true;
+    }
+
+    // An item is taken out with the space before it, and the line too if that is left empty and holds no comment.
+    private static (int, int, string) Removal(string text, int start, int end)
+    {
+        var from = start;
+        while (from > 0 && text[from - 1] is ' ' or '\t') from--;
+        if (from > 0 && text[from - 1] == '\n')
+        {
+            var newline = from - 1;
+            if (newline > 0 && text[newline - 1] == '\r') newline--;
+            var lineStart = text.LastIndexOf('\n', Math.Max(0, newline - 1)) + 1;
+            if (!text.AsSpan(lineStart, Math.Max(0, newline - lineStart)).Contains(';'))
+            {
+                from = newline;
+                while (from > 0 && text[from - 1] is ' ' or '\t') from--;
+            }
+        }
+
+        // With nothing before it in the list, it is the space after it that goes.
+        if (from > 0 && text[from - 1] == '(')
+            while (end < text.Length && text[end] is ' ' or '\t') end++;
+        return (from, end - from, "");
+    }
+}

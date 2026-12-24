@@ -5,3 +5,5 @@ error: Unbound symbol
   │       ^^^^^^ nothing is named countr
 
 Did you mean count?
+
+    (set! count 1)

@@ -33,6 +33,8 @@ public class DiagnosticRendererTests
               │    ^^^^ nothing is named totl
 
             Did you mean total?
+
+                (+ total 1)
             """), Render("(define total 1)\n(+ totl 1)"));
 
     [Fact]

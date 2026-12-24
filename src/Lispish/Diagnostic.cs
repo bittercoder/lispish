@@ -28,6 +28,12 @@ public sealed record Diagnostic(string Title)
     public string ActualIntro { get; init; } = "But found:";
     public string? Hint { get; init; }
 
+    /// <summary>
+    /// Ways to put it right, as edits to the source, the likeliest first. Where there is a <see cref="Hint"/> it
+    /// introduces them, and otherwise each is introduced by its title.
+    /// </summary>
+    public IReadOnlyList<Fix> Fixes { get; init; } = [];
+
     /// <summary>The calls that were waiting when the error was raised, innermost first. Tail calls are not among them.</summary>
     public IReadOnlyList<CalledFrom> Calls { get; init; } = [];
 

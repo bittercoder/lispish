@@ -34,10 +34,9 @@ public sealed partial class Evaluator
         if (slash > 0 && slash < name.Length - 1 && env.TryLookupModuleAlias(name[..slash], out var module))
         {
             var member = name[(slash + 1)..];
-            return new Diagnostic("Not exported")
+            return NotExportedBy(module, member, name[..(slash + 1)], at) with
             {
-                Primary = new Label(default, $"{module.Name} does not export {member}"),
-                Hint = ExportHint(module, member, name[..(slash + 1)])
+                Primary = new Label(default, $"{module.Name} does not export {member}")
             };
         }
 
@@ -52,40 +51,50 @@ public sealed partial class Evaluator
 
         if (ExplainParameterName(name, env, at, target) is { } explained) return explained;
 
+        var (hint, fixes) = UnboundHint(name, env, at);
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),
             // With nowhere to put the label, the name has to be said here.
             Text = SourceStore.Find(at) is null ? $"Nothing is named {name}." : null,
-            Hint = UnboundHint(name, env, at)
+            Hint = hint,
+            Fixes = fixes
         };
     }
 
-    private static string ExportHint(Module module, string name, string prefix)
+    // The hint for a name a module does not export, and the near ones as fixes.
+    private static Diagnostic NotExportedBy(Module module, string name, string prefix, SourcePosition at)
     {
         var exports = module.Exports.Keys.Concat(module.Types.Keys).Order(StringComparer.Ordinal).ToList();
-        return Suggest.DidYouMean(Suggest.Similar(name, exports).Select(n => prefix + n).ToList())
-            ?? (exports.Count == 0
-                ? $"The module {module.Name} exports nothing."
-                : $"The module {module.Name} exports {Suggest.Join(exports)}.");
+        var near = Suggest.Similar(name, exports).Select(n => prefix + n).ToList();
+        return new Diagnostic("Not exported")
+        {
+            Hint = Suggest.DidYouMean(near)
+                ?? (exports.Count == 0
+                    ? $"The module {module.Name} exports nothing."
+                    : $"The module {module.Name} exports {Suggest.Join(exports)}."),
+            Fixes = FixEdits.Renames(at, prefix + name, near)
+        };
     }
 
-    private string? UnboundHint(string name, Environment env, SourcePosition at)
+    private (string? Hint, IReadOnlyList<Fix> Fixes) UnboundHint(string name, Environment env, SourcePosition at)
     {
         if (SpecialForms.Contains(name))
-            return $"{name} is a special form, so it has no value of its own. Wrap it in a lambda.";
+            return ($"{name} is a special form, so it has no value of its own. Wrap it in a lambda.", []);
 
-        return FieldHint(name, env)
-            ?? RequireHint(name, at)
-            ?? (DotNet.TryFindType(ExpandAliases(name, env), out _)
-                ? $"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member."
-                : null)
-            ?? Suggest.DidYouMean(Suggest.Similar(name,
-                env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames())));
+        if (FieldHint(name, env, at) is { } field) return field;
+        if (RequireHint(name, at) is { } required) return required;
+        if (DotNet.TryFindType(ExpandAliases(name, env), out _))
+            return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
+                []);
+
+        var near = Suggest.Similar(name,
+            env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames()));
+        return (Suggest.DidYouMean(near), FixEdits.Renames(at, name, near));
     }
 
     // Order-totl, where there is a record Order.
-    private static string? FieldHint(string name, Environment env)
+    private static (string Hint, IReadOnlyList<Fix> Fixes)? FieldHint(string name, Environment env, SourcePosition at)
     {
         foreach (var typeName in env.TypeNames().OrderByDescending(n => n.Length))
         {
@@ -98,16 +107,17 @@ public sealed partial class Evaluator
                 1 => $"Its field is {type.Fields[0]}.",
                 _ => $"Its fields are {Suggest.Join(type.Fields)}."
             };
-            var meant = Suggest.DidYouMean(
-                Suggest.Similar(field, type.Fields).Select(f => $"{typeName}-{f}").ToList());
-            return $"The record {typeName} has no field {field}. {fields}" + (meant is null ? "" : " " + meant);
+            var near = Suggest.Similar(field, type.Fields).Select(f => $"{typeName}-{f}").ToList();
+            var meant = Suggest.DidYouMean(near);
+            return ($"The record {typeName} has no field {field}. {fields}" + (meant is null ? "" : " " + meant),
+                FixEdits.Renames(at, name, near));
         }
 
         return null;
     }
 
     // A module that has been loaded, by this file or another, may export the name.
-    private string? RequireHint(string name, SourcePosition at)
+    private (string Hint, IReadOnlyList<Fix> Fixes)? RequireHint(string name, SourcePosition at)
     {
         System.Collections.Generic.List<Module> modules;
         lock (_gate)
@@ -123,7 +133,29 @@ public sealed partial class Evaluator
         if (module is null) return null;
 
         var how = alias is null ? $":refer ({member})" : $":as {alias}";
-        return $"The module {module.Name} exports {member}: (require {Written(module, at)} {how})";
+        var require = $"(require {Written(module, at)} {how})";
+        var fix = FixEdits.Insert(
+            RequirePlace(at), require + "\n", $"Add {require}", Confidence.Likely);
+        return ($"The module {module.Name} exports {member}: {require}", [fix]);
+    }
+
+    // The start of the file, or of the line after the module form that has to come first.
+    private static SourcePosition RequirePlace(SourcePosition at)
+    {
+        var first = at.Moved(1, 1);
+        if (SourceStore.Find(at)?.Text is not { } text) return first;
+        try
+        {
+            var forms = Parser.ParseAll(text);
+            if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
+                return first;
+            var end = Parser.EndOfExpression(text, Fix.OffsetOf(text, module)!.Value)!.Value;
+            return at.Moved(text.AsSpan(0, end).Count('\n') + 2, 1);
+        }
+        catch (ParseException)
+        {
+            return first;
+        }
     }
 
     // How require would name a module from the file the error is in.

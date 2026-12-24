@@ -5,3 +5,5 @@ error: Not exported
   │                                      ^^^^^^
 
 Did you mean defun?
+
+    (require lispish.common-lisp :refer (defun))

@@ -7,3 +7,5 @@ error: Unknown member
 System.Math has no public static member named Maxx.
 
 Did you mean Max?
+
+    (System.Math:Max 1 2)

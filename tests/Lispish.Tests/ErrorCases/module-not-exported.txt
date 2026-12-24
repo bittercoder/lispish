@@ -5,3 +5,6 @@ error: Not exported
   │  ^^^^^^^^ lispish.frames does not export colums
 
 Did you mean f/column or f/columns?
+
+    (f/column :a #(1))
+    (f/columns :a #(1))

@@ -54,9 +54,61 @@ public static class DiagnosticRenderer
         Value(page, diagnostic.ExpectedIntro, diagnostic.Expected);
         Value(page, diagnostic.ActualIntro, diagnostic.Actual);
         Paragraph(page, diagnostic.Hint);
+        Fixes(page, diagnostic);
         Value(page, "Called from:",
             diagnostic.Calls.Count == 0 ? null : string.Join('\n', diagnostic.Calls.Select(Describe)), "location");
         return page.ToStyledText();
+    }
+
+    // The lines as each fix would leave them. A hint introduces them all, so ones of a line each go together.
+    private static void Fixes(Page page, Diagnostic diagnostic)
+    {
+        var together = new List<string>();
+        foreach (var fix in diagnostic.Fixes)
+        {
+            var code = Corrected(fix, diagnostic);
+            // What the hint already says is not said again.
+            if (code is not null && diagnostic.Hint?.Contains(code, StringComparison.Ordinal) == true) continue;
+            if (diagnostic.Hint is null) Value(page, fix.Title, code, code: true, orAlone: true);
+            else if (code is not null) together.Add(code);
+        }
+
+        if (together.Count == 0) return;
+        page.Line();
+        foreach (var block in together.All(c => !c.Contains('\n')) ? [string.Join('\n', together)] : together.ToArray())
+            Block(page, block, code: true);
+    }
+
+    // Null if there is no source to show it in, or it is too much to show.
+    private static string? Corrected(Fix fix, Diagnostic diagnostic)
+    {
+        if (fix.Edits.Count == 0) return null;
+        var at = fix.Edits[0].At;
+        if ((SourceStore.Find(at) ?? diagnostic.Source) is not { Text: var text }) return null;
+
+        var offsets = fix.Edits.Select(e => (Edit: e, At: Lispish.Fix.OffsetOf(text, e.At))).OrderBy(e => e.At).ToList();
+        if (offsets.Any(e => e.At is null || e.At + e.Edit.Length > text.Length)) return null;
+        var changed = Lispish.Fix.Apply(text, fix.Edits);
+
+        // The lines of the new text that the edits are in.
+        var lines = new SortedSet<int>();
+        var moved = 0;
+        foreach (var (edit, offset) in offsets)
+        {
+            var from = offset!.Value + moved;
+            var to = from + Math.Max(0, edit.Text.Length - 1);
+            for (var line = LineOf(changed, from); line <= LineOf(changed, to); line++) lines.Add(line);
+            moved += edit.Text.Length - edit.Length;
+        }
+
+        var all = changed.Split('\n');
+        var shown = lines.Where(n => n < all.Length).Select(n => all[n].TrimEnd('\r', ' ', '\t')).ToList();
+        if (shown.Count is 0 or > MaxSpan || shown.Any(l => l.Length > MaxWidth)) return null;
+        var indent = shown.Where(l => l.Length > 0).Select(l => l.Length - l.TrimStart(' ', '\t').Length)
+            .DefaultIfEmpty(0).Min();
+        return string.Join('\n', shown.Select(l => l.Length > indent ? l[indent..] : "")).Replace("\t", "    ");
+
+        static int LineOf(string s, int index) => s.AsSpan(0, Math.Min(index, s.Length)).Count('\n');
     }
 
     private static string Ansi(StyledText shown)
@@ -139,14 +191,21 @@ public static class DiagnosticRenderer
     }
 
     // A block set off from the text. One that reads as code, rather than as words, is coloured as code is.
-    private static void Value(Page page, string intro, string? value, string? style = null)
+    private static void Value(
+        Page page, string intro, string? value, string? style = null, bool? code = null, bool orAlone = false)
     {
-        if (value is null) return;
+        if (value is null && !orAlone) return;
         Paragraph(page, intro);
+        if (value is null) return;
         page.Line();
+        Block(page, value, style, code);
+    }
+
+    private static void Block(Page page, string value, string? style = null, bool? code = null)
+    {
         value = value.ReplaceLineEndings("\n");
-        var code = style is null && value.Length > 0 && (value[0] is '(' or '#' or '"' or ':' or '-' || char.IsAsciiDigit(value[0]));
-        var styles = code ? Highlighter.Classify(value, names: true) : null;
+        code ??= style is null && value.Length > 0 && (value[0] is '(' or '#' or '"' or ':' or '-' || char.IsAsciiDigit(value[0]));
+        var styles = code.Value ? Highlighter.Classify(value, names: true) : null;
         var start = 0;
         foreach (var line in value.Split('\n'))
         {

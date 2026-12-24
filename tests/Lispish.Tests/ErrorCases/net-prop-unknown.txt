@@ -7,3 +7,5 @@ error: Unknown member
 System.String has no public instance member named Lenght.
 
 Did you mean Length?
+
+    s.Length

@@ -159,7 +159,7 @@ public sealed partial class Evaluator
     private static EvalException NotExported(Module module, Symbol name) =>
         new($"require: {module.Name} does not export {name.Name}", name.Position)
         {
-            Explain = _ => new Diagnostic("Not exported") { Hint = ExportHint(module, name.Name, "") }
+            Explain = at => NotExportedBy(module, name.Name, "", at)
         };
 
     // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it. A name the

@@ -7,3 +7,5 @@ error: Unknown member
 System.String has no public instance member named ToUper.
 
 Did you mean ToUpper?
+
+    (.ToUpper "a")

@@ -5,3 +5,5 @@ error: Unbound symbol
   │  ^^^ nothing is named tap
 
 Did you mean map?
+
+    (map 5 (chan))

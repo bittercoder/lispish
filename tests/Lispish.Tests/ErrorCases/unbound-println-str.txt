@@ -5,3 +5,7 @@ error: Unbound symbol
   │  ^^^^^^ nothing is named printn
 
 Did you mean print, printf or println?
+
+    (print "hi")
+    (printf "hi")
+    (println "hi")
