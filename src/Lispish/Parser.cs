@@ -200,6 +200,10 @@ public static partial class Parser
         private int _pos;
         private int _line = 1;
         private int _column = 1;
+        private int _nesting;
+
+        // Far past what anyone writes, and little enough to be read and evaluated on a host's own threads.
+        private const int MaxNesting = 1000;
 
         public int File { private get; init; }
         public int Entry { private get; init; }
@@ -279,7 +283,9 @@ public static partial class Parser
             SkipTrivia();
             if (AtEnd || _text[_pos] == ')')
                 throw new ParseException($"Expected an expression after '{head}' prefix", line, column);
+            Enter();
             var inner = ReadExpr();
+            _nesting--;
             var position = Pos(line, column);
             // The synthesized head takes the prefix's position.
             var symbol = new Symbol(InternName(head)) { Position = position };
@@ -294,12 +300,18 @@ public static partial class Parser
             return _pos;
         }
 
+        // Lists are read by recursing, and running out of stack would end the process. A few levels are read however
+        // little is left, as showing an error reads its expression from where the error was caught, which is as deep as
+        // it was thrown.
+        private void Enter()
+        {
+            if (++_nesting > MaxNesting || _nesting > 32
+                && !System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+                throw Error("The code is nested too deeply");
+        }
+
         public SExprBase ReadExpr()
         {
-            // Lists are read by recursing, and running out of stack would end the process.
-            if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-                throw Error("The code is nested too deeply");
-
             switch (_text[_pos])
             {
                 case '(': return ReadList();
@@ -364,6 +376,7 @@ public static partial class Parser
         private System.Collections.Generic.List<SExprBase> ReadItems(char close, string what)
         {
             var (line, column) = (_line, _column);
+            Enter();
             SkipTo(_pos + 1);
             var items = new System.Collections.Generic.List<SExprBase>();
             while (true)
@@ -373,6 +386,7 @@ public static partial class Parser
                 if (_text[_pos] == close)
                 {
                     SkipTo(_pos + 1);
+                    _nesting--;
                     return items;
                 }
 
@@ -397,6 +411,7 @@ public static partial class Parser
         private SExprBase ReadList()
         {
             var (line, column) = (_line, _column);
+            Enter();
             SkipTo(_pos + 1); // (
             var start = _stack.Count;
             while (true)
@@ -406,6 +421,7 @@ public static partial class Parser
                 if (_text[_pos] == ')')
                 {
                     SkipTo(_pos + 1);
+                    _nesting--;
                     var count = _stack.Count - start;
                     if (count == 0)
                         return new List { Position = Pos(line, column) };

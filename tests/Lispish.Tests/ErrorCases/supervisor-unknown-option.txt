@@ -1,0 +1,10 @@
+Process #<pid N> crashed:
+error: Unknown option
+  ┌─ supervisor-unknown-option.lsp:2:13
+  │
+2 │ (define sup (spawn supervisor :one-for-one (list (child :a w)) :max-restart 1))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ supervisor has no such option
+
+supervisor: unknown option :max-restart
+
+Did you mean :max-restarts? The options are :max-restarts and :per.

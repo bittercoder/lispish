@@ -129,6 +129,4 @@ internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameC
 
     public override string ToSyntax() =>
         $"#<grouped frame by {KeyNames}, {Suggest.Plural(Count, "group")}, {Suggest.Plural(Frame.Height, "row")}>";
-
-    public override string ToString() => ToSyntax();
 }

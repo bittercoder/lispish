@@ -1,0 +1,9 @@
+error: Clause written twice
+  ┌─ server-two-inits.lsp:3:3
+  │
+2 │   (init (n) n)
+  │   ------------ the first one
+3 │   (init (m) m))
+  │   ^^^^^^^^^^^^ a second init clause
+
+Keep one init clause.

@@ -1,0 +1,7 @@
+error: Unknown option
+  ┌─ flow-defstage-option.lsp:1:41
+  │
+1 │ (defstage thing :kind :stage :op :thing :dorp 1)
+  │                                         ^^^^^ defstage has no :dorp option
+
+The options are :kind, :op, :args, :fn-arg, :opts, :output, :doc and :run.

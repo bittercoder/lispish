@@ -81,20 +81,22 @@
 
 (define (%server-misshapen clause kind)
   (%server-fail clause "Bad clause"
-                (str (%server-article kind) " " kind " clause is " (%server-shape kind)) nil))
+                (str (%server-article kind) " " kind " clause is " (%server-shape kind))
+                (str "Write it as " (%server-shape kind) ".")))
 
 ; Only a call, tell or info clause takes a guard, after the state.
 (define (%server-check-clause clause)
   (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
     (%server-fail clause "Bad clause"
                   (str "a clause is a list that starts with init, call, tell, info or terminate, not " (pr-str clause))
-                  nil))
+                  "Write (init (parameter...) body...), or (call pattern state body...)."))
   (let (kind (str (first clause))
-        fail (lambda (message) (%server-fail clause "Bad clause" message nil))
+        fail (lambda (message hint) (%server-fail clause "Bad clause" message hint))
         state-name (lambda ()
                      (unless (symbol? (nth 2 clause))
                        (fail (str (%server-article kind) " " kind " clause takes a name for the state, not "
-                                  (pr-str (nth 2 clause)))))))
+                                  (pr-str (nth 2 clause)))
+                             (str "Write it as " (%server-shape kind) ".")))))
     (unless (some (lambda (k) (equals k kind)) %server-kinds)
       (%unknown-word (first clause) "Unknown clause" (str "defserver: unknown clause " kind)
                      (str "defserver has no " kind " clause") %server-kinds "clauses"))
@@ -102,15 +104,18 @@
           (unless (and (> (count clause) 1) (list? (second clause))) (%server-misshapen clause kind))
           (equals kind "terminate")
           (do (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
-                (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"))
+                (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"
+                      "Take out :when and its test."))
             (when (< (count clause) 3) (%server-misshapen clause kind))
             (state-name))
           (some (lambda (form) (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)"))
           (%server-guarded? clause)
-          (do (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body"))
+          (do (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body")
+                                                  (str "Write (" kind " pattern state :when test body...)."))
                     (awaits? (nth 4 clause))
-                    (fail (str "a " kind " clause's guard cannot await. Await in the body instead")))
+                    (fail (str "a " kind " clause's guard cannot await. Await in the body instead")
+                          "Move the await into the body."))
             (state-name))
           (< (count clause) 4) (%server-misshapen clause kind)
           :else (state-name))))

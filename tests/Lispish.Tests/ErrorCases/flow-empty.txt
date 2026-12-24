@@ -1,0 +1,9 @@
+error: Empty flow
+  ┌─ flow-empty.lsp:1:1
+  │
+1 │ (flow/start (flow f))
+  │ ^^^^^^^^^^^^^^^^^^^^^ this flow has no nodes
+
+flow f: has no nodes, so there is nothing to run
+
+Add a source and a sink to the flow.

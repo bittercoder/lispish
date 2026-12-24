@@ -1,8 +1,9 @@
 Process #<pid N> crashed:
 error: Wrong number of arguments
-  ┌─ process-spawn-arity.lsp:1:32
+  ┌─ process-spawn-arity.lsp:1:11
   │
 1 │ (define p (spawn (async-lambda (a) a)))
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 0 arguments given
   │                                --- the function is defined here
 
 This function takes 1 argument:

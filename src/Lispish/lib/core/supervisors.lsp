@@ -49,18 +49,25 @@
     (let (key (first options))
       (unless (some (lambda (k) (equals k key)) '(:max-restarts :per))
         (raise-error (str "supervisor: unknown option " (pr-str key))
+                     :title "Unknown option" :label "supervisor has no such option"
                      :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
                                 "The options are :max-restarts and :per.")))
       (when (empty? (rest options))
-        (raise-error (str "supervisor: " (pr-str key) " has no value")))
+        (raise-error (str "supervisor: " (pr-str key) " has no value")
+                     :title "Missing value" :label "an option here has no value"
+                     :hint (str "Write a value after " (pr-str key) ".")))
       (when-let (wanted (%supervisor-wrong key (second options)))
-        (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second options)))))
+        (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second options)))
+                     :title "Bad option" :label "an option here has the wrong value"
+                     :hint (str "Give " (pr-str key) " " wanted ".")))
       (%supervisor-check-options (rest (rest options))))))
 
 (define (%supervisor-check-children children)
   (doseq (spec children)
     (unless (%child-spec? spec)
-      (raise-error (str "supervisor: a child is made with (child id function argument...), not " (pr-str spec))))))
+      (raise-error (str "supervisor: a child is made with (child id function argument...), not " (pr-str spec))
+                   :title "Bad child" :label "a child here is not a child spec"
+                   :hint "Make each child with child, permanent, transient or temporary."))))
 
 (define (%supervisor-option options key default)
   (cond (empty? options) default
@@ -139,7 +146,10 @@
 (define-async (supervisor strategy children & options)
   "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
   (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
-    (throw (new System.ArgumentException (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy)))))
+    (raise-error (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy))
+                 :title "Unknown strategy" :label "supervisor has no such strategy"
+                 :hint "Use :one-for-one, :one-for-all or :rest-for-one."
+                 :exception (new System.ArgumentException (str "supervisor: unknown strategy " (pr-str strategy)))))
   (%supervisor-check-options options)
   (%supervisor-check-children children)
   (trap-exit true)

@@ -1,5 +1,7 @@
-error: defclass: An empty list has no first item
-  ┌─ class-empty-parens.lsp:1:1
+error: Unknown member
+  ┌─ class-empty-parens.lsp:1:17
   │
 1 │ (defclass point () (field x))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │                 ^^ defclass has no () member
+
+A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one.

@@ -1,0 +1,7 @@
+error: The code is nested too deeply
+  ┌─ nesting-parse.lsp:1:1001
+  │
+1 │ …(((((((((((((((((((((((((((((((((((((((()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))…
+  │                                         ^ there are too many brackets open here
+
+Give the inner parts names with let or define, so that less is nested in one expression.

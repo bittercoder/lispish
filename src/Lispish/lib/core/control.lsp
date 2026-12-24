@@ -13,7 +13,8 @@
 
 ; For a function that takes one optional argument by way of & more, which would otherwise ignore the rest.
 (define (%too-many who shape)
-  (raise-error (str who ": too many arguments; it is " shape)))
+  (raise-error (str who ": too many arguments")
+               :title "Wrong number of arguments" :label "too many arguments" :hint (str "It is written " shape ".")))
 
 ; (-> x (f a) g) is (g (f x a)): each step takes what came before as its first argument.
 (defmacro -> (x & steps)

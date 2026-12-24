@@ -22,9 +22,10 @@
   "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted."
   (check-arg ch (chan? ch) "a channel")
   (check-arg coll (%seqable? coll) "a collection")
-  (doseq (option options)
-    (unless (equals option :keep-open)
-      (raise-error (str "onto-chan!: unknown option " (pr-str option)) :hint "Its only option is :keep-open.")))
+  (unless (every? (lambda (option) (equals option :keep-open)) options)
+    (raise-error (str "onto-chan!: unknown option " (pr-str (first options)))
+                 :title "Unknown option" :blame options :label "onto-chan! has no such option"
+                 :expected ":keep-open, its only option"))
   (%onto-chan ch coll (not (empty? options))))
 
 (define-async (%onto-chan ch coll keep-open?)

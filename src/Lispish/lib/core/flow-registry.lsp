@@ -35,7 +35,9 @@
   "Pauses, resumes or stops a running flow (action is \"pause\", \"resume\" or \"stop\") and gives its flow/info once it has done so."
   (%frun-flow "flow/control" fl)
   (unless (some (lambda (a) (equals a action)) '("pause" "resume" "stop"))
-    (raise-error (str "flow/control: the action is \"pause\", \"resume\" or \"stop\", not " (pr-str action))))
+    (raise-error (str "flow/control: the action is \"pause\", \"resume\" or \"stop\", not " (pr-str action))
+                 :title "Unknown action" :blame action :label "flow/control has no such action"
+                 :expected "\"pause\", \"resume\" or \"stop\""))
   (%freg-control fl action))
 
 (define-async (%freg-control fl action)

@@ -109,6 +109,8 @@ public static partial class ErrorCaseRunner
 
             Exception? escaped = null;
             using var evaluator = new Evaluator();
+            // A function that a host has given, which throws what .NET might.
+            evaluator.Define("host-fails", _ => throw new InvalidOperationException("the number is taken"));
             // As the defaults write them to standard error.
             evaluator.ProcessCrashed = (pid, error) =>
             {

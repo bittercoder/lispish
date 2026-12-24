@@ -1,0 +1,9 @@
+error: Could not be done
+  ┌─ interop-host-function-throws.lsp:1:1
+  │
+1 │ (host-fails)
+  │ ^^^^^^^^^^^^ host-fails could not do this
+
+the number is taken
+
+Check the arguments given to host-fails, or wrap the call in try to handle the failure.

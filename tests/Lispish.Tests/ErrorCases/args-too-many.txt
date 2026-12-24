@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ args-too-many.lsp:1:1
+  │
+1 │ (range 1 10 2 5)
+  │ ^^^^^^^^^^^^^^^^ too many arguments
+
+range: too many arguments
+
+It is written (range), (range end), (range start end) or (range start end step).

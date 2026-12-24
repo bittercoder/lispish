@@ -1,10 +1,10 @@
 Process #<pid N> crashed:
-error: Type mismatch
+error: Bad child
+  ┌─ supervisor-bad-child.lsp:1:13
+  │
+1 │ (define sup (spawn supervisor :one-for-one (list 5)))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a child here is not a child spec
 
-The drop function expects this argument to be of this type:
+supervisor: a child is made with (child id function argument...), not 5
 
-    List
-
-But it was given this value:
-
-    5
+Make each child with child, permanent, transient or temporary.

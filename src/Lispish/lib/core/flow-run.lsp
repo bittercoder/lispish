@@ -638,11 +638,24 @@
                            (or (equals k :stage) (equals k :sink)) 0
                            :else 1))))
 
+; A sink or a stage is given a function, or for a sink a channel. A plain value would fail at the first item, with
+; nothing to show where.
+(define (%frun-check-callable graph id node)
+  (when (%frun-in? (get node :kind) '(:sink :stage))
+    (let (f (get node :fn))
+      (when (or (number? f) (string? f) (keyword? f) (equals f true) (equals f false))
+        (raise-error (str "flow " (get graph :name) ": node " id " takes a function"
+                          (if (equals (get node :kind) :sink) " or a channel" "") ", not " (pr-str f))
+                     :title "Not a function" :label "a node of this flow cannot call what it was given"
+                     :hint (str "Give node " id " a function of one item."))))))
+
 (define (%frun-check-startable graph)
   ; With no node that ends, a flow would never be done.
   (when (empty? (get graph :order))
-    (%flow-fail (get graph :name) :not-startable nil nil
-                "has no nodes, so there is nothing to run. Add a source and a sink" {}))
+    (raise-error (str "flow " (get graph :name) ": has no nodes, so there is nothing to run")
+                 :title "Empty flow" :label "this flow has no nodes" :hint "Add a source and a sink to the flow."))
+  (doseq (id (get graph :order))
+    (%frun-check-callable graph id (get (get graph :nodes) id)))
   (when (or (not (empty? (or (get graph :inputs) {}))) (not (empty? (or (get graph :outputs) {}))))
     (%flow-fail (get graph :name) :not-startable nil nil
                 "has open :inputs or :outputs, so it is meant to be a subflow, and cannot be started by itself" {})))

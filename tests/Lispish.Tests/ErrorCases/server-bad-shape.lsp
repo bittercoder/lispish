@@ -1,0 +1,2 @@
+(defserver s
+  (call :get))

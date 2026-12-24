@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ supervisor-child-not-function.lsp:1:11
+  │
+1 │ (child :a 5)
+  │           ^ this is an Integer
+
+The child function expects this argument to be:
+
+    a child's function
+
+But this argument has this value:
+
+    5

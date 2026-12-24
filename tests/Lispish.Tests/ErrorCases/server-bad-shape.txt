@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ server-bad-shape.lsp:2:3
+  │
+2 │   (call :get))
+  │   ^^^^^^^^^^^ a call clause is (call pattern state body...)
+
+Write it as (call pattern state body...).

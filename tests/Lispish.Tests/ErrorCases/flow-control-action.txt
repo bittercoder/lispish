@@ -1,0 +1,15 @@
+error: Unknown action
+  ┌─ flow-control-action.lsp:4:17
+  │
+4 │ (flow/control f "halt")
+  │                 ^^^^^^ flow/control has no such action
+
+flow/control: the action is "pause", "resume" or "stop", not "halt"
+
+The flow/control function expects this argument to be:
+
+    "pause", "resume" or "stop"
+
+But this argument has this value:
+
+    "halt"

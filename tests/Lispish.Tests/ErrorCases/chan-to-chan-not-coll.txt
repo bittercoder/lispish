@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ chan-to-chan-not-coll.lsp:1:10
+  │
+1 │ (to-chan 5)
+  │          ^ this is an Integer
+
+The to-chan function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

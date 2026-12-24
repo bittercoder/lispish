@@ -144,8 +144,9 @@
         fn-name (symbol (str "flow/" name)))
     (doseq (option (keys entry))
       (unless (%one-of? option '(:kind :op :args :fn-arg :opts :output :doc :run))
-        (raise-error (str "defstage: unknown option " (pr-str option)
-                          "; the options are :kind, :op, :args, :fn-arg, :opts, :output, :doc and :run"))))
+        (%unknown-word option "Unknown option" (str "defstage: unknown option " (pr-str option))
+                       (str "defstage has no " (pr-str option) " option")
+                       '(:kind :op :args :fn-arg :opts :output :doc :run) "options")))
     `(do (%flow-register!
           (hash-map :kind ,(get entry :kind) :op ,(get entry :op) :args ',(or (get entry :args) '())
                     :fn-arg ',(get entry :fn-arg) :opts ',(get entry :opts) :output ,(get entry :output)

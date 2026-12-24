@@ -1,0 +1,7 @@
+error: Unknown clause
+  ┌─ server-bad-clause.lsp:1:34
+  │
+1 │ (defserver counter (init (s) s) (cal :get n (reply n n)))
+  │                                  ^^^ defserver has no cal clause
+
+Did you mean call? The clauses are init, call, tell, info and terminate.

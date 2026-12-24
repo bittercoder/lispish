@@ -19,6 +19,12 @@ internal static class ParseDiagnostics
         {
             "Unterminated list, missing ')'" => UnterminatedList(plain, text, offset),
             "Unexpected ')'" => UnexpectedClose(plain, text, offset),
+            "The code is nested too deeply" => plain with
+            {
+                Title = e.Detail,
+                Primary = new Label(at, "there are too many brackets open here") { Length = 1 },
+                Hint = "Give the inner parts names with let or define, so that less is nested in one expression."
+            },
             "Unterminated string" => UnterminatedString(plain, text, offset),
             "Unterminated block comment" => plain with
             {

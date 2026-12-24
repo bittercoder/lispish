@@ -1,0 +1,11 @@
+error: Misplaced timeout
+  ┌─ receive-after-keyword.lsp:2:18
+  │
+2 │   (receive :go 1 :after 50))
+  │                  ^^^^^^ this is read as a pattern
+
+Write (after milliseconds body...) as the last clause.
+
+Called from:
+
+    receive-after-keyword.lsp:3:1, calling f

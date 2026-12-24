@@ -184,4 +184,19 @@ public sealed class CrashTests
         Assert.Contains("The code is nested too deeply", error.Message);
         Assert.Contains("The code is nested too deeply", DiagnosticRenderer.Render(error));
     }
+
+    [Fact]
+    public void Nested_code_on_a_thread_with_little_stack_is_an_error()
+    {
+        var code = Parser.Parse(string.Concat(Enumerable.Repeat("(+ 1 ", 900)) + "1" + new string(')', 900));
+        Exception? thrown = null;
+        var thread = new Thread(() =>
+        {
+            using var evaluator = new Evaluator();
+            thrown = Record.Exception(() => evaluator.Eval(code));
+        }, maxStackSize: 512 * 1024);
+        thread.Start();
+        thread.Join();
+        Assert.Equal("The code is nested too deeply", Assert.IsType<EvalException>(thrown).Detail);
+    }
 }

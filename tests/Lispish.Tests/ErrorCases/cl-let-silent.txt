@@ -1,0 +1,7 @@
+error: Bad binding
+  ┌─ cl-let-silent.lsp:2:16
+  │
+2 │ (println (let ((x 1 2)) x))
+  │                ^^^^^^^ this is not (name value)
+
+Write one (name value) for each name.

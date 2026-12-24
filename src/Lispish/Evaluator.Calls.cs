@@ -136,14 +136,47 @@ public sealed partial class Evaluator
         _depth++;
     }
 
-    private static EvalException StackFull(SourcePosition at) => new(
-        $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; " +
-        "a tail call can go on for ever", at);
+    private static EvalException StackFull(SourcePosition at)
+    {
+        var said = $"The stack is full after {_depth} nested calls. Recursion that is not a tail call nests; "
+                   + "a tail call can go on for ever";
+        return new(said, at)
+        {
+            Explain = _ => new Diagnostic("Too many nested calls")
+            {
+                Primary = new Label(default, "there is no stack left for this"),
+                Text = said,
+                Hint = "Make the recursive call the last thing the function does, passing on what it has worked out."
+            }
+        };
+    }
 
-    private static EvalException TooDeep((string Name, SourcePosition At)? expanded, SourcePosition at) =>
-        expanded is { } macro && _nestedExpansions > RunawayExpansions
-            ? new EvalException($"Macro expansion of {macro.Name} does not end", macro.At)
-            : _depth > 0 ? StackFull(at) : new EvalException("The code is nested too deeply", at);
+    private static EvalException EndlessExpansion(string macro, SourcePosition at) =>
+        new($"Macro expansion of {macro} does not end", at)
+        {
+            Explain = _ => new Diagnostic("Macro expansion does not end")
+            {
+                Primary = new Label(default, $"expanding {macro} gives more to expand"),
+                Hint = $"Give {macro} a case in which what it makes does not use {macro} again."
+            }
+        };
+
+    // For code outside any function, where it is the source or what a macro made that nests.
+    // By reference, to keep Eval's frame small: it is what nests.
+    private static void CheckNesting(in (string Name, SourcePosition At)? expanded, SourcePosition at)
+    {
+        if (RuntimeHelpers.TryEnsureSufficientExecutionStack()) return;
+        throw expanded is { } macro && _nestedExpansions > RunawayExpansions
+            ? EndlessExpansion(macro.Name, macro.At)
+            : new EvalException("The code is nested too deeply", at)
+            {
+                Explain = _ => new Diagnostic("The code is nested too deeply")
+                {
+                    Primary = new Label(default, "there is no stack left for this"),
+                    Hint = "Give the inner parts names with let or define, so that less is nested in one expression."
+                }
+            };
+    }
 
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 

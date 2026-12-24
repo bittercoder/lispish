@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ chan-onto-not-chan.lsp:1:13
+  │
+1 │ (onto-chan! 5 (list 1))
+  │             ^ this is an Integer
+
+The onto-chan! function expects this argument to be:
+
+    a channel
+
+But this argument has this value:
+
+    5

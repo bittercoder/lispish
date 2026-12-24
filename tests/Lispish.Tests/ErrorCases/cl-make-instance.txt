@@ -1,0 +1,9 @@
+error: Unknown initarg
+  ┌─ cl-make-instance.lsp:3:1
+  │
+3 │ (make-instance 's :b 1)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ an initarg here is not one of the class
+
+make-instance: s has no initarg :b
+
+Add an :initarg to the slot in defclass, or leave the argument out.

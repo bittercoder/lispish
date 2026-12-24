@@ -24,7 +24,16 @@ public sealed partial class Evaluator
         if (!IsFault(e))
         {
             var said = e.Message.ReplaceLineEndings(" ");
-            return new EvalException(name is null ? said : $"{name}: {said}", at, e);
+            var by = name ?? "this code";
+            return new EvalException(name is null ? said : $"{name}: {said}", at, e)
+            {
+                Explain = _ => new Diagnostic("Could not be done")
+                {
+                    Primary = new Label(default, $"{by} could not do this"),
+                    Text = said,
+                    Hint = $"Check the arguments given to {by}, or wrap the call in try to handle the failure."
+                }
+            };
         }
 
         var detail = $"{name ?? "this code"} could not use what it was given";

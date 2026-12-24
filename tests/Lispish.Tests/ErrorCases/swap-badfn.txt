@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ swap-badfn.lsp:2:10
+  │
+2 │ (swap! a 5)
+  │          ^ this is an Integer
+
+The swap! function expects this argument to be of this type:
+
+    Function
+
+But this argument has this value:
+
+    5
+
+swap! calls the function with the atom's value. To set the atom to 5, use reset!.

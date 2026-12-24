@@ -121,7 +121,16 @@ public sealed partial class Evaluator
 
     // The process that the code running is part of, for what only a process can do.
     private static LispishProcess Self(string name) =>
-        ProcessSystem.Current ?? throw new EvalException($"{name}: not in a process", default);
+        ProcessSystem.Current ?? throw NotInProcess(name);
+
+    private static EvalException NotInProcess(string name) => new($"{name}: not in a process", default)
+    {
+        Explain = _ => new Diagnostic("Not in a process")
+        {
+            Primary = new Label(default, $"{name} only works in a process"),
+            Hint = $"Only code run by spawn is a process. Call {name} from inside the function that spawn is given."
+        }
+    };
 
     // A spawn knows where it was called, which is where an error in the process is shown if it has no place of its own.
     private void DefineSpawn(
@@ -155,7 +164,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("self", args =>
             args.Count == 0
-                ? ProcessSystem.Current?.Pid ?? throw new EvalException("self: not in a process", default)
+                ? Self("self").Pid
                 : throw new EvalException("self expects no arguments", default),
             signature: "", doc: "The pid of the process that runs it. It is an error outside a process.");
 

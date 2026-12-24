@@ -1,4 +1,10 @@
-error: monitor: not in a process
+Process #<pid N> crashed:
+error: defserver: no call clause fits :gett
+  ┌─ server-unknown-msg.lsp:1:1
+  │
+1 │ (defserver counter (init (s) s) (call :get n (reply n n)))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+error: call: the server ended before it answered: :noproc
   ┌─ server-unknown-msg.lsp:3:30
   │
 3 │ (define-async (go-) (println (await (call c :gett 100))))

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ supervisor-permanent-not-spec.lsp:1:12
+  │
+1 │ (permanent 5)
+  │            ^ this is an Integer
+
+The permanent function expects this argument to be:
+
+    a child spec, from child
+
+But this argument has this value:
+
+    5

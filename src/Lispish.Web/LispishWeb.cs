@@ -185,15 +185,7 @@ public static class LispishWeb
             }
         }
 
-        RunningServer server;
-        try
-        {
-            server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
-        }
-        catch (IOException e) // the address is taken, or may not be listened on
-        {
-            throw new EvalException($"serve: cannot listen on {urls}: {e.Message.ReplaceLineEndings(" ")}", default);
-        }
+        var server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
 
         Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");
         server.WaitForShutdown();

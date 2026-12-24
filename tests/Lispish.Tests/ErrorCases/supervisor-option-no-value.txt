@@ -1,0 +1,10 @@
+Process #<pid N> crashed:
+error: Missing value
+  ┌─ supervisor-option-no-value.lsp:2:13
+  │
+2 │ (define sup (spawn supervisor :one-for-one (list (child :a w)) :max-restarts))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an option here has no value
+
+supervisor: :max-restarts has no value
+
+Write a value after :max-restarts.

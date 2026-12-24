@@ -30,20 +30,12 @@ chan-put-nil: label: audit D: nothing is written under the caret
 chan-put-nil: next-step: audit D/F: says what is wrong, not what to do now
 chan-put-nil: title: audit D: the whole message is the title, not a short kind
 cl-car: label: audit D: nothing is written under the caret
-cl-let-silent: silent: audit bug 6: common-lisp let accepts a binding with two values
-cl-make-instance: silent: audit bug 6: common-lisp make-instance accepts an unknown initarg
 cl-setf: next-step: audit D/F: says what is wrong, not what to do now
 cl-unknown-class: label: audit D: nothing is written under the caret
 cl-unknown-class: next-step: audit D/F: says what is wrong, not what to do now
 class-bad: label: audit D: nothing is written under the caret
 class-bad: next-step: audit D/F: says what is wrong, not what to do now
 class-bad: title: audit D: the whole message is the title, not a short kind
-class-empty-parens: label: audit D: nothing is written under the caret
-class-empty-parens: next-step: audit D/F: says what is wrong, not what to do now
-class-empty-parens: title: audit D: the whole message is the title, not a short kind
-class-field-ok: label: audit D: nothing is written under the caret
-class-field-ok: next-step: audit D/F: says what is wrong, not what to do now
-class-field-ok: title: audit D: the whole message is the title, not a short kind
 cond-odd: label: audit D: nothing is written under the caret
 cond-odd: next-step: audit D/F: says what is wrong, not what to do now
 conj-set: label: audit D: nothing is written under the caret
@@ -75,11 +67,9 @@ flow-cycle: label: audit D: nothing is written under the caret
 flow-cycle: next-step: audit D/F: says what is wrong, not what to do now
 flow-cycle: title: audit D: the whole message is the title, not a short kind
 flow-node-arity: silent: audit bug 3: a flow that fails says nothing
-flow-node-error: silent: audit bug 3: a flow that fails says nothing
 flow-nothing-connected: label: audit D: nothing is written under the caret
 flow-nothing-connected: next-step: audit D/F: says what is wrong, not what to do now
 flow-nothing-connected: title: audit D: the whole message is the title, not a short kind
-flow-sink-nonchan: silent: audit bug 3: a flow that fails says nothing
 fmt-bad: clr-name: audit C: a .NET or unnamed type reaches the reader
 fmt-bad: label: audit D: nothing is written under the caret
 fmt-bad: next-step: audit D/F: says what is wrong, not what to do now
@@ -199,7 +189,6 @@ process-receive-outside-async: title: audit D: the whole message is the title, n
 process-send-nonpid: label: audit D: nothing is written under the caret
 process-send-nonpid: next-step: audit D/F: says what is wrong, not what to do now
 process-send-nonpid: title: audit D: the whole message is the title, not a short kind
-process-spawn-arity: caret: audit B: nothing of the program is underlined
 process-spawn-nonfn: label: audit D: nothing is written under the caret
 process-spawn-nonfn: next-step: audit D/F: says what is wrong, not what to do now
 process-spawn-nonfn: title: audit D: the whole message is the title, not a short kind
@@ -213,9 +202,6 @@ read-file-missing: next-step: audit D/F: says what is wrong, not what to do now
 record-bad-def: label: audit D: nothing is written under the caret
 record-bad-def: next-step: audit D/F: says what is wrong, not what to do now
 record-bad-def: title: audit D: the whole message is the title, not a short kind
-recur-depth: label: audit D: nothing is written under the caret
-recur-depth: next-step: audit D/F: says what is wrong, not what to do now
-recur-depth: title: audit D: the whole message is the title, not a short kind
 require-error: label: audit D: nothing is written under the caret
 require-error: next-step: audit D/F: says what is wrong, not what to do now
 require-error: title: audit D: the whole message is the title, not a short kind
@@ -223,7 +209,6 @@ select-bad: label: audit D: nothing is written under the caret
 select-empty: label: audit D: nothing is written under the caret
 select-empty: next-step: audit D/F: says what is wrong, not what to do now
 select-empty: percent-name: audit C/E: an internal % name is shown
-server-bad-clause: silent: audit bug 2: an unknown defserver clause is ignored
 server-no-reply: label: audit D: nothing is written under the caret
 server-no-reply: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: title: audit D: the whole message is the title, not a short kind
@@ -237,13 +222,6 @@ str-index: title: audit D: the whole message is the title, not a short kind
 str-join: label: audit D: nothing is written under the caret
 str-split: next-step: audit D/F: says what is wrong, not what to do now
 str-upper: next-step: audit D/F: says what is wrong, not what to do now
-supervisor-bad-child: caret: audit B: nothing of the program is underlined
-supervisor-bad-child: location: audit B: raised in library code, with no line of the program
-supervisor-bad-strategy: caret: audit B: nothing of the program is underlined
-supervisor-bad-strategy: location: audit B: raised in library code, with no line of the program
-supervisor-bad-strategy: next-step: audit D/F: says what is wrong, not what to do now
-supervisor-bad-strategy: title: audit D: the whole message is the title, not a short kind
-swap-badfn: crash: audit A: a .NET exception escapes the script runner
 sym-type: next-step: audit D/F: says what is wrong, not what to do now
 try-bad: label: audit D: nothing is written under the caret
 try-bad: next-step: audit D/F: says what is wrong, not what to do now
@@ -273,3 +251,5 @@ unquote-outside: title: audit D: the whole message is the title, not a short kin
 vec-immut: label: audit D: nothing is written under the caret
 vec-immut: next-step: audit D/F: says what is wrong, not what to do now
 vec-immut: title: audit D: the whole message is the title, not a short kind
+server-no-reply: one-error: the server's crash is reported, and its caller is told too
+server-unknown-msg: one-error: the server's crash is reported, and its caller is told too

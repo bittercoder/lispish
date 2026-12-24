@@ -1,0 +1,9 @@
+error: Missing value
+  ┌─ cl-initarg-no-value.lsp:3:1
+  │
+3 │ (make-instance (quote s) :a)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an initarg here has no value
+
+make-instance: :a has no value
+
+Write a value after :a.

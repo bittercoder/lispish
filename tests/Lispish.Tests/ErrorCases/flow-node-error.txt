@@ -1,0 +1,16 @@
+Flow f failed at node b, with the item 1, and nothing was waiting for it:
+error: Type mismatch
+  ┌─ flow-node-error.lsp:2:66
+  │
+2 │ (flow f (a (flow/source (list 1))) (b (flow/map (lambda (x) (+ x "a"))) :in a) (c (flow/sink out) :in b))
+  │                                                                  ^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "a"
+
+To handle it, wait for the flow with flow/result, or give the node :on-error.

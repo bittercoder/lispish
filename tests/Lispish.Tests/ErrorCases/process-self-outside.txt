@@ -1,0 +1,7 @@
+error: Not in a process
+  ┌─ process-self-outside.lsp:1:1
+  │
+1 │ (self)
+  │ ^^^^^^ self only works in a process
+
+Only code run by spawn is a process. Call self from inside the function that spawn is given.

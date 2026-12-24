@@ -1,0 +1,10 @@
+Process #<pid N> crashed:
+error: Bad option
+  ┌─ supervisor-option-bad-value.lsp:2:13
+  │
+2 │ (define sup (spawn supervisor :one-for-one (list (child :a w)) :max-restarts -1))
+  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an option here has the wrong value
+
+supervisor: :max-restarts is a whole number, 0 or more, not -1
+
+Give :max-restarts a whole number, 0 or more.

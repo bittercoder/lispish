@@ -1,0 +1,9 @@
+error: Not a function
+  ┌─ flow-sink-nonchan.lsp:2:11
+  │
+2 │ (define r (flow/start f))
+  │           ^^^^^^^^^^^^^^ a node of this flow cannot call what it was given
+
+flow f: node b takes a function or a channel, not 5
+
+Give node b a function of one item.
