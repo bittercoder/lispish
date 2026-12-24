@@ -164,7 +164,7 @@ public class LibraryProcessEdgeTests : IDisposable
     public void A_message_that_no_clause_fits_lists_what_the_clauses_take()
     {
         var (_, shown) = Fail("(defserver s (init () 1) (call :get n (reply n n)))\n" +
-            "(define-async (f) (await (call (spawn s) :gett 100)))\n(await (f))");
+            "(define-async (f) (await (call (spawn s) :gett)))\n(await (f))");
 
         Assert.Contains("Did you mean :get? The call clauses take :get.", shown);
     }
