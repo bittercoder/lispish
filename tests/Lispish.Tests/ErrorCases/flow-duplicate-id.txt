@@ -1,0 +1,9 @@
+error: Invalid flow
+  ┌─ flow-duplicate-id.lsp:3:4
+  │
+2 │   (a (flow/source (list 1)))
+  │    - it is used here first
+3 │   (a (flow/source (list 2))))
+  │    ^ the id "a" is used by two nodes
+
+Give one of them another name.

@@ -19,6 +19,12 @@ public class FlowMacroTests
         return error.Message;
     }
 
+    private static string Shown(string source)
+    {
+        using var evaluator = new Evaluator();
+        return DiagnosticRenderer.Render(Assert.Throws<EvalException>(() => evaluator.EvalAll(source)));
+    }
+
     private const string Triage = """
         (define (classify x) :normal)
         (define (add-customer x) x)
@@ -202,7 +208,7 @@ public class FlowMacroTests
     {
         var message = Fail("(flow g\n  (s (flow/source (list 1)))\n  5)");
         Assert.Contains("flow g", message);
-        Assert.Contains("<input>:3", message);
+        Assert.Contains("(line 3,", message);
         Assert.Contains("clause", message);
     }
 
@@ -211,7 +217,7 @@ public class FlowMacroTests
     {
         var message = Fail("(flow g\n  (s))");
         Assert.Contains("flow g", message);
-        Assert.Contains("<input>:2", message);
+        Assert.Contains("(line 2,", message);
         Assert.Contains("(id descriptor", message);
     }
 
@@ -242,10 +248,11 @@ public class FlowMacroTests
     [Fact]
     public void ADuplicateIdSaysWhereBothAre()
     {
-        var message = Fail("(flow g\n  (s (flow/source (list 1)))\n  (s (flow/source (list 2))))");
+        var message = Shown("(flow g\n  (s (flow/source (list 1)))\n  (s (flow/source (list 2))))");
         Assert.Contains("is used by two nodes", message);
-        Assert.Contains("<input>:2", message);
-        Assert.Contains("<input>:3", message);
+        Assert.Contains("input:3:4", message);
+        // The first of the two is marked too.
+        Assert.Contains("2 │   (s (flow/source (list 1)))\n  │    - it is used here first", message);
     }
 
     [Fact]
@@ -254,16 +261,18 @@ public class FlowMacroTests
         var message = Fail("(flow g\n  (s (flow/source (list 1)))\n  (k (flow/sink println) :in ss))");
         Assert.Contains("node k", message);
         Assert.Contains("did you mean \"s\"", message);
-        Assert.Contains("<input>:3", message);
+        Assert.Contains("(line 3,", message);
     }
 
     [Fact]
-    public void EveryProblemIsListedOnItsOwnLine()
+    public void EveryProblemIsListedAndMarked()
     {
-        var message = Fail("(flow g\n  (s (flow/source (list 1)))\n  (a (flow/map identity) :in s)\n  (b (flow/map identity) :in s))");
-        Assert.Equal(2, message.Split('\n').Count(l => l.Contains("output is not read")));
-        Assert.Contains("<input>:3", message);
-        Assert.Contains("<input>:4", message);
+        const string source = "(flow g\n  (s (flow/source (list 1)))\n  (a (flow/map identity) :in s)\n  (b (flow/map identity) :in s))";
+
+        Assert.Equal(2, Fail(source).Split("; ").Count(l => l.Contains("output is not read")));
+        var shown = Shown(source);
+        Assert.Contains("3 │   (a (flow/map identity) :in s)\n  │    ^ node a: output is not read", shown);
+        Assert.Contains("4 │   (b (flow/map identity) :in s))\n  │    - node b: output is not read", shown);
     }
 
     [Fact]
@@ -272,7 +281,7 @@ public class FlowMacroTests
 
     [Fact]
     public void ABadOptionIsReportedWithItsLine() =>
-        Assert.Contains("<input>:3", Fail("(flow g\n  (s (flow/source (list 1)))\n  (k (flow/sink println :parallel 0) :in s))"));
+        Assert.Contains("(line 3,", Fail("(flow g\n  (s (flow/source (list 1)))\n  (k (flow/sink println :parallel 0) :in s))"));
 
     [Fact]
     public void ADescriptorThatIsNotADescriptorIsRefused() =>

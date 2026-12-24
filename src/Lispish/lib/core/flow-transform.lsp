@@ -25,7 +25,7 @@
                            (cond near (str "; did you mean " (pr-str (str near)) "?")
                                  (empty? order) "; it has no nodes yet"
                                  :else (str "; its nodes are " (%ft-phrase order))))
-                      (hash-map :id id))))))
+                      (hash-map :id id :hint (if (and near (not (symbol? id))) (str "Node ids are symbols: write '" near ".") nil)))))))
 
 (define (%ft-put graph id node)
   (assoc graph :nodes (assoc (get graph :nodes) id node)))

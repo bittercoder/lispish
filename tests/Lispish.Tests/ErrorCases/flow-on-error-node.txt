@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-on-error-node.lsp:4:13
+  │
+4 │   (on-error c :retry 1))
+  │             ^ on-error names "c", which is not a node
+
+Name a node of the flow.

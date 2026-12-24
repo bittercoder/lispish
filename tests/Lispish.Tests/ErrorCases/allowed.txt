@@ -22,9 +22,6 @@ chan-bad-policy: next-step: audit D/F: says what is wrong, not what to do now
 chan-bad-policy: title: audit D: the whole message is the title, not a short kind
 chan-bad-size: label: audit D: nothing is written under the caret
 chan-bad-size: next-step: audit D/F: says what is wrong, not what to do now
-chan-pipeline-nonfn: label: audit D: nothing is written under the caret
-chan-pipeline-nonfn: next-step: audit D/F: says what is wrong, not what to do now
-chan-pipeline-nonfn: title: audit D: the whole message is the title, not a short kind
 chan-put-nil: label: audit D: nothing is written under the caret
 chan-put-nil: next-step: audit D/F: says what is wrong, not what to do now
 chan-put-nil: title: audit D: the whole message is the title, not a short kind
@@ -53,19 +50,6 @@ dotimes-bad: next-step: audit D/F: says what is wrong, not what to do now
 dotimes-bad: title: audit D: the whole message is the title, not a short kind
 exception-bad: clr-name: audit C: constructor signatures are listed with .NET type names
 exception-bad: label: audit D: nothing is written under the caret
-flow-bad-input: label: audit D: nothing is written under the caret
-flow-bad-input: next-step: audit D/F: says what is wrong, not what to do now
-flow-bad-input: title: audit D: the whole message is the title, not a short kind
-flow-bad-port: label: audit D: nothing is written under the caret
-flow-bad-port: next-step: audit D/F: says what is wrong, not what to do now
-flow-bad-port: title: audit D: the whole message is the title, not a short kind
-flow-cycle: label: audit D: nothing is written under the caret
-flow-cycle: next-step: audit D/F: says what is wrong, not what to do now
-flow-cycle: title: audit D: the whole message is the title, not a short kind
-flow-node-arity: silent: audit bug 3: a flow that fails says nothing
-flow-nothing-connected: label: audit D: nothing is written under the caret
-flow-nothing-connected: next-step: audit D/F: says what is wrong, not what to do now
-flow-nothing-connected: title: audit D: the whole message is the title, not a short kind
 foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
 exit-top-level: clr-name: the hint is code that calls .NET, which is how Lispish ends a program
 format-cl-arg: label: audit D: nothing is written under the caret

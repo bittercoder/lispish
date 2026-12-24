@@ -1,5 +1,7 @@
-error: flow (chan-pipeline-nonfn.lsp:3): flow needs a name, a symbol, as in (flow name clause...), got 2
-  ┌─ chan-pipeline-nonfn.lsp:3:1
+error: Invalid flow
+  ┌─ chan-pipeline-nonfn.lsp:3:11
   │
 3 │ (pipeline 2 b 5 a)
-  │ ^^^^^^^^^^^^^^^^^^
+  │           ^ flow needs a name, a symbol, as in (flow name clause...), got 2
+
+Put the name first, as in (flow work clause...).

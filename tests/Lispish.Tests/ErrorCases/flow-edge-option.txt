@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-edge-option.lsp:3:34
+  │
+3 │   (b (flow/sink (chan 10)) :in a :buffer 5))
+  │                                  ^^^^^^^ :buffer is not an input, and everything after :in is one
+
+An edge's options are written with the input they are for, as in :in (a :buffer 5).

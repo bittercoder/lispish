@@ -360,9 +360,11 @@ public class FlowValidationTests
         var g = "(mk 'g (list (list 'src (flow/source (list 1)) '()) (list 'm (flow/map inc :parallel 0) '(nope)) (list 'n (flow/map inc) '(src))))";
         var message = Fail($"(flow/check {g})");
         Assert.Contains("unbound", message.Replace("not a node", "unbound"));
-        var lines = message.Split('\n');
-        Assert.True(lines.Length >= 3, message);
+        Assert.DoesNotContain('\n', message);
+        var lines = message.Split("; ");
+        Assert.True(lines.Length == 2, message);
         Assert.All(lines, line => Assert.StartsWith("flow g: ", line));
+        // An output left unread by a misspelt input is not said, though it is among the Problems.
         Assert.Equal("(:unbound-input :unread-output :bad-option :unread-output)",
             Eval($"(try (flow/check {g}) (catch FlowInvalid e (map (lambda (p) (get p :code)) (.Problems e))))"));
     }

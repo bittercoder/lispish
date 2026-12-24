@@ -78,7 +78,8 @@ public class EvalException(string message, SourcePosition position, Exception? c
     // returns false, to catch nothing.
     internal bool LeavingCall(string? function, SourcePosition at)
     {
-        if (!at.IsKnown) return false; // a call inside the core library
+        // A call inside the core library, or one that a macro of its wrote of a function for its own use.
+        if (!at.IsKnown || function?.StartsWith('%') == true) return false;
         (_trace ??= new CallTrace()).Add(function ?? "a function", at);
         _explained = null;
         return false;

@@ -599,7 +599,6 @@ src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "flow/why-stuck: expec
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str "stop-watch: expected the handle that watch gave, got " (pr-str handle)))
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str who ": :every is a number of milliseconds greater than zero, got " (pr-str every)))
 src/Lispish/lib/core/flow-inspect.lsp | (raise-error (str who ": unknown option " (pr-str k) ", the option is :every"))
-src/Lispish/lib/core/flow-macros.lsp | (raise-error (str "flow" (if name (str " " name) "") (if loc (str " (" loc ")") "") ": node " id ": " (.Message e)))
 src/Lispish/lib/core/flow-render.lsp | (raise-error (str "expected a flow graph or a snapshot of one, got " (pr-str x)))
 src/Lispish/lib/core/flow-run.lsp | (raise-error "a step is already under way: wait for the flow to say where the item is")
 src/Lispish/lib/core/flow-run.lsp | (raise-error "flow/%step!: stepping needs a debugger")

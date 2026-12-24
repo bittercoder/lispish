@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-unknown-clause.lsp:3:3
+  │
+3 │   b)
+  │   ^ unknown clause b
+
+Each clause is in parentheses: a clause is (defaults :key value ...), (on-error id :retry n :backoff b :then action), (:inputs {port id}), (:outputs {port id}), (pipeline source step...) or (id descriptor [:in ref...]).

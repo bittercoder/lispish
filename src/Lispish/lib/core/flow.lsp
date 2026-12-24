@@ -16,8 +16,49 @@
   (hash-map :code code :node node :loc loc :detail detail :data data :level :error
             :message (%flow-text name node detail)))
 
+; What to do about each kind of problem.
+(define %flow-hints
+  (hash-map
+   :unbound-input "The :in of a node names other nodes of the flow."
+   :unread-output "Read the node from another with :in, or end the line with a sink, as in (out (flow/sink ch) :in node)."
+   :cycle "Remove one of the :in references, so that items only go one way."
+   :input-arity "Give the node as many :in references as its kind takes."
+   :port-not-offered "Read a node as id, and one of its ports as #(id :port)."
+   :bad-option "Remove the option, or give it a value it takes."
+   :missing-fn "Make the node with a flow/ function and its arguments, as in (flow/map f)."
+   :dead-letter-no-destination "Give the flow a place for them, as in (defaults :dead-letter ch)."
+   :bad-subflow "Name nodes of the flow in :inputs and :outputs, and ports of the subflow in :into."
+   :unknown-kind "Make the node with one of the flow/ functions, such as flow/map."
+   :bad-order "Build the graph with flow/add-node, which keeps :nodes and :order together."
+   :duplicate-id "Give one of the nodes another id."
+   :reserved-id "Give the node another id."
+   :bad-id "Name the node with a symbol, as in (parse (flow/map f) :in source)."
+   :unknown-node "Name a node of the flow as a symbol, as in 'parse."))
+
+(define (%flow-no-place p) (list nil nil nil nil))
+
+; Throws FlowInvalid as one diagnostic with a mark for each problem. where gives (form written meant) for a problem: the
+; code it is in, or nil, and a misspelt name with what was meant, or the function to wrap the code in. An output that goes unread because another node's
+; input is misspelt is left out of what is said, though not out of the Problems.
+(define (%flow-report problems where)
+  (let (misspelt? (some (lambda (p) (equals (get p :code) :unbound-input)) problems)
+        said (if misspelt? (filter (lambda (p) (not (equals (get p :code) :unread-output))) problems) problems)
+        message (join "; " (map (lambda (p) (get p :message)) said)))
+    (%flow-raise message
+                 (new FlowInvalid message (apply vector problems))
+                 (map (lambda (p)
+                        (let (at (where p))
+                          (list (first at)
+                                (str (if (get p :node) (str "node " (get p :node) ": ") "") (get p :detail))
+                                (if (nth 2 at)
+                                    "Did you mean:"
+                                    (or (get (get p :data) :hint) (get %flow-hints (get p :code))))
+                                (nth 1 at)
+                                (nth 2 at))))
+                      said))))
+
 (define (%flow-throw problems)
-  (throw (new FlowInvalid (join "\n" (map (lambda (p) (get p :message)) problems)) (apply vector problems))))
+  (%flow-report problems %flow-no-place))
 
 (define (%flow-fail name code node loc detail data)
   (%flow-throw (list (%flow-problem name code node loc detail data))))
@@ -435,7 +476,7 @@
                       (list (%flow-p ctx :unbound-input id
                                      (str "input " (pr-str (str (get e :from))) " is not a node"
                                           (if near (str "; did you mean " (pr-str (str near)) "?") ""))
-                                     (hash-map :from (get e :from)))))))
+                                     (hash-map :from (get e :from) :near near))))))
               (get node :in))))
 
 (define (%flow-port-problem ctx id producer-id producer e)
@@ -655,7 +696,7 @@
                            (map (lambda (port)
                                   (let (target (get ends port) node (get nodes target))
                                     (cond (nil? node)
-                                          (list (%flow-p ctx :bad-subflow nil (str (%flow-kw-name side) " port " port " names " (pr-str (str target)) ", which is not a node") (hash-map :port port)))
+                                          (list (%flow-p ctx :bad-subflow nil (str (%flow-kw-name side) " port " port " names " (if (symbol? target) (pr-str (str target)) (pr-str target)) ", which is not a node") (hash-map :side side :target target)))
                                           (and (equals side :inputs) (equals (get node :kind) :source))
                                           (list (%flow-p ctx :bad-subflow nil (str "input port " port " names the source " target ", which has no input to open") (hash-map :port port)))
                                           :else '())))

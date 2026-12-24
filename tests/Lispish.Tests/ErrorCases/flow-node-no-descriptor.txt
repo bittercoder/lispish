@@ -1,0 +1,11 @@
+error: Invalid flow
+  ┌─ flow-node-no-descriptor.lsp:3:6
+  │
+3 │   (b inc :in a)
+  │      ^^^ node b: needs a descriptor from a flow/ function such as (flow/map f), got #<function inc>
+
+Did you mean:
+
+    (flow f
+      (a (flow/source (list 1)))
+      (b (flow/map inc) :in a)

@@ -1,6 +1,9 @@
-error: flow f: node b: output :yes is not read; connect it or end it with a sink (flow-bad-port.lsp:2)
-flow f: node c: port :maybe of split b is read, but split b offers :yes :no (flow-bad-port.lsp:2) (in expansion of flow)
-  ┌─ flow-bad-port.lsp:2:1
+error: Invalid flow
+  ┌─ flow-bad-port.lsp:2:37
   │
 2 │ (flow f (a (flow/source (list 1))) (b (flow/split odd? :ports #(:yes :no)) :in a) (c (flow/sink ledger) :in #(b :maybe))…
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │                                     ^ node b: output :yes is not read; connect it or end it with a sink
+  │                                                                                    - node c: port :maybe of split b is read, but split b offers :yes :no
+
+Read the node from another with :in, or end the line with a sink, as in (out (flow/sink ch) :in node).
+Read a node as id, and one of its ports as #(id :port).

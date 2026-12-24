@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-bad-ref.lsp:3:6
+  │
+3 │   (b (flow/sink (chan 10)) :in (a :bufer 5)))
+  │      ^^^^^^^^^^^^^^^^^^^^^ node b: input reference (a :bufer 5): unknown option :bufer
+
+Correct the node's descriptor or its inputs.

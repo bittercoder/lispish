@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-node-symbol.lsp:2:1
+  │
+2 │ (flow/remove-node g :b)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ there is no node ":b" in this flow; did you mean "b"?
+
+Node ids are symbols: write 'b.

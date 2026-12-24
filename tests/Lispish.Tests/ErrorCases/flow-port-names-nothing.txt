@@ -1,0 +1,7 @@
+error: Invalid flow
+  ┌─ flow-port-names-nothing.lsp:1:9
+  │
+1 │ (flow f (:inputs {p zz})
+  │         ^^^^^^^^^^^^^^^^ inputs port p names "zz", which is not a node
+
+Name nodes of the flow in :inputs and :outputs, and ports of the subflow in :into.
