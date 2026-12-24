@@ -150,6 +150,61 @@ public class FrameAccelerationTests
         }
     }
 
+    // A constant is given to a loop as one cell, on either side.
+    [Fact]
+    public void OneCellStandsForTheSameValueInEveryRow()
+    {
+        var random = new Random(13);
+        foreach (var length in Lengths.Where(n => n > 1))
+            foreach (var kind in new[] { 0, 2 })
+            {
+                var x = Pick(random, Doubles, length);
+                var i = Pick(random, Longs, length);
+                var (d, n) = (Doubles[random.Next(Doubles.Length)], Longs[random.Next(Longs.Length)]);
+                var mask = Mask(random, length, kind);
+                var doubles = FrameColumn.Doubles("", x, mask);
+                var ints = FrameColumn.Ints("", i, mask);
+
+                SameAsSpread(doubles, FrameColumn.Doubles("", [d], null), length);
+                SameAsSpread(ints, FrameColumn.Ints("", [n], null), length);
+                SameAsSpread(ints, FrameColumn.Ints("", [3], null), length);
+                SameAsSpread(doubles, FrameColumn.Ints("", [n], null), length);
+                SameAsSpread(doubles, FrameColumn.Ints("", [3], null), length);
+                SameAsSpread(ints, FrameColumn.Doubles("", [d], null), length);
+                SameAsSpread(FrameColumn.Decimals("", [.. Enumerable.Range(1, length).Select(v => (decimal)v)], mask),
+                    FrameColumn.Ints("", [3], null), length);
+            }
+    }
+
+    private static void SameAsSpread(FrameColumn column, FrameColumn one, int length)
+    {
+        var spread = one.Repeat(length);
+        foreach (var (a, b, c, d) in new[] { (column, one, column, spread), (one, column, spread, column) })
+        {
+            foreach (var op in Enum.GetValues<FrameArithmetic>())
+                Same(() => FrameKernels.Arithmetic(op, c, d), () => FrameKernels.Arithmetic(op, a, b));
+            foreach (var op in Enum.GetValues<FrameComparison>())
+                Same(() => FrameKernels.Compare(op, c, d), () => FrameKernels.Compare(op, a, b));
+        }
+    }
+
+    private static void Same(Func<FrameColumn?> expected, Func<FrameColumn?> made) =>
+        Assert.Equal(Cells(expected), Cells(made));
+
+    private static string Cells(Func<FrameColumn?> make)
+    {
+        try
+        {
+            return make() is { } column
+                ? string.Join(' ', Enumerable.Range(0, column.Length).Select(i => column[i].ToSyntax()))
+                : "none";
+        }
+        catch (Exception e) when (e is DivideByZeroException or OverflowException)
+        {
+            return e.GetType().Name;
+        }
+    }
+
     [Fact]
     public void TruthsAreCombinedAsOneValueAtATime()
     {

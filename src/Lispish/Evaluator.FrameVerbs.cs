@@ -100,8 +100,8 @@ public sealed partial class Evaluator
 
     private FrameValue Where(FrameValue frame, SExprBase expression)
     {
-        var (kept, _) = Split(ValuesOf("f/where", frame, expression));
-        return Pick(frame, kept);
+        var kept = FrameSimd.Places(Truthy(ValuesOf("f/where", frame, expression)), true);
+        return kept.Length == frame.Height ? frame : frame.Take(kept);
     }
 
     // Each column is made from the frame as it is by then, so a later one can use an earlier one.

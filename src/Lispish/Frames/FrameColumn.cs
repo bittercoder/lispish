@@ -48,6 +48,21 @@ internal abstract class FrameColumn(string name, FrameType type)
     /// <summary>Some of the cells, which shares them with this column.</summary>
     public abstract FrameColumn Slice(int start, int count);
 
+    /// <summary>Which cells of a typed column are missing, or empty where it has no such mark.</summary>
+    public virtual ReadOnlySpan<bool> Marks => default;
+
+    /// <summary>How many cells are not missing.</summary>
+    public virtual int Present() => Length - Marks.Count(true);
+
+    /// <summary>A column of the one cell that this has, in as many rows.</summary>
+    public abstract FrameColumn Repeat(int count);
+
+    /// <summary>
+    /// The cells of this and of another column, put at the places given for each, or null where the two are not of one
+    /// kind, or nothing is held, and the type of the whole has to be told from its values.
+    /// </summary>
+    public virtual FrameColumn? Merge(FrameColumn other, int[] places, int[] otherPlaces) => null;
+
     /// <summary>The cells at the rows, in that order, copied. A row below 0 gives a missing cell.</summary>
     public abstract FrameColumn Take(ReadOnlySpan<int> rows);
 
@@ -200,7 +215,39 @@ internal abstract class FrameColumn(string name, FrameType type)
         /// <summary>For a column of dates, whether they are DateOnly.</summary>
         public bool Days => ReferenceEquals(box, BoxDay);
 
+        public override ReadOnlySpan<bool> Marks => missing.Span;
+
         public override int Length => cells.Length;
+
+        public override FrameColumn Repeat(int count)
+        {
+            var repeated = new T[count];
+            Array.Fill(repeated, cells.Span[0]);
+            bool[]? marks = null;
+            if (IsMissing(0)) Array.Fill(marks = new bool[count], true);
+            return new TypedColumn<T>(Name, Type, repeated, marks, box);
+        }
+
+        public override FrameColumn? Merge(FrameColumn other, int[] places, int[] otherPlaces)
+        {
+            if (other is not TypedColumn<T> typed || typed.Type != Type || typed.Days != Days) return null;
+            var length = places.Length + otherPlaces.Length;
+            var merged = new T[length];
+            bool[]? marks = null;
+            Put(this, places);
+            Put(typed, otherPlaces);
+            return marks is not null && !marks.AsSpan().Contains(false)
+                ? null
+                : new TypedColumn<T>(Name, Type, merged, marks, box);
+
+            void Put(TypedColumn<T> from, int[] at)
+            {
+                var source = from.Cells;
+                for (var i = 0; i < at.Length; i++)
+                    if (!from.IsMissing(i)) merged[at[i]] = source[i];
+                    else (marks ??= new bool[length])[at[i]] = true;
+            }
+        }
 
         public override SExprBase this[int row] => IsMissing(row) ? NilValue.Instance : box(cells.Span[row]);
 
@@ -227,7 +274,31 @@ internal abstract class FrameColumn(string name, FrameType type)
                     StringComparer.InvariantCulture.Compare(value, held) * sign > 0),
                 _ => (value, held) => Comparer<T>.Default.Compare(value, held) * sign > 0
             };
-            return new FrameSummariser.Keep<T>(this, replaces);
+            FrameSummariser.Keep<T>.Best? best = this switch
+            {
+                TypedColumn<double> => (FrameSummariser.Keep<T>.Best)(object)(FrameSummariser.Keep<double>.Best)(
+                    values => FrameSimd.Extreme(values, largest)),
+                // No vector of longs is faster than this loop: neither Arm nor AVX2 has a largest of two longs.
+                // No vector of longs is faster than this loop: neither Arm nor AVX2 has a largest of two longs.
+                TypedColumn<long> => (FrameSummariser.Keep<T>.Best)(object)(FrameSummariser.Keep<long>.Best)(
+                    largest ? Largest : Smallest),
+                _ => null
+            };
+            return new FrameSummariser.Keep<T>(this, replaces, best);
+        }
+
+        private static long Largest(ReadOnlySpan<long> values)
+        {
+            var held = long.MinValue;
+            foreach (var value in values) held = Math.Max(held, value);
+            return held;
+        }
+
+        private static long Smallest(ReadOnlySpan<long> values)
+        {
+            var held = long.MaxValue;
+            foreach (var value in values) held = Math.Min(held, value);
+            return held;
         }
 
         public override FrameColumn Slice(int start, int count) => new TypedColumn<T>(Name, Type,
@@ -277,6 +348,21 @@ internal abstract class FrameColumn(string name, FrameType type)
 
         public override int Length => cells.Length;
         public override SExprBase this[int row] => cells.Span[row];
+
+        public override int Present()
+        {
+            var count = 0;
+            foreach (var cell in cells.Span)
+                if (cell is not NilValue) count++;
+            return count;
+        }
+
+        public override FrameColumn Repeat(int count)
+        {
+            var repeated = new SExprBase[count];
+            Array.Fill(repeated, cells.Span[0]);
+            return new AnyColumn(Name, repeated);
+        }
         public override FrameColumn Slice(int start, int count) => new AnyColumn(Name, cells.Slice(start, count));
         public override FrameColumn Named(string name) => new AnyColumn(name, cells);
         public override bool IsMissing(int row) => cells.Span[row] is NilValue;

@@ -9,7 +9,8 @@ internal enum FrameComparison { Equal, NotEqual, Less, Greater, AtMost, AtLeast 
 /// <summary>
 /// The loops that work out an expression over whole columns. The types of the columns are looked at once, and then each
 /// loop runs over spans of one type, with no value boxed. Each gives null for columns it has no loop for, which are then
-/// worked out a row at a time, as is anything that must be, such as an int that overflows.
+/// worked out a row at a time, as is anything that must be, such as an int that overflows. A column of one cell, where
+/// the other has more, is a value that every row has. The loops themselves are in FrameSimd.cs.
 /// </summary>
 internal static class FrameKernels
 {
@@ -19,12 +20,12 @@ internal static class FrameKernels
         if (a.Type == FrameType.Decimal && b.Type == FrameType.Double || a.Type == FrameType.Double && b.Type == FrameType.Decimal)
             return null;
 
-        var length = a.Length;
-        var missing = Missing(a, b);
+        var length = Rows(a, b);
+        var missing = Missing(a, b, length);
         if (a.Type == FrameType.Double || b.Type == FrameType.Double)
         {
-            var result = new double[length];
-            Doubles(op, ToDoubles(a), ToDoubles(b), result);
+            var result = Unset<double>(length);
+            FrameSimd.Arithmetic(op, ToDoubles(a), ToDoubles(b), result);
             return FrameColumn.Doubles("", result, missing);
         }
 
@@ -41,85 +42,55 @@ internal static class FrameKernels
         {
             // Two ints give a double, as a column has no ratios, but dividing by zero is still an error.
             for (var i = 0; i < length; i++)
-                if (y[i] == 0 && (missing is null || !missing[i])) throw new DivideByZeroException();
-            var result = new double[length];
-            Doubles(op, ToDoubles(a), ToDoubles(b), result);
+                if (y[y.Length == length ? i : 0] == 0 && (missing is null || !missing[i])) throw new DivideByZeroException();
+            var result = Unset<double>(length);
+            FrameSimd.Arithmetic(op, ToDoubles(a), ToDoubles(b), result);
             return FrameColumn.Doubles("", result, missing);
         }
 
-        var ints = new long[length];
-        return Ints(op, x, y, ints) ? FrameColumn.Ints("", ints, missing) : null;
+        var ints = Unset<long>(length);
+        var fits = op switch
+        {
+            FrameArithmetic.Add => FrameSimd.Add(x, y, ints),
+            FrameArithmetic.Subtract => FrameSimd.Subtract(x, y, ints),
+            _ => Multiply(x, y, ints)
+        };
+        return fits ? FrameColumn.Ints("", ints, missing) : null;
     }
 
-    /// <summary>False where a result does not fit a long. What is in place of a missing cell is 0, so it cannot.</summary>
-    private static bool Ints(FrameArithmetic op, ReadOnlySpan<long> a, ReadOnlySpan<long> b, Span<long> result)
+    // An array whose every cell is about to be written, so need not be cleared first.
+    private static T[] Unset<T>(int length) => GC.AllocateUninitializedArray<T>(length);
+
+    private static int Rows(FrameColumn a, FrameColumn b) => a.Length == 1 ? b.Length : a.Length;
+
+    // One at a time: no processor this runs on multiplies two longs in a vector and says whether the result fits.
+    private static bool Multiply(ReadOnlySpan<long> a, ReadOnlySpan<long> b, Span<long> result)
     {
-        long overflow = 0;
-        switch (op)
+        var (one, other) = (a.Length != result.Length, b.Length != result.Length);
+        for (var i = 0; i < result.Length; i++)
         {
-            case FrameArithmetic.Add:
-                for (var i = 0; i < result.Length; i++)
-                {
-                    var value = unchecked(a[i] + b[i]);
-                    overflow |= (a[i] ^ value) & (b[i] ^ value);
-                    result[i] = value;
-                }
-
-                break;
-            case FrameArithmetic.Subtract:
-                for (var i = 0; i < result.Length; i++)
-                {
-                    var value = unchecked(a[i] - b[i]);
-                    overflow |= (a[i] ^ b[i]) & (a[i] ^ value);
-                    result[i] = value;
-                }
-
-                break;
-            default:
-                for (var i = 0; i < result.Length; i++)
-                {
-                    var high = Math.BigMul(a[i], b[i], out var value);
-                    if (high != value >> 63) return false;
-                    result[i] = value;
-                }
-
-                break;
+            var high = Math.BigMul(a[one ? 0 : i], b[other ? 0 : i], out var value);
+            if (high != value >> 63) return false;
+            result[i] = value;
         }
 
-        return overflow >= 0;
-    }
-
-    private static void Doubles(FrameArithmetic op, ReadOnlySpan<double> a, ReadOnlySpan<double> b, Span<double> result)
-    {
-        switch (op)
-        {
-            case FrameArithmetic.Add:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] + b[i];
-                break;
-            case FrameArithmetic.Subtract:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] - b[i];
-                break;
-            case FrameArithmetic.Multiply:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] * b[i];
-                break;
-            default:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] / b[i];
-                break;
-        }
+        return true;
     }
 
     private static void Decimals(
         FrameArithmetic op, ReadOnlySpan<decimal> a, ReadOnlySpan<decimal> b, bool[]? missing, Span<decimal> result)
     {
+        var (one, other) = (a.Length != result.Length, b.Length != result.Length);
         for (var i = 0; i < result.Length; i++)
         {
             if (missing is not null && missing[i]) continue;
+            var (x, y) = (a[one ? 0 : i], b[other ? 0 : i]);
             result[i] = op switch
             {
-                FrameArithmetic.Add => a[i] + b[i],
-                FrameArithmetic.Subtract => a[i] - b[i],
-                FrameArithmetic.Multiply => a[i] * b[i],
-                _ => a[i] / b[i]
+                FrameArithmetic.Add => x + y,
+                FrameArithmetic.Subtract => x - y,
+                FrameArithmetic.Multiply => x * y,
+                _ => x / y
             };
         }
     }
@@ -127,18 +98,23 @@ internal static class FrameKernels
     /// <summary>A comparison with a missing value is false, whichever comparison it is.</summary>
     public static FrameColumn? Compare(FrameComparison op, FrameColumn a, FrameColumn b)
     {
-        var result = new bool[a.Length];
+        var length = Rows(a, b);
+        var result = new bool[length];
         var equality = op is FrameComparison.Equal or FrameComparison.NotEqual;
         switch (a.Type, b.Type)
         {
             case (FrameType.Int, FrameType.Int):
-                Compare(op, Cells<long>(a), Cells<long>(b), result);
+                FrameSimd.Compare(op, Cells<long>(a), Cells<long>(b), result);
                 break;
             case (FrameType.Double, FrameType.Double):
-                Compare(op, Cells<double>(a), Cells<double>(b), result);
+                FrameSimd.Compare(op, Cells<double>(a), Cells<double>(b), result);
                 break;
             case (FrameType.Int, FrameType.Double):
                 Compare(op, Cells<long>(a), Cells<double>(b), result);
+                break;
+            // One int that a double holds exactly, as in (> :price 10), is compared as that double.
+            case (FrameType.Double, FrameType.Int) when b.Length == 1 && length != 1 && IsExact(Cells<long>(b)[0]):
+                FrameSimd.Compare(op, Cells<double>(a), [Cells<long>(b)[0]], result);
                 break;
             case (FrameType.Double, FrameType.Int):
                 Compare(Mirrored(op), Cells<long>(b), Cells<double>(a), result);
@@ -154,42 +130,35 @@ internal static class FrameKernels
                 Equal(op, Cells<bool>(a), Cells<bool>(b), result);
                 break;
             case (FrameType.Date, FrameType.Date) when Days(a) == Days(b):
-                Compare<long>(op, Ticks(a), Ticks(b), result);
+                FrameSimd.Compare<long>(op, Ticks(a), Ticks(b), result);
                 break;
             default:
                 return null;
         }
 
-        if (Missing(a, b) is { } missing)
-            for (var i = 0; i < result.Length; i++)
-                result[i] &= !missing[i];
+        if (Missing(a, b, length) is { } missing) FrameSimd.Clear(result, missing);
         return FrameColumn.Bools("", result, null);
     }
 
-    // For numbers and dates, whose own operators say what a NaN is: unequal to everything.
+    private static bool IsExact(long value) => value is >= -(1L << 53) and <= 1L << 53;
+
+    // For decimals, which no vector holds.
     private static void Compare<T>(FrameComparison op, ReadOnlySpan<T> a, ReadOnlySpan<T> b, Span<bool> result)
         where T : IComparisonOperators<T, T, bool>
     {
-        switch (op)
+        var (one, other) = (a.Length != result.Length, b.Length != result.Length);
+        for (var i = 0; i < result.Length; i++)
         {
-            case FrameComparison.Equal:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] == b[i];
-                break;
-            case FrameComparison.NotEqual:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] != b[i];
-                break;
-            case FrameComparison.Less:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] < b[i];
-                break;
-            case FrameComparison.Greater:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] > b[i];
-                break;
-            case FrameComparison.AtMost:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] <= b[i];
-                break;
-            default:
-                for (var i = 0; i < result.Length; i++) result[i] = a[i] >= b[i];
-                break;
+            var (x, y) = (a[one ? 0 : i], b[other ? 0 : i]);
+            result[i] = op switch
+            {
+                FrameComparison.Equal => x == y,
+                FrameComparison.NotEqual => x != y,
+                FrameComparison.Less => x < y,
+                FrameComparison.Greater => x > y,
+                FrameComparison.AtMost => x <= y,
+                _ => x >= y
+            };
         }
     }
 
@@ -210,8 +179,9 @@ internal static class FrameKernels
         var same = op is FrameComparison.Equal or FrameComparison.AtMost or FrameComparison.AtLeast;
         var more = op is FrameComparison.NotEqual or FrameComparison.Greater or FrameComparison.AtLeast;
         var unordered = op is FrameComparison.NotEqual; // where either is NaN
+        var (one, other) = (a.Length != result.Length, b.Length != result.Length);
         for (var i = 0; i < result.Length; i++)
-            result[i] = Evaluator.CompareExactly(a[i], b[i]) switch
+            result[i] = Evaluator.CompareExactly(a[one ? 0 : i], b[other ? 0 : i]) switch
             {
                 null => unordered,
                 < 0 => less,
@@ -224,7 +194,8 @@ internal static class FrameKernels
     {
         var wanted = op == FrameComparison.Equal;
         var equal = EqualityComparer<T>.Default;
-        for (var i = 0; i < result.Length; i++) result[i] = equal.Equals(a[i], b[i]) == wanted;
+        var (one, other) = (a.Length != result.Length, b.Length != result.Length);
+        for (var i = 0; i < result.Length; i++) result[i] = equal.Equals(a[one ? 0 : i], b[other ? 0 : i]) == wanted;
     }
 
     /// <summary>Where both of two columns of true and false are true.</summary>
@@ -233,7 +204,7 @@ internal static class FrameKernels
         var x = Truths(a);
         var y = Truths(b);
         var result = new bool[x.Length];
-        for (var i = 0; i < result.Length; i++) result[i] = x[i] & y[i];
+        FrameSimd.Both(x, y, result);
         return FrameColumn.Bools("", result, null);
     }
 
@@ -242,7 +213,7 @@ internal static class FrameKernels
     {
         if (Truths(column) is not { IsEmpty: false } cells) return null;
         var result = new bool[cells.Length];
-        for (var i = 0; i < result.Length; i++) result[i] = !cells[i];
+        FrameSimd.Not(cells, result);
         return FrameColumn.Bools("", result, null);
     }
 
@@ -252,10 +223,11 @@ internal static class FrameKernels
 
     private static ReadOnlySpan<T> Cells<T>(FrameColumn column) => ((FrameColumn.TypedColumn<T>)column).Cells;
 
+    // A DateTime also says what kind of time it is, so its ticks are taken out to be compared.
     private static long[] Ticks(FrameColumn column)
     {
         var dates = Cells<DateTime>(column);
-        var result = new long[dates.Length];
+        var result = Unset<long>(dates.Length);
         for (var i = 0; i < result.Length; i++) result[i] = dates[i].Ticks;
         return result;
     }
@@ -266,8 +238,8 @@ internal static class FrameKernels
     {
         if (column is FrameColumn.TypedColumn<double> doubles) return doubles.Cells;
         var ints = Cells<long>(column);
-        var result = new double[ints.Length];
-        for (var i = 0; i < result.Length; i++) result[i] = ints[i];
+        var result = Unset<double>(ints.Length);
+        FrameSimd.ToDoubles(ints, result);
         return result;
     }
 
@@ -280,12 +252,29 @@ internal static class FrameKernels
         return result;
     }
 
-    private static bool[]? Missing(FrameColumn a, FrameColumn b)
+    // Where either is missing, or null where neither ever is. A column of one cell marks every row or none.
+    private static bool[]? Missing(FrameColumn a, FrameColumn b, int length)
     {
         bool[]? result = null;
         foreach (var column in (ReadOnlySpan<FrameColumn>)[a, b])
-            for (var i = 0; i < column.Length; i++)
-                if (column.IsMissing(i)) (result ??= new bool[column.Length])[i] = true;
+        {
+            var marks = column.Marks;
+            if (!marks.Contains(true)) continue;
+            if (column.Length != length)
+            {
+                result ??= new bool[length];
+                Array.Fill(result, true);
+            }
+            else if (result is null)
+            {
+                result = marks.ToArray();
+            }
+            else
+            {
+                FrameSimd.Either(result, marks, result);
+            }
+        }
+
         return result;
     }
 }

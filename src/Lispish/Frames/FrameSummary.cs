@@ -73,7 +73,9 @@ internal abstract class FrameSummariser
         public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
         {
             Grow(ref _counts, count);
-            foreach (var group in groups) _counts[group]++;
+            if (count == 1) _counts[0] += groups.Length;
+            else
+                foreach (var group in groups) _counts[group]++;
         }
 
         public override FrameColumn Finish(int count) => Counts(_counts, count);
@@ -86,8 +88,10 @@ internal abstract class FrameSummariser
         public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
         {
             Grow(ref _counts, count);
-            for (var row = 0; row < groups.Length; row++)
-                if (!column!.IsMissing(row)) _counts[groups[row]]++;
+            if (count == 1) _counts[0] += column!.Present();
+            else
+                for (var row = 0; row < groups.Length; row++)
+                    if (!column!.IsMissing(row)) _counts[groups[row]]++;
         }
 
         public override FrameColumn Finish(int count) => Counts(_counts, count);
@@ -106,6 +110,14 @@ internal abstract class FrameSummariser
             var typed = (FrameColumn.TypedColumn<long>)column!;
             var cells = typed.Cells;
             var missing = typed.Missing;
+            // Of one group, the sum needs no group of each row, and can be of several values at once.
+            if (count == 1 && !missing.Contains(true))
+            {
+                _sums[0] += FrameSimd.Sum(cells);
+                _counts[0] += cells.Length;
+                return;
+            }
+
             for (var row = 0; row < groups.Length; row++)
             {
                 if (!missing.IsEmpty && missing[row]) continue;
@@ -158,12 +170,37 @@ internal abstract class FrameSummariser
             var typed = (FrameColumn.TypedColumn<T>)column!;
             var cells = typed.Cells;
             var missing = typed.Missing;
+            if (count == 1)
+            {
+                AddToOne(cells, missing);
+                return;
+            }
+
             for (var row = 0; row < groups.Length; row++)
             {
                 if (!missing.IsEmpty && missing[row]) continue;
                 _sums[groups[row]] += cells[row];
                 _counts[groups[row]]++;
             }
+        }
+
+        // One at a time and in order, since adding doubles in another order can give another sum.
+        private void AddToOne(ReadOnlySpan<T> cells, ReadOnlySpan<bool> missing)
+        {
+            var sum = _sums[0];
+            if (!missing.Contains(true))
+            {
+                foreach (var cell in cells) sum += cell;
+                _counts[0] += cells.Length;
+            }
+            else
+            {
+                for (var row = 0; row < cells.Length; row++)
+                    if (!missing[row]) sum += cells[row];
+                _counts[0] += cells.Length - missing.Count(true);
+            }
+
+            _sums[0] = sum;
         }
 
         public override FrameColumn Finish(int count)
@@ -283,8 +320,12 @@ internal abstract class FrameSummariser
     /// Keeps one value of each group: the one that <paramref name="replaces"/> says should take the place of what is held,
     /// given the new value and then the held one.
     /// </summary>
-    internal sealed class Keep<T>(FrameColumn.TypedColumn<T> like, Func<T, T, bool> replaces) : FrameSummariser
+    internal sealed class Keep<T>(
+        FrameColumn.TypedColumn<T> like, Func<T, T, bool> replaces, Keep<T>.Best? best = null) : FrameSummariser
     {
+        /// <summary>Of at least one value, none missing, the one that keeping them one at a time would end with.</summary>
+        internal delegate T Best(ReadOnlySpan<T> cells);
+
         private T[] _values = [];
         private bool[] _held = [];
 
@@ -295,6 +336,14 @@ internal abstract class FrameSummariser
             var typed = (FrameColumn.TypedColumn<T>)column!;
             var cells = typed.Cells;
             var missing = typed.Missing;
+            // Of one group, the best of the whole batch can be found at once, and set against what is held.
+            if (count == 1 && best is not null && cells.Length > 0 && !missing.Contains(true))
+            {
+                var value = best(cells);
+                if (!_held[0] || replaces(value, _values[0])) (_values[0], _held[0]) = (value, true);
+                return;
+            }
+
             for (var row = 0; row < groups.Length; row++)
             {
                 if (!missing.IsEmpty && missing[row]) continue;

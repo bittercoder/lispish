@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Lispish;
 
 /// <summary>
@@ -17,7 +19,7 @@ internal sealed class FrameGrouper(int keys)
     {
         var ids = new int[rows];
         for (var k = 0; k < columns.Count; k++)
-            (_keys[k] ??= columns[k].NewGroupKey()).Number(columns[k], ids);
+            (_keys[k] ??= columns[k].NewGroupKey()).Number(columns[k], ids, k == 0);
 
         for (var row = 0; row < rows; row++)
         {
@@ -38,21 +40,35 @@ internal sealed class FrameGrouper(int keys)
 
     internal abstract class Key
     {
-        /// <summary>Replaces what each row is numbered with the number of that together with its value here.</summary>
-        public abstract void Number(FrameColumn column, int[] ids);
+        /// <summary>
+        /// Replaces what each row is numbered with the number of that together with its value here. For the first key,
+        /// rows have no number yet.
+        /// </summary>
+        public abstract void Number(FrameColumn column, int[] ids, bool first);
     }
 
     internal sealed class Key<T> : Key
     {
         private readonly Dictionary<(int, T), int> _values = [];
         private readonly Dictionary<int, int> _missing = [];
+        // The values of a first key, which need nothing hashed with them. A dictionary takes no key that may be null,
+        // which no cell that is not missing is, though its type does not say so. Wrapping it costs as much as is saved.
+#pragma warning disable CS8714
+        private readonly Dictionary<T, int> _first = [];
+#pragma warning restore CS8714
         private int _next;
 
-        public override void Number(FrameColumn column, int[] ids)
+        public override void Number(FrameColumn column, int[] ids, bool first)
         {
             var typed = (FrameColumn.TypedColumn<T>)column;
             var cells = typed.Cells;
             var missing = typed.Missing;
+            if (first)
+            {
+                NumberFirst(cells, missing, ids);
+                return;
+            }
+
             for (var row = 0; row < ids.Length; row++)
             {
                 if (!missing.IsEmpty && missing[row])
@@ -67,6 +83,25 @@ internal sealed class FrameGrouper(int keys)
                 ids[row] = id;
             }
         }
+
+        private void NumberFirst(ReadOnlySpan<T> cells, ReadOnlySpan<bool> missing, int[] ids)
+        {
+            for (var row = 0; row < ids.Length; row++)
+            {
+                if (!missing.IsEmpty && missing[row])
+                {
+                    if (!_missing.TryGetValue(0, out var none)) _missing[0] = none = _next++;
+                    ids[row] = none;
+                    continue;
+                }
+
+#pragma warning disable CS8714
+                ref var id = ref CollectionsMarshal.GetValueRefOrAddDefault(_first, cells[row]!, out var seen);
+#pragma warning restore CS8714
+                if (!seen) id = _next++;
+                ids[row] = id;
+            }
+        }
     }
 
     internal sealed class AnyKey : Key
@@ -74,7 +109,7 @@ internal sealed class FrameGrouper(int keys)
         private readonly Dictionary<(int, SExprBase), int> _values = [];
         private int _next;
 
-        public override void Number(FrameColumn column, int[] ids)
+        public override void Number(FrameColumn column, int[] ids, bool first)
         {
             for (var row = 0; row < ids.Length; row++)
             {

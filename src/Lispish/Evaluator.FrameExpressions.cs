@@ -522,8 +522,8 @@ public sealed partial class Evaluator
                 // With no rows the value is not asked for, though one that is to hand still says the column's type.
                 return rows.Count == 0 && constant is { Delayed: true, Value: null }
                     ? FrameColumn.Of("", [])
-                    // The one cell, typed, taken once for each row.
-                    : FrameColumn.Of("", [ValueOf(constant)]).Take(new int[rows.Count]);
+                    // The one cell, typed, repeated for each row.
+                    : FrameColumn.Of("", [ValueOf(constant)]).Repeat(rows.Count);
             case LocalExpression local:
                 return rows.Locals[local.Name];
             case LetExpression let:
@@ -553,9 +553,13 @@ public sealed partial class Evaluator
         if (whenFalse.Length == 0) return Work(branch.Then, rows);
         if (whenTrue.Length == 0) return Work(branch.Else, rows);
 
+        var then = Work(branch.Then, rows.Only(whenTrue));
+        var otherwise = Work(branch.Else, rows.Only(whenFalse));
+        if (then.Merge(otherwise, whenTrue, whenFalse) is { } merged) return merged;
+
         var values = new SExprBase[rows.Count];
-        Scatter(Work(branch.Then, rows.Only(whenTrue)), whenTrue, values);
-        Scatter(Work(branch.Else, rows.Only(whenFalse)), whenFalse, values);
+        Scatter(then, whenTrue, values);
+        Scatter(otherwise, whenFalse, values);
         return FrameColumn.Of("", values);
     }
 
@@ -566,12 +570,18 @@ public sealed partial class Evaluator
 
     private static (int[] True, int[] False) Split(FrameColumn test)
     {
-        var whenTrue = new System.Collections.Generic.List<int>();
-        var whenFalse = new System.Collections.Generic.List<int>();
+        var truths = Truthy(test);
+        return (FrameSimd.Places(truths, true), FrameSimd.Places(truths, false));
+    }
+
+    // Whether each cell counts as true.
+    private static ReadOnlySpan<bool> Truthy(FrameColumn test)
+    {
         var truths = FrameKernels.Truths(test);
-        for (var i = 0; i < test.Length; i++)
-            ((!truths.IsEmpty ? truths[i] : IsTruthy(test[i])) ? whenTrue : whenFalse).Add(i);
-        return ([.. whenTrue], [.. whenFalse]);
+        if (!truths.IsEmpty) return truths;
+        var cells = new bool[test.Length];
+        for (var i = 0; i < cells.Length; i++) cells[i] = IsTruthy(test[i]);
+        return cells;
     }
 
     // What is left to decide is worked out only for the rows that are not decided yet.
@@ -642,12 +652,20 @@ public sealed partial class Evaluator
         if (rows.PerGroup && !call.Member && core is null && call.Arguments.Any(a => IsRowLevel(a, rows)))
             return PerGroup(call, rows);
 
-        var args = call.Arguments.Select(a => Work(a, rows)).ToArray();
+        // A loop over columns can be given a constant as one cell, which spares making a column of it.
+        var single = rows.Count > 1 && call.Arguments.Length == 2
+            && core is { } known && (known.Arithmetic is not null || known.Comparison is not null);
+        var args = call.Arguments.Select(a => single && a is ConstantExpression constant
+            ? FrameColumn.Of("", [ValueOf(constant)])
+            : Work(a, rows)).ToArray();
 
         Exception failure;
         try
         {
             if (core?.Kernel(args) is { } result) return result;
+            if (single)
+                for (var i = 0; i < args.Length; i++)
+                    if (args[i].Length != rows.Count) args[i] = args[i].Repeat(rows.Count);
             return PerRow(call, core, args, rows.Count);
         }
         catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
