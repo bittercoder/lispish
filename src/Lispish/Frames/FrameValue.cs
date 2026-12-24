@@ -29,7 +29,18 @@ internal sealed record FrameValue : SExprBase, ISequence
 
     public bool IsImmutable => Columns.All(c => c.IsImmutable);
 
-    public FrameColumn? Column(string name) => _indexes.TryGetValue(name, out var index) ? Columns[index] : null;
+    /// <summary>Where the column of a name is, or -1.</summary>
+    public int IndexOf(string name) => _indexes.GetValueOrDefault(name, -1);
+
+    public FrameColumn? Column(string name) => IndexOf(name) is var index and >= 0 ? Columns[index] : null;
+
+    /// <summary>The rows at these places, in that order. A row below 0 gives a row of missing cells.</summary>
+    public FrameValue Take(ReadOnlySpan<int> rows)
+    {
+        var columns = ImmutableArray.CreateBuilder<FrameColumn>(Width);
+        foreach (var column in Columns) columns.Add(column.Take(rows));
+        return new FrameValue(columns.MoveToImmutable(), rows.Length);
+    }
 
     /// <summary>The first rows, or all of them where there are no more than that.</summary>
     public FrameValue Head(int rows) => rows >= Height
@@ -86,12 +97,11 @@ internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequ
 
 /// <summary>
 /// A frame with its rows in groups, which f/group-by gives and f/agg summarises. It never changes.
-/// <see cref="Keys"/> are what it was grouped by, as data, <see cref="KeyColumns"/> hold the value of each key for each
-/// group, and <see cref="Ids"/> the group of each row.
+/// <see cref="KeyColumns"/> hold the value of each key for each group, and <see cref="Ids"/> the group of each row.
 /// </summary>
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
-internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameExpression> Keys,
-    ImmutableArray<FrameColumn> KeyColumns, int[] Ids, int Count) : SExprBase
+internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameColumn> KeyColumns, int[] Ids, int Count)
+    : SExprBase
 {
     public string KeyNames => string.Join(" ", KeyColumns.Select(c => ":" + c.Name));
 

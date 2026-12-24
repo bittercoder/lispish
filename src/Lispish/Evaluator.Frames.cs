@@ -14,37 +14,48 @@ public sealed partial class Evaluator
         DefineFrameSummaries();
         DefineFrameCombining();
 
-        void Define(string name, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-            DefineBuiltin(name, args => body(args), signature: signature, doc: doc);
-
-        Define("%frame?", "x", "True if x is a data frame.", args => Boolean(args[0] is FrameValue));
-        Define("%frame-bundle", "frame options", "What a frame is displayed as.", args => FrameBundle(args[0], args[1]));
-        Define("%frame-columns", "names-and-values", "A frame from column names and their values, in pairs.",
-            args => FrameFromColumns(args[0]));
-        Define("%frame-rows", "names rows", "A frame from column names and rows of values.",
-            args => FrameFromRows(args[0], args[1]));
-        Define("%frame-from", "items", "A frame from records, maps or .NET objects.", args => FrameFrom(args[0]));
-        Define("%frame-height", "frame", "The number of rows of a frame.",
-            args => Numbers.Int(AsFrame("count", args[0]).Height));
-        Define("%frame-shape", "frame", "The numbers of rows and columns of a frame.", args =>
+        DefineBuiltin("%frame?",
+            args => Boolean(args[0] is FrameValue),
+            signature: "x", doc: "True if x is a data frame.");
+        DefineBuiltin("%frame-bundle",
+            args => FrameBundle(args[0], args[1]),
+            signature: "frame options", doc: "What a frame is displayed as.");
+        DefineBuiltin("%frame-columns",
+            args => FrameFromColumns(args[0]),
+            signature: "names-and-values", doc: "A frame from column names and their values, in pairs.");
+        DefineBuiltin("%frame-rows",
+            args => FrameFromRows(args[0], args[1]),
+            signature: "names rows", doc: "A frame from column names and rows of values.");
+        DefineBuiltin("%frame-from",
+            args => FrameFrom(args[0]),
+            signature: "items", doc: "A frame from records, maps or .NET objects.");
+        DefineBuiltin("%frame-height",
+            args => Numbers.Int(AsFrame("count", args[0]).Height),
+            signature: "frame", doc: "The number of rows of a frame.");
+        DefineBuiltin("%frame-shape", args =>
         {
             var frame = AsFrame("f/shape", args[0]);
             return VectorValue.Of([Numbers.Int(frame.Height), Numbers.Int(frame.Width)]);
-        });
-        Define("%frame-column-names", "frame", "The names of a frame's columns, as keywords.", args =>
-            VectorValue.Of(AsFrame("f/column-names", args[0]).Columns.Select(c => new KeywordValue(c.Name))));
-        Define("%frame-column", "frame name", "The values of a column of a frame, as a vector.", args =>
+        },
+            signature: "frame", doc: "The numbers of rows and columns of a frame.");
+        DefineBuiltin("%frame-column-names",
+            args =>
+            VectorValue.Of(AsFrame("f/column-names", args[0]).Columns.Select(c => new KeywordValue(c.Name))),
+            signature: "frame", doc: "The names of a frame's columns, as keywords.");
+        DefineBuiltin("%frame-column", args =>
         {
             var column = Column("f/column", AsFrame("f/column", args[0]), args[1], 1);
             return VectorValue.Of(Enumerable.Range(0, column.Length).Select(i => column[i]));
-        });
-        Define("%frame-row", "frame row", "A row of a frame as a map, or nil.", args =>
+        },
+            signature: "frame name", doc: "The values of a column of a frame, as a vector.");
+        DefineBuiltin("%frame-row", args =>
         {
             var frame = AsFrame("f/row", args[0]);
             var row = RowNumber("f/row", args[1], 1);
             return row >= 0 && row < frame.Height ? frame.Row((int)row) : NilValue.Instance;
-        });
-        Define("%frame-cell", "frame row name", "A cell of a frame, or nil.", args =>
+        },
+            signature: "frame row", doc: "A row of a frame as a map, or nil.");
+        DefineBuiltin("%frame-cell", args =>
         {
             var frame = AsFrame("f/cell", args[0]);
             // The row and the column are easily given the other way round.
@@ -59,15 +70,17 @@ public sealed partial class Evaluator
             var row = RowNumber("f/cell", args[1], 1);
             var column = Column("f/cell", frame, args[2], 2);
             return row >= 0 && row < column.Length ? column[(int)row] : NilValue.Instance;
-        });
-        Define("%frame-schema", "frame", "A frame of the names and types of a frame's columns.", args =>
+        },
+            signature: "frame row name", doc: "A cell of a frame, or nil.");
+        DefineBuiltin("%frame-schema", args =>
         {
             var columns = AsFrame("f/schema", args[0]).Columns;
             return new FrameValue([
                 FrameColumn.Of("column", [.. columns.Select(c => new KeywordValue(c.Name))]),
                 FrameColumn.Of("type", [.. columns.Select(c => new KeywordValue(c.Type.Name()))])
             ], columns.Length);
-        });
+        },
+            signature: "frame", doc: "A frame of the names and types of a frame's columns.");
     }
 
     // The bundle of a frame as show-frame draws it, from the options it was given.
@@ -150,10 +163,10 @@ public sealed partial class Evaluator
                     : null
             });
 
-    private static FrameColumn Column(string function, FrameValue frame, SExprBase name, int argument, string? side = null)
+    private static FrameColumn Column(string function, FrameValue frame, SExprBase name, int argument)
     {
         var wanted = ColumnName(function, name, Spot.Arg(argument));
-        return frame.Column(wanted) ?? throw UnknownColumn(function, frame, wanted, Spot.Arg(argument), side);
+        return frame.Column(wanted) ?? throw UnknownColumn(function, frame, wanted, Spot.Arg(argument));
     }
 
     private static EvalException UnknownColumn(

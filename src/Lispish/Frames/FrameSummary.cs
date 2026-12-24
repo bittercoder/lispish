@@ -43,8 +43,11 @@ internal abstract class FrameSummariser
 
         return (kind, column.Type) switch
         {
-            (FrameSummaryKind.Median, FrameType.Decimal) => new DecimalMedian(),
-            (FrameSummaryKind.Median, _) => new Median(toDouble),
+            (FrameSummaryKind.Median, FrameType.Decimal) => new Median<decimal>(
+                values => Cell((FrameColumn.TypedColumn<decimal>)values), (a, b) => (a + b) / 2, FrameColumn.Decimals),
+            // Halved before they are added, so that two large doubles do not overflow.
+            (FrameSummaryKind.Median, _) => new Median<double>(
+                values => AsDoubles(values, toDouble), (a, b) => a / 2 + b / 2, FrameColumn.Doubles),
             (_, FrameType.Int) => new IntSum(kind == FrameSummaryKind.Mean),
             (_, FrameType.Double) => new NumberSum<double>(kind == FrameSummaryKind.Mean, FrameColumn.Doubles),
             (_, FrameType.Decimal) => new NumberSum<decimal>(kind == FrameSummaryKind.Mean, FrameColumn.Decimals),
@@ -208,29 +211,33 @@ internal abstract class FrameSummariser
         }
     }
 
-    // A median needs every value, so these keep them.
-    private sealed class Median(Func<SExprBase, double> toDouble) : FrameSummariser
+    private static Func<int, T> Cell<T>(FrameColumn.TypedColumn<T> column) => row => column.Cells[row];
+
+    private static Func<int, double> AsDoubles(FrameColumn column, Func<SExprBase, double> toDouble) => column switch
     {
-        private List<double>?[] _values = [];
+        FrameColumn.TypedColumn<long> ints => row => ints.Cells[row],
+        FrameColumn.TypedColumn<double> doubles => Cell(doubles),
+        _ => row => toDouble(column[row])
+    };
+
+    // A median needs every value, so this keeps them. Where two are in the middle, between gives what is halfway.
+    private sealed class Median<T>(Func<FrameColumn, Func<int, T>> reader, Func<T, T, T> between,
+        Func<string, T[], bool[]?, FrameColumn> make) : FrameSummariser where T : struct, INumber<T>
+    {
+        private List<T>?[] _values = [];
 
         public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
         {
             Grow(ref _values, count);
-            var ints = column as FrameColumn.TypedColumn<long>;
-            var doubles = column as FrameColumn.TypedColumn<double>;
+            var read = reader(column!);
             for (var row = 0; row < groups.Length; row++)
-            {
-                if (column!.IsMissing(row)) continue;
-                (_values[groups[row]] ??= []).Add(ints is not null ? ints.Cells[row]
-                    : doubles is not null ? doubles.Cells[row]
-                    : toDouble(column[row]));
-            }
+                if (!column!.IsMissing(row)) (_values[groups[row]] ??= []).Add(read(row));
         }
 
         public override FrameColumn Finish(int count)
         {
             Grow(ref _values, count);
-            var result = new double[count];
+            var result = new T[count];
             bool[]? missing = null;
             for (var group = 0; group < count; group++)
             {
@@ -243,49 +250,16 @@ internal abstract class FrameSummariser
                 // NaN sorts first, and makes the median NaN.
                 values.Sort();
                 var middle = values.Count / 2;
-                result[group] = double.IsNaN(values[0]) ? double.NaN
+                result[group] = T.IsNaN(values[0]) ? values[0]
                     : values.Count % 2 == 1 ? values[middle]
-                    : values[middle - 1] / 2 + values[middle] / 2;
+                    : between(values[middle - 1], values[middle]);
             }
 
-            return FrameColumn.Doubles("", result, missing);
+            return make("", result, missing);
         }
     }
 
-    private sealed class DecimalMedian : FrameSummariser
-    {
-        private List<decimal>?[] _values = [];
-
-        public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
-        {
-            Grow(ref _values, count);
-            var typed = (FrameColumn.TypedColumn<decimal>)column!;
-            for (var row = 0; row < groups.Length; row++)
-                if (!typed.IsMissing(row)) (_values[groups[row]] ??= []).Add(typed.Cells[row]);
-        }
-
-        public override FrameColumn Finish(int count)
-        {
-            Grow(ref _values, count);
-            var result = new decimal[count];
-            bool[]? missing = null;
-            for (var group = 0; group < count; group++)
-            {
-                if (_values[group] is not { } values)
-                {
-                    (missing ??= new bool[count])[group] = true;
-                    continue;
-                }
-
-                values.Sort();
-                var middle = values.Count / 2;
-                result[group] = values.Count % 2 == 1 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
-            }
-
-            return FrameColumn.Decimals("", result, missing);
-        }
-    }
-
+    /// <summary>Counts the different values of each group. T is SExprBase for a column of any type.</summary>
     internal sealed class Distinct<T> : FrameSummariser
     {
         private readonly HashSet<(int, T)> _seen = [];
@@ -294,25 +268,12 @@ internal abstract class FrameSummariser
         public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
         {
             Grow(ref _counts, count);
-            var typed = (FrameColumn.TypedColumn<T>)column!;
-            var cells = typed.Cells;
+            var typed = column as FrameColumn.TypedColumn<T>;
+            var cells = typed is null ? default : typed.Cells;
             for (var row = 0; row < groups.Length; row++)
-                if (!typed.IsMissing(row) && _seen.Add((groups[row], cells[row]))) _counts[groups[row]]++;
-        }
-
-        public override FrameColumn Finish(int count) => Counts(_counts, count);
-    }
-
-    internal sealed class AnyDistinct : FrameSummariser
-    {
-        private readonly HashSet<(int, SExprBase)> _seen = [];
-        private long[] _counts = [];
-
-        public override void Add(FrameColumn? column, ReadOnlySpan<int> groups, int count)
-        {
-            Grow(ref _counts, count);
-            for (var row = 0; row < groups.Length; row++)
-                if (!column!.IsMissing(row) && _seen.Add((groups[row], column[row]))) _counts[groups[row]]++;
+                if (!column!.IsMissing(row)
+                    && _seen.Add((groups[row], typed is null ? (T)(object)column[row] : cells[row])))
+                    _counts[groups[row]]++;
         }
 
         public override FrameColumn Finish(int count) => Counts(_counts, count);

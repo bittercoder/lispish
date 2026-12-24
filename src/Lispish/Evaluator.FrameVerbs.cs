@@ -9,60 +9,68 @@ public sealed partial class Evaluator
 
     private void DefineFrameVerbs()
     {
-        void Define(string name, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-            DefineBuiltin(name, body, signature: signature, doc: doc);
-
-        Define("%frame-where", "frame expression", "The rows of a frame where an expression is true.",
-            args => Where(AsFrame("f/where", args[0]), args[1]));
-        Define("%frame-with", "frame & names-and-expressions", "A frame with columns made by expressions.",
-            args => With(AsFrame("f/with", args[0]), args));
-        Define("%frame-sort", "frame & keys", "A frame with its rows in the order of expressions.",
-            args => Sorted(AsFrame("f/sort-by", args[0]), [.. args.Skip(1)]));
-        Define("%frame-select", "frame names", "A frame of some of a frame's columns.", args =>
+        DefineBuiltin("%frame-where",
+            args => Where(AsFrame("f/where", args[0]), args[1]),
+            signature: "frame expression", doc: "The rows of a frame where an expression is true.");
+        DefineBuiltin("%frame-with",
+            args => With(AsFrame("f/with", args[0]), args),
+            signature: "frame & names-and-expressions", doc: "A frame with columns made by expressions.");
+        DefineBuiltin("%frame-sort",
+            args => Sorted(AsFrame("f/sort-by", args[0]), [.. args.Skip(1)]),
+            signature: "frame & keys", doc: "A frame with its rows in the order of expressions.");
+        DefineBuiltin("%frame-select", args =>
         {
             var frame = AsFrame("f/select", args[0]);
-            var names = Names("f/select", args[1]);
+            var names = ItemsOf(args[1]);
             var columns = names.Select((n, i) => Column("f/select", frame, n, 1 + i)).ToImmutableArray();
             var seen = new Dictionary<string, Spot>(StringComparer.Ordinal);
             for (var i = 0; i < columns.Length; i++)
                 RequireNewName("f/select", seen, columns[i].Name, Spot.Arg(1 + i), $"Name :{columns[i].Name} once.");
             return new FrameValue(columns, frame.Height);
-        });
-        Define("%frame-drop", "frame names", "A frame without some of a frame's columns.", args =>
+        },
+            signature: "frame names", doc: "A frame of some of a frame's columns.");
+        DefineBuiltin("%frame-drop", args =>
         {
             var frame = AsFrame("f/drop", args[0]);
-            var dropped = Names("f/drop", args[1]).Select((n, i) => Column("f/drop", frame, n, 1 + i)).ToHashSet();
+            var dropped = ItemsOf(args[1]).Select((n, i) => Column("f/drop", frame, n, 1 + i)).ToHashSet();
             return new FrameValue([.. frame.Columns.Where(c => !dropped.Contains(c))], frame.Height);
-        });
-        Define("%frame-rename", "frame names", "A frame with some columns renamed.",
-            args => Renamed(AsFrame("f/rename", args[0]), args[1]));
-        Define("%frame-head", "frame counts", "The first rows of a frame.", args =>
+        },
+            signature: "frame names", doc: "A frame without some of a frame's columns.");
+        DefineBuiltin("%frame-rename",
+            args => Renamed(AsFrame("f/rename", args[0]), args[1]),
+            signature: "frame names", doc: "A frame with some columns renamed.");
+        DefineBuiltin("%frame-head", args =>
         {
             var frame = AsFrame("f/head", args[0]);
             return frame.Head(RowCount("f/head", args[1]));
-        });
-        Define("%frame-tail", "frame counts", "The last rows of a frame.", args =>
+        },
+            signature: "frame counts", doc: "The first rows of a frame.");
+        DefineBuiltin("%frame-tail", args =>
         {
             var frame = AsFrame("f/tail", args[0]);
             var count = Math.Min(RowCount("f/tail", args[1]), frame.Height);
             return new FrameValue([.. frame.Columns.Select(c => c.Slice(frame.Height - count, count))], count);
-        });
-        Define("%frame-distinct", "frame names", "A frame without the rows that repeat an earlier one.",
-            args => Distinct(AsFrame("f/distinct", args[0]), args[1]));
-        Define("%frame-drop-missing", "frame names", "A frame without the rows that have a missing value.", args =>
+        },
+            signature: "frame counts", doc: "The last rows of a frame.");
+        DefineBuiltin("%frame-distinct",
+            args => Distinct(AsFrame("f/distinct", args[0]), args[1]),
+            signature: "frame names", doc: "A frame without the rows that repeat an earlier one.");
+        DefineBuiltin("%frame-drop-missing", args =>
         {
             var frame = AsFrame("f/drop-missing", args[0]);
             var columns = NamedOrAll("f/drop-missing", frame, args[1]);
             return Pick(frame, Enumerable.Range(0, frame.Height).Where(row => !columns.Any(c => c.IsMissing(row))));
-        });
-        Define("%frame-fill-missing", "frame names-and-values", "A frame with missing values filled in.",
-            args => Filled(AsFrame("f/fill-missing", args[0]), args[1]));
+        },
+            signature: "frame names", doc: "A frame without the rows that have a missing value.");
+        DefineBuiltin("%frame-fill-missing",
+            args => Filled(AsFrame("f/fill-missing", args[0]), args[1]),
+            signature: "frame names-and-values", doc: "A frame with missing values filled in.");
     }
 
     // The number of rows that f/head or f/tail was asked for, from what was given after the frame.
     private static int RowCount(string verb, SExprBase given)
     {
-        var counts = Names(verb, given);
+        var counts = ItemsOf(given);
         if (counts.Count > 1)
             throw About($"{verb} takes a frame and one number of rows, but was given {counts.Count}", Spot.Arg(2),
                 "Wrong number of arguments", "this is one too many", $"Give one number, such as ({verb} df 5).");
@@ -76,12 +84,9 @@ public sealed partial class Evaluator
 
     private static string ColumnList(FrameValue frame) => string.Join(" ", frame.Columns.Select(c => ":" + c.Name));
 
-    private static System.Collections.Generic.List<SExprBase> Names(string verb, SExprBase names) =>
-        ItemsOf(names);
-
     private static System.Collections.Generic.List<FrameColumn> NamedOrAll(string verb, FrameValue frame, SExprBase names)
     {
-        var wanted = Names(verb, names);
+        var wanted = ItemsOf(names);
         return wanted.Count == 0 ? [.. frame.Columns] : [.. wanted.Select((n, i) => Column(verb, frame, n, 1 + i))];
     }
 
@@ -90,9 +95,7 @@ public sealed partial class Evaluator
     {
         var rows = wanted.ToArray();
         if (rows.Length == frame.Height && rows.Select((row, i) => row == i).All(same => same)) return frame;
-        var columns = ImmutableArray.CreateBuilder<FrameColumn>(frame.Width);
-        foreach (var column in frame.Columns) columns.Add(column.Take(rows));
-        return new FrameValue(columns.MoveToImmutable(), rows.Length);
+        return frame.Take(rows);
     }
 
     private FrameValue Where(FrameValue frame, SExprBase expression)
@@ -108,9 +111,8 @@ public sealed partial class Evaluator
         {
             var name = ColumnName("f/with", args[i], Spot.Arg(i));
             var made = ValuesOf("f/with", frame, args[i + 1]).Named(name);
-            var at = 0;
-            while (at < frame.Width && frame.Columns[at].Name != name) at++;
-            var columns = at < frame.Width ? frame.Columns.SetItem(at, made) : frame.Columns.Add(made);
+            var at = frame.IndexOf(name);
+            var columns = at >= 0 ? frame.Columns.SetItem(at, made) : frame.Columns.Add(made);
             frame = new FrameValue(columns, frame.Height);
         }
 
@@ -120,7 +122,7 @@ public sealed partial class Evaluator
     private static FrameValue Renamed(FrameValue frame, SExprBase written)
     {
         const string function = "f/rename";
-        var names = Names(function, written);
+        var names = ItemsOf(written);
         if (names.Count % 2 != 0)
         {
             var old = Column(function, frame, names[^1], names.Count).Name;
@@ -203,8 +205,7 @@ public sealed partial class Evaluator
                         Also = [(Spot.Arg(filled[column.Name]), "it was given here")],
                         Hint = $"Give one value for :{column.Name}."
                     });
-            var at = 0;
-            while (columns[at].Name != column.Name) at++;
+            var at = frame.IndexOf(column.Name);
             column = columns[at];
             var values = new SExprBase[column.Length];
             var changed = false;

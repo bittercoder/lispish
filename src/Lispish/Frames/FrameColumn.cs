@@ -263,7 +263,7 @@ internal abstract class FrameColumn(string name, FrameType type)
         public override bool IsMissing(int row) => cells.Span[row] is NilValue;
         public override bool SameCell(int row, int other) => cells.Span[row].Equals(cells.Span[other]);
         public override FrameGrouper.Key NewGroupKey() => new FrameGrouper.AnyKey();
-        public override FrameSummariser NewDistinctCounter() => new FrameSummariser.AnyDistinct();
+        public override FrameSummariser NewDistinctCounter() => new FrameSummariser.Distinct<SExprBase>();
         public override FrameSummariser NewPicker(bool last) => new FrameSummariser.KeepAny((_, _) => last);
 
         public override FrameSummariser NewExtreme(bool largest, Comparison<SExprBase> compare) =>

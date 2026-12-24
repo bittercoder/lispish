@@ -51,9 +51,9 @@ public sealed partial class Evaluator
         switch (written)
         {
             case KeywordValue keyword:
-                return [keyword, Make(_makeColumn!, new StringValue(keyword.Name), keyword)];
+                return [keyword, Make(ColumnMaker, new StringValue(keyword.Name), keyword)];
             case StringValue text:
-                return [text, Make(_makeColumn!, text, text)];
+                return [text, Make(ColumnMaker, text, text)];
             case Symbol:
                 // Quoted too, to say where it was if what it holds is not a name.
                 return [written, new List(new Symbol("quote"), written)];
@@ -83,7 +83,6 @@ public sealed partial class Evaluator
         const string function = "f/group-by";
         var frame = AsFrame(function, args[0]);
         var names = new HashSet<string>(StringComparer.Ordinal);
-        var expressions = ImmutableArray.CreateBuilder<FrameExpression>();
         var columns = new System.Collections.Generic.List<FrameColumn>();
         for (var i = 1; i + 1 < args.Count; i += 2)
         {
@@ -94,7 +93,6 @@ public sealed partial class Evaluator
             var name = SpelledName(args[i])!;
             RequireColumnName(function, names, name, args[i]);
             var expression = args[i + 1] as FrameExpression ?? new ColumnExpression(name, args[i]);
-            expressions.Add(expression);
             columns.Add(ValuesOf(function, frame, expression).Named(name));
         }
 
@@ -102,8 +100,7 @@ public sealed partial class Evaluator
         var first = new System.Collections.Generic.List<int>(); // the first row of each group
         var ids = grouper.Add(columns, frame.Height, first);
         var rows = first.ToArray();
-        return new GroupedFrameValue(
-            frame, expressions.ToImmutable(), [.. columns.Select(c => c.Take(rows))], ids, grouper.Count);
+        return new GroupedFrameValue(frame, [.. columns.Select(c => c.Take(rows))], ids, grouper.Count);
     }
 
     private FrameValue Aggregated(IReadOnlyList<SExprBase> args)
@@ -209,6 +206,30 @@ public sealed partial class Evaluator
         return result.Take(rows.Selected is null ? ids : [.. rows.Selected.Select(row => ids[row])]);
     }
 
+    // The rows of each group, in order: those of group g are from Starts[g] to Starts[g + 1] of Rows.
+    private readonly record struct GroupMembers(int[] Starts, int[] Rows)
+    {
+        public ReadOnlyMemory<int> Of(int group) => Rows.AsMemory(Starts[group], Starts[group + 1] - Starts[group]);
+    }
+
+    private static GroupMembers Members(int[] ids, int count)
+    {
+        var starts = new int[count + 1];
+        foreach (var id in ids) starts[id + 1]++;
+        for (var g = 0; g < count; g++) starts[g + 1] += starts[g];
+        var rows = new int[ids.Length];
+        var next = starts[..];
+        for (var row = 0; row < ids.Length; row++) rows[next[ids[row]]++] = row;
+        return new GroupMembers(starts, rows);
+    }
+
+    private static VectorValue VectorOf(FrameColumn column, ReadOnlyMemory<int> rows)
+    {
+        var values = new SExprBase[rows.Length];
+        for (var i = 0; i < values.Length; i++) values[i] = column[rows.Span[i]];
+        return VectorValue.Of(values);
+    }
+
     // A function given the values that each group has, in a vector for each argument that has one in every row.
     private FrameColumn PerGroup(CallExpression call, Rows rows)
     {
@@ -218,14 +239,7 @@ public sealed partial class Evaluator
         var rowLevel = call.Arguments.Select(a => IsRowLevel(a, rows)).ToArray();
         var args = call.Arguments.Select((a, i) => Work(a, rowLevel[i] ? every : rows)).ToArray();
 
-        // The rows of each group: those of group g are from starts[g] to starts[g + 1] of members.
-        var ids = rows.Group.Ids ?? new int[rows.Frame.Height];
-        var starts = new int[rows.Group.Count + 1];
-        foreach (var id in ids) starts[id + 1]++;
-        for (var g = 0; g < rows.Group.Count; g++) starts[g + 1] += starts[g];
-        var members = new int[ids.Length];
-        var next = starts[..];
-        for (var row = 0; row < ids.Length; row++) members[next[ids[row]]++] = row;
+        var members = Members(rows.Group.Ids ?? new int[rows.Frame.Height], rows.Group.Count);
 
         var values = new SExprBase[rows.Count];
         for (var i = 0; i < values.Length; i++)
@@ -233,9 +247,7 @@ public sealed partial class Evaluator
             var g = rows.Selected?[i] ?? i;
             var given = new SExprBase[args.Length];
             for (var a = 0; a < args.Length; a++)
-                given[a] = !rowLevel[a]
-                    ? args[a][i]
-                    : VectorValue.Of(Enumerable.Range(starts[g], starts[g + 1] - starts[g]).Select(m => args[a][members[m]]));
+                given[a] = rowLevel[a] ? VectorOf(args[a], members.Of(g)) : args[a][i];
             values[i] = Invoke(call.Function, given, call.Written.Position, call.Written as List);
         }
 

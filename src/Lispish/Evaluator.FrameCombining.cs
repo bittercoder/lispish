@@ -10,7 +10,7 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("%frame-describe", args => Described(AsFrame("f/describe", args[0])),
             signature: "frame", doc: "A frame that describes the columns of a frame.");
-        DefineBuiltin("%frame-append", args => Appended(Names("f/append", args[0])),
+        DefineBuiltin("%frame-append", args => Appended(ItemsOf(args[0])),
             signature: "frames", doc: "The rows of frames, one after another.");
         DefineBuiltin("%frame-join", args => Joined(args[0], args[1], args[2]),
             signature: "left right options", doc: "Two frames matched on key columns.");
@@ -541,10 +541,11 @@ public sealed partial class Evaluator
         }
         else if (combine is not null)
         {
-            var groups = Enumerable.Range(0, holds.Length).Select(_ => new System.Collections.Generic.List<SExprBase>()).ToArray();
-            for (var row = 0; row < cells.Length; row++) groups[cells[row]].Add(values[row]);
-            combined = FrameColumn.Of("", [.. groups.Select(g =>
-                g.Count == 0 ? NilValue.Instance : Combined(combine, VectorValue.Of(g), how.Argument))]);
+            var members = Members(cells, holds.Length);
+            combined = FrameColumn.Of("", [.. Enumerable.Range(0, holds.Length).Select(cell =>
+                members.Of(cell) is { IsEmpty: false } shared
+                    ? Combined(combine, VectorOf(values, shared), how.Argument)
+                    : NilValue.Instance)]);
         }
         else
         {

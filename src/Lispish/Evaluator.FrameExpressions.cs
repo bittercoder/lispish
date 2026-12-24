@@ -14,38 +14,38 @@ public sealed partial class Evaluator
 {
     // ---- making the code, at expansion time
 
-    private BuiltinFunction? _makeColumn, _makeNamedColumn, _makeConstant, _makeDelayed, _makeLocal, _makeCall, _makeMember,
-        _makeIf, _makeAnd, _makeOr, _makeLet, _makeDescending,
-        _makeSummary;
-
     private static BuiltinFunction Maker(string name, Func<IReadOnlyList<SExprBase>, FrameExpression> make) =>
         new("%" + name, (args, _) => make(args));
 
+    private static readonly BuiltinFunction ColumnMaker = Maker("column",
+        a => new ColumnExpression(((StringValue)a[0]).Value, a[1]));
+    private static readonly BuiltinFunction NamedColumnMaker = Maker("col", a => new ColumnExpression(a[0] switch
+    {
+        KeywordValue keyword => keyword.Name,
+        StringValue text => text.Value,
+        _ => throw Wrong($"col: a column name is a keyword or a string, but was given {Blame.Shown(a[0])}",
+            a[1].Position, "Expected a column name", $"this is {Blame.Describe(a[0])}",
+            "Name a column, such as (col \"Unit Price\").")
+    }, a[1]));
+    private static readonly BuiltinFunction ConstantMaker = Maker("constant", a => new ConstantExpression(a[0], false, a[1]));
+    private static readonly BuiltinFunction DelayedMaker = Maker("delayed", a => new ConstantExpression(a[0], true, a[1]));
+    private static readonly BuiltinFunction LocalMaker = Maker("local", a => new LocalExpression(((StringValue)a[0]).Value));
+    private static readonly BuiltinFunction CallMaker = Maker("call",
+        a => new CallExpression(a[0], false, Expressions(a, 2), a[1]));
+    private static readonly BuiltinFunction MemberMaker = Maker("member",
+        a => new CallExpression(a[0], true, Expressions(a, 2), a[1]));
+    private static readonly BuiltinFunction IfMaker = Maker("if",
+        a => new IfExpression((FrameExpression)a[0], (FrameExpression)a[1], (FrameExpression)a[2]));
+    private static readonly BuiltinFunction AndMaker = Maker("and", a => new LogicalExpression(false, Expressions(a, 0)));
+    private static readonly BuiltinFunction OrMaker = Maker("or", a => new LogicalExpression(true, Expressions(a, 0)));
+    private static readonly BuiltinFunction LetMaker = Maker("let",
+        a => new LetExpression(((StringValue)a[0]).Value, (FrameExpression)a[1], (FrameExpression)a[2]));
+    private static readonly BuiltinFunction DescendingMaker = Maker("desc", a => new DescendingExpression((FrameExpression)a[0]));
+    private static readonly BuiltinFunction SummaryMaker = Maker("summary", a => new SummaryExpression(
+        Enum.Parse<FrameSummaryKind>(((StringValue)a[0]).Value), a.Count > 2 ? (FrameExpression)a[2] : null, a[1]));
+
     private void DefineFrameExpressions()
     {
-        _makeColumn = Maker("column", a => new ColumnExpression(((StringValue)a[0]).Value, a[1]));
-        _makeNamedColumn = Maker("col", a => new ColumnExpression(a[0] switch
-        {
-            KeywordValue keyword => keyword.Name,
-            StringValue text => text.Value,
-            _ => throw Wrong($"col: a column name is a keyword or a string, but was given {Blame.Shown(a[0])}",
-                a[1].Position, "Expected a column name", $"this is {Blame.Describe(a[0])}",
-                "Name a column, such as (col \"Unit Price\").")
-        }, a[1]));
-        _makeConstant = Maker("constant", a => new ConstantExpression(a[0], false, a[1]));
-        _makeDelayed = Maker("delayed", a => new ConstantExpression(a[0], true, a[1]));
-        _makeLocal = Maker("local", a => new LocalExpression(((StringValue)a[0]).Value));
-        _makeCall = Maker("call", a => new CallExpression(a[0], false, Expressions(a, 2), a[1]));
-        _makeMember = Maker("member", a => new CallExpression(a[0], true, Expressions(a, 2), a[1]));
-        _makeIf = Maker("if", a => new IfExpression((FrameExpression)a[0], (FrameExpression)a[1], (FrameExpression)a[2]));
-        _makeAnd = Maker("and", a => new LogicalExpression(false, Expressions(a, 0)));
-        _makeOr = Maker("or", a => new LogicalExpression(true, Expressions(a, 0)));
-        _makeLet = Maker("let",
-            a => new LetExpression(((StringValue)a[0]).Value, (FrameExpression)a[1], (FrameExpression)a[2]));
-        _makeDescending = Maker("desc", a => new DescendingExpression((FrameExpression)a[0]));
-        _makeSummary = Maker("summary", a => new SummaryExpression(
-            Enum.Parse<FrameSummaryKind>(((StringValue)a[0]).Value), a.Count > 2 ? (FrameExpression)a[2] : null, a[1]));
-
         DefineBuiltin("%frame-expression", args => Compiled(args[0]),
             signature: "x", doc: "The code that makes a column expression, for the macros of lispish.frames.");
         DefineBuiltin("%frame-named-expressions", args =>
@@ -86,7 +86,7 @@ public sealed partial class Evaluator
             throw Wrong($"desc takes one key, but was given {descending.Count - 1}", written.Position,
                 "Wrong number of arguments", descending.Count == 1 ? "desc is given nothing" : "desc takes only one",
                 "Write (desc :units), and give each key of f/sort-by its own desc.");
-        return Make(_makeDescending!, Compiled(descending[1]));
+        return Make(DescendingMaker, Compiled(descending[1]));
     }
 
     private static List Make(BuiltinFunction maker, params SExprBase[] args) => new([maker, .. args]);
@@ -101,9 +101,9 @@ public sealed partial class Evaluator
         switch (code)
         {
             case KeywordValue keyword:
-                return Make(_makeColumn!, new StringValue(keyword.Name), keyword);
+                return Make(ColumnMaker, new StringValue(keyword.Name), keyword);
             case Symbol symbol:
-                return Make(_makeLocal!, new StringValue(symbol.Name));
+                return Make(LocalMaker, new StringValue(symbol.Name));
             case not List:
                 return Opaque(code, env, locals);
         }
@@ -125,7 +125,7 @@ public sealed partial class Evaluator
                 if (list.Count != 2 || ReadsRow(list[1], env, locals))
                     throw Bad("col takes the name of one column, as (col \"Unit Price\")", "Bad column name",
                         "col takes one name", "Write (col \"Unit Price\"), with the name written out or held in a variable.");
-                return Make(_makeNamedColumn!, list[1], AsQuoted(list[1]));
+                return Make(NamedColumnMaker, list[1], AsQuoted(list[1]));
             case "desc" when head.Package is null && !env.TryLookup("desc", out _):
                 throw Bad("desc says which way to sort, so it goes around a whole key of f/sort-by", "Misplaced desc",
                     "desc is not a value here", "Put it around the whole key, such as (f/sort-by t (desc :units)).");
@@ -134,7 +134,7 @@ public sealed partial class Evaluator
                     throw Bad("if expects (if test then [else])", "Bad if",
                         list.Count < 3 ? "if needs a test and a result" : "if takes one result for each way",
                         "Write it such as (if (> :units 1) \"many\" \"one\").");
-                return Make(_makeIf!, Inner(list[1]), Inner(list[2]),
+                return Make(IfMaker, Inner(list[1]), Inner(list[2]),
                     list.Count == 4 ? Inner(list[3]) : Constant(NilValue.Instance));
             case "cond":
                 if (list.Count % 2 == 0)
@@ -146,10 +146,10 @@ public sealed partial class Evaluator
                 for (var i = clauses.Length - 2; i >= 0; i -= 2)
                     result = clauses[i] is KeywordValue { Name: "else" }
                         ? Inner(clauses[i + 1])
-                        : Make(_makeIf!, Inner(clauses[i]), Inner(clauses[i + 1]), result);
+                        : Make(IfMaker, Inner(clauses[i]), Inner(clauses[i + 1]), result);
                 return result;
             case "and" or "or":
-                return Make(head.Name == "and" ? _makeAnd! : _makeOr!, [.. list.Rest.Select(Inner)]);
+                return Make(head.Name == "and" ? AndMaker : OrMaker, [.. list.Rest.Select(Inner)]);
             case "let":
                 return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
@@ -175,7 +175,7 @@ public sealed partial class Evaluator
                 list.First is KeywordValue key
                     ? $"To read a column, write it alone, as {key.ToSyntax()}. To call a function, put it first."
                     : "Put the function's name first, and use a column only in its arguments.");
-        return Make(_makeCall!, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
+        return Make(CallMaker, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
     }
 
     private static void EnsureStack(SourcePosition at)
@@ -190,8 +190,8 @@ public sealed partial class Evaluator
         var code = Unlit(written);
         // Awaiting can only be done here, not later in a function.
         return code is not List || MentionsAwait(code)
-            ? Make(_makeConstant!, code, AsQuoted(written))
-            : Make(_makeDelayed!, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
+            ? Make(ConstantMaker, code, AsQuoted(written))
+            : Make(DelayedMaker, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
     }
 
     // The code with (lit x) as x, which is all that it says outside what reads it.
@@ -224,7 +224,7 @@ public sealed partial class Evaluator
                 ?? throw Wrong($"let: expected a name to bind, but was given {pairs[i].ToSyntax()}", pairs[i].Position,
                     "Bad let", "this is not a name", Shape);
             var value = Compile(pairs[i + 1], env, bound, summary);
-            return Make(_makeLet!, new StringValue(name.Name), value, From(i + 2, bound.Add(name.Name)));
+            return Make(LetMaker, new StringValue(name.Name), value, From(i + 2, bound.Add(name.Name)));
         }
 
         return From(0, locals);
@@ -235,8 +235,8 @@ public sealed partial class Evaluator
     {
         var used = locals.Where(name => Mentions(code, name)).Order(StringComparer.Ordinal).ToArray();
         var function = new List(new Symbol("lambda"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code));
-        return Make(_makeCall!,
-            [function, AsQuoted(code), .. used.Select(n => Make(_makeLocal!, new StringValue(n)))]);
+        return Make(CallMaker,
+            [function, AsQuoted(code), .. used.Select(n => Make(LocalMaker, new StringValue(n)))]);
     }
 
     // A call that is made through a function written around it, whose parameters take the place of the arguments that read
@@ -269,7 +269,7 @@ public sealed partial class Evaluator
 
         var call = List.Cons(items[0], new List([.. items[1..].Select(Unlit)]), list.Position);
         var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
-        return Make(member ? _makeMember! : _makeCall!, [function, AsQuoted(list), .. values]);
+        return Make(member ? MemberMaker : CallMaker, [function, AsQuoted(list), .. values]);
     }
 
     private static readonly Dictionary<string, FrameSummaryKind> Summaries = new(StringComparer.Ordinal)
@@ -306,7 +306,7 @@ public sealed partial class Evaluator
     private List CompileSummary(FrameSummaryKind kind, List list, Environment env, ImmutableHashSet<string> locals)
     {
         var name = new StringValue(kind.ToString());
-        if (list.Count == 1 && kind == FrameSummaryKind.Count) return Make(_makeSummary!, name, AsQuoted(list));
+        if (list.Count == 1 && kind == FrameSummaryKind.Count) return Make(SummaryMaker, name, AsQuoted(list));
         if (list.Count != 2)
         {
             var written = ((Symbol)list.First).Name;
@@ -320,7 +320,7 @@ public sealed partial class Evaluator
                     : $"Give it one column, as ({written} :units).");
         }
 
-        return Make(_makeSummary!, name, AsQuoted(list), Compile(list[1], env, locals, false));
+        return Make(SummaryMaker, name, AsQuoted(list), Compile(list[1], env, locals, false));
     }
 
     private static bool IsColumnSyntax(List list) => list.First is Symbol { Package: null, Name: "col" or "lit" or "desc" };
