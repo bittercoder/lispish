@@ -1,0 +1,13 @@
+error: Index out of range
+  ┌─ cl-elt-range.lsp:2:12
+  │
+2 │ (elt "abc" 9)
+  │            ^ the string has no such character
+
+elt: index 9 is outside the string
+
+This argument has this value:
+
+    9
+
+Indexes count from 0.

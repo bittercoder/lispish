@@ -1,0 +1,9 @@
+error: Nothing to return from
+  ┌─ cl-return-outside.lsp:2:1
+  │
+2 │ (return 1)
+  │ ^^^^^^^^^^ no loop is around this
+
+return: there is no loop, dolist or dotimes around it to leave
+
+return leaves a loop, dolist or dotimes. A function gives the value of its last form.

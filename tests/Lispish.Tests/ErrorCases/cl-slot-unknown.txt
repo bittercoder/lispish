@@ -1,0 +1,13 @@
+error: Unknown slot
+  ┌─ cl-slot-unknown.lsp:3:32
+  │
+3 │ (slot-value (make-instance 's) 'b)
+  │                                ^^ there is no such slot
+
+slot-value: no slot b in #<S>
+
+This argument has this value:
+
+    b
+
+Its slots are: a.

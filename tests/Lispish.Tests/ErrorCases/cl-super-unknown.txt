@@ -1,0 +1,7 @@
+error: Unknown class
+  ┌─ cl-super-unknown.lsp:2:14
+  │
+2 │ (defclass s (nothing) ())
+  │              ^^^^^^^ there is no class nothing
+
+Define it first, with (defclass nothing () (slot...)).

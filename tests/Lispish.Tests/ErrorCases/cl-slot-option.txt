@@ -1,0 +1,7 @@
+error: Unknown slot option
+  ┌─ cl-slot-option.lsp:2:32
+  │
+2 │ (defclass s () ((a :initarg :a :acessor s-a)))
+  │                                ^^^^^^^^ a slot has no :acessor option
+
+Did you mean :accessor? The slot options are :accessor, :reader, :writer, :initarg, :initform, :documentation, :type and :allocation.

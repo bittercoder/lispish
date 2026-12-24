@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-length.lsp:2:9
+  │
+2 │ (length 5)
+  │         ^ this is an Integer
+
+The length function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    5

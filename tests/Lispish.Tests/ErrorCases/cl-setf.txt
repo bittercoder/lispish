@@ -1,5 +1,7 @@
-error: Unbound symbol
-  ┌─ cl-setf.lsp:2:1
+error: Not a place
+  ┌─ cl-setf.lsp:2:7
   │
 2 │ (setf (frob 1) 2)
-  │ ^^^^^^^^^^^^^^^^^ nothing is named cl-setf-frob
+  │       ^^^^^^^^ setf cannot set this
+
+setf sets a name, (gethash key table), (aref array i), (elt sequence i), (slot-value object 'slot), (.Member object), or an accessor that defclass gave with :accessor.

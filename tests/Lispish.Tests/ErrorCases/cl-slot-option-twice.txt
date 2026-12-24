@@ -1,0 +1,7 @@
+error: Option given twice
+  ┌─ cl-slot-option-twice.lsp:2:32
+  │
+2 │ (defclass s () ((a :initarg :a :initarg :b)))
+  │                                ^^^^^^^^ given a second time here
+
+Keep one :initarg. For a second function, use :reader or :writer.

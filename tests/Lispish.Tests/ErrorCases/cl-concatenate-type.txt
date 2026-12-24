@@ -1,0 +1,11 @@
+error: Unknown type
+  ┌─ cl-concatenate-type.lsp:2:15
+  │
+2 │ (concatenate 'strin "a" "b")
+  │               ^^^^^ concatenate cannot make strin
+
+Did you mean string? The types it makes are string, list and vector.
+
+Called from:
+
+    cl-concatenate-type.lsp:2:1, calling concatenate

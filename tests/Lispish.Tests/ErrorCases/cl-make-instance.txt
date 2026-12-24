@@ -1,9 +1,13 @@
 error: Unknown initarg
-  ┌─ cl-make-instance.lsp:3:1
+  ┌─ cl-make-instance.lsp:3:19
   │
 3 │ (make-instance 's :b 1)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^ an initarg here is not one of the class
+  │                   ^^ s does not take this
 
 make-instance: s has no initarg :b
 
-Add an :initarg to the slot in defclass, or leave the argument out.
+This argument has this value:
+
+    :b
+
+Its initargs are :a. Add an :initarg to a slot in defclass for another.

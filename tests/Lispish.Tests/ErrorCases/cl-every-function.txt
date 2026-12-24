@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-every-function.lsp:2:8
+  │
+2 │ (every 5 (list 1))
+  │        ^ this is an Integer
+
+The every function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

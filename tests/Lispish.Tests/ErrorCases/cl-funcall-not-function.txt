@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-funcall-not-function.lsp:2:10
+  │
+2 │ (funcall 'car (list 1))
+  │          ^^^^ this is a Symbol
+
+The funcall function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    car

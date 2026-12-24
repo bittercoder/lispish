@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-gethash.lsp:2:12
+  │
+2 │ (gethash 1 5)
+  │            ^ this is an Integer
+
+The gethash function expects this argument to be:
+
+    a hash table, as make-hash-table makes
+
+But this argument has this value:
+
+    5

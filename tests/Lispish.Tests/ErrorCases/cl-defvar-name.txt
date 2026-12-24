@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ cl-defvar-name.lsp:2:9
+  │
+2 │ (defvar 5)
+  │         ^ this is not a name
+
+Give the variable's name first, as in (defvar total 0).

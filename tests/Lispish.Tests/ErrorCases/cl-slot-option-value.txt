@@ -1,0 +1,7 @@
+error: Missing value
+  ┌─ cl-slot-option-value.lsp:2:20
+  │
+2 │ (defclass s () ((a :initarg)))
+  │                    ^^^^^^^^ this has no value after it
+
+Write a value after :initarg.

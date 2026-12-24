@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-every-coll.lsp:2:14
+  │
+2 │ (every evenp 5)
+  │              ^ this is an Integer
+
+The every function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    5

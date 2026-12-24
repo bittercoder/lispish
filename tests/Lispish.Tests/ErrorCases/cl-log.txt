@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-log.lsp:2:6
+  │
+2 │ (log "a")
+  │      ^^^ this is a String
+
+The log function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "a"

@@ -4,4 +4,4 @@ error: Bad binding
 2 │ (println (let ((x 1 2)) x))
   │                ^^^^^^^ this is not (name value)
 
-Write one (name value) for each name.
+Write each binding as (name value) inside one list, as in (let ((x 1)) x).

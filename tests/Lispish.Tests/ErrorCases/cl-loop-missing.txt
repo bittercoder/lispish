@@ -1,0 +1,7 @@
+error: Incomplete loop clause
+  ┌─ cl-loop-missing.lsp:2:13
+  │
+2 │ (loop for x in)
+  │             ^^ this needs more after it
+
+Write a value after in.

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-make-array-size.lsp:2:13
+  │
+2 │ (make-array "a")
+  │             ^^^ this is a String
+
+The make-array function expects this argument to be:
+
+    a size, or a list of sizes
+
+But this argument has this value:
+
+    "a"

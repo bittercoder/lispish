@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-intersection-second.lsp:2:24
+  │
+2 │ (intersection (list 1) 2)
+  │                        ^ this is an Integer
+
+The intersection function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    2

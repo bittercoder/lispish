@@ -1,0 +1,11 @@
+error: Unknown class
+  ┌─ cl-class-typo.lsp:3:17
+  │
+3 │ (make-instance 'piont)
+  │                 ^^^^^ there is no class piont
+
+Did you mean point? The classes are point.
+
+Called from:
+
+    cl-class-typo.lsp:3:1, calling make-instance

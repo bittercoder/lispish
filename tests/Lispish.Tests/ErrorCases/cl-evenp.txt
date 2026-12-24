@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-evenp.lsp:2:8
+  │
+2 │ (evenp "a")
+  │        ^^^ this is a String
+
+The evenp function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "a"

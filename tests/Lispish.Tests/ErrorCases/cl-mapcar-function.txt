@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-mapcar-function.lsp:2:9
+  │
+2 │ (mapcar 5 (list 1))
+  │         ^ this is an Integer
+
+The mapcar function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

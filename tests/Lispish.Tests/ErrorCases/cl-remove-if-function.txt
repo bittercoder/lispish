@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-remove-if-function.lsp:2:12
+  │
+2 │ (remove-if 5 (list 1))
+  │            ^ this is an Integer
+
+The remove-if function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

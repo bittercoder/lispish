@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-union-second.lsp:2:17
+  │
+2 │ (union (list 1) 2)
+  │                 ^ this is an Integer
+
+The union function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    2

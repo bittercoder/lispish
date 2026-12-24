@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ cl-cond-clause.lsp:3:7
+  │
+3 │ (cond x)
+  │       ^ this is not a clause
+
+Write each clause as (test result...).

@@ -1,0 +1,7 @@
+error: Bad binding
+  ┌─ cl-let-not-list.lsp:2:6
+  │
+2 │ (let x x)
+  │      ^ this is not a list of bindings
+
+Write each binding as (name value) inside one list, as in (let ((x 1)) x).

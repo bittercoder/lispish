@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-expt-power.lsp:2:9
+  │
+2 │ (expt 2 "a")
+  │         ^^^ this is a String
+
+The expt function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "a"

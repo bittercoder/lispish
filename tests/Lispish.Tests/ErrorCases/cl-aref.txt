@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-aref.lsp:2:7
+  │
+2 │ (aref 5 0)
+  │       ^ this is an Integer
+
+The aref function expects this argument to be:
+
+    an array, list or vector
+
+But this argument has this value:
+
+    5

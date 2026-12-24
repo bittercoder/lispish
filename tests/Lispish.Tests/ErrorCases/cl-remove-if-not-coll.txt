@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-remove-if-not-coll.lsp:2:22
+  │
+2 │ (remove-if-not evenp 5)
+  │                      ^ this is an Integer
+
+The remove-if-not function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    5

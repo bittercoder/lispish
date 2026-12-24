@@ -1,5 +1,11 @@
-error: no class named nothing
-  ┌─ cl-unknown-class.lsp:2:1
+error: Unknown class
+  ┌─ cl-unknown-class.lsp:2:17
   │
 2 │ (make-instance 'nothing)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  │                 ^^^^^^^ there is no class nothing
+
+Define it first, with (defclass nothing () (slot...)).
+
+Called from:
+
+    cl-unknown-class.lsp:2:1, calling make-instance

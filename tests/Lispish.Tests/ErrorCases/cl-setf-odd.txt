@@ -1,0 +1,7 @@
+error: Missing value
+  ┌─ cl-setf-odd.lsp:3:7
+  │
+3 │ (setf x)
+  │       ^ this has no value after it
+
+setf takes pairs of a place and a value, as in (setf total 1).

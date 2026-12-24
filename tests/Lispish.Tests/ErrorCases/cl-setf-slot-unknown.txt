@@ -1,0 +1,13 @@
+error: Unknown slot
+  ┌─ cl-setf-slot-unknown.lsp:3:38
+  │
+3 │ (setf (slot-value (make-instance 's) 'b) 1)
+  │                                      ^^ there is no such slot
+
+setf: no slot b in #<S>
+
+This argument has this value:
+
+    b
+
+Its slots are: a.

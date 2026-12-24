@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-concatenate-item.lsp:2:20
+  │
+2 │ (concatenate 'list 1)
+  │                    ^ this is an Integer
+
+The concatenate function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    1

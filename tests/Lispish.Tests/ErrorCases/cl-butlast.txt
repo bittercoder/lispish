@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-butlast.lsp:2:10
+  │
+2 │ (butlast 5)
+  │          ^ this is an Integer
+
+The butlast function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    5

@@ -1,0 +1,9 @@
+error: Fixed length
+  ┌─ cl-push-fixed.lsp:2:1
+  │
+2 │ (vector-push-extend 1 (make-array 2))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this array cannot grow
+
+vector-push-extend: the array has a fixed length
+
+Make it with (make-array 0 :adjustable t), or give it a :fill-pointer.

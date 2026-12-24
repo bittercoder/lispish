@@ -1,0 +1,13 @@
+error: Index out of range
+  ┌─ cl-aref-range.lsp:2:22
+  │
+2 │ (aref (make-array 3) 7)
+  │                      ^ the array has no such element
+
+aref: index 7 is outside the array
+
+This argument has this value:
+
+    7
+
+Indexes count from 0.

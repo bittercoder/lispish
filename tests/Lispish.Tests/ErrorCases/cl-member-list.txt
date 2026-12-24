@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-member-list.lsp:2:11
+  │
+2 │ (member 1 5)
+  │           ^ this is an Integer
+
+The member function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    5

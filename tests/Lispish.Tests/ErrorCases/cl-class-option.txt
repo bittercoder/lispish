@@ -1,0 +1,7 @@
+error: Unknown class option
+  ┌─ cl-class-option.lsp:2:19
+  │
+2 │ (defclass s () () (:documentaton "x"))
+  │                   ^^^^^^^^^^^^^^^^^^^ defclass has no such option
+
+Its options are (:documentation text) and (:default-initargs key value...).

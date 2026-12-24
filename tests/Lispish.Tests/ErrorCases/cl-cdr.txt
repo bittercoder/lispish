@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-cdr.lsp:2:6
+  │
+2 │ (cdr 5)
+  │      ^ this is an Integer
+
+The cdr function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    5

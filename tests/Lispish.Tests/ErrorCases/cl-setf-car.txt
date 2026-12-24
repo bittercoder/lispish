@@ -1,0 +1,7 @@
+error: Cannot be changed
+  ┌─ cl-setf-car.lsp:3:7
+  │
+3 │ (setf (car xs) 5)
+  │       ^^^^^^^^ a list is immutable
+
+Make a new list and give it the name, as in (setf xs (cons 5 (cdr xs))).

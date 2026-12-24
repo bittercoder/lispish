@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ cl-loop-do.lsp:2:10
+  │
+2 │ (loop do println)
+  │          ^^^^^^^ this is not a form
+
+Write it in parentheses, as in do (println x).

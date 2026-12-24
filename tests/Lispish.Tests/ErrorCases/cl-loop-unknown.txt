@@ -1,0 +1,7 @@
+error: Unknown loop clause
+  ┌─ cl-loop-unknown.lsp:2:25
+  │
+2 │ (loop for x in (list 1) colect x)
+  │                         ^^^^^^ loop has no colect clause
+
+Did you mean collect? The clauses are for, as, with, repeat, while, until, do, collect, append, sum and 7 more.

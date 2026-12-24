@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ cl-bind-names.lsp:2:22
+  │
+2 │ (multiple-value-bind x (values 1 2) x)
+  │                      ^ this is not a list of names
+
+Write it as (multiple-value-bind (a b) (values 1 2) body...).

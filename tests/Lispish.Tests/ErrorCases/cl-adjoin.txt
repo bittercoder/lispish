@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-adjoin.lsp:2:11
+  │
+2 │ (adjoin 1 5)
+  │           ^ this is an Integer
+
+The adjoin function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    5

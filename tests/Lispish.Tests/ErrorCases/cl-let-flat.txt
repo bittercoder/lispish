@@ -1,0 +1,7 @@
+error: Bad binding
+  ┌─ cl-let-flat.lsp:2:9
+  │
+2 │ (let (x 1) x)
+  │         ^ this is not a name
+
+Write each binding as (name value) inside one list, as in (let ((x 1)) x).

@@ -1,0 +1,7 @@
+error: Not a place
+  ┌─ cl-setf-literal.lsp:2:7
+  │
+2 │ (setf 5 2)
+  │       ^ this is not a name or a place
+
+Give a name first, as in (setf total 1).

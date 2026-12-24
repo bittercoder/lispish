@@ -1,0 +1,7 @@
+error: Unknown type specifier
+  ┌─ cl-typep-type.lsp:2:12
+  │
+2 │ (typep 1 '(vectr 1))
+  │            ^^^^^ typep has no vectr type
+
+The compound types are or, and, not, member, integer and satisfies.

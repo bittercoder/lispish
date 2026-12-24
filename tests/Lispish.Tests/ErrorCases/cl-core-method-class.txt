@@ -1,0 +1,9 @@
+error: Not for a core generic function
+  ┌─ cl-core-method-class.lsp:3:1
+  │
+3 │ (defmethod number? ((x shape)) true)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a core generic function cannot take this
+
+defmethod: number? is a core generic function, which takes a fixed number of parameters and only core types, not &rest or a class from defclass
+
+Use a name of your own, or specialise only on core types.

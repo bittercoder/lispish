@@ -1,9 +1,13 @@
 error: Missing value
-  ┌─ cl-initarg-no-value.lsp:3:1
+  ┌─ cl-initarg-no-value.lsp:3:26
   │
 3 │ (make-instance (quote s) :a)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ an initarg here has no value
+  │                          ^^ this has no value after it
 
 make-instance: :a has no value
+
+This argument has this value:
+
+    :a
 
 Write a value after :a.

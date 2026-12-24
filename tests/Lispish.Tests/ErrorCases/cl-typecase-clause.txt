@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ cl-typecase-clause.lsp:2:13
+  │
+2 │ (typecase 1 integer)
+  │             ^^^^^^^ this is not a clause
+
+Write each clause as (type result...).

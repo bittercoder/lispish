@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-difference-second.lsp:2:26
+  │
+2 │ (set-difference (list 1) 2)
+  │                          ^ this is an Integer
+
+The set-difference function expects this argument to be:
+
+    a list
+
+But this argument has this value:
+
+    2

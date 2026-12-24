@@ -1,14 +1,14 @@
-error: Type mismatch
-  ┌─ cl-car.lsp:2:13
+error: Bad argument
+  ┌─ cl-car.lsp:2:18
   │
 2 │ (defun f () (car 5))
-  │             ^^^^^^^
+  │                  ^ this is an Integer
 
-The first function expects this argument to be of this type:
+The car function expects this argument to be:
 
-    List
+    a list
 
-But it was given this value:
+But this argument has this value:
 
     5
 

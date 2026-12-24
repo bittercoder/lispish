@@ -1,0 +1,13 @@
+error: Cannot be changed
+  ┌─ cl-setf-immutable.lsp:3:12
+  │
+3 │ (setf (elt xs 0) 5)
+  │            ^^ this cannot be changed
+
+setf: a list, string or vector is immutable
+
+This argument has this value:
+
+    (1 2)
+
+make-array gives an array that can be changed, as in (make-array 3).

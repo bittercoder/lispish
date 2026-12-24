@@ -1,0 +1,13 @@
+error: No next method
+  ┌─ cl-no-next-method.lsp:2:31
+  │
+2 │ (defmethod area ((s integer)) (call-next-method))
+  │                               ^^^^^^^^^^^^^^^^^^ there is no method after this one
+
+call-next-method: no next method for area
+
+Ask (next-method-p) before calling it.
+
+Called from:
+
+    cl-no-next-method.lsp:3:1, calling area

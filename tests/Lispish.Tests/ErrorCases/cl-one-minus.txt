@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-one-minus.lsp:2:5
+  │
+2 │ (1- "a")
+  │     ^^^ this is a String
+
+The 1- function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "a"

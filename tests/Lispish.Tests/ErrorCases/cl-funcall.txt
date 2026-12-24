@@ -1,12 +1,12 @@
-error: Type mismatch
+error: Bad argument
   ┌─ cl-funcall.lsp:2:9
   │
 2 │ (mapcar 5 (list 1))
   │         ^ this is an Integer
 
-The map function expects this argument to be of this type:
+The mapcar function expects this argument to be:
 
-    Function
+    a function
 
 But this argument has this value:
 

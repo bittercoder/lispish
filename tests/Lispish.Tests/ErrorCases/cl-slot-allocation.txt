@@ -1,0 +1,7 @@
+error: Not supported
+  ┌─ cl-slot-allocation.lsp:2:20
+  │
+2 │ (defclass s () ((a :allocation :class)))
+  │                    ^^^^^^^^^^^ every slot belongs to an instance
+
+Leave :allocation out, or keep the value in a defvar.

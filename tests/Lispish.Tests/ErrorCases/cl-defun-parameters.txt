@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ cl-defun-parameters.lsp:2:10
+  │
+2 │ (defun f x)
+  │          ^ this is not a list of parameters
+
+Put them in parentheses, as in (defun name (x y) body...).

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-oddp.lsp:2:7
+  │
+2 │ (oddp "a")
+  │       ^^^ this is a String
+
+The oddp function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "a"

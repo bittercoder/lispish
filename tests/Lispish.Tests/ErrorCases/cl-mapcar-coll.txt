@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cl-mapcar-coll.lsp:2:13
+  │
+2 │ (mapcar car 5)
+  │             ^ this is an Integer
+
+The mapcar function expects this argument to be:
+
+    a sequence
+
+But this argument has this value:
+
+    5

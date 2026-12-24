@@ -1,10 +1,6 @@
 # Rules of the writing-errors skill that a case is known to break, as "case: rule: reason".
 apply-type: label: audit D: nothing is written under the caret
 catch-no-type: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
-cl-car: label: audit D: nothing is written under the caret
-cl-setf: next-step: audit D/F: says what is wrong, not what to do now
-cl-unknown-class: label: audit D: nothing is written under the caret
-cl-unknown-class: next-step: audit D/F: says what is wrong, not what to do now
 class-bad: label: audit D: nothing is written under the caret
 class-bad: next-step: audit D/F: says what is wrong, not what to do now
 class-bad: title: audit D: the whole message is the title, not a short kind
