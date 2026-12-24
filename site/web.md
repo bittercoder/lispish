@@ -38,7 +38,7 @@ It needs ASP.NET Core as well as the .NET runtime. With no file, it starts a REP
 
 `(defendpoints Name option... clause...)` defines a class of endpoints. Each clause is
 `(verb route (parameter...) [ReturnType] body...)`. The verb is `get`, `post`, `put`, `delete`, `patch`, `head` or
-`options`, and a parameter is `(name Type)`.
+`options`, and a parameter is `(name Type)`. An endpoint with no body, or a verb and route written twice, is an error.
 
 The option `(:prefix "/misc")` goes in front of every route. [Attributes](class-members.md#attributes) are written as
 `(:attributes ...)`: as an option for the class, first in a clause's body for an endpoint, or after a parameter's type.

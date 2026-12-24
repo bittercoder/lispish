@@ -14,7 +14,8 @@ rows, 20,000 unless you set `:batch`. Use it for a file that's too big to read i
 ;=> 2
 ```
 
-`f/sink` returns the number of rows it wrote. It writes CSV and TSV. The file is replaced only after every row is
+`f/sink` returns the number of rows it wrote. It writes CSV and TSV, and takes `:separator`. For a name that doesn't
+end `.csv`, `.tsv` or `.tab`, say `:format :csv` or `:tsv`. The file is replaced only after every row is
 written, so a sink that fails leaves what was there. That also means a plan can write over the file it reads.
 
 ## What stays in memory

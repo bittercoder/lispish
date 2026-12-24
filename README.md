@@ -43,7 +43,8 @@ is a flow that is slow enough to watch.
 ## Data frames
 
 `(require lispish.frames :as f)` gives you tables with named, typed columns: read them from CSV or JSON, filter, group and
-join them, and draw them as tables or charts. Start at [site/data-frames.md](site/data-frames.md), or follow
+join them, and draw them as tables or charts. Run a lazy plan over a large file, or query with SQL through DuckDB.
+Start at [site/data-frames.md](site/data-frames.md), or follow
 [the tutorial](site/frames-tutorial.md).
 
 ## The documentation site

@@ -79,7 +79,7 @@ A date with a time is written to the microsecond, so .NET's last digit is lost.
 
 ## Large files
 
-`duck/scan-parquet` and `duck/scan-arrow` return a lazy plan. It reads only the columns that the plan uses, and
+`duck/scan-parquet` and `duck/scan-arrow` return a lazy plan. The plan keeps only the columns that it uses, and
 [`f/sink`](frames-streaming.md) reads it a batch at a time.
 
 ```lisp no-run

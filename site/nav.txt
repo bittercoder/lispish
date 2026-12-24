@@ -79,6 +79,12 @@ frames-lazy.md
 frames-streaming.md
 frames-duckdb.md
 frames-tutorial.md
+[Inside data frames]
+frames-storage.md
+frames-kernels.md
+frames-execution.md
+frames-duckdb-internals.md
+frames-benchmarks.md
 [Macros]
 macros.md
 templates.md

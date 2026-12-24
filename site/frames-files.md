@@ -174,7 +174,8 @@ as `:double`. Pass `:types` to keep them.
 
 ## Files
 
-`f/write` writes a frame to a file, and `f/read` reads it back. The end of the name picks the format: `.csv`, `.tsv` or
+`f/write` writes a frame to a file, and `f/read` reads it back. `f/write` takes `:separator` for CSV and TSV, and
+`:shape` for JSON. The end of the name picks the format: `.csv`, `.tsv` or
 `.tab`, `.md` or `.markdown`, `.html` or `.htm`, and `.json`.
 
 ```lisp

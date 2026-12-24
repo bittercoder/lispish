@@ -33,7 +33,13 @@ by each combination of them. Rows with a `nil` key make a group of their own.
 ```
 
 A grouped frame is a value like the frame it came from. It never changes, and you can summarise it more than once.
-Returning one draws its rows, with the number of groups under them.
+Returning one draws its rows, with the number of groups under them. `f/grouped?` returns `true` for one.
+
+```lisp
+(require lispish.frames :as f)
+(f/grouped? (f/group-by (f/columns :units #(3 1)) :units))
+;=> true
+```
 
 ## Summaries
 

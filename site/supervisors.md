@@ -44,7 +44,8 @@ other than `:normal` or `:shutdown`. `(temporary (child ...))` is never restarte
 ## Giving up and shutting down
 
 A supervisor gives up after too many restarts. The default allows 3 restarts in 5,000 milliseconds, and the next one
-makes it end its children and itself with the reason `:shutdown`. Change the limits with `:max-restarts` and `:per`.
+makes it end its children and itself with the reason `:shutdown`. Change the limits with `:max-restarts`, a number that's 0 or more,
+and `:per`, a positive number of milliseconds. An option or a child that's wrong crashes the supervisor as it starts.
 
 When you end a supervisor, or the process linked above it ends, it ends its children first, newest first. A child that
 hasn't ended 5 seconds after being asked is killed.

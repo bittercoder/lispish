@@ -28,6 +28,7 @@ The page draws the frame that the example returns. A frame never changes, so you
 | read only what you use of a file | [Lazy plans](frames-lazy.md) |
 | handle a file too big for memory | [Large files](frames-streaming.md) |
 | query with SQL, or use Parquet and Arrow | [SQL, Parquet and Arrow](frames-duckdb.md) |
+| know why something is fast or slow | [How a frame is stored](frames-storage.md) and [benchmarks](frames-benchmarks.md) |
 
 ## Rows
 

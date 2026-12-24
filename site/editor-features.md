@@ -43,6 +43,9 @@ depends on which of these features your editor supports.
 - **Quick fixes** put right what an error or warning found, such as a missing `)` or a misspelt name. You can also
   add a definition to a module's export list, or format just the form you're in.
 
+A [built-in module](loading.md#built-in-modules) such as `lispish.frames` has completion, hover and parameter help. It
+has no file, so you can't go to its definitions, find references or rename them.
+
 A rename that would change what some code means is refused. So is renaming a built-in, keyword, literal, .NET name or
 a name that a module doesn't export. A quick fix is often a guess, so check it. The editor marks one as preferred
 only when nothing else could have been meant.
