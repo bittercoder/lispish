@@ -68,16 +68,5 @@ A string passed as the whole argument is taken to be JSON already, and isn't che
 
 ### Tables
 
-`show-table` takes the column names and the rows, each a vector or list. A page draws a table. The plain text lines up
-the columns.
-
-```lisp
-(define table (show-table #("name" "n") #(#("ann" 1) #("bob" 22))))
-(println (get (displayed-bundle table) "text/plain"))
-;out> name  n
-;out> ann   1
-;out> bob   22
-```
-
-A short row is padded with empty cells in the plain text. Cells past the last column are left out of the plain text, but
-a page still draws them.
+A [frame](data-frames.md) is drawn as a table. To choose how it's drawn, use
+[`show-frame`](frames-showing.md).

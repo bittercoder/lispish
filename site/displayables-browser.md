@@ -23,7 +23,7 @@ one replaces it.
 - `image/png`, `image/jpeg`, `image/gif` and `image/webp`: as a picture. Data that isn't base64 is refused.
 - `text/html`: after the removals below.
 - `application/json`: as a tree, with the first two levels open.
-- `application/x-lispish-table`: as a table of text.
+- `application/x-lispish-table`: as a table that sorts, with a heading that stays in view.
 
 ## What is removed from HTML
 

@@ -12,7 +12,7 @@ drawn.
 | `image/png` | base64 | picture | picture | `show-image`, bytes, .NET pictures |
 | `image/jpeg`, `image/gif`, `image/webp` | base64 | picture | picture, with `sips` or `magick` | `show-image`, bytes |
 | `application/json` | JSON text | tree | plain text | `show-json` |
-| `application/x-lispish-table` | `{"columns": [...], "rows": [[...]]}` | table | plain text | `show-table` |
+| `application/x-lispish-table` | [JSON of a table](#tables) | table | plain text | [frames](frames-showing.md), `show-frame` |
 
 Where a host can't draw a form, it shows `text/plain`.
 
@@ -25,6 +25,17 @@ The forms after `text/plain` are ordered by media type name, with images last.
 
 A flow graph has both Mermaid and SVG. A page draws the Mermaid, which follows the page's theme. A terminal draws the
 SVG, which doesn't need `mmdc`.
+
+## Tables
+
+The data of `application/x-lispish-table` is a JSON object:
+
+```json
+{"columns": ["name", "born"], "types": ["string", "int"], "rows": [["Ada", 1815]], "total": 1}
+```
+
+`total` is the number of rows in the whole table, which can be more than `rows` holds. You can leave `types` and `total`
+out. A cell is `null` where it's missing. Some numbers are written as strings, so that JavaScript shows them exactly.
 
 ## Other types
 

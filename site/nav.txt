@@ -64,6 +64,10 @@ images.md
 displayables-browser.md
 displayables-terminal.md
 displayables-tutorial.md
+[Data frames]
+data-frames.md
+frames-creating.md
+frames-showing.md
 [Macros]
 macros.md
 templates.md

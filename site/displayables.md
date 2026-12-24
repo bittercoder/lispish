@@ -28,7 +28,8 @@ the plain text.
 
 ## Where to go next
 
-- [Show forms](show-forms.md): HTML, SVG, pictures, JSON and tables.
+- [Show forms](show-forms.md): HTML, SVG, pictures and JSON.
+- [Showing a frame](frames-showing.md): tables of data.
 - [The Displayable protocol](displayable-protocol.md): make your own types displayable.
 - [Media types](media-types.md): what each host draws.
 - [Images and binary data](images.md): bytes, base64 and .NET pictures.

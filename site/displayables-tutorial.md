@@ -25,14 +25,15 @@ Each example here adds one [media type](media-types.md) to the plain text.
 
 ### A table
 
-`show-table` writes the JSON of a table, so take that entry from its bundle:
+`show-frame` writes the JSON of a [frame](data-frames.md), so take that entry from its bundle:
 
 ```lisp
+(require "frames.lsp" :as f)
 (defrecord scores (team points))
 
 (define (table-of s)
   (let (rows (map (lambda (i p) (vector (inc i) p)) (range 0 (count (scores-points s))) (scores-points s)))
-    (get (displayed-bundle (show-table #("round" "points") rows)) "application/x-lispish-table")))
+    (get (displayed-bundle (show-frame (f/rows #("round" "points") rows))) "application/x-lispish-table")))
 
 (extend scores Displayable
   (display-bundle (s)
@@ -41,7 +42,7 @@ Each example here adds one [media type](media-types.md) to the plain text.
 
 (scores "red" #(3 5 2))
 ;=> red: 3, 5, 2
-;as application/x-lispish-table> {"columns":["round","points"],"rows":[[1,3],[2,5],[3,2]]}
+;as application/x-lispish-table> {"columns":["round","points"],"types":["int","int"],"rows":[[1,3],[2,5],[3,2]],"total":3}
 ```
 
 ### A chart
