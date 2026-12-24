@@ -146,7 +146,6 @@ public sealed class SilentMistakeTests
         Rendered($"(define f (flow/start (flow f (a (flow/source (list 1))) (b (flow/sink (lambda (x) x)) :in a))))\n(flow/control f {action})"));
 
     [Theory]
-    [InlineData("(onto-chan! (chan 1) (list 1) :keep)", "onto-chan!: unknown option :keep")]
     [InlineData("(reduce + 1 (list 1) 5)", "reduce: too many arguments")]
     [InlineData("(range 1 2 3 4)", "range: too many arguments")]
     [InlineData("(join \",\" (list 1) 5)", "join: too many arguments")]
@@ -161,6 +160,14 @@ public sealed class SilentMistakeTests
         var said = Rendered(source);
         Assert.Contains(message, said);
         Assert.Contains("input:1:1", said);
+    }
+
+    [Fact]
+    public void An_option_that_onto_chan_does_not_have_is_underlined()
+    {
+        var said = Rendered("(onto-chan! (chan 1) (list 1) :keep)");
+        Assert.Contains("onto-chan!: unknown option :keep", said);
+        Assert.Contains("input:1:31", said);
     }
 
     [Theory]

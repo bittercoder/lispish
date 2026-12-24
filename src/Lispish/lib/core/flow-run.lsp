@@ -638,14 +638,12 @@
                            (or (equals k :stage) (equals k :sink)) 0
                            :else 1))))
 
-; A sink or a stage is given a function, or for a sink a channel. A plain value would fail at the first item, with
-; nothing to show where.
+; A sink is given a function or a channel. A plain value would fail at the first item, with nothing to show where.
 (define (%frun-check-callable graph id node)
-  (when (%frun-in? (get node :kind) '(:sink :stage))
+  (when (equals (get node :kind) :sink)
     (let (f (get node :fn))
       (when (or (number? f) (string? f) (keyword? f) (equals f true) (equals f false))
-        (raise-error (str "flow " (get graph :name) ": node " id " takes a function"
-                          (if (equals (get node :kind) :sink) " or a channel" "") ", not " (pr-str f))
+        (raise-error (str "flow " (get graph :name) ": node " id " takes a function or a channel, not " (pr-str f))
                      :title "Not a function" :label "a node of this flow cannot call what it was given"
                      :hint (str "Give node " id " a function of one item."))))))
 
