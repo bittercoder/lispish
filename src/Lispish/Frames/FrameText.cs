@@ -163,6 +163,7 @@ internal static partial class FrameText
         BooleanValue flag => flag.Value ? "true" : "false",
         DotNetObject { Value: DateOnly day } => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         DotNetObject { Value: DateTime time } => time.ToString("yyyy-MM-dd HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture),
+        DotNetObject { Value: TimeOnly time } => time.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture),
         _ => value.ToSyntax()
     };
 

@@ -45,8 +45,10 @@ Each call starts with an empty database in memory, so a table that one query cre
 also read and write files itself, as `select * from 'sales.csv'` does. Don't run SQL that someone else gave you.
 
 A result can hold numbers, strings, bools, dates and times. A UUID is returned as a string. For a list, a struct or a
-blob, use `CAST(x AS VARCHAR)` in the query. DuckDB ignores the case of names, so it can't take a frame that has both
-`:total` and `:Total`.
+blob, use `CAST(x AS VARCHAR)` in the query.
+
+A time of day with no date can't be written to Parquet or Arrow, so cast that too before you write it. DuckDB ignores
+the case of names, so it can't take a frame that has both `:total` and `:Total`.
 
 ## Parquet and Arrow files
 

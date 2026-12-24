@@ -162,6 +162,10 @@ public class DuckTests : IDisposable
         Assert.Equal("7", Eval("""(f/cell (duck/sql "select $2 - $1 as d" :params #(3 10)) 0 :d)"""));
 
     [Fact]
+    public void A_time_of_day_is_written_as_text() =>
+        Assert.True(Is("(= (f/to-csv (duck/sql \"select TIME '10:05:00.5' as at\")) \"at\\n10:05:00.5\\n\")"));
+
+    [Fact]
     public void Each_call_has_a_database_of_its_own()
     {
         Assert.Equal("#<frame 1 row :x>", Eval("""(duck/sql "create table t as select 1 as x; select * from t")"""));
