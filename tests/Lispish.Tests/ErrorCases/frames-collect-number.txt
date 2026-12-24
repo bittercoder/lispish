@@ -1,0 +1,9 @@
+error: Expected a lazy plan
+  ┌─ frames-collect-number.lsp:2:12
+  │
+2 │ (f/collect 5)
+  │            ^ this is an Integer
+
+f/collect: expected a lazy plan, but was given 5
+
+Make a plan with f/scan, or with f/lazy from a frame.

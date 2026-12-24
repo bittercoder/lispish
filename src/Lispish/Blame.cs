@@ -65,6 +65,7 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
         VectorValue => "Vector",
         FrameValue => "Frame",
         GroupedFrameValue => "GroupedFrame",
+        LazyFrameValue => "LazyPlan",
         ISequence => "List",
         ProtocolValue => "Protocol",
         ChanValue => "Channel",

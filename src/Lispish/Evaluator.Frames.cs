@@ -14,6 +14,7 @@ public sealed partial class Evaluator
         DefineFrameSummaries();
         DefineFrameCombining();
         DefineFrameChannels();
+        DefineFramePlans();
 
         DefineBuiltin("%frame?",
             args => Boolean(args[0] is FrameValue),
@@ -142,6 +143,8 @@ public sealed partial class Evaluator
     private static FrameValue AsFrame(string function, SExprBase value, int argument = 0) => value switch
     {
         FrameValue frame => frame,
+        LazyFrameValue => throw About($"{function}: expected a frame, but was given a lazy plan", Spot.Arg(argument),
+            "Lazy plan", "this is a plan that has not run", "Run it first, with (f/collect plan)."),
         GroupedFrameValue => throw About($"{function}: expected a frame, but was given a grouped frame",
             Spot.Arg(argument), "Grouped frame", "this is a grouped frame", GroupedHint),
         _ => throw NotAFrame(function, value, argument, "a frame", "Make one with f/columns, f/rows, f/from or f/read.")
@@ -355,7 +358,8 @@ public sealed partial class Evaluator
         if (!IsItems(source))
             throw About($"{function}: expected a sequence of records, maps or .NET objects, but was given {Blame.Shown(source)}",
                 Spot.Arg(0), "Expected a sequence", $"this is {Blame.Describe(source)}",
-                source is ChanValue
+                source is LazyFrameValue ? "Run a lazy plan with (f/collect plan)."
+                : source is ChanValue
                     ? "For a frame of what the channel gives, use (await (f/from-chan ch))."
                     : "Give a vector of maps, such as #({:fruit \"apple\"} {:fruit \"pear\"}).");
         var items = ItemsOf(source);

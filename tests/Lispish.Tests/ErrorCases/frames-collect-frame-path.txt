@@ -1,0 +1,9 @@
+error: Expected a lazy plan
+  ┌─ frames-collect-frame-path.lsp:2:12
+  │
+2 │ (f/collect "sales.csv")
+  │            ^^^^^^^^^^^ this is a String
+
+f/collect: expected a lazy plan, but was given "sales.csv"
+
+To plan the reading of a file, use (f/scan path).

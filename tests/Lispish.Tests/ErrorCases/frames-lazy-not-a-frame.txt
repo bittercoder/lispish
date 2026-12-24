@@ -1,0 +1,11 @@
+error: Expected a frame
+  ┌─ frames-lazy-not-a-frame.lsp:2:9
+  │
+2 │ (f/lazy #({:fruit "apple"}))
+  │         ^^^^^^^^^^^^^^^^^^^ this is a Vector
+
+f/lazy: expected a frame, but was given #({:fruit "apple"})
+
+Make a frame of it with f/from:
+
+    (f/lazy (f/from #({:fruit "apple"})))

@@ -32,5 +32,8 @@ public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>,
     /// <summary>For an async function, how it is started, given the call that was written.</summary>
     internal Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase>? Start { get; init; }
 
+    /// <summary>Whether it asks where the program's call was written, as the verbs of a lazy plan do.</summary>
+    internal bool KnowsSite { get; init; }
+
     public override string ToSyntax() => Async is null ? $"#<builtin {Name}>" : Async.ToSyntax();
 }

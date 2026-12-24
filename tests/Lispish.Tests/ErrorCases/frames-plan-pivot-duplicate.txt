@@ -1,0 +1,15 @@
+error: Two values for one cell
+  ┌─ frames-plan-pivot-duplicate.lsp:3:14
+  │
+3 │ (define wide (f/pivot-wider t :names-from :day :values-from :units))
+  │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ rows share :fruit "apple" and :day "mon"
+
+f/pivot-wider: more than one row has :fruit "apple" and :day "mon"
+
+Say how to combine their values, for example:
+
+    (f/pivot-wider t :names-from :day :values-from :units :combine :sum)
+
+Called from:
+
+    frames-plan-pivot-duplicate.lsp:4:1, calling collect

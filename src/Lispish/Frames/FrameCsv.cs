@@ -23,6 +23,12 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
     /// <summary>Whether the last record was an empty line.</summary>
     public bool IsBlank { get; private set; }
 
+    /// <summary>
+    /// The fields, by their place, whose text is not wanted: each is read past, and given as empty text or, where it was
+    /// empty, as null.
+    /// </summary>
+    public bool[]? Skip { get; set; }
+
     /// <summary>Reads the fields of the next record into <paramref name="fields"/>, or returns false at the end.</summary>
     public bool Read(List<string?> fields)
     {
@@ -38,14 +44,15 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
         var quotedAny = false;
         while (true)
         {
+            var skip = Skip is { } skipped && fields.Count < skipped.Length && skipped[fields.Count];
             if (Fill() && _buffer[_start] == '"')
             {
                 quotedAny = true;
-                fields.Add(Quoted());
+                fields.Add(Quoted(skip));
             }
             else
             {
-                fields.Add(Unquoted());
+                fields.Add(Unquoted(skip));
             }
 
             if (!Fill()) break;
@@ -69,7 +76,7 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
         return _length > 0;
     }
 
-    private string? Unquoted()
+    private string? Unquoted(bool skip)
     {
         _field.Clear();
         while (Fill())
@@ -79,6 +86,7 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
             if (end >= 0)
             {
                 _start += end;
+                if (skip) return end == 0 && _field.Length == 0 ? null : "";
                 if (_field.Length == 0) return end == 0 ? null : new string(rest[..end]);
                 _field.Append(rest[..end]);
                 break;
@@ -88,10 +96,10 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
             _start = _length;
         }
 
-        return _field.Length == 0 ? null : _field.ToString();
+        return _field.Length == 0 ? null : skip ? "" : _field.ToString();
     }
 
-    private string Quoted()
+    private string? Quoted(bool skip)
     {
         var opened = _line;
         _start++;
@@ -132,7 +140,7 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
                         Hint = "Write a quote inside a quoted field twice (\"\"), or put the separator after the closing quote."
                     });
             }
-            return _field.ToString();
+            return skip ? "" : _field.ToString();
         }
     }
 }
@@ -140,38 +148,68 @@ internal sealed class CsvReader(TextReader input, char separator, string functio
 /// <summary>Reading a whole frame from separated values, and writing one as them.</summary>
 internal static class FrameCsv
 {
-    public static FrameValue Parse(TextReader input, char separator, FrameReading reading)
+    /// <summary>The names of the columns, from the first line, and only that much is read.</summary>
+    public static IReadOnlyList<string> Header(TextReader input, char separator, string function) =>
+        Header(new CsvReader(input, separator, function));
+
+    private static List<string> Header(CsvReader reader)
     {
-        var reader = new CsvReader(input, separator, reading.Function);
         var fields = new List<string?>();
         do
         {
-            if (!reader.Read(fields)) return FrameText.Frame(reading, [], [], 0, _ => "");
+            if (!reader.Read(fields)) return [];
         } while (reader.IsBlank);
 
-        var names = FrameText.Names(fields);
+        return FrameText.Names(fields);
+    }
+
+    /// <summary>
+    /// A frame of the text, or of those of its columns that are wanted, and of those that are given a type, whose every
+    /// cell has to be of it.
+    /// </summary>
+    public static FrameValue Parse(TextReader input, char separator, FrameReading reading,
+        IReadOnlySet<string>? wanted = null)
+    {
+        var reader = new CsvReader(input, separator, reading.Function);
+        var all = Header(reader);
+        if (all.Count == 0) return FrameText.Frame(reading, [], [], 0, _ => "");
+
+        var fields = new List<string?>();
+        var kept = Enumerable.Range(0, all.Count)
+            .Where(i => wanted is null || wanted.Contains(all[i]) || reading.Types.ContainsKey(all[i])).ToArray();
+        var names = kept.Select(i => all[i]).ToArray();
+        // With one column an empty line is a row, which is told by its field, so that is never passed over.
+        if (kept.Length < all.Count && all.Count > 1)
+        {
+            var skip = new bool[all.Count];
+            Array.Fill(skip, true);
+            foreach (var i in kept) skip[i] = false;
+            reader.Skip = skip;
+        }
+
         var columns = names.Select(_ => new List<string?>()).ToArray();
         var lines = new List<int>();
         while (reader.Read(fields))
         {
             // Where there is one column, an empty line is a row in which it is missing.
-            if (reader.IsBlank && columns.Length > 1) continue;
-            if (fields.Count != columns.Length)
+            if (all.Count > 1 && reader.IsBlank) continue;
+            if (fields.Count != all.Count)
             {
                 var count = Suggest.Plural(fields.Count, "field");
                 throw EvalException.About(
-                    $"{reading.Function}: line {reader.Line} has {count}, but the header has {columns.Length}",
+                    $"{reading.Function}: line {reader.Line} has {count}, but the header has {all.Count}",
                     new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {reader.Line} of the data has {count}")
                     {
-                        Hint = fields.Count < columns.Length
-                            ? $"Add {(columns.Length - fields.Count == 1 ? "a field" : $"{columns.Length - fields.Count} fields")} to line {reader.Line}, left empty where there is no value."
+                        Hint = fields.Count < all.Count
+                            ? $"Add {(all.Count - fields.Count == 1 ? "a field" : $"{all.Count - fields.Count} fields")} to line {reader.Line}, left empty where there is no value."
                             : $"Take the extra fields off line {reader.Line}, or name them in the header. A field with a separator in it goes in quotes."
                     });
             }
-            for (var i = 0; i < columns.Length; i++) columns[i].Add(fields[i]);
+            for (var i = 0; i < kept.Length; i++) columns[i].Add(fields[kept[i]]);
             lines.Add(reader.Line);
         }
 
+        FrameText.RequireColumns(reading, all);
         return FrameText.Frame(reading, names, columns, lines.Count, row => $"line {lines[row]}");
     }
 

@@ -61,6 +61,7 @@ public sealed partial class Evaluator
         FrameValue frame => frame.IsImmutable,
         GroupedFrameValue grouped => grouped.Frame.IsImmutable && grouped.KeyColumns.All(c => c.IsImmutable),
         FrameRows rows => rows.Frame.IsImmutable,
+        LazyFrameValue plan => Evaluator.IsImmutablePlan(plan.Plan),
         DotNetObject { Value: string or Guid or DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan or Uri or Enum } => true,
         _ => false // a closure inside another function holds its variables, a lazy sequence its progress, and a pair or a .NET object can be changed
     };

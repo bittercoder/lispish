@@ -37,9 +37,9 @@ public sealed partial class Evaluator
             return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item, summary: true))]);
         }, signature: "pairs", doc: "The names and summaries of f/agg, each summary made into code.");
 
-        DefineBuiltin("%frame-group", args => Grouped(args),
+        DefineFrameVerb("%frame-group", "f/group-by", args => Grouped(args),
             signature: "frame & keys", doc: "A frame with its rows in groups.");
-        DefineBuiltin("%frame-agg", args => Aggregated(args),
+        DefineFrameVerb("%frame-agg", "f/agg", args => Aggregated(args),
             signature: "frame & names-and-summaries", doc: "A frame with a row of summaries for each group.");
         DefineBuiltin("%grouped-frame?", args => Boolean(One("f/grouped?", args) is GroupedFrameValue),
             signature: "x", doc: "True if x is a grouped frame.");

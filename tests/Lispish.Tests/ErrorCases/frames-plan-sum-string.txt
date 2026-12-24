@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-plan-sum-string.lsp:3:21
+  │
+3 │ (f/agg plan :x (sum :fruit))
+  │                     ^^^^^^ this is a string column
+
+f/agg: sum needs numbers, but :fruit is a string column
+
+To count the values, use (count :fruit) or (n-distinct :fruit).

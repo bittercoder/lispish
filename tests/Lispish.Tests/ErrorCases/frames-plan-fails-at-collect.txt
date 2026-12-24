@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ frames-plan-fails-at-collect.lsp:3:31
+  │
+3 │ (define slow (f/where plan (> :fruit 1)))
+  │                               ^^^^^^ this is a String
+
+The > function expects arguments of this type:
+
+    Number or Character
+
+But this argument has this value:
+
+    "apple"
+
+Called from:
+
+    frames-plan-fails-at-collect.lsp:4:1, calling collect

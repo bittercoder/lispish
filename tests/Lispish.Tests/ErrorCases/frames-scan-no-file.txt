@@ -1,0 +1,9 @@
+error: File not found
+  ┌─ frames-scan-no-file.lsp:2:9
+  │
+2 │ (f/scan "nothing.csv")
+  │         ^^^^^^^^^^^^^ there is no such file
+
+f/scan: there is no file nothing.csv
+
+Check the path. A relative path is looked for in the current folder.

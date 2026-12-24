@@ -9,16 +9,16 @@ public sealed partial class Evaluator
 
     private void DefineFrameVerbs()
     {
-        DefineBuiltin("%frame-where",
+        DefineFrameVerb("%frame-where", "f/where",
             args => Where(AsFrame("f/where", args[0]), args[1]),
             signature: "frame expression", doc: "The rows of a frame where an expression is true.");
-        DefineBuiltin("%frame-with",
+        DefineFrameVerb("%frame-with", "f/with",
             args => With(AsFrame("f/with", args[0]), args),
             signature: "frame & names-and-expressions", doc: "A frame with columns made by expressions.");
-        DefineBuiltin("%frame-sort",
+        DefineFrameVerb("%frame-sort", "f/sort-by",
             args => Sorted(AsFrame("f/sort-by", args[0]), [.. args.Skip(1)]),
             signature: "frame & keys", doc: "A frame with its rows in the order of expressions.");
-        DefineBuiltin("%frame-select", args =>
+        DefineFrameVerb("%frame-select", "f/select", args =>
         {
             var frame = AsFrame("f/select", args[0]);
             var names = ItemsOf(args[1]);
@@ -29,40 +29,40 @@ public sealed partial class Evaluator
             return new FrameValue(columns, frame.Height);
         },
             signature: "frame names", doc: "A frame of some of a frame's columns.");
-        DefineBuiltin("%frame-drop", args =>
+        DefineFrameVerb("%frame-drop", "f/drop", args =>
         {
             var frame = AsFrame("f/drop", args[0]);
             var dropped = ItemsOf(args[1]).Select((n, i) => Column("f/drop", frame, n, 1 + i)).ToHashSet();
             return new FrameValue([.. frame.Columns.Where(c => !dropped.Contains(c))], frame.Height);
         },
             signature: "frame names", doc: "A frame without some of a frame's columns.");
-        DefineBuiltin("%frame-rename",
+        DefineFrameVerb("%frame-rename", "f/rename",
             args => Renamed(AsFrame("f/rename", args[0]), args[1]),
             signature: "frame names", doc: "A frame with some columns renamed.");
-        DefineBuiltin("%frame-head", args =>
+        DefineFrameVerb("%frame-head", "f/head", args =>
         {
             var frame = AsFrame("f/head", args[0]);
             return frame.Head(RowCount("f/head", args[1]));
         },
             signature: "frame counts", doc: "The first rows of a frame.");
-        DefineBuiltin("%frame-tail", args =>
+        DefineFrameVerb("%frame-tail", "f/tail", args =>
         {
             var frame = AsFrame("f/tail", args[0]);
             var count = Math.Min(RowCount("f/tail", args[1]), frame.Height);
             return new FrameValue([.. frame.Columns.Select(c => c.Slice(frame.Height - count, count))], count);
         },
             signature: "frame counts", doc: "The last rows of a frame.");
-        DefineBuiltin("%frame-distinct",
+        DefineFrameVerb("%frame-distinct", "f/distinct",
             args => Distinct(AsFrame("f/distinct", args[0]), args[1]),
             signature: "frame names", doc: "A frame without the rows that repeat an earlier one.");
-        DefineBuiltin("%frame-drop-missing", args =>
+        DefineFrameVerb("%frame-drop-missing", "f/drop-missing", args =>
         {
             var frame = AsFrame("f/drop-missing", args[0]);
             var columns = NamedOrAll("f/drop-missing", frame, args[1]);
             return Pick(frame, Enumerable.Range(0, frame.Height).Where(row => !columns.Any(c => c.IsMissing(row))));
         },
             signature: "frame names", doc: "A frame without the rows that have a missing value.");
-        DefineBuiltin("%frame-fill-missing",
+        DefineFrameVerb("%frame-fill-missing", "f/fill-missing",
             args => Filled(AsFrame("f/fill-missing", args[0]), args[1]),
             signature: "frame names-and-values", doc: "A frame with missing values filled in.");
     }

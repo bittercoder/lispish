@@ -369,7 +369,12 @@ public sealed partial class Evaluator
                     callee = method.Body;
                 }
 
-                if (callee is BuiltinFunction builtin) return Result(CallBuiltin(builtin, args, list.Position, call));
+                if (callee is BuiltinFunction builtin)
+                {
+                    if (builtin.KnowsSite) NoteSite(call, list.Position, env);
+                    return Result(CallBuiltin(builtin, args, list.Position, call));
+                }
+
 
                 var closure = (ClosureValue)callee;
                 expansions = 0;

@@ -8,15 +8,15 @@ public sealed partial class Evaluator
 {
     private void DefineFrameCombining()
     {
-        DefineBuiltin("%frame-describe", args => Described(AsFrame("f/describe", args[0])),
+        DefineFrameVerb("%frame-describe", "f/describe", args => Described(AsFrame("f/describe", args[0])),
             signature: "frame", doc: "A frame that describes the columns of a frame.");
-        DefineBuiltin("%frame-append", args => Appended(ItemsOf(args[0])),
+        DefineFrameVerb("%frame-append", "f/append", args => Appended(ItemsOf(args[0])),
             signature: "frames", doc: "The rows of frames, one after another.");
-        DefineBuiltin("%frame-join", args => Joined(args[0], args[1], args[2]),
+        DefineFrameVerb("%frame-join", "f/join", args => Joined(args[0], args[1], args[2]),
             signature: "left right options", doc: "Two frames matched on key columns.");
-        DefineBuiltin("%frame-pivot-longer", args => PivotedLonger(args[0], args[1], args[2]),
+        DefineFrameVerb("%frame-pivot-longer", "f/pivot-longer", args => PivotedLonger(args[0], args[1], args[2]),
             signature: "frame columns options", doc: "A frame with columns turned into rows.");
-        DefineBuiltin("%frame-pivot-wider", args => PivotedWider(args[0], args[1]),
+        DefineFrameVerb("%frame-pivot-wider", "f/pivot-wider", args => PivotedWider(args[0], args[1]),
             signature: "frame options", doc: "A frame with rows turned into columns.");
     }
 

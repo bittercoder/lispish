@@ -1,0 +1,14 @@
+error: Value of the wrong type
+  ┌─ frames-scan-bad-value.lsp:4:22
+  │
+4 │ (define plan (f/scan path :types {:qty :int}))
+  │                      ^^^^ line 2 of the data has "many"
+  │                                        ---- :qty is read as :int because of this
+
+f/scan: line 2, column :qty: "many" is not of type :int
+
+Correct that value, or leave :qty out of :types.
+
+Called from:
+
+    frames-scan-bad-value.lsp:5:1, calling collect

@@ -1,0 +1,9 @@
+error: Lazy plan
+  ┌─ frames-plan-as-frame.lsp:3:11
+  │
+3 │ (f/column plan :units)
+  │           ^^^^ this is a plan that has not run
+
+f/column: expected a frame, but was given a lazy plan
+
+Run it first, with (f/collect plan).

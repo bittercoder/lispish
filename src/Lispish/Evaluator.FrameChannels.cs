@@ -75,6 +75,7 @@ public sealed partial class Evaluator
                 {
                     Hint = source is VectorValue or List
                         ? "For a channel of the values of a sequence, use to-chan."
+                        : source is LazyFrameValue ? "Run a lazy plan with (f/collect plan)."
                         : Shape,
                     Corrected = source is VectorValue or List
                         ? call => CallFault.Rewrite("Put the rows on a channel with to-chan:", call, args.Count,

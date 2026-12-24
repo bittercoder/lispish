@@ -1,0 +1,9 @@
+error: Expected a sequence
+  ┌─ frames-plan-from.lsp:3:9
+  │
+3 │ (f/from plan)
+  │         ^^^^ this is a LazyPlan
+
+f/from: expected a sequence of records, maps or .NET objects, but was given #<plan frame>
+
+Run a lazy plan with (f/collect plan).

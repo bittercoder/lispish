@@ -91,22 +91,20 @@ internal sealed record FrameOperator(string Name, FrameNilRule Nil,
     public bool CannotFail(IReadOnlyList<FrameType> args)
     {
         if (args.Count == 0) return false;
-        if (IsEquality) return true;
         if (Name == "not") return args.Count == 1;
+        // A double and a decimal cannot be compared, or put together, without saying which is meant.
+        var numbers = args.All(t => t.IsNumeric())
+            && !(args.Contains(FrameType.Double) && args.Contains(FrameType.Decimal));
+        // Text and true or false can only be asked whether they are the same.
         if (Comparison is not null)
-            return args.Count > 1 && (args.All(t => t.IsNumeric()) || args.All(t => t == FrameType.String));
+            return args.Count > 1
+                && (numbers || IsEquality && args.All(t => t == args[0]) && args[0] is FrameType.String or FrameType.Bool);
         // Only arithmetic on doubles has no overflow and no division by zero.
-        return Arithmetic is not null && args.Contains(FrameType.Double)
-            && args.All(t => t is FrameType.Double or FrameType.Int);
+        return Arithmetic is not null && numbers && args.Contains(FrameType.Double);
     }
 
     /// <summary>Whether it is always worked out over whole columns, so that the column it gives is of its result type.</summary>
-    public bool KeepsItsType(IReadOnlyList<FrameType> args)
-    {
-        if (Arithmetic is not null) return args.Count > 1 && CannotFail(args);
-        if (Comparison is null || args.Count != 2) return false;
-        var (a, b) = (args[0], args[1]);
-        return a.IsNumeric() && b.IsNumeric() && (a == b || a != FrameType.Decimal && b != FrameType.Decimal)
-            || a == b && a is FrameType.String or FrameType.Bool && IsEquality;
-    }
+    public bool KeepsItsType(IReadOnlyList<FrameType> args) =>
+        // There is no loop over a column for a decimal with a double, which CannotFail leaves out already.
+        args.Count == 2 ? CannotFail(args) && Name != "not" : Arithmetic is not null && args.Count > 2 && CannotFail(args);
 }

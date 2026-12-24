@@ -5,7 +5,7 @@
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
-          read write batch from-chan
+          read write batch from-chan scan lazy collect explain
           where with select drop rename sort-by head tail distinct drop-missing fill-missing))
 
 (define (frame? x)
@@ -166,6 +166,25 @@
 (define (pivot-wider frame & options)
   "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
   (%frame-pivot-wider frame options))
+
+; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
+
+(define (scan path & options)
+  "A lazy plan that reads the file at a path when it is collected. The format and the options are those of read. The verbs that work on a frame work on a plan, and each gives a plan."
+  (%frame-scan path options))
+
+(define (lazy frame)
+  "A lazy plan that starts from a frame."
+  (%frame-lazy frame))
+
+(define (collect plan)
+  "Runs a lazy plan and gives the frame it makes. It reads only the columns that the plan uses, and runs a filter sooner than it was written where that cannot change the result. A frame is given back as it is."
+  (%frame-collect plan))
+
+(define (explain plan)
+  "Prints what collecting a lazy plan would do, a step to a line in the order they run, and gives back the plan."
+  (println (%frame-plan-text plan))
+  plan)
 
 ; Frames and channels. to-chan puts a frame's rows on a channel, as it does any sequence's, and these make frames of what
 ; a channel gives. f/batch takes its options before the source, as the ch/ stages do, so that it reads in a ->> chain.

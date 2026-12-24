@@ -80,7 +80,7 @@ public sealed partial class Evaluator
         },
             signature: "frame options", doc: "A frame as JSON.");
         DefineBuiltin("%frame-read",
-            args => ReadFrame(PathOf("f/read", args[0], 0), args[1]),
+            args => ReadFrame("f/read", PathOf("f/read", args[0], 0), args[1]),
             signature: "path options", doc: "A frame from a file.");
         DefineBuiltin("%frame-write", args =>
         {
@@ -119,10 +119,10 @@ public sealed partial class Evaluator
         };
     }
 
-    // Separated values are read a record at a time, and the others whole. A relative path is from the current folder.
-    private static FrameValue ReadFrame(string path, SExprBase written)
+    // What f/read and f/scan are told of a file: its format and options, checked, and that it is there.
+    private static (string Format, FrameOptions Options, FrameReading Reading, string Full) FileToRead(
+        string function, string path, SExprBase written, string? full = null)
     {
-        const string function = "f/read";
         var format = FrameFormat(function, path, written, 0);
         var options = FrameOptions.Read(function, written, 1, format switch
         {
@@ -131,23 +131,18 @@ public sealed partial class Evaluator
             _ => ["format", "types"]
         });
         var reading = options.Reading(function);
-        var full = Path.GetFullPath(path);
+        full ??= Path.GetFullPath(path);
         if (!File.Exists(full) && !Directory.Exists(full)) throw NoFile(function, path);
+        return (format, options, reading, full);
+    }
+
+    // What a failure to open or to read a file is said as.
+    private static T Reading<T>(string function, string path, string full, Func<string, T> read)
+    {
         Exception failure;
         try
         {
-            switch (format)
-            {
-                case "csv" or "tsv":
-                    using (var input = new StreamReader(full))
-                        return FrameCsv.Parse(input, options.Separator(format == "tsv" ? '\t' : ','), reading);
-                case "markdown":
-                    return FrameMarkdown.Parse(File.ReadAllText(full), options.Table(), reading);
-                case "html":
-                    return FrameHtml.Parse(File.ReadAllText(full), options.Get("table") ?? Numbers.Int(0), reading);
-                default:
-                    return FrameJson.Parse(File.ReadAllText(full), reading);
-            }
+            return read(full);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -155,6 +150,30 @@ public sealed partial class Evaluator
         }
 
         throw CannotUse(function, "read", path, 0, failure);
+    }
+
+    // Separated values are read a record at a time, and the others whole. A relative path is from the current folder.
+    // Only the columns that are wanted are made, where the format lets the others be passed over. A plan gives the full
+    // path of the file as it was when the scan was written, and the messages name it as the program did.
+    private static FrameValue ReadFrame(string function, string path, SExprBase written, IReadOnlySet<string>? wanted = null,
+        string? full = null)
+    {
+        var (format, options, reading, file) = FileToRead(function, path, written, full);
+        return Reading(function, path, file, _ =>
+        {
+            switch (format)
+            {
+                case "csv" or "tsv":
+                    using (var input = new StreamReader(file))
+                        return FrameCsv.Parse(input, options.Separator(format == "tsv" ? '\t' : ','), reading, wanted);
+                case "markdown":
+                    return FrameMarkdown.Parse(File.ReadAllText(file), options.Table(), reading);
+                case "html":
+                    return FrameHtml.Parse(File.ReadAllText(file), options.Get("table") ?? Numbers.Int(0), reading);
+                default:
+                    return FrameJson.Parse(File.ReadAllText(file), reading);
+            }
+        });
     }
 
     private static EvalException NoFile(string function, string path)
