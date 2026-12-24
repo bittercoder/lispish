@@ -27,7 +27,8 @@ void Run()
             foreach (var expression in SourceStore.Parse(File.ReadAllText(file), file)) evaluator.Eval(expression);
         }
     }
-    catch (Exception e) when (e is EvalException or ParseException or IOException)
+    // Whatever it is, it is said rather than left to end the process with a stack trace.
+    catch (Exception e)
     {
         Console.Error.WriteLine(DiagnosticRenderer.Render(e, DiagnosticRenderer.ColorsStandardError));
         exitCode = 1;

@@ -53,8 +53,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
                 AfterResponse(command);
                 if (done) return 0;
             }
-            catch (Exception e) when (e is EvalException or ParseException or ArgumentException or IOException
-                                          or InvalidOperationException or KeyNotFoundException)
+            // Whatever it is, one request fails and the session goes on.
+            catch (Exception e)
             {
                 Respond(message, false, new JsonObject { ["error"] = new JsonObject { ["id"] = 1, ["format"] = e.Message } },
                     e.Message);
@@ -184,7 +184,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
             _evaluator!.DefineArguments(_arguments);
             _evaluator.EvalFile(_program);
         }
-        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        catch (Exception e) // or the adapter would end with the program, and the editor lose the session
         {
             Output("stderr", DiagnosticRenderer.Render(e, false) + "\n");
             code = 1;

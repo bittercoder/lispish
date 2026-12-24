@@ -4,6 +4,7 @@ using JasperFx.CodeGeneration.Model;
 using Lispish;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -125,6 +126,29 @@ public static class LispishWeb
         return new RunningServer(app, flowEndpoints);
     }
 
+    // Kestrel would otherwise find this out as it starts, on a thread and in words of its own.
+    private static string CheckedUrls(StringValue written, int argument)
+    {
+        foreach (var url in written.Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            try
+            {
+                if (BindingAddress.Parse(url).Scheme is "http" or "https") continue;
+            }
+            catch (FormatException)
+            {
+            }
+
+            throw EvalException.Blaming($"serve: {written.ToSyntax()} is not a URL", new Blame(argument, "serve", "URL", written)
+            {
+                Fault = ("Not a URL", $"{written.ToSyntax()} is not an address to listen on"),
+                Hint = "Write a scheme, a host and a port, as in (serve :urls \"http://localhost:5000\")."
+            });
+        }
+
+        return written.Value;
+    }
+
     private static SExprBase Serve(Evaluator evaluator, IReadOnlyList<SExprBase> args)
     {
         var urls = "http://localhost:5000";
@@ -137,7 +161,7 @@ public static class LispishWeb
             if (args[i] is not KeywordValue key || i + 1 >= args.Count) throw new EvalException(usage, default);
             switch ((key.Name, args[i + 1]))
             {
-                case ("urls", StringValue value): urls = value.Value; break;
+                case ("urls", StringValue value): urls = CheckedUrls(value, i + 1); break;
                 case ("flows", BooleanValue on): flows = on.Value; break;
                 case ("flows-token", StringValue value): token = value.Value; break;
                 case ("flows-control", BooleanValue on): control = on.Value; break;
@@ -161,7 +185,16 @@ public static class LispishWeb
             }
         }
 
-        var server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
+        RunningServer server;
+        try
+        {
+            server = Start(evaluator, urls, flows: options).GetAwaiter().GetResult();
+        }
+        catch (IOException e) // the address is taken, or may not be listened on
+        {
+            throw new EvalException($"serve: cannot listen on {urls}: {e.Message.ReplaceLineEndings(" ")}", default);
+        }
+
         Console.WriteLine($"Listening on {string.Join(", ", server.Addresses)}. Press Ctrl+C to stop.");
         server.WaitForShutdown();
         return NilValue.Instance;
