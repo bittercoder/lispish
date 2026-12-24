@@ -279,7 +279,6 @@ internal abstract class FrameColumn(string name, FrameType type)
                 TypedColumn<double> => (FrameSummariser.Keep<T>.Best)(object)(FrameSummariser.Keep<double>.Best)(
                     values => FrameSimd.Extreme(values, largest)),
                 // No vector of longs is faster than this loop: neither Arm nor AVX2 has a largest of two longs.
-                // No vector of longs is faster than this loop: neither Arm nor AVX2 has a largest of two longs.
                 TypedColumn<long> => (FrameSummariser.Keep<T>.Best)(object)(FrameSummariser.Keep<long>.Best)(
                     largest ? Largest : Smallest),
                 _ => null
