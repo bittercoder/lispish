@@ -85,7 +85,33 @@
                       "Write the type the endpoint returns, such as string, or leave it out for IResult."))
     (when (empty? body)
       (%endpoint-fail clause (System.String:Concat title " has no body") "this endpoint has no body"
-                      "Add what it answers with after the parameters, as in (ok x)."))))
+                      "Add what it answers with after the parameters, as in (ok x)."))
+    (%check-endpoint-await clause (if typed (first after) nil) body title)))
+
+; Two endpoints of one verb and route would be one method twice. The second is shown, and the first marked.
+(define (%check-routes clauses)
+  (unless (empty? clauses)
+    (let (first-one (first clauses)
+          title (%endpoint-title (first first-one) (second first-one))
+          again (filter (lambda (c) (equals (%endpoint-title (first c) (second c)) title)) (rest clauses)))
+      (unless (empty? again)
+        (%syntax-error (second (first again)) "Route written twice"
+                       (System.String:Concat "defendpoints: " title " is written twice")
+                       (System.String:Concat title " is declared again")
+                       "Give it another route or verb, or keep one of the two."
+                       (second first-one) "the first one"))
+      (%check-routes (rest clauses)))))
+
+; Only a method that returns a Task can wait. The expression that awaits is shown.
+(define (%check-endpoint-await clause returns body title)
+  (unless (and returns (.StartsWith (pr-str returns) "System.Threading.Tasks."))
+    (let (waiting (filter (lambda (e) (awaits? e)) body))
+      (unless (empty? waiting)
+        (let (written (if returns (pr-str returns) "Microsoft.AspNetCore.Http.IResult"))
+          (%syntax-error (first waiting) "Await needs a Task"
+                         (System.String:Concat "defendpoints: " title " uses await, so it has to return a Task")
+                         (System.String:Concat title " returns " written ", so it cannot await")
+                         (System.String:Concat "Write the type it returns as System.Threading.Tasks.Task<" written ">.")))))))
 
 ; Nil is no result, which ASP.NET would only report as a null reference.
 (define (%endpoint-result value endpoint route)
@@ -139,6 +165,7 @@
         is-context (lambda (clause) (equals (first clause) :assembly-load-context))
         contexts (filter is-context clauses)
         endpoints (filter (lambda (clause) (not (or (is-option clause) (is-attributes clause) (is-context clause)))) clauses))
+    (%check-routes endpoints)
     (when (not (empty? (filter (lambda (clause) (equals (second clause) :collectible)) contexts)))
       (raise-error "defendpoints: endpoints need the default assembly load context"))
     `(defclass ,name

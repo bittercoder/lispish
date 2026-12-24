@@ -18,6 +18,8 @@ public sealed class WebFormErrorTests
     [InlineData("(service 5)", "5", "(service Counter)")]
     [InlineData("(configure-services 5)", "5", "function")]
     [InlineData("(configure-app 5)", "5", "function")]
+    [InlineData("(defendpoints E (get \"/a\" () string \"x\") (get \"/a\" () string \"y\"))", "\"/a\"", "GET /a is declared again")]
+    [InlineData("(defendpoints E (get \"/a\" () string (await (delay-async 1)) \"x\"))", "(await (delay-async 1))", "System.Threading.Tasks.Task<string>")]
     public void Underlines_the_part_at_fault(string source, string underlined, string says)
     {
         using var evaluator = LispishWeb.NewEvaluator();
@@ -29,7 +31,9 @@ public sealed class WebFormErrorTests
         Assert.True(caret > 0, shown);
         var from = lines[caret].IndexOf('^');
         var length = lines[caret].Skip(from).TakeWhile(c => c == '^').Count();
-        Assert.True(underlined == lines[caret - 1].Substring(from, length), shown);
+        // A second place may be marked between the line and its caret.
+        var code = lines.Take(caret).Last(l => l.TrimStart().FirstOrDefault() is >= '0' and <= '9');
+        Assert.True(underlined == code.Substring(from, length), shown);
         Assert.True(shown.Contains(says), shown);
         Assert.Contains("input:1:", shown);
         Assert.DoesNotContain("%", shown);
