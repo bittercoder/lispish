@@ -225,6 +225,7 @@ internal sealed record Raised
                     : $"{(function is null ? "This" : $"The {function}")} function expects this argument to be:",
                 Actual = actual is null ? null : Blame.Shown(actual),
                 ActualIntro = !blames ? "But found:"
+                    : Expected is null ? mapped ? "This argument has this value:" : "It was given this value:"
                     : mapped ? "But this argument has this value:" : "But it was given this value:",
                 Hint = Hint,
                 // Only the argument's own expression can be replaced.

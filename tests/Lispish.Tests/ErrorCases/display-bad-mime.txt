@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ display-bad-mime.lsp:1:10
+  │
+1 │ (display :html "<p>hi</p>")
+  │          ^^^^^ this is a Keyword
+
+The display function expects this argument to be:
+
+    a media type, such as "text/html"
+
+But this argument has this value:
+
+    :html

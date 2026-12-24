@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ cheach-not-fn.lsp:1:10
+  │
+1 │ (ch/each 5 (to-chan (list 1)))
+  │          ^ this is an Integer
+
+The ch/each function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

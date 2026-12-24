@@ -72,17 +72,17 @@ public sealed class SilentMistakeTests
     }
 
     [Theory]
-    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.")]
-    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.")]
-    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null)]
-    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a whole number, 0 or more, not \"3\"", null)]
-    [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null)]
-    public void A_supervisor_option_that_is_wrong_crashes_it_where_it_was_started(string options, string title, string? hint)
+    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.", 49)]
+    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.", 49)]
+    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null, 49)]
+    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a whole number, 0 or more, not \"3\"", null, 63)]
+    [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null, 54)]
+    public void A_supervisor_option_that_is_wrong_crashes_it_at_that_option(string options, string title, string? hint, int column)
     {
         var said = Crash($"(define s (spawn supervisor :one-for-one (list) {options}))");
         Assert.Contains(title, said);
         if (hint is not null) Assert.Contains(hint, said);
-        Assert.Contains("┌─ input:1:11", said);
+        Assert.Contains($"┌─ input:1:{column}", said);
         Assert.Contains("(spawn supervisor", said);
     }
 
@@ -91,7 +91,7 @@ public sealed class SilentMistakeTests
     {
         var said = Crash("(spawn supervisor :one-for-one (list 5))");
         Assert.Contains("supervisor: a child is made with (child id function argument...), not 5", said);
-        Assert.Contains("┌─ input:1:1", said);
+        Assert.Contains("┌─ input:1:32", said);
         Assert.DoesNotContain("drop", said);
     }
 

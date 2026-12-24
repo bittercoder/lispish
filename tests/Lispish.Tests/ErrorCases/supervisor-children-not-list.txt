@@ -1,0 +1,14 @@
+Process #<pid N> crashed:
+error: Bad argument
+  ┌─ supervisor-children-not-list.lsp:1:32
+  │
+1 │ (spawn supervisor :one-for-one 5)
+  │                                ^ this is an Integer
+
+The supervisor function expects this argument to be:
+
+    a list of child specs
+
+But this argument has this value:
+
+    5

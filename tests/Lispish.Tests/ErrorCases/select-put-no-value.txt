@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ select-put-no-value.lsp:2:10
+  │
+2 │ (select ((>! out) sent sent))
+  │          ^^^^^^^^ >! takes a channel and a value
+
+Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil)).

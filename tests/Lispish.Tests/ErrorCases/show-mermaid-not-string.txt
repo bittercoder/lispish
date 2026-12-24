@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ show-mermaid-not-string.lsp:1:15
+  │
+1 │ (show-mermaid 5)
+  │               ^ this is an Integer
+
+The show-mermaid function expects this argument to be:
+
+    a string
+
+But this argument has this value:
+
+    5

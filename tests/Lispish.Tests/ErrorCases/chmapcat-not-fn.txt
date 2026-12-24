@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ chmapcat-not-fn.lsp:1:12
+  │
+1 │ (ch/mapcat 5 (to-chan (list 1)))
+  │            ^ this is an Integer
+
+The ch/mapcat function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

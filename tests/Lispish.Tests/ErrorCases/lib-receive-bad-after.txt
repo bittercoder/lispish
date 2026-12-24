@@ -1,0 +1,14 @@
+Process #<pid N> crashed:
+error: Type mismatch
+  ┌─ lib-receive-bad-after.lsp:1:57
+  │
+1 │ (define p (spawn (async-lambda () (receive :go 1 (after "5" 2)))))
+  │                                                         ^^^ this is a String
+
+The receive form expects this argument to be of this type:
+
+    a number of milliseconds, 0 or more
+
+But this argument has this value:
+
+    "5"

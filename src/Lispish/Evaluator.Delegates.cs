@@ -16,15 +16,16 @@ public sealed partial class Evaluator
         writer.WriteLine($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
 
     /// <summary>Calls a function for .NET, which may be doing so from any thread, or long after it was given it.</summary>
-    internal SExprBase CallFromDotNet(SExprBase function, SExprBase[] args)
+    internal SExprBase CallFromDotNet(
+        SExprBase function, SExprBase[] args, SourcePosition at = default, List? call = null)
     {
         ThrowIfDisposed();
         var outer = Current;
         Current = this;
-        EnterCall(default);
+        EnterCall(at);
         try
         {
-            return Invoke(function, args, default);
+            return Invoke(function, args, at, call);
         }
         finally
         {

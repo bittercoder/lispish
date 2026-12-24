@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-call-not-server.lsp:1:23
+  │
+1 │ (println (await (call 5 :x)))
+  │                       ^ this is an Integer
+
+The call function expects this argument to be:
+
+    a pid or a registered name
+
+But this argument has this value:
+
+    5

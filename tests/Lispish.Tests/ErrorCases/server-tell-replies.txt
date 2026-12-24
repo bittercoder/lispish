@@ -1,0 +1,7 @@
+error: Reply with no caller
+  ┌─ server-tell-replies.lsp:1:38
+  │
+1 │ (defserver s (init () 1) (tell :go n (reply :ok n)))
+  │                                      ^^^^^^^^^^^^^ a tell clause has no caller to reply to
+
+Give (noreply state), or (stop-server reason state).

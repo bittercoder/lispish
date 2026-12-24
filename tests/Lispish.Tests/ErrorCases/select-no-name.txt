@@ -1,0 +1,7 @@
+error: Bad clause
+  ┌─ select-no-name.lsp:2:9
+  │
+2 │ (select ((<! in)))
+  │         ^^^^^^^^^ this has no name for the value
+
+Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil)).

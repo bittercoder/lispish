@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-call-bad-timeout.lsp:1:37
+  │
+1 │ (println (await (call :counter :get "5")))
+  │                                     ^^^ this is a String
+
+The call function expects this argument to be:
+
+    a number of milliseconds, 0 or more, or nil for no limit
+
+But this argument has this value:
+
+    "5"

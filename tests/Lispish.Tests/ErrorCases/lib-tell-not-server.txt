@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-tell-not-server.lsp:1:7
+  │
+1 │ (tell 5 :stop)
+  │       ^ this is an Integer
+
+The tell function expects this argument to be:
+
+    a pid or a registered name
+
+But this argument has this value:
+
+    5

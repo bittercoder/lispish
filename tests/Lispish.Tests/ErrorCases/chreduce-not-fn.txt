@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ chreduce-not-fn.lsp:1:12
+  │
+1 │ (ch/reduce 5 0 (to-chan (list 1)))
+  │            ^ this is an Integer
+
+The ch/reduce function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

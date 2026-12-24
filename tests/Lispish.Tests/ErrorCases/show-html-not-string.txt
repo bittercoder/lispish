@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ show-html-not-string.lsp:1:12
+  │
+1 │ (show-html 5)
+  │            ^ this is an Integer
+
+The show-html function expects this argument to be:
+
+    a string
+
+But this argument has this value:
+
+    5

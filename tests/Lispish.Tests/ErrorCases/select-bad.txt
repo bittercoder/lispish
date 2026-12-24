@@ -1,13 +1,7 @@
-error: Type mismatch
-  ┌─ select-bad.lsp:2:19
+error: Bad clause
+  ┌─ select-bad.lsp:2:27
   │
 2 │ (define-async (f) (select (<! ch) v v))
-  │                   ^^^^^^^^^^^^^^^^^^^^
+  │                           ^^^^^^^ this is an operation, not a clause around one
 
-The first function expects this argument to be of this type:
-
-    List
-
-But it was given this value:
-
-    v
+Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil)).

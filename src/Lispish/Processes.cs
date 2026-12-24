@@ -601,7 +601,7 @@ internal sealed class ProcessSystem
     /// </summary>
     public PidValue Spawn(
         SExprBase function, SExprBase[] arguments, bool link = false, RefValue? monitor = null,
-        SourcePosition startedAt = default)
+        SourcePosition startedAt = default, List? call = null)
     {
         var scheduler = NextScheduler();
         var pid = new PidValue(Interlocked.Increment(ref _lastId));
@@ -625,7 +625,7 @@ internal sealed class ProcessSystem
         }
 
         _processes[pid.Id] = process;
-        Task.Factory.StartNew(() => Run(process, function, arguments, startedAt), CancellationToken.None,
+        Task.Factory.StartNew(() => Run(process, function, arguments, startedAt, call), CancellationToken.None,
             TaskCreationOptions.DenyChildAttach, scheduler);
         return pid;
     }
@@ -634,14 +634,18 @@ internal sealed class ProcessSystem
     public RefValue NewRef() => new(Interlocked.Increment(ref _lastRef));
 
     // What the process does, from its first call to its end. Whatever ends it, the process is gone afterwards.
-    private async Task Run(LispishProcess process, SExprBase function, SExprBase[] arguments, SourcePosition startedAt)
+    private async Task Run(
+        LispishProcess process, SExprBase function, SExprBase[] arguments, SourcePosition startedAt, List? call)
     {
         Running.Value = process;
         _evaluator.Debugger?.BeginProcess(process.Pid.Id);
         SExprBase reason = new KeywordValue("normal");
         try
         {
-            var result = _evaluator.Call(function, arguments);
+            // With the call that was written, what the function says of an argument is shown there.
+            var result = call is null
+                ? _evaluator.Call(function, arguments)
+                : _evaluator.CallFromDotNet(function, arguments, startedAt, call);
             // A task that is the result is part of the work: the process lasts as long as it does, and what it throws is
             // the process's crash. That goes on for a task that gives a task, as an async function that returns one does.
             while (Evaluator.TaskOf(result) is { } task)

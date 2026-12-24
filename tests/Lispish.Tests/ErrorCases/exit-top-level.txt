@@ -1,0 +1,7 @@
+error: Not in a process
+  ┌─ exit-top-level.lsp:1:1
+  │
+1 │ (exit 1)
+  │ ^^^^^^^^ exit only works in a process
+
+exit ends a process, which is code run by spawn. To end the program, use (System.Environment:Exit 1).

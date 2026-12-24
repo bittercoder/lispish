@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ display-bad-data.lsp:1:22
+  │
+1 │ (display "text/html" 5)
+  │                      ^ this is an Integer
+
+The display function expects this argument to be:
+
+    a string
+
+But this argument has this value:
+
+    5

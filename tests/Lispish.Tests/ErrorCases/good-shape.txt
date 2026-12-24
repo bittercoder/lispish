@@ -6,7 +6,7 @@ error: Bad argument
 
 Unknown shape
 
-But this argument has this value:
+This argument has this value:
 
     :blob
 

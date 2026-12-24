@@ -128,23 +128,33 @@ public sealed partial class Evaluator
         Explain = _ => new Diagnostic("Not in a process")
         {
             Primary = new Label(default, $"{name} only works in a process"),
-            Hint = $"Only code run by spawn is a process. Call {name} from inside the function that spawn is given."
+            Hint = name == "exit"
+                ? "exit ends a process, which is code run by spawn. To end the program, use (System.Environment:Exit 1)."
+                : $"Only code run by spawn is a process. Call {name} from inside the function that spawn is given."
         }
     };
 
-    // A spawn knows where it was called, which is where an error in the process is shown if it has no place of its own.
+    // A spawn knows where it was called, which is where an error in the process is shown if it has no place of its own,
+    // and how, so that what the function says of an argument is shown where it was written.
     private void DefineSpawn(
-        string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string signature, string doc) =>
-        _global.Define(name, new BuiltinFunction(name, body) { Signature = signature, Doc = doc });
+        string name, Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase> body, string signature,
+        string doc) =>
+        _global.Define(name, new BuiltinFunction(name, (args, at) => body(args, at, null))
+        {
+            Signature = signature, Doc = doc, Start = body
+        });
+
+    // (spawn f a b) calls f as (f a b) would.
+    private static List? Spawned(List? call) => call is { Count: > 1 } ? new List(call.Skip(1).ToArray()) : null;
 
     private void DefineProcesses()
     {
-        DefineSpawn("spawn", (args, at) =>
+        DefineSpawn("spawn", (args, at, call) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn expects (spawn function argument...)", default);
             CheckSharing("spawn", args[0], args);
-            return Processes.Spawn(args[0], [.. args.Skip(1)], startedAt: at);
+            return Processes.Spawn(args[0], [.. args.Skip(1)], startedAt: at, call: Spawned(call));
         },
             signature: "f & args", doc: "Starts a process that calls f with the arguments, and gives its pid at once.");
 
@@ -226,37 +236,40 @@ public sealed partial class Evaluator
         // none came in the given milliseconds.
         DefineBuiltin("receive-message", args =>
         {
-            if (args is not [var accept, var timeout] || timeout is not (NilValue or IntValue))
+            if (args is not [var accept, var timeout])
                 throw new EvalException("receive-message expects (receive-message accept milliseconds)", default);
+            if (timeout is not (NilValue or IntValue { Value: >= 0 }))
+                throw EvalException.Blaming(
+                    $"receive: after expects a number of milliseconds, 0 or more, got {timeout.ToSyntax()}",
+                    new Blame(1, "receive", "a number of milliseconds, 0 or more", timeout) { Sort = "form" });
             var process = ProcessSystem.Current ?? throw new EvalException("receive: not in a process", default);
             process.CheckDoom();
             long? milliseconds = timeout is IntValue n
-                ? n.Value < 0 ? throw new EvalException("receive: after expects a number of milliseconds that is not negative", default)
-                : n.Value > MaxWait ? throw new EvalException("receive: after is too long to wait, as a timer counts up to 49 days", default)
+                ? n.Value > MaxWait ? throw new EvalException("receive: after is too long to wait, as a timer counts up to 49 days", default)
                 : n.Value
                 : null;
             return FromDotNet(process.Mailbox.Receive(accept, milliseconds));
         },
             signature: "accept milliseconds", doc: "What receive is made of: gives a task for the first message that the function accept takes, or receive-timeout? if none came in the milliseconds, or nil for no limit.");
 
-        DefineSpawn("spawn-link", (args, at) =>
+        DefineSpawn("spawn-link", (args, at, call) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
             Self("spawn-link");
             CheckSharing("spawn-link", args[0], args);
-            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true, startedAt: at);
+            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true, startedAt: at, call: Spawned(call));
         },
             signature: "f & args", doc: "Starts a process that is linked to the one that runs it, and gives its pid.");
 
-        DefineSpawn("spawn-monitor", (args, at) =>
+        DefineSpawn("spawn-monitor", (args, at, call) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
             Self("spawn-monitor");
             CheckSharing("spawn-monitor", args[0], args);
             var reference = Processes.NewRef();
-            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference, startedAt: at);
+            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference, startedAt: at, call: Spawned(call));
             return new List([pid, reference]);
         },
             signature: "f & args", doc: "Starts a process that the one that runs it monitors, and gives a list of its pid and the ref of the monitor.");

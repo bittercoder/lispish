@@ -67,6 +67,7 @@ flow-nothing-connected: label: audit D: nothing is written under the caret
 flow-nothing-connected: next-step: audit D/F: says what is wrong, not what to do now
 flow-nothing-connected: title: audit D: the whole message is the title, not a short kind
 foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
+exit-top-level: clr-name: the hint is code that calls .NET, which is how Lispish ends a program
 format-cl-arg: label: audit D: nothing is written under the caret
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
 hash-map-odd: label: audit D: nothing is written under the caret
@@ -152,7 +153,6 @@ parse-odd-map: next-step: audit D/F: says what is wrong, not what to do now
 parse-square: label: audit D: nothing is written under the caret
 parse-square: next-step: audit D/F: says what is wrong, not what to do now
 parse-square: title: audit D: the whole message is the title, not a short kind
-percent-leak: label: audit D: nothing is written under the caret
 percent-leak2: label: audit D: nothing is written under the caret
 percent-leak2: next-step: audit D/F: says what is wrong, not what to do now
 percent-leak4: label: audit D: nothing is written under the caret
@@ -184,13 +184,11 @@ record-bad-def: title: audit D: the whole message is the title, not a short kind
 require-error: label: audit D: nothing is written under the caret
 require-error: next-step: audit D/F: says what is wrong, not what to do now
 require-error: title: audit D: the whole message is the title, not a short kind
-select-bad: label: audit D: nothing is written under the caret
 select-empty: label: audit D: nothing is written under the caret
 select-empty: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: label: audit D: nothing is written under the caret
 server-no-reply: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: title: audit D: the whole message is the title, not a short kind
-server-unknown-msg: label: audit D: nothing is written under the caret
 server-unknown-msg: next-step: audit D/F: says what is wrong, not what to do now
 server-unknown-msg: title: audit D: the whole message is the title, not a short kind
 str-index: label: audit D: nothing is written under the caret

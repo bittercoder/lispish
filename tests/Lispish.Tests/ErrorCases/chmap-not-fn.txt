@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ chmap-not-fn.lsp:1:9
+  │
+1 │ (ch/map 5 (to-chan (list 1)))
+  │         ^ this is an Integer
+
+The ch/map function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

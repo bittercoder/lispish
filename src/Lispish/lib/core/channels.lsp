@@ -78,6 +78,30 @@
            ,@(if (> (count names) 1) `(,(second names) (nth 2 ,result)) '()))
        ,@body)))
 
+; A clause is (test binding body...), or (:default body...). What is not is shown with the shape.
+(define (%select-fail part label)
+  (%syntax-error part "Bad clause" (str "select: a clause is (test binding body...), and " label) label
+                 "Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil))."))
+
+(define (%select-named? binding)
+  (or (symbol? binding)
+      (and (list? binding) (= (count binding) 2) (symbol? (first binding)) (symbol? (second binding)))))
+
+(define (%select-check clause)
+  (cond (not (and (list? clause) (not (empty? clause)))) (%select-fail clause "this is not a clause")
+        (equals (first clause) :priority) (%select-fail clause ":priority goes before the clauses")
+        (%select-default? clause) nil
+        (or (equals (first clause) '<!) (equals (first clause) '>!))
+        (%select-fail clause "this is an operation, not a clause around one")
+        (< (count clause) 2) (%select-fail clause "this has no name for the value")
+        (and (list? (first clause)) (equals (first (first clause)) '>!) (not (= (count (first clause)) 3)))
+        (%select-fail (first clause) ">! takes a channel and a value")
+        (and (list? (first clause)) (equals (first (first clause)) '<!) (not (= (count (first clause)) 2)))
+        (%select-fail (first clause) "<! takes a channel")
+        (not (%select-named? (second clause)))
+        (%select-fail (second clause) "this is not a name for the value, or (value channel)")
+        :else nil))
+
 ; (select clause...) waits for the first of several channel operations, and gives the result of its clause. A clause is
 ; (test binding body...), where the test is (<! ch) or a channel expression to take from, or (>! ch value) to put, and the binding is a
 ; symbol for the value (the value taken, or true or false for a put), or (value channel) to name the channel as well. A clause
@@ -87,17 +111,14 @@
   "Waits for the first of several channel operations and gives the result of its clause. A clause is (test binding body...): the test is (<! ch), a channel to take from, or (>! ch value) to put, and the binding names the value, or is (value channel) to name the channel too. (:default body...) is used if nothing is ready at once, and a first argument :priority prefers earlier clauses. It awaits."
   (let (priority? (equals (first forms) :priority)
         clauses (if priority? (rest forms) forms)
+        _ (doseq (c clauses) (%select-check c))
         default (first (filter %select-default? clauses))
         operations (filter (lambda (c) (not (%select-default? c))) clauses)
         defaults (filter %select-default? clauses)
         result (gensym "select")
         chosen (gensym "chosen"))
-    (when (> (count defaults) 1) (throw (new System.InvalidOperationException "select: only one :default clause is allowed")))
-    (doseq (c operations)
-      (unless (and (list? c) (>= (count c) 2)
-                   (let (test (first c))
-                     (or (not (list? test)) (not (equals (first test) '>!)) (equals (count test) 3))))
-        (throw (new System.InvalidOperationException (str "select: a clause is (test binding body...), and (>! ch value) takes a value: " (pr-str c))))))
+    (when (> (count defaults) 1)
+      (%select-fail (second defaults) "there is one :default at most"))
     `(let (,result (await (%alts (list ,@(map (lambda (c) (%select-operation (first c))) operations))
                                  ,@(if priority? '(:priority true) '())
                                  ,@(if default '(:default nil) '())))

@@ -1,4 +1,7 @@
-(needs async match)
+(needs async match errors)
+
+; A server, which is what call and tell are given.
+(define (%server? x) (or (pid? x) (keyword? x)))
 
 ; The clauses of a receive as a match that says whether a message fits one: each result is true, and nothing else is false.
 (define (%receive-accepting parsed)
@@ -77,8 +80,15 @@
 ; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
 ; or a name. It is an error if the server ends before it answers, or does not in time. Waiting for an answer takes a
 ; process, so from outside one, as at the top level, a process is started to ask and to pass the answer back.
-(define-async (call server request &optional (timeout 5000))
+; The arguments are checked before anything waits, so that a wrong one is raised at the call, awaited or not.
+(define (call server request &optional (timeout 5000))
   "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
+  (check-arg server (%server? server) "a pid or a registered name")
+  (check-arg timeout (or (nil? timeout) (and (integer? timeout) (not (neg? timeout))))
+             "a number of milliseconds, 0 or more, or nil for no limit")
+  (%ask server request timeout))
+
+(define-async (%ask server request timeout)
   (if (%in-process?)
       (await (%call server request timeout))
       (let (answer (promise-chan))
@@ -103,5 +113,6 @@
 ; (tell server message) tells a server something and does not wait. The server is a pid or a name.
 (define (tell server message)
   "Tells a server, which is a pid or a registered name, something, and does not wait."
+  (check-arg server (%server? server) "a pid or a registered name")
   (send server (list :tell message))
   :ok)

@@ -84,6 +84,35 @@
                 (str (%server-article kind) " " kind " clause is " (%server-shape kind))
                 (str "Write it as " (%server-shape kind) ".")))
 
+; Whether code is a reply, which only a call clause can give.
+(define (%server-replies? code)
+  (and (list? code) (not (empty? code))
+       (or (equals (str (first code)) "reply")
+           (and (equals (str (first code)) "stop-server") (= (count code) 4)))))
+
+; What a handler does with a message that no call or tell clause fits: it says what the clauses do take, and the nearest
+; of them. It is put into the handler, not called by it, so that no helper is shown among the calls.
+(define (%server-unfit name kind message clauses)
+  (let (patterns (apply list (map (lambda (clause) (pr-str (second clause))) clauses))
+        taken (join " " patterns))
+    `(%unknown-pattern (quote ,name) "No clause fits"
+                       (str ,(str "defserver: no " kind " clause fits ") (pr-str ,message))
+                       ,(str name " has no " kind " clause for this")
+                       (pr-str ,message) (quote ,patterns)
+                       ,(if (empty? patterns)
+                            (str "It has no " kind " clauses.")
+                            (str "The " kind " clauses take " taken ".")))))
+
+; A tell, or any other message, has nobody waiting for an answer.
+(define (%server-unanswered name kind code)
+  `(let (result# ,code)
+     (if (and (list? result#) (some (lambda (tag#) (equals (first result#) tag#)) (list :reply :stop-reply)))
+         (%syntax-error (quote ,name) "Reply with no caller"
+                        (str ,(str "defserver: a " kind " clause has no caller to reply to, but it gave ") (pr-str result#))
+                        ,(str "a " kind " clause of " name " replied")
+                        "Give (noreply state), or (stop-server reason state).")
+         result#)))
+
 ; Only a call, tell or info clause takes a guard, after the state.
 (define (%server-check-clause clause)
   (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
@@ -111,6 +140,10 @@
           (some (lambda (form) (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)")
                 "Move :when and its test so that they follow the name of the state.")
+          (and (not (equals kind "call")) (%server-replies? (first (reverse clause))))
+          (%server-fail (first (reverse clause)) "Reply with no caller"
+                        (str "a " kind " clause has no caller to reply to")
+                        "Give (noreply state), or (stop-server reason state).")
           (%server-guarded? clause)
           (do (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body")
                                                (str "Write (" kind " pattern state :when test body...)."))
@@ -146,13 +179,14 @@
         otherwise (lambda (of)
                     (if (equals of "info")
                         `(:else (noreply ,state))
-                        `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
+                        `(:else ,(%server-unfit name of message (clauses-of of))))))
     (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))
-                              (equals ,kind :tell) (match ,message ,@(arms "tell") ,@(otherwise "tell"))
-                              :else (match ,message ,@(arms "info") ,@(otherwise "info"))))
+                              (equals ,kind :tell)
+                              ,(%server-unanswered name "tell" `(match ,message ,@(arms "tell") ,@(otherwise "tell")))
+                              :else ,(%server-unanswered name "info" `(match ,message ,@(arms "info") ,@(otherwise "info")))))
              ,state (await (apply (async-lambda ,(second init) ,@(rest (rest init))) ,args)))
          ,@(if (nil? terminate) '() '((trap-exit true)))
          (await (%server-loop ,handler

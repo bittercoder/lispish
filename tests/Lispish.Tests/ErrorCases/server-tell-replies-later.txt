@@ -1,0 +1,8 @@
+Process #<pid N> crashed:
+error: Reply with no caller
+  ┌─ server-tell-replies-later.lsp:1:12
+  │
+1 │ (defserver s (init () 1) (tell :go n (if true (reply :ok n) (noreply n))))
+  │            ^ a tell clause of s replied
+
+Give (noreply state), or (stop-server reason state).

@@ -1,10 +1,14 @@
 Process #<pid N> crashed:
 error: Unknown strategy
-  ┌─ supervisor-bad-strategy.lsp:1:13
+  ┌─ supervisor-bad-strategy.lsp:1:31
   │
 1 │ (define sup (spawn supervisor :one-4-one (list)))
-  │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ supervisor has no such strategy
+  │                               ^^^^^^^^^^ supervisor has no such strategy
 
 supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not :one-4-one
+
+This argument has this value:
+
+    :one-4-one
 
 Use :one-for-one, :one-for-all or :rest-for-one.

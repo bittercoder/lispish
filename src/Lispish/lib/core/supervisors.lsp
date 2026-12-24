@@ -1,4 +1,4 @@
-(needs processes)
+(needs processes errors)
 
 ; (child id function argument...) says how a supervisor starts a child, and by what name it knows it. A child is restarted
 ; when it ends, whatever the reason, unless it is made (transient child), which is restarted only when it ends in a
@@ -43,31 +43,6 @@
   (cond (equals key :max-restarts)
         (unless (and (integer? value) (not (neg? value))) "a whole number, 0 or more")
         :else (unless (and (integer? value) (pos? value)) "a number of milliseconds, more than 0")))
-
-(define (%supervisor-check-options options)
-  (unless (empty? options)
-    (let (key (first options))
-      (unless (some (lambda (k) (equals k key)) '(:max-restarts :per))
-        (raise-error (str "supervisor: unknown option " (pr-str key))
-                     :title "Unknown option" :label "supervisor has no such option"
-                     :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
-                                "The options are :max-restarts and :per.")))
-      (when (empty? (rest options))
-        (raise-error (str "supervisor: " (pr-str key) " has no value")
-                     :title "Missing value" :label "an option here has no value"
-                     :hint (str "Write a value after " (pr-str key) ".")))
-      (when-let (wanted (%supervisor-wrong key (second options)))
-        (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second options)))
-                     :title "Bad option" :label "an option here has the wrong value"
-                     :hint (str "Give " (pr-str key) " " wanted ".")))
-      (%supervisor-check-options (rest (rest options))))))
-
-(define (%supervisor-check-children children)
-  (doseq (spec children)
-    (unless (%child-spec? spec)
-      (raise-error (str "supervisor: a child is made with (child id function argument...), not " (pr-str spec))
-                   :title "Bad child" :label "a child here is not a child spec"
-                   :hint "Make each child with child, permanent, transient or temporary."))))
 
 (define (%supervisor-option options key default)
   (cond (empty? options) default
@@ -147,11 +122,33 @@
   "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
   (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (raise-error (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy))
-                 :title "Unknown strategy" :label "supervisor has no such strategy"
+                 :title "Unknown strategy" :blame strategy :label "supervisor has no such strategy"
                  :hint "Use :one-for-one, :one-for-all or :rest-for-one."
                  :exception (new System.ArgumentException (str "supervisor: unknown strategy " (pr-str strategy)))))
-  (%supervisor-check-options options)
-  (%supervisor-check-children children)
+  (let (check (lambda (left i)
+                (unless (empty? left)
+                  (let (key (first left))
+                    (unless (some (lambda (k) (equals k key)) '(:max-restarts :per))
+                      (raise-error (str "supervisor: unknown option " (pr-str key))
+                                   :title "Unknown option" :blame options :item i :label "supervisor has no such option"
+                                   :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
+                                              "The options are :max-restarts and :per.")))
+                    (when (empty? (rest left))
+                      (raise-error (str "supervisor: " (pr-str key) " has no value")
+                                   :title "Missing value" :blame options :item i :label "this option has no value"
+                                   :hint (str "Write a value after " (pr-str key) ".")))
+                    (when-let (wanted (%supervisor-wrong key (second left)))
+                      (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second left)))
+                                   :title "Bad option" :blame options :item (+ i 1) :label "this is the wrong value"
+                                   :hint (str "Give " (pr-str key) " " wanted ".")))
+                    (check (rest (rest left)) (+ i 2))))))
+    (check options 0))
+  (check-arg children (%seqable? children) "a list of child specs")
+  (doseq (spec children)
+    (unless (%child-spec? spec)
+      (raise-error (str "supervisor: a child is made with (child id function argument...), not " (pr-str spec))
+                   :title "Bad child" :blame children :label "a child here is not a child spec"
+                   :hint "Make each child with child, permanent, transient or temporary.")))
   (trap-exit true)
   (let (running (%children-start children))
     (await (%supervisor-loop strategy running (list)

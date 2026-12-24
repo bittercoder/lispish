@@ -199,14 +199,17 @@
 
 (define (ch/map f & args)
   "(ch/map f option... in) applies f to each item of the channel in, and gives the output channel of the results. A nil result gives no item, and a function that gives a task is awaited. Options: :parallel n workers, :ordered false for completion order (the default keeps input order), :buffer n, :overflow :slide or :drop, :drop-if pred, :retry n, :backoff ms, :on-error :skip."
+  (check-arg f (%function? f) "a function")
   (%ch-stage "map" :map (lambda (x r) (if (nil? r) '() (list r))) f args))
 
 (define (ch/filter pred & args)
   "(ch/filter pred option... in) gives the output channel of the items of in for which pred is true. It takes the options of ch/map."
+  (check-arg pred (%function? pred) "a function")
   (%ch-stage "filter" :filter (lambda (x r) (if r (list x) '())) pred args))
 
 (define (ch/mapcat f & args)
   "(ch/mapcat f option... in) gives the output channel of the items of each sequence (f item), in order. It takes the options of ch/map."
+  (check-arg f (%function? f) "a function")
   (%ch-stage "mapcat" :mapcat (lambda (x r) (%ch-some (or r '()))) f args))
 
 (define (ch/distinct & args)
@@ -380,6 +383,7 @@
 
 (define (ch/each f & args)
   "(ch/each f option... in) calls (f item) for each item of in, and gives a task that completes once in has closed and drained, or throws the first error. A function that gives a task is awaited. Options: :parallel n, :drop-if pred, :retry n, :backoff ms, :on-error :skip."
+  (check-arg f (%function? f) "a function")
   (let (parsed (%ch-args "each" (%ch-allowed :each) 1 (cons f args)))
     (%ch-each f (get parsed :opts) (get parsed :in))))
 
@@ -407,6 +411,7 @@
 
 (define (ch/reduce f init in)
   "(ch/reduce f init in) gives a task for the result of (f result item) over the items of in, from init, once in has closed. A closed-with-error in throws it."
+  (check-arg f (%function? f) "a function")
   (%ch-fold f init (%ch-channel "reduce" in)))
 
 (define-async (%ch-into coll in)

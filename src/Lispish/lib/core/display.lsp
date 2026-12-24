@@ -1,4 +1,4 @@
-(needs output strings collections ordering)
+(needs output strings collections ordering errors)
 
 ; Rich output. A value that is displayable has a bundle: a map of media type to text, which always has "text/plain". A
 ; host that can draw a media type does, and one that cannot shows the plain text.
@@ -15,18 +15,23 @@
 
 (define (display mime data)
   "A value that is shown as data of a media type, such as text/html, with the data itself as the plain text."
+  (check-arg mime (string? mime) "a media type, such as \"text/html\"")
+  (check-arg data (string? data) "a string")
   (displayed (if (= mime "text/plain") { "text/plain" data} {mime data "text/plain" data}) nil))
 
 (define (show-mermaid text)
   "A value that is shown as the Mermaid diagram that the text describes, or as the text where it cannot be drawn."
+  (check-arg text (string? text) "a string")
   (display "text/vnd.mermaid" text))
 
 (define (show-html markup)
   "A value that is shown as the HTML that the text is, or as the markup itself where it cannot be drawn. A page draws it with scripts, handlers and addresses outside the page removed."
+  (check-arg markup (string? markup) "a string")
   (display "text/html" markup))
 
 (define (show-svg text)
   "A value that is shown as the SVG picture that the text is, or as the text where it cannot be drawn."
+  (check-arg text (string? text) "a string")
   (display "image/svg+xml" text))
 
 ; JSON, from data: maps (keys by their names), vectors and lists, strings, numbers, true, false and nil.

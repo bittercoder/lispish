@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ show-svg-not-string.lsp:1:11
+  │
+1 │ (show-svg 5)
+  │           ^ this is an Integer
+
+The show-svg function expects this argument to be:
+
+    a string
+
+But this argument has this value:
+
+    5

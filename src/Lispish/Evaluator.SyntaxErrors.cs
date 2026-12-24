@@ -46,6 +46,28 @@ public sealed partial class Evaluator
             };
         });
 
+        // (%unknown-pattern part title message label written patterns list): the nearest pattern, and what there is.
+        DefineBuiltin("%unknown-pattern", args =>
+        {
+            var (part, title, message, label) = (args[0], Said(args[1])!, Said(args[2])!, Said(args[3]));
+            var (written, listed) = (Said(args[4])!, Said(args[6])!);
+            var known = new System.Collections.Generic.List<string>();
+            for (var rest = AsSequence(args[5], "%unknown-pattern", 5); rest.TryUncons(out var item, out rest);)
+                known.Add(Said(item)!);
+            throw new EvalException(message, part.Position)
+            {
+                Explain = _ =>
+                {
+                    var near = Suggest.DidYouMean(Suggest.Similar(written, known));
+                    return new Diagnostic(title)
+                    {
+                        Primary = new Label(default, label),
+                        Hint = near is null ? listed : $"{near} {listed}"
+                    };
+                }
+            };
+        });
+
         static string? Said(SExprBase value) => value switch
         {
             NilValue => null,
