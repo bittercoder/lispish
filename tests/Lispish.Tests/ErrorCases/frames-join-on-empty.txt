@@ -1,0 +1,9 @@
+error: Missing columns
+  ┌─ frames-join-on-empty.lsp:3:17
+  │
+3 │ (f/join t t :on #())
+  │                 ^^^ this is empty
+
+f/join: :on names no columns
+
+Name a column to match, as :on :id.

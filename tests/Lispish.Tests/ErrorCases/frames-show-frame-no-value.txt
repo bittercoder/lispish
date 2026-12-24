@@ -1,0 +1,9 @@
+error: Option without a value
+  ┌─ frames-show-frame-no-value.lsp:3:15
+  │
+3 │ (show-frame t :limit)
+  │               ^^^^^^ no value follows this
+
+show-frame: the option :limit has no value
+
+Put a value after :limit.

@@ -1,0 +1,9 @@
+error: Missing columns
+  ┌─ frames-pivot-longer-empty.lsp:3:19
+  │
+3 │ (f/pivot-longer t #())
+  │                   ^^^ this is empty
+
+f/pivot-longer needs at least one column to turn into rows
+
+Name the columns to turn into rows, such as #(:q1 :q2).

@@ -1,0 +1,9 @@
+error: Name without a value
+  ┌─ frames-fill-missing-odd.lsp:3:19
+  │
+3 │ (f/fill-missing t :units)
+  │                   ^^^^^^ no value follows :units
+
+f/fill-missing takes column names and values in pairs, but :units has no value
+
+Put the value after it, such as :units 0.

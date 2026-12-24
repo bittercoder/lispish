@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ frames-group-by-duplicate.lsp:3:22
+  │
+3 │ (f/group-by t :units :units)
+  │                      ^^^^^^ there is already a :units column
+
+f/group-by: two columns are named :units
+
+Give one of them another name.

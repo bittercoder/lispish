@@ -1,0 +1,9 @@
+error: Expected a column name
+  ┌─ frames-rows-header-name.lsp:2:14
+  │
+2 │ (f/rows #(:a 1) #())
+  │              ^ this is an Integer
+
+f/rows: a column name is a keyword or a string, but was given 1
+
+Name a column, such as :units or "Unit Price".

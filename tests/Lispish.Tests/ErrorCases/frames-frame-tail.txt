@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ frames-frame-tail.lsp:3:9
+  │
+3 │ (f/tail 5)
+  │         ^ this is an Integer
+
+f/tail: expected a frame, but was given 5
+
+Make one with f/columns, f/rows, f/from or f/read.

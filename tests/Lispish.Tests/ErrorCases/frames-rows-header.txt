@@ -1,0 +1,9 @@
+error: Expected column names
+  ┌─ frames-rows-header.lsp:2:9
+  │
+2 │ (f/rows 5 #())
+  │         ^ this is an Integer
+
+f/rows: the column names are a sequence, but were given 5
+
+Write the names in a vector, such as #(:fruit :units).

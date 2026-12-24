@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ frames-join-suffix-clash.lsp:3:51
+  │
+3 │ (f/join (f/columns :k #(1) :a #(1) :a-right #(1)) (f/columns :k #(1) :a #(2)) :on :k)
+  │                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ its column would be named :a-right
+
+f/join: two columns would be named :a-right
+
+Give another :suffix, or rename a column with f/rename.

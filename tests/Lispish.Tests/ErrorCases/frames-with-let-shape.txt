@@ -1,0 +1,9 @@
+error: Bad let
+  ┌─ frames-with-let-shape.lsp:3:14
+  │
+3 │ (f/with t :x (let (a) :units))
+  │              ^^^^^^^^^^^^^^^^ not a let with names and a body
+
+let expects (let (name value...) body...)
+
+Write it such as (let (total (* :units :price)) (> total 10)).

@@ -1,9 +1,0 @@
-error: Unknown column
-  ┌─ input:3:15
-  │
-3 │ (f/distinct t :nope)
-  │               ^^^^^ the frame has no :nope column
-
-f/distinct: there is no column :nope; the columns are :fruit :units
-
-Use :fruit or :units.

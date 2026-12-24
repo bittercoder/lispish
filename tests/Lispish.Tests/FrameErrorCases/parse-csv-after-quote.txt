@@ -1,9 +1,0 @@
-error: Text after a closing quote
-  ┌─ input:2:14
-  │
-2 │ (f/parse-csv "a\n\"x\"y")
-  │              ^^^^^^^^^^^ line 2 has "y" after a closing quote
-
-f/parse-csv: line 2: a quoted field has "y" after its closing quote
-
-Write a quote inside a quoted field twice (""), or put the separator after the closing quote.

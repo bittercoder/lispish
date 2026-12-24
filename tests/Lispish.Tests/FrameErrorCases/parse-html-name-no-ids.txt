@@ -1,9 +1,0 @@
-error: No such table
-  ┌─ input:2:49
-  │
-2 │ (f/parse-html "<table><tr><td>1</table>" :table "x")
-  │                                                 ^^^ no table is called this
-
-f/parse-html: no table has the id or caption "x"
-
-No table here has an id or a caption, so give its number, such as :table 0.

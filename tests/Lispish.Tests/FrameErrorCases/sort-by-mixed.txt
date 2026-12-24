@@ -1,9 +1,0 @@
-error: Values that cannot be compared
-  ┌─ input:3:14
-  │
-3 │ (f/sort-by n :a)
-  │              ^^ not all of these can be compared
-
-f/sort-by cannot put these values in order: cannot compare "x" with 2
-
-Sort by a column of one type, or make the values one type first with f/with.

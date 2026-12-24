@@ -1,9 +1,0 @@
-error: Bad table number
-  ┌─ input:2:58
-  │
-2 │ (f/parse-html "<table id=sales><tr><td>1</table>" :table :x)
-  │                                                          ^^ this is a Keyword
-
-f/parse-html: :table is the number of a table, counting from 0, or its id or caption, but was given :x
-
-Give :table 0 for the first table, or its id or caption as a string.

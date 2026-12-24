@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-pivot-longer-unknown.lsp:3:28
+  │
+3 │ (f/pivot-longer t #(:units :nope))
+  │                            ^^^^^ the frame has no :nope column
+
+f/pivot-longer: there is no column :nope; the columns are :fruit :units
+
+Use :fruit or :units.

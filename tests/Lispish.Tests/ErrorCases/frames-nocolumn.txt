@@ -1,5 +1,9 @@
-error: f/column: there is no column :unit; the columns are :fruit :units
-  ┌─ frames-nocolumn.lsp:3:1
+error: Unknown column
+  ┌─ frames-nocolumn.lsp:3:13
   │
 3 │ (f/column s :unit)
-  │ ^^^^^^^^^^^^^^^^^^
+  │             ^^^^^ the frame has no :unit column
+
+f/column: there is no column :unit; the columns are :fruit :units
+
+Did you mean :units?

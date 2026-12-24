@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ frames-agg-own-arity.lsp:4:13
+  │
+3 │ (define (two a b) a)
+  │         --------- two is defined here
+4 │ (f/agg t :n (two :units))
+  │             ^^^^^^^^^^^^ 1 argument given
+
+The function two takes 2 arguments:
+
+    (two a b)

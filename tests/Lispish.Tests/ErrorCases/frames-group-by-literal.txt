@@ -1,0 +1,9 @@
+error: Key without a name
+  ┌─ frames-group-by-literal.lsp:3:15
+  │
+3 │ (f/group-by t 5)
+  │               ^ this key has no name
+
+f/group-by: a computed key needs a name, written (:name expression), such as (:year (.Year :day))
+
+A key is a column, such as :region, or (:name expression).

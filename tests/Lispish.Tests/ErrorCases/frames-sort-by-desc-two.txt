@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ frames-sort-by-desc-two.lsp:3:14
+  │
+3 │ (f/sort-by t (desc :units :fruit))
+  │              ^^^^^^^^^^^^^^^^^^^^ desc takes only one
+
+desc takes one key, but was given 2
+
+Write (desc :units), and give each key of f/sort-by its own desc.

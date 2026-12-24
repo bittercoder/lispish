@@ -1,0 +1,7 @@
+error: Division by zero
+  ┌─ frames-with-zero.lsp:3:24
+  │
+3 │ (f/with t :x (/ :units 0))
+  │                        ^ this is zero
+
+Divide by a number that is not zero, or leave those rows out first with f/where.

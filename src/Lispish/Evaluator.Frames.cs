@@ -14,39 +14,37 @@ public sealed partial class Evaluator
         DefineFrameSummaries();
         DefineFrameCombining();
 
-        void Define(string name, int count, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-            DefineBuiltin(name, args => args.Count == count
-                ? body(args)
-                : throw new EvalException($"{name} takes {signature}", default), signature: signature, doc: doc);
+        void Define(string name, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+            DefineBuiltin(name, args => body(args), signature: signature, doc: doc);
 
-        Define("%frame?", 1, "x", "True if x is a data frame.", args => Boolean(args[0] is FrameValue));
-        Define("%frame-bundle", 2, "frame options", "What a frame is displayed as.", args => FrameBundle(args[0], args[1]));
-        Define("%frame-columns", 1, "names-and-values", "A frame from column names and their values, in pairs.",
+        Define("%frame?", "x", "True if x is a data frame.", args => Boolean(args[0] is FrameValue));
+        Define("%frame-bundle", "frame options", "What a frame is displayed as.", args => FrameBundle(args[0], args[1]));
+        Define("%frame-columns", "names-and-values", "A frame from column names and their values, in pairs.",
             args => FrameFromColumns(args[0]));
-        Define("%frame-rows", 2, "names rows", "A frame from column names and rows of values.",
+        Define("%frame-rows", "names rows", "A frame from column names and rows of values.",
             args => FrameFromRows(args[0], args[1]));
-        Define("%frame-from", 1, "items", "A frame from records, maps or .NET objects.", args => FrameFrom(args[0]));
-        Define("%frame-height", 1, "frame", "The number of rows of a frame.",
+        Define("%frame-from", "items", "A frame from records, maps or .NET objects.", args => FrameFrom(args[0]));
+        Define("%frame-height", "frame", "The number of rows of a frame.",
             args => Numbers.Int(AsFrame("count", args[0]).Height));
-        Define("%frame-shape", 1, "frame", "The numbers of rows and columns of a frame.", args =>
+        Define("%frame-shape", "frame", "The numbers of rows and columns of a frame.", args =>
         {
             var frame = AsFrame("f/shape", args[0]);
             return VectorValue.Of([Numbers.Int(frame.Height), Numbers.Int(frame.Width)]);
         });
-        Define("%frame-column-names", 1, "frame", "The names of a frame's columns, as keywords.", args =>
+        Define("%frame-column-names", "frame", "The names of a frame's columns, as keywords.", args =>
             VectorValue.Of(AsFrame("f/column-names", args[0]).Columns.Select(c => new KeywordValue(c.Name))));
-        Define("%frame-column", 2, "frame name", "The values of a column of a frame, as a vector.", args =>
+        Define("%frame-column", "frame name", "The values of a column of a frame, as a vector.", args =>
         {
             var column = Column("f/column", AsFrame("f/column", args[0]), args[1], 1);
             return VectorValue.Of(Enumerable.Range(0, column.Length).Select(i => column[i]));
         });
-        Define("%frame-row", 2, "frame row", "A row of a frame as a map, or nil.", args =>
+        Define("%frame-row", "frame row", "A row of a frame as a map, or nil.", args =>
         {
             var frame = AsFrame("f/row", args[0]);
             var row = RowNumber("f/row", args[1], 1);
             return row >= 0 && row < frame.Height ? frame.Row((int)row) : NilValue.Instance;
         });
-        Define("%frame-cell", 3, "frame row name", "A cell of a frame, or nil.", args =>
+        Define("%frame-cell", "frame row name", "A cell of a frame, or nil.", args =>
         {
             var frame = AsFrame("f/cell", args[0]);
             // The row and the column are easily given the other way round.
@@ -62,7 +60,7 @@ public sealed partial class Evaluator
             var column = Column("f/cell", frame, args[2], 2);
             return row >= 0 && row < column.Length ? column[(int)row] : NilValue.Instance;
         });
-        Define("%frame-schema", 1, "frame", "A frame of the names and types of a frame's columns.", args =>
+        Define("%frame-schema", "frame", "A frame of the names and types of a frame's columns.", args =>
         {
             var columns = AsFrame("f/schema", args[0]).Columns;
             return new FrameValue([
@@ -200,10 +198,9 @@ public sealed partial class Evaluator
         value is NilValue or MapValue or SetValue or DotNetObject { Value: System.Collections.IEnumerable }
         || Sequences.IsSequence(value);
 
-    // Everything in a sequence, or an error of the given message where it is not one.
-    private static System.Collections.Generic.List<SExprBase> ItemsOf(SExprBase value, Func<string> error)
+    // Everything in a sequence.
+    private static System.Collections.Generic.List<SExprBase> ItemsOf(SExprBase value)
     {
-        if (!IsItems(value)) throw new EvalException(error(), default);
         var items = new System.Collections.Generic.List<SExprBase>();
         for (var rest = AsSequence(value, "frame", -1); rest.TryUncons(out var first, out var next); rest = next)
             items.Add(first);
@@ -224,7 +221,7 @@ public sealed partial class Evaluator
     private static FrameValue FrameFromColumns(SExprBase pairs)
     {
         const string function = "f/columns";
-        var args = ItemsOf(pairs, () => $"{function} takes a name and its values in pairs");
+        var args = ItemsOf(pairs);
 
         var names = new Dictionary<string, Spot>(StringComparer.Ordinal);
         var columns = ImmutableArray.CreateBuilder<FrameColumn>(args.Count / 2);
@@ -251,7 +248,7 @@ public sealed partial class Evaluator
                     });
             }
 
-            var items = ItemsOf(values, () => "");
+            var items = ItemsOf(values);
             if (columns.Count > 0 && items.Count != columns[0].Length)
                 throw DifferentLengths(function, name, items.Count, columns[0].Name, columns[0].Length, i + 1);
             columns.Add(FrameColumn.Of(name, items));
@@ -290,7 +287,7 @@ public sealed partial class Evaluator
         if (!IsItems(header))
             throw About($"{function}: the column names are a sequence, but were given {Blame.Shown(header)}", Spot.Arg(0),
                 "Expected column names", $"this is {Blame.Describe(header)}", "Write the names in a vector, such as #(:fruit :units).");
-        var names = ItemsOf(header, () => "").Select((n, i) => ColumnName(function, n, Spot.Arg(0, i))).ToList();
+        var names = ItemsOf(header).Select((n, i) => ColumnName(function, n, Spot.Arg(0, i))).ToList();
         for (var i = 0; i < names.Count; i++)
             RequireNewName(function, seen, names[i], Spot.Arg(0, i), "Give each column its own name.");
 
@@ -298,7 +295,7 @@ public sealed partial class Evaluator
             throw About($"{function}: the rows are a sequence, but were given {Blame.Shown(rows)}", Spot.Arg(1),
                 "Expected rows", $"this is {Blame.Describe(rows)}",
                 "Write a vector of rows, each a vector of values, such as #(#(\"apple\" 1) #(\"pear\" 2)).");
-        var items = ItemsOf(rows, () => "");
+        var items = ItemsOf(rows);
         var cells = names.Select(_ => new SExprBase[items.Count]).ToArray();
         for (var row = 0; row < items.Count; row++)
         {
@@ -307,7 +304,7 @@ public sealed partial class Evaluator
                 throw About($"{function}: row {row} is a sequence of values, but was given {Blame.Shown(written)}",
                     Spot.Arg(1, row), "Expected a row", $"this is {Blame.Describe(written)}",
                     $"Put each row in a vector, such as #({Blame.Shown(written)}) for this one.");
-            var values = ItemsOf(written, () => "");
+            var values = ItemsOf(written);
             if (values.Count != names.Count)
                 throw RowOfWrongLength(function, row, values.Count, names.Count);
             for (var i = 0; i < values.Count; i++) cells[i][row] = values[i];
@@ -352,7 +349,7 @@ public sealed partial class Evaluator
             throw About($"{function}: expected a sequence of records, maps or .NET objects, but was given {Blame.Shown(source)}",
                 Spot.Arg(0), "Expected a sequence", $"this is {Blame.Describe(source)}",
                 "Give a vector of maps, such as #({:fruit \"apple\"} {:fruit \"pear\"}).");
-        var items = ItemsOf(source, () => "");
+        var items = ItemsOf(source);
 
         var names = new System.Collections.Generic.List<string>();
         var cells = new Dictionary<string, SExprBase[]>(StringComparer.Ordinal);

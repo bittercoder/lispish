@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ frames-head-extra.lsp:3:13
+  │
+3 │ (f/head t 1 2)
+  │             ^ this is one too many
+
+f/head takes a frame and one number of rows, but was given 2
+
+Give one number, such as (f/head df 5).

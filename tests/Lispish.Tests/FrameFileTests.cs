@@ -68,10 +68,10 @@ public sealed class FrameFileTests : IDisposable
     [Fact]
     public void WhatIsWrongIsSaid()
     {
-        Assert.Contains("f/read: cannot tell the format from x.txt; give :format, one of :csv :tsv :markdown :html :json",
+        Assert.Contains("f/read: cannot tell the format from the name x.txt",
             Fails($"(f/read {At("x.txt")})"));
-        Assert.Contains("f/read: file not found: " + Path.Combine(_folder, "no.csv"), Fails($"(f/read {At("no.csv")})"));
-        Assert.Contains("f/write: ", Fails($"(f/write (f/columns) {At("no/such/folder.csv")})"));
+        Assert.Contains("f/read: there is no file " + Path.Combine(_folder, "no.csv"), Fails($"(f/read {At("no.csv")})"));
+        Assert.Contains("f/write cannot write the file: ", Fails($"(f/write (f/columns) {At("no/such/folder.csv")})"));
         Assert.Contains("f/read: :format is one of", Fails($"(f/read {At("a.csv")} :format :xml)"));
         Assert.Contains("f/read: there is no option :table; the options are :format :separator :types :infer", Fails($"(f/read {At("a.csv")} :table 1)"));
         Assert.Contains("f/read: expected the path of a file as a string", Fails("(f/read 1)"));

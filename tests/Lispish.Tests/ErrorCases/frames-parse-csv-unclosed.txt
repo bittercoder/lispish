@@ -1,0 +1,9 @@
+error: Unclosed quote
+  ┌─ frames-parse-csv-unclosed.lsp:2:14
+  │
+2 │ (f/parse-csv "a\n\"x")
+  │              ^^^^^^^^ a quote opened on line 2 is never closed
+
+f/parse-csv: line 2: a quoted field is never closed
+
+Close the field with a quote. A quote inside a quoted field is written twice ("").

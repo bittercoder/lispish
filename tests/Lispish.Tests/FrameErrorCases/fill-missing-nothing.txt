@@ -1,9 +1,0 @@
-error: Nothing to fill
-  ┌─ input:3:1
-  │
-3 │ (f/fill-missing t)
-  │ ^^^^^^^^^^^^^^^^^^ no columns to fill
-
-f/fill-missing takes column names and values in pairs, but was given none
-
-Name a column and a value, such as :units 0.

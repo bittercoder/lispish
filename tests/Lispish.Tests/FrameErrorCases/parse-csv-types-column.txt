@@ -1,9 +1,0 @@
-error: Unknown column
-  ┌─ input:2:31
-  │
-2 │ (f/parse-csv "qty\n1" :types {:qtty :int})
-  │                               ^^^^^ the data has no :qtty column
-
-f/parse-csv: there is no column :qtty; the columns are :qty
-
-Did you mean :qty?

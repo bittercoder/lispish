@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ frames-pivot-longer-option.lsp:3:29
+  │
+3 │ (f/pivot-longer t #(:units) :name-to :x)
+  │                             ^^^^^^^^ f/pivot-longer has no :name-to option
+
+f/pivot-longer: there is no option :name-to; the options are :names-to :values-to
+
+Did you mean :names-to?

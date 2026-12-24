@@ -92,16 +92,6 @@ fmt-missing: next-step: audit D/F: says what is wrong, not what to do now
 fmt-missing: title: audit D: the whole message is the title, not a short kind
 format-cl-arg: label: audit D: nothing is written under the caret
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
-frames-csv-bad: label: audit D: nothing is written under the caret
-frames-csv-bad: next-step: audit D/F: says what is wrong, not what to do now
-frames-csv-bad: title: audit D: the whole message is the title, not a short kind
-frames-nocolumn: label: audit D: nothing is written under the caret
-frames-nocolumn: next-step: audit D/F: says what is wrong, not what to do now
-frames-nocolumn: title: audit D: the whole message is the title, not a short kind
-frames-nonframe: label: audit D: nothing is written under the caret
-frames-uneven: label: audit D: nothing is written under the caret
-frames-uneven: next-step: audit D/F: says what is wrong, not what to do now
-frames-uneven: title: audit D: the whole message is the title, not a short kind
 fstr-bad: next-step: audit D/F: says what is wrong, not what to do now
 go-ok-take: clr-name: audit C: a .NET or unnamed type reaches the reader
 hash-map-odd: label: audit D: nothing is written under the caret

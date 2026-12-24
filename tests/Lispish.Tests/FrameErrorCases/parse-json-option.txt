@@ -1,9 +1,0 @@
-error: Unknown option
-  ┌─ input:2:20
-  │
-2 │ (f/parse-json "[]" :infer false)
-  │                    ^^^^^^ f/parse-json has no :infer option
-
-f/parse-json: there is no option :infer; the options are :types
-
-Its only option is :types.

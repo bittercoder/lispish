@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ frames-frame-schema.lsp:3:11
+  │
+3 │ (f/schema "sales.csv")
+  │           ^^^^^^^^^^^ this is a String
+
+f/schema: expected a frame, but was given "sales.csv"
+
+To read a file, use f/read. To read text, use a parser such as f/parse-csv.

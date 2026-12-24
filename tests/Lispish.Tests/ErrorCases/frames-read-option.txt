@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ frames-read-option.lsp:2:21
+  │
+2 │ (f/read "data.json" :separator ",")
+  │                     ^^^^^^^^^^ f/read has no :separator option
+
+f/read: there is no option :separator; the options are :format :types
+
+Its options are :format and :types.

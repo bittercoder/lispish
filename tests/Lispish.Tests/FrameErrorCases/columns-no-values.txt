@@ -1,9 +1,0 @@
-error: Name without values
-  ┌─ input:2:12
-  │
-2 │ (f/columns :a)
-  │            ^^ no values follow :a
-
-f/columns takes a name and its values in pairs, but :a has no values
-
-Put its values after it, such as :a #(1 2).

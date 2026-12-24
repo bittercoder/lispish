@@ -1,9 +1,0 @@
-error: Wrong number of arguments
-  ┌─ input:3:25
-  │
-3 │ (f/agg t :x (sum :units :fruit))
-  │                         ^^^^^^ sum takes only one
-
-sum takes one column or expression, but was given 2
-
-To add columns in each row, use +, as (sum (+ :units :fruit)).

@@ -1,9 +1,0 @@
-error: Unknown column
-  ┌─ input:3:18
-  │
-3 │ (f/join t t :on {:nope :units})
-  │                  ^^^^^ the left frame has no :nope column
-
-f/join: the left frame has no column :nope; its columns are :fruit :units
-
-Use :fruit or :units.

@@ -1,0 +1,9 @@
+error: Row of the wrong length
+  ┌─ frames-parse-json-row-length.lsp:2:15
+  │
+2 │ (f/parse-json "[[\"a\"],[1,2]]")
+  │               ^^^^^^^^^^^^^^^^^ row 0 has 2 values
+
+f/parse-json: row 0 needs 1 value, one per column, but it has 2
+
+Take the extra values out of row 0, or add their names to the header.

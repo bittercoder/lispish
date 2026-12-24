@@ -1,0 +1,9 @@
+error: Expected a column name
+  ┌─ frames-select-name-type.lsp:3:13
+  │
+3 │ (f/select t 4)
+  │             ^ this is an Integer
+
+f/select: a column name is a keyword or a string, but was given 4
+
+Name a column, such as :units or "Unit Price".

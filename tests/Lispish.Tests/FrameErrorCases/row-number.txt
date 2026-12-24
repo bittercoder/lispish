@@ -1,9 +1,0 @@
-error: Expected a row number
-  ┌─ input:3:10
-  │
-3 │ (f/row t "a")
-  │          ^^^ this is a String
-
-f/row: a row number is an integer, counting from 0, but was given "a"
-
-Give the number of the row, such as 0 for the first.

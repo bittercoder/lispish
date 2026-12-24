@@ -1,0 +1,9 @@
+error: Bad separator
+  ┌─ frames-to-csv-separator.lsp:3:24
+  │
+3 │ (f/to-csv t :separator 1)
+  │                        ^ this cannot separate fields
+
+f/to-csv: :separator is one character, not a quote or a line end, but was given 1
+
+Give one character, such as ";" or "\t".

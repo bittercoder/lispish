@@ -41,7 +41,8 @@ public sealed partial class Evaluator
 
     // The divisor is the first zero after what is divided, or the only argument. It is underlined if it was written.
     private static EvalException DividedByZero(
-        DivideByZeroException cause, IReadOnlyList<SExprBase> args, List? call, SourcePosition at)
+        DivideByZeroException cause, IReadOnlyList<SExprBase> args, List? call, SourcePosition at,
+        string? hint = null)
     {
         var divisor = args.Count == 1 ? 0 : 1;
         while (divisor < args.Count && !IsZero(args[divisor])) divisor++;
@@ -51,7 +52,7 @@ public sealed partial class Evaluator
         return new EvalException("Division by zero", at, new DivideByZeroException("Division by zero", cause))
         {
             Details = written.IsKnown && divisor < args.Count
-                ? new Diagnostic("Division by zero") { Primary = new Label(written, "this is zero") }
+                ? new Diagnostic("Division by zero") { Primary = new Label(written, "this is zero"), Hint = hint }
                 : null
         };
     }

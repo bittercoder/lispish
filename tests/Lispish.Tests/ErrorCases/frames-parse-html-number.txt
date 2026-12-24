@@ -1,0 +1,9 @@
+error: No such table
+  ┌─ frames-parse-html-number.lsp:2:58
+  │
+2 │ (f/parse-html "<table id=sales><tr><td>1</table>" :table 4)
+  │                                                          ^ there is no table 4
+
+f/parse-html: there is 1 table, so there is no table 4
+
+Give :table 0, or leave it out.

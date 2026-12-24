@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-pivot-wider-unknown.lsp:3:30
+  │
+3 │ (f/pivot-wider s :names-from :fruity :values-from :units)
+  │                              ^^^^^^^ the frame has no :fruity column
+
+f/pivot-wider: there is no column :fruity; the columns are :day :fruit :units
+
+Did you mean :fruit?

@@ -1,9 +1,0 @@
-error: Missing column name
-  ┌─ input:3:58
-  │
-3 │ (f/pivot-wider (f/columns :k #(nil) :v #(1)) :names-from :k :values-from :v)
-  │                                                          ^^ :k is nil in a row
-
-f/pivot-wider: :k is missing in a row, so there is no name for its column
-
-Drop those rows first, with (f/drop-missing df :k).

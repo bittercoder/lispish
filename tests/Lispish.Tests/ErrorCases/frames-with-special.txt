@@ -1,0 +1,9 @@
+error: Not allowed in a column expression
+  ┌─ frames-with-special.lsp:3:14
+  │
+3 │ (f/with t :x (define y :units))
+  │              ^^^^^^^^^^^^^^^^^ define is not a value of a column
+
+define cannot be used in a column expression
+
+Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.

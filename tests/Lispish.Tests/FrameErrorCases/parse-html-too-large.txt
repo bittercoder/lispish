@@ -1,9 +1,0 @@
-error: Table too large
-  ┌─ input:3:15
-  │
-3 │ (f/parse-html (str "<table>" (apply str (map (lambda (i) row) (range 10001))) "</table>"))
-  │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this table has too many cells
-
-f/parse-html: the table is too large, at more than 10,000,000 cells
-
-Check its rowspan and colspan, or cut the table into smaller ones.

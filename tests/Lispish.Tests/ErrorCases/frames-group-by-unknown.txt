@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-group-by-unknown.lsp:3:15
+  │
+3 │ (f/group-by t :unit)
+  │               ^^^^^ the frame has no :unit column
+
+f/group-by: there is no column :unit; the columns are :fruit :units. To mean the keyword itself, write (lit :unit)
+
+Did you mean :units?

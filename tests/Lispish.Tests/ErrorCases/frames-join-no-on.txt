@@ -1,0 +1,9 @@
+error: Missing option
+  ┌─ frames-join-no-on.lsp:3:1
+  │
+3 │ (f/join t t)
+  │ ^^^^^^^^^^^^ no :on option
+
+f/join needs :on, the columns to match, such as :on :id
+
+Add the columns to match, from those both frames have: :fruit :units.

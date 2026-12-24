@@ -1,0 +1,9 @@
+error: Bad separator
+  ┌─ frames-parse-csv-separator.lsp:2:29
+  │
+2 │ (f/parse-csv "a" :separator ",,")
+  │                             ^^^^ this cannot separate fields
+
+f/parse-csv: :separator is one character, not a quote or a line end, but was given ",,"
+
+Give one character, such as ";" or "\t".

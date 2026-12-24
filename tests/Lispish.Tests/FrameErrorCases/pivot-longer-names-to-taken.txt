@@ -1,9 +1,0 @@
-error: Two columns of one name
-  ┌─ input:3:39
-  │
-3 │ (f/pivot-longer t #(:units) :names-to "fruit")
-  │                                       ^^^^^^^ there would be two :fruit columns
-
-f/pivot-longer: two columns would be named :fruit
-
-Give another name with :names-to.

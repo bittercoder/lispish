@@ -46,11 +46,11 @@ public sealed partial class Evaluator
         _makeSummary = Maker("summary", a => new SummaryExpression(
             Enum.Parse<FrameSummaryKind>(((StringValue)a[0]).Value), a.Count > 2 ? (FrameExpression)a[2] : null, a[1]));
 
-        DefineBuiltin("%frame-expression", args => Compiled(One("%frame-expression", args)),
+        DefineBuiltin("%frame-expression", args => Compiled(args[0]),
             signature: "x", doc: "The code that makes a column expression, for the macros of lispish.frames.");
         DefineBuiltin("%frame-named-expressions", args =>
         {
-            var pairs = ItemsOf(One("%frame-named-expressions", args), () => "f/with takes a name and an expression in pairs");
+            var pairs = ItemsOf(args[0]);
             if (pairs.Count == 0)
                 throw Wrong("f/with takes a frame, then a name and an expression in pairs", default,
                     "Missing columns", "no columns to make",
@@ -63,7 +63,7 @@ public sealed partial class Evaluator
         }, signature: "pairs", doc: "The names and expressions of f/with, each expression made into code.");
         DefineBuiltin("%frame-sort-keys", args =>
         {
-            var keys = ItemsOf(One("%frame-sort-keys", args), () => "f/sort-by takes a frame, then what to sort by");
+            var keys = ItemsOf(args[0]);
             if (keys.Count == 0)
                 throw Wrong("f/sort-by takes a frame, then what to sort by", default, "Missing sort key",
                     "nothing to sort by", "Name a column, such as :units, or (desc :units) for largest first.");
@@ -95,8 +95,7 @@ public sealed partial class Evaluator
 
     private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
-        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw TooDeep(code.Position);
+        EnsureStack(code.Position);
         if (!ReadsRow(code, env, locals)) return Constant(code);
 
         switch (code)
@@ -179,8 +178,12 @@ public sealed partial class Evaluator
         return Make(_makeCall!, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
     }
 
-    private static EvalException TooDeep(SourcePosition at) => Wrong("The expression is nested too deeply", at,
-        "Expression too deep", "too many levels here", "Make it in steps, with more f/with columns.");
+    private static void EnsureStack(SourcePosition at)
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw Wrong("The expression is nested too deeply", at, "Expression too deep", "too many levels here",
+                "Make it in steps, with more f/with columns.");
+    }
 
     private SExprBase Constant(SExprBase written)
     {
@@ -325,8 +328,7 @@ public sealed partial class Evaluator
     // Whether code depends on the row: it names a column, or a name that a let has bound to something that does.
     private bool ReadsRow(SExprBase code, Environment env, ImmutableHashSet<string> locals)
     {
-        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
-            throw TooDeep(code.Position);
+        EnsureStack(code.Position);
         switch (code)
         {
             case KeywordValue:
@@ -433,15 +435,21 @@ public sealed partial class Evaluator
             var values = new SExprBase[frame.Height];
             for (var row = 0; row < values.Length; row++)
             {
+                EvalException broke;
                 try
                 {
                     values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
+                    continue;
                 }
                 catch (EvalException e) when (!e.Position.IsKnown && e.Fault is null)
                 {
-                    var failed = FailedIn(e, $"{verb}: the function of a row failed", "this function failed",
+                    broke = e;
+                }
+
+                {
+                    var failed = FailedIn(broke, $"{verb}: the function of a row failed", "this function failed",
                         $"{verb} calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).");
-                    throw new EvalException(failed.Message, constant.Written.Position, e.InnerException)
+                    throw new EvalException(failed.Message, constant.Written.Position, broke.InnerException)
                     {
                         Details = failed.Shown, InExpansion = true
                     };
@@ -516,12 +524,8 @@ public sealed partial class Evaluator
                 return WorkIf(branch, rows);
             case LogicalExpression logical:
                 return WorkLogical(logical, rows);
-            case CallExpression call:
-                return WorkCall(call, rows);
             default:
-                throw Wrong("desc says which way to sort, so it goes around a whole key of f/sort-by", default,
-                    "Misplaced desc", "desc is not a value here",
-                    "Put it around the whole key, such as (f/sort-by t (desc :units)).");
+                return WorkCall((CallExpression)expression, rows);
         }
     }
 
@@ -639,6 +643,7 @@ public sealed partial class Evaluator
 
         var args = call.Arguments.Select(a => Work(a, rows)).ToArray();
 
+        Exception failure;
         try
         {
             if (core is not null && Kernel(core, args) is { } result) return result;
@@ -646,16 +651,26 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
         {
-            throw PlaceIn(e, written, at);
+            failure = e;
         }
         catch (DivideByZeroException e) when (at.IsKnown)
         {
-            throw DividedByZero(e, [new IntValue(1), new IntValue(0)], written, at);
+            failure = e;
         }
         catch (OverflowException e)
         {
-            throw Overflowed(at, e);
+            failure = e;
         }
+
+        // Thrown out of the catches, so that it is placed here.
+        var placed = failure switch
+        {
+            EvalException raised => PlaceIn(raised, written, at),
+            DivideByZeroException zero => DividedByZero(zero, [new IntValue(1), new IntValue(0)], written, at,
+                "Divide by a number that is not zero, or leave those rows out first with f/where."),
+            _ => Overflowed(at, failure)
+        };
+        throw placed;
     }
 
     private static EvalException Overflowed(SourcePosition at, Exception cause) => Wrong(
@@ -721,10 +736,15 @@ public sealed partial class Evaluator
         ["<="] = FrameComparison.AtMost, [">="] = FrameComparison.AtLeast
     };
 
-    private FrameColumn PerRow(CallExpression call, string? core, FrameColumn[] args, int count)
+    private void RequireFunction(CallExpression call)
     {
         if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
             throw NotAFunction(form, call.Function);
+    }
+
+    private FrameColumn PerRow(CallExpression call, string? core, FrameColumn[] args, int count)
+    {
+        RequireFunction(call);
 
         var rule = core is null ? NilRule.Given : NilRules[core];
         var written = call.Written as List;

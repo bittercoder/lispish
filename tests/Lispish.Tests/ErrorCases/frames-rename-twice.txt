@@ -1,0 +1,10 @@
+error: Column renamed twice
+  ┌─ frames-rename-twice.lsp:3:23
+  │
+3 │ (f/rename t :units :a :units :b)
+  │             ------ it was renamed here
+  │                       ^^^^^^ :units is here again
+
+f/rename: :units is renamed twice
+
+Give :units one new name.

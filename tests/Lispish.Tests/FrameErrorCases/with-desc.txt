@@ -1,9 +1,0 @@
-error: Misplaced desc
-  ┌─ input:3:14
-  │
-3 │ (f/with t :x (desc :units))
-  │              ^^^^^^^^^^^^^ desc is not a value here
-
-desc says which way to sort, so it goes around a whole key of f/sort-by
-
-Put it around the whole key, such as (f/sort-by t (desc :units)).

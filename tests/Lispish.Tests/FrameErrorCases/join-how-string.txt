@@ -1,9 +1,0 @@
-error: Unknown kind of join
-  ┌─ input:3:29
-  │
-3 │ (f/join t t :on :units :how "left")
-  │                             ^^^^^^ this is not a kind of join
-
-f/join: :how is :inner, :left, :right, :full, :semi or :anti, but was given "left"
-
-Did you mean :left?

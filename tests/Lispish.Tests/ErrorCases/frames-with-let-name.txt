@@ -1,0 +1,9 @@
+error: Bad let
+  ┌─ frames-with-let-name.lsp:3:20
+  │
+3 │ (f/with t :x (let (1 2) :units))
+  │                    ^ this is not a name
+
+let: expected a name to bind, but was given 1
+
+Write it such as (let (total (* :units :price)) (> total 10)).

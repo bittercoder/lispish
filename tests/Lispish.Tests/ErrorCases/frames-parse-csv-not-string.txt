@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-parse-csv-not-string.lsp:2:14
+  │
+2 │ (f/parse-csv 5)
+  │              ^ this is an Integer
+
+f/parse-csv: expected the text as a string, but was given 5
+
+Give the text as a string. To read a file, use f/read.

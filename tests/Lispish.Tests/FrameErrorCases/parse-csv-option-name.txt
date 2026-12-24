@@ -1,9 +1,0 @@
-error: Unknown option
-  ┌─ input:2:18
-  │
-2 │ (f/parse-csv "a" ",")
-  │                  ^^^ f/parse-csv has no "," option
-
-f/parse-csv: there is no option ","; the options are :separator :types :infer
-
-Its options are :separator, :types and :infer.

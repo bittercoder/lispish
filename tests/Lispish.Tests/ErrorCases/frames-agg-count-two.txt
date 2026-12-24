@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ frames-agg-count-two.lsp:3:27
+  │
+3 │ (f/agg t :x (count :units :fruit))
+  │                           ^^^^^^ count takes only one
+
+count takes one column or expression, or nothing to count the rows, but was given 2
+
+Give it one column, as (count :units).

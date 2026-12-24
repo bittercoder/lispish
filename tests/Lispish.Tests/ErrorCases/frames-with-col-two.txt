@@ -1,0 +1,9 @@
+error: Bad column name
+  ┌─ frames-with-col-two.lsp:3:14
+  │
+3 │ (f/with t :x (col :a :b))
+  │              ^^^^^^^^^^^ col takes one name
+
+col takes the name of one column, as (col "Unit Price")
+
+Write (col "Unit Price"), with the name written out or held in a variable.

@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ frames-parse-csv-option.lsp:2:18
+  │
+2 │ (f/parse-csv "a" :sep ",")
+  │                  ^^^^ f/parse-csv has no :sep option
+
+f/parse-csv: there is no option :sep; the options are :separator :types :infer
+
+Its options are :separator, :types and :infer.

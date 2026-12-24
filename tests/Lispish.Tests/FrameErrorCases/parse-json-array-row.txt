@@ -1,9 +1,0 @@
-error: Wrong shape of data
-  ┌─ input:2:15
-  │
-2 │ (f/parse-json "[[\"a\"],1]")
-  │               ^^^^^^^^^^^^^ row 0 is not an array
-
-f/parse-json: row 0 is not an array, though the header is
-
-Give an array of objects, an array of arrays whose first is the names, {"columns": [...], "rows": [...]}, or an object with an array of values for each name.

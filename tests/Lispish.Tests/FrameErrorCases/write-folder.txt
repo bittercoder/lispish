@@ -1,9 +1,0 @@
-error: Cannot use the file
-  ┌─ input:3:12
-  │
-3 │ (f/write t "no-such-folder/a.csv")
-  │            ^^^^^^^^^^^^^^^^^^^^^^ its folder does not exist
-
-f/write cannot write the file: there is no folder no-such-folder
-
-Make the folder no-such-folder first, or give another path.

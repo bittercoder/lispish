@@ -1,9 +1,0 @@
-error: Bad number of rows
-  ┌─ input:3:11
-  │
-3 │ (f/head t :x)
-  │           ^^ this is a Keyword
-
-f/head: the number of rows is a whole number, 0 or more, but was given :x
-
-Give 0 or more, or leave it out for 10 rows.

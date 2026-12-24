@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-agg-sum-mixed.lsp:2:42
+  │
+2 │ (f/agg (f/columns :a #(1 "two")) :s (sum :a))
+  │                                          ^^ not all of this is numbers
+
+f/agg: sum needs numbers, but got "two"
+
+To count the values, use (count :a) or (n-distinct :a).

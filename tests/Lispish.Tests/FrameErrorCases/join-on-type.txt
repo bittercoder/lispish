@@ -1,9 +1,0 @@
-error: Expected a column name
-  ┌─ input:3:17
-  │
-3 │ (f/join t t :on 5)
-  │                 ^ this is an Integer
-
-f/join: :on is a column name, a vector of them, or a map from the left frame's names to the right's, but was given 5
-
-Write :on :id, :on #(:id :day) or :on {:customer :id}.

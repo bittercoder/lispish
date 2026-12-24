@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ frames-frame-write.lsp:3:10
+  │
+3 │ (f/write 5 "a.csv")
+  │          ^ this is an Integer
+
+f/write: expected a frame, but was given 5
+
+Make one with f/columns, f/rows, f/from or f/read.

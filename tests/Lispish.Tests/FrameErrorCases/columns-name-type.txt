@@ -1,9 +1,0 @@
-error: Expected a column name
-  ┌─ input:2:12
-  │
-2 │ (f/columns 1 #(1))
-  │            ^ this is an Integer
-
-f/columns: a column name is a keyword or a string, but was given 1
-
-Name a column, such as :units or "Unit Price".

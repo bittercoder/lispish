@@ -85,7 +85,7 @@ public class FrameVerbTests
     [InlineData("(f/drop people :nmae)", "there is no column :nmae")]
     [InlineData("(f/select people :name :name)", "two columns are named :name")]
     [InlineData("(f/rename people :name)", "pairs")]
-    [InlineData("(f/rename people :name :age)", "two columns are named :age")]
+    [InlineData("(f/rename people :name :age)", "two columns would be named :age")]
     [InlineData("(f/head people -1)", "f/head")]
     [InlineData("(f/head people 1.5)", "f/head")]
     [InlineData("(f/where 1 (> :a 0))", "frame")]

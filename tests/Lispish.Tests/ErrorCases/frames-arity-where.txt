@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ frames-arity-where.lsp:3:1
+  │
+3 │ (f/where t)
+  │ ^^^^^^^^^^^ 1 argument given
+
+The macro f/where takes 2 arguments:
+
+    (f/where frame test)

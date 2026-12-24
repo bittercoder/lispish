@@ -1,0 +1,9 @@
+error: No such table
+  ┌─ frames-parse-markdown-number.lsp:2:42
+  │
+2 │ (f/parse-markdown "|a|\n|-|\n|1|" :table 3)
+  │                                          ^ there is no table 3
+
+f/parse-markdown: there is 1 table, so there is no table 3
+
+Give :table 0, or leave it out.

@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-parse-csv-types-not-map.lsp:2:28
+  │
+2 │ (f/parse-csv "a\n1" :types 5)
+  │                            ^ this is an Integer
+
+f/parse-csv: :types is a map of column names to types, but was given 5
+
+Write a map, such as :types {:qty :int}.

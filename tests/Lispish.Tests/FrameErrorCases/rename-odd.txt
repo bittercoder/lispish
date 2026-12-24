@@ -1,9 +1,0 @@
-error: Name without a new name
-  ┌─ input:3:13
-  │
-3 │ (f/rename t :units)
-  │             ^^^^^^ no new name follows :units
-
-f/rename takes old and new names in pairs, but :units has no new name
-
-Put the new name after it, such as :units :new-name.

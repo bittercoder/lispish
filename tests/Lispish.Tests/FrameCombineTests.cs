@@ -129,7 +129,7 @@ public class FrameCombineTests
     [InlineData("(f/join orders people)", "f/join needs :on, the columns to match, such as :on :id", "(f/join orders people)")]
     [InlineData("(f/join orders people :on :city)", "f/join: the left frame has no column :city; its columns are :id :who :qty", ":city")]
     [InlineData("(f/join orders people :on :id)", "f/join: the right frame has no column :id; its columns are :who :city", ":id")]
-    [InlineData("(f/join orders people :on {:id :who})", "f/join cannot match :id, an int column, with :who, a string column", "{:id :who}")]
+    [InlineData("(f/join orders people :on {:id :who})", "f/join cannot match :id, an int column, with :who, a string column", ":id")]
     [InlineData("(f/join orders people :on :who :how :outer)", "f/join: :how is :inner, :left, :right, :full, :semi or :anti, but was given :outer", ":outer")]
     [InlineData("(f/join orders people :on :who :kind :left)", "f/join: there is no option :kind; the options are :on :how :suffix", ":kind")]
     [InlineData("(f/join orders 5 :on :who)", "f/join: expected a frame, but was given 5", "5")]
@@ -195,7 +195,7 @@ public class FrameCombineTests
     }
 
     [Theory]
-    [InlineData("(f/pivot-longer orders #(:nope))", "f/pivot-longer: there is no column :nope", "#(:nope)")]
+    [InlineData("(f/pivot-longer orders #(:nope))", "f/pivot-longer: there is no column :nope", ":nope")]
     [InlineData("(f/pivot-longer orders :qty)", "f/pivot-longer: expected a vector of column names, as #(:q1 :q2), but was given :qty", ":qty")]
     [InlineData("(f/pivot-longer orders #(:qty) :names-to 5)", "f/pivot-longer: a column name is a keyword or a string, but was given 5", "5")]
     [InlineData("(f/pivot-longer orders #())", "f/pivot-longer needs at least one column to turn into rows", "#()")]

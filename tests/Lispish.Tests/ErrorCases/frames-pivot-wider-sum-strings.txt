@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-pivot-wider-sum-strings.lsp:3:66
+  │
+3 │ (f/pivot-wider s :names-from :units :values-from :fruit :combine :sum)
+  │                                                                  ^^^^ :fruit is a string column
+
+f/pivot-wider: sum needs numbers, but :fruit is a string column
+
+Use :count, :first or :last for it.

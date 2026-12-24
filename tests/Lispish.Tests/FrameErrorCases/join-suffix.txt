@@ -1,9 +1,0 @@
-error: Type mismatch
-  ┌─ input:3:32
-  │
-3 │ (f/join t t :on :units :suffix "")
-  │                                ^^ this is a String
-
-f/join: :suffix is a string that is not empty, but was given ""
-
-Give a string, such as :suffix "-other".

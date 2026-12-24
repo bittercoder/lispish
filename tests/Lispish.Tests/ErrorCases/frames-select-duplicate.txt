@@ -1,0 +1,10 @@
+error: Two columns of one name
+  ┌─ frames-select-duplicate.lsp:3:20
+  │
+3 │ (f/select t :units :units)
+  │             ------ the first :units is here
+  │                    ^^^^^^ a second :units column
+
+f/select: two columns are named :units
+
+Name :units once.

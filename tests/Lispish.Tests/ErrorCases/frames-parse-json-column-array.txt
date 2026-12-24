@@ -1,0 +1,9 @@
+error: Wrong shape of data
+  ┌─ frames-parse-json-column-array.lsp:2:15
+  │
+2 │ (f/parse-json "{\"a\":1}")
+  │               ^^^^^^^^^^^ column :a is not an array
+
+f/parse-json: column :a is not an array
+
+Give an array of objects, an array of arrays whose first is the names, {"columns": [...], "rows": [...]}, or an object with an array of values for each name.

@@ -1,0 +1,9 @@
+error: Bad table number
+  ┌─ frames-parse-markdown-table-type.lsp:2:42
+  │
+2 │ (f/parse-markdown "|a|\n|-|\n|1|" :table :x)
+  │                                          ^^ this is a Keyword
+
+f/parse-markdown: :table is the number of a table, counting from 0, but was given :x
+
+Give :table 0 for the first table.

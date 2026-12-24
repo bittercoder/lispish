@@ -1,9 +1,0 @@
-error: Expected a column name
-  ┌─ input:3:13
-  │
-3 │ (f/select t #(:fruit :units))
-  │             ^^^^^^^^^^^^^^^^ this is a List
-
-f/select: a column name is a keyword or a string, but was given #(:fruit :units)
-
-Write the names one by one, not in a vector or a list, such as :fruit :units.

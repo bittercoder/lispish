@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-write-path-type.lsp:3:12
+  │
+3 │ (f/write t 5)
+  │            ^ this is an Integer
+
+f/write: expected the path of a file as a string, but was given 5
+
+Give the frame first, then the path, such as (f/write df "sales.csv").

@@ -8,19 +8,17 @@ public sealed partial class Evaluator
 {
     private void DefineFrameFiles()
     {
-        void Define(string name, int count, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-            DefineBuiltin(name, args => args.Count == count
-                ? body(args)
-                : throw new EvalException($"{name} takes {signature}", default), signature: signature, doc: doc);
+        void Define(string name, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+            DefineBuiltin(name, args => body(args), signature: signature, doc: doc);
 
-        Define("%frame-parse-csv", 2, "text options", "A frame from separated values.", args =>
+        Define("%frame-parse-csv", "text options", "A frame from separated values.", args =>
         {
             const string function = "f/parse-csv";
             var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer");
             using var text = new StringReader(TextToParse(function, args[0]));
             return FrameCsv.Parse(text, options.Separator(','), options.Reading(function));
         });
-        Define("%frame-to-csv", 2, "frame options", "A frame as separated values.", args =>
+        Define("%frame-to-csv", "frame options", "A frame as separated values.", args =>
         {
             const string function = "f/to-csv";
             var frame = AsFrame(function, args[0]);
@@ -29,34 +27,34 @@ public sealed partial class Evaluator
             FrameCsv.Write(frame, text, options.Separator(','));
             return new StringValue(text.ToString());
         });
-        Define("%frame-parse-markdown", 2, "text options", "A frame from a Markdown table.", args =>
+        Define("%frame-parse-markdown", "text options", "A frame from a Markdown table.", args =>
         {
             const string function = "f/parse-markdown";
             var options = FrameOptions.Read(function, args[1], 1, "table", "types", "infer");
             return FrameMarkdown.Parse(TextToParse(function, args[0]), options.Table(), options.Reading(function));
         });
-        Define("%frame-to-markdown", 1, "frame", "A frame as a Markdown table.", args =>
+        Define("%frame-to-markdown", "frame", "A frame as a Markdown table.", args =>
         {
             var frame = AsFrame("f/to-markdown", args[0]);
             var text = new StringWriter(CultureInfo.InvariantCulture);
             FrameMarkdown.Write(frame, text);
             return new StringValue(text.ToString());
         });
-        Define("%frame-parse-html", 2, "text options", "A frame from a table in HTML.", args =>
+        Define("%frame-parse-html", "text options", "A frame from a table in HTML.", args =>
         {
             const string function = "f/parse-html";
             var options = FrameOptions.Read(function, args[1], 1, "table", "types", "infer");
             return FrameHtml.Parse(TextToParse(function, args[0]), options.Get("table") ?? Numbers.Int(0),
                 options.Reading(function));
         });
-        Define("%frame-to-html", 1, "frame", "A frame as an HTML table.", args =>
+        Define("%frame-to-html", "frame", "A frame as an HTML table.", args =>
         {
             var frame = AsFrame("f/to-html", args[0]);
             var text = new StringWriter(CultureInfo.InvariantCulture);
             FrameHtml.Write(frame, text);
             return new StringValue(text.ToString());
         });
-        Define("%frame-parse-json", 2, "source options", "A frame from JSON or data of its shapes.", args =>
+        Define("%frame-parse-json", "source options", "A frame from JSON or data of its shapes.", args =>
         {
             const string function = "f/parse-json";
             var reading = FrameOptions.Read(function, args[1], 1, "types").Reading(function);
@@ -67,7 +65,7 @@ public sealed partial class Evaluator
                 var data => FrameJson.From(new LispData(data, DataFields, DataItems), reading)
             };
         });
-        Define("%frame-to-json", 2, "frame options", "A frame as JSON.", args =>
+        Define("%frame-to-json", "frame options", "A frame as JSON.", args =>
         {
             const string function = "f/to-json";
             var frame = AsFrame(function, args[0]);
@@ -76,9 +74,9 @@ public sealed partial class Evaluator
             WriteJson(function, frame, bytes, shape);
             return new StringValue(Encoding.UTF8.GetString(bytes.GetBuffer(), 0, (int)bytes.Length));
         });
-        Define("%frame-read", 2, "path options", "A frame from a file.",
+        Define("%frame-read", "path options", "A frame from a file.",
             args => ReadFrame(PathOf("f/read", args[0], 0), args[1]));
-        Define("%frame-write", 3, "frame path options", "Writes a frame to a file.", args =>
+        Define("%frame-write", "frame path options", "Writes a frame to a file.", args =>
         {
             WriteFrame(AsFrame("f/write", args[0]), PathOf("f/write", args[1], 1), args[2]);
             return NilValue.Instance;
@@ -90,7 +88,7 @@ public sealed partial class Evaluator
     // What a file is, from :format or else the end of its name. The options begin at the argument after the path.
     private static string FrameFormat(string function, string path, SExprBase written, int pathArgument)
     {
-        var items = ItemsOf(written, () => $"{function}: options are given in pairs");
+        var items = ItemsOf(written);
         var list = string.Join(" ", FrameFormats.Select(f => ":" + f));
         for (var i = 0; i + 1 < items.Count; i += 2)
             if (items[i] is KeywordValue { Name: "format" })
@@ -129,7 +127,8 @@ public sealed partial class Evaluator
         });
         var reading = options.Reading(function);
         var full = Path.GetFullPath(path);
-        if (!File.Exists(full)) throw NoFile(function, path);
+        if (!File.Exists(full) && !Directory.Exists(full)) throw NoFile(function, path);
+        Exception failure;
         try
         {
             switch (format)
@@ -147,15 +146,16 @@ public sealed partial class Evaluator
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw CannotUse(function, "read", path, 0, e);
+            failure = e;
         }
+
+        throw CannotUse(function, "read", path, 0, failure);
     }
 
     private static EvalException NoFile(string function, string path)
     {
         var folder = Path.GetDirectoryName(path);
         var name = Path.GetFileName(path);
-        if (Directory.Exists(path)) return CannotUse(function, "read", path, 0, new IOException());
         var near = Directory.Exists(Path.GetFullPath(string.IsNullOrEmpty(folder) ? "." : folder))
             ? Suggest.Similar(name, Directory.EnumerateFiles(Path.GetFullPath(string.IsNullOrEmpty(folder) ? "." : folder))
                 .Select(f => Path.GetFileName(f)!))
@@ -194,6 +194,7 @@ public sealed partial class Evaluator
         // What can be wrong with the options is said before the file is touched.
         var separator = options.Separator(format == "tsv" ? '\t' : ',');
         var shape = options.Shape();
+        Exception? failure = null;
         try
         {
             if (format == "json")
@@ -213,25 +214,31 @@ public sealed partial class Evaluator
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            throw CannotUse(function, "write", path, 1, e);
+            failure = e;
         }
+
+        if (failure is not null) throw CannotUse(function, "write", path, 1, failure);
     }
 
     private static void WriteJson(string function, FrameValue frame, Stream output, FrameJson.Shape shape)
     {
+        Exception failure;
         try
         {
             FrameJson.Write(frame, output, shape);
+            return;
         }
         catch (Exception e) when (e is NotSupportedException or InvalidOperationException
                                       or System.Text.Json.JsonException)
         {
-            throw EvalException.About($"{function}: a value in the frame cannot be written as JSON",
-                new CallFault(Spot.Arg(0), "Cannot write as JSON", "a value in this has no JSON form")
-                {
-                    Hint = "Drop the column that holds it, with f/drop, or make it a string with f/with."
-                }, e);
+            failure = e;
         }
+
+        throw EvalException.About($"{function}: a value in the frame cannot be written as JSON",
+            new CallFault(Spot.Arg(0), "Cannot write as JSON", "a value in this has no JSON form")
+            {
+                Hint = "Drop the column that holds it, with f/drop, or make it a string with f/with."
+            }, failure);
     }
 
     // The names and values of a map, a record or a dictionary, as f/from takes them.
@@ -244,7 +251,7 @@ public sealed partial class Evaluator
     private static IReadOnlyList<SExprBase>? DataItems(SExprBase value) =>
         value is not (StringValue or MapValue) && DataFields(value) is null
         && (value is DotNetObject { Value: System.Collections.IEnumerable and not string } || Sequences.IsSequence(value))
-            ? ItemsOf(value, () => "f/parse-json: expected a sequence")
+            ? ItemsOf(value)
             : null;
 
     private static string TextToParse(string function, SExprBase value) => value is StringValue text

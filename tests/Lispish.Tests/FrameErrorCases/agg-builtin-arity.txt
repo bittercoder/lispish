@@ -1,9 +1,0 @@
-error: Wrong number of arguments
-  ┌─ input:3:13
-  │
-3 │ (f/agg t :n (nil? :units :units))
-  │             ^^^^^^^^^^^^^^^^^^^^ 2 arguments given
-
-The function nil? takes 1 argument:
-
-    (nil? x)

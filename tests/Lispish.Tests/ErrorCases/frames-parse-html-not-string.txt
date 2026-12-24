@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-parse-html-not-string.lsp:2:15
+  │
+2 │ (f/parse-html 5)
+  │               ^ this is an Integer
+
+f/parse-html: expected the text as a string, but was given 5
+
+Give the text as a string. To read a file, use f/read.

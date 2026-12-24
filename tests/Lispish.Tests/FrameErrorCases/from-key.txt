@@ -1,9 +1,0 @@
-error: Expected a column name
-  ┌─ input:2:11
-  │
-2 │ (f/from #({1 2}))
-  │           ^^^^^ a key of this is an Integer
-
-f/from: a column name is a keyword or a string, but a map has the key 1
-
-Use keywords or strings as the keys, such as {:units 1}.

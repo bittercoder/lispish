@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-where-thread.lsp:3:19
+  │
+3 │ (-> t (f/where (> :unit 1)))
+  │                   ^^^^^ the frame has no :unit column
+
+f/where: there is no column :unit; the columns are :fruit :units. To mean the keyword itself, write (lit :unit)
+
+Did you mean :units?

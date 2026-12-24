@@ -1,9 +1,0 @@
-error: Unknown format
-  ┌─ input:2:9
-  │
-2 │ (f/read "data.foo")
-  │         ^^^^^^^^^^ this name does not say what format it is
-
-f/read: cannot tell the format from the name data.foo
-
-Add :format after the path, such as :format :csv. The formats are :csv :tsv :markdown :html :json.

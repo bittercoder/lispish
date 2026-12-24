@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ frames-pivot-wider-name-clash.lsp:3:66
+  │
+3 │ (f/pivot-wider (f/columns :a #(1) :k #("a") :v #(1)) :names-from :k :values-from :v)
+  │                                                                  ^^ a value here is already the name :a
+
+f/pivot-wider: two columns would be named :a
+
+Rename the column :a first, with f/rename.

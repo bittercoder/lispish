@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ frames-tail-extra.lsp:3:13
+  │
+3 │ (f/tail t 1 2)
+  │             ^ this is one too many
+
+f/tail takes a frame and one number of rows, but was given 2
+
+Give one number, such as (f/tail df 5).

@@ -258,97 +258,6 @@ src/Lispish/Evaluator.Formatting.cs | throw new EvalException(error is null ? $"
 src/Lispish/Evaluator.Formatting.cs | throw new EvalException(usage, default)
 src/Lispish/Evaluator.Formatting.cs | throw new EvalException(usage, default) #2
 src/Lispish/Evaluator.Formatting.cs | throw new EvalException(usage, default) #3
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(-1, $"{function} needs :on, the columns to match, such as :on :id", "Missing option", "no :on option", $"Add the column to match, such as :on :{(
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(-1, $"{function} needs :{option}, the column that holds the {what}", "Missing option", $"no :{option} option", $"Add the column that holds the {w
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(-1, $"{function}: more than one row has {said}", "Two values for one cell", $"rows share {said}", "Say how to combine them, as :combine :sum.")
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(1, $"{function} needs at least one column to turn into rows", "Missing columns", "this is empty", "Name the columns to turn into rows, as #(:q1 :
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(1, $"{function}: :{column.Name} is named twice", "Column named twice", $":{column.Name} is here twice", "Name each column once.")
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(1, $"{function}: expected a vector of column names, as #(:q1 :q2), but was given {Blame.Shown(written)}", "Type mismatch", $"this is {Blame.Descr
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(1, $"{function}: two columns would be named :{name}", "Two columns of one name", $"its column would be named :{name}", "Give another :suffix, or 
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(argument, $"{function}: a column name is a keyword or a string, but was given {Blame.Shown(name)}", "Expected a column name", $"this is {Blame.De
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(argument, $"{function}: expected a frame, but was given a grouped frame", "Grouped frame", "this is a grouped frame", GroupedHint)
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(argument, $"{function}: expected a frame, but was given {Blame.Shown(value)}", "Expected a frame", $"this is {Blame.Describe(value)}")
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(argument, $"{function}: two columns would be named :{name}", "Two columns of one name", $"there would be two :{name} columns", $"Give another nam
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(argument, side is null ? $"{function}: there is no column :{wanted}; the columns are {ColumnList(frame)}" : $"{function}: the {side} frame has no
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(ending.Argument, $"{function}: :suffix is a string that is not empty, but was given {Blame.Shown(ending.Value)}", "Type mismatch", $"this is {Bla
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(first + i, $"{function}: the option :{keyword.Name} has no value", "Option without a value", "no value follows this", $"Put a value after :{keywo
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(first + i, $"{function}: the option :{keyword.Name} is given twice", "Option given twice", "this was already given", $"Keep one :{keyword.Name}."
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(first + i, $"{function}: there is no option {items[i].ToSyntax()}; the options are {list}", "Unknown option", $"{function} has no {items[i].ToSyn
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(how.Argument, $"{function}: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, " + $"but was given {Blame.Shown
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(how.Argument, $"{function}: {e.Detail}", "Type mismatch", $":{values.Name} is a {TypeName(values.Type)} column", "Use :count, :first or :last for
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(kind.Argument, $"{function}: :how is :inner, :left, :right, :full, :semi or :anti, but was given {Blame.Shown(kind.Value)}", "Unknown kind of joi
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(on.Argument, $"{function} cannot match :{k.Left.Name}, {Article(k.Left.Type)} column, with :{k.Right.Name}, " + $"{Article(k.Right.Type)} column"
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(on.Argument, $"{function}: :on is a column name, a vector of them, or a map from the left frame's names to the right's", "Expected a column name"
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(on.Argument, $"{function}: :on names no columns", "Missing columns", "this is empty", "Name a column to match, as :on :id.")
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(options["names-from"].Argument, $"{function}: :{names.Name} is missing in a row, so there is no name for its column", "Missing column name", $":{
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(options["names-from"].Argument, $"{function}: two columns would be named :{name}", "Two columns of one name", $"a value here is already the name 
-src/Lispish/Evaluator.FrameCombining.cs | throw Argument(options["values-from"].Argument, $"{function}: :names-from and :values-from are both :{names.Name}", "Column used twice", "this is the column of 
-src/Lispish/Evaluator.FrameExpressions.cs | throw DividedByZero(e, [new IntValue(1), new IntValue(0)], written, at)
-src/Lispish/Evaluator.FrameExpressions.cs | throw NotAFunction(form, call.Function)
-src/Lispish/Evaluator.FrameExpressions.cs | throw PlaceIn(e, written, at)
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong( $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each " + $"group. Summarise it, as ({summarise} :{column.
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong( $"{written} takes one column or expression{rows}, but was given {list.Count - 1}", list.Count > 2 && list[2].Position.IsKnown ? list[2].Position : 
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong("The function that a column expression calls cannot itself depend on the row")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong("col takes the name of a column, as (col \"Unit Price\")")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong("cond expects pairs of a test and a result")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong("desc says which way to sort, so it goes around a whole key of f/sort-by")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong("if expects (if test then [else])")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong($"{head.Name} cannot be used in a column expression. Write a function of the row, or of the values")
-src/Lispish/Evaluator.FrameExpressions.cs | throw Wrong($"{verb}: a function here needs the columns to be called with, as (my-function :units)", default, "Summary without columns", "this function is given
-src/Lispish/Evaluator.FrameExpressions.cs | throw new DivideByZeroException()
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("A let in a column expression has one expression for its body", list.Position)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("Numeric overflow", at, e)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("The expression is nested too deeply", code.Position)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("The expression is nested too deeply", code.Position) #2
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("desc says which way to sort, so it goes around a whole key of f/sort-by", default)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("f/sort-by takes a frame, then what to sort by", default)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("f/with takes a name and an expression in pairs", default)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException("let expects (let (name value...) body...)", list.Position)
-src/Lispish/Evaluator.FrameExpressions.cs | throw new EvalException($"let: expected a name to bind, got {pairs[i].ToSyntax()}", pairs[i].Position)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{_function}: :separator is one character, not a quote or a line end, got {given!.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{_function}: :shape is one of :records :rows :split :columns, got {other.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{_function}: :table is the number of a table, counting from 0, got {other.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{function}: :format is one of {string.Join(" ", FrameFormats.Select(f => ":" + f))}, got {options[i + 1].ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{function}: a type is one of :int :double :decimal :string :bool :date, got {type.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{function}: cannot tell the format from {Path.GetFileName(path)}; give :format, one of {string.Join(" ", FrameFormats.Select(f => ":"
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException( $"{function}: the options are {string.Join(" ", allowed.Select(a => ":" + a))}, got {items[i].ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: :infer is true or false, got {other.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: :types is a map of column names to types, got {given.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: expected a string, got {value.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: file not found: {full}", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: options are given in pairs", default)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: {e.Message}", default, e)
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: {e.Message}", default, e) #2
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{function}: {e.Message}", default, e) #3
-src/Lispish/Evaluator.FrameFiles.cs | throw new EvalException($"{name} takes {signature}", default)
-src/Lispish/Evaluator.FrameSummaries.cs | throw EvalException.Blaming( $"{function}: expected a frame or a grouped frame, got {args[0].ToSyntax()}", new Blame(0, function, "frame", args[0]) { Fault = ("
-src/Lispish/Evaluator.FrameSummaries.cs | throw NotAFunction(form, call.Function)
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong( "f/group-by: a computed key needs a name, written (:name expression), such as (:year (.Year :day))", written.Position, "Key without a name", "this 
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default, "Missing summaries", "nothing to summarise", "Give a name and a s
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)", default, "Missing columns", "no columns to group by", "Name
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong($"f/agg takes a name and a summary in pairs, but {pairs[^1].ToSyntax()} has no summary", pairs[^1].Position, "Name without a summary", "no summary f
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong($"f/agg: expected a name for a column, got {pairs[i].ToSyntax()}", pairs[i].Position, "Expected a column name", "this is not a name", "Each summary 
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong($"{function}: a column name is a keyword or a string, got {args[i].ToSyntax()}", args[i + 1].Position, "Expected a column name", $"this holds {Blame
-src/Lispish/Evaluator.FrameSummaries.cs | throw Wrong($"{function}: two columns are named :{name}", written.Position, "Two columns of one name", $"there is already a :{name} column", "Give one of them a
-src/Lispish/Evaluator.FrameSummaries.cs | throw new EvalException("Numeric overflow", summary.Written.Position, e)
-src/Lispish/Evaluator.FrameSummaries.cs | throw new EvalException($"{name} needs numbers, but got {value.ToSyntax()}", default)
-src/Lispish/Evaluator.FrameSummaries.cs | throw new EvalException(e.Detail, at)
-src/Lispish/Evaluator.FrameVerbs.cs | throw inner
-src/Lispish/Evaluator.FrameVerbs.cs | throw new EvalException("f/fill-missing takes column names and values in pairs", default)
-src/Lispish/Evaluator.FrameVerbs.cs | throw new EvalException("f/rename takes old and new names in pairs", default)
-src/Lispish/Evaluator.FrameVerbs.cs | throw new EvalException($"{verb}: the number of rows is a whole number, 0 or more, got {value.ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw EvalException.Blaming($"{name}: expected a frame, got a grouped frame", new Blame(0, name, "frame", value) { Fault = ("Grouped frame", "this is a grouped 
-src/Lispish/Evaluator.Frames.cs | throw new EvalException( $"show-frame: :limit is a number of rows, or nil for all, got {other.ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException( $"{function}: row {row} has {Plural(values.Count, "value")}, but there are {Plural(names.Count, "column")}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException("show-frame takes a frame, then options in pairs", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"show-frame: the only option is :limit, got {options[i].ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{function} takes a name and its values in pairs", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{function}: a column name is a keyword or a string, got {name.ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{function}: a row number is an integer, got {row.ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{function}: expected records, maps or .NET objects, got {item.ToSyntax()}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{function}: two columns are named :{name}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException($"{name} takes {signature}", default)
-src/Lispish/Evaluator.Frames.cs | throw new EvalException(error(), default)
 src/Lispish/Evaluator.Generics.cs | throw DuplicateParameter($"{form}: duplicate parameter: {symbol.Name}", symbol, parameters)
 src/Lispish/Evaluator.Generics.cs | throw UnknownMarker(unknown)
 src/Lispish/Evaluator.Generics.cs | throw new EvalException( $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position)
@@ -558,30 +467,6 @@ src/Lispish/Evaluator.cs | throw new EvalException($"byte: {n} is out of range (
 src/Lispish/Evaluator.cs | throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position)
 src/Lispish/Evaluator.cs | throw new StepLimitExceeded()
 src/Lispish/Formatter.cs | throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive")
-src/Lispish/Frames/FrameCsv.cs | throw new EvalException( $"{function}: line {_line}: a quoted field has {new StringValue(_buffer[_start].ToString()).ToSyntax()} after its closing quote", defau
-src/Lispish/Frames/FrameCsv.cs | throw new EvalException($"{function}: line {opened}: a quoted field is never closed", default)
-src/Lispish/Frames/FrameHtml.cs | throw new EvalException( $"{function}: :table is the number of a table, counting from 0, or its id or caption, got {which.ToSyntax()}", default)
-src/Lispish/Frames/FrameHtml.cs | throw new EvalException( $"{function}: there {(tables.Count == 1 ? "is 1 table" : $"are {tables.Count} tables")}, so there is no table {number.Value}", default)
-src/Lispish/Frames/FrameHtml.cs | throw new EvalException($"{function}: no table has the id or caption {name.ToSyntax()}", default)
-src/Lispish/Frames/FrameHtml.cs | throw new EvalException($"{function}: the table is too large, at more than {MostCells:N0} cells", default)
-src/Lispish/Frames/FrameHtml.cs | throw new EvalException($"{function}: there is no <table>", default)
-src/Lispish/Frames/FrameJson.cs | throw Twice(reading, name)
-src/Lispish/Frames/FrameJson.cs | throw Twice(reading, name) #2
-src/Lispish/Frames/FrameJson.cs | throw new EvalException( $"{reading.Function}: a column name is a string, got {other.ToSyntax()}", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException( $"{reading.Function}: column :{names[i]} has {Count(columns[i].Length, "value")}, but :{names[0]} has {columns[0].Length}", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException( $"{reading.Function}: row {row} has {Count(cells.Count, "value")}, but there are {Count(names.Count, "column")}", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{function}: expected an array of objects, or of arrays", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{function}: expected an array or an object, got {data.Value.ToSyntax()}", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{reading.Function}: column :{names[i]} is not an array", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{reading.Function}: line {(e.LineNumber ?? 0) + 1}: {message}", default, e)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{reading.Function}: row {row} is not an array", default)
-src/Lispish/Frames/FrameJson.cs | throw new EvalException($"{reading.Function}: row {row} is not an object", default)
-src/Lispish/Frames/FrameKernels.cs | throw new DivideByZeroException()
-src/Lispish/Frames/FrameMarkdown.cs | throw new EvalException( $"{reading.Function}: line {row + 1} has {cells.Count} cells, but the header has {names.Count}", default)
-src/Lispish/Frames/FrameMarkdown.cs | throw new EvalException(found == 0 ? $"{reading.Function}: there is no table" : $"{reading.Function}: there {(found == 1 ? "is 1 table" : $"are {found} tables")
-src/Lispish/Frames/FrameSummary.cs | throw new EvalException( $"{name} needs numbers, but {what} is a {column.Type.ToString().ToLowerInvariant()} column", default)
-src/Lispish/Frames/FrameText.cs | throw Wrong(reading, type, name, cells, where)
-src/Lispish/Frames/FrameText.cs | throw new EvalException( $"{reading.Function}: there is no column :{name}; the columns are {string.Join(" ", names.Select(n => ":" + n))}", default)
 src/Lispish/ImageEncoding.cs | throw new InvalidOperationException("cannot make an image of the bitmap")
 src/Lispish/Json.cs | throw new NotSupportedException($"JSON cannot be read as a {typeof(T).Name}")
 src/Lispish/MapsAndSets.cs | throw Duplicate("map", name, key)

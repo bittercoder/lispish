@@ -1,0 +1,9 @@
+error: Bad let
+  ┌─ frames-with-let-body.lsp:3:32
+  │
+3 │ (f/with t :x (let (a :units) a a))
+  │                                ^ a second expression
+
+A let in a column expression has one expression for its body
+
+Keep one expression after the names.

@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-parse-csv-infer.lsp:2:25
+  │
+2 │ (f/parse-csv "a" :infer 1)
+  │                         ^ this is an Integer
+
+f/parse-csv: :infer is true or false, but was given 1
+
+Give :infer true or :infer false.

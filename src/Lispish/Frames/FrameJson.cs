@@ -83,21 +83,27 @@ internal static class FrameJson
     public static FrameValue Parse(string json, FrameReading reading)
     {
         JsonDocument document;
+        JsonException? failure = null;
         try
         {
             document = JsonDocument.Parse(json.AsMemory(json.StartsWith('\uFEFF') ? 1 : 0));
         }
         catch (JsonException e)
         {
+            (failure, document) = (e, null!);
+        }
+
+        if (failure is not null)
+        {
             // The message ends with where it was, counting from 0.
-            var at = e.Message.IndexOf(" LineNumber:", StringComparison.Ordinal);
-            var message = at < 0 ? e.Message : e.Message[..at];
-            var line = (e.LineNumber ?? 0) + 1;
+            var at = failure.Message.IndexOf(" LineNumber:", StringComparison.Ordinal);
+            var message = at < 0 ? failure.Message : failure.Message[..at];
+            var line = (failure.LineNumber ?? 0) + 1;
             throw EvalException.About($"{reading.Function}: line {line}: this is not JSON that can be read: {message}",
                 new CallFault(Spot.Arg(0), "Bad JSON", $"line {line} of this is not JSON")
                 {
                     Hint = $"Check line {line}: names and text go in double quotes, and no comma follows the last item."
-                }, e);
+                }, failure);
         }
 
         using (document) return From(new JsonData(document.RootElement), reading);

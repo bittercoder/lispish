@@ -66,18 +66,18 @@ public sealed partial class Evaluator
         if (counts.Count > 1)
             throw About($"{verb} takes a frame and one number of rows, but was given {counts.Count}", Spot.Arg(2),
                 "Wrong number of arguments", "this is one too many", $"Give one number, such as ({verb} df 5).");
-        return counts is not [var value] ? DefaultRows
-            : value is IntValue { Value: >= 0 } count ? (int)Math.Min(count.Value, int.MaxValue)
-            : throw About($"{verb}: the number of rows is a whole number, 0 or more, but was given {Blame.Shown(value)}",
-                Spot.Arg(1), "Bad number of rows",
-                value is IntValue ? "this is less than 0" : $"this is {Blame.Describe(value)}",
-                $"Give 0 or more, or leave it out for {DefaultRows} rows.");
+        if (counts is not [var value]) return DefaultRows;
+        if (value is IntValue count && count.Value >= 0) return (int)Math.Min(count.Value, int.MaxValue);
+        throw About($"{verb}: the number of rows is a whole number, 0 or more, but was given {Blame.Shown(value)}",
+            Spot.Arg(1), "Bad number of rows",
+            value is IntValue ? "this is less than 0" : $"this is {Blame.Describe(value)}",
+            $"Give 0 or more, or leave it out for {DefaultRows} rows.");
     }
 
     private static string ColumnList(FrameValue frame) => string.Join(" ", frame.Columns.Select(c => ":" + c.Name));
 
     private static System.Collections.Generic.List<SExprBase> Names(string verb, SExprBase names) =>
-        ItemsOf(names, () => $"{verb}: expected column names, got {names.ToSyntax()}");
+        ItemsOf(names);
 
     private static System.Collections.Generic.List<FrameColumn> NamedOrAll(string verb, FrameValue frame, SExprBase names)
     {
@@ -182,7 +182,7 @@ public sealed partial class Evaluator
     private static FrameValue Filled(FrameValue frame, SExprBase written)
     {
         const string function = "f/fill-missing";
-        var pairs = ItemsOf(written, () => $"{function} takes column names and values in pairs");
+        var pairs = ItemsOf(written);
         if (pairs.Count == 0)
             throw About($"{function} takes column names and values in pairs, but was given none", Spot.Call,
                 "Nothing to fill", "no columns to fill", "Name a column and a value, such as :units 0.");
@@ -232,16 +232,19 @@ public sealed partial class Evaluator
             var order = Order(ValuesOf("f/sort-by", frame, expression), key is DescendingExpression ? -1 : 1);
             return (Comparison<int>)((x, y) =>
             {
+                EvalException broke;
                 try
                 {
                     return order(x, y);
                 }
                 catch (EvalException e) when (!e.Position.IsKnown)
                 {
-                    throw Wrong($"f/sort-by cannot put these values in order: {e.Detail.Replace("f/sort-by: ", "")}", PositionOf(expression),
-                        "Values that cannot be compared", "not all of these can be compared",
-                        "Sort by a column of one type, or make the values one type first with f/with.", e.InnerException);
+                    broke = e;
                 }
+
+                throw Wrong($"f/sort-by cannot put these values in order: {broke.Detail.Replace("f/sort-by: ", "")}",
+                    PositionOf(expression), "Values that cannot be compared", "not all of these can be compared",
+                    "Sort by a column of one type, or make the values one type first with f/with.", broke.InnerException);
             });
         }).ToArray();
 
@@ -255,9 +258,9 @@ public sealed partial class Evaluator
                 return x.CompareTo(y);
             });
         }
-        catch (InvalidOperationException e) when (e.InnerException is EvalException inner)
+        catch (InvalidOperationException x) when (x.InnerException is EvalException e)
         {
-            throw inner;
+            throw e;
         }
 
         return Pick(frame, rows);

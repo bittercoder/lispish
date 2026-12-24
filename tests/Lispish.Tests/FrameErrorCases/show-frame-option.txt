@@ -1,9 +1,0 @@
-error: Unknown option
-  ┌─ input:3:15
-  │
-3 │ (show-frame t :lim 1)
-  │               ^^^^ show-frame has no :lim option
-
-show-frame: there is no option :lim; the options are :limit
-
-Its only option is :limit.

@@ -1,0 +1,7 @@
+error: Division by zero
+  ┌─ frames-with-zero-big.lsp:2:60
+  │
+2 │ (f/with (f/columns :a #(1 100000000000000000000)) :x (/ :a 0))
+  │                                                            ^ this is zero
+
+Divide by a number that is not zero, or leave those rows out first with f/where.

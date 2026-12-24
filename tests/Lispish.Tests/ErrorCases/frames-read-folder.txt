@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ frames-read-folder.lsp:2:9
+  │
+2 │ (f/read "." :format :csv)
+  │         ^^^ this is a folder
+
+f/read cannot read the file: . is a folder, not a file
+
+Add the name of a file to it.

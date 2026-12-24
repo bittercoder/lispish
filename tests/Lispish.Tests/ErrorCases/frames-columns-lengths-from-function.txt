@@ -1,0 +1,14 @@
+error: Columns of different lengths
+  ┌─ frames-columns-lengths-from-function.lsp:3:46
+  │
+3 │   (f/columns :fruit #("apple" "pear") :price prices))
+  │                     ----------------- 2 values, one per row
+  │                                              ^^^^^^ 1 value for :price
+
+f/columns: column :price needs 2 values, one per row like :fruit, but it has 1
+
+Add a value to :price, or nil where there is none.
+
+Called from:
+
+    frames-columns-lengths-from-function.lsp:4:1, calling make

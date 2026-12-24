@@ -25,7 +25,9 @@ internal static class FrameErrors
             if (at < 0) continue;
             var length = shown[i].Skip(at).TakeWhile(c => c == '^').Count();
             Assert.True(shown[i].Length > at + length, "No label at the caret:\n" + text);
-            return (error.Message, shown[i - 1].Substring(at, length), text);
+            // Other labels on the same line come between the caret and its source.
+            var above = shown.Take(i).Last(line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\s*\d+ │"));
+            return (error.Message, above.Substring(at, length), text);
         }
 
         Assert.Fail("Nothing is underlined:\n" + text);

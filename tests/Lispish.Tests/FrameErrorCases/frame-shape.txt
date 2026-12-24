@@ -1,9 +1,0 @@
-error: Expected a frame
-  ┌─ input:3:10
-  │
-3 │ (f/shape nil)
-  │          ^^^ this is nil
-
-f/shape: expected a frame, but was given nil
-
-Make one with f/columns, f/rows, f/from or f/read.

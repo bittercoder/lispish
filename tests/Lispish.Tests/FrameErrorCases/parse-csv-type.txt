@@ -1,9 +1,0 @@
-error: Unknown type
-  ┌─ input:2:32
-  │
-2 │ (f/parse-csv "a\n1" :types {:a :integer})
-  │                                ^^^^^^^^ this is not a type
-
-f/parse-csv: a type is one of :int :double :decimal :string :bool :date, but was given :integer
-
-Did you mean :int?

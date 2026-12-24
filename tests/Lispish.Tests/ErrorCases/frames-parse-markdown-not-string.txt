@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ frames-parse-markdown-not-string.lsp:2:19
+  │
+2 │ (f/parse-markdown 5)
+  │                   ^ this is an Integer
+
+f/parse-markdown: expected the text as a string, but was given 5
+
+Give the text as a string. To read a file, use f/read.

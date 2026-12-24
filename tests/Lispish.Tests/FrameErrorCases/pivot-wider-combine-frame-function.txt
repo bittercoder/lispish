@@ -1,9 +1,0 @@
-error: Expected a frame
-  ┌─ input:3:66
-  │
-3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine f/head)
-  │                                                                  ^^^^^^ this :combine function failed
-
-f/pivot-wider: the :combine function failed: f/head: expected a frame, but was given #(1 2)
-
-f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).

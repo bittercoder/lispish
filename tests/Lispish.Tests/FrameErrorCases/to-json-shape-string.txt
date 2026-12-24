@@ -1,9 +1,0 @@
-error: Unknown shape
-  ┌─ input:3:21
-  │
-3 │ (f/to-json t :shape "rows")
-  │                     ^^^^^^ this is not a shape of JSON
-
-f/to-json: :shape is one of :records :rows :split :columns, but was given "rows"
-
-Did you mean :rows?

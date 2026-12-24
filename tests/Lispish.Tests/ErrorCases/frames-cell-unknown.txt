@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-cell-unknown.lsp:3:13
+  │
+3 │ (f/cell t 0 :unit)
+  │             ^^^^^ the frame has no :unit column
+
+f/cell: there is no column :unit; the columns are :fruit :units
+
+Did you mean :units?

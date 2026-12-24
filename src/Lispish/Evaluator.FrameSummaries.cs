@@ -11,7 +11,7 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("%frame-group-keys", args =>
         {
-            var keys = ItemsOf(One("%frame-group-keys", args), () => "f/group-by takes a frame, then the columns to group by");
+            var keys = ItemsOf(args[0]);
             if (keys.Count == 0)
                 throw Wrong("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)",
                     default, "Missing columns", "no columns to group by",
@@ -21,7 +21,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("%frame-summaries", args =>
         {
-            var pairs = ItemsOf(One("%frame-summaries", args), () => "f/agg takes a name and a summary in pairs");
+            var pairs = ItemsOf(args[0]);
             if (pairs.Count == 0)
                 throw Wrong("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default,
                     "Missing summaries", "nothing to summarise", "Add a name and a summary after the frame, such as :n (count).");
@@ -162,6 +162,7 @@ public sealed partial class Evaluator
         var ids = group.Ids ?? new int[frame.Height];
 
         FrameColumn result;
+        Exception? failure = null;
         try
         {
             var name = summary.Kind.ToString().ToLowerInvariant();
@@ -176,15 +177,25 @@ public sealed partial class Evaluator
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
+            (failure, result) = (e, null!);
+        }
+        catch (OverflowException e)
+        {
+            (failure, result) = (e, null!);
+        }
+
+        if (failure is OverflowException) throw Overflowed(summary.Written.Position, failure);
+        if (failure is EvalException broke)
+        {
             var written = summary.Written as List;
             var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
             var of = written is { Count: > 1 } ? written[1].ToSyntax() : "it";
             var numeric = values is null || values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
-            var message = e.Detail.StartsWith(rows.Verb, StringComparison.Ordinal) ? e.Detail : $"{rows.Verb}: {e.Detail}";
+            var message = broke.Detail.StartsWith(rows.Verb, StringComparison.Ordinal) ? broke.Detail : $"{rows.Verb}: {broke.Detail}";
             if (summary.Kind is FrameSummaryKind.Min or FrameSummaryKind.Max)
                 throw Wrong(message.Replace("f/sort-by: ", ""), at, "Values that cannot be compared", "not all of these can be compared",
-                    $"Make them one type first with f/with, or use (first {of}) or (n-distinct {of}).", e.InnerException);
-            throw new EvalException(message, at, e.InnerException)
+                    $"Make them one type first with f/with, or use (first {of}) or (n-distinct {of}).", broke.InnerException);
+            throw new EvalException(message, at, broke.InnerException)
             {
                 InExpansion = true,
                 Details = Says("Type mismatch",
@@ -192,10 +203,6 @@ public sealed partial class Evaluator
                         : $"this is a {TypeName(values.Type)} column",
                     $"To count the values, use (count {of}) or (n-distinct {of}).") with { Text = message }
             };
-        }
-        catch (OverflowException e)
-        {
-            throw Overflowed(summary.Written.Position, e);
         }
 
         if (rows.PerGroup) return rows.Selected is null ? result : result.Take(rows.Selected);
@@ -205,8 +212,7 @@ public sealed partial class Evaluator
     // A function given the values that each group has, in a vector for each argument that has one in every row.
     private FrameColumn PerGroup(CallExpression call, Rows rows)
     {
-        if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
-            throw NotAFunction(form, call.Function);
+        RequireFunction(call);
 
         var every = Every(rows, call.Arguments);
         var rowLevel = call.Arguments.Select(a => IsRowLevel(a, rows)).ToArray();

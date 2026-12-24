@@ -1,9 +1,0 @@
-error: Bad JSON
-  ┌─ input:2:15
-  │
-2 │ (f/parse-json "{")
-  │               ^^^ line 1 of this is not JSON
-
-f/parse-json: line 1: this is not JSON that can be read: Expected depth to be zero at the end of the JSON payload. There is an open JSON object or array that should be closed.
-
-Check line 1: names and text go in double quotes, and no comma follows the last item.

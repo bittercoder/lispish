@@ -1,0 +1,9 @@
+error: Unknown shape
+  ┌─ frames-to-json-shape.lsp:3:21
+  │
+3 │ (f/to-json t :shape :x)
+  │                     ^^ this is not a shape of JSON
+
+f/to-json: :shape is one of :records :rows :split :columns, but was given :x
+
+Use :records, :rows, :split or :columns.

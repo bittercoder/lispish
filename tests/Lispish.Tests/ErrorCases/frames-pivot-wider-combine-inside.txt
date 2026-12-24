@@ -1,0 +1,17 @@
+error: Type mismatch
+  ┌─ frames-pivot-wider-combine-inside.lsp:3:81
+  │
+3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine (lambda (v) (+ v 1)))
+  │                                                                                 ^ this is a List
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    #(1 2)
+
+Called from:
+
+    frames-pivot-wider-combine-inside.lsp:3:1, calling pivot-wider

@@ -1,9 +1,0 @@
-error: No table
-  ┌─ input:2:19
-  │
-2 │ (f/parse-markdown "hi")
-  │                   ^^^^ there is no table in this
-
-f/parse-markdown: there is no table
-
-A table is a line of names, then a line such as |---|---|, then the rows.

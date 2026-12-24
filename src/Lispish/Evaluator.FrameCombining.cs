@@ -24,7 +24,7 @@ public sealed partial class Evaluator
     private static Dictionary<string, (SExprBase Value, int Argument)> Options(
         string function, SExprBase written, int first, params string[] known)
     {
-        var items = ItemsOf(written, () => $"{function}: options come in pairs of a name and a value");
+        var items = ItemsOf(written);
         var options = new Dictionary<string, (SExprBase, int)>(StringComparer.Ordinal);
         var list = known.Select(k => ":" + k).ToList();
         for (var i = 0; i < items.Count; i += 2)
@@ -133,12 +133,14 @@ public sealed partial class Evaluator
 
         var suffix = "-right";
         if (options.TryGetValue("suffix", out var ending))
-            suffix = ending.Value is StringValue { Value: { Length: > 0 } text }
-                ? text
-                : throw About(
+        {
+            if (ending.Value is StringValue text && text.Value.Length > 0) suffix = text.Value;
+            else
+                throw About(
                     $"{function}: :suffix is a string that is not empty, but was given {Blame.Shown(ending.Value)}",
                     Spot.Arg(ending.Argument), "Type mismatch", $"this is {Blame.Describe(ending.Value)}",
                     "Give a string, such as :suffix \"-other\".");
+        }
 
         if (!options.TryGetValue("on", out var on))
         {
@@ -365,7 +367,7 @@ public sealed partial class Evaluator
                         ? call => CallFault.Rewrite("Put the names in a vector:", call, 1, $"#({Blame.Shown(call[2])})")
                         : null
                 });
-        var wanted = ItemsOf(written, () => "");
+        var wanted = ItemsOf(written);
         if (wanted.Count == 0)
             throw About($"{function} needs at least one column to turn into rows", Spot.Arg(1), "Missing columns",
                 "this is empty", "Name the columns to turn into rows, such as #(:q1 :q2).");
@@ -517,6 +519,7 @@ public sealed partial class Evaluator
         }
 
         FrameColumn combined;
+        EvalException? broke = null;
         if (summary is { } chosen)
         {
             try
@@ -528,9 +531,13 @@ public sealed partial class Evaluator
             }
             catch (EvalException e) when (!e.Position.IsKnown)
             {
-                throw About($"{function}: {e.Detail}", Spot.Arg(how.Argument), "Type mismatch",
-                    $":{values.Name} is a {TypeName(values.Type)} column", "Use :count, :first or :last for it.");
+                (broke, combined) = (e, null!);
             }
+
+            // Thrown out of the catch, so that it is placed here.
+            if (broke is not null)
+                throw About($"{function}: {broke.Detail}", Spot.Arg(how.Argument), "Type mismatch",
+                    $":{values.Name} is a {TypeName(values.Type)} column", "Use :count, :first or :last for it.");
         }
         else if (combine is not null)
         {
@@ -566,19 +573,22 @@ public sealed partial class Evaluator
     // is a built-in or takes the wrong number of arguments, goes where the function was given.
     private SExprBase Combined(SExprBase combine, SExprBase values, int argument)
     {
+        EvalException broke;
         try
         {
             return Invoke(combine, [values], default);
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            var said = FailedIn(e, "f/pivot-wider: the :combine function failed", "this :combine function failed",
-                "f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).");
-            throw EvalException.About(said.Message,
-                new CallFault(Spot.Arg(argument), said.Shown.Title, said.Shown.Primary!.Text!)
-                {
-                    Hint = said.Shown.Hint, Whole = said.Shown
-                }, e.InnerException);
+            broke = e;
         }
+
+        var said = FailedIn(broke, "f/pivot-wider: the :combine function failed", "this :combine function failed",
+            "f/pivot-wider calls it with one argument, a vector of the values that share a cell, such as (lambda (values) (first values)).");
+        throw EvalException.About(said.Message,
+            new CallFault(Spot.Arg(argument), said.Shown.Title, said.Shown.Primary!.Text!)
+            {
+                Hint = said.Shown.Hint, Whole = said.Shown
+            }, broke.InnerException);
     }
 }

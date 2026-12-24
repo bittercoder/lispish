@@ -1,9 +1,0 @@
-error: Option without a value
-  ┌─ input:2:18
-  │
-2 │ (f/parse-csv "a" :separator)
-  │                  ^^^^^^^^^^ no value follows this
-
-f/parse-csv: the option :separator has no value
-
-Put a value after :separator.

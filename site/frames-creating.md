@@ -15,7 +15,7 @@ values can be any sequence, and every column needs the same number of them.
 ```lisp
 (require lispish.frames :as f)
 (f/columns :fruit #("apple" "pear") :price #(0.50M))
-;error> f/columns: column :price has 1 value, but :fruit has 2
+;error> f/columns: column :price needs 2 values, one per row like :fruit, but it has 1
 ```
 
 ## From rows

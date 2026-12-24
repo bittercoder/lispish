@@ -1,9 +1,0 @@
-error: Expected a column name
-  ┌─ input:3:10
-  │
-3 │ (f/agg t (count) :n)
-  │          ^^^^^^^ this is not a name
-
-f/agg: expected a name for a column, but was given (count)
-
-Each summary needs a name before it, as :n (count).

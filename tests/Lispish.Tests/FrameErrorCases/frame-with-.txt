@@ -1,9 +1,0 @@
-error: Expected a frame
-  ┌─ input:3:9
-  │
-3 │ (f/with 5 :x 1)
-  │         ^ this is an Integer
-
-f/with: expected a frame, but was given 5
-
-Make one with f/columns, f/rows, f/from or f/read.

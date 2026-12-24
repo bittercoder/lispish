@@ -1,5 +1,12 @@
-error: f/columns: column :b has 1 value, but :a has 2
-  ┌─ frames-uneven.lsp:2:1
+error: Columns of different lengths
+  ┌─ frames-uneven.lsp:2:25
   │
 2 │ (f/columns :a #(1 2) :b #(1))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │               ------ 2 values, one per row
+  │                         ^^^^ 1 value for :b
+
+f/columns: column :b needs 2 values, one per row like :a, but it has 1
+
+Add the value to :b, or nil where there is none:
+
+    (f/columns :a #(1 2) :b #(1 nil))

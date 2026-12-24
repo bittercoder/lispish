@@ -1,0 +1,9 @@
+error: Cannot write as JSON
+  ┌─ frames-to-json-value.lsp:3:12
+  │
+3 │ (f/to-json (f/columns :a (vector (new System.IO.MemoryStream))))
+  │            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a value in this has no JSON form
+
+f/to-json: a value in the frame cannot be written as JSON
+
+Drop the column that holds it, with f/drop, or make it a string with f/with.

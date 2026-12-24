@@ -1,0 +1,9 @@
+error: Numeric overflow
+  ┌─ frames-with-overflow.lsp:3:14
+  │
+3 │ (f/with t :x (* :units 79228162514264337593543950335M))
+  │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a result here is too large for its type
+
+A result is too large for the type of its column
+
+Make one of the numbers a double first, such as (double :units).

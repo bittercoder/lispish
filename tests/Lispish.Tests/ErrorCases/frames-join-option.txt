@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ frames-join-option.lsp:3:24
+  │
+3 │ (f/join t t :on :units :hwo :left)
+  │                        ^^^^ f/join has no :hwo option
+
+f/join: there is no option :hwo; the options are :on :how :suffix
+
+Did you mean :how?

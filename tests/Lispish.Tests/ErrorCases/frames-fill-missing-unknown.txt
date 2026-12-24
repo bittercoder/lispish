@@ -1,0 +1,9 @@
+error: Unknown column
+  ┌─ frames-fill-missing-unknown.lsp:3:19
+  │
+3 │ (f/fill-missing t :nope 1)
+  │                   ^^^^^ the frame has no :nope column
+
+f/fill-missing: there is no column :nope; the columns are :fruit :units
+
+Use :fruit or :units.

@@ -1,9 +1,0 @@
-error: Unknown column
-  ┌─ input:3:13
-  │
-3 │ (f/rename t :unit :q)
-  │             ^^^^^ the frame has no :unit column
-
-f/rename: there is no column :unit; the columns are :fruit :units
-
-Did you mean :units?

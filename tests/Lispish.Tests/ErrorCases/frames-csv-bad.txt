@@ -1,5 +1,9 @@
-error: f/parse-csv: line 2 has 1 field, but the header has 2
-  ┌─ frames-csv-bad.lsp:2:1
+error: Rows of different lengths
+  ┌─ frames-csv-bad.lsp:2:14
   │
 2 │ (f/parse-csv "a,b\n1\n")
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  │              ^^^^^^^^^^ line 2 of the data has 1 field
+
+f/parse-csv: line 2 has 1 field, but the header has 2
+
+Add a field to line 2, left empty where there is no value.

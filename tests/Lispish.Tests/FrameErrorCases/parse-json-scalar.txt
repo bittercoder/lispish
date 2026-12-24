@@ -1,9 +1,0 @@
-error: Wrong shape of data
-  ┌─ input:2:15
-  │
-2 │ (f/parse-json 5)
-  │               ^ this is neither an array nor an object
-
-f/parse-json: expected an array or an object, but was given 5
-
-Give an array of objects, an array of arrays whose first is the names, {"columns": [...], "rows": [...]}, or an object with an array of values for each name.

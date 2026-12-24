@@ -1,9 +1,0 @@
-error: Expected a sequence
-  ┌─ input:2:9
-  │
-2 │ (f/from 5)
-  │         ^ this is an Integer
-
-f/from: expected a sequence of records, maps or .NET objects, but was given 5
-
-Give a vector of maps, such as #({:fruit "apple"} {:fruit "pear"}).

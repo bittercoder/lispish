@@ -1,0 +1,9 @@
+error: Name without a summary
+  ┌─ frames-agg-no-summary.lsp:3:10
+  │
+3 │ (f/agg t :n)
+  │          ^^ no summary follows this name
+
+f/agg takes a name and a summary in pairs, but :n has no summary
+
+Put a summary after it, as :n (sum :units), or as :n (count).

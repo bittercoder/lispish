@@ -1,0 +1,9 @@
+error: Rows of different lengths
+  ┌─ frames-parse-markdown-long-line.lsp:2:19
+  │
+2 │ (f/parse-markdown "|a|\n|-|\n|1|2|")
+  │                   ^^^^^^^^^^^^^^^^^ line 3 of the data has 2 cells
+
+f/parse-markdown: line 3 has 2 cells, but the header has 1
+
+Take the extra cells off line 3, or add their names to the header. A pipe in a cell is written \|.

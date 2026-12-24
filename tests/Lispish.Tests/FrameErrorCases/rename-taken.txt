@@ -1,9 +1,0 @@
-error: Two columns of one name
-  ┌─ input:3:20
-  │
-3 │ (f/rename t :units :fruit)
-  │                    ^^^^^^ there would be two :fruit columns
-
-f/rename: two columns would be named :fruit
-
-Choose another name, or rename :fruit in the same call.

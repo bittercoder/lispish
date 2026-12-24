@@ -1,9 +1,0 @@
-error: Values that cannot be compared
-  ┌─ input:3:18
-  │
-3 │ (f/agg n :m (max :a))
-  │                  ^^ not all of these can be compared
-
-f/agg: cannot compare 2 with "x"
-
-Make them one type first with f/with, or use (first :a) or (n-distinct :a).
