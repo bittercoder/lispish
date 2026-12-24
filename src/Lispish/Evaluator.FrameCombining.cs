@@ -288,6 +288,9 @@ public sealed partial class Evaluator
     {
         const string function = "f/pivot-longer";
         var frame = FrameArgument(function, value, 0);
+        if (written is not (VectorValue or List))
+            throw EvalException.ForArgument(1,
+                $"{function}: expected a vector of column names, as #(:q1 :q2), but was given {Blame.Shown(written)}");
         var wanted = ItemsOf(written, () => $"{function}: expected a vector of column names, as #(:q1 :q2)");
         if (wanted.Count == 0)
             throw EvalException.ForArgument(1, $"{function} needs at least one column to turn into rows");
@@ -299,7 +302,13 @@ public sealed partial class Evaluator
         string Name(string option, string otherwise)
         {
             var (name, argument) = options.TryGetValue(option, out var given)
-                ? (ColumnName(function, given.Value), given.Argument)
+                ? (given.Value switch
+                {
+                    KeywordValue keyword => keyword.Name,
+                    StringValue text => text.Value,
+                    var other => throw EvalException.ForArgument(given.Argument,
+                        $"{function}: :{option} is a column name, a keyword or a string, but was given {Blame.Shown(other)}")
+                }, given.Argument)
                 : (otherwise, 1);
             return names.Add(name)
                 ? name
