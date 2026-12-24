@@ -6,9 +6,10 @@ public sealed partial class Evaluator
     [ThreadStatic] internal static Evaluator? Current;
 
     /// <summary>
-    /// What is told of an error in a function that .NET called on a thread of its own, such as a timer's, through a
-    /// delegate that returns nothing. Nothing there can catch it, and .NET would end the process. Unless this is set the
-    /// error is thrown to the caller, which suits a program that hosts the evaluator and calls its own delegates.
+    /// What is told of an error in a function that .NET called where nothing could catch it, through a delegate that
+    /// returns nothing: a thread, a timer or the thread pool, or an event handler that no task is running. .NET would
+    /// end the process. Any other caller, such as a task, has the error thrown to it, as every caller does unless this is
+    /// set, which suits a program that hosts the evaluator and calls its own delegates.
     /// </summary>
     public Action<Exception>? UnhandledCallbackError { get; set; }
 

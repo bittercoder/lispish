@@ -212,4 +212,94 @@ public sealed class CrashTests
         thread.Join();
         Assert.Equal("The code is nested too deeply", Assert.IsType<EvalException>(thrown).Detail);
     }
+
+    // A task keeps what its delegate threw for whoever waits for it, so it must be thrown and not reported.
+    [Theory]
+    [InlineData("(await (System.Threading.Tasks.Task:Run (as System.Action (lambda () (first 5)))))")]
+    [InlineData("(define t (new System.Threading.Tasks.Task (as System.Action (lambda () (first 5)))))\n(.Start t)\n(await t)")]
+    [InlineData("(await (.StartNew System.Threading.Tasks.Task:Factory (as System.Action (lambda () (first 5)))))")]
+    public void An_error_in_an_action_that_a_task_runs_reaches_what_awaits_it(string source)
+    {
+        using var own = new Evaluator();
+        own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
+        var error = Assert.Throws<EvalException>(() => own.EvalAll(source));
+        Assert.Contains("first: expected a list", error.Detail);
+    }
+
+    [Fact]
+    public void An_error_in_an_action_reaches_a_method_that_catches_on_its_own_thread()
+    {
+        using var own = new Evaluator();
+        own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
+        Assert.Contains("first: expected a list", own.EvalAll(
+            "(Lispish.Tests.OwnThread:Run (lambda () (first 5)))").ToSyntax());
+    }
+
+    // An event that a task raises, too.
+    [Fact]
+    public void An_error_in_a_handler_of_an_event_raised_in_a_task_reaches_what_awaits_it()
+    {
+        using var own = new Evaluator();
+        own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
+        Assert.Throws<EvalException>(() => own.EvalAll(
+            "(define r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (lambda () (first 5)))\n(await (.RingInATask r))"));
+    }
+
+    // What nothing outside .NET itself would catch, and what an event raises on a thread, is still reported.
+    [Theory]
+    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
+        + "(define t (new System.Threading.Timer (lambda (s) (try (first 5) (finally (.Set done))))))\n"
+        + "(.Change t 1 -1)\n(.Wait done)\n(.Wait (System.Threading.Tasks.Task:Delay 200))")]
+    [InlineData("(define r (new Lispish.Tests.OwnThread))\n(add! (.Rang r) (lambda () (first 5)))\n(.RingOnAThread r)")]
+    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
+        + "(define t (new System.Timers.Timer 1.0))\n(set! (.AutoReset t) false)\n"
+        + "(add! (.Elapsed t) (lambda (s e) (try (first 5) (finally (.Set done)))))\n"
+        + "(.Start t)\n(.Wait done)\n(.Wait (System.Threading.Tasks.Task:Delay 200))")]
+    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
+        + "(System.Threading.ThreadPool:RegisterWaitForSingleObject (.WaitHandle done) "
+        + "(lambda (s timed-out) (first 5)) nil 1 true)\n(.Wait (System.Threading.Tasks.Task:Delay 300))")]
+    [InlineData("(define source (new System.Threading.CancellationTokenSource))\n"
+        + "(.Register (.Token source) (as System.Action (lambda () (first 5))))\n(.CancelAfter source 1)\n"
+        + "(.Wait (System.Threading.Tasks.Task:Delay 300))")]
+    public void An_error_that_nothing_would_see_is_still_reported(string source)
+    {
+        using var own = new Evaluator();
+        var reported = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        own.UnhandledCallbackError = reported.Enqueue;
+        own.EvalAll(source);
+        Assert.Contains("first: expected a list", Assert.IsType<EvalException>(Assert.Single(reported)).Detail);
+    }
+}
+
+public sealed class OwnThread
+{
+    public event Action? Rang;
+
+    public static string Run(Action action)
+    {
+        var caught = "nothing was thrown";
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                caught = e.Message;
+            }
+        });
+        thread.Start();
+        thread.Join();
+        return caught;
+    }
+
+    public Task RingInATask() => Task.Run(() => Rang?.Invoke());
+
+    public void RingOnAThread()
+    {
+        var thread = new Thread(() => Rang?.Invoke());
+        thread.Start();
+        thread.Join();
+    }
 }

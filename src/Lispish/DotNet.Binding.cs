@@ -261,14 +261,11 @@ internal static partial class DotNet
 
     private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
-        var waited = WaitedFor.Value;
-        if (Waits(chosen.Method)) WaitedFor.Value = chosen.Arguments;
         var result = UsesSpans(chosen.Method)
             ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
             : Guard(name, () => chosen.Method is ConstructorInfo constructor
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
             : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
-        WaitedFor.Value = waited;
         if (chosen.Outputs.Length == 0) return ToLispish(result);
 
         // The return value, if there is one, then what was left in each out and ref parameter.

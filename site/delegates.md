@@ -45,6 +45,20 @@ or as `Type:Event` for a static one. To remove a handler, pass the same function
 ;=> "Emma"
 ```
 
+## Errors in callbacks
+
+An error in a function that .NET calls is thrown to the .NET code that called it. A task keeps the error, so `await`
+throws it.
+
+```lisp
+(try (await (System.Threading.Tasks.Task:Run (as System.Action (lambda () (first 5)))))
+  (catch System.Exception e "caught"))
+;=> "caught"
+```
+
+A thread, a timer or the thread pool has nothing to catch the error. Nor does an event handler that .NET calls on a
+thread outside a task. In a script or the REPL, Lispish then prints the error and carries on.
+
 ## out and ref parameters
 
 A method with `out` or `ref` parameters returns a list: its result, unless it's `void`, then each `out` and `ref`

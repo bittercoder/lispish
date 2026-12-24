@@ -63,13 +63,6 @@ internal static partial class DotNet
         }
     }
 
-    // What was given to a call that waits for the threads it calls them on, as Parallel.For does, and throws what they
-    // threw. It flows to those threads.
-    private static readonly AsyncLocal<object?[]?> WaitedFor = new();
-
-    private static bool Waits(MethodBase method) =>
-        method.DeclaringType == typeof(Parallel) || method.DeclaringType == typeof(ParallelEnumerable);
-
     private static Delegate MakeDelegate(Evaluator evaluator, SExprBase function, Type type)
     {
         var signature = Signature(type)!;
@@ -79,15 +72,15 @@ internal static partial class DotNet
         // Not the evaluator or the function, which the delegate must not hold once the evaluator is disposed.
         var link = evaluator.LinkForDotNet(function);
         Delegate? self = null;
-        Func<object?[], object?> call = args =>
+        Func<object?[], object?>? call = null;
+        call = args =>
         {
             // What returns nothing may be a callback that nothing catches the errors of, so it does nothing.
             if (!link.TryGet(out var evaluator, out var function))
                 return returns == typeof(void) ? null : throw Disposed();
 
-            // With no evaluation on this thread, nothing is waiting here for what a void callback throws.
-            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report
-                && !(WaitedFor.Value?.Contains(self) ?? false))
+            // With no evaluation on this thread, there may be no .NET caller either that could catch what is thrown.
+            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report)
             {
                 try
                 {
@@ -96,6 +89,7 @@ internal static partial class DotNet
                 }
                 catch (Exception e) when (!ProcessSystem.CannotBeCaught(e))
                 {
+                    if (!NothingWouldSee(self!, call!)) throw;
                     report(e);
                 }
 

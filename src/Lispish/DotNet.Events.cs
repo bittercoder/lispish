@@ -31,6 +31,7 @@ internal static partial class DotNet
     {
         if (!TryConvert(handler, found.EventHandlerType!, out var converted) || converted.Value is null)
             throw new EvalException($"{name} cannot be given {handler.ToSyntax()}", default);
+        if (add) Handlers.AddOrUpdate((Delegate)converted.Value, true);
         Guard(name, () =>
         {
             (add ? found.AddMethod! : found.RemoveMethod!).Invoke(receiver, [converted.Value]);
