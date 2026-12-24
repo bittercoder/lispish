@@ -6,5 +6,5 @@ error: The stack is full after N nested calls. Recursion that is not a tail call
 
 Called from:
 
-    recur-depth.lsp:1:20, calling f (375 times)
+    recur-depth.lsp:1:20, calling f (N times)
     recur-depth.lsp:2:1, calling f

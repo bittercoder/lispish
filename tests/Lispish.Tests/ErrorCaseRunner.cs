@@ -103,7 +103,7 @@ public static partial class ErrorCaseRunner
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
                     .Replace(folder + Path.DirectorySeparatorChar, "");
                 // How deep the stack goes depends on the machine that runs it.
-            text = Depth().Replace(text, "after N nested calls");
+            text = Times().Replace(Depth().Replace(text, "after N nested calls"), "(N times)");
             return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
             }
 
@@ -202,5 +202,6 @@ public static partial class ErrorCaseRunner
     [GeneratedRegex(@"(LispishDefined\.\w+?)_v\d+")] private static partial Regex Redefined();
     [GeneratedRegex(@"#<pid \d+>")] private static partial Regex Pid();
     [GeneratedRegex(@"after \d+ nested calls")] private static partial Regex Depth();
+    [GeneratedRegex(@"\(\d{3,} times\)")] private static partial Regex Times();
     [GeneratedRegex(@"spawn|\(go\b|go-loop|async|flow/|thread|\bserver\b")] private static partial Regex Concurrent();
 }
