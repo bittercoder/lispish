@@ -34,8 +34,13 @@ break.
 ;=> "fruit,count\n\"apple, red\",3\npear,\n"
 ```
 
-A quoted empty field, `""`, is empty text in a text column and missing in any other. A row with too many or too few
-fields is an error that gives its line.
+A quoted empty field, `""`, is empty text in a text column and missing in any other. Blank lines are skipped, except in
+a file with one column, where each is a missing value. A name that's empty becomes `column` and its position, and a
+repeated name gets `_2`, `_3` and so on.
+
+### Rows that don't fit the header
+
+A row with fewer or more fields than the header is an error that gives its line.
 
 ```lisp
 (require lispish.frames :as f)
@@ -43,8 +48,19 @@ fields is an error that gives its line.
 ;error> f/parse-csv: line 3 has 1 field, but the header has 2
 ```
 
-Blank lines are skipped, except in a file with one column, where each is a missing value. A name that's empty becomes
-`column` and its position, and a repeated name gets `_2`, `_3` and so on.
+`:short-rows` and `:long-rows` say what to do instead. `f/parse-csv`, `f/read` and `f/scan` take both.
+
+| Option | `:error` (the default) | Other values |
+|---|---|---|
+| `:short-rows` | throws | `:fill` reads the missing values as `nil`, `:skip` leaves the row out |
+| `:long-rows` | throws | `:truncate` drops the extra values, `:skip` leaves the row out |
+
+```lisp
+(require lispish.frames :as f)
+
+(f/to-csv (f/parse-csv "a,b\n1,2\n3\n4,5,6" :short-rows :fill :long-rows :truncate))
+;=> "a,b\n1,2\n3,\n4,5\n"
+```
 
 ## Markdown and HTML tables
 
@@ -171,6 +187,26 @@ as `:double`. Pass `:types` to keep them.
 
 For another name, give `:format` as `:csv`, `:tsv`, `:markdown`, `:html` or `:json`. The other options are those of the
 format, so `(f/read "log.txt" :format :csv :separator ";")` works.
+
+`:format` also takes a media type, such as the `Content-Type` of a web response.
+
+```lisp
+(require lispish.frames :as f)
+(define fruit (f/columns :fruit #("apple" "pear")))
+
+(f/write fruit "fruit" :format "text/csv")
+(f/read "fruit" :format "text/csv; charset=utf-8")
+```
+
+| Media type | Format |
+|---|---|
+| `text/csv` | `:csv` |
+| `text/tab-separated-values` | `:tsv` |
+| `text/markdown` | `:markdown` |
+| `text/html` | `:html` |
+| `application/json`, or a type that ends `+json` | `:json` |
+
+Files are UTF-8, so any other `charset` is an error. Other parameters are ignored.
 
 A relative path is from the current folder, not from the folder of your program. In the browser, files are
 [kept in memory](browser.md#your-files).
