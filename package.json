@@ -7,7 +7,7 @@
     "clean": "dotnet clean Lispish.slnx && dotnet clean Lispish.slnx -c Release && node -e \"fs.rmSync('artifacts', { recursive: true, force: true })\"",
     "test": "pnpm run test:dotnet && pnpm run test:js && pnpm run test:wasm",
     "test:dotnet": "dotnet test",
-    "test:js": "node --test \"tests/Lispish.Wasm.Smoke/*.test.mjs\" \"editors/vscode/test/*.test.mjs\"",
+    "test:js": "node --test \"tests/Lispish.Wasm.Smoke/*.test.mjs\" \"tests/Versioning/*.test.mjs\" \"editors/vscode/test/*.test.mjs\"",
     "test:panel-dom": "node editors/vscode/scripts/panel-dom-check.mjs",
     "test:wasm": "dotnet publish src/Lispish.Wasm -c Release && node tests/Lispish.Wasm.Smoke/smoke.mjs",
     "bench": "dotnet run -c Release --project benchmarks/Lispish.Benchmarks -- --filter \"*\"",
