@@ -1,0 +1,99 @@
+# Large files
+
+`f/sink` runs a [lazy plan](frames-lazy.md) and writes its rows to a file a *batch* at a time. A batch is a group of
+rows, 20,000 unless you set `:batch`. Use it for a file that's too big to read into memory.
+
+```lisp
+(require lispish.frames :as f)
+(f/write (f/columns :product #("apple" "pear" "fig") :units #(3 0 5)) "sales.csv")
+
+(-> (f/scan "sales.csv")
+    (f/where (> :units 0))
+    (f/with :pairs (quot :units 2))
+    (f/sink "sold.csv"))
+;=> 2
+```
+
+`f/sink` returns the number of rows it wrote. It writes CSV and TSV. The file is replaced only after every row is
+written, so a sink that fails leaves what was there. That also means a plan can write over the file it reads.
+
+## What stays in memory
+
+Most steps work on one batch and then drop it. `f/explain` marks the steps that keep more than that.
+
+```lisp
+(require lispish.frames :as f)
+(f/write (f/columns :region #("north" "south") :units #(3 5)) "sales.csv")
+
+(-> (f/scan "sales.csv")
+    (f/where (> :units 0))
+    (f/group-by :region)
+    (f/agg :total (sum :units) :middle (median :units))
+    (f/sort-by :total)
+    (f/explain))
+;out> scan "sales.csv"
+;out> where (> :units 0)
+;out> group-by :region
+;out> agg :total (sum :units) :middle (median :units)  ; holds a row for each group and every value for median
+;out> sort-by :total  ; holds every row
+```
+
+| Step | What it keeps |
+| --- | --- |
+| `f/where`, `f/with`, `f/select`, `f/drop`, `f/rename`, `f/head` | one batch |
+| `f/drop-missing`, `f/fill-missing`, `f/pivot-longer` | one batch |
+| `f/join` with `:inner`, `:left`, `:semi` or `:anti` | the whole right side |
+| `f/group-by` then `f/agg` | a row for each group |
+| `median` and `n-distinct` in that `f/agg` | also every value, or each different value |
+| `f/tail` | the last rows |
+
+Other steps hold every row that reaches them. These include `f/sort-by`, `f/distinct`, `f/append`, `f/describe`,
+`f/pivot-wider` and a `:right` or `:full` join. So does a summary in `f/where` or `f/with`, and your own function of a
+column in `f/agg`. JSON, Markdown and HTML files are always read whole.
+
+## Column types
+
+`f/sink` reads a CSV file once to [find its column types](frames-creating.md#column-types), then again for the rows.
+Every batch has the same types. It reads the file only once if you give `:infer false`, or `:types` for every column you
+use and none of them is `:date`.
+
+A column that `f/with` computes gets its type from its values. Where a later step reads it, every batch has to give it
+the same type.
+
+```lisp
+(require lispish.frames :as f)
+(f/write (f/columns :units #(3 0 5)) "sales.csv")
+
+(-> (f/scan "sales.csv")
+    (f/with :price (if (> :units 4) 0.5 1))
+    (f/with :cost (* :units :price))
+    (f/sink "costs.csv" :batch 1))
+;error> f/sink: :price is int in some rows and double in others, so it cannot be read a batch at a time (line 4 of sales.csv)
+```
+
+Writing `1.0` instead of `1` fixes this one.
+
+## Errors and limits
+
+An error from a step names the line of the file, as above. `f/head` stops reading once it has its rows, so it doesn't
+check the lines after them. It reads on if an earlier step computes a column whose type isn't known in advance.
+
+A record of a CSV or TSV file can have 1,000,000 characters. This stops a quote that's never closed from reading the
+rest of the file into memory. Pass `:max-record` to `f/scan` or `f/read` for longer records.
+
+## Batches in your own code
+
+[`f/batch`](frames-channels.md#batches) also takes a plan. It returns a channel of frames and runs the plan as you take
+them.
+
+```lisp
+(require lispish.frames :as f)
+(f/write (f/columns :units #(3 0 5 2)) "sales.csv")
+
+(define batches (f/batch 2 (f/where (f/scan "sales.csv") (> :units 0))))
+(map f/shape (await (ch/into #() batches)))
+;=> (#(2 1) #(1 1))
+```
+
+`f/collect` also reads in batches when a plan filters a CSV or TSV file before doing anything else to it. It keeps only
+the rows that pass.

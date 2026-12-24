@@ -51,9 +51,11 @@ Each `f/collect` reads the file again.
       (f/explain)))
 ;out> scan "sales.csv", reading 2 of 3 columns: :product :units
 ;out> where (> :units 0)  ; moved before sort-by
-;out> sort-by :product
+;out> sort-by :product  ; holds every row
 ;out> select :product :units
 ```
+
+A note after `;` also says when [`f/sink`](frames-streaming.md#what-stays-in-memory) has to keep rows.
 
 Here `:price` is never read into the frame, and rows are dropped before the sort. Only CSV and TSV files can leave
 columns out. Other formats are read whole.

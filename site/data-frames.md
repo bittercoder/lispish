@@ -17,7 +17,8 @@ The page draws the frame that the example returns. A frame never changes, so you
 filtering and sorting, [grouping](frames-grouping.md) for totals, [joining and reshaping](frames-joining.md) to
 combine frames, and [showing a frame](frames-showing.md) for how it's drawn. To build a frame from a channel or a flow,
 see [frames from rows as they arrive](frames-channels.md).
-To read only what you use of a large file, write a [lazy plan](frames-lazy.md).
+To read only what you use of a large file, write a [lazy plan](frames-lazy.md). For a file too big for memory, see
+[Large files](frames-streaming.md).
 
 ## Rows
 

@@ -31,7 +31,7 @@ throws it, so a short table can't pass for a complete one.
 ## Batches
 
 `(f/batch n source)` returns a channel of frames with `n` rows each. The last one holds what's left. The source is a
-frame or a channel of rows.
+frame, a channel of rows or a [plan that reads a large file](frames-streaming.md#batches-in-your-own-code).
 
 ```lisp
 (require lispish.frames :as f)

@@ -75,6 +75,7 @@ frames-joining.md
 frames-showing.md
 frames-channels.md
 frames-lazy.md
+frames-streaming.md
 [Macros]
 macros.md
 templates.md
