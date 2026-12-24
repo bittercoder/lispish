@@ -179,6 +179,32 @@ public sealed partial class AdapterTests
         _client.Event("terminated");
     }
 
+    [Theory]
+    [InlineData("(= itme 1)", null, "The breakpoint condition (= itme 1) failed: Unbound symbol: itme")]
+    [InlineData("(= item", null, "The breakpoint condition (= item failed: ")]
+    [InlineData(null, "every", "The hit count every is not one: write a number, or ==, >, >=, <, <= or % before one")]
+    public void ABreakpointThatCannotBeTestedStopsOnceAndSaysWhy(string? condition, string? hits, string said)
+    {
+        StartChain(Chain, null, functions: [("flow:chain/inc1", condition, hits)]);
+        var stopped = _client.Event("stopped")["body"]!;
+        Assert.StartsWith(said, stopped["description"]!.GetValue<string>());
+        _client.Request("continue");
+        _client.Event("terminated"); // and not stopped again for the other two items
+        Assert.Equal("#(3 5 7)", Eval("result"));
+    }
+
+    [Theory]
+    [InlineData("(= item", null)]
+    [InlineData(null, "every")]
+    public void ABreakpointThatCannotBeReadIsNotVerified(string? condition, string? hits)
+    {
+        var answer = StartChain(Chain, null, functions: [("flow:chain/inc1", condition, hits)]);
+        var breakpoint = answer["body"]!["breakpoints"]![0]!;
+        Assert.False(breakpoint["verified"]!.GetValue<bool>());
+        Assert.NotEmpty(breakpoint["message"]!.GetValue<string>());
+        ReleaseAll();
+    }
+
     [Fact]
     public void AConditionOnAnOrdinaryLineIsNotVerified()
     {

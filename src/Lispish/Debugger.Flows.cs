@@ -12,6 +12,7 @@ public sealed class FlowBreakpoint
 {
     private SExprBase? _condition;
     private int _hits;
+    private int _reported;
 
     private FlowBreakpoint(string? flow, string? node, string? source, int line, string? condition, string? hitCondition, bool onError)
     {
@@ -30,6 +31,32 @@ public sealed class FlowBreakpoint
     public string? HitCondition { get; }
 
     public bool OnError { get; }
+
+    /// <summary>Why the condition or hit count cannot be tested, as far as can be told before an item arrives.</summary>
+    public string? Problem
+    {
+        get
+        {
+            if (Condition is not null)
+            {
+                try
+                {
+                    Parser.Parse(Condition);
+                }
+                catch (ParseException e)
+                {
+                    return ConditionFailed(e);
+                }
+            }
+
+            return HitCondition is { } hits && !TryReadHits(hits, out _, out _)
+                ? $"The hit count {hits} is not one: write a number, or ==, >, >=, <, <= or % before one"
+                : null;
+        }
+    }
+
+    private string ConditionFailed(Exception e) =>
+        $"The breakpoint condition {Condition} failed: {(e is EvalException error ? error.Detail : e.Message)}";
 
     /// <summary>The breakpoint of a name such as <c>flow:orders/validate</c>, or <c>flow:orders/validate!error</c>. Null if it is not one.</summary>
     public static FlowBreakpoint? Named(string name, string? condition = null, string? hitCondition = null)
@@ -68,42 +95,54 @@ public sealed class FlowBreakpoint
             && string.Equals(loc[..colon], source, StringComparison.Ordinal);
     }
 
-    // Whether the condition holds for the item, as a person who wrote a condition that fails would want: it does.
-    internal bool Holds(Evaluator evaluator, SExprBase item)
+    // Whether to stop for the item that has arrived. One whose condition or hit count cannot be tested stops the first
+    // time, to say why, and not again.
+    internal bool Stops(Evaluator evaluator, SExprBase item, out string? problem)
     {
-        if (Condition is null) return true;
-        try
+        problem = null;
+        if (Condition is not null)
         {
-            _condition ??= Parser.Parse(Condition);
-            var scope = new Environment(evaluator.GlobalScope);
-            scope.Define("item", item);
-            return Evaluator.IsTruthy(Debugger.Quietly(() => evaluator.EvalInScope(_condition, scope)));
+            try
+            {
+                _condition ??= Parser.Parse(Condition);
+                var scope = new Environment(evaluator.GlobalScope);
+                scope.Define("item", item);
+                if (!Evaluator.IsTruthy(Debugger.Quietly(() => evaluator.EvalInScope(_condition, scope)))) return false;
+            }
+            catch (Exception e) when (e is EvalException or ParseException)
+            {
+                return Report(ConditionFailed(e), out problem);
+            }
         }
-        catch (Exception e) when (e is EvalException or ParseException)
-        {
-            return true;
-        }
-    }
 
-    // Counts a time the breakpoint counted, and says whether it stops now.
-    internal bool Hit()
-    {
         var count = Interlocked.Increment(ref _hits);
         if (HitCondition is not { } text) return true;
-        text = text.Trim();
-        var number = text.TrimStart('=', '<', '>', '%').Trim();
-        if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return true;
-        var op = text[..(text.Length - number.Length)].Trim();
+        if (!TryReadHits(text, out var op, out var n)) return Report(Problem!, out problem);
         return op switch
         {
-            "" or "==" or "=" => count == n,
             ">=" => count >= n,
             ">" => count > n,
             "<=" => count <= n,
             "<" => count < n,
             "%" => n > 0 && count % n == 0,
-            _ => true,
+            _ => count == n,
         };
+    }
+
+    private bool Report(string why, out string? problem)
+    {
+        var first = Interlocked.Exchange(ref _reported, 1) == 0;
+        problem = first ? why : null;
+        return first;
+    }
+
+    private static bool TryReadHits(string text, out string op, out int count)
+    {
+        text = text.Trim();
+        var number = text.TrimStart('=', '<', '>', '%').Trim();
+        op = text[..(text.Length - number.Length)].Trim();
+        return int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out count)
+            && op is "" or "=" or "==" or ">=" or ">" or "<=" or "<" or "%";
     }
 }
 
@@ -170,9 +209,13 @@ public sealed partial class Debugger
         if (t_quiet) return;
         var all = _flowAll;
         FlowBreakpoint? stopAt = null;
+        string? why = null;
         foreach (var breakpoint in all)
-            if (breakpoint.Matches(flow, node, loc) && breakpoint.Holds(_evaluator, item) && breakpoint.Hit() && stopAt is null)
-                stopAt = breakpoint;
+            if (breakpoint.Matches(flow, node, loc) && breakpoint.Stops(_evaluator, item, out var problem))
+            {
+                stopAt ??= breakpoint;
+                why ??= problem;
+            }
         if (stopAt is null) return;
 
         var locals = new Environment(_evaluator.GlobalScope);
@@ -181,7 +224,7 @@ public sealed partial class Debugger
         locals.Define("node", new StringValue(node));
         locals.Define("flow", new StringValue(flow));
         locals.Define("stats", Quietly(stats));
-        Halt(flow, node, loc, locals, stopAt.Source is null ? StopReason.FunctionBreakpoint : StopReason.Breakpoint, null);
+        Halt(flow, node, loc, locals, stopAt.Source is null ? StopReason.FunctionBreakpoint : StopReason.Breakpoint, why);
     }
 
     // A node's function has failed on an item.
@@ -190,8 +233,11 @@ public sealed partial class Debugger
         if (t_quiet) return;
         var stop = _breakOnFlowError;
         foreach (var breakpoint in _flowAll)
-            if (breakpoint.MatchesError(flow, node) && breakpoint.Holds(_evaluator, item) && breakpoint.Hit())
+            if (breakpoint.MatchesError(flow, node) && breakpoint.Stops(_evaluator, item, out var problem))
+            {
                 stop = true;
+                if (problem is not null) message = $"{message}. {problem}";
+            }
         if (!stop) return;
 
         var locals = new Environment(_evaluator.GlobalScope);

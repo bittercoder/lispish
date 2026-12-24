@@ -360,7 +360,10 @@ internal sealed partial class Adapter(JsonRpc rpc)
         _debugger?.SetFlowLineBreakpoints(source, nodes.Select(r => FlowBreakpoint.AtLine(source, r.Line, r.Condition, r.Hits)));
         return new JsonObject
         {
-            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)(r.Condition is null && r.Hits is null || nodeLines.Contains(r.Line)
+            ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)(nodeLines.Contains(r.Line)
+                    && FlowBreakpoint.AtLine(source, r.Line, r.Condition, r.Hits).Problem is { } problem
+                ? new JsonObject { ["verified"] = false, ["line"] = r.Line, ["message"] = problem }
+                : r.Condition is null && r.Hits is null || nodeLines.Contains(r.Line)
                 ? new JsonObject { ["verified"] = true, ["line"] = r.Line }
                 : new JsonObject { ["verified"] = false, ["line"] = r.Line, ["message"] = "A condition or hit count works on the line of a node of a flow, not on other lines" }))]),
         };
@@ -376,7 +379,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             ["breakpoints"] = new JsonArray([..requested.Select(r => (JsonNode)(r is null
                 ? new JsonObject { ["verified"] = false, ["message"] = "A function breakpoint names a node of a flow, as flow:name/node, or flow:name/node!error" }
-                : new JsonObject { ["verified"] = true }))]),
+                : r.Problem is { } problem
+                    ? new JsonObject { ["verified"] = false, ["message"] = problem }
+                    : new JsonObject { ["verified"] = true }))]),
         };
     }
 
