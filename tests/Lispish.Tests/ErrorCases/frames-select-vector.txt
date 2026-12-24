@@ -2,7 +2,7 @@ error: Expected a column name
   ┌─ frames-select-vector.lsp:3:13
   │
 3 │ (f/select t #(:fruit :units))
-  │             ^^^^^^^^^^^^^^^^ this is a List
+  │             ^^^^^^^^^^^^^^^^ this is a Vector
 
 f/select: a column name is a keyword or a string, but was given #(:fruit :units)
 

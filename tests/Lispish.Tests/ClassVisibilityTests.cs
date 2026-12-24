@@ -30,7 +30,7 @@ public class ClassVisibilityTests
 
     [Fact]
     public void AnotherClassCannotCallBase() =>
-        Refused("base can only be used on an object of LispishDefined.Thief", Items + """
+        Refused("base can only be used on an object of Thief", Items + """
             (defclass Thief (method Steal (this other) void (base .InsertItem other 0 1)))
             (.Steal (new Thief) items)
             """.Replace("(this other)", "(this (other object))"));
@@ -48,7 +48,7 @@ public class ClassVisibilityTests
 
     [Fact]
     public void AnotherClassCannotRaiseTheEvent() =>
-        Refused("raise-event can only be used on an object of LispishDefined.Thief", Person + """
+        Refused("raise-event can only be used on an object of Thief", Person + """
             (defclass Thief (method Fake (this (other object)) void (raise-event other PropertyChanged other nil)))
             (.Fake (new Thief) p)
             """);

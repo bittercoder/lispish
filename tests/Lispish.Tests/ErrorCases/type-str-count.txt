@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (subs "hello" 2 99)
   │  ^^^^ nothing is named subs
+
+(.Substring s start length) gives part of a string, as in (.Substring "hello" 1 3).

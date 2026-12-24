@@ -1,5 +1,7 @@
-error: System.String:Format failed: Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
+error: Bad format string
   ┌─ fmt-bad.lsp:1:1
   │
 1 │ (format "{0" 1)
-  │ ^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^ "{0" is not a format string
+
+An argument is written {0}, and a brace to be shown is written twice, as {{ or }}.

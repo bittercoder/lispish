@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ match-record-typo.lsp:2:30
+  │
+2 │ (println (match (point 1 2) (piont p) p))
+  │                              ^^^^^ no type is named piont
+
+Did you mean point?

@@ -35,6 +35,8 @@ src/Lispish/Channels/ChanHandlers.cs | throw new ArgumentNullException(nameof(va
 src/Lispish/Core.cs | throw new InvalidOperationException($"Core file {file.Name} needs {need}, which there is no file for")
 src/Lispish/Core.cs | throw new InvalidOperationException($"Core files need each other: {string.Join(", ", cycle)}")
 src/Lispish/Core.cs | throw new InvalidOperationException($"{name}: needs expects names of files")
+src/Lispish/DotNet.Binding.cs | throw Failed(name, e)
+src/Lispish/DotNet.Binding.cs | throw Failed(name, inner)
 src/Lispish/DotNet.Binding.cs | throw UnknownMember(type, name, false, default, $"{NameOf(type)} has no public instance member named {name}")
 src/Lispish/DotNet.Binding.cs | throw UnknownMember(type, symbol.Name, true, default, $"{symbol.Package} has no public static member named {symbol.Name}")
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"Cannot use {dotted} on {args[0].ToSyntax()}", default) #2
@@ -49,9 +51,7 @@ src/Lispish/DotNet.Binding.cs | throw new EvalException($"{dotted} needs an obje
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set to {value.ToSyntax()}", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} cannot be set", default) #2
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {cause.Message}", default, cause)
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {cause.Message}", default, cause) #2
-src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {e.Message}", default, e)
+src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} failed: {Worded(e)}", default, e)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} is ambiguous for {given}{hint}", default)
 src/Lispish/DotNet.Binding.cs | throw new EvalException($"{name} is an event; use add! or remove!", default)
 src/Lispish/DotNet.Casts.cs | throw new OverflowException()
@@ -161,8 +161,6 @@ src/Lispish/Evaluator.ChannelSelect.cs | throw new EvalException($"{name}: nil c
 src/Lispish/Evaluator.ChannelSelect.cs | throw new EvalException($"{name}: the option {args[i].ToSyntax()} has no value", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-drop! takes a channel", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-info takes a channel", default)
-src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-put takes a channel, a value and optionally a CancellationToken", default)
-src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-take takes a channel and optionally a CancellationToken", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan: a dropping or sliding channel needs a buffer of at least 1", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("close! takes a channel and optionally an error", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("offer! takes a channel and a value", default)
@@ -170,6 +168,8 @@ src/Lispish/Evaluator.Channels.cs | throw new EvalException("poll! takes a chann
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("promise-chan takes no arguments", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException($"close!: expected an exception or a message, got {error.ToSyntax()}", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error)
+src/Lispish/Evaluator.Channels.cs | throw new EvalException($"{putShown} takes a channel, a value and optionally a CancellationToken", default)
+src/Lispish/Evaluator.Channels.cs | throw new EvalException($"{takeShown} takes a channel and optionally a CancellationToken", default)
 src/Lispish/Evaluator.ClauseWords.cs | throw explained
 src/Lispish/Evaluator.Closures.cs | throw BadRestMarker(parameter.Position)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException("& and &key cannot be combined", marker.Position)

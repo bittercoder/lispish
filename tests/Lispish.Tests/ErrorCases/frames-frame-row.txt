@@ -2,7 +2,7 @@ error: Expected a frame
   ┌─ frames-frame-row.lsp:3:8
   │
 3 │ (f/row #({:a 1}) 0)
-  │        ^^^^^^^^^ this is a List
+  │        ^^^^^^^^^ this is a Vector
 
 f/row: expected a frame, but was given #({:a 1})
 

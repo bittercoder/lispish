@@ -14,7 +14,8 @@ internal static class Suggest
         var found = new System.Collections.Generic.List<(string Name, int Distance)>();
         foreach (var candidate in candidates.Distinct(StringComparer.Ordinal))
         {
-            if (candidate == name) continue;
+            // A name starting % is the library's own, and not one to write.
+            if (candidate == name || candidate.StartsWith('%') && !name.StartsWith('%')) continue;
             if (string.Equals(candidate, name, StringComparison.OrdinalIgnoreCase)) found.Add((candidate, 0));
             else if (Math.Abs(candidate.Length - name.Length) <= allowed
                 && Distance(name, candidate) is var distance && distance <= allowed)

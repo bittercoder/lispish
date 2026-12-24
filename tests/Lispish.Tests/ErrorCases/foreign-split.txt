@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-split.lsp:1:11
+  │
+1 │ (println (str/split "a,b" ","))
+  │           ^^^^^^^^^ nothing is named str/split
+
+(.Split s #\,) splits a string at a character.

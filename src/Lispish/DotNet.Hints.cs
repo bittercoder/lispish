@@ -1,9 +1,13 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace Lispish;
 
 internal static partial class DotNet
 {
+    [GeneratedRegex(@"#\d+")]
+    private static partial Regex DefinitionNumber();
+
     private static EvalException UnknownType(string name, SourcePosition at) =>
         new($"Unknown .NET type: {name}", at)
         {
@@ -77,7 +81,8 @@ internal static partial class DotNet
                 var high = args.Any(IsAboveChar);
                 return new Diagnostic("No method takes these arguments")
                 {
-                    ExpectedIntro = $"{name} can be given:",
+                    // A class is registered as Name#2, to be told from an earlier one of the name.
+                    ExpectedIntro = $"{DefinitionNumber().Replace(name, "")} can be given:",
                     Expected = signatures.Count == 0 ? null : string.Join('\n', signatures),
                     ActualIntro = "But it was given:",
                     Actual = $"({string.Join(' ', args.Select(a => IsAboveChar(a) ? "Rune" : Blame.TypeName(a)))})",

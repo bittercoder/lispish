@@ -14,10 +14,9 @@ async-await-outside: title: audit D: the whole message is the title, not a short
 async-take-outside: label: audit D: nothing is written under the caret
 async-take-outside: next-step: audit D/F: says what is wrong, not what to do now
 async-take-outside: title: audit D: the whole message is the title, not a short kind
-async-unawaited-go: clr-name: audit C: a .NET or unnamed type reaches the reader
 await-delay-async: label: audit D: nothing is written under the caret
 await-delay-async: next-step: audit D/F: says what is wrong, not what to do now
-binding-bad: next-step: audit D/F: says what is wrong, not what to do now
+catch-no-type: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
 chan-bad-policy: label: audit D: nothing is written under the caret
 chan-bad-policy: next-step: audit D/F: says what is wrong, not what to do now
 chan-bad-policy: title: audit D: the whole message is the title, not a short kind
@@ -48,7 +47,6 @@ define-noval: label: audit D: nothing is written under the caret
 define-noval: next-step: audit D/F: says what is wrong, not what to do now
 define-noval: title: audit D: the whole message is the title, not a short kind
 dict-literal-dup: next-step: audit D/F: says what is wrong, not what to do now
-display-bad: percent-name: audit C/E: an internal % name is shown
 div-zero: next-step: audit D/F: says what is wrong, not what to do now
 doseq-nonseq: expansion: audit B: names a macro the reader did not write
 doseq-nonseq: label: audit D: nothing is written under the caret
@@ -70,19 +68,9 @@ flow-node-arity: silent: audit bug 3: a flow that fails says nothing
 flow-nothing-connected: label: audit D: nothing is written under the caret
 flow-nothing-connected: next-step: audit D/F: says what is wrong, not what to do now
 flow-nothing-connected: title: audit D: the whole message is the title, not a short kind
-fmt-bad: clr-name: audit C: a .NET or unnamed type reaches the reader
-fmt-bad: label: audit D: nothing is written under the caret
-fmt-bad: next-step: audit D/F: says what is wrong, not what to do now
-fmt-bad: title: audit D: the whole message is the title, not a short kind
-fmt-missing: clr-name: audit C: a .NET or unnamed type reaches the reader
-fmt-missing: dotnet-wording: audit C: .NET exception text is passed through
-fmt-missing: label: audit D: nothing is written under the caret
-fmt-missing: next-step: audit D/F: says what is wrong, not what to do now
-fmt-missing: title: audit D: the whole message is the title, not a short kind
+foreign-slurp: clr-name: the hint is code that calls .NET, which is how Lispish does this
 format-cl-arg: label: audit D: nothing is written under the caret
 forward-ref: next-step: audit D/F: says what is wrong, not what to do now
-fstr-bad: next-step: audit D/F: says what is wrong, not what to do now
-go-ok-take: clr-name: audit C: a .NET or unnamed type reaches the reader
 hash-map-odd: label: audit D: nothing is written under the caret
 hash-map-odd: next-step: audit D/F: says what is wrong, not what to do now
 if-toomany: label: audit D: nothing is written under the caret
@@ -91,8 +79,7 @@ if-toomany: title: audit D: the whole message is the title, not a short kind
 interface-missing: label: audit D: nothing is written under the caret
 interface-missing: next-step: audit D/F: says what is wrong, not what to do now
 interface-missing: title: audit D: the whole message is the title, not a short kind
-interpolation: next-step: audit D/F: says what is wrong, not what to do now
-json-bad: next-step: audit D/F: says what is wrong, not what to do now
+json-bad: clr-name: the hint is code that calls .NET, which is how Lispish does this
 lambda-bad-params: label: audit D: nothing is written under the caret
 lambda-bad-params: next-step: audit D/F: says what is wrong, not what to do now
 lambda-bad-params: title: audit D: the whole message is the title, not a short kind
@@ -113,7 +100,6 @@ macro-expansion-error: label: audit D: nothing is written under the caret
 macro-raise: label: audit D: nothing is written under the caret
 macro-raise: next-step: audit D/F: says what is wrong, not what to do now
 macro-unbound-inside: next-step: audit D/F: says what is wrong, not what to do now
-match-bad-pattern: next-step: audit D/F: says what is wrong, not what to do now
 match-nothing: label: audit D: nothing is written under the caret
 match-nothing: next-step: audit D/F: says what is wrong, not what to do now
 match-nothing: title: audit D: the whole message is the title, not a short kind
@@ -128,15 +114,10 @@ module-missing-name: next-step: audit D/F: says what is wrong, not what to do no
 module-missing-name: title: audit D: the whole message is the title, not a short kind
 module-refer-missing: label: audit D: nothing is written under the caret
 module-unknown-alias: next-step: audit D/F: says what is wrong, not what to do now
-mutable-get-missing: dotnet-wording: audit C: .NET exception text is passed through
-mutable-get-missing: label: audit D: nothing is written under the caret
-mutable-get-missing: next-step: audit D/F: says what is wrong, not what to do now
-mutable-get-missing: title: audit D: the whole message is the title, not a short kind
 net-cast: label: audit D: nothing is written under the caret
 net-cast: next-step: audit D/F: says what is wrong, not what to do now
 net-cast: title: audit D: the whole message is the title, not a short kind
 net-ctor-args: label: audit D: nothing is written under the caret
-net-dict-miss: dotnet-wording: audit C: .NET exception text is passed through
 net-dict-miss: label: audit D: nothing is written under the caret
 net-dict-miss: next-step: audit D/F: says what is wrong, not what to do now
 net-dict-miss: title: audit D: the whole message is the title, not a short kind
@@ -198,7 +179,7 @@ protocol-bad-extend: title: audit D: the whole message is the title, not a short
 quasi-splice: label: audit D: nothing is written under the caret
 quasi-splice: next-step: audit D/F: says what is wrong, not what to do now
 quasi-splice: title: audit D: the whole message is the title, not a short kind
-read-file-missing: next-step: audit D/F: says what is wrong, not what to do now
+read-file-missing: clr-name: the hint is code that calls .NET, which is how Lispish does this
 record-bad-def: label: audit D: nothing is written under the caret
 record-bad-def: next-step: audit D/F: says what is wrong, not what to do now
 record-bad-def: title: audit D: the whole message is the title, not a short kind
@@ -208,42 +189,29 @@ require-error: title: audit D: the whole message is the title, not a short kind
 select-bad: label: audit D: nothing is written under the caret
 select-empty: label: audit D: nothing is written under the caret
 select-empty: next-step: audit D/F: says what is wrong, not what to do now
-select-empty: percent-name: audit C/E: an internal % name is shown
 server-no-reply: label: audit D: nothing is written under the caret
 server-no-reply: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: title: audit D: the whole message is the title, not a short kind
 server-unknown-msg: label: audit D: nothing is written under the caret
 server-unknown-msg: next-step: audit D/F: says what is wrong, not what to do now
 server-unknown-msg: title: audit D: the whole message is the title, not a short kind
-str-index: dotnet-wording: audit C: .NET exception text is passed through
 str-index: label: audit D: nothing is written under the caret
 str-index: next-step: audit D/F: says what is wrong, not what to do now
 str-index: title: audit D: the whole message is the title, not a short kind
 str-join: label: audit D: nothing is written under the caret
-str-split: next-step: audit D/F: says what is wrong, not what to do now
-str-upper: next-step: audit D/F: says what is wrong, not what to do now
-sym-type: next-step: audit D/F: says what is wrong, not what to do now
 try-bad: label: audit D: nothing is written under the caret
 try-bad: next-step: audit D/F: says what is wrong, not what to do now
 try-bad: title: audit D: the whole message is the title, not a short kind
 type-names-bigdouble: label: audit D: nothing is written under the caret
 type-names-bigdouble: next-step: audit D/F: says what is wrong, not what to do now
 type-names-bigdouble: title: audit D: the whole message is the title, not a short kind
-type-names-chan: clr-name: audit C: a .NET or unnamed type reaches the reader
-type-names-pid: clr-name: audit C: a .NET or unnamed type reaches the reader
-type-names-set: clr-name: audit C: a .NET or unnamed type reaches the reader
 type-reduce: label: audit D: nothing is written under the caret
 type-sort: label: audit D: nothing is written under the caret
 type-sort: next-step: audit D/F: says what is wrong, not what to do now
-type-str-count: next-step: audit D/F: says what is wrong, not what to do now
-unbound-cl-defun: next-step: audit D/F: says what is wrong, not what to do now
-unbound-clojure-defn: next-step: audit D/F: says what is wrong, not what to do now
-unbound-fn: next-step: audit D/F: says what is wrong, not what to do now
 unbound-in-function: next-step: audit D/F: says what is wrong, not what to do now
 union-missing: label: audit D: nothing is written under the caret
 union-missing: next-step: audit D/F: says what is wrong, not what to do now
 union-missing: title: audit D: the whole message is the title, not a short kind
-union-wrong-value: clr-name: audit C: a .NET or unnamed type reaches the reader
 union-wrong-value: label: audit D: nothing is written under the caret
 unquote-outside: label: audit D: nothing is written under the caret
 unquote-outside: next-step: audit D/F: says what is wrong, not what to do now

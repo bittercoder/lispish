@@ -64,12 +64,19 @@ Some errors add a hint:
 | Error | What's added |
 | --- | --- |
 | Unbound symbol | similar names, the module to `require`, or a record's fields |
+| A name from another language, such as `defn` or `True` | what to write in Lispish |
+| `catch` without a type, or a pattern that names no type | what goes there, or a record with a similar name |
 | A name a module doesn't export | the names it does export |
 | Wrong number of arguments | what the function, macro or record takes, and where it was defined |
 | Not a function | what the value is, and how to write a list |
 | No method | the types there are methods for, or how to add one |
 | Unknown .NET type or member | the full type name, or the members there are |
 | No .NET method takes the arguments | what the methods can be given |
+
+```lisp
+(define double (fn (x) (* x 2)))
+;error> nothing is named fn
+```
 
 ```lisp
 (define (add a b) (+ a b))

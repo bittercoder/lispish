@@ -7,7 +7,9 @@
 
 (define (%format-with culture control args)
   ; .NET takes a single null to be no arguments at all, so nil is given as the empty text it would show as
-  (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args)))
+  (try
+    (apply System.String:Format culture control (map (lambda (x) (if (equals x nil) "" x)) args))
+    (catch System.FormatException e (%format-failed control (count args) e))))
 
 ; A destination of nil or true in place of the control string, as in (format nil "~a" x), is cl-format: the text, or
 ; written to the console with nil given back.

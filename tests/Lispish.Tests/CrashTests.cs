@@ -156,6 +156,19 @@ public sealed class CrashTests
             "(define xs (new System.Collections.Generic.List<System.Int32>))\n(.Add xs 1)\n(.ForEach xs (lambda (x) (first x)))"));
     }
 
+    // Parallel runs a body on threads of its own too, but it waits for them and throws what they threw.
+    [Fact]
+    public void An_error_in_a_parallel_body_reaches_the_call_that_waits_for_it()
+    {
+        using var own = new Evaluator();
+        var reported = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+        own.UnhandledCallbackError = reported.Add;
+        var error = Assert.Throws<EvalException>(() => own.EvalAll(
+            "(System.Threading.Tasks.Parallel:For 0 64 (lambda (i) (System.Threading.Thread:Sleep 5) (first i)))"));
+        Assert.Contains("first: expected a list", error.Detail);
+        Assert.Empty(reported);
+    }
+
     [Fact]
     public void A_superclass_list_in_defclass_is_an_unknown_member_with_what_to_write_instead() => Assert.Equal(
         """

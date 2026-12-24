@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-interpolation.lsp:2:10
+  │
+2 │ (println #"hi ~{x}")
+  │          ^ nothing is named #
+
+($ "Hello {name}") puts values into a string.

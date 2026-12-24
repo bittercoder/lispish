@@ -1,5 +1,7 @@
-error: System.String:Format failed: Index (zero based) must be greater than or equal to zero and less than the size of the argument list.
+error: Missing format argument
   ┌─ fmt-missing.lsp:1:1
   │
 1 │ (format "{0} {1}" "a")
-  │ ^^^^^^^^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^^^^^^^^ {1} has no argument, as format was given 1
+
+The arguments are numbered from 0, so give 2 of them, or change {1}.

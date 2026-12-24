@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-help.lsp:1:2
+  │
+1 │ (help)
+  │  ^^^^ nothing is named help
+
+(doc name) says what a name does, as in (doc map).

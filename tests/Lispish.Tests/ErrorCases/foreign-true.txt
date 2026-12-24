@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-true.lsp:1:10
+  │
+1 │ (println True)
+  │          ^^^^ nothing is named True
+
+Lispish writes it true.

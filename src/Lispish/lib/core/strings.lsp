@@ -3,7 +3,8 @@
 (defgeneric to-str (x)
   "How str shows x. Add a method to say how a type of your own is shown.")
 
-(defmethod to-str (x) (System.String:Concat "" x))
+; A .NET collection, whose own text is only its type's name, is shown with what it holds.
+(defmethod to-str (x) (or (%collection-text x) (System.String:Concat "" x)))
 
 (defmethod to-str ((x nil)) "")
 
@@ -39,10 +40,14 @@
 ; Padding to a width. The character to pad with is a space unless one is given.
 (define (pad-left width x &optional (fill #\space))
   "x as text, padded on the left to the width. The character to pad with is a space unless one is given."
+  (unless (and (integer? width) (>= width 0))
+    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
   (.PadLeft (str x) width fill))
 
 (define (pad-right width x &optional (fill #\space))
   "x as text, padded on the right to the width. The character to pad with is a space unless one is given."
+  (unless (and (integer? width) (>= width 0))
+    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
   (.PadRight (str x) width fill))
 
 ; Where the space cannot be even, the extra is on the right.

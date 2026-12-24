@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ delay-bad.lsp:1:21
+  │
+1 │ (await (delay-async "a"))
+  │                     ^^^ this is a String
+
+The delay-async form expects this argument to be of this type:
+
+    a number of milliseconds, 0 or more
+
+But this argument has this value:
+
+    "a"

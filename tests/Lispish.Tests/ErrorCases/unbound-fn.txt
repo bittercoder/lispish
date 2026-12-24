@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (map (fn (x) x) (list 1))
   │       ^^ nothing is named fn
+
+Lispish makes a function with lambda, as in (lambda (x) (+ x 1)).

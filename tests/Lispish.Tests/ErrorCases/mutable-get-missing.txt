@@ -1,5 +1,13 @@
-error: .Item failed: Value cannot be null. (Parameter 'key')
-  ┌─ mutable-get-missing.lsp:2:1
+error: Bad argument
+  ┌─ mutable-get-missing.lsp:2:9
   │
 2 │ (put! d nil 1)
-  │ ^^^^^^^^^^^^^^
+  │         ^^^ this is nil
+
+The put! function expects this argument to be:
+
+    a key other than nil
+
+But this argument has this value:
+
+    nil

@@ -26,6 +26,9 @@ public sealed partial class Evaluator
             signature: "x coll", doc: "Gives a sequence of x followed by the items of coll. A lazy coll is not forced.");
 
         // A value as it would be written, which Lispish has no other way to find out.
+        DefineArgumentChecks();
+        DefineBuiltin("%collection-text", args =>
+            args[0] is DotNetObject dotnet && dotnet.CollectionText() is { } text ? new StringValue(text) : NilValue.Instance);
         DefineBuiltin("pr-str", args => args.Count == 1
             ? new StringValue(args[0].ToSyntax())
             : throw new EvalException("pr-str takes exactly one argument", default),

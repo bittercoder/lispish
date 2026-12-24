@@ -28,12 +28,37 @@ public sealed partial class Evaluator
             ? channel.Chan
             : throw EvalException.Blaming(
                 $"{name}: expected a channel, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}",
-                new Blame(index, name, "channel", index < args.Count ? args[index] : NilValue.Instance));
+                new Blame(index, name, "Channel", index < args.Count ? args[index] : NilValue.Instance)
+                {
+                    Hint = index < args.Count && args[index] is DotNetObject { Value: Task }
+                        ? "A go block and an async function give a task, not a channel. Wait for it with await, as in (await (go ...))."
+                        : null
+                });
 
     private static SExprBase Value(string name, IReadOnlyList<SExprBase> args, int index) =>
         args[index] is NilValue
             ? throw new EvalException($"{name}: nil cannot be put on a channel, as nil is what a closed channel gives", default)
             : args[index];
+
+    // The names are what each is defined as, and what its errors call it.
+    private void DefineTakeAndPut(string take, string takeShown, string put, string putShown)
+    {
+        DefineBuiltin(take, args =>
+        {
+            if (args.Count is < 1 or > 2) throw new EvalException($"{takeShown} takes a channel and optionally a CancellationToken", default);
+            var channel = ChanArgument(takeShown, args, 0);
+            return new DotNetObject(Bound(TokenArgument(takeShown, args, 1), token => channel.TakeAsync(token).AsTask()));
+        },
+            signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
+        DefineBuiltin(put, args =>
+        {
+            if (args.Count is < 2 or > 3) throw new EvalException($"{putShown} takes a channel, a value and optionally a CancellationToken", default);
+            var channel = ChanArgument(putShown, args, 0);
+            var value = Value(putShown, args, 1);
+            return new DotNetObject(Bound(TokenArgument(putShown, args, 2), token => channel.PutAsync(value, token).AsTask()));
+        },
+            signature: "ch value [token]", doc: "Gives a task for putting the value on the channel (cancelled, withdrawing the put, if the CancellationToken is cancelled or the process that started it ends while it waits), which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
+    }
 
     private void DefineChannels()
     {
@@ -48,21 +73,9 @@ public sealed partial class Evaluator
         DefineBuiltin("chan?", args => Boolean(One("chan?", args) is ChanValue),
             signature: "x", doc: "True if x is a channel.");
 
-        DefineBuiltin("chan-take", args =>
-        {
-            if (args.Count is < 1 or > 2) throw new EvalException("chan-take takes a channel and optionally a CancellationToken", default);
-            var channel = ChanArgument("chan-take", args, 0);
-            return new DotNetObject(Bound(TokenArgument("chan-take", args, 1), token => channel.TakeAsync(token).AsTask()));
-        },
-            signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
-        DefineBuiltin("chan-put", args =>
-        {
-            if (args.Count is < 2 or > 3) throw new EvalException("chan-put takes a channel, a value and optionally a CancellationToken", default);
-            var channel = ChanArgument("chan-put", args, 0);
-            var value = Value("chan-put", args, 1);
-            return new DotNetObject(Bound(TokenArgument("chan-put", args, 2), token => channel.PutAsync(value, token).AsTask()));
-        },
-            signature: "ch value [token]", doc: "Gives a task for putting the value on the channel (cancelled, withdrawing the put, if the CancellationToken is cancelled or the process that started it ends while it waits), which waits while there is no room, and is true once it is accepted, or false if the channel is closed. A value cannot be nil. (>! ch value) awaits it.");
+        DefineTakeAndPut("chan-take", "chan-take", "chan-put", "chan-put");
+        // What <! and >! expand to, so that an error names what was written.
+        DefineTakeAndPut("%<!", "<!", "%>!", ">!");
         DefineBuiltin("offer!", args =>
         {
             if (args.Count != 2) throw new EvalException("offer! takes a channel and a value", default);

@@ -1,7 +1,9 @@
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Lispish;
 
@@ -13,10 +15,66 @@ public sealed record DotNetObject(object Value) : AtomBase
     {
         if (Value is System.Numerics.Complex complex) return $"#C({Part(complex.Real)} {Part(complex.Imaginary)})";
 
+        if (Value is Task) return "#<task>";
         // The object may be of a private class, so it is named by the nearest type that Lispish code could name.
         var type = Value.GetType();
         while (!type.IsVisible) type = type.BaseType!;
         return $"#<{DotNet.NameOf(type)}>";
+    }
+
+    private const int MaxShown = 100;
+
+    [ThreadStatic] private static int t_nesting;
+
+    /// <summary>
+    /// A .NET collection with what it holds, for one whose own ToString only gives its type's name; null for any other
+    /// object. A sequence that has not been read, such as a LINQ query, is not read to show it.
+    /// </summary>
+    internal string? CollectionText()
+    {
+        var type = Value.GetType();
+        if (Value is not IEnumerable items || type.GetMethod(nameof(ToString), Type.EmptyTypes)!.DeclaringType != typeof(object))
+            return null;
+        var counted = Value is ICollection || type.GetInterfaces().Any(i =>
+            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>));
+        if (!counted) return type.IsVisible ? null : "#<sequence>";
+
+        var name = type.IsArray ? DotNet.NameOf(type) : type.Name.Split('`')[0];
+        if (t_nesting >= 3) return $"#<{name} ...>";
+        t_nesting++;
+        try
+        {
+            var shown = new List<string>();
+            foreach (var item in Value is IDictionary dictionary ? Entries(dictionary) : items.Cast<object?>())
+            {
+                if (shown.Count == MaxShown)
+                {
+                    shown.Add("...");
+                    break;
+                }
+
+                shown.Add(item is DictionaryEntry entry
+                    ? $"{DotNet.ToLispish(entry.Key).ToSyntax()} {DotNet.ToLispish(entry.Value).ToSyntax()}"
+                    : DotNet.ToLispish(item).ToSyntax());
+            }
+
+            var all = string.Join(' ', shown);
+            return Value is IDictionary ? $"#<{name} {{{all}}}>" : $"#<{name} ({all})>";
+        }
+        catch (InvalidOperationException) // changed by another thread while it was read
+        {
+            return $"#<{name}>";
+        }
+        finally
+        {
+            t_nesting--;
+        }
+    }
+
+    private static IEnumerable<object?> Entries(IDictionary dictionary)
+    {
+        var entries = dictionary.GetEnumerator();
+        while (entries.MoveNext()) yield return entries.Entry;
     }
 
     // A whole part is written without a point, as Common Lisp writes an integer part: #C(7 -2). Negative zero keeps its sign.
@@ -28,6 +86,9 @@ public sealed record DotNetObject(object Value) : AtomBase
 /// <summary>Finds .NET types and members, and turns the values they give into Lispish values.</summary>
 internal static partial class DotNet
 {
+    [GeneratedRegex(@"_v\d+(?=`|$)")]
+    private static partial Regex Redefinition();
+
     private static readonly ConcurrentDictionary<string, Type> Types = new();
 
     // The names that were not found, each with how many assemblies had been loaded when it was looked for.
@@ -210,7 +271,7 @@ internal static partial class DotNet
 
         if (members.OfType<MethodInfo>().Any(m => !m.IsSpecialName))
             return type.IsCollectible ? MethodFunction(symbol, members, typeArguments)
-            : StaticMethods.GetOrAdd((type, symbol.Name), _ => MethodFunction(symbol, members, typeArguments));
+            : StaticMethods.GetOrAdd((type, symbol.ToSyntax()), _ => MethodFunction(symbol, members, typeArguments));
 
         throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
     }
@@ -384,6 +445,8 @@ internal static partial class DotNet
         if (type.IsGenericParameter) return type.Name;
 
         var name = (type.FullName ?? $"{type.Namespace}.{type.Name}").Replace('+', '.');
+        // A type that a program made with no namespace is known to it by the name it was given.
+        if (type.Namespace == ClassNamespace) name = Redefinition().Replace(type.Name, "");
         if (!type.IsGenericType) return name;
         var tick = name.IndexOf('`');
         if (tick >= 0) name = name[..tick];

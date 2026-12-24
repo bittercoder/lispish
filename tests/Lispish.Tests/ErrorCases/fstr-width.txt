@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ fstr-width.lsp:1:23
+  │
+1 │ (println (fstr (:left -1 1)))
+  │                       ^^ this is an Integer
+
+The fstr :left function expects this argument to be of this type:
+
+    a width, which is an Integer, 0 or more
+
+But this argument has this value:
+
+    -1

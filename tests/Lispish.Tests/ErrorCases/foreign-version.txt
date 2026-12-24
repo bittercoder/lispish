@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-version.lsp:1:10
+  │
+1 │ (println 1.2.3)
+  │          ^^^^^ nothing is named 1.2.3
+
+1.2.3 is not a number, so it is read as a name. To have it as text, write "1.2.3".

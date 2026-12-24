@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (println #f"hi {nme}")
   │          ^^ nothing is named #f
+
+($ "Hello {name}") puts values into a string.

@@ -133,7 +133,17 @@ public sealed partial class Evaluator
             throw new EvalException(
                 "catch expects a pattern: Type, (Type :Property value...) or (or pattern...)", pattern.Position);
 
-        var type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
+        Type type;
+        try
+        {
+            type = DotNet.FindType(ExpandAliases(symbol.Name, symbol.Home ?? env), symbol.Position);
+        }
+        catch (EvalException e)
+        {
+            e = InCatch(e, symbol);
+            throw e;
+        }
+
         if (!typeof(Exception).IsAssignableFrom(type))
             throw new EvalException($"{DotNet.NameOf(type)} is not a type of exception", symbol.Position);
     }

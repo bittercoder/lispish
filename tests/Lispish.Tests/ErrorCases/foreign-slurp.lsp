@@ -1,0 +1,1 @@
+(println (slurp "notes.txt"))

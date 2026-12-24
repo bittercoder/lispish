@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-nil.lsp:1:10
+  │
+1 │ (println Nil)
+  │          ^^^ nothing is named Nil
+
+Lispish writes it nil.

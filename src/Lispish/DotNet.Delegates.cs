@@ -63,6 +63,13 @@ internal static partial class DotNet
         }
     }
 
+    // What was given to a call that waits for the threads it calls them on, as Parallel.For does, and throws what they
+    // threw. It flows to those threads.
+    private static readonly AsyncLocal<object?[]?> WaitedFor = new();
+
+    private static bool Waits(MethodBase method) =>
+        method.DeclaringType == typeof(Parallel) || method.DeclaringType == typeof(ParallelEnumerable);
+
     private static Delegate MakeDelegate(Evaluator evaluator, SExprBase function, Type type)
     {
         var signature = Signature(type)!;
@@ -71,6 +78,7 @@ internal static partial class DotNet
         var wrap = TaskResult(returns).Wrap;
         // Not the evaluator or the function, which the delegate must not hold once the evaluator is disposed.
         var link = evaluator.LinkForDotNet(function);
+        Delegate? self = null;
         Func<object?[], object?> call = args =>
         {
             // What returns nothing may be a callback that nothing catches the errors of, so it does nothing.
@@ -78,7 +86,8 @@ internal static partial class DotNet
                 return returns == typeof(void) ? null : throw Disposed();
 
             // With no evaluation on this thread, nothing is waiting here for what a void callback throws.
-            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report)
+            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report
+                && !(WaitedFor.Value?.Contains(self) ?? false))
             {
                 try
                 {
@@ -101,7 +110,7 @@ internal static partial class DotNet
                 : FromDelegate(result, returns);
         };
 
-        return DelegateFactory(type, signature)(call);
+        return self = DelegateFactory(type, signature)(call);
     }
 
     // Compiling is slow, and a function made afresh, such as one written inside a loop, would otherwise compile again

@@ -193,6 +193,14 @@ public sealed partial class Evaluator
         {
             if (args is not [StringValue { Value.Length: > 0 } id, StringValue { Value.Length: > 0 } version])
                 throw new EvalException("package expects (package \"id\" \"version\")", at);
+            // Every version has a digit, or is a * that stands for any. NuGet says nothing of use about one that is neither.
+            if (!version.Value.Any(c => char.IsAsciiDigit(c) || c == '*'))
+                throw EvalException.Blaming($"package: {version.ToSyntax()} is not a version",
+                    new Blame(1, "package", "a version", version)
+                    {
+                        Fault = ("Not a version", $"{version.ToSyntax()} is not a version"),
+                        Hint = "Write a version as NuGet has it, such as \"13.0.3\"."
+                    });
             Packages.Add(id.Value, version.Value, FolderOf(at));
             return NilValue.Instance;
         }) { Signature = "\"id\" \"version\"", Doc = "Loads a NuGet package, as <PackageReference> does in a .csproj." });

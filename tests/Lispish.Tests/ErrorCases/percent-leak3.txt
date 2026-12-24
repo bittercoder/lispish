@@ -4,9 +4,9 @@ error: Type mismatch
 1 │ (define-async (f) (>! 5 1))
   │                       ^ this is an Integer
 
-The chan-put function expects this argument to be of this type:
+The >! function expects this argument to be of this type:
 
-    channel
+    Channel
 
 But this argument has this value:
 

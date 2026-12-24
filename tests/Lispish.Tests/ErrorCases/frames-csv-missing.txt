@@ -4,4 +4,8 @@ error: Not exported
 2 │ (f/read-csv "nothing.csv")
   │  ^^^^^^^^^^ lispish.frames does not export read-csv
 
-The module lispish.frames exports agg, append, cell, column, column-names, columns, describe, distinct, drop, drop-missing and 29 more.
+Did you mean f/parse-csv, f/read or f/to-csv?
+
+    (f/parse-csv "nothing.csv")
+    (f/read "nothing.csv")
+    (f/to-csv "nothing.csv")

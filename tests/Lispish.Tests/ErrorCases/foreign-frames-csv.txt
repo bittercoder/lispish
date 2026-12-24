@@ -1,0 +1,11 @@
+error: Not exported
+  ┌─ foreign-frames-csv.lsp:2:2
+  │
+2 │ (f/read-csv "a.csv")
+  │  ^^^^^^^^^^ lispish.frames does not export read-csv
+
+Did you mean f/parse-csv, f/read or f/to-csv?
+
+    (f/parse-csv "a.csv")
+    (f/read "a.csv")
+    (f/to-csv "a.csv")

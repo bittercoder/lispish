@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (json/parse "{")
   │  ^^^^^^^^^^ nothing is named json/parse
+
+lispish.frames reads JSON that holds rows: (require lispish.frames :as f), then (f/parse-json text). For other JSON, use (System.Text.Json.JsonDocument:Parse text).

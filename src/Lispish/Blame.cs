@@ -56,12 +56,38 @@ internal sealed partial record Blame(int Argument, string Function, string Expec
         KeywordValue => "Keyword",
         BooleanValue => "Boolean",
         NilValue => "nil",
-        DotNetObject { Value: { } inner } => TypeName(inner.GetType()),
+        DotNetObject { Value: { } inner } => ObjectTypeName(inner.GetType()),
+        TypedValue typed => TypeName(typed.Type),
         BuiltinFunction or ClosureValue or GenericFunction => "Function",
+        MacroValue => "Macro",
+        MapValue => "Map",
+        SetValue => "Set",
+        VectorValue => "Vector",
+        FrameValue => "Frame",
+        GroupedFrameValue => "GroupedFrame",
         ISequence => "List",
         ProtocolValue => "Protocol",
+        ChanValue => "Channel",
+        PidValue => "Process",
+        RefValue => "Ref",
+        AtomCell => "Atom",
         _ => "value"
     };
+
+    // What a .NET object is called when it is what Lispish itself made, or has no name that a program could write.
+    private static string ObjectTypeName(Type type)
+    {
+        if (typeof(Task).IsAssignableFrom(type)) return "Task";
+        if (type.IsGenericType && type.GetGenericArguments()[0] == typeof(object))
+        {
+            if (type.GetGenericTypeDefinition() == typeof(Dictionary<,>)) return "MutableDictionary";
+            if (type.GetGenericTypeDefinition() == typeof(HashSet<>)) return "MutableSet";
+        }
+
+        return !type.IsVisible && typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
+            ? "Sequence"
+            : TypeName(type);
+    }
 
     /// <summary>The Lispish name for a .NET type, where it has one.</summary>
     public static string TypeName(Type type) => Type.GetTypeCode(type) switch

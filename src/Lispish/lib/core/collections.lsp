@@ -47,6 +47,7 @@
 ; Adds the key or replaces its value, and gives back the value.
 (define (put! dictionary key value)
   "Adds the key to a dictionary or replaces its value, and gives back the value."
+  (when (equals key nil) (raise-error nil :blame key :expected "a key other than nil"))
   (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
       (set! (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key) value)
       (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"

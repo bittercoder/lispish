@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (binding (x 1) x)
   │  ^^^^^^^ nothing is named binding
+
+let names values for its body, as in (let (x 1) x).

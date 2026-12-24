@@ -4,7 +4,7 @@ error: No method takes these arguments
 2 │ (new IntOrText :a)
   │ ^^^^^^^^^^^^^^^^^^
 
-new LispishDefined.IntOrText can be given:
+new IntOrText can be given:
 
     (Integer)
     (String)

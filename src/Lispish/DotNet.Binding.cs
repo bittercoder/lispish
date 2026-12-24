@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Reflection;
@@ -260,11 +261,14 @@ internal static partial class DotNet
 
     private static SExprBase Call(Candidate chosen, object? receiver, string name)
     {
+        var waited = WaitedFor.Value;
+        if (Waits(chosen.Method)) WaitedFor.Value = chosen.Arguments;
         var result = UsesSpans(chosen.Method)
             ? InvokeStub(chosen.Method, receiver, chosen.Arguments, name)
             : Guard(name, () => chosen.Method is ConstructorInfo constructor
             ? constructor.Invoke(BindingFlags.OptionalParamBinding, null, chosen.Arguments, null)
             : chosen.Method.Invoke(receiver, BindingFlags.OptionalParamBinding, null, chosen.Arguments, null));
+        WaitedFor.Value = waited;
         if (chosen.Outputs.Length == 0) return ToLispish(result);
 
         // The return value, if there is one, then what was left in each out and ref parameter.
@@ -495,6 +499,34 @@ internal static partial class DotNet
         return member is not null;
     }
 
+    private static EvalException Failed(string name, Exception thrown)
+    {
+        var cause = Unwrapped(thrown);
+        // What .NET gathered from functions of the program, as Parallel.For does, is shown as the first of them says.
+        var own = (thrown as AggregateException)?.Flatten().InnerExceptions.Select(FromLispish)
+            .FirstOrDefault(e => e is not null);
+        return own is null
+            ? new EvalException($"{name} failed: {Worded(cause)}", default, cause)
+            : new EvalException($"{name} failed: {own.Detail}", default, cause) { Details = own.Diagnostic };
+    }
+
+    [GeneratedRegex(@"\s*\(Parameter '[^']*'\)|\s*Actual value was [^\n]*\.")]
+    private static partial Regex ParameterNotes();
+
+    [GeneratedRegex(@"^The given key '(.*)' was not present in the dictionary\.$", RegexOptions.Singleline)]
+    private static partial Regex MissingKey();
+
+    // .NET's message, without what is about the parameters of its methods, which a program does not see.
+    private static string Worded(Exception e) => e switch
+    {
+        ArgumentNullException => "one of the arguments is nil, which it cannot be",
+        KeyNotFoundException when MissingKey().Match(e.Message) is { Success: true } key =>
+            $"the dictionary has no key {new StringValue(key.Groups[1].Value).ToSyntax()}",
+        AggregateException { InnerExceptions: [var only] } => Worded(only),
+        ArgumentException => ParameterNotes().Replace(e.Message, ""),
+        _ => e.Message
+    };
+
     // Turns what .NET throws while a member is used into an evaluation error.
     private static T Guard<T>(string name, Func<T> use)
     {
@@ -509,18 +541,16 @@ internal static partial class DotNet
         }
         catch (TargetInvocationException e) when (e.InnerException is { } inner)
         {
-            var cause = Unwrapped(inner);
-            throw new EvalException($"{name} failed: {cause.Message}", default, cause);
+            throw Failed(name, inner);
         }
         catch (AggregateException e)
         {
-            var cause = Unwrapped(e);
-            throw new EvalException($"{name} failed: {cause.Message}", default, cause);
+            throw Failed(name, e);
         }
         // such as a ref struct result, or an index that is out of range
         catch (Exception e) when (e is NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
-            throw new EvalException($"{name} failed: {e.Message}", default, e);
+            throw new EvalException($"{name} failed: {Worded(e)}", default, e);
         }
     }
 }

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ pad-right-width.lsp:1:21
+  │
+1 │ (println (pad-right "8" "x"))
+  │                     ^^^ this is a String
+
+The pad-right function expects this argument to be:
+
+    a width, which is an Integer, 0 or more
+
+But this argument has this value:
+
+    "8"

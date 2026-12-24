@@ -4,4 +4,4 @@ error: Unbound symbol
 1 │ (display (image "nope.png"))
   │           ^^^^^ nothing is named image
 
-Did you mean %image?
+(show-image bytes) makes a picture to display, as in (display (show-image bytes)).

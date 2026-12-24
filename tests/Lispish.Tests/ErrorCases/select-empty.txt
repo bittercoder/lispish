@@ -1,4 +1,4 @@
-error: %alts needs at least one operation, or a :default (in expansion of select)
+error: select needs at least one operation, or a :default (in expansion of select)
   ┌─ select-empty.lsp:1:19
   │
 1 │ (define-async (f) (select))

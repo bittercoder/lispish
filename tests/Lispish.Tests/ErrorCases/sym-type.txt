@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (name 5)
   │  ^^^^ nothing is named name
+
+(str :id) gives a keyword as text, with its colon.

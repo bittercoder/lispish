@@ -1,0 +1,7 @@
+error: Bad directive
+  ┌─ fstr-fmt-missing.lsp:1:10
+  │
+1 │ (println (fstr (:fmt "N2")))
+  │          ^^^^^^^^^^^^^^^^^^ :fmt takes a format string and a value
+
+Write it as (:fmt "N2" total).

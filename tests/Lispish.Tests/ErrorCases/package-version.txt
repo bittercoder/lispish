@@ -1,0 +1,7 @@
+error: Not a version
+  ┌─ package-version.lsp:1:28
+  │
+1 │ (package "Newtonsoft.Json" "abc")
+  │                            ^^^^^ "abc" is not a version
+
+Write a version as NuGet has it, such as "13.0.3".

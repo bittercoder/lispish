@@ -6,7 +6,7 @@ error: Type mismatch
 
 The close! function expects this argument to be of this type:
 
-    channel
+    Channel
 
 But this argument has this value:
 

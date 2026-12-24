@@ -1,4 +1,4 @@
-error: .Item failed: The given key 'x' was not present in the dictionary.
+error: .Item failed: the dictionary has no key "x"
   ┌─ net-dict-miss.lsp:2:1
   │
 2 │ (.Item d "x")

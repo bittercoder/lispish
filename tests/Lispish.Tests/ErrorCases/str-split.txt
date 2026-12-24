@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (split "a,b" 5)
   │  ^^^^^ nothing is named split
+
+(.Split s #\,) splits a string at a character.

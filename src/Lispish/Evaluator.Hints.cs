@@ -55,6 +55,9 @@ public sealed partial class Evaluator
 
         if (ExplainParameterName(name, env, at, target) is { } explained) return explained;
 
+        // Where the program has required a module that exports defun, how to refer it is what it needs.
+        if (RequireHint(name, at) is null && ExplainDefn(name, at) is { } defined) return defined;
+
         var (hint, fixes) = UnboundHint(name, env, at);
         return new Diagnostic("Unbound symbol")
         {
@@ -66,18 +69,97 @@ public sealed partial class Evaluator
         };
     }
 
+    // (defn add [a b] (+ a b)) or (defun add (a b) (+ a b)), written as define has it.
+    private Diagnostic? ExplainDefn(string name, SourcePosition at)
+    {
+        if (name is not ("defn" or "defun" or "defn-")
+            || EnclosingForms(at) is not [var form, ..] || form.Count < 4
+            || form.First is not Symbol { Name: var head } || head != name || form[1] is not Symbol function)
+            return null;
+
+        var rest = form.Skip(2).ToList();
+        var doc = rest[0] is StringValue ? rest[0] : null;
+        if (doc is not null) rest.RemoveAt(0);
+        if (rest.Count < 2) return null;
+        if (TakeParameters(rest) is not { } parameters || rest.Count == 0 || !parameters.All(p => p is Symbol)) return null;
+
+        var written = new List([
+            new Symbol("define"), new List([function, .. parameters]), .. doc is null ? [] : new[] { doc }, .. rest
+        ]).ToSyntax();
+        return new Diagnostic("Unbound symbol")
+        {
+            Primary = new Label(default, $"nothing is named {name}"),
+            Text = "Lispish defines a function with define.",
+            ExpectedIntro = "Did you mean:",
+            Expected = written.Length > MaxCorrection ? null : written,
+            Hint = written.Length > MaxCorrection ? ForeignNames.Hint(name) : null
+        };
+    }
+
+    // Takes the parameters off the front: a list, or Clojure's [a b], whose brackets are part of the names to Lispish.
+    private static System.Collections.Generic.List<SExprBase>? TakeParameters(System.Collections.Generic.List<SExprBase> rest)
+    {
+        if (rest[0] is List list)
+        {
+            rest.RemoveAt(0);
+            return list.ToList();
+        }
+
+        var end = rest.FindIndex(item => item is Symbol { Name: [.., ']'] });
+        if (rest[0] is not Symbol { Name: ['[', ..] } || end < 0) return null;
+        var names = rest.Take(end + 1).OfType<Symbol>().Select(n => n.Name.Trim('[', ']')).Where(n => n.Length > 0)
+            .Select(SExprBase (n) => new Symbol(n)).ToList();
+        rest.RemoveRange(0, end + 1);
+        return names;
+    }
+
+    // (catch e e) or (catch ex ...), where the type has been left out.
+    private static EvalException InCatch(EvalException error, Symbol name) =>
+        char.IsUpper(name.Name[0]) || name.Name.Contains('.')
+            ? error
+            : error.Explaining(error.Position, at => new Diagnostic("Unknown .NET type")
+            {
+                Primary = new Label(default, $"no type is named {name.Name}"),
+                Hint = "catch takes a type first, then a name for what was caught, "
+                    + "as in (catch System.Exception e (println (.Message e)))."
+            });
+
+    // A pattern of match that starts with a name no type or record has, such as (piont p) or (a &).
+    private EvalException InPattern(EvalException error, Symbol name, Environment env) =>
+        error.Explaining(error.Position, at =>
+        {
+            if (!EnclosingForms(at).Any(f => f.First is Symbol { Name: "match" or "receive" or "defserver" }))
+                return error.Diagnostic;
+            return new Diagnostic("Unknown .NET type")
+            {
+                Primary = new Label(default, $"no type is named {name.Name}"),
+                Hint = Suggest.DidYouMean(Suggest.Similar(name.Name, env.TypeNames()))
+                    ?? "A list in a pattern is (Type name) or a record with its fields. "
+                    + "To match the items of a list, write (list a b) or (list a & more)."
+            };
+        });
+
     // The hint for a name a module does not export, and the near ones as fixes.
     private static Diagnostic NotExportedBy(Module module, string name, string prefix, SourcePosition at)
     {
         var exports = module.Exports.Keys.Concat(module.Types.Keys).Order(StringComparer.Ordinal).ToList();
-        var near = Suggest.Similar(name, exports).Select(n => prefix + n).ToList();
+        var near = Suggest.Similar(name, exports);
+        // read-csv, where there are read and to-csv.
+        if (near.Count == 0 && name.Split('-') is { Length: > 1 } words)
+            near = exports.Where(e => e.Split('-').Intersect(words).Any()).Take(4).ToList() is { Count: <= 3 } alike
+                ? alike
+                : [];
+        var spelled = near.Count > 0 && Suggest.Similar(name, exports).Count > 0;
+        var meant = near.Select(n => prefix + n).ToList();
+        var fixes = FixEdits.Renames(at, prefix + name, meant);
         return new Diagnostic("Not exported")
         {
-            Hint = Suggest.DidYouMean(near)
+            Hint = Suggest.DidYouMean(meant)
                 ?? (exports.Count == 0
                     ? $"The module {module.Name} exports nothing."
                     : $"The module {module.Name} exports {Suggest.Join(exports)}."),
-            Fixes = FixEdits.Renames(at, prefix + name, near)
+            // A name that only shares a word is one of the things it could be.
+            Fixes = spelled ? fixes : fixes.Select(f => f with { Confidence = Confidence.Suggestion }).ToList()
         };
     }
 
@@ -92,10 +174,18 @@ public sealed partial class Evaluator
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);
 
+        if (NumberHint(name) is { } number) return (number, []);
+        if (ForeignNames.Hint(name) is { } foreign) return (foreign, []);
+
         var near = Suggest.Similar(name,
             env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames()));
         return (Suggest.DidYouMean(near), FixEdits.Renames(at, name, near));
     }
+
+    // 1.2.3, which is not a number and so is read as a name.
+    private static string? NumberHint(string name) => char.IsAsciiDigit(name[0]) && name.Contains('.')
+        ? $"{name} is not a number, so it is read as a name. To have it as text, write \"{name}\"."
+        : null;
 
     // Order-totl, where there is a record Order.
     private static (string Hint, IReadOnlyList<Fix> Fixes)? FieldHint(string name, Environment env, SourcePosition at)

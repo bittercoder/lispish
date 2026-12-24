@@ -82,7 +82,9 @@ public static class FormatCommand
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or DecoderFallbackException)
             {
                 failed = true;
-                errors.WriteLine($"{name}: {e.Message.ReplaceLineEndings(" ")}");
+                // .NET's words for bytes that are no text are about its decoder.
+                var why = e is DecoderFallbackException ? "not UTF-8 text, so it was not formatted" : e.Message;
+                errors.WriteLine($"{name}: {why.ReplaceLineEndings(" ")}");
             }
         }
     }

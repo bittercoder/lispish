@@ -6,4 +6,4 @@
 ; (delay-async ms) waits ms milliseconds without blocking the thread. It awaits, so it is used where await is.
 (defmacro delay-async (ms)
   "Waits ms milliseconds without blocking the thread. It awaits, so it is used where await is."
-  `(await (System.Threading.Tasks.Task:Delay ,ms)))
+  `(await (System.Threading.Tasks.Task:Delay (%delay ,ms))))

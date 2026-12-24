@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (upper-case 5)
   │  ^^^^^^^^^^ nothing is named upper-case
+
+(.ToUpper s) gives a string in capitals.

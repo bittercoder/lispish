@@ -2,7 +2,7 @@ error: Type mismatch
   ┌─ type-names-frame.lsp:2:4
   │
 2 │ (+ (f/columns :a #(1)) 1)
-  │    ^^^^^^^^^^^^^^^^^^^ this is a List
+  │    ^^^^^^^^^^^^^^^^^^^ this is a Frame
 
 The + function expects arguments of this type:
 

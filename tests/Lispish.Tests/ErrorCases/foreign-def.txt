@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-def.lsp:1:2
+  │
+1 │ (def total 10)
+  │  ^^^ nothing is named def
+
+Lispish names a value with define, as in (define total 10).

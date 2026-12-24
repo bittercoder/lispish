@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ catch-no-type.lsp:1:23
+  │
+1 │ (try (first 5) (catch e e))
+  │                       ^ no type is named e
+
+catch takes a type first, then a name for what was caught, as in (catch System.Exception e (println (.Message e))).

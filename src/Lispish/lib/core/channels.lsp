@@ -4,12 +4,12 @@
 ; where await is: at the top level, in an async function, a go block or a process.
 (defmacro <! (ch)
   "Waits for the next value of the channel: (await (chan-take ch))."
-  `(await (chan-take ,ch)))
+  `(await (%<! ,ch)))
 
 ; (>! ch value) waits until a channel accepts a value, and is true, or false if the channel is closed.
 (defmacro >! (ch value)
   "Waits until the channel accepts the value: (await (chan-put ch value))."
-  `(await (chan-put ,ch ,value)))
+  `(await (%>! ,ch ,value)))
 
 ; (go body...) starts the body as an async function, and gives its task. The body can await.
 (defmacro go (& body)

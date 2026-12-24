@@ -3,3 +3,5 @@ error: Unbound symbol
   │
 1 │ (slurp "nothing.txt")
   │  ^^^^^ nothing is named slurp
+
+(System.IO.File:ReadAllText path) reads a file as a string.

@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ foreign-tap.lsp:1:2
+  │
+1 │ (tap 1)
+  │  ^^^ nothing is named tap
+
+To see a value on its way through, print it and give it back: (do (println x) x).

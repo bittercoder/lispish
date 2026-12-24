@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ pad-width.lsp:1:11
+  │
+1 │ (pad-left -1 "x")
+  │           ^^ this is an Integer
+
+The pad-left function expects this argument to be:
+
+    a width, which is an Integer, 0 or more
+
+But this argument has this value:
+
+    -1

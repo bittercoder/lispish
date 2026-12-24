@@ -2,12 +2,14 @@ error: Type mismatch
   ┌─ go-ok-take.lsp:1:14
   │
 1 │ (println (<! (go 1)))
-  │              ^^^^^^ this is a System.Threading.Tasks.Task<System.Object>
+  │              ^^^^^^ this is a Task
 
-The chan-take function expects this argument to be of this type:
+The <! function expects this argument to be of this type:
 
-    channel
+    Channel
 
 But this argument has this value:
 
-    #<System.Threading.Tasks.Task<System.Object>>
+    #<task>
+
+A go block and an async function give a task, not a channel. Wait for it with await, as in (await (go ...)).

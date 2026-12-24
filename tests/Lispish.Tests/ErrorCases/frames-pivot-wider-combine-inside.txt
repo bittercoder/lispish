@@ -2,7 +2,7 @@ error: Type mismatch
   ┌─ frames-pivot-wider-combine-inside.lsp:3:81
   │
 3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine (lambda (v) (+ v 1)))
-  │                                                                                 ^ this is a List
+  │                                                                                 ^ this is a Vector
 
 The + function expects arguments of this type:
 

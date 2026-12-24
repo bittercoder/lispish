@@ -63,6 +63,13 @@ public static class Repl
             // Commands to the REPL itself, rather than expressions, so only recognised at a fresh prompt.
             var command = pending.Length == 0 ? line.Trim() : "";
             if (command is "(exit)" or "(quit)") return;
+            // How other REPLs are asked for help, or left. exit alone would only echo the builtin of that name.
+            if (command is "exit" or ",exit" or ",quit" or ",q" or ",help" or ":help" or ":quit")
+            {
+                output.WriteLine("To leave, write (exit) or press Ctrl+D. (doc name) says what a name does, as in (doc map).");
+                continue;
+            }
+
             if (command == "(clear)")
             {
                 output.Write(ClearScreen);

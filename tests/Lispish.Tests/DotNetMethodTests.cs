@@ -98,7 +98,7 @@ public class DotNetInstanceMemberTests
     [InlineData("Cannot use .Length on nil", "(.Length nil)")]
     [InlineData("Cannot use .Length on (1 2)", "(.Length '(1 2))")]
     [InlineData("System.String.Length is not a method", "(.Length \"a\" 1)")]
-    [InlineData(".Substring failed: startIndex cannot be larger than length of string. (Parameter 'startIndex')",
+    [InlineData(".Substring failed: startIndex cannot be larger than length of string.",
         "(.Substring \"a\" 5)")]
     public void Errors(string message, string source) => Fails(message, source);
 }

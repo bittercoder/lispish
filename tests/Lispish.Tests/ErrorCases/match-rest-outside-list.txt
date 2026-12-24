@@ -1,0 +1,7 @@
+error: Unknown .NET type
+  ┌─ match-rest-outside-list.lsp:1:29
+  │
+1 │ (println (match (list 1 2) (a &) a))
+  │                             ^ no type is named a
+
+A list in a pattern is (Type name) or a record with its fields. To match the items of a list, write (list a b) or (list a & more).

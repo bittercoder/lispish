@@ -2,7 +2,7 @@ error: Expected a frame
   ┌─ frames-frame-rows-value.lsp:3:11
   │
 3 │ (f/select #({:a 1}) :a)
-  │           ^^^^^^^^^ this is a List
+  │           ^^^^^^^^^ this is a Vector
 
 f/select: expected a frame, but was given #({:a 1})
 

@@ -2,7 +2,7 @@ error: Type mismatch
   ┌─ type-names-set.lsp:1:4
   │
 1 │ (+ #{1} 1)
-  │    ^^^^ this is a value
+  │    ^^^^ this is a Set
 
 The + function expects arguments of this type:
 
