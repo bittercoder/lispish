@@ -192,4 +192,20 @@ public sealed class SilentMistakeTests
         var error = Assert.Throws<EvalException>(() => own.EvalAll(Counter + "(await (call c :boom))"));
         Assert.Contains("call: the server ended before it answered", error.Message);
     }
+
+    private const string Cl = "(require lispish.common-lisp :refer (let let* defclass make-instance defmethod))\n";
+
+    [Theory]
+    [InlineData("(let ((x 1 2)) x)", "let: a binding is (name value), not (x 1 2)")]
+    [InlineData("(let* ((x 1) (y 2 3)) x)", "let: a binding is (name value), not (y 2 3)")]
+    [InlineData("(let ((x 1) (y 2 3)) x)", "let: a binding is (name value), not (y 2 3)")]
+    [InlineData("(defclass s () ((a :initarg :a)))\n(make-instance 's :b 1)", "make-instance: s has no initarg :b")]
+    [InlineData("(defclass s () ((a :initarg :a)))\n(make-instance 's :a)", "make-instance: :a has no value")]
+    public void Common_Lisp_refuses_what_it_used_to_drop(string source, string said)
+    {
+        var shown = Rendered(Cl + source);
+        Assert.Contains("error:", shown);
+        Assert.Contains("input:", shown);
+        Assert.Equal(said, Assert.Throws<EvalException>(() => new Evaluator().EvalAll(Cl + source)).Detail);
+    }
 }

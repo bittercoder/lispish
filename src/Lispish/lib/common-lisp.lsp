@@ -65,15 +65,21 @@
     `(do ,@(cl-assignments args))))
 
 ; (let ((a 1) (b 2)) body...), where a binding is (name value), (name) or name, and all values are made before any is bound.
+(define (cl-check-bindings bindings)
+  (doseq (binding bindings)
+    (when (and (list? binding) (not (empty? binding)) (not (empty? (rest binding))) (not (empty? (rest (rest binding)))))
+      (raise-error (str "let: a binding is (name value), not " (pr-str binding))))))
 (define (cl-binding-name binding) (if (list? binding) (first binding) binding))
 (define (cl-binding-value binding)
   (if (and (list? binding) (not (empty? (rest binding)))) (first (rest binding)) nil))
 (define (cl-flat names values) (apply concat (map (lambda (n v) (list n v)) names values)))
 
 (defmacro let* (bindings & body)
+  (cl-check-bindings bindings)
   `(let ,(cl-flat (map cl-binding-name bindings) (map cl-binding-value bindings)) ,@body))
 
 (defmacro let (bindings & body)
+  (cl-check-bindings bindings)
   (if (> (count bindings) 1)
     (let-in-parallel bindings body)
     `(let* ,bindings ,@body)))
@@ -670,6 +676,24 @@
 (define (slot-value object slot) (.GetValue (cl-slot-property object slot) object))
 (define (cl-set-slot-value! object slot value) (do (.SetValue (cl-slot-property object slot) object value) value))
 
+; A keyword that no slot or default takes would be dropped. An initialize-instance method may read any, so where
+; there is one they are all passed on.
+(define (cl-check-initargs class chain given)
+  (unless (has? cl-methods "initialize-instance")
+    (cl-check-initarg-words class chain given)))
+(define (cl-check-initarg-words class chain given)
+  (unless (empty? given)
+    (when (empty? (rest given))
+      (raise-error (str "make-instance: " (pr-str (first given)) " has no value")))
+    (let ((word (cl-word (first given))))
+      (unless (or (equals word "allow-other-keys") (some (lambda (info) (cl-takes-initarg? info word)) chain))
+        (raise-error (str "make-instance: " class " has no initarg " (pr-str (first given))))))
+    (cl-check-initarg-words class chain (rest (rest given)))))
+(define (cl-takes-initarg? info word)
+  (or (some (lambda (slot) (equals (first (drop 2 slot)) word)) (first (drop 3 info)))
+      (let ((thunk (first (drop 6 info))))
+        (and (not (nil? thunk)) (not (empty? (cl-initarg (thunk) word)))))))
+
 ; The initargs given, then each :default-initargs key they leave out, the most specific class first.
 (define (cl-with-defaults chain initargs)
   (if (empty? chain)
@@ -687,6 +711,7 @@
 (define (make-instance class & given)
   (do
     (define chain (cl-class-chain class))
+    (cl-check-initargs class chain given)
     (define initargs (cl-with-defaults chain given))
     (define object ((first (drop 2 (last chain)))))
     (doseq (info chain) (doseq (slot (first (drop 3 info))) (cl-set-slot! object slot initargs)))
