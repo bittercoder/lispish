@@ -4,7 +4,11 @@ Lispish checks a [flow graph](flow-spec.md) for mistakes such as a missing input
 forms check as soon as they build, and so do `flow/start` and the [transforms](flow-transforms.md).
 
 For a graph you build by hand, call the check yourself. `(flow/validate graph)` returns a vector of problems.
-`(flow/check graph)` returns the graph, or throws `FlowInvalid` with every error on its own line.
+`(flow/check graph)` returns the graph, or throws `FlowInvalid`. Its message is one line that lists the errors,
+separated by `;`. Its `.Problems` holds each one as data.
+
+An output nobody reads is often caused by a misspelt input. While an input names no node, the message leaves out
+unread outputs. `.Problems` still holds them.
 
 ```lisp
 (define (add graph id descriptor & refs)

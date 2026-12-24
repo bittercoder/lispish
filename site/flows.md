@@ -168,21 +168,26 @@ A `(pipeline source step...)` clause adds a line of nodes to a flow. `(pipeline 
 
 ## Mistakes
 
-The graph is checked as soon as it's built. Each error is listed on its own line, with the line of the code it's on.
+The graph is checked as soon as it's built. One error report marks every problem where you wrote it. It offers the
+node name you probably meant.
 
 ```lisp
 (flow broken
   (lines (flow/source (list 1 2)))
   (parse (flow/map inc) :in liens)
   (show  (flow/sink println) :in parse))
-;error> flow broken: node parse: input "liens" is not a node; did you mean "lines"? (<input>:3)
+;error> flow broken: node parse: input "liens" is not a node; did you mean "lines"?
 ```
 
 A malformed clause is refused before anything is built.
 
 ```text
 (flow g 5)
-flow g (<input>:1): unknown clause 5: a clause is (defaults :key value ...), (on-error id ...), ...
+error: Invalid flow
+  ┌─ input:1:9
+  │
+1 │ (flow g 5)
+  │         ^ unknown clause 5
 ```
 
 ## In the editor
