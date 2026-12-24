@@ -122,6 +122,7 @@ public static partial class ErrorCaseRunner
                 background.Enqueue(error);
                 Say($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error)}");
             };
+            evaluator.UnseenFlowFailed = Say;
             evaluator.SharingWarning = message => Say("Warning: " + message);
             evaluator.Raising = (form, error) =>
             {

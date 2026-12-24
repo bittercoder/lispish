@@ -46,6 +46,10 @@ public static class DiagnosticRenderer
         var labels = new List<(Label Label, bool Primary)>();
         if (diagnostic.Primary is { At.IsKnown: true } primary) labels.Add((primary, true));
         labels.AddRange(diagnostic.Secondary.Where(l => l.At.IsKnown).Select(l => (l, false)));
+        // A library calls some functions, as a flow does, where there is no call of the program's to mark. The other
+        // place that is known is marked as the fault, so that there is something to look at.
+        if (diagnostic.Primary is { At.IsKnown: false, Text: { } said } && labels is [(var other, false)])
+            labels[0] = (other with { Text = said }, true);
         // Those in the same source are shown together, the first of them with the primary one.
         foreach (var group in labels.GroupBy(l => SourceStore.Find(l.Label.At) ?? diagnostic.Source))
             Snippet(page, group.Key, [..group]);

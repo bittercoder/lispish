@@ -1,0 +1,12 @@
+Flow f failed at node b, with the item 1, and nothing was waiting for it:
+error: Wrong number of arguments
+  ┌─ flow-node-arity.lsp:1:57
+  │
+1 │ (flow f (a (flow/source (list 1))) (b (flow/map (lambda (x y) x)) :in a) (c (flow/sink (chan 10)) :in b))
+  │                                                         ^^^^^ 1 argument given
+
+This function takes 2 arguments:
+
+    (lambda (x y) ...)
+
+To handle it, wait for the flow with flow/result, or give the node :on-error.
