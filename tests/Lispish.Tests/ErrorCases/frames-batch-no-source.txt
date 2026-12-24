@@ -1,0 +1,9 @@
+error: Missing source
+  ┌─ frames-batch-no-source.lsp:3:1
+  │
+3 │ (f/batch 2)
+  │ ^^^^^^^^^^^ nothing to take rows from
+
+f/batch needs a frame or a channel after the number of rows
+
+Give the number of rows, then a frame or a channel, such as (f/batch 100 ch).

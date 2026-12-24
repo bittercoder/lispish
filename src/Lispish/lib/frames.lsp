@@ -5,7 +5,7 @@
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
-          read write
+          read write batch from-chan
           where with select drop rename sort-by head tail distinct drop-missing fill-missing))
 
 (define (frame? x)
@@ -166,3 +166,31 @@
 (define (pivot-wider frame & options)
   "The frame with a column for each different value of the :names-from column, holding the values of the :values-from column, and a row for each different combination of the other columns. Where more than one value belongs in a cell, :combine says what to do: :sum, :mean, :min, :max, :median, :count, :first, :last, or a function of a vector of them."
   (%frame-pivot-wider frame options))
+
+; Frames and channels. to-chan puts a frame's rows on a channel, as it does any sequence's, and these make frames of what
+; a channel gives. f/batch takes its options before the source, as the ch/ stages do, so that it reads in a ->> chain.
+
+(define (batch size & arguments)
+  "(f/batch n option... source) gives a channel of frames of n rows, and of the rows left over when the source ends. The source is a frame, or a channel of rows such as maps or records. :timeout ms also gives a smaller frame that long after its first row came from a channel, and :buffer k holds k frames ready."
+  (let (given (%frame-batch-arguments size arguments)
+        source (nth 0 given)
+        ms (nth 1 given)
+        buffer (nth 2 given))
+    (if (%frame? source)
+        (let (out (chan buffer))
+          (onto-chan! out (%frame-slices size source))
+          out)
+        (ch/map (lambda (rows) (%frame-of-batch rows))
+                :buffer buffer
+                (if ms (ch/batch size :timeout ms source) (ch/batch size source))))))
+
+; Takes with chan-take rather than through ch/into, so that an error of the channel is shown at the caller's await.
+(define-async (%gather channel taken)
+  (let (value (await (chan-take channel)))
+    (if (nil? value)
+        (%frame-gather (reverse taken))
+        (await (%gather channel (cons (%frame-taken channel value) taken))))))
+
+(define (from-chan channel)
+  "Gives a task for one frame of everything the channel gives until it closes, which is rows such as maps or records, or frames such as f/batch gives. A channel closed with an error throws it."
+  (%gather (%frame-need-channel channel) '()))

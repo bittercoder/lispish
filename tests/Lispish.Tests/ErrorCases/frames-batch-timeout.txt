@@ -1,0 +1,9 @@
+error: Bad timeout
+  ┌─ frames-batch-timeout.lsp:3:21
+  │
+3 │ (f/batch 2 :timeout 0 df)
+  │                     ^ this is less than 1
+
+f/batch: :timeout is a number of milliseconds above 0, but was given 0
+
+Give a number of milliseconds above 0, such as :timeout 50.

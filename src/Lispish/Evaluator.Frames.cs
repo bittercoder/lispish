@@ -13,6 +13,7 @@ public sealed partial class Evaluator
         DefineFrameVerbs();
         DefineFrameSummaries();
         DefineFrameCombining();
+        DefineFrameChannels();
 
         DefineBuiltin("%frame?",
             args => Boolean(args[0] is FrameValue),
@@ -154,6 +155,7 @@ public sealed partial class Evaluator
                 Hint = value switch
                 {
                     StringValue => "To read a file, use f/read. To read text, use a parser such as f/parse-csv.",
+                    ChanValue => "For a frame of what the channel gives, use (await (f/from-chan ch)).",
                     _ => hint
                 },
                 // Data that f/from takes is only a call away from being a frame.
@@ -353,7 +355,9 @@ public sealed partial class Evaluator
         if (!IsItems(source))
             throw About($"{function}: expected a sequence of records, maps or .NET objects, but was given {Blame.Shown(source)}",
                 Spot.Arg(0), "Expected a sequence", $"this is {Blame.Describe(source)}",
-                "Give a vector of maps, such as #({:fruit \"apple\"} {:fruit \"pear\"}).");
+                source is ChanValue
+                    ? "For a frame of what the channel gives, use (await (f/from-chan ch))."
+                    : "Give a vector of maps, such as #({:fruit \"apple\"} {:fruit \"pear\"}).");
         var items = ItemsOf(source);
 
         var names = new System.Collections.Generic.List<string>();

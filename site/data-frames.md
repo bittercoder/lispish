@@ -15,7 +15,8 @@ The page draws the frame that the example returns. A frame never changes, so you
 [send it to a process](process-sharing.md). [Making a frame](frames-creating.md) shows the other ways to make one. See
 [reading and writing](frames-files.md) for CSV and other files, [selecting and changing](frames-selecting.md) for
 filtering and sorting, [grouping](frames-grouping.md) for totals, [joining and reshaping](frames-joining.md) to
-combine frames, and [showing a frame](frames-showing.md) for how it's drawn.
+combine frames, and [showing a frame](frames-showing.md) for how it's drawn. To build a frame from a channel or a flow,
+see [frames from rows as they arrive](frames-channels.md).
 
 ## Rows
 

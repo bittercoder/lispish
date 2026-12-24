@@ -120,6 +120,16 @@ remaining values have been taken, each take throws that error. Catch it with `tr
 to leave it open. It returns a task. The task's result is `true` if every item was accepted, and `false` if the channel
 was closed first.
 
+If the collection throws part way, or holds a `nil`, the channel is [closed with that
+error](#closing). Takers get the values before it, and then the error. With `:keep-open`, only the task gets it.
+
+```lisp
+(define (check n) (if (= n 3) (+ n "three") n))
+
+(await (ch/into #() (to-chan (map check (range 6)))))
+;error> +:
+```
+
 ```lisp
 (define ch (chan 3))
 (close! ch)

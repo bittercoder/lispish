@@ -1,0 +1,9 @@
+error: Grouped frame
+  ┌─ frames-batch-source-grouped.lsp:3:12
+  │
+3 │ (f/batch 2 (f/group-by df :units))
+  │            ^^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
+
+f/batch: expected a frame, but was given a grouped frame
+
+Summarise it with f/agg, or use the frame from before f/group-by.

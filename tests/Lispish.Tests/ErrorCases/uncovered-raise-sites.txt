@@ -583,7 +583,6 @@ src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str w
 src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str who ": expected a channel, got " (pr-str source))))
 src/Lispish/lib/core/broadcast.lsp | (throw (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
 src/Lispish/lib/core/ch.lsp | (raise-error (str "ch/" who ": " detail))
-src/Lispish/lib/core/ch.lsp | (throw (deref failure)) #2
 src/Lispish/lib/core/ch.lsp | (throw (deref failure)) #3
 src/Lispish/lib/core/ch.lsp | (throw (new System.InvalidOperationException (str "ch/split: classify gave " (pr-str port) ", which is not one of the ports " (pr-str ports))))
 src/Lispish/lib/core/channel-processes.lsp | (throw (new System.ArgumentException "forward: the first argument is a channel"))

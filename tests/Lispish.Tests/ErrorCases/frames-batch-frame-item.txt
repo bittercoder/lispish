@@ -1,0 +1,7 @@
+error: Frame where a row was expected
+  ┌─ frames-batch-frame-item.lsp:3:1
+  │
+3 │ (<! (f/batch 2 (to-chan (list df))))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this channel gave a frame
+
+To join frames into one, use f/from-chan. To cut them again, take their rows first: (f/batch 100 (ch/mapcat (lambda (frame) frame) ch)).

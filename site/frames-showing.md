@@ -59,6 +59,7 @@ value.
 
 `display!` shows a frame straight away. To replace a table as new data arrives, give it an id with
 [`update-display`](displayable-protocol.md#showing-a-value-while-a-program-runs).
+[Frames from rows as they arrive](frames-channels.md#a-table-that-keeps-up) keeps a table of totals up to date.
 
 ```lisp
 (require lispish.frames :as f)

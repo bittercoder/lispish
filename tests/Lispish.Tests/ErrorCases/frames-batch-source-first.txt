@@ -1,0 +1,9 @@
+error: Source out of place
+  ┌─ frames-batch-source-first.lsp:3:12
+  │
+3 │ (f/batch 2 df :buffer 1)
+  │            ^^ this comes last
+
+f/batch: the frame or channel comes last, after the options
+
+Put the options before it, such as (f/batch 100 :timeout 50 ch).

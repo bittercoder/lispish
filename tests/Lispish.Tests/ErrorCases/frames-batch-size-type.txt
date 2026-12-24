@@ -1,0 +1,9 @@
+error: Bad number of rows
+  ┌─ frames-batch-size-type.lsp:3:10
+  │
+3 │ (f/batch "2" df)
+  │          ^^^ this is a String
+
+f/batch: the number of rows is an integer of 1 or more, but was given "2"
+
+Give the number of rows, then a frame or a channel, such as (f/batch 100 ch).

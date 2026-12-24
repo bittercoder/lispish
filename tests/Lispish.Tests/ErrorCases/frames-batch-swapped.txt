@@ -1,0 +1,11 @@
+error: Expected a number of rows
+  ┌─ frames-batch-swapped.lsp:3:10
+  │
+3 │ (f/batch t 2)
+  │          ^ this is a Frame
+
+f/batch: the number of rows comes first, but was given #<frame 2 rows :units>
+
+Did you mean:
+
+    (f/batch 2 t)

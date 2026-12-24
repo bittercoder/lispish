@@ -1,0 +1,9 @@
+error: Expected a channel
+  ┌─ frames-from-chan-frame.lsp:3:14
+  │
+3 │ (f/from-chan df)
+  │              ^^ this is a Frame
+
+f/from-chan: expected a channel, but was given #<frame 2 rows :units>
+
+It is a frame already, so use it as it is.

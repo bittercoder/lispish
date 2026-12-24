@@ -1,0 +1,9 @@
+error: Bad buffer
+  ┌─ frames-batch-buffer.lsp:3:20
+  │
+3 │ (f/batch 2 :buffer :big df)
+  │                    ^^^^ this is a Keyword
+
+f/batch: :buffer is a number of frames, 0 or more, but was given :big
+
+Give a number of frames, 0 or more, such as :buffer 4.

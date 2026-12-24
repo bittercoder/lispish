@@ -44,9 +44,20 @@ internal sealed record FrameValue : SExprBase, ISequence
     }
 
     /// <summary>The first rows, or all of them where there are no more than that.</summary>
-    public FrameValue Head(int rows) => rows >= Height
-        ? this
-        : new FrameValue([.. Columns.Select(c => c.Slice(0, rows))], rows);
+    public FrameValue Head(int rows) => rows >= Height ? this : Slice(0, rows);
+
+    /// <summary>The rows from a place on, as many as the count, which share their cells with this frame.</summary>
+    public FrameValue Slice(int start, int rows) => new([.. Columns.Select(c => c.Slice(start, rows))], rows);
+
+    /// <summary>This frame with each cell that could be changed replaced by what <paramref name="copy"/> gives.</summary>
+    public FrameValue Copied(Func<SExprBase, SExprBase> copy)
+    {
+        if (IsImmutable) return this;
+        return new FrameValue(
+            [.. Columns.Select(c => c.IsImmutable
+                ? c
+                : FrameColumn.Any(c.Name, [.. Enumerable.Range(0, Height).Select(i => copy(c[i]))]))], Height);
+    }
 
     public MapValue Row(int row)
     {

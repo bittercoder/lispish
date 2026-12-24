@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ channel-to-chan-source-fails.lsp:2:36
+  │
+2 │ (define (check n) (if (= n 3) (+ n "three") n))
+  │                                    ^^^^^^^ this is a String
+
+The + function expects arguments of this type:
+
+    Number
+
+But this argument has this value:
+
+    "three"

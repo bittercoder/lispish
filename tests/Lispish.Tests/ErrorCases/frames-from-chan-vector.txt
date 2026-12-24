@@ -1,0 +1,9 @@
+error: Expected a channel
+  ┌─ frames-from-chan-vector.lsp:3:14
+  │
+3 │ (f/from-chan #(1 2))
+  │              ^^^^^^ this is a Vector
+
+f/from-chan: expected a channel, but was given #(1 2)
+
+For a frame of the items of a sequence, use f/from.

@@ -207,9 +207,9 @@ public class ChannelTests : IDisposable
 
     [Fact]
     public async Task To_chan_closes_the_channel_when_an_item_cannot_be_put() =>
-        Assert.Equal("(1 nil)", await Run("""
+        Assert.Equal("(1 :error)", await Run("""
             (define c (to-chan (list 1 nil 3)))
-            (define-async (read) (list (<! c) (<! c)))
+            (define-async (read) (list (<! c) (try (<! c) (catch System.Exception e :error))))
             (await (read))
             """));
 

@@ -73,6 +73,7 @@ frames-expressions.md
 frames-grouping.md
 frames-joining.md
 frames-showing.md
+frames-channels.md
 [Macros]
 macros.md
 templates.md

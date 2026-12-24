@@ -1,0 +1,9 @@
+error: Expected a sequence
+  ┌─ frames-from-channel.lsp:3:9
+  │
+3 │ (f/from (to-chan (list {:units 1})))
+  │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Channel
+
+f/from: expected a sequence of records, maps or .NET objects, but was given #<chan fixed 1>
+
+For a frame of what the channel gives, use (await (f/from-chan ch)).

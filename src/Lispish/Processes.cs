@@ -1054,9 +1054,18 @@ internal static class MessageCopy
                 ? new RecordValue(record.Type, [.. items]) : record,
             SetValue set => Items(set.Items, depth, out var items) ? new SetValue([.. items]) : set,
             MapValue map => Entries(map, depth),
+            FrameValue frame => Frame(frame, depth),
+            FrameRows { Frame.IsImmutable: false } rows => rows with { Frame = Frame(rows.Frame, depth) },
+            GroupedFrameValue grouped when !Evaluator.IsImmutable(grouped) => grouped with
+            {
+                Frame = Frame(grouped.Frame, depth),
+                KeyColumns = [.. new FrameValue(grouped.KeyColumns, grouped.Count).Copied(c => Of(c, depth + 1)).Columns]
+            },
             _ => message
         };
     }
+
+    private static FrameValue Frame(FrameValue frame, int depth) => frame.Copied(cell => Of(cell, depth + 1));
 
     // The map, or a copy of it if a key or a value was copied.
     private static SExprBase Entries(MapValue map, int depth)

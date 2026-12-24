@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ frames-batch-option.lsp:3:12
+  │
+3 │ (f/batch 2 :timout 5 df)
+  │            ^^^^^^^ f/batch has no :timout option
+
+f/batch: there is no option :timout; the options are :timeout :buffer
+
+Did you mean :timeout?

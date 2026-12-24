@@ -6,7 +6,7 @@ not what you give a new process.
 ## What is sent
 
 A message is copied where it could change. `mutable-dict` and `mutable-set` are copied, including ones inside a list,
-vector, map, set or record.
+vector, map, set, record or [frame](data-frames.md).
 
 ```lisp
 (define scores (mutable-dict (:ann 1)))

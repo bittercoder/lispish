@@ -19,7 +19,7 @@
 ; (onto-chan! ch coll [:keep-open]) puts each item of coll on the channel, waiting for room, and closes it when done unless
 ; :keep-open is given. It gives a task, which is true once the items have all been put, and false if the channel was closed.
 (define (onto-chan! ch coll & options)
-  "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted."
+  "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted. An error from coll closes the channel with it."
   (check-arg ch (chan? ch) "a channel")
   (check-arg coll (%seqable? coll) "a collection")
   (unless (every? (lambda (option) (equals option :keep-open)) options)
@@ -34,6 +34,10 @@
       (doseq (x coll)
         (when (deref accepted)
           (reset! accepted (await (chan-put ch x)))))
+      ; The takers are told, or what they have would pass for everything.
+      (catch System.Exception e
+        (unless keep-open? (close! ch e))
+        (throw e))
       (finally
         (unless keep-open? (close! ch))))
     (deref accepted)))

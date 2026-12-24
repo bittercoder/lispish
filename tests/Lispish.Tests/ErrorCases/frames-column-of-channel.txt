@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ frames-column-of-channel.lsp:3:11
+  │
+3 │ (f/column (to-chan (list {:units 1})) :units)
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is a Channel
+
+f/column: expected a frame, but was given #<chan fixed 1>
+
+For a frame of what the channel gives, use (await (f/from-chan ch)).

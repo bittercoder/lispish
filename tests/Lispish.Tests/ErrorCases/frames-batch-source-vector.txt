@@ -1,0 +1,11 @@
+error: Expected a frame or a channel
+  ┌─ frames-batch-source-vector.lsp:3:12
+  │
+3 │ (f/batch 2 #({:units 1}))
+  │            ^^^^^^^^^^^^^ this is a Vector
+
+f/batch: expected a frame or a channel, but was given #({:units 1})
+
+Put the rows on a channel with to-chan:
+
+    (f/batch 2 (to-chan #({:units 1})))
