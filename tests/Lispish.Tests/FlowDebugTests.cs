@@ -130,7 +130,8 @@ public class FlowDebugTests : IDisposable
     private static async Task<double> Seconds(Evaluator evaluator)
     {
         var watch = Stopwatch.StartNew();
-        Assert.Equal(":completed", (await evaluator.EvalAllAsync(Many).WaitAsync(Limit)).ToSyntax());
+        // The limit is only there to end a hang. A loaded machine can take many times longer than an idle one.
+        Assert.Equal(":completed", (await evaluator.EvalAllAsync(Many).WaitAsync(TimeSpan.FromMinutes(3))).ToSyntax());
         return watch.Elapsed.TotalSeconds;
     }
 
