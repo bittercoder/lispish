@@ -1,5 +1,7 @@
-error: chan takes a size, and optionally :drop or :slide
-  ┌─ chan-bad-size.lsp:1:1
+error: Bad argument
+  ┌─ chan-bad-size.lsp:1:7
   │
 1 │ (chan -1)
-  │ ^^^^^^^^^
+  │       ^^ this is not a buffer size, 0 or more
+
+Give the number of values the channel holds, as in (chan 10).

@@ -1,5 +1,9 @@
-error: await expects a Task or ValueTask, got nil
-  ┌─ await-delay-async.lsp:1:1
+error: Nothing to await
+  ┌─ await-delay-async.lsp:1:8
   │
 1 │ (await (delay-async 10))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^
+  │        ^^^^^^^^^^^^^^^^ this is nil, not a task
+
+delay-async already waits, so leave out the await around it.
+
+    (delay-async 10)

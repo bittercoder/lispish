@@ -6,25 +6,7 @@ arity-special-quote: label: audit D: nothing is written under the caret
 arity-special-quote: next-step: audit D/F: says what is wrong, not what to do now
 assoc-odd: label: audit D: nothing is written under the caret
 assoc-odd: next-step: audit D/F: says what is wrong, not what to do now
-async-await-nontask: label: audit D: nothing is written under the caret
-async-await-nontask: next-step: audit D/F: says what is wrong, not what to do now
-async-await-outside: label: audit D: nothing is written under the caret
-async-await-outside: next-step: audit D/F: says what is wrong, not what to do now
-async-await-outside: title: audit D: the whole message is the title, not a short kind
-async-take-outside: label: audit D: nothing is written under the caret
-async-take-outside: next-step: audit D/F: says what is wrong, not what to do now
-async-take-outside: title: audit D: the whole message is the title, not a short kind
-await-delay-async: label: audit D: nothing is written under the caret
-await-delay-async: next-step: audit D/F: says what is wrong, not what to do now
 catch-no-type: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
-chan-bad-policy: label: audit D: nothing is written under the caret
-chan-bad-policy: next-step: audit D/F: says what is wrong, not what to do now
-chan-bad-policy: title: audit D: the whole message is the title, not a short kind
-chan-bad-size: label: audit D: nothing is written under the caret
-chan-bad-size: next-step: audit D/F: says what is wrong, not what to do now
-chan-put-nil: label: audit D: nothing is written under the caret
-chan-put-nil: next-step: audit D/F: says what is wrong, not what to do now
-chan-put-nil: title: audit D: the whole message is the title, not a short kind
 cl-car: label: audit D: nothing is written under the caret
 cl-setf: next-step: audit D/F: says what is wrong, not what to do now
 cl-unknown-class: label: audit D: nothing is written under the caret
@@ -139,16 +121,11 @@ parse-square: next-step: audit D/F: says what is wrong, not what to do now
 parse-square: title: audit D: the whole message is the title, not a short kind
 percent-leak2: label: audit D: nothing is written under the caret
 percent-leak2: next-step: audit D/F: says what is wrong, not what to do now
-percent-leak4: label: audit D: nothing is written under the caret
-percent-leak4: next-step: audit D/F: says what is wrong, not what to do now
 percent-leak6: next-step: audit D/F: says what is wrong, not what to do now
 process-crash-unbound: next-step: audit D/F: says what is wrong, not what to do now
 process-receive-bad: label: audit D: nothing is written under the caret
 process-receive-bad: next-step: audit D/F: says what is wrong, not what to do now
 process-receive-bad: title: audit D: the whole message is the title, not a short kind
-process-receive-outside-async: label: audit D: nothing is written under the caret
-process-receive-outside-async: next-step: audit D/F: says what is wrong, not what to do now
-process-receive-outside-async: title: audit D: the whole message is the title, not a short kind
 process-send-nonpid: label: audit D: nothing is written under the caret
 process-send-nonpid: next-step: audit D/F: says what is wrong, not what to do now
 process-send-nonpid: title: audit D: the whole message is the title, not a short kind

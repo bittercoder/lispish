@@ -1,0 +1,7 @@
+error: Bad argument
+  ┌─ chan-sliding-no-room.lsp:1:7
+  │
+1 │ (chan 0 :slide)
+  │       ^ a dropping or sliding channel needs a buffer of at least 1
+
+Give it room, as in (chan 1 :drop).

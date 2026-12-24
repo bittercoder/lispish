@@ -158,7 +158,6 @@ src/Lispish/Evaluator.ChannelSelect.cs | throw new EvalException($"{name}: nil c
 src/Lispish/Evaluator.ChannelSelect.cs | throw new EvalException($"{name}: the option {args[i].ToSyntax()} has no value", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-drop! takes a channel", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan-info takes a channel", default)
-src/Lispish/Evaluator.Channels.cs | throw new EvalException("chan: a dropping or sliding channel needs a buffer of at least 1", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("close! takes a channel and optionally an error", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("offer! takes a channel and a value", default)
 src/Lispish/Evaluator.Channels.cs | throw new EvalException("poll! takes a channel", default)

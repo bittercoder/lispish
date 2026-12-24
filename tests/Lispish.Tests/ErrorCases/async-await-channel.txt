@@ -1,0 +1,9 @@
+error: Nothing to await
+  ┌─ async-await-channel.lsp:2:35
+  │
+2 │ (define-async (f) (println (await ch)))
+  │                                   ^^ this is a Channel, not a task
+
+await waits for a task. A channel is taken from with <!.
+
+    (define-async (f) (println (<! ch)))

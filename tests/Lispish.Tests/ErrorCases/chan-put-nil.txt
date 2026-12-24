@@ -1,5 +1,7 @@
-error: >!: nil cannot be put on a channel, as nil is what a closed channel gives (in expansion of >!)
-  ┌─ chan-put-nil.lsp:2:19
+error: Nil on a channel
+  ┌─ chan-put-nil.lsp:2:26
   │
 2 │ (define-async (f) (>! ch nil))
-  │                   ^^^^^^^^^^^
+  │                          ^^^ >!: nil cannot be put on a channel, as nil is what a closed channel gives
+
+To say there is no more, close the channel with close!.

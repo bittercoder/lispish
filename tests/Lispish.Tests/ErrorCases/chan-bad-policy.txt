@@ -1,5 +1,7 @@
-error: chan: expected :drop or :slide, got :dorp
-  ┌─ chan-bad-policy.lsp:1:1
+error: Bad argument
+  ┌─ chan-bad-policy.lsp:1:9
   │
 1 │ (chan 1 :dorp)
-  │ ^^^^^^^^^^^^^^
+  │         ^^^^^ chan has no such policy
+
+Use :drop to drop a new value when it is full, or :slide to drop the oldest.

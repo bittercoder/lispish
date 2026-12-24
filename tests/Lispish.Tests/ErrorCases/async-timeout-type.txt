@@ -1,0 +1,7 @@
+error: Bad argument
+  ┌─ async-timeout-type.lsp:1:14
+  │
+1 │ (<! (timeout "200"))
+  │              ^^^^^ this is not a number of milliseconds, 0 or more
+
+Give the milliseconds, as in (timeout 200).

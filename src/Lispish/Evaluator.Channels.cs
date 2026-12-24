@@ -37,7 +37,13 @@ public sealed partial class Evaluator
 
     private static SExprBase Value(string name, IReadOnlyList<SExprBase> args, int index) =>
         args[index] is NilValue
-            ? throw new EvalException($"{name}: nil cannot be put on a channel, as nil is what a closed channel gives", default)
+            ? throw EvalException.Blaming(
+                $"{name}: nil cannot be put on a channel, as nil is what a closed channel gives",
+                new Blame(index, name, "a value other than nil", args[index])
+                {
+                    Fault = ("Nil on a channel", $"{name}: nil cannot be put on a channel, as nil is what a closed channel gives"),
+                    Hint = "To say there is no more, close the channel with close!."
+                })
             : args[index];
 
     // The names are what each is defined as, and what its errors call it.
@@ -109,7 +115,10 @@ public sealed partial class Evaluator
         DefineBuiltin("timeout", args =>
         {
             if (args is not [IntValue { Value: var ms }] || ms < 0)
-                throw new EvalException("timeout takes a number of milliseconds", default);
+                throw args is [var only]
+                    ? BadOperand("timeout takes a number of milliseconds", 0, "timeout", only,
+                        "this is not a number of milliseconds, 0 or more", "Give the milliseconds, as in (timeout 200).")
+                    : new EvalException("timeout takes a number of milliseconds", default);
             var channel = Chan.Rendezvous();
             if (ms == 0) channel.Close();
             else _ = Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, uint.MaxValue - 2L))).ContinueWith(static (_, c) => ((Chan)c!).Close(), channel,
@@ -146,19 +155,30 @@ public sealed partial class Evaluator
         _ => throw new EvalException($"close!: expected an exception or a message, got {error.ToSyntax()}", default)
     };
 
+    private static EvalException BadOperand(
+        string message, int argument, string function, SExprBase actual, string label, string hint) =>
+        EvalException.Blaming(message,
+            new Blame(argument, function, "", actual) { Fault = ("Bad argument", label), Hint = hint });
+
     private static SExprBase MakeChannel(IReadOnlyList<SExprBase> args)
     {
         if (args.Count == 0) return new ChanValue(Chan.Rendezvous());
-        if (args.Count > 2 || args[0] is not IntValue { Value: >= 0 and <= int.MaxValue } size)
-            throw new EvalException("chan takes a size, and optionally :drop or :slide", default);
+        const string usage = "chan takes a size, and optionally :drop or :slide";
+        if (args.Count > 2) throw new EvalException(usage, default);
+        if (args[0] is not IntValue { Value: >= 0 and <= int.MaxValue } size)
+            throw BadOperand(usage, 0, "chan", args[0], "this is not a buffer size, 0 or more",
+                "Give the number of values the channel holds, as in (chan 10).");
         var count = (int)size.Value;
         if (args.Count == 1) return new ChanValue(count == 0 ? Chan.Rendezvous() : Chan.Fixed(count));
-        if (count == 0) throw new EvalException("chan: a dropping or sliding channel needs a buffer of at least 1", default);
+        if (count == 0)
+            throw BadOperand("chan: a dropping or sliding channel needs a buffer of at least 1", 0, "chan", args[0],
+                "a dropping or sliding channel needs a buffer of at least 1", "Give it room, as in (chan 1 :drop).");
         return args[1] switch
         {
             KeywordValue { Name: "drop" } => new ChanValue(Chan.Dropping(count)),
             KeywordValue { Name: "slide" } => new ChanValue(Chan.Sliding(count)),
-            _ => throw new EvalException($"chan: expected :drop or :slide, got {args[1].ToSyntax()}", default)
+            _ => throw BadOperand($"chan: expected :drop or :slide, got {args[1].ToSyntax()}", 1, "chan", args[1],
+                "chan has no such policy", "Use :drop to drop a new value when it is full, or :slide to drop the oldest.")
         };
     }
 }

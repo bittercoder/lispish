@@ -43,10 +43,6 @@ public sealed partial class Evaluator
             ? AsyncFunction(closure, awaitsResult: true)
             : function;
 
-    private static EvalException AwaitOutsideAsync(List form) => new(
-        "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it",
-        form.Position);
-
     // Runs the function as far as its first wait, and gives the task for the rest.
     private DotNetObject StartAsync(
         ClosureValue closure, IReadOnlyList<SExprBase> args, SourcePosition at, List? call, bool awaitsResult)
@@ -159,10 +155,10 @@ public sealed partial class Evaluator
                                     continue;
                                 }
 
-                                return await Carry(AwaitValue(Apply(callee, args, call.Position, written), list.Position));
+                                return await Carry(AwaitValue(Apply(callee, args, call.Position, written), list));
                             }
 
-                            return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list.Position));
+                            return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
                         case "if":
                             CheckIf(list, env);
                             expr = Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
@@ -466,10 +462,10 @@ public sealed partial class Evaluator
         function is GenericFunction generic ? generic.Name : (function as ClosureValue)?.Name;
 
     // Where Lispish waits for what it is given to await, and so where it carries on, maybe on another thread.
-    private async ValueTask<SExprBase> AwaitValue(SExprBase value, SourcePosition at)
+    private async ValueTask<SExprBase> AwaitValue(SExprBase value, List form)
     {
-        var task = TaskOf(value)
-            ?? throw new EvalException($"await expects a Task or ValueTask, got {value.ToSyntax()}", at);
+        var at = form.Position;
+        var task = TaskOf(value) ?? throw NotATask(value, form);
         try
         {
             await Resuming(task);
