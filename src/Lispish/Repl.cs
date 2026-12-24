@@ -51,12 +51,16 @@ public static class Repl
         var pending = "";
         var last = ""; // what was entered last, which (fmt) formats
         IReadOnlyList<Correction>? fixes = null; // those of the error that the last entry gave, or null if it gave none
+        // Where the form being run starts, or null for an entry that could not be read: see Correction.Again.
+        SourcePosition? running = default(SourcePosition);
+        var failedAt = running;
         // Shows an error, keeping its fixes for (fix).
         void Failed(Exception error)
         {
             output.WriteLine(DiagnosticRenderer.Render(error, color));
             fixes = Correction.Of(error);
-            if (Offer(fixes) is { } offer) output.WriteLine($"\n{offer}");
+            failedAt = running;
+            if (Offer(fixes, failedAt) is { } offer) output.WriteLine($"\n{offer}");
         }
 
         while (true)
@@ -70,6 +74,7 @@ public static class Repl
                 return;
             }
 
+            running = default(SourcePosition);
             var text = pending.Length == 0 ? line : pending + "\n" + line;
             // Commands to the REPL itself, rather than expressions, so only recognised at a fresh prompt.
             var command = pending.Length == 0 ? line.Trim() : "";
@@ -103,8 +108,13 @@ public static class Repl
             if (!evaluator.IsDefined("fix")
                 && (command == "(fix)" || command.StartsWith("(fix ", StringComparison.Ordinal) && command.EndsWith(')')))
             {
-                if (Chosen(output, fixes, command[4..^1].Trim()) is not { } corrected) continue;
+                if (Chosen(output, fixes, command[4..^1].Trim()) is not { } correction) continue;
+                var (corrected, runs) = correction.Again(failedAt);
+                if (!runs)
+                    output.WriteLine("That code was entered earlier, and running it again could repeat what it does. "
+                        + "With the fix it is:\n");
                 foreach (var codeLine in corrected.Split('\n')) output.WriteLine($"    {codeLine}");
+                if (!runs) continue;
                 (text, command) = (corrected, "");
             }
 
@@ -138,6 +148,7 @@ public static class Repl
             }
             catch (ParseException e)
             {
+                running = null;
                 Failed(e);
                 pending = "";
                 continue;
@@ -158,6 +169,7 @@ public static class Repl
                 var isExpansion = expression is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
                     && head.Name.StartsWith("macroexpand", StringComparison.Ordinal);
                 if (tracker is not null) tracker.AtLineStart = true;
+                running = expression.Position;
                 if (!Report(Failed, () =>
                     {
                         var value = evaluator.Eval(expression);
@@ -172,16 +184,19 @@ public static class Repl
     }
 
     // What to say under an error of the fixes there are for it, if any of them can be run.
-    private static string? Offer(IReadOnlyList<Correction> fixes) =>
+    private static string? Offer(IReadOnlyList<Correction> fixes, SourcePosition? failedAt) =>
         !fixes.Any(f => f is { Runnable: true, File: null }) ? null
+        : !fixes.Any(f => f is { Runnable: true, File: null } && f.Again(failedAt).Runs)
+            ? fixes.Count == 1 ? "(fix) shows the code with that change made."
+            : $"{Choices(fixes.Count)} shows the code with one of these changes made."
         : fixes.Count == 1 ? "(fix) makes that change and runs it."
         : $"{Choices(fixes.Count)} makes one of these changes and runs it.";
 
     private static string Choices(int count) =>
         Suggest.Join([.. Enumerable.Range(1, Math.Min(count, 3)).Select(n => $"(fix {n})")], "or");
 
-    // The code that (fix) or (fix n) is to run, or null when there is none, having said why.
-    private static string? Chosen(TextWriter output, IReadOnlyList<Correction>? fixes, string number)
+    // The fix that (fix) or (fix n) is to make, or null when there is none, having said why.
+    private static Correction? Chosen(TextWriter output, IReadOnlyList<Correction>? fixes, string number)
     {
         if (fixes is null) output.WriteLine("There is nothing to fix: no entry has just failed.");
         else if (fixes.Count == 0) output.WriteLine("The last error has no fix to make. Its hint says what to do.");
@@ -201,7 +216,7 @@ public static class Repl
                 output.WriteLine($"That fix is to {Path.GetFileName(file)}, which (fix) does not change: {elsewhere.Title}");
             else if (!fixes[chosen - 1].Runnable)
                 output.WriteLine($"That fix has a part to fill in, so type it yourself:\n\n    {fixes[chosen - 1].Code.ReplaceLineEndings("\n    ")}");
-            else return fixes[chosen - 1].Code;
+            else return fixes[chosen - 1];
         }
 
         return null;

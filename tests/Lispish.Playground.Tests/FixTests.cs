@@ -27,4 +27,16 @@ public class FixTests
 
     [Fact]
     public async Task AnErrorWithoutAFixHasNone() => Assert.Empty((await Fails("(/ 1 0)")).Fixes);
+
+    // A session keeps what has run, so the fix it offers leaves out what would be done twice.
+    [Fact]
+    public async Task AFixInASessionBeginsAtTheFormThatFailed()
+    {
+        var output = new List<PlaygroundOutput>();
+        var session = new PlaygroundSession(output.Add);
+        await session.RunAsync("(define n (atom 0))");
+        await session.RunAsync("(swap! n inc) (prinln \"hi\")");
+        var fix = Assert.Single(Assert.Single(output, o => o.Kind == OutputKind.Error).Fixes);
+        Assert.Equal("(println \"hi\")", fix.Source);
+    }
 }

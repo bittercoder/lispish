@@ -128,8 +128,8 @@ Write the names and values one after another. Did you mean:
     (let (x 1) x)
 ```
 
-Nothing changes your code unless you ask. In the REPL, `(fix)` runs the entry with the fix made. In the browser, press
-**Apply fix**. The [editor](editor-features.md) offers quick fixes, and [`--errors=json`](errors-as-json.md) lists
+Nothing changes your code unless you ask. In the REPL, `(fix)` makes the change and runs the code from the form that
+failed. A function that you defined earlier is defined again. In the browser, press **Apply fix**. The [editor](editor-features.md) offers quick fixes, and [`--errors=json`](errors-as-json.md) lists
 fixes as edits.
 
 Fixes are proposed for:

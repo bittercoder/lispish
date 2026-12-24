@@ -74,4 +74,42 @@ public sealed class ReplFixTests
     [Fact]
     public void A_name_the_program_has_defined_as_fix_is_the_programs() =>
         Assert.Equal("5\n", Last("(define (fix) 5)", "(fix)"));
+
+    // What ran before the failing form has run, and running it again would repeat what it did.
+    [Fact]
+    public void Fix_runs_only_from_the_form_that_failed()
+    {
+        var run = Run("(define n (atom 0))", "(swap! n inc) (prinln \"hi\")", "(fix)", "(deref n)").Split(Repl.Prompt);
+        Assert.Equal("    (println \"hi\")\nnil\n", run[^3]); // what println writes is on the console
+        Assert.Equal("1\n", run[^2]);
+    }
+
+    [Fact]
+    public void A_function_defined_before_the_failing_form_is_defined_again()
+    {
+        var run = Run("(define n (atom 0))", "(define (f w) (+ widht 1)) (swap! n inc) (f 1)", "(define width 2)",
+            "(define (g w) (+ wodth 1)) (swap! n inc) (g 1)", "(fix)").Split(Repl.Prompt);
+        Assert.StartsWith("    (define (g w) (+ width 1))\n    (g 1)\n", run[^2]);
+        Assert.Equal("1\n", Last("(define n (atom 0))", "(define width 2) (define (g w) (+ wodth 1)) (swap! n inc) (g 1)",
+            "(fix)", "(deref n)"));
+    }
+
+    [Fact]
+    public void Only_the_definition_that_is_fixed_is_run_again_from_an_earlier_entry()
+    {
+        var run = Run("(define n (atom 0))", "(swap! n inc) (define (f width) (+ widht 1))", "(f 2)", "(fix)", "(deref n)")
+            .Split(Repl.Prompt);
+        Assert.Equal("    (define (f width) (+ width 1))\nf\n", run[^3]);
+        Assert.Equal("1\n", run[^2]);
+    }
+
+    [Fact]
+    public void Earlier_code_that_does_more_than_define_is_shown_and_not_run()
+    {
+        var run = Run("(define n (atom 0))", "(define fs (list (swap! n inc) (lambda (width) (+ widht 1))))",
+            "((second fs) 2)", "(fix)", "(deref n)").Split(Repl.Prompt);
+        Assert.Equal("That code was entered earlier, and running it again could repeat what it does. With the fix it is:\n\n"
+            + "    (define fs (list (swap! n inc) (lambda (width) (+ width 1))))\n", run[^3]);
+        Assert.Equal("1\n", run[^2]);
+    }
 }

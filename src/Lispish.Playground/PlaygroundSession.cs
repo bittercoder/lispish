@@ -8,6 +8,7 @@ public sealed class PlaygroundSession
 {
     private readonly Action<PlaygroundOutput> _output;
     private State _state;
+    private bool _once; // whether what is run is all there is, so that a fix of it is run from the start
 
     /// <param name="output">
     /// Told of each thing to show, in order. It may be told of more after a run has ended, by code that was not awaited.
@@ -61,7 +62,7 @@ public sealed class PlaygroundSession
 
     /// <summary>Runs an example on its own.</summary>
     public static Task RunOnceAsync(string source, Action<PlaygroundOutput> output, long? stepLimit = null) =>
-        new PlaygroundSession(output).RunAsync(source, stepLimit);
+        new PlaygroundSession(output) { _once = true }.RunAsync(source, stepLimit);
 
     /// <summary>
     /// Loads assemblies, by name, so that their types are found. A browser has no folder of the runtime's libraries for
@@ -98,7 +99,7 @@ public sealed class PlaygroundSession
         }
         catch (ParseException e)
         {
-            state.Fail(e);
+            state.Fail(e, ran: false);
             return;
         }
 
@@ -117,7 +118,7 @@ public sealed class PlaygroundSession
             }
             catch (Exception e) // whatever goes wrong, the page is told rather than the host failing
             {
-                state.Fail(e);
+                state.Fail(e, at: expression.Position);
                 return;
             }
         }
@@ -157,8 +158,10 @@ public sealed class PlaygroundSession
 
         public void Emit(OutputKind kind, string text) => Emit(new PlaygroundOutput(kind, text));
 
-        public void Fail(Exception error, string heading = "")
+        // at is where the form that failed starts, if that is known, and ran is false for source that did not parse.
+        public void Fail(Exception error, string heading = "", SourcePosition at = default, bool ran = true)
         {
+            SourcePosition? failedAt = ran ? at : null;
             var shown = DiagnosticRenderer.Style(error);
             var note = Unavailable.AboutFiles(error) is { } files ? $"\n\n{files}" : "";
             Emit(new PlaygroundOutput(OutputKind.Error, heading + shown.Text + note)
@@ -166,7 +169,9 @@ public sealed class PlaygroundSession
                 Message = error.Message,
                 // An array, which is the same empty one as an output without fixes has, so that such are equal.
                 Fixes = Correction.Of(error).Where(f => f is { Runnable: true, File: null })
-                    .Select(f => new PlaygroundFix(f.Title, f.Code)).ToArray(),
+                    .Select(f => (f.Title, Again: _session._once ? (f.Code, Runs: true) : f.Again(failedAt)))
+                    .Where(f => f.Again.Runs)
+                    .Select(f => new PlaygroundFix(f.Title, f.Again.Code)).ToArray(),
                 Spans = [..shown.Spans.Select(s => new HighlightSpan(heading.Length + s.Start, s.Length, s.Class))]
             });
         }
