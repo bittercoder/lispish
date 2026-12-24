@@ -1,5 +1,7 @@
-error: timeout takes a number of milliseconds
-  ┌─ percent-leak4.lsp:1:1
+error: Bad argument
+  ┌─ percent-leak4.lsp:1:10
   │
 1 │ (timeout "a")
-  │ ^^^^^^^^^^^^^
+  │          ^^^ this is not a number of milliseconds, 0 or more
+
+Give the milliseconds, as in (timeout 200).
