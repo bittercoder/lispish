@@ -506,8 +506,8 @@ public sealed partial class Evaluator
                 var held = rows.Frame.Column(column.Name)!;
                 return rows.Selected is null ? held : held.Take(rows.Selected);
             case ConstantExpression constant:
-                // With no rows the value is not asked for, and so there is no type to give the column.
-                return rows.Count == 0
+                // With no rows the value is not asked for, though one that is to hand still says the column's type.
+                return rows.Count == 0 && constant is { Delayed: true, Value: null }
                     ? FrameColumn.Of("", [])
                     // The one cell, typed, taken once for each row.
                     : FrameColumn.Of("", [ValueOf(constant)]).Take(new int[rows.Count]);

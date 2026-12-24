@@ -182,4 +182,11 @@ public class FrameExpressionTests
     public void AVerbCanBeAwaitedIn() => Assert.Equal("#(3 8)", Eval(
         "(define-async (big) (f/column (f/where sales (> :units (await (System.Threading.Tasks.Task:FromResult 2)))) :units))\n"
         + "(await (big))"));
+
+    [Theory]
+    [InlineData("1.5", ":double")]
+    [InlineData("\"a\"", ":string")]
+    [InlineData("(* :price 2)", ":double")]
+    public void A_column_of_no_rows_keeps_the_type_that_the_expression_gives(string expression, string type) =>
+        Assert.Equal(type, Eval($"(f/cell (f/schema (f/select (f/with (f/head sales 0) :x {expression}) :x)) 0 :type)"));
 }
