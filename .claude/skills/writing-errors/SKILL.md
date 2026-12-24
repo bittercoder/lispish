@@ -10,7 +10,11 @@ The aim is the best error messages of any Lisp. `site/error-messages.md` is the 
 **Every error answers three questions: what happened, where, and what do I do now?** A message without the third
 isn't finished.
 
-If your change adds a way to fail, you're done when you've run it wrong, read the output, and tested that output.
+**The rule: every new kind of error has an error case that records what the user sees, and you have read it.** An error
+without one isn't done, and the test suite fails until it has one (see [Error cases](#error-cases)). Rewording an
+error counts.
+
+If your change adds a way to fail, you're done when you've run it wrong, read the output, and recorded that output.
 
 ## Anatomy
 
@@ -339,7 +343,63 @@ So today, write the hint so it could become a fix: one exact change, to one plac
 the fix machinery, confidence means: **certain**, only one thing could have been meant; **likely**, one good guess
 (a near name); **suggestion**, has placeholders or changes meaning. Never apply anything without being asked.
 
+## Error cases
+
+`tests/Lispish.Tests/ErrorCases` holds programs that go wrong and exactly what `lispish` shows for each.
+
+**Add one.** Write `ErrorCases/<area>-<mistake>.lsp`: the smallest program a person would write that hits your error,
+one mistake to a file. For an error across files, make a folder `<name>/` with `main.lsp` and the files it requires.
+An error in a process or `go` block needs the program to wait for it: `(<! (timeout 200))`.
+
+**Record it.**
+
+```sh
+scripts/record-errors.sh
+```
+
+This writes `<name>.txt` for each case and takes what you fixed off the allow lists. Then read the `.txt`, and read `git diff tests/Lispish.Tests/ErrorCases` for outputs you changed without meaning to.
+
+**Judge it** against this page: is the caret on the smallest wrong thing, does the label read alone, would a newcomer
+know what to type next? The tests check what a program can (the rules below). The rest is yours to read.
+
+| Rule | Fails when |
+| --- | --- |
+| `silent`, `crash`, `stack-trace` | nothing is reported, or a .NET exception gets out |
+| `location`, `caret`, `label` | no line of the program, no `^`, or nothing written under it |
+| `title` | the title is over 60 characters or holds `(`, `"` or `: ` |
+| `next-step` | the diagnostic has neither a `Hint` nor `Expected` |
+| `percent-name`, `clr-name`, `dotnet-wording` | `%` names, .NET type names or .NET's wording that the program didn't write |
+| `library-path`, `absolute-path`, `expansion` | a library file, a full path, or `(in expansion of x)` for a macro the program didn't use |
+| `one-error` | one mistake shows two errors |
+
+A new rule goes in `ErrorCriteria.cs`, with a test in `ErrorCriteriaTests.cs`.
+
+**The two lists only shrink.**
+
+- `ErrorCases/allowed.txt`: rules that older errors break, as `case: rule: reason`. Recording removes what is fixed and
+  never adds. Don't add your own error to it; fix the error. If a rule is truly wrong for a case, add the line by hand
+  with a reason, and say so in your report.
+- `ErrorCases/uncovered-raise-sites.txt`: places that raise an error and that no case reaches yet. A site is a `throw` in
+  C#, or a `raise-error`, `check-arg`, `check-on-error` or `throw` in a library. It is listed by its file and its text,
+  so moving it is free. A new one, or an old one you reword, fails `RaiseSiteTests` until a case reaches it.
+
+A case reaches a site only if the error raised there is the one shown. Code that a script can't run (`web.lsp`, the
+browser host) stays on the list; test it in that project and add its line by hand.
+
+**After a merge** that brought in raise sites or changed messages without cases:
+
+```sh
+scripts/record-errors.sh --accept-new
+```
+
+It re-records every output and also lists the new sites. Only the person merging uses it, and reads both diffs: each
+line added to `uncovered-raise-sites.txt` is a case that someone still owes. Resolve conflicts in the `.txt` files and
+in `uncovered-raise-sites.txt` by taking either side, then run the command. Keep both sides of `allowed.txt`.
+
 ## Testing
+
+Start with an error case. Write a unit test as well for what a golden file can't show: the
+exception type, `.Message`, calls through `apply` or a host program, or that a proposed fix runs.
 
 Test the whole rendered text. A test of `.Message` alone misses the caret, the hint and every leak.
 
@@ -377,6 +437,8 @@ public void An_unbound_symbol_suggests_a_similar_name()
 
 ## Before you finish
 
+- [ ] Each new or reworded error has an error case, recorded with `scripts/record-errors.sh`, and I read its `.txt`.
+- [ ] I added nothing to `allowed.txt` or `uncovered-raise-sites.txt`.
 - [ ] I listed every way this can be called wrongly (type, count, name, shape, nil, empty, wrong context) and ran each.
 - [ ] Nothing wrong is silently accepted, and no failure is silent.
 - [ ] The caret is on the smallest wrong thing, in the caller's file.
