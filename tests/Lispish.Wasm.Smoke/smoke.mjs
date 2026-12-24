@@ -165,6 +165,17 @@ const tests = {
         assert.equal(rich.mediaType, 'application/x-lispish-table');
         assert.equal(JSON.parse(rich.bundle[rich.mediaType]).columns[1], 'Minor');
     },
+    async 'data frames are read and written, to text and to files kept in memory'() {
+        const output = await once(`
+            (require lispish.frames :as f)
+            (define df (f/parse-html "<table><tr><th>a &amp; b<th>code<tr><td>1.5<td>007</table>"))
+            (map (lambda (name) (f/write df name) (f/to-csv (f/read name)))
+                 #("x.csv" "x.tsv" "x.md" "x.html" "x.json"))
+            (f/to-json (f/parse-markdown (f/to-markdown df)))`);
+        assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
+        assert.equal(output.at(-1)[1], JSON.stringify('[{"a & b":1.5,"code":"007"}]'));
+        assert.match(output.at(-2)[1], /a & b,code\\n1\.5,007/);
+    },
     async '.NET exception messages are sentences, not resource keys'() {
         const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
         assert.equal(kind, 'error');
