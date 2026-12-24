@@ -66,6 +66,10 @@ or else the producer's, or else the one in `defaults`. Without any of these it's
 
 ## When a node fails
 
+A flow can fail while nothing is waiting for it. Lispish then writes the error to standard error, with the node's line.
+It does so about a second after the failure, or when your script ends. Waiting for the flow with `flow/result` or
+`flow/wait`, or looking at it with `flow/status` or `flow/error`, stops that report.
+
 A node whose function throws follows its *policy*. It first retries up to `:retry` times, waiting `:backoff` before each.
 Then `:on-error` (written `:then` in an `on-error` clause) says what happens to the item.
 

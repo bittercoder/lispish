@@ -43,8 +43,10 @@ Lispish, ships with the language and changes nothing for a program that doesn't 
 
 ## Binding and conditions
 
-`let` takes a list of bindings, and makes all the values before it binds any. A `cond` clause holds a test and its
-results. A clause with no result returns the value of the test.
+`let` takes a list of bindings, and makes all the values before it binds any. A binding with more than a name and a
+value is an error.
+
+A `cond` clause holds a test and its results. A clause with no result returns the value of the test.
 
 ```lisp
 (require lispish.common-lisp :refer (let cond t defun))

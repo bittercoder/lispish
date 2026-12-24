@@ -32,7 +32,16 @@ A *server* is a process that keeps state and answers requests in a loop. `defser
 `(init (params) body...)` returns the first state, from the arguments you start the server with.
 
 `(call server request)` sends a request and waits for the answer. A `(call pattern state body...)` clause handles it.
-You can only `call` from inside a process.
+You can `call` from a process or from the top level.
+
+```lisp
+(defserver counter
+  (init (start) start)
+  (call :get n (reply n n)))
+
+(await (call (spawn counter 10) :get))
+;=> 10
+```
 
 `(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it.
 

@@ -43,7 +43,8 @@ Add `!error` to a name, as in `flow:orders/double!error`, to stop when the node'
 `breakOnFlowError` does this for every node.
 
 A *condition* is an expression with the item bound to `item`, such as `(> item 3)`. A *hit count* picks which of the
-matching items stop: `3`, `>=3`, `>3`, `<3`, `<=3` or `%3` (every third). A condition that throws stops.
+matching items stop: `3`, `>=3`, `>3`, `<3`, `<=3` or `%3` (every third). A condition that throws, or a hit count
+that isn't one of these, stops once and says why.
 
 The top frame is `flow <name>/<node>`, at the node's line. Its locals are `item`, `attempt`, `node`, `flow` and `stats`.
 For a failure they are `item`, `attempt`, `node`, `flow`, `error` and `message`. *Step in* goes into the node's

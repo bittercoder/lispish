@@ -26,6 +26,9 @@ subclass has the slots of its superclass. The .NET name is in PascalCase: `human
 `(slot-value o 'name)` reads a slot by name, and `setf` of it sets the slot. A missing slot is an error.
 `:default-initargs` supplies keywords that `make-instance` wasn't given.
 
+`make-instance` throws for a keyword that no slot takes. It passes every keyword on when you've defined an
+`initialize-instance` method.
+
 ```lisp
 (require lispish.common-lisp :refer (defclass make-instance setf slot-value defparameter))
 
