@@ -1,0 +1,32 @@
+# The tests, as a push to a branch and a release both run them. The repository has to be checked out first.
+name: Test
+description: Runs every test, and publishes the browser runtime to test it too.
+
+inputs:
+  version:
+    description: The version to build with, in place of the one in Directory.Build.props.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          10.0.x
+          11.0.x
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: dotnet test ${VERSION:+"-p:LispishVersion=$VERSION"}
+    - shell: bash
+      run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs" "tests/Versioning/*.test.mjs"
+    - shell: bash
+      run: dotnet publish src/Lispish.Wasm -c Release
+    - shell: bash
+      run: node tests/Lispish.Wasm.Smoke/smoke.mjs

@@ -17,20 +17,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: |
-            10.0.x
-            11.0.x
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - run: dotnet test
-      - run: node --test "tests/Lispish.Wasm.Smoke/*.test.mjs"
-      - run: dotnet publish src/Lispish.Wasm -c Release
-      - run: node tests/Lispish.Wasm.Smoke/smoke.mjs
+      - uses: ./.github/actions/test
       - run: dotnet run --project src/Lispish.Site
 
       - if: github.event_name == 'push'
