@@ -248,8 +248,9 @@ public sealed partial class Evaluator
         return kind switch
         {
             FrameSummaryKind.Count when given == 0 => kind,
+            // Elsewhere these are the core's, which say for themselves what is wrong with a call.
             FrameSummaryKind.Count or FrameSummaryKind.First or FrameSummaryKind.Last =>
-                summary && given == 1 && ReadsRow(list[1], env, locals) ? kind : null,
+                summary && (given > 1 || given == 1 && ReadsRow(list[1], env, locals)) ? kind : null,
             FrameSummaryKind.Min or FrameSummaryKind.Max => given == 1 && ReadsRow(list[1], env, locals) ? kind : null,
             _ => kind
         };
@@ -261,10 +262,18 @@ public sealed partial class Evaluator
         var name = new StringValue(kind.ToString());
         if (list.Count == 1 && kind == FrameSummaryKind.Count) return Make(_makeSummary!, name, AsQuoted(list));
         if (list.Count != 2)
-            throw new EvalException(
-                $"{((Symbol)list.First).Name} takes one column or expression, but was given {list.Count - 1}"
-                + (kind == FrameSummaryKind.Sum && list.Count > 2 ? ". To add columns in each row, use +" : ""),
-                list.Count > 2 && list[2].Position.IsKnown ? list[2].Position : list.Position);
+        {
+            var written = ((Symbol)list.First).Name;
+            var rows = kind == FrameSummaryKind.Count ? ", or nothing to count the rows" : "";
+            throw Wrong(
+                $"{written} takes one column or expression{rows}, but was given {list.Count - 1}",
+                list.Count > 2 && list[2].Position.IsKnown ? list[2].Position : list.Position,
+                "Wrong number of arguments", list.Count > 2 ? $"{written} takes only one" : $"{written} is given nothing",
+                kind == FrameSummaryKind.Sum && list.Count > 2
+                    ? $"To add columns in each row, use +, as (sum (+ {list[1].ToSyntax()} {list[2].ToSyntax()}))."
+                    : $"Give it one column, as ({written} :units).");
+        }
+
         return Make(_makeSummary!, name, AsQuoted(list), Compile(list[1], env, locals, false));
     }
 
@@ -375,8 +384,9 @@ public sealed partial class Evaluator
         if (expression is ConstantExpression constant && rows.Count > 0 && IsFunction(ValueOf(constant)))
         {
             if (perGroup)
-                throw new EvalException(
-                    $"{verb}: a function here needs the columns to be called with, as (my-function :units)", default);
+                throw Wrong($"{verb}: a function here needs the columns to be called with, as (my-function :units)",
+                    default, "Summary without columns", "this function is given nothing",
+                    "Call it on the columns it summarises, as (my-function :units).");
             var values = new SExprBase[frame.Height];
             for (var row = 0; row < values.Length; row++)
                 values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
@@ -391,10 +401,11 @@ public sealed partial class Evaluator
     {
         if (expression is ColumnExpression column && frame.Column(column.Name) is null)
         {
-            var error = new EvalException(
-                $"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
-                + $"To mean the keyword itself, write (lit :{column.Name})", default);
-            throw column.Written.Position.IsKnown ? error.At(column.Written.Position) : error;
+            throw Wrong($"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
+                + $"To mean the keyword itself, write (lit :{column.Name})", column.Written.Position,
+                "Unknown column", $"the frame has no :{column.Name} column",
+                NearName(column.Name, frame.Columns.Select(c => c.Name))
+                ?? $"The columns are {ColumnList(frame)}. To mean the keyword itself, write (lit :{column.Name}).");
         }
 
         foreach (var part in expression.Parts) RequireColumns(verb, frame, part);
@@ -408,9 +419,13 @@ public sealed partial class Evaluator
         switch (expression)
         {
             case ColumnExpression column when rows.PerGroup:
-                throw new EvalException(
+                var summarise = rows.Frame.Column(column.Name)!.Type is FrameType.Int or FrameType.Double
+                    or FrameType.Decimal ? "sum" : "first";
+                throw Wrong(
                     $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each "
-                    + $"group. Summarise it, as (sum :{column.Name})", column.Written.Position);
+                    + $"group. Summarise it, as ({summarise} :{column.Name})", column.Written.Position,
+                    "Column outside a summary", "this has a value in every row",
+                    $"Summarise it, as ({summarise} :{column.Name}), or group by it.");
             case ColumnExpression column:
                 var held = rows.Frame.Column(column.Name)!;
                 return rows.Selected is null ? held : held.Take(rows.Selected);

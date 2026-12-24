@@ -197,7 +197,7 @@ public class FrameCombineTests
     [Theory]
     [InlineData("(f/pivot-longer orders #(:nope))", "f/pivot-longer: there is no column :nope", "#(:nope)")]
     [InlineData("(f/pivot-longer orders :qty)", "f/pivot-longer: expected a vector of column names, as #(:q1 :q2), but was given :qty", ":qty")]
-    [InlineData("(f/pivot-longer orders #(:qty) :names-to 5)", "f/pivot-longer: :names-to is a column name", "5")]
+    [InlineData("(f/pivot-longer orders #(:qty) :names-to 5)", "f/pivot-longer: a column name is a keyword or a string, but was given 5", "5")]
     [InlineData("(f/pivot-longer orders #())", "f/pivot-longer needs at least one column to turn into rows", "#()")]
     [InlineData("(f/pivot-longer orders #(:qty) :names-to :who)", "f/pivot-longer: two columns would be named :who", ":who")]
     public void MistakesInPivotLonger(string source, string message, string underlined) =>
@@ -236,7 +236,7 @@ public class FrameCombineTests
 
     [Theory]
     [InlineData("(f/pivot-wider (f/append sales sales) :names-from :quarter :values-from :sold)",
-        "f/pivot-wider: more than one row has :fruit \"fig\" and :quarter \"q1\". Say how to combine them, as :combine :sum",
+        "f/pivot-wider: more than one row has :fruit \"fig\" and :quarter \"q1\"",
         "(f/pivot-wider (f/append sales sales) :names-from :quarter :values-from :sold)")]
     [InlineData("(f/pivot-wider sales :values-from :sold)", "f/pivot-wider needs :names-from, the column that holds the names",
         "(f/pivot-wider sales :values-from :sold)")]

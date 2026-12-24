@@ -13,7 +13,9 @@ public sealed partial class Evaluator
         {
             var keys = ItemsOf(One("%frame-group-keys", args), () => "f/group-by takes a frame, then the columns to group by");
             if (keys.Count == 0)
-                throw new EvalException("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)", default);
+                throw Wrong("f/group-by takes a frame, then the columns to group by, as (f/group-by sales :region)",
+                    default, "Missing columns", "no columns to group by",
+                    "Name one or more, as (f/group-by sales :region).");
             return new List([.. keys.SelectMany(GroupKey)]);
         }, signature: "keys", doc: "The names and expressions of the keys of f/group-by.");
 
@@ -21,11 +23,17 @@ public sealed partial class Evaluator
         {
             var pairs = ItemsOf(One("%frame-summaries", args), () => "f/agg takes a name and a summary in pairs");
             if (pairs.Count == 0)
-                throw new EvalException("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default);
+                throw Wrong("f/agg takes a frame, then a name and a summary in pairs, as :n (count)", default,
+                    "Missing summaries", "nothing to summarise", "Give a name and a summary, as :n (count).");
+            for (var i = 0; i < pairs.Count; i += 2)
+                if (pairs[i] is not (KeywordValue or StringValue or Symbol))
+                    throw Wrong($"f/agg: expected a name for a column, got {pairs[i].ToSyntax()}", pairs[i].Position,
+                        "Expected a column name", "this is not a name",
+                        "Each summary needs a name before it, as :n (count).");
             if (pairs.Count % 2 != 0)
-                throw new EvalException(
-                    $"f/agg takes a name and a summary in pairs, but {pairs[^1].ToSyntax()} has no summary",
-                    pairs[^1].Position);
+                throw Wrong($"f/agg takes a name and a summary in pairs, but {pairs[^1].ToSyntax()} has no summary",
+                    pairs[^1].Position, "Name without a summary", "no summary follows this name",
+                    $"Put a summary after it, as {pairs[^1].ToSyntax()} (sum :units), or as :n (count).");
             return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item, summary: true))]);
         }, signature: "pairs", doc: "The names and summaries of f/agg, each summary made into code.");
 
@@ -47,15 +55,18 @@ public sealed partial class Evaluator
             case StringValue text:
                 return [text, Make(_makeColumn!, text, text)];
             case Symbol:
-                return [written, NilValue.Instance];
+                // Quoted too, to say where it was if what it holds is not a name.
+                return [written, new List(new Symbol("quote"), written)];
             case List { Count: 2, First: Symbol { Package: null, Name: "col" } } column:
                 return [column[1], NilValue.Instance];
             case List { Count: 2, First: KeywordValue name } computed:
                 return [name, Compiled(computed[1])];
             default:
-                throw new EvalException(
+                throw Wrong(
                     "f/group-by: a computed key needs a name, written (:name expression), such as (:year (.Year :day))",
-                    written.Position);
+                    written.Position, "Key without a name", "this key has no name",
+                    written is List ? $"Give it a name: (:name {written.ToSyntax()})"
+                        : "A key is a column, such as :region, or (:name expression).");
         }
     }
 
@@ -63,7 +74,8 @@ public sealed partial class Evaluator
     private static void RequireColumnName(string function, HashSet<string> names, string name, SExprBase written)
     {
         if (!names.Add(name))
-            throw new EvalException($"{function}: two columns are named :{name}", written.Position);
+            throw Wrong($"{function}: two columns are named :{name}", written.Position,
+                "Two columns of one name", $"there is already a :{name} column", "Give one of them another name.");
     }
 
     private GroupedFrameValue Grouped(IReadOnlyList<SExprBase> args)
@@ -75,6 +87,10 @@ public sealed partial class Evaluator
         var columns = new System.Collections.Generic.List<FrameColumn>();
         for (var i = 1; i + 1 < args.Count; i += 2)
         {
+            if (args[i] is not (KeywordValue or StringValue))
+                throw Wrong($"{function}: a column name is a keyword or a string, got {args[i].ToSyntax()}",
+                    args[i + 1].Position, "Expected a column name",
+                    $"this holds {Blame.Describe(args[i])}", "Give a column name, such as :region.");
             var name = ColumnName(function, args[i]);
             RequireColumnName(function, names, name, args[i]);
             var expression = args[i + 1] as FrameExpression ?? new ColumnExpression(name, args[i]);
@@ -96,7 +112,11 @@ public sealed partial class Evaluator
         var grouped = args[0] as GroupedFrameValue;
         var frame = grouped?.Frame ?? args[0] as FrameValue ?? throw EvalException.Blaming(
             $"{function}: expected a frame or a grouped frame, got {args[0].ToSyntax()}",
-            new Blame(0, function, "frame", args[0]));
+            new Blame(0, function, "frame", args[0])
+            {
+                Fault = ("Expected a frame", $"this is {Blame.Describe(args[0])}"),
+                Hint = "Give it a frame, or what f/group-by returns."
+            });
         var group = grouped is null ? Grouping.Whole : new Grouping(grouped.Ids, grouped.Count);
 
         var columns = grouped?.KeyColumns.ToBuilder() ?? ImmutableArray.CreateBuilder<FrameColumn>();
@@ -163,7 +183,15 @@ public sealed partial class Evaluator
         {
             var written = summary.Written as List;
             var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
-            throw Placed(e, at);
+            var of = written is { Count: > 1 } ? written[1].ToSyntax() : "it";
+            var numeric = values is null || values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
+            throw new EvalException(e.Detail, at)
+            {
+                Details = Says("Type mismatch",
+                    numeric || values!.Type == FrameType.Any ? "not all of this is numbers"
+                        : $"this is a {TypeName(values.Type)} column",
+                    $"To count the values, use (count {of}) or (n-distinct {of}).")
+            };
         }
         catch (OverflowException e)
         {

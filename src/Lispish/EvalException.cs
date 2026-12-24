@@ -108,16 +108,16 @@ public class EvalException(string message, SourcePosition position, Exception? c
 
     /// <summary>
     /// For an error that a built-in module's function gives about one of its own arguments: which one, counting from 0,
-    /// and what to say under it. It is placed once it is out of the module (see <see cref="Located"/>).
+    /// or -1 for the whole call. It is placed once it is out of the module (see <see cref="Located"/>).
     /// </summary>
-    internal (int Index, string? Label)? Argument { get; init; }
+    internal int? Argument { get; init; }
 
     /// <summary>
     /// An error about an argument of the function that the program called, of a built-in module. The caret goes under
-    /// what the program wrote for it.
+    /// what the program wrote for it, or under the whole call where the argument is -1.
     /// </summary>
-    internal static EvalException ForArgument(int argument, string message, string? label = null) =>
-        new(message, default) { Argument = (argument, label) };
+    internal static EvalException ForArgument(int argument, string message, Diagnostic details) =>
+        new(message, default) { Argument = argument, Details = details };
 
     /// <summary>
     /// The same error, once it is out of the code that ships with Lispish: under the argument it is about where the
@@ -125,17 +125,14 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// </summary>
     internal EvalException Located(Environment env, SourcePosition call)
     {
-        if (Argument is not var (index, label)) return At(call);
+        if (Argument is not { } index) return At(call);
 
         List? written = null;
         for (var scope = env; scope is not null && written is null; scope = scope.Parent) written = scope.Call;
-        return written is not null && index + 1 < written.Count && written[index + 1].Position.IsKnown
-            ? new EvalException(Detail, written[index + 1].Position, InnerException)
-            {
-                Details = new Diagnostic(Detail) { Primary = new Label(written[index + 1].Position, label) },
-                CallAt = call, _trace = _trace
-            }
-            : At(call);
+        var at = index >= 0 && written is not null && index + 1 < written.Count && written[index + 1].Position.IsKnown
+            ? written[index + 1].Position
+            : call;
+        return new EvalException(Detail, at, InnerException) { Details = Details, CallAt = call, _trace = _trace };
     }
 
     /// <summary>The same error, saying which macro made the code that failed.</summary>

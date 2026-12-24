@@ -92,14 +92,28 @@ public sealed partial class Evaluator
 
     private static string TypeName(FrameType type) => type.ToString().ToLowerInvariant();
 
+    // What a frame error says: its kind, what to say at the caret, and what to do.
+    private static Diagnostic Says(string title, string label, string? hint = null) =>
+        new(title) { Primary = new Label(default, label), Hint = hint };
+
+    private static EvalException Wrong(
+        string message, SourcePosition at, string title, string label, string? hint = null) =>
+        new(message, at) { Details = Says(title, label, hint) };
+
+    private const string GroupedHint = "Summarise it with f/agg, or use the frame from before f/group-by.";
+
+    // "Did you mean :units?" for a column's or an option's name that is near one there is.
+    private static string? NearName(string name, IEnumerable<string> names) =>
+        Suggest.DidYouMean([.. Suggest.Similar(name, names).Select(n => ":" + n)]);
+
     private static FrameValue AsFrame(string name, SExprBase value) => value switch
     {
         FrameValue frame => frame,
         GroupedFrameValue => throw EvalException.Blaming($"{name}: expected a frame, got a grouped frame",
             new Blame(0, name, "frame", value)
             {
-                Fault = ($"{name}: expected a frame, got a grouped frame", "this is grouped"),
-                Hint = "Summarise it with f/agg, or use the frame from before f/group-by."
+                Fault = ("Grouped frame", "this is a grouped frame"),
+                Hint = GroupedHint
             }),
         _ => throw EvalException.Blaming($"{name}: expected a frame, got {value.ToSyntax()}", new Blame(0, name, "frame", value))
     };
