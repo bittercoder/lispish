@@ -100,6 +100,9 @@ dotnet run --project src/Lispish -- hello.lsp Ada
 Running a file prints only what the code prints. The values of its expressions aren't shown. An error makes it exit
 with status 1.
 
-`dotnet run --project src/Lispish -- --help` lists what else the command takes, and `--version` prints its version.
+`dotnet run --project src/Lispish -- --help` lists what else the command takes.
+
+`--version` prints the version of Lispish. A program can read the same string with `(lispish-version)`. A build is
+version 0.1.0 unless you give it another, as in `-p:Version=0.2.0`.
 
 [S-expressions](s-expressions.md) is where the language itself starts.
