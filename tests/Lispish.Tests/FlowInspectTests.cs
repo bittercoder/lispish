@@ -203,11 +203,14 @@ public class FlowInspectTests : IDisposable
                       (range 1 99)))
             (define big (add big0 'end (flow/sink (lambda (x) x)) 'n98))
             (define fl (flow/start big))
-            (define sw (System.Diagnostics.Stopwatch:StartNew))
-            (doseq (i (range 20)) (flow/inspect fl))
-            (define ms (.ElapsedMilliseconds sw))
+            ; The fastest of five bursts, so that a moment when the machine is busy with other tests does not count.
+            (define (burst n)
+              (let (sw (System.Diagnostics.Stopwatch:StartNew))
+                (doseq (i (range 4)) (flow/inspect fl))
+                (.ElapsedMilliseconds sw)))
+            (define ms (apply min (map burst (range 5))))
             (flow/stop fl)
-            (< ms 2500)
+            (< ms 500)
             """));
     }
 
