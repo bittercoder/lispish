@@ -232,7 +232,7 @@ public class FramePerRowBenchmarks
         _evaluator.Define("bench-data", _ => frame);
         _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data)) (define (next n) (+ n 1))");
         _kernel = Parser.Parse("(f/with t :r (+ :i 1))");
-        _core = Parser.Parse("(f/with t :r (inc :i))");
+        _core = Parser.Parse("(f/with t :r (str :i))");
         _own = Parser.Parse("(f/with t :r (next :i))");
         _member = Parser.Parse("(f/with t :r (.ToUpper :s))");
     }
@@ -241,4 +241,47 @@ public class FramePerRowBenchmarks
     [Benchmark] public SExprBase CoreFunction() => _evaluator.Eval(_core);
     [Benchmark] public SExprBase OwnFunction() => _evaluator.Eval(_own);
     [Benchmark] public SExprBase DotNetMember() => _evaluator.Eval(_member);
+}
+
+/// <summary>
+/// The core functions that have a loop over columns, each also with that loop turned off, so that it is called once for
+/// each row.
+/// </summary>
+[MemoryDiagnoser]
+public class FrameFunctionBenchmarks
+{
+    private const int Rows = 1_000_000;
+
+    [Params("(inc :i)", "(dec :x)", "(abs :i)", "(abs :x)", "(quot :i :j)", "(rem :i :j)", "(mod :i :j)", "(min :i :j)",
+        "(max :x 0.0)", "(min :i :x)", "(even? :i)", "(zero? :i)", "(double :i)", "(int :x)")]
+    public string Expression = "";
+
+    [Params(false, true)] public bool PerRow;
+
+    private Evaluator _evaluator = null!;
+    private SExprBase _with = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var random = new Random(42);
+        var i = new long[Rows];
+        var j = new long[Rows];
+        var x = new double[Rows];
+        for (var row = 0; row < Rows; row++)
+        {
+            i[row] = random.Next(-1000, 1000);
+            j[row] = random.Next(1, 1000);
+            x[row] = random.NextDouble() * 200 - 100;
+        }
+
+        var frame = new FrameValue(
+            [FrameColumn.Ints("i", i, null), FrameColumn.Ints("j", j, null), FrameColumn.Doubles("x", x, null)], Rows);
+        _evaluator = new Evaluator { NoFrameLoops = PerRow };
+        _evaluator.Define("bench-data", _ => frame);
+        _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data))");
+        _with = Parser.Parse($"(f/with t :r {Expression})");
+    }
+
+    [Benchmark] public SExprBase With() => _evaluator.Eval(_with);
 }
