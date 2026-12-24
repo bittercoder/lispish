@@ -1,7 +1,5 @@
 # Raise sites that no case in ErrorCases reaches yet. Do not add to this: write a case. See the writing-errors skill.
-src/Lispish.Playground/Unavailable.cs | throw Error("defendpoints", "lispish-web")
 src/Lispish.Playground/Unavailable.cs | throw Error("package", "lispish")
-src/Lispish.Playground/Unavailable.cs | throw Error("service", "lispish-web")
 src/Lispish.Playground/Unavailable.cs | throw Error(name, "lispish-web")
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException( $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote (
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException("The flow endpoints' token is empty, which would leave them open. Give a token or none.")

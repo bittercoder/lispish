@@ -55,5 +55,7 @@ public class FrameHintTests
         f/group-by: there is no column :unit; the columns are :fruit :q :units. To mean the keyword itself, write (lit :unit)
 
         Did you mean :units?
+
+            (f/group-by t :units)
         """.ReplaceLineEndings("\n"), FrameErrors.Of(Source + "(f/group-by t :unit)").Shown.TrimEnd());
 }

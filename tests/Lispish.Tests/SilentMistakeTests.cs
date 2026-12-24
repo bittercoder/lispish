@@ -22,6 +22,10 @@ public sealed class SilentMistakeTests
               │    ^^^ defserver has no cal clause
 
             Did you mean call? The clauses are init, call, tell, info and terminate.
+
+                (defserver counter
+                  (init (s) s)
+                  (call :get n (reply n n)))
             """),
         Rendered("(defserver counter\n  (init (s) s)\n  (cal :get n (reply n n)))"));
 
@@ -166,7 +170,7 @@ public sealed class SilentMistakeTests
     public void An_option_that_onto_chan_does_not_have_is_underlined()
     {
         var said = Rendered("(onto-chan! (chan 1) (list 1) :keep)");
-        Assert.Contains("onto-chan!: unknown option :keep", said);
+        Assert.Contains("onto-chan! has no :keep option", said);
         Assert.Contains("input:1:31", said);
     }
 

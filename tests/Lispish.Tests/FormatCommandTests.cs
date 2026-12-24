@@ -35,7 +35,7 @@ public sealed class FormatCommandTests : IDisposable
     public void LispishCanFormatCode(string source, string expected) => Assert.Equal(expected, Eval(source));
 
     [Theory]
-    [InlineData("(format-code 1)", "format-code expects (format-code text) or (format-code text :width columns)")]
+    [InlineData("(format-code 1)", "format-code: expected a string, got 1")]
     [InlineData("(format-code \"a\" :width 0)", "format-code expects (format-code text) or (format-code text :width columns)")]
     [InlineData("(format-code \"(a\")", "format-code: Unterminated list, missing ')' (line 1, column 1)")]
     public void ReportsMistakes(string source, string message) =>

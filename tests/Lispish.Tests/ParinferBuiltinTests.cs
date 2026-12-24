@@ -30,7 +30,7 @@ public class ParinferBuiltinTests
     [Theory]
     [InlineData("(parinfer-paren \"(a))\")", "parinfer-paren: unmatched-close-paren (line 1, column 4)")]
     [InlineData("(parinfer-paren \"(a\")", "parinfer-paren: unclosed-paren (line 1, column 1)")]
-    [InlineData("(parinfer-indent 1)", "parinfer-indent expects (parinfer-indent text) or (parinfer-indent text :cursor position)")]
+    [InlineData("(parinfer-indent 1)", "parinfer-indent: expected a string, got 1")]
     [InlineData("(parinfer-indent \"a\" :cursor -1)", "parinfer-indent expects (parinfer-indent text) or (parinfer-indent text :cursor position)")]
     [InlineData("(parinfer-smart \"a\")", "parinfer-smart expects (parinfer-smart previous text) with the options :cursor and :previous-cursor")]
     public void ReportsMistakes(string source, string message) =>
