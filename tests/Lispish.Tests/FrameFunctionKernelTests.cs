@@ -91,6 +91,13 @@ public class FrameFunctionKernelTests
     [InlineData("inc")]
     [InlineData("dec")]
     [InlineData("abs")]
+    [InlineData("zero?")]
+    [InlineData("pos?")]
+    [InlineData("neg?")]
+    [InlineData("even?")]
+    [InlineData("odd?")]
+    [InlineData("double")]
+    [InlineData("int")]
     public void AFunctionOfOneNumber(string function)
     {
         foreach (var column in new[] { ":i", ":d", ":m" }) AssertSameBothWays($"({function} {column})");
@@ -98,6 +105,8 @@ public class FrameFunctionKernelTests
 
     [Theory]
     [InlineData("quot")]
+    [InlineData("rem")]
+    [InlineData("mod")]
     [InlineData("min")]
     [InlineData("max")]
     public void AFunctionOfTwoNumbers(string function)
@@ -127,6 +136,15 @@ public class FrameFunctionKernelTests
     [InlineData("(quot :i 3)")]
     [InlineData("(min :i :d 4)")]
     [InlineData("(max :i :i)")]
+    [InlineData("(rem :i 3)")]
+    [InlineData("(mod :d -3)")]
+    [InlineData("(even? :i)")]
+    [InlineData("(odd? :d)")]
+    [InlineData("(zero? :m)")]
+    [InlineData("(pos? :i)")]
+    [InlineData("(neg? :d)")]
+    [InlineData("(double :i)")]
+    [InlineData("(int :d)")]
     public void NoRowIsCalledFor(string expression)
     {
         Assert.Equal(0, RowsCalled("", expression));
@@ -144,6 +162,10 @@ public class FrameFunctionKernelTests
     [InlineData("(define (number? x) false)", "(min :i 4)")]
     [InlineData("(define (/ a b) 42)", "(quot :d 2)")]
     [InlineData("(define (inc x) 42)", "(inc :i)")]
+    [InlineData("(define (quot a b) 100)", "(rem :i 2)")]
+    [InlineData("(define (quot a b) 100)", "(mod :i 2)")]
+    [InlineData("(define (rem a b) 1)", "(even? :i)")]
+    [InlineData("(define (= a b) true)", "(zero? :i)")]
     public void WhatTheProgramChangedIsUsed(string change, string expression)
     {
         using var fast = new Evaluator();

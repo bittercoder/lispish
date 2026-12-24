@@ -11,7 +11,7 @@ internal enum FrameNilRule { Given, Nil, False }
 internal sealed record FrameOperator(string Name, FrameNilRule Nil,
     FrameArithmetic? Arithmetic = null, FrameComparison? Comparison = null, FrameFunction? Function = null)
 {
-    private static readonly string[] Plain = ["rem", "mod", "double", "float", "decimal", "int"];
+    private static readonly string[] Plain = ["float", "decimal"];
 
     private static readonly string[] Tests = ["zero?", "pos?", "neg?", "even?", "odd?"];
 
@@ -36,8 +36,16 @@ internal sealed record FrameOperator(string Name, FrameNilRule Nil,
         new("quot", FrameNilRule.Nil, Function: FrameFunction.Quot),
         new("min", FrameNilRule.Nil, Function: FrameFunction.Min),
         new("max", FrameNilRule.Nil, Function: FrameFunction.Max),
-        .. Plain.Select(n => new FrameOperator(n, FrameNilRule.Nil)),
-        .. Tests.Select(n => new FrameOperator(n, FrameNilRule.False))
+        new("rem", FrameNilRule.Nil, Function: FrameFunction.Rem),
+        new("mod", FrameNilRule.Nil, Function: FrameFunction.Mod),
+        new("double", FrameNilRule.Nil, Function: FrameFunction.Double),
+        new("int", FrameNilRule.Nil, Function: FrameFunction.Int),
+        new("zero?", FrameNilRule.False, Function: FrameFunction.IsZero),
+        new("pos?", FrameNilRule.False, Function: FrameFunction.IsPositive),
+        new("neg?", FrameNilRule.False, Function: FrameFunction.IsNegative),
+        new("even?", FrameNilRule.False, Function: FrameFunction.IsEven),
+        new("odd?", FrameNilRule.False, Function: FrameFunction.IsOdd),
+        .. Plain.Select(n => new FrameOperator(n, FrameNilRule.Nil))
     ]).ToDictionary(o => o.Name, StringComparer.Ordinal);
 
     private bool IsEquality => Comparison is FrameComparison.Equal or FrameComparison.NotEqual;

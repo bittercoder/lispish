@@ -7,7 +7,10 @@ internal enum FrameArithmetic { Add, Subtract, Multiply, Divide }
 internal enum FrameComparison { Equal, NotEqual, Less, Greater, AtMost, AtLeast }
 
 /// <summary>The functions of the language's that have a loop over columns.</summary>
-internal enum FrameFunction { Inc, Dec, Abs, Quot, Min, Max }
+internal enum FrameFunction
+{
+    Inc, Dec, Abs, Quot, Rem, Mod, Min, Max, Double, Int, IsZero, IsPositive, IsNegative, IsEven, IsOdd
+}
 
 /// <summary>
 /// The loops that work out an expression over whole columns. The types of the columns are looked at once, and then each
@@ -70,9 +73,9 @@ internal static class FrameKernels
     {
         var fits = function switch
         {
-            FrameFunction.Inc or FrameFunction.Dec or FrameFunction.Abs => args.Length == 1,
-            FrameFunction.Quot => args.Length == 2,
-            _ => args.Length > 1
+            FrameFunction.Quot or FrameFunction.Rem or FrameFunction.Mod => args.Length == 2,
+            FrameFunction.Min or FrameFunction.Max => args.Length > 1,
+            _ => args.Length == 1
         };
         if (!fits) return null;
 
@@ -86,6 +89,16 @@ internal static class FrameKernels
         }
 
         if (length == 0 || doubles && decimals) return null;
+        // A test is false of a missing value, as a comparison is, so these always give bools.
+        switch (function)
+        {
+            case FrameFunction.IsZero: return Compare(FrameComparison.Equal, args[0], Zero);
+            case FrameFunction.IsPositive: return Compare(FrameComparison.Greater, args[0], Zero);
+            case FrameFunction.IsNegative: return Compare(FrameComparison.Less, args[0], Zero);
+            case FrameFunction.IsEven: return Parity(args[0], even: true);
+            case FrameFunction.IsOdd: return Parity(args[0], even: false);
+        }
+
         var missing = Missing(length, args);
         if (missing is not null && !missing.AsSpan().Contains(false)) return null;
 
@@ -94,7 +107,10 @@ internal static class FrameKernels
             FrameFunction.Inc => Step(FrameArithmetic.Add, args[0]),
             FrameFunction.Dec => Step(FrameArithmetic.Subtract, args[0]),
             FrameFunction.Abs => Absolute(args[0], missing),
-            FrameFunction.Quot => Quotients(args[0], args[1], length, missing),
+            FrameFunction.Quot or FrameFunction.Rem or FrameFunction.Mod =>
+                Divisions(function, args[0], args[1], length, missing),
+            FrameFunction.Double => AsDouble(args[0], missing),
+            FrameFunction.Int => AsInt(args[0], missing),
             _ => Extremes(function == FrameFunction.Max, args, length, missing)
         };
     }
@@ -131,8 +147,10 @@ internal static class FrameKernels
         }
     }
 
-    // One at a time, as no processor divides ints in a vector. Decimals are left to quot, which gives a double of them.
-    private static FrameColumn? Quotients(FrameColumn a, FrameColumn b, int length, bool[]? missing)
+    // One at a time, as no processor divides ints in a vector. Decimals are left to the functions, as quot gives a
+    // double of them.
+    private static FrameColumn? Divisions(
+        FrameFunction function, FrameColumn a, FrameColumn b, int length, bool[]? missing)
     {
         if (a.Type == FrameType.Decimal || b.Type == FrameType.Decimal) return null;
         var (one, other) = (a.Length != length, b.Length != length);
@@ -142,23 +160,104 @@ internal static class FrameKernels
             var x = ToDoubles(a);
             var y = ToDoubles(b);
             var result = Unset<double>(length);
-            for (var i = 0; i < length; i++) result[i] = Math.Truncate(x[one ? 0 : i] / y[other ? 0 : i]);
+            for (var i = 0; i < length; i++)
+            {
+                var (dividend, divisor) = (x[one ? 0 : i], y[other ? 0 : i]);
+                var quotient = Math.Truncate(dividend / divisor);
+                if (function == FrameFunction.Quot)
+                {
+                    result[i] = quotient;
+                    continue;
+                }
+
+                // As rem and mod are written: what is left after quot, which mod gives the sign of the divisor.
+                var left = dividend - divisor * quotient;
+                if (function == FrameFunction.Mod && left != 0 && left < 0 != divisor < 0) left += divisor;
+                result[i] = left;
+            }
+
             return FrameColumn.Doubles("", result, missing);
         }
 
         var dividends = Cells<long>(a);
         var divisors = Cells<long>(b);
-        var quotients = new long[length];
+        var ints = new long[length];
         for (var i = 0; i < length; i++)
         {
             if (missing is not null && missing[i]) continue;
             var (x, y) = (dividends[one ? 0 : i], divisors[other ? 0 : i]);
-            // The one quotient of two longs that is not a long.
-            if (y == 0 || y == -1 && x == long.MinValue) return null;
-            quotients[i] = x / y;
+            if (y == 0) return null;
+            // .NET will not divide the smallest long by -1, whose quotient is not a long and whose remainder is 0.
+            if (y == -1)
+            {
+                if (function != FrameFunction.Quot) continue;
+                if (x == long.MinValue) return null;
+            }
+
+            if (function == FrameFunction.Quot)
+            {
+                ints[i] = x / y;
+                continue;
+            }
+
+            var left = x % y;
+            if (function == FrameFunction.Mod && left != 0 && left < 0 != y < 0) left += y;
+            ints[i] = left;
         }
 
-        return FrameColumn.Ints("", quotients, missing);
+        return FrameColumn.Ints("", ints, missing);
+    }
+
+    private static readonly FrameColumn Zero = FrameColumn.Ints("", [0], null);
+
+    // Decimals are left to even? and odd?, which go by a double of what quot gives.
+    private static FrameColumn? Parity(FrameColumn column, bool even)
+    {
+        var result = new bool[column.Length];
+        if (column.Type == FrameType.Int)
+        {
+            var cells = Cells<long>(column);
+            for (var i = 0; i < result.Length; i++) result[i] = (cells[i] & 1) == 0 == even;
+        }
+        else if (column.Type == FrameType.Double)
+        {
+            var cells = Cells<double>(column);
+            for (var i = 0; i < result.Length; i++)
+                result[i] = cells[i] - 2 * Math.Truncate(cells[i] / 2) == 0 == even;
+        }
+        else
+        {
+            return null;
+        }
+
+        if (Missing(result.Length, column) is { } missing) FrameSimd.Clear(result, missing);
+        return FrameColumn.Bools("", result, null);
+    }
+
+    private static FrameColumn? AsDouble(FrameColumn column, bool[]? missing) => column.Type switch
+    {
+        FrameType.Int => FrameColumn.Doubles("", ToDoubles(column).ToArray(), missing),
+        FrameType.Double => FrameColumn.Doubles("", Cells<double>(column).ToArray(), missing),
+        _ => null
+    };
+
+    private static FrameColumn? AsInt(FrameColumn column, bool[]? missing)
+    {
+        if (column.Type == FrameType.Int) return FrameColumn.Ints("", Cells<long>(column).ToArray(), missing);
+        if (column.Type != FrameType.Double) return null;
+
+        const double twoToThe63 = 9223372036854775808.0;
+        var cells = Cells<double>(column);
+        var result = new long[cells.Length];
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (missing is not null && missing[i]) continue;
+            // int gives a larger number for one that no long holds, and says what is wrong with NaN and infinity.
+            if (!(cells[i] >= -twoToThe63 && cells[i] < twoToThe63)) return null;
+            result[i] = (long)cells[i];
+        }
+
+        return FrameColumn.Ints("", result, missing);
     }
 
     // min keeps the value it holds unless the next is less than it, and max unless it is greater, so of two that are
