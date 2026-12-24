@@ -52,13 +52,23 @@ public static class LispishWeb
         using var stream = typeof(LispishWeb).Assembly.GetManifestResourceStream("Lispish.Web.web.lsp")
             ?? throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing");
         using var reader = new StreamReader(stream);
-        evaluator.EvalAll(reader.ReadToEnd());
+        // Its positions are kept but not shown, as those of the core library are, so that an error in it is reported
+        // where the program called it.
+        var source = reader.ReadToEnd();
+        var file = SourcePosition.InternEmbedded(EmbeddedSources.Scheme + "/web.lsp", source);
+        foreach (var form in Parser.ParseAll(source, file, 0)) evaluator.Eval(form);
         return evaluator;
     }
 
     private static SExprBase Hook(IReadOnlyList<SExprBase> args, string name, List<SExprBase> hooks)
     {
         if (args.Count != 1) throw new EvalException($"{name} expects a function", default);
+        if (args[0] is not (ClosureValue or BuiltinFunction or GenericFunction))
+            throw EvalException.Blaming($"{name}: expected a function, got {args[0].ToSyntax()}",
+                new Blame(0, name, "a function", args[0])
+                {
+                    Hint = $"Give the function to run, as in ({name} (lambda (x) ...))."
+                });
         hooks.Add(args[0]);
         return NilValue.Instance;
     }

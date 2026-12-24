@@ -6,6 +6,7 @@ src/Lispish.Playground/Unavailable.cs | throw Error(name, "lispish-web")
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException( $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote (
 src/Lispish.Web/FlowEndpoints.cs | throw new InvalidOperationException("The flow endpoints' token is empty, which would leave them open. Give a token or none.")
 src/Lispish.Web/LispishWeb.cs | throw EvalException.Blaming($"serve: {written.ToSyntax()} is not a URL", new Blame(argument, "serve", "URL", written) { Fault = ("Not a URL", $"{written.ToSynta
+src/Lispish.Web/LispishWeb.cs | throw EvalException.Blaming($"{name}: expected a function, got {args[0].ToSyntax()}", new Blame(0, name, "a function", args[0]) { Hint = $"Give the function to 
 src/Lispish.Web/LispishWeb.cs | throw new EvalException("endpoint-name expects (endpoint-name verb route)", default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException("the :flows-... options need :flows true", default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException($"{name} expects a function", default)
@@ -14,10 +15,6 @@ src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default) #2
 src/Lispish.Web/LispishWeb.cs | throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing")
 src/Lispish.Web/web.lsp | (raise-error "defendpoints: endpoints need the default assembly load context")
-src/Lispish.Web/web.lsp | (raise-error (System.String:Concat "defendpoints: " endpoint " gave nil where it needs an IResult. End it with a result helper: (ok x) for what you found, or re
-src/Lispish.Web/web.lsp | (throw (new System.ArgumentException (System.String:Concat "defendpoints: " (pr-str (first after)) " is not a type, and a symbol alone does nothing before the r
-src/Lispish.Web/web.lsp | (throw (new System.ArgumentException (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or option
-src/Lispish.Web/web.lsp | (throw (new System.ArgumentException (System.String:Concat "service: unknown lifetime " (pr-str lifetime) ", expected :singleton, :scoped or :transient")))
 src/Lispish/AssemblyLoading.cs | throw CannotUse(reader.GetString(type.Name))
 src/Lispish/Atoms.cs | throw new EvalException("compare-and-set! takes an atom, the value it should hold, and a new one", default)
 src/Lispish/Atoms.cs | throw new EvalException("reset! takes an atom and a value", default)
