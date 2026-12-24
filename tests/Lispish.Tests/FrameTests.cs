@@ -5,7 +5,7 @@ namespace Lispish.Tests;
 /// <summary>Data frames: construction, column types, the frame as a sequence of row maps, and taking it apart.</summary>
 public class FrameTests
 {
-    private const string Require = "(require \"frames.lsp\" :as f)\n";
+    private const string Require = "(require lispish.frames :as f)\n";
     private const string People = "(define people (f/columns :name #(\"ann\" \"bob\") :age #(41 nil)))\n";
 
     private static SExprBase Run(string source)

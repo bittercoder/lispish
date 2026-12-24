@@ -3,7 +3,7 @@
 You can make a [frame](data-frames.md) from columns, from rows, or from records and objects you already have.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/columns :fruit #("apple" "pear") :price #(0.50M 0.75M))
 ```
@@ -12,7 +12,7 @@ You can make a [frame](data-frames.md) from columns, from rows, or from records 
 values can be any sequence, and every column needs the same number of them.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (f/columns :fruit #("apple" "pear") :price #(0.50M))
 ;error> f/columns: column :price has 1 value, but :fruit has 2
 ```
@@ -22,7 +22,7 @@ values can be any sequence, and every column needs the same number of them.
 `f/rows` takes the column names, then the rows. Each row has one value for each name, in the same order.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/rows #(:fruit :price)
         #(#("apple" 0.50M)
@@ -35,7 +35,7 @@ values can be any sequence, and every column needs the same number of them.
 order they're declared.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (defrecord fruit (name price))
 
 (f/from (list (fruit "apple" 0.50M) (fruit "pear" 0.75M)))
@@ -44,7 +44,7 @@ order they're declared.
 Maps have no order, so their keys are sorted. A key that a map lacks is missing in that row.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (define stock (f/from #({:fruit "apple" :count 3} {:fruit "pear"})))
 
 (f/column-names stock)
@@ -57,7 +57,7 @@ For a .NET object, the columns are its public properties. An object with none, s
 This works on the result of a [LINQ](linq.md) query too.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/from (list (new System.Version 1 2) (new System.Version 3 4)))
 ```
@@ -80,7 +80,7 @@ Integers in a `:double` or `:decimal` column are converted to that type. A colum
 it was made only from those, and `DateTime` values otherwise.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/column (f/columns :x #(1 2.5)) :x)
 ;=> #(1.0 2.5)
@@ -92,7 +92,7 @@ it was made only from those, and `DateTime` values otherwise.
 `:any`.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (define scores (f/columns :score #(90 nil 72)))
 (f/column (f/schema scores) :type)

@@ -21,6 +21,10 @@ public sealed partial class Evaluator
                     : throw new EvalException($"module: cannot export {item.ToSyntax()}", item.Position));
         }
 
+        if (Libraries.IsReserved(name.Name) && !Libraries.IsLibrary(path))
+            throw new EvalException(
+                $"module {name.Name}: names that start lispish. are reserved for the modules that ship with Lispish", name.Position);
+
         lock (_gate)
         {
             if (_moduleNames.TryGetValue(name.Name, out var other) && other != path)
@@ -47,7 +51,7 @@ public sealed partial class Evaluator
     }
 
     // (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)]) evaluates a file the first time it
-    // is asked for. If the file is a module, :as lets alias/name be written for each name it exports, and :refer
+    // is asked for. A name may be written for the file, and lispish.x is the library x (see Libraries). If the file is a module, :as lets alias/name be written for each name it exports, and :refer
     // lets the names themselves be written.
     private SExprBase EvalRequire(List form, Environment env)
     {
@@ -99,15 +103,28 @@ public sealed partial class Evaluator
             }
         }
 
-        var full = Path.GetFullPath(path.Value, FolderOf(form.Position));
-        // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
-        if (byName && !File.Exists(full)) full = FindInFolders(path.Value, FolderOf(form.Position)) ?? full;
-        // A library that ships with the language is the last place to look, so a file of the same name is used instead.
-        if (!File.Exists(full) && Libraries.PathOf(path.Value) is { } library) full = library;
-        if (!File.Exists(full) && !Libraries.IsLibrary(full) && byName)
-            throw new EvalException($"require: no module file {path.Value} (looked in {Path.GetDirectoryName(full)})", form.Position);
+        var builtIn = form[1] is Symbol { Package: null } symbol && Libraries.IsReserved(symbol.Name) ? symbol.Name : null;
+        var full = builtIn is null ? FileToRequire(path.Value, byName, form.Position) : BuiltInToRequire(builtIn, form.Position);
         if (reload) Forget(full);
-        return new Require(full, path.Value, alias, refer, rename, reload);
+        return new Require(full, builtIn ?? path.Value, alias, refer, rename, reload);
+    }
+
+    // A library is only ever the one in the assembly, so that no file can stand in for it.
+    private static string BuiltInToRequire(string name, SourcePosition at) =>
+        Libraries.PathOf(name) ?? throw new EvalException(
+            $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at);
+
+    private static string FileToRequire(string path, bool byName, SourcePosition at)
+    {
+        var full = Path.GetFullPath(path, FolderOf(at));
+        // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
+        if (byName && !File.Exists(full)) full = FindInFolders(path, FolderOf(at)) ?? full;
+        if (File.Exists(full)) return full;
+
+        var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
+        if (Libraries.MeantBy(path) is { } meant)
+            throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
+        return byName ? throw new EvalException($"require: {missing}", at) : full;
     }
 
     // Gives the names that were asked for, from the module that was required.

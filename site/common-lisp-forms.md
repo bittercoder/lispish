@@ -1,14 +1,14 @@
 # Common Lisp loops and data
 
-The [`common-lisp` module](common-lisp-module.md) gives loops, structures, tables, arrays and type tests their Common Lisp
-shapes. Each example requires the names it uses.
+The [`lispish.common-lisp` module](common-lisp-module.md) gives loops, structures, tables, arrays and type tests their
+Common Lisp shapes. Each example requires the names it uses.
 
 ## Loops
 
 `dolist` and `dotimes` take a result form. `(return value)` leaves the nearest loop.
 
 ```lisp
-(require common-lisp :refer (dolist dotimes return))
+(require lispish.common-lisp :refer (dolist dotimes return))
 
 (dolist (x '(1 2 3) 'done) (println x))
 ;=> done
@@ -22,7 +22,7 @@ shapes. Each example requires the names it uses.
 returns.
 
 ```lisp
-(require common-lisp :refer (loop return evenp))
+(require lispish.common-lisp :refer (loop return evenp))
 
 (loop for x in '(1 2 3 4) when (evenp x) collect (* x x))
 ;=> (4 16)
@@ -49,7 +49,7 @@ clauses.
 `defstruct` makes a [record](records.md), with a keyword constructor and a `-p` test.
 
 ```lisp
-(require common-lisp :refer (defstruct defparameter))
+(require lispish.common-lisp :refer (defstruct defparameter))
 
 (defstruct dog name breed (age 1))
 (defparameter *rover* (make-dog :name "rover" :age 5))
@@ -64,7 +64,7 @@ A record can't be changed, so there's no `(setf (dog-name d) ...)`. There's also
 A hash table is a dictionary. `gethash` returns its default for a missing key.
 
 ```lisp
-(require common-lisp :refer (make-hash-table gethash setf defparameter))
+(require lispish.common-lisp :refer (make-hash-table gethash setf defparameter))
 
 (defparameter *m* (make-hash-table))
 (setf (gethash 'a *m*) 1)
@@ -77,7 +77,7 @@ A hash table is a dictionary. `gethash` returns its default for a missing key.
 `vector-push-extend` can grow.
 
 ```lisp
-(require common-lisp :refer (aref elt make-array vector-push-extend setf defparameter concatenate t))
+(require lispish.common-lisp :refer (aref elt make-array vector-push-extend setf defparameter concatenate t))
 
 (defparameter grid (make-array '(2 2) :initial-element 0))
 (setf (aref grid 1 0) 5)
@@ -106,7 +106,7 @@ evaluated.
 key was found.
 
 ```lisp
-(require common-lisp :refer (values multiple-value-bind make-hash-table gethash t let))
+(require lispish.common-lisp :refer (values multiple-value-bind make-hash-table gethash t let))
 
 (multiple-value-bind (value found) (gethash 'd (make-hash-table)) (list value found))
 ;=> (nil false)
@@ -117,7 +117,7 @@ key was found.
 Anywhere else, the result of `(values a b)` is an ordinary value, not `a`.
 
 ```lisp
-(require common-lisp :refer (typecase typep type-of t let))
+(require lispish.common-lisp :refer (typecase typep type-of t let))
 
 (list (type-of 1) (typep "a" 'string) (typep 1 'number))
 ;=> (integer true true)
@@ -133,7 +133,7 @@ and throws for other compound types.
 function's name works only where the type is written out in the `typep` call.
 
 ```lisp
-(require common-lisp :refer (cl-typep))
+(require lispish.common-lisp :refer (cl-typep))
 
 (map (lambda (x) (cl-typep x 'integer)) '(1 "a" 2))
 ;=> (true false true)
@@ -144,7 +144,7 @@ function's name works only where the type is written out in the `typep` call.
 `cons` makes a list where Lispish's own `cons` can, and a dotted pair where it can't. `car` and `cdr` read both.
 
 ```lisp
-(require common-lisp :refer (cons car cdr))
+(require lispish.common-lisp :refer (cons car cdr))
 
 (list (car (cons 'a 'b)) (cdr (cons 'a 'b)))
 ;=> (a b)

@@ -67,7 +67,8 @@ There's no `ns`. A file is a [module](modules.md) when it starts with `(module n
 exports is visible outside it.
 
 `require` takes `:as` and `:refer`, as in Clojure. The name `acme.strings` means the file `acme/strings.lsp`, and you
-can write a path string instead. A qualified name is `alias/name`.
+can write a path string instead. A qualified name is `alias/name`. Modules that ship with Lispish have
+[names that start `lispish.`](loading.md#built-in-modules), as in `(require lispish.frames :as f)`.
 
 ```compare clojure
 (ns acme.app

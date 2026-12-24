@@ -30,7 +30,7 @@ public class EmbeddedSourceTests
     [Fact]
     public void ALibraryIsNamedTheSameWay() =>
         Assert.Equal("lispish-embedded:/lib/common-lisp.lsp",
-            EmbeddedSources.IdOf(Libraries.PathOf("common-lisp.lsp")!));
+            EmbeddedSources.IdOf(Libraries.PathOf("lispish.common-lisp")!));
 
     [Fact]
     public void AnErrorInCoreIsStillShownAtTheCall()

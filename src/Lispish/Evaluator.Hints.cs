@@ -129,6 +129,7 @@ public sealed partial class Evaluator
     // How require would name a module from the file the error is in.
     private static string Written(Module module, SourcePosition at)
     {
+        if (Libraries.IsLibrary(module.Path)) return module.Name;
         var relative = System.IO.Path.GetRelativePath(FolderOf(at), module.Path).Replace('\\', '/');
         if (relative.StartsWith("..", StringComparison.Ordinal) || System.IO.Path.IsPathRooted(relative))
             return new StringValue(module.Path).ToSyntax();

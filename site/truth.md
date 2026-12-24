@@ -39,7 +39,7 @@ although the sequence functions treat it as empty.
 `empty?` returns `true` for a sequence with nothing in it, including `nil` and the empty list. For a value that isn't
 a sequence, such as a number or a string, it throws. Use it to test for the end of a list in a recursive function.
 
-The Common Lisp `null`, which returns `true` for `nil` and `()`, is in the [`common-lisp` module](common-lisp-module.md).
+The Common Lisp `null`, which returns `true` for `nil` and `()`, is in the [`lispish.common-lisp` module](common-lisp-module.md).
 
 ```lisp
 (empty? ())

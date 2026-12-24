@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>The opt-in Common Lisp layer: <c>#'f</c> in the reader, and the common-lisp module.</summary>
+/// <summary>The opt-in Common Lisp layer: <c>#'f</c> in the reader, and the lispish.common-lisp module.</summary>
 [TestClass(DisableParallelization = true)]
 public class CommonLispTests
 {
@@ -24,7 +24,7 @@ public class CommonLispTests
     private static string Cl(string source, string names = "")
     {
         var refer = names.Length == 0 ? "" : $" :refer ({names})";
-        return Eval($"(require common-lisp{refer})\n{source}");
+        return Eval($"(require lispish.common-lisp{refer})\n{source}");
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class CommonLispTests
 
     [Fact]
     public void TheModuleIsAlsoRequiredByItsFileName() =>
-        Assert.Equal("true", Eval("(require \"common-lisp.lsp\" :as cl) cl/t"));
+        Assert.Equal("true", Eval("(require lispish.common-lisp :as cl) cl/t"));
 
     [Theory]
     [InlineData("(let ((a 1) (b 2)) (+ a b))", "3")]

@@ -1,15 +1,15 @@
 # Common Lisp names
 
-The `common-lisp` module adds the Common Lisp names and shapes of commonly used forms, so that examples from a Common
-Lisp tutorial run. Lispish follows Clojure, so without the module they don't. The module is written in Lispish, ships
-with the language and changes nothing for a program that doesn't require it.
+The `lispish.common-lisp` module adds the Common Lisp names and shapes of commonly used forms, so that examples
+from a Common Lisp tutorial run. Lispish follows Clojure, so without the module they don't. The module is written in
+Lispish, ships with the language and changes nothing for a program that doesn't require it.
 
 ## Asking for it
 
 `require` finds the module by name, like any [module](modules.md). Refer the names you want:
 
 ```lisp
-(require common-lisp :refer (defun defparameter mapcar remove-if-not evenp t))
+(require lispish.common-lisp :refer (defun defparameter mapcar remove-if-not evenp t))
 
 (defparameter *numbers* '(1 2 3 4 5 6))
 (defun square (x) (* x x))
@@ -17,8 +17,8 @@ with the language and changes nothing for a program that doesn't require it.
 ;=> (4 16 36)
 ```
 
-`#'f` is read as `f`, with or without the module, because you name a function by its symbol in Lispish. A file of your
-own called `common-lisp.lsp` is found before the module.
+`#'f` is read as `f`, with or without the module, because you name a function by its symbol in Lispish. The module
+[ships with Lispish](loading.md#built-in-modules), so a file of your own can't take its place.
 
 ## What it gives
 
@@ -47,7 +47,7 @@ own called `common-lisp.lsp` is found before the module.
 results. A clause with no result returns the value of the test.
 
 ```lisp
-(require common-lisp :refer (let cond t defun))
+(require lispish.common-lisp :refer (let cond t defun))
 
 (defun classify (n)
   (cond ((< n 0) 'negative)
@@ -62,7 +62,7 @@ results. A clause with no result returns the value of the test.
 `defvar` leaves an existing value alone:
 
 ```lisp
-(require common-lisp :refer (defvar setf))
+(require lispish.common-lisp :refer (defvar setf))
 
 (defvar *count* 1)
 (defvar *count* 100)

@@ -253,6 +253,9 @@ internal sealed class Workspace
     /// <summary>The file that a require in a file asks for: the path beside it, or for a name, in each folder above it, or the module of that name.</summary>
     public FileInfo? Resolve(FileInfo from, RequireInfo require)
     {
+        // A name that starts lispish. is a module that ships with the language, whatever files there are.
+        if (require.ByName && Libraries.IsReserved(require.Target.Replace('/', '.'))) return null;
+
         var folder = from.Uri[..(from.Uri.LastIndexOf('/') + 1)];
         while (folder.Length > 0)
         {

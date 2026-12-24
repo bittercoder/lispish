@@ -2,7 +2,7 @@
 
 Lispish is a Lisp, but it follows Clojure's names and shapes more than Common Lisp's. This page lists the differences.
 
-To run code from a Common Lisp tutorial, use the [`common-lisp` module](common-lisp-module.md). It adds `defun`,
+To run code from a Common Lisp tutorial, use the [`lispish.common-lisp` module](common-lisp-module.md). It adds `defun`,
 `loop`, `defclass` and many other names. The Lispish side of this page is the language without it.
 
 ## Definitions

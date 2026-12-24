@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary>Findings from review of the common-lisp module.</summary>
+/// <summary>Findings from review of the lispish.common-lisp module.</summary>
 public class CommonLispReviewTests
 {
     private static string Eval(string source)
@@ -13,7 +13,7 @@ public class CommonLispReviewTests
         return result.ToSyntax();
     }
 
-    private static string Cl(string source, string names) => Eval($"(require common-lisp :refer ({names}))\n{source}");
+    private static string Cl(string source, string names) => Eval($"(require lispish.common-lisp :refer ({names}))\n{source}");
 
     [Fact]
     public void DotimesEvaluatesItsCountOnceWithAResultForm() =>
@@ -41,7 +41,7 @@ public class CommonLispReviewTests
 
     [Fact]
     public void ARedefinedCoreNameIsNotReplacedByRequire() =>
-        Assert.Throws<EvalException>(() => Cl("(define (cdr x) 1)\n(require common-lisp :refer (cdr))", "t"));
+        Assert.Throws<EvalException>(() => Cl("(define (cdr x) 1)\n(require lispish.common-lisp :refer (cdr))", "t"));
 
     // typep is a macro, so it cannot be a value; cl-typep is the function it expands to.
     [Fact]

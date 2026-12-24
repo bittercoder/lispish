@@ -156,7 +156,7 @@ const tests = {
     },
     async 'data frames load and are drawn as a table'() {
         const output = [];
-        await lispish.RunAsync('(require "frames.lsp" :as f) (f/from (list (new System.Version 1 2)))', 0,
+        await lispish.RunAsync('(require lispish.frames :as f) (f/from (list (new System.Version 1 2)))', 0,
             (kind, text, rich) => output.push([kind, text, rich]));
         const [kind, text, written] = output.at(-1);
         const rich = JSON.parse(written);

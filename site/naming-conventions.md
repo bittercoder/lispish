@@ -51,7 +51,7 @@ Put the verb first, as in `add-item`, for a single operation whose arguments mak
 two shapes in one family.
 
 When there are many names, or some are private to one file, group them in a [module](modules.md) instead of using a
-prefix.
+prefix. Don't start a module's name with `lispish.`, which is reserved for [built-in modules](loading.md#built-in-modules).
 
 ## Endings
 

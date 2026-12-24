@@ -3,7 +3,7 @@
 A [frame](data-frames.md) is [displayable](displayables.md). Return one and a page draws it as a table.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/columns :n (range 1 101)
            :square (map (=> n (* n n)) (range 1 101)))
@@ -17,7 +17,7 @@ again to reverse it, and a third time to restore the order. Sorting only reorder
 `show-frame` takes `:limit`, the number of rows to show. `nil` shows all of them.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (show-frame (f/columns :n (range 0 100)) :limit 5)
 ```
@@ -30,7 +30,7 @@ The terminal REPL shows a frame as ruled text, and so does `display!` in a scrip
 `nil`.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (define stock (f/columns :fruit #("apple" "pear") :count #(3 nil)))
 
 (println (get (displayed-bundle (show-frame stock)) "text/plain"))
@@ -50,7 +50,7 @@ value.
 `println` of a frame itself prints a summary:
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (println (f/columns :fruit #("apple" "pear")))
 ;out> #<frame 2 rows :fruit>
 ```
@@ -61,7 +61,7 @@ value.
 [`update-display`](displayable-protocol.md#showing-a-value-while-a-program-runs).
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (doseq (n (range 1 4))
   (display! (update-display "count" (f/columns :n (range 0 n)))))

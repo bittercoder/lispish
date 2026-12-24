@@ -1,4 +1,4 @@
-; Data frames: (require "frames.lsp" :as f). A frame is a table of named, typed columns that never changes, and a
+; Data frames: (require lispish.frames :as f). A frame is a table of named, typed columns that never changes, and a
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
   (export frame? columns rows from column row cell column-names shape schema))

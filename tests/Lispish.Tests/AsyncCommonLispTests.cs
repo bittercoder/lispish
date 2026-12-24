@@ -2,7 +2,7 @@ namespace Lispish.Tests;
 
 public partial class AsyncTests
 {
-    private const string ClRequire = "(require common-lisp :refer (dolist dotimes return))\n";
+    private const string ClRequire = "(require lispish.common-lisp :refer (dolist dotimes return))\n";
 
     [Theory]
     [InlineData("(dolist (x '(1 2 3)) (note (await (later x)))) " + Logged, "(1 2 3)")]

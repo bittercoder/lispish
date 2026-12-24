@@ -4,7 +4,7 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>
-/// The forms of a Common Lisp tutorial page, run in order in one evaluator after requiring the common-lisp module.
+/// The forms of a Common Lisp tutorial page, run in order in one evaluator after requiring the lispish.common-lisp module.
 /// The indexes that still fail are listed, so progress is ratcheted: a form that was expected to pass must keep
 /// passing, and a form that now passes must be taken off the list.
 /// </summary>
@@ -28,7 +28,7 @@ public class CommonLispTutorialTests
         var forms = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path))!;
         total = forms.Length;
         using var evaluator = new Evaluator();
-        foreach (var expression in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(expression);
+        foreach (var expression in Parser.ParseAll($"(require lispish.common-lisp :refer ({Names}))")) evaluator.Eval(expression);
         var failed = new List<int>();
         reasons = new Dictionary<int, string>();
         var saved = Console.Out;
@@ -56,7 +56,7 @@ public class CommonLispTutorialTests
     public void A_dotted_pair_is_made_by_cons_and_read_by_car_and_cdr()
     {
         using var evaluator = new Evaluator();
-        foreach (var e in Parser.ParseAll($"(require common-lisp :refer ({Names}))")) evaluator.Eval(e);
+        foreach (var e in Parser.ParseAll($"(require lispish.common-lisp :refer ({Names}))")) evaluator.Eval(e);
         SExprBase Run(string source) => Parser.ParseAll(source).Select(evaluator.Eval).Last();
         Assert.Equal("b", Run("(cdr (cons 'a 'b))").ToSyntax());
         Assert.Equal("a", Run("(car (cons 'a 'b))").ToSyntax());

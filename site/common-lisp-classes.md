@@ -1,12 +1,12 @@
 # Common Lisp classes and methods
 
-The [`common-lisp` module](common-lisp-module.md) has `defclass`, `make-instance` and `defmethod`. A class made this way is a
-.NET class, with an `object` property for each slot.
+The [`lispish.common-lisp` module](common-lisp-module.md) has `defclass`, `make-instance` and `defmethod`. A class made
+this way is a .NET class, with an `object` property for each slot.
 
 ## Classes
 
 ```lisp
-(require common-lisp :refer (defclass make-instance setf defparameter))
+(require lispish.common-lisp :refer (defclass make-instance setf defparameter))
 
 (defclass shape () ((name :accessor shape-name :initarg :name :initform "shape")))
 ;=> shape
@@ -27,7 +27,7 @@ subclass has the slots of its superclass. The .NET name is in PascalCase: `human
 `:default-initargs` supplies keywords that `make-instance` wasn't given.
 
 ```lisp
-(require common-lisp :refer (defclass make-instance setf slot-value defparameter))
+(require lispish.common-lisp :refer (defclass make-instance setf slot-value defparameter))
 
 (defclass square () ((side :initarg :side)) (:default-initargs :side 5))
 ;=> square
@@ -47,7 +47,7 @@ the value of each slot. If you define a class again, new instances use the new c
 all the required arguments, and the most specific one runs.
 
 ```lisp
-(require common-lisp :refer (defclass make-instance defmethod))
+(require lispish.common-lisp :refer (defclass make-instance defmethod))
 
 (defclass shape () ())
 ;=> shape
@@ -70,7 +70,7 @@ the keyword arguments.
 wraps all of them.
 
 ```lisp
-(require common-lisp :refer (defclass make-instance defmethod))
+(require lispish.common-lisp :refer (defclass make-instance defmethod))
 
 (defclass shape () ())
 ;=> shape
@@ -95,7 +95,7 @@ A `defmethod` on a generic function that the language already has, such as `empt
 language's own methods keep working.
 
 ```lisp
-(require common-lisp :refer (defmethod))
+(require lispish.common-lisp :refer (defmethod))
 
 (defmethod empty? ((x integer)) (= x 0))
 ;=> empty?

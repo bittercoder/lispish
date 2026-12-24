@@ -58,6 +58,15 @@ public class CrossFileTests
     }
 
     [Fact]
+    public void ABuiltInModuleIsNotTakenFromAFile()
+    {
+        using var ws = new TempWorkspace(("lispish/frames.lsp", "(define (columns x) x)\n"),
+            ("user.lsp", "(require lispish.frames :as f)\n(f/columns 1)\n"));
+        using var client = Start(ws, "user.lsp");
+        Assert.Null(client.Request("textDocument/definition", At(ws, "user.lsp", 1, 4))["result"]);
+    }
+
+    [Fact]
     public void DefinitionUsesOpenTextOfTheModule()
     {
         using var ws = Files();

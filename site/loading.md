@@ -34,7 +34,6 @@ places, in order:
 1. The folder of the file that requires it.
 2. Each folder above that one.
 3. The folder the program was started in.
-4. The modules that ship with the language. There is one, [`common-lisp`](common-lisp-module.md).
 
 ```lisp no-run
 (require acme.strings :as s)
@@ -42,6 +41,20 @@ places, in order:
 ```
 
 A module's name must be unique in a program. A second file that declares the same name is an error.
+
+### Built-in modules
+
+The modules that ship with Lispish have names that start `lispish.`. There are two,
+[`lispish.common-lisp`](common-lisp-module.md) and [`lispish.frames`](data-frames.md).
+
+```lisp
+(require lispish.frames :as f)
+(f/frame? (f/columns :n #(1 2)))
+;=> true
+```
+
+The prefix is reserved. A `lispish.` name never loads a file, and a file of your own that declares a module such as
+`(module lispish.tools)` is an error. Only the name finds a built-in module, so `"frames.lsp"` means a file of yours.
 
 ## Looking around
 

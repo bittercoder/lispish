@@ -5,7 +5,7 @@ namespace Lispish.Tests;
 /// <summary>How a frame is shown: the ruled plain text, and the table bundle that a page draws.</summary>
 public class FrameDisplayTests
 {
-    private const string Require = "(require \"frames.lsp\" :as f)\n";
+    private const string Require = "(require lispish.frames :as f)\n";
     private const string People = "(define people (f/columns :name #(\"ann\" \"bob\") :age #(41 nil)))\n";
 
     private static Display Show(string source)

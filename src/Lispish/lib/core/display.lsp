@@ -145,7 +145,7 @@
                    (map (lambda (k) (list k (get bundle k)))
                         (cons "text/plain" (%display-order (filter (lambda (k) (not (= k "text/plain"))) (keys bundle))))))))))
 
-; A data frame (see frames.lsp) is shown as a table.
+; A data frame (see the lispish.frames module) is shown as a table.
 (register-display! (lambda (x) (%frame? x))
                    (lambda (frame) (%frame-bundle frame '())))
 

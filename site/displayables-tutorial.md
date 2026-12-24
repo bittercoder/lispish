@@ -28,7 +28,7 @@ Each example here adds one [media type](media-types.md) to the plain text.
 `show-frame` writes the JSON of a [frame](data-frames.md), so take that entry from its bundle:
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (defrecord scores (team points))
 
 (define (table-of s)

@@ -1,10 +1,11 @@
 # Data frames
 
 A *frame* is a table with named columns, where every column has a type. Use one for data that has the same fields in
-every row, such as orders or test results. Frames come in a library that ships with Lispish.
+every row, such as orders or test results. Frames are in `lispish.frames`, a
+[built-in module](loading.md#built-in-modules).
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/columns :name #("Ada" "Grace" "Alan")
            :born #(1815 1906 1912))
@@ -20,7 +21,7 @@ A frame is also a [sequence](sequences.md) of its rows. Each row is a map keyed 
 `map`, `filter`, `reduce` and `count` work on it.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
 
 (count people)
@@ -39,7 +40,7 @@ These return ordinary sequences and numbers. To make a frame from the rows you k
 from 0, and a row that isn't there is `nil`.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
 
 (f/column people :born)
@@ -56,7 +57,7 @@ You can name a column with a keyword or a string: `:born` and `"born"` are the s
 an error.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (f/column (f/columns :born #(1815)) :age)
 ;error> f/column: there is no column :age; the columns are :born
 ```
@@ -66,7 +67,7 @@ an error.
 `f/column-names` returns the names in order. `f/shape` returns the number of rows and the number of columns.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 (define people (f/columns :name #("Ada" "Grace") :born #(1815 1906)))
 
 (f/column-names people)
@@ -79,7 +80,7 @@ an error.
 [Column types](frames-creating.md#column-types) lists the types.
 
 ```lisp
-(require "frames.lsp" :as f)
+(require lispish.frames :as f)
 
 (f/schema (f/columns :name #("Ada") :born #(1815)))
 ```

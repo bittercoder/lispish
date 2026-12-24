@@ -1,4 +1,4 @@
-; An opt-in Common Lisp layer: (require common-lisp :refer (defun setf ...)).
+; An opt-in Common Lisp layer: (require lispish.common-lisp :refer (defun setf ...)).
 ; Written without Lispish's let and cond, because the module defines Common Lisp's own.
 (module lispish.common-lisp
   (export t let let* cond
