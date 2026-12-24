@@ -6,8 +6,11 @@
     <!-- A program built for one release runs on a machine that has only a later one. -->
     <RollForward>Major</RollForward>
     <!-- The version of every project, and what lispish says it is. A release build passes its tag's number in place of
-         this, as -p:Version=0.2.0 or -p:Version=0.2.0-rc.1. -->
-    <Version>0.1.0</Version>
+         this, as -p:LispishVersion=0.2.0 or -p:LispishVersion=0.2.0-rc.1. It is not -p:Version, which a host that
+         builds Lispish as part of itself sets to its own. -->
+    <LispishVersion>0.1.0</LispishVersion>
+    <Version>$(LispishVersion)</Version>
+    <InformationalVersion>$(LispishVersion)</InformationalVersion>
     <!-- A warning fails the build, so none are left to pile up. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- But for NuGet's audit of packages: an advisory can be published at any time, with no change here. -->

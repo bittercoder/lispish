@@ -103,6 +103,6 @@ with status 1.
 `dotnet run --project src/Lispish -- --help` lists what else the command takes.
 
 `--version` prints the version of Lispish. A program can read the same string with `(lispish-version)`. A build is
-version 0.1.0 unless you give it another, as in `-p:Version=0.2.0`.
+version 0.1.0 unless you give it another, as in `dotnet publish src/Lispish -p:LispishVersion=0.2.0`.
 
 [S-expressions](s-expressions.md) is where the language itself starts.
