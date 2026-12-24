@@ -29,6 +29,13 @@ public static class Script
         evaluator.DefineArguments(args);
         evaluator.ReportCallbackErrorsTo(errors, color);
         evaluator.UnseenFailed = errors.WriteLine;
+        if (Directory.Exists(path))
+        {
+            var folder = $"{path} is a folder, not a file. Name a .lsp file to run, or use lispish fmt {path} to format the files in it.";
+            errors.WriteLine(json ? DiagnosticJson.Render(new IOException(folder)) : $"error: {folder}");
+            return 1;
+        }
+
         try
         {
             evaluator.EvalFile(Path.GetFullPath(path));

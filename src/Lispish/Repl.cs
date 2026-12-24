@@ -56,6 +56,8 @@ public static class Repl
             if (line is null)
             {
                 output.WriteLine();
+                // What was never finished is told of, as it would be in a file.
+                if (pending.Length > 0) Unfinished(output, color, pending);
                 return;
             }
 
@@ -148,6 +150,18 @@ public static class Repl
                     }))
                     break;
             }
+        }
+    }
+
+    private static void Unfinished(TextWriter output, bool color, string text)
+    {
+        try
+        {
+            SourceStore.Parse(text);
+        }
+        catch (ParseException e)
+        {
+            output.WriteLine(DiagnosticRenderer.Render(e, color));
         }
     }
 

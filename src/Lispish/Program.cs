@@ -8,6 +8,7 @@ var main = new Thread(() =>
     // as data.
     // lispish fmt formats files instead.
     if (args is ["fmt", ..]) status = FormatCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
+    else if (CommandLine.Options(args, Console.Out, Console.Error) is { } done) status = done;
     else
     {
         var (json, rest) = Script.ErrorsOption(args);
