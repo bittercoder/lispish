@@ -5,7 +5,8 @@
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
-          read write))
+          read write
+          where with select drop rename sort-by head tail distinct drop-missing fill-missing))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -86,3 +87,50 @@
 (define (write frame path & options)
   "Writes the frame to a file, in the format that the end of its name says, as for read, and returns nil. :separator is for CSV and TSV, and :shape for JSON. A file that is there is replaced."
   (%frame-write frame path options))
+
+; The verbs that take expressions are macros: a keyword in an expression is a column, and the rest is the program's own
+; code. %frame-expression reads what was written, when the call is expanded.
+
+(defmacro where (frame test)
+  "The rows of the frame where the test is true, as a frame. In the test a keyword is a column, such as (> :age 30), and a symbol is an ordinary variable; (col \"Unit Price\") names any column and (lit :x) is the keyword itself. A function of a row can be given instead."
+  `(%frame-where ,frame ,(%frame-expression test)))
+
+(defmacro with (frame & names-and-expressions)
+  "The frame with a column for each name and expression, in pairs, as (f/with df :total (* :units :price)). A name that is there is replaced, and each expression can use the columns named before it. Expressions are as for where."
+  `(%frame-with ,frame ,@(%frame-named-expressions names-and-expressions)))
+
+(defmacro sort-by (frame & keys)
+  "The frame with its rows in order, smallest first, by each key in turn: a column, an expression as for where, or (desc key) for largest first. Rows that tie stay as they were, and missing values go last either way."
+  `(%frame-sort ,frame ,@(%frame-sort-keys keys)))
+
+(define (select frame & names)
+  "A frame of the named columns, in the order given."
+  (%frame-select frame names))
+
+(define (drop frame & names)
+  "The frame without the named columns."
+  (%frame-drop frame names))
+
+(define (rename frame & names)
+  "The frame with columns renamed, given as old and new names in pairs: (f/rename df :qty :units)."
+  (%frame-rename frame names))
+
+(define (head frame & count)
+  "The first rows of the frame: as many as the count, or 10."
+  (%frame-head frame (if (empty? count) 10 (first count))))
+
+(define (tail frame & count)
+  "The last rows of the frame: as many as the count, or 10."
+  (%frame-tail frame (if (empty? count) 10 (first count))))
+
+(define (distinct frame & names)
+  "The frame without the rows that repeat an earlier one in the named columns, or in every column if none is named."
+  (%frame-distinct frame names))
+
+(define (drop-missing frame & names)
+  "The frame without the rows that have a missing value in the named columns, or in any column if none is named."
+  (%frame-drop-missing frame names))
+
+(define (fill-missing frame & names-and-values)
+  "The frame with the missing values of columns filled in, given as names and values in pairs: (f/fill-missing df :units 0)."
+  (%frame-fill-missing frame names-and-values))

@@ -29,6 +29,19 @@ internal abstract class FrameColumn(string name, FrameType type)
     /// <summary>Some of the cells, which shares them with this column.</summary>
     public abstract FrameColumn Slice(int start, int count);
 
+    /// <summary>The cells at the rows, in that order, copied.</summary>
+    public abstract FrameColumn Take(ReadOnlySpan<int> rows);
+
+    /// <summary>The same cells under another name.</summary>
+    public abstract FrameColumn Named(string name);
+
+    public abstract bool IsMissing(int row);
+
+    /// <summary>Whether two cells hold the same value, or are both missing.</summary>
+    public abstract bool SameCell(int row, int other);
+
+    public abstract int CellHash(int row);
+
     /// <summary>Whether nothing that a cell holds can be changed. Only a column of any type can hold such a thing.</summary>
     public virtual bool IsImmutable => true;
 
@@ -134,16 +147,52 @@ internal abstract class FrameColumn(string name, FrameType type)
         return new TypedColumn<T>(name, type, cells, missing, box);
     }
 
-    private sealed class TypedColumn<T>(string name, FrameType type, ReadOnlyMemory<T> cells, ReadOnlyMemory<bool> missing,
+    /// <summary>A column of cells of one .NET type, which kernels read as spans.</summary>
+    internal sealed class TypedColumn<T>(string name, FrameType type, ReadOnlyMemory<T> cells, ReadOnlyMemory<bool> missing,
         Func<T, SExprBase> box) : FrameColumn(name, type)
     {
+        public ReadOnlySpan<T> Cells => cells.Span;
+
+        /// <summary>Which cells are missing, or empty if none is.</summary>
+        public ReadOnlySpan<bool> Missing => missing.Span;
+
+        /// <summary>For a column of dates, whether they are DateOnly.</summary>
+        public bool Days => ReferenceEquals(box, BoxDay);
+
         public override int Length => cells.Length;
 
-        public override SExprBase this[int row] =>
-            !missing.IsEmpty && missing.Span[row] ? NilValue.Instance : box(cells.Span[row]);
+        public override SExprBase this[int row] => IsMissing(row) ? NilValue.Instance : box(cells.Span[row]);
+
+        public override bool IsMissing(int row) => !missing.IsEmpty && missing.Span[row];
 
         public override FrameColumn Slice(int start, int count) => new TypedColumn<T>(Name, Type,
             cells.Slice(start, count), missing.IsEmpty ? missing : missing.Slice(start, count), box);
+
+        public override FrameColumn Take(ReadOnlySpan<int> rows)
+        {
+            var taken = new T[rows.Length];
+            var from = cells.Span;
+            for (var i = 0; i < rows.Length; i++) taken[i] = from[rows[i]];
+            return new TypedColumn<T>(Name, Type, taken, TakeMissing(rows), box);
+        }
+
+        private bool[]? TakeMissing(ReadOnlySpan<int> rows)
+        {
+            if (missing.IsEmpty) return null;
+            var from = missing.Span;
+            bool[]? taken = null;
+            for (var i = 0; i < rows.Length; i++)
+                if (from[rows[i]]) (taken ??= new bool[rows.Length])[i] = true;
+            return taken;
+        }
+
+        public override FrameColumn Named(string name) => new TypedColumn<T>(name, Type, cells, missing, box);
+
+        public override bool SameCell(int row, int other) => IsMissing(row) || IsMissing(other)
+            ? IsMissing(row) && IsMissing(other)
+            : EqualityComparer<T>.Default.Equals(cells.Span[row], cells.Span[other]);
+
+        public override int CellHash(int row) => IsMissing(row) ? 0 : EqualityComparer<T>.Default.GetHashCode(cells.Span[row]!);
     }
 
     private sealed class AnyColumn(string name, ReadOnlyMemory<SExprBase> cells) : FrameColumn(name, FrameType.Any)
@@ -153,6 +202,18 @@ internal abstract class FrameColumn(string name, FrameType type)
         public override int Length => cells.Length;
         public override SExprBase this[int row] => cells.Span[row];
         public override FrameColumn Slice(int start, int count) => new AnyColumn(Name, cells.Slice(start, count));
+        public override FrameColumn Named(string name) => new AnyColumn(name, cells);
+        public override bool IsMissing(int row) => cells.Span[row] is NilValue;
+        public override bool SameCell(int row, int other) => cells.Span[row].Equals(cells.Span[other]);
+        public override int CellHash(int row) => cells.Span[row].GetHashCode();
+
+        public override FrameColumn Take(ReadOnlySpan<int> rows)
+        {
+            var taken = new SExprBase[rows.Length];
+            var from = cells.Span;
+            for (var i = 0; i < rows.Length; i++) taken[i] = from[rows[i]];
+            return new AnyColumn(Name, taken);
+        }
 
         public override bool IsImmutable => _immutable ??= AllImmutable();
 

@@ -1,0 +1,603 @@
+using System.Collections.Immutable;
+
+namespace Lispish;
+
+// Column expressions (see Frames/FrameExpression.cs). The macros of lib/frames.lsp turn what was written into code that
+// makes the expression, when they are expanded, and the verbs work it out.
+//
+// What a part of an expression means is decided by what it reads. One that reads no column is the program's own code,
+// kept as it was written, so every name in it means what it says there. Where it does read one, only the special forms
+// and col, lit and desc are read as syntax; a macro is expanded and read again; and anything else is a call, whose
+// function is the value its name has where it was written. Nothing here depends on what that name is, so a program's own
+// function of a core name is what gets called.
+public sealed partial class Evaluator
+{
+    // ---- making the code, at expansion time
+
+    private BuiltinFunction? _makeColumn, _makeNamedColumn, _makeConstant, _makeDelayed, _makeLocal, _makeCall, _makeMember,
+        _makeIf, _makeAnd, _makeOr, _makeLet, _makeDescending;
+
+    private static BuiltinFunction Maker(string name, Func<IReadOnlyList<SExprBase>, FrameExpression> make) =>
+        new("%" + name, (args, _) => make(args));
+
+    private void DefineFrameExpressions()
+    {
+        _makeColumn = Maker("column", a => new ColumnExpression(((StringValue)a[0]).Value, a[1]));
+        _makeNamedColumn = Maker("col", a => new ColumnExpression(ColumnName("col", a[0]), a[0]));
+        _makeConstant = Maker("constant", a => new ConstantExpression(a[0], false));
+        _makeDelayed = Maker("delayed", a => new ConstantExpression(a[0], true));
+        _makeLocal = Maker("local", a => new LocalExpression(((StringValue)a[0]).Value));
+        _makeCall = Maker("call", a => new CallExpression(a[0], false, Expressions(a, 2), a[1]));
+        _makeMember = Maker("member", a => new CallExpression(a[0], true, Expressions(a, 2), a[1]));
+        _makeIf = Maker("if", a => new IfExpression((FrameExpression)a[0], (FrameExpression)a[1], (FrameExpression)a[2]));
+        _makeAnd = Maker("and", a => new LogicalExpression(false, Expressions(a, 0)));
+        _makeOr = Maker("or", a => new LogicalExpression(true, Expressions(a, 0)));
+        _makeLet = Maker("let",
+            a => new LetExpression(((StringValue)a[0]).Value, (FrameExpression)a[1], (FrameExpression)a[2]));
+        _makeDescending = Maker("desc", a => new DescendingExpression((FrameExpression)a[0]));
+
+        DefineBuiltin("%frame-expression", args => Compiled(One("%frame-expression", args)),
+            signature: "x", doc: "The code that makes a column expression, for the macros of lispish.frames.");
+        DefineBuiltin("%frame-named-expressions", args =>
+        {
+            var pairs = ItemsOf(One("%frame-named-expressions", args), () => "f/with takes a name and an expression in pairs");
+            if (pairs.Count == 0 || pairs.Count % 2 != 0)
+                throw new EvalException("f/with takes a name and an expression in pairs", default);
+            return new List([.. pairs.Select((item, i) => i % 2 == 0 ? item : Compiled(item))]);
+        }, signature: "pairs", doc: "The names and expressions of f/with, each expression made into code.");
+        DefineBuiltin("%frame-sort-keys", args =>
+        {
+            var keys = ItemsOf(One("%frame-sort-keys", args), () => "f/sort-by takes a frame, then what to sort by");
+            if (keys.Count == 0) throw new EvalException("f/sort-by takes a frame, then what to sort by", default);
+            return new List([.. keys.Select(SortKey)]);
+        }, signature: "keys", doc: "The keys of f/sort-by, each made into code.");
+    }
+
+    private static ImmutableArray<FrameExpression> Expressions(IReadOnlyList<SExprBase> args, int from) =>
+        [.. args.Skip(from).Cast<FrameExpression>()];
+
+    private SExprBase Compiled(SExprBase written) =>
+        Compile(written, _expandingIn ?? _global, ImmutableHashSet<string>.Empty);
+
+    private SExprBase SortKey(SExprBase written) =>
+        written is List { Count: 2, First: Symbol { Package: null, Name: "desc" } } descending
+            ? Make(_makeDescending!, Compiled(descending[1]))
+            : Compiled(written);
+
+    private static List Make(BuiltinFunction maker, params SExprBase[] args) => new([maker, .. args]);
+
+    private static List AsQuoted(SExprBase value) => new(new Symbol("quote"), value);
+
+    private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals)
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new EvalException("The expression is nested too deeply", code.Position);
+        if (!ReadsRow(code, env, locals)) return Constant(code);
+
+        switch (code)
+        {
+            case KeywordValue keyword:
+                return Make(_makeColumn!, new StringValue(keyword.Name), keyword);
+            case Symbol symbol:
+                return Make(_makeLocal!, new StringValue(symbol.Name));
+            case not List:
+                return Opaque(code, env, locals);
+        }
+
+        var list = (List)code;
+        if (TryExpandOnce(list, env, out var expansion) && !IsColumnSyntax(list))
+            return Compile(expansion, env, locals);
+
+        SExprBase Inner(SExprBase item) => Compile(item, env, locals);
+        EvalException Wrong(string message) => new(message, list.Position);
+
+        var head = list.First as Symbol;
+        switch (head?.Name)
+        {
+            case "col" when head.Package is null:
+                if (list.Count != 2 || ReadsRow(list[1], env, locals))
+                    throw Wrong("col takes the name of a column, as (col \"Unit Price\")");
+                return Make(_makeNamedColumn!, list[1]);
+            case "desc" when head.Package is null && !env.TryLookup("desc", out _):
+                throw Wrong("desc says which way to sort, so it goes around a whole key of f/sort-by");
+            case "if":
+                if (list.Count is not (3 or 4)) throw Wrong("if expects (if test then [else])");
+                return Make(_makeIf!, Inner(list[1]), Inner(list[2]),
+                    list.Count == 4 ? Inner(list[3]) : Constant(NilValue.Instance));
+            case "cond":
+                if (list.Count % 2 == 0) throw Wrong("cond expects pairs of a test and a result");
+                var clauses = list.Rest.ToArray();
+                var result = Constant(NilValue.Instance);
+                for (var i = clauses.Length - 2; i >= 0; i -= 2)
+                    result = clauses[i] is KeywordValue { Name: "else" }
+                        ? Inner(clauses[i + 1])
+                        : Make(_makeIf!, Inner(clauses[i]), Inner(clauses[i + 1]), result);
+                return result;
+            case "and" or "or":
+                return Make(head.Name == "and" ? _makeAnd! : _makeOr!, [.. list.Rest.Select(Inner)]);
+            case "let":
+                return CompileLet(list, env, locals);
+            case "do" when list.Count == 2:
+                return Inner(list[1]);
+            case "lambda" or "async-lambda" or "quasiquote":
+                return Opaque(list, env, locals);
+            case "new" or "cast" or "as" when list.Count >= 3:
+                return ThroughFunction(list, 2, false, env, locals);
+        }
+
+        if (head is { Package: null } && SpecialForms.Contains(head.Name) && !IsRedefined(head, env))
+            throw Wrong($"{head.Name} cannot be used in a column expression. Write a function of the row, or of the values");
+
+        if (head is not null && (head.Package is not null || head.Name.StartsWith('.')
+                || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
+            return ThroughFunction(list, 1, true, env, locals);
+
+        if (head is null && ReadsRow(list.First, env, locals))
+            throw Wrong("The function that a column expression calls cannot itself depend on the row");
+        return Make(_makeCall!, [list.First, AsQuoted(list), .. list.Rest.Select(Inner)]);
+    }
+
+    private SExprBase Constant(SExprBase written)
+    {
+        var code = Unlit(written);
+        // Awaiting can only be done here, not later in a function.
+        return code is not List || MentionsAwait(code)
+            ? Make(_makeConstant!, code)
+            : Make(_makeDelayed!, new List(new Symbol("lambda"), List.Empty, code));
+    }
+
+    // The code with (lit x) as x, which is all that it says outside what reads it.
+    private static SExprBase Unlit(SExprBase code) => code switch
+    {
+        List { Count: 2, First: Symbol { Package: null, Name: "lit" } } list => list[1],
+        List { IsEmpty: false, First: Symbol { Package: null, Name: "quote" or "quasiquote" } } => code,
+        List { IsEmpty: false } list when Mentions(list, "lit") =>
+            List.Cons(Unlit(list.First), new List([.. list.Rest.Select(Unlit)]), list.Position),
+        VectorValue vector when Mentions(vector, "lit") =>
+            new VectorValue([.. vector.Items.Select(Unlit)]) { Position = vector.Position },
+        _ => code
+    };
+
+    private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals)
+    {
+        if (list.Count < 3 || list[1] is not List bindings || bindings.Count % 2 != 0)
+            throw new EvalException("let expects (let (name value...) body...)", list.Position);
+        if (list.Count != 3)
+            throw new EvalException("A let in a column expression has one expression for its body", list.Position);
+
+        var pairs = bindings.ToArray();
+        SExprBase From(int i, ImmutableHashSet<string> bound)
+        {
+            if (i == pairs.Length) return Compile(list[2], env, bound);
+            var name = pairs[i] as Symbol
+                ?? throw new EvalException($"let: expected a name to bind, got {pairs[i].ToSyntax()}", pairs[i].Position);
+            var value = Compile(pairs[i + 1], env, bound);
+            return Make(_makeLet!, new StringValue(name.Name), value, From(i + 2, bound.Add(name.Name)));
+        }
+
+        return From(0, locals);
+    }
+
+    // Code that is not read into, such as a lambda, but which sees names that a let around it binds.
+    private List Opaque(SExprBase code, Environment env, ImmutableHashSet<string> locals)
+    {
+        var used = locals.Where(name => Mentions(code, name)).Order(StringComparer.Ordinal).ToArray();
+        var function = new List(new Symbol("lambda"), new List([.. used.Select(n => new Symbol(n))]), Unlit(code));
+        return Make(_makeCall!,
+            [function, AsQuoted(code), .. used.Select(n => Make(_makeLocal!, new StringValue(n)))]);
+    }
+
+    // A call that is made through a function written around it, whose parameters take the place of the arguments that read
+    // the row: a .NET member, or a form such as new, which has no function of its own.
+    private List ThroughFunction(List list, int from, bool member, Environment env, ImmutableHashSet<string> locals)
+    {
+        var items = list.ToArray();
+        var parameters = new System.Collections.Generic.List<SExprBase>();
+        var values = new System.Collections.Generic.List<SExprBase>();
+        for (var i = from; i < items.Length; i++)
+        {
+            // A cast says which overload is meant, so it stays where it is, around its value.
+            if (items[i] is List { Count: 3, First: Symbol { Name: "cast" or "as" } } cast)
+            {
+                if (!ReadsRow(cast, env, locals)) continue;
+                var name = Gensym("value");
+                values.Add(Compile(cast[2], env, locals));
+                parameters.Add(name);
+                items[i] = new List(cast[0], cast[1], name);
+            }
+            else
+            {
+                var name = Gensym("value");
+                values.Add(Compile(items[i], env, locals));
+                parameters.Add(name);
+                items[i] = name;
+            }
+        }
+
+        var call = List.Cons(items[0], new List([.. items[1..].Select(Unlit)]), list.Position);
+        var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
+        return Make(member ? _makeMember! : _makeCall!, [function, AsQuoted(list), .. values]);
+    }
+
+    private static bool IsColumnSyntax(List list) => list.First is Symbol { Package: null, Name: "col" or "lit" or "desc" };
+
+    // Whether code depends on the row: it names a column, or a name that a let has bound to something that does.
+    private bool ReadsRow(SExprBase code, Environment env, ImmutableHashSet<string> locals)
+    {
+        if (!System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+            throw new EvalException("The expression is nested too deeply", code.Position);
+        switch (code)
+        {
+            case KeywordValue:
+                return true;
+            case Symbol symbol:
+                return symbol.Home is null && locals.Contains(symbol.Name);
+            case VectorValue or MapValue or SetValue:
+                return locals.Any(name => Mentions(code, name));
+            case not List { IsEmpty: false }:
+                return false;
+        }
+
+        var list = (List)code;
+        bool Any(IEnumerable<SExprBase> items) => items.Any(item => ReadsRow(item, env, locals));
+        switch ((list.First as Symbol)?.Name)
+        {
+            case "quote":
+                return false;
+            case "lambda" or "async-lambda" or "quasiquote":
+                return locals.Any(name => Mentions(list, name));
+            case "col":
+                return true;
+            case "lit":
+                // (lit :x) is the keyword itself.
+                return false;
+            case "cond":
+                return list.Rest.Where((item, i) => i % 2 == 1 || item is not KeywordValue { Name: "else" })
+                    .Any(item => ReadsRow(item, env, locals));
+        }
+
+        if (!IsColumnSyntax(list) && TryExpandOnce(list, env, out var expansion)) return ReadsRow(expansion, env, locals);
+        return Any(list);
+    }
+
+    private static bool Mentions(SExprBase code, string name) => code switch
+    {
+        Symbol symbol => symbol.Name == name,
+        List list => list.Any(item => Mentions(item, name)),
+        VectorValue vector => vector.Items.Any(item => Mentions(item, name)),
+        SetValue set => set.Items.Any(item => Mentions(item, name)),
+        MapValue map => map.Items.Any(e => Mentions(e.Key, name) || Mentions(e.Value, name)),
+        _ => false
+    };
+
+    // ---- working it out
+
+    // The rows an expression is being worked out for, which are all of them where Selected is null, and what each name
+    // that a let has bound holds for those rows.
+    private sealed record Rows(FrameValue Frame, int[]? Selected, ImmutableDictionary<string, FrameColumn> Locals)
+    {
+        public int Count => Selected?.Length ?? Frame.Height;
+
+        /// <summary>Some of these rows, given by their place among them.</summary>
+        public Rows Only(int[] places) => new(Frame, Selected is null ? places : [.. places.Select(p => Selected[p])],
+            Locals.ToImmutableDictionary(e => e.Key, e => e.Value.Take(places)));
+    }
+
+    /// <summary>The columns an expression reads, or null if it is a function of a row, which may read any.</summary>
+    internal IReadOnlySet<string>? ColumnsRead(FrameExpression expression)
+    {
+        if (expression is ConstantExpression constant && IsFunction(ValueOf(constant))) return null;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        void Walk(FrameExpression part)
+        {
+            if (part is ColumnExpression column) names.Add(column.Name);
+            foreach (var inner in part.Parts) Walk(inner);
+        }
+
+        Walk(expression);
+        return names;
+    }
+
+    // What an expression comes to in each row of a frame.
+    private FrameColumn ValuesOf(string verb, FrameValue frame, SExprBase made)
+    {
+        var expression = (FrameExpression)made;
+        RequireColumns(verb, frame, expression);
+
+        // An expression that reads nothing and gives a function is a function of the row.
+        if (expression is ConstantExpression constant && frame.Height > 0 && IsFunction(ValueOf(constant)))
+        {
+            var values = new SExprBase[frame.Height];
+            for (var row = 0; row < values.Length; row++)
+                values[row] = Invoke(constant.Value!, [frame.Row(row)], default);
+            return FrameColumn.Of("", values);
+        }
+
+        return Work(expression, new Rows(frame, null, ImmutableDictionary<string, FrameColumn>.Empty));
+    }
+
+    // Every column is looked for first, so that a wrong name is told whatever the rows hold.
+    private static void RequireColumns(string verb, FrameValue frame, FrameExpression expression)
+    {
+        if (expression is ColumnExpression column && frame.Column(column.Name) is null)
+        {
+            var error = new EvalException(
+                $"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
+                + $"To mean the keyword itself, write (lit :{column.Name})", default);
+            throw column.Written.Position.IsKnown ? error.At(column.Written.Position) : error;
+        }
+
+        foreach (var part in expression.Parts) RequireColumns(verb, frame, part);
+    }
+
+    private SExprBase ValueOf(ConstantExpression constant) =>
+        constant.Value ??= constant.Delayed ? Invoke(constant.Source, [], default) : constant.Source;
+
+    private FrameColumn Work(FrameExpression expression, Rows rows)
+    {
+        switch (expression)
+        {
+            case ColumnExpression column:
+                var held = rows.Frame.Column(column.Name)!;
+                return rows.Selected is null ? held : held.Take(rows.Selected);
+            case ConstantExpression constant:
+                var repeated = new SExprBase[rows.Count];
+                if (repeated.Length > 0) Array.Fill(repeated, ValueOf(constant));
+                return FrameColumn.Of("", repeated);
+            case LocalExpression local:
+                return rows.Locals[local.Name];
+            case LetExpression let:
+                return Work(let.Body, rows with { Locals = rows.Locals.SetItem(let.Name, Work(let.Value, rows)) });
+            case IfExpression branch:
+                return WorkIf(branch, rows);
+            case LogicalExpression logical:
+                return WorkLogical(logical, rows);
+            case CallExpression call:
+                return WorkCall(call, rows);
+            default:
+                throw new EvalException("desc says which way to sort, so it goes around a whole key of f/sort-by", default);
+        }
+    }
+
+    // Each branch is only worked out for the rows that take it, so that it can rely on the test.
+    private FrameColumn WorkIf(IfExpression branch, Rows rows)
+    {
+        var test = Work(branch.Test, rows);
+        var (whenTrue, whenFalse) = Split(test);
+        if (whenFalse.Length == 0) return Work(branch.Then, rows);
+        if (whenTrue.Length == 0) return Work(branch.Else, rows);
+
+        var values = new SExprBase[rows.Count];
+        Scatter(Work(branch.Then, rows.Only(whenTrue)), whenTrue, values);
+        Scatter(Work(branch.Else, rows.Only(whenFalse)), whenFalse, values);
+        return FrameColumn.Of("", values);
+    }
+
+    private static void Scatter(FrameColumn column, int[] places, SExprBase[] values)
+    {
+        for (var i = 0; i < places.Length; i++) values[places[i]] = column[i];
+    }
+
+    private static (int[] True, int[] False) Split(FrameColumn test)
+    {
+        var whenTrue = new System.Collections.Generic.List<int>();
+        var whenFalse = new System.Collections.Generic.List<int>();
+        var truths = FrameKernels.Truths(test);
+        for (var i = 0; i < test.Length; i++)
+            ((!truths.IsEmpty ? truths[i] : IsTruthy(test[i])) ? whenTrue : whenFalse).Add(i);
+        return ([.. whenTrue], [.. whenFalse]);
+    }
+
+    // What is left to decide is worked out only for the rows that are not decided yet.
+    private FrameColumn WorkLogical(LogicalExpression logical, Rows rows)
+    {
+        if (logical.Arguments.Length == 0)
+        {
+            var none = new SExprBase[rows.Count];
+            Array.Fill(none, logical.Or ? NilValue.Instance : BooleanValue.True);
+            return FrameColumn.Of("", none);
+        }
+
+        var first = Work(logical.Arguments[0], rows);
+        if (logical.Arguments.Length == 1) return first;
+
+        var columns = new System.Collections.Generic.List<(int[] Places, FrameColumn Values)>();
+        var places = Enumerable.Range(0, rows.Count).ToArray();
+        var column = first;
+        for (var i = 0; ; i++)
+        {
+            columns.Add((places, column));
+            if (i == logical.Arguments.Length - 1) break;
+            var (whenTrue, whenFalse) = Split(column);
+            var undecided = logical.Or ? whenFalse : whenTrue;
+            if (undecided.Length == 0) break;
+            var at = places;
+            places = [.. undecided.Select(p => at[p])];
+            column = Work(logical.Arguments[i + 1], rows.Only(places));
+        }
+
+        // Where every one is true or false, as comparisons are, no value need be made of them.
+        if (columns.All(c => c.Values.Length == 0 || !FrameKernels.Truths(c.Values).IsEmpty))
+        {
+            var result = new bool[rows.Count];
+            foreach (var (at, values) in columns)
+            {
+                var truths = FrameKernels.Truths(values);
+                for (var i = 0; i < at.Length; i++) result[at[i]] = truths[i];
+            }
+
+            return FrameColumn.Bools("", result, null);
+        }
+
+        var cells = new SExprBase[rows.Count];
+        foreach (var (at, values) in columns) Scatter(values, at, cells);
+        return FrameColumn.Of("", cells);
+    }
+
+    // ---- calls
+
+    // What a core function does with a missing value.
+    private enum NilRule { Given, Nil, False }
+
+    private static readonly Dictionary<string, NilRule> NilRules = new(StringComparer.Ordinal)
+    {
+        ["+"] = NilRule.Nil, ["-"] = NilRule.Nil, ["*"] = NilRule.Nil, ["/"] = NilRule.Nil,
+        ["inc"] = NilRule.Nil, ["dec"] = NilRule.Nil, ["abs"] = NilRule.Nil, ["quot"] = NilRule.Nil,
+        ["rem"] = NilRule.Nil, ["mod"] = NilRule.Nil, ["min"] = NilRule.Nil, ["max"] = NilRule.Nil,
+        ["double"] = NilRule.Nil, ["float"] = NilRule.Nil, ["decimal"] = NilRule.Nil, ["int"] = NilRule.Nil,
+        ["="] = NilRule.False, ["/="] = NilRule.False, ["not="] = NilRule.False, ["!="] = NilRule.False,
+        ["<"] = NilRule.False, [">"] = NilRule.False, ["<="] = NilRule.False, [">="] = NilRule.False,
+        ["zero?"] = NilRule.False, ["pos?"] = NilRule.False, ["neg?"] = NilRule.False,
+        ["even?"] = NilRule.False, ["odd?"] = NilRule.False,
+        ["not"] = NilRule.Given
+    };
+
+    // The name of the core function that a value is, if it is one that expressions know.
+    private string? CoreName(SExprBase function)
+    {
+        foreach (var name in NilRules.Keys)
+            if (_global.OwnCell(name) is { Core: true } cell && ReferenceEquals(cell.Value, function))
+                return name;
+        return null;
+    }
+
+    private FrameColumn WorkCall(CallExpression call, Rows rows)
+    {
+        var at = call.Written.Position;
+        var written = call.Written as List;
+        var args = call.Arguments.Select(a => Work(a, rows)).ToArray();
+        var core = call.Member ? null : CoreName(call.Function);
+        if (core is "min" or "max" && args.Length == 1 && call.Arguments[0] is not ConstantExpression)
+            throw Placed(new EvalException(
+                $"{core} of one column summarises it, which f/with and f/where do not do. Give it two values or more", default), at);
+
+        try
+        {
+            if (core is not null && Kernel(core, args) is { } result) return result;
+            return PerRow(call, core, args, rows.Count);
+        }
+        catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
+        {
+            throw PlaceIn(e, written, at);
+        }
+        catch (DivideByZeroException e) when (at.IsKnown)
+        {
+            throw DividedByZero(e, [new IntValue(1), new IntValue(0)], written, at);
+        }
+        catch (OverflowException e)
+        {
+            throw new EvalException("Numeric overflow", at, e);
+        }
+    }
+
+    private static EvalException Placed(EvalException error, SourcePosition at) => at.IsKnown ? error.At(at) : error;
+
+    private static FrameColumn? Kernel(string name, FrameColumn[] args)
+    {
+        if (FrameArithmetics.TryGetValue(name, out var arithmetic))
+        {
+            if (args.Length == 0) return null;
+            if (args.Length == 1)
+            {
+                if (name is "+" or "*") return null;
+                var constant = new long[args[0].Length];
+                if (name == "/") Array.Fill(constant, 1);
+                return FrameKernels.Arithmetic(arithmetic, FrameColumn.Ints("", constant, null), args[0]);
+            }
+
+            var total = args[0];
+            for (var i = 1; i < args.Length && total is not null; i++)
+                total = FrameKernels.Arithmetic(arithmetic, total, args[i]);
+            return total;
+        }
+
+        if (FrameComparisons.TryGetValue(name, out var comparison))
+        {
+            // More than two values are compared each with the next, and /= each with every other, which is left to =.
+            if (args.Length < 2 || args.Length > 2 && comparison == FrameComparison.NotEqual) return null;
+            FrameColumn? all = null;
+            for (var i = 1; i < args.Length; i++)
+            {
+                if (FrameKernels.Compare(comparison, args[i - 1], args[i]) is not { } pair) return null;
+                all = all is null ? pair : Both(all, pair);
+            }
+
+            return all;
+        }
+
+        return name == "not" && args.Length == 1 ? FrameKernels.Not(args[0]) : null;
+    }
+
+    private static FrameColumn Both(FrameColumn a, FrameColumn b)
+    {
+        var x = FrameKernels.Truths(a);
+        var y = FrameKernels.Truths(b);
+        var result = new bool[x.Length];
+        for (var i = 0; i < result.Length; i++) result[i] = x[i] & y[i];
+        return FrameColumn.Bools("", result, null);
+    }
+
+    private static readonly Dictionary<string, FrameArithmetic> FrameArithmetics = new(StringComparer.Ordinal)
+    {
+        ["+"] = FrameArithmetic.Add, ["-"] = FrameArithmetic.Subtract,
+        ["*"] = FrameArithmetic.Multiply, ["/"] = FrameArithmetic.Divide
+    };
+
+    private static readonly Dictionary<string, FrameComparison> FrameComparisons = new(StringComparer.Ordinal)
+    {
+        ["="] = FrameComparison.Equal, ["/="] = FrameComparison.NotEqual, ["not="] = FrameComparison.NotEqual,
+        ["!="] = FrameComparison.NotEqual, ["<"] = FrameComparison.Less, [">"] = FrameComparison.Greater,
+        ["<="] = FrameComparison.AtMost, [">="] = FrameComparison.AtLeast
+    };
+
+    private FrameColumn PerRow(CallExpression call, string? core, FrameColumn[] args, int count)
+    {
+        if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
+            throw NotAFunction(form, call.Function);
+
+        var rule = core is null ? NilRule.Given : NilRules[core];
+        var written = call.Written as List;
+        var at = call.Written.Position;
+        var values = new SExprBase[count];
+        // A member is given what a column holds only where it holds something.
+        var fromRow = call.Arguments.Select(a => call.Member && a is not ConstantExpression).ToArray();
+        for (var row = 0; row < count; row++)
+        {
+            var given = new SExprBase[args.Length];
+            var nil = false;
+            for (var i = 0; i < args.Length; i++)
+            {
+                given[i] = args[i][row];
+                if (given[i] is NilValue && (rule != NilRule.Given || fromRow[i])) nil = true;
+            }
+
+            values[row] = nil ? rule == NilRule.False ? BooleanValue.False : NilValue.Instance
+                : core == "/" ? Quotient(call.Function, given, written, at)
+                : Invoke(call.Function, given, at, written);
+        }
+
+        return FrameColumn.Of("", values);
+    }
+
+    // As / in a whole column does it: two whole numbers give a double.
+    private SExprBase Quotient(SExprBase divide, SExprBase[] args, List? written, SourcePosition at)
+    {
+        static bool Whole(SExprBase value) => value is ByteValue or IntValue or BigIntValue;
+
+        var total = args.Length == 1 ? new IntValue(1) : args[0];
+        for (var i = args.Length == 1 ? 0 : 1; i < args.Length; i++)
+        {
+            if (Whole(total) && Whole(args[i]))
+            {
+                if (IsZero(args[i])) throw new DivideByZeroException();
+                total = new DoubleValue(ToDouble(total) / ToDouble(args[i]));
+            }
+            else
+            {
+                total = Invoke(divide, [total, args[i]], at, written);
+            }
+        }
+
+        return total;
+    }
+}

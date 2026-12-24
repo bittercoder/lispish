@@ -9,6 +9,9 @@ public sealed partial class Evaluator
 {
     private void DefineFrames()
     {
+        DefineFrameExpressions();
+        DefineFrameVerbs();
+
         void Define(string name, int count, string signature, string doc, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
             DefineBuiltin(name, args => args.Count == count
                 ? body(args)
@@ -93,7 +96,7 @@ public sealed partial class Evaluator
     {
         var wanted = ColumnName(function, name);
         return frame.Column(wanted) ?? throw new EvalException(
-            $"{function}: there is no column :{wanted}; the columns are {string.Join(" ", frame.Columns.Select(c => ":" + c.Name))}",
+            $"{function}: there is no column :{wanted}; the columns are {ColumnList(frame)}",
             default);
     }
 
