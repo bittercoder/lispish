@@ -124,5 +124,4 @@ public sealed record GenericFunction : AtomBase
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 
     public override string ToSyntax() => $"#<generic {Name}>";
-    public override string ToString() => ToSyntax();
 }

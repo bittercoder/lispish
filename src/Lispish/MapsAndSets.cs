@@ -23,8 +23,6 @@ public sealed record MapValue(ImmutableDictionary<SExprBase, SExprBase> Items) :
 
     public override string ToSyntax() =>
         "{" + string.Join(" ", Items.Select(e => e.Key.ToSyntax() + " " + e.Value.ToSyntax())) + "}";
-
-    public override string ToString() => ToSyntax();
 }
 
 /// <summary>A set of values that never changes, each held once: <c>#{1 2 3}</c> or <c>(set 1 2 3)</c>.</summary>
@@ -42,8 +40,6 @@ public sealed record SetValue(ImmutableHashSet<SExprBase> Items) : SExprBase
     public override int GetHashCode() => Count;
 
     public override string ToSyntax() => "#{" + string.Join(" ", Items.Select(i => i.ToSyntax())) + "}";
-
-    public override string ToString() => ToSyntax();
 }
 
 internal static class MapsAndSets

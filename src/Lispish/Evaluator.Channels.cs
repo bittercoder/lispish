@@ -13,8 +13,6 @@ public sealed record ChanValue(Chan Chan) : AtomBase
         ? $"#<chan {Chan.Kind.ToString().ToLowerInvariant()}>"
         : $"#<chan {Chan.Kind.ToString().ToLowerInvariant()} {Chan.Capacity}>";
 
-    public override string ToString() => ToSyntax();
-
     // A channel is the same as itself only.
     public bool Equals(ChanValue? other) => other is not null && ReferenceEquals(Chan, other.Chan);
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Chan);

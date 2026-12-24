@@ -219,7 +219,8 @@ public sealed partial class Evaluator
             return InvokeMethod(generic, generic.Dispatch(args, at, call), args, at, call);
         if (function is BuiltinFunction builtin) return CallBuiltin(builtin, args, at, call);
 
-        var closure = (ClosureValue)function;
+        if (function is not ClosureValue closure)
+            throw new EvalException($"Not a function: {Blame.Shown(function)}", at);
         var scope = Bind(closure, args, at, call);
         SExprBase result = NilValue.Instance;
         try

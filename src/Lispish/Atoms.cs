@@ -25,8 +25,22 @@ public sealed record AtomCell : AtomBase
     public bool Equals(AtomCell? other) => ReferenceEquals(this, other);
     public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
 
-    public override string ToSyntax() => $"#<atom {Value.ToSyntax()}>";
-    public override string ToString() => ToSyntax();
+    // The atoms being written on this thread, as one can hold itself, maybe by way of others.
+    [ThreadStatic] private static HashSet<AtomCell>? _writing;
+
+    public override string ToSyntax()
+    {
+        var writing = _writing ??= new(ReferenceEqualityComparer.Instance);
+        if (!writing.Add(this)) return "#<atom ...>";
+        try
+        {
+            return $"#<atom {Value.ToSyntax()}>";
+        }
+        finally
+        {
+            writing.Remove(this);
+        }
+    }
 }
 
 public sealed partial class Evaluator
@@ -80,6 +94,13 @@ public sealed partial class Evaluator
         {
             if (args.Count < 2) throw new EvalException("swap! takes an atom, a function, and any arguments to it", at);
             var cell = Cell("swap!", args[0], 0);
+            if (!IsFunction(args[1]))
+                throw EvalException.Blaming($"swap!: expected a function, got {args[1].ToSyntax()}",
+                    new Blame(1, "swap!", "Function", args[1])
+                    {
+                        Hint = "swap! calls the function with the atom's value. "
+                               + $"To set the atom to {Blame.Shown(args[1])}, use reset!."
+                    });
             while (true)
             {
                 var old = cell.Value;

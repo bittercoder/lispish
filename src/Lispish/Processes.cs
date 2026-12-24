@@ -15,8 +15,6 @@ public sealed record PidValue(long Id) : AtomBase
 
     public override int GetHashCode() => Id.GetHashCode();
 
-    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
-
     public override string ToSyntax() => $"#<pid {Id}>";
 }
 
@@ -24,7 +22,6 @@ public sealed record PidValue(long Id) : AtomBase
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record RefValue(long Id) : AtomBase
 {
-    public override string ToString() => ToSyntax();
 
     public override string ToSyntax() => $"#<ref {Id}>";
 }

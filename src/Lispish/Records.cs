@@ -81,6 +81,4 @@ public sealed record RecordValue(RecordType Type, ImmutableArray<SExprBase> Valu
             text.Append(" :").Append(Type.Fields[i]).Append(' ').Append(Values[i].ToSyntax());
         return text.Append('>').ToString();
     }
-
-    public override string ToString() => ToSyntax();
 }

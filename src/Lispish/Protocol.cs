@@ -20,5 +20,4 @@ public sealed record ProtocolValue : AtomBase
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 
     public override string ToSyntax() => $"#<protocol {Name}>";
-    public override string ToString() => ToSyntax();
 }

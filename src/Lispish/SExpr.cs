@@ -34,8 +34,6 @@ public record RatioValue : AtomBase, IFormattable
         Denominator = denominator;
     }
 
-    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
-
     // String.Format with a format such as N2 shows the value as a double, and without one as the fraction.
     public string ToString(string? format, IFormatProvider? provider) => string.IsNullOrEmpty(format)
         ? ToSyntax()
@@ -186,8 +184,6 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
 
     public override int GetHashCode() => HashCode.Combine(Name, Package, IsInternal);
 
-    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
-
     public override string ToSyntax() => Package is null ? Name : Package + (IsInternal ? "::" : ":") + Name;
 }
 
@@ -195,8 +191,6 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public record KeywordValue(string Name) : AtomBase
 {
-    public override string ToString() => ToSyntax(); // .NET methods format what they are given with this
-
     public override string ToSyntax() => ":" + Name;
 }
 
@@ -334,8 +328,6 @@ public sealed record List : SExprBase, IReadOnlyCollection<SExprBase>, ISequence
         foreach (var item in this) hash.Add(item is ISequence ? Sequences.HashCodeOfAny : item.GetHashCode());
         return hash.ToHashCode();
     }
-
-    public override string ToString() => ToSyntax();
 
     public override string ToSyntax()
     {
@@ -569,6 +561,10 @@ public abstract record SExprBase
     public SourcePosition Position { get; init; }
 
     public abstract string ToSyntax();
+
+    // .NET methods format what they are given with this. It is sealed, as each record would otherwise make its own,
+    // which shows what Lispish is made of.
+    public sealed override string ToString() => ToSyntax();
 
     // Equality deliberately ignores Position. Derived records' generated equality calls this and then compares
     // their own members.

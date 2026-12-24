@@ -21,8 +21,6 @@ public sealed record PairValue(SExprBase First, SExprBase Second) : SExprBase
         RuntimeHelpers.TryEnsureSufficientExecutionStack()
             ? $"#<pair {First.ToSyntax()} {Second.ToSyntax()}>"
             : "#<pair ...>";
-
-    public override string ToString() => ToSyntax();
 }
 
 public sealed partial class Evaluator

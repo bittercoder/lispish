@@ -26,7 +26,6 @@ public sealed record ConsSequence(SExprBase Head, ISequence Tail) : SExprBase, I
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
-    public override string ToString() => ToSyntax();
 }
 
 /// <summary>
@@ -106,7 +105,6 @@ public sealed record LazySeq : SExprBase, ISequence
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
-    public override string ToString() => ToSyntax();
 }
 
 internal static class Sequences

@@ -36,7 +36,6 @@ public sealed record VectorValue(ImmutableArray<SExprBase> Items) : SExprBase, I
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => "#" + Sequences.ToSyntax(this);
-    public override string ToString() => ToSyntax();
 }
 
 /// <summary>What is left of a vector after some of its first items: a sequence that shares the vector's storage.</summary>
@@ -59,7 +58,6 @@ internal sealed record VectorTail(ImmutableArray<SExprBase> Items, int Start) : 
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
-    public override string ToString() => ToSyntax();
 }
 
 public sealed partial class Evaluator

@@ -84,8 +84,6 @@ internal sealed record FrameValue : SExprBase, ISequence
         foreach (var column in Columns) text.Append(" :").Append(column.Name);
         return text.Append('>').ToString();
     }
-
-    public override string ToString() => ToSyntax();
 }
 
 /// <summary>What is left of a frame's rows after some of the first ones, as a sequence of row maps.</summary>
@@ -110,7 +108,6 @@ internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequ
     public override int GetHashCode() => Sequences.HashCodeOfAny;
 
     public override string ToSyntax() => Sequences.ToSyntax(this);
-    public override string ToString() => ToSyntax();
 }
 
 /// <summary>
