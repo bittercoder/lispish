@@ -1,7 +1,7 @@
 error: Column of two types
-  ┌─ frames-sink-mixture.lsp:5:1
+  ┌─ frames-sink-mixture.lsp:6:1
   │
-5 │ (f/sink plan (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-mixed-out.csv") :batch 1)
+6 │ (f/sink plan (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-mixed-out.csv") :batch 1)
   │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :x does not have one type here
 
 f/sink: :x is double in some rows and string in others, so it cannot be read a batch at a time

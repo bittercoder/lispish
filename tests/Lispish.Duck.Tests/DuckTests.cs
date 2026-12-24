@@ -136,19 +136,21 @@ public class DuckTests : IDisposable
         Assert.True(Is("(= (f/cell (duck/sql \"select sum(x) as s from t\" {\"t\" mixed}) 0 :s) 3)"));
     }
 
-    [Fact]
-    public void Whole_numbers_among_doubles_of_another_batch_are_written_as_doubles()
+    // A large int and a double are in a column of any type once they are in one, which SQL has no type for.
+    [Theory]
+    [InlineData("(if (>= :i 20000) 1.5 (if (= :i 5) 99999999999999999999 :i))")]
+    [InlineData("((lambda (i) (if (>= i 20000) 1.5 (if (= i 5) 99999999999999999999 i))) :i)")]
+    public void Large_ints_among_doubles_of_another_batch_are_refused(string made)
     {
-        Eval("""
-            (define plan (-> (f/from (map (lambda (i) {:i i}) (range 20010))) f/lazy
-              (f/with :y (if (>= :i 20000) 1.5 (if (= :i 5) 99999999999999999999 :i)))))
+        Eval($$"""
+            (define plan (-> (f/from (map (lambda (i) {:i i}) (range 20010))) f/lazy (f/with :y {{made}})))
             """);
-        Eval($"(duck/write-parquet plan {File("m")})");
 
-        Assert.Equal("#(3.0 1E+20 1.5)", Eval($$"""
-            (define back (duck/read-parquet {{File("m")}}))
-            (vector (f/cell back 3 :y) (f/cell back 5 :y) (f/cell back 20005 :y))
-            """));
+        Assert.Throws<EvalException>(() => Eval($"(duck/write-parquet (f/collect plan) {File("m")})"));
+        var error = Assert.Throws<EvalException>(() => Eval($"(duck/write-parquet plan {File("m")})"));
+
+        Assert.StartsWith("duck/write-parquet: column :y ", error.Detail);
+        Assert.Empty(Directory.GetFiles(_folder));
     }
 
     // The rows are read twice, to find the types and then to write them, and a function may not answer the same twice.

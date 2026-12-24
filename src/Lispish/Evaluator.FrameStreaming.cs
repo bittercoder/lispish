@@ -9,7 +9,8 @@ namespace Lispish;
 //
 // The columns of a file are typed before the first batch, so they are the same in every batch. A column that an
 // expression makes is typed by the values it makes, which could differ between batches. Where a later step reads such a
-// column that is an error, and where none does, the writer puts right what was written.
+// column, its step is done to all of the rows at once (see Evaluator.FrameSteadiness.cs), and where none does, the writer
+// puts right what was written.
 public sealed partial class Evaluator
 {
     private const int DefaultBatch = 20_000;
@@ -204,19 +205,6 @@ public sealed partial class Evaluator
             ? "Make it one type where it is made, such as 0.0 rather than 0, or with (double ...)."
             : "Make every value of it the same type where it is made, such as with (str ...).");
 
-    // The type that each column had in the batches so far, to say where a later one differs.
-    private sealed class SeenTypes(string verb)
-    {
-        private readonly Dictionary<string, (FrameType, bool)> _seen = new(StringComparer.Ordinal);
-
-        public void Require(string name, FrameColumn column)
-        {
-            if (KindOf(column) is not { } kind) return;
-            if (!_seen.TryGetValue(name, out var first)) _seen[name] = kind;
-            else if (first != kind) throw TwoTypes(verb, name, first, kind);
-        }
-    }
-
     // ---- streams of batches
 
     // Where the batch that is being worked on came from, and what has been done to it, so that the line of a file that a
@@ -308,26 +296,15 @@ public sealed partial class Evaluator
         switch (Flow(step))
         {
             case FrameFlow.Rows:
-                // A later name of the same f/with can read an earlier one, as a later step can.
-                var made = MadeBy(step).Where(name => later(name) || step.Is("with")
-                    && args.Where((_, i) => i > 0 && i % 2 == 0).Any(e => Reads(e) is not { } read || read.Contains(name)))
-                    .ToArray();
-                var kinds = new SeenTypes(run.Verb);
-                return Mapped(Open(step.Inputs[0], needed[0], ReadLater(step, later), run), step.Site, run, frame =>
-                {
-                    var result = Apply(frame);
-                    AtSite(step.Site, () =>
-                    {
-                        foreach (var name in made) kinds.Require(name, result.Column(name)!);
-                        return result;
-                    });
-                    return result;
-                });
+                var rows = Open(step.Inputs[0], needed[0], ReadLater(step, later), run);
+                return step.Verb.Short is "where" or "with" or "fill-missing" or "pivot-longer"
+                    ? Steadily(rows, step, later, run, frame => Apply(frame))
+                    : Mapped(rows, step.Site, run, frame => Apply(frame));
             case FrameFlow.Join:
                 FrameValue? right = null;
                 var left = Open(step.Inputs[0], needed[0], ReadLater(step, later), run);
                 return Mapped(left, step.Site, run,
-                    frame => Apply(frame, right ??= Gather(Open(step.Inputs[1], needed[1], _ => false, run), run)));
+                    frame => Apply(frame, right ??= Gather(Open(step.Inputs[1], needed[1], _ => true, run), run)));
             case FrameFlow.Head:
                 return Headed(Open(step.Inputs[0], needed[0], _ => true, run), RowCount("f/head", args[1]),
                     TypesAreSteady(step.Inputs[0]));
@@ -345,8 +322,8 @@ public sealed partial class Evaluator
     // All of the rows of a plan, or for a group-by of them, the groups.
     private SExprBase Entire(FramePlan plan, IReadOnlySet<string>? wanted, Run run)
     {
-        if (plan is not FrameStep { Verb.Short: "group-by" } group) return Gather(Open(plan, wanted, _ => false, run), run);
-        var frame = Gather(Open(group.Inputs[0], Needed(group, wanted)[0], _ => false, run), run);
+        if (plan is not FrameStep { Verb.Short: "group-by" } group) return Gather(Open(plan, wanted, _ => true, run), run);
+        var frame = Gather(Open(group.Inputs[0], Needed(group, wanted)[0], _ => true, run), run);
         return AtSite(group.Site, () => group.Verb.Run(WithInputs(group.Verb, group.Arguments, [frame])));
     }
 
@@ -440,6 +417,39 @@ public sealed partial class Evaluator
         throw failure.OnLine(LineOf(origin, depth));
     }
 
+    // As Mapped, but a step that would not give the same a batch at a time is done to all of the rows at once.
+    private Batches Steadily(Batches input, FrameStep step, Func<string, bool> later, Run run,
+        Func<FrameValue, FrameValue> apply)
+    {
+        var origin = input.Origin;
+        origin.Steps.Add(apply);
+        var depth = origin.Steps.Count;
+
+        IEnumerable<FrameValue> Rows()
+        {
+            using var batches = input.Rows.GetEnumerator();
+            bool? whole = null;
+            while (batches.MoveNext())
+            {
+                var frame = batches.Current;
+                if (whole is null && frame.Height > 0) whole = NeedsEveryRow(step, frame, later);
+                if (whole != true)
+                {
+                    yield return Traced(origin, depth, () => apply(frame));
+                    continue;
+                }
+
+                var rest = new System.Collections.Generic.List<FrameValue> { frame };
+                while (batches.MoveNext()) rest.Add(batches.Current);
+                // What fails now is not on the line of the last batch.
+                origin.Batch = null;
+                foreach (var slice in Slices(apply(Together(rest, run.Verb)), run)) yield return slice;
+            }
+        }
+
+        return new Batches(Rows(), origin);
+    }
+
     // The line of the first row that fails on its own, or else the lines of the batch.
     private static string LineOf(Origin origin, int depth)
     {
@@ -518,6 +528,7 @@ public sealed partial class Evaluator
             ? column.Name
             : AggregatesOf(agg).First(a => Holds(a.Expression, s)).Name).ToArray();
         var read = keys.Select(k => k.Expression).Concat(summaries).Select(e => Reads(e)).ToArray();
+        var arguments = summaries.Select(s => s.Argument).ToArray();
         var input = Open(group?.Inputs[0] ?? agg.Inputs[0], group is null ? wanted : Needed(group, wanted)[0],
             name => read.Any(r => r is null || r.Contains(name)), run);
         var site = agg.Site;
@@ -548,7 +559,10 @@ public sealed partial class Evaluator
             var last = new FrameColumn?[summaries.Length];
             var shapes = new FrameColumn?[keys.Length];
             var seen = keys.Select(_ => new HashSet<(FrameType Type, bool Days)>()).ToArray();
-            var givenKinds = summaries.Select(_ => new SeenTypes(run.Verb)).ToArray();
+            // What a summary is given is held until the end where it is not known to be of one type, as the column of
+            // all of it is what has to be summarised.
+            var held = new System.Collections.Generic.List<(FrameColumn Values, int[] Ids)>?[summaries.Length];
+            var decided = false;
             FrameValue? empty = null;
 
             // A key has the type that all of its values have together, which is told only as they are seen. Where a batch
@@ -586,8 +600,44 @@ public sealed partial class Evaluator
                         () => throw TwoTypes(run.Verb, keys[0].Name, (FrameType.Int, false), (FrameType.Double, false)));
             }
 
-            foreach (var frame in input.Rows)
+            void Summarise(int s, FrameColumn? given, int[] ids)
             {
+                var summary = summaries[s];
+                Placed(site, () => Traced(origin, depth, () => Summarising(summary, "f/agg", given, () =>
+                {
+                    (summarisers[s] ??= NewSummariser(summary, given)).Add(given, ids, grouper.Count);
+                    return 0;
+                })));
+            }
+
+            using var batches = input.Rows.GetEnumerator();
+            while (batches.MoveNext())
+            {
+                var frame = batches.Current;
+                if (!decided && frame.Height > 0)
+                {
+                    decided = true;
+                    Forecast Column(string name) =>
+                        frame.Column(name) is { } column ? Forecast.OfColumn(column) : Forecast.Unknown;
+                    var forecasts = arguments.Select(a => a is null ? Forecast.Nothing : Predict(a, Column)).ToArray();
+                    // Where the values themselves depend on the rows of a batch, the step needs every row at once.
+                    if (forecasts.Any(f => !f.Reliable) || keys.Any(k => !Predict(k.Expression, Column).Reliable))
+                    {
+                        var rest = new System.Collections.Generic.List<FrameValue> { frame };
+                        while (batches.MoveNext()) rest.Add(batches.Current);
+                        origin.Batch = null;
+                        var all = Together(rest, run.Verb);
+                        var grouped = group is null
+                            ? all
+                            : AtSite(group.Site, () => group.Verb.Run(WithInputs(group.Verb, group.Arguments, [all])));
+                        return (FrameValue)AtSite(site, () => agg.Verb.Run(WithInputs(agg.Verb, agg.Arguments, [grouped])));
+                    }
+
+                    for (var s = 0; s < summaries.Length; s++)
+                        if (summaries[s].Kind != FrameSummaryKind.Count && !forecasts[s].Steady)
+                            held[s] = [];
+                }
+
                 if (empty is null)
                 {
                     empty = frame.Head(0);
@@ -609,23 +659,35 @@ public sealed partial class Evaluator
                 for (var s = 0; s < summaries.Length; s++)
                 {
                     var (summary, given) = (summaries[s], values[s]);
+                    if (held[s] is { } kept)
+                    {
+                        kept.Add((given!, ids));
+                        continue;
+                    }
+
                     if (given is not null)
                     {
                         last[s] = given;
                         if (KindOf(given) is null) continue;
-                        AtSite(site, () =>
-                        {
-                            givenKinds[s].Require(named[s], given);
-                            return NilValue.Instance;
-                        });
                     }
 
-                    Placed(site, () => Traced(origin, depth, () => Summarising(summary, "f/agg", given, () =>
-                    {
-                        (summarisers[s] ??= NewSummariser(summary, given)).Add(given, ids, grouper.Count);
-                        return 0;
-                    })));
+                    Summarise(s, given, ids);
                 }
+            }
+
+            for (var s = 0; s < summaries.Length; s++)
+            {
+                if (held[s] is not { } kept) continue;
+                var given = FrameJoining.Concat(named[s], [.. kept.Select(k => ((FrameColumn?)k.Values, k.Values.Length))],
+                    keepType: true);
+                if (given.Type == FrameType.Any)
+                    Placed(site, () =>
+                    {
+                        RequireExactMixture(run.Verb, named[s], kept.Select(k => KindOf(k.Values)));
+                        return 0;
+                    });
+                last[s] = given;
+                if (KindOf(given) is not null) Summarise(s, given, [.. kept.SelectMany(k => k.Ids)]);
             }
 
             // With no keys, every row is in one group, which there is even with no rows.

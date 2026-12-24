@@ -57,8 +57,8 @@ column in `f/agg`. JSON, Markdown and HTML files are always read whole.
 Every batch has the same types. It reads the file only once if you give `:infer false`, or `:types` for every column you
 use and none of them is `:date`.
 
-A column that `f/with` computes gets its type from its values. Where a later step reads it, every batch has to give it
-the same type.
+A column that `f/with` computes gets its type from its values. A batch could make an `int` column where the whole column
+is `double`. `f/sink` still writes what `f/collect` would:
 
 ```lisp
 (require lispish.frames :as f)
@@ -68,14 +68,43 @@ the same type.
     (f/with :price (if (> :units 4) 0.5 1))
     (f/with :cost (* :units :price))
     (f/sink "costs.csv" :batch 1))
-;error> f/sink: :price is int in some rows and double in others, so it cannot be read a batch at a time (line 4 of sales.csv)
+(f/to-csv (f/read "costs.csv"))
+;=> "units,price,cost\n3,1.0,3.0\n0,1.0,0.0\n5,0.5,2.5\n"
 ```
 
-Writing `1.0` instead of `1` fixes this one.
+Here a later step reads `:price`, so the step that makes it holds every row. Writing `1.0` instead of `1` lets it work a
+batch at a time.
+
+A step holds every row when the type of a column isn't known before its rows are read, and that matters:
+
+- A later step reads the column. An `if` with branches of different types does this. So does a call to your own function
+  or to a .NET method.
+- A value of that kind goes into `str`, arithmetic or another function within one expression.
+- The branches of an `if` are a number and a string.
+- `f/pivot-longer` puts columns of different types into one, and a later step reads it.
+
+A `median` or other summary of such a column holds the values it summarises. `f/explain` doesn't mark these steps,
+because it doesn't read the rows. Arithmetic on numeric columns, comparisons, `str` of columns, `double`, `int` and
+`decimal` have known types. [`f/batch`](frames-channels.md#batches) holds every row in the same cases.
 
 ## Errors and limits
 
-An error from a step names the line of the file, as above. `f/head` stops reading once it has its rows, so it doesn't
+One column can't be written a batch at a time: one that nothing reads, made by your own function, with a double in some
+rows and text in others.
+
+```lisp
+(require lispish.frames :as f)
+(f/write (f/columns :units #(3 5)) "sales.csv")
+(define (label units) (if (> units 4) "many" 0.5))
+
+(f/sink (f/with (f/scan "sales.csv") :label (label :units)) "labels.csv" :batch 1)
+;error> f/sink: :label is double in some rows and string in others, so it cannot be read a batch at a time
+```
+
+Return one type from the function, such as with `str`. `f/group-by` gives the same error for a key that mixes `int` and
+`double` where two whole numbers above 2 to the power 53 become one double.
+
+An error from a step names the line of the file. `f/head` stops reading once it has its rows, so it doesn't
 check the lines after them. It reads on if an earlier step computes a column whose type isn't known in advance.
 
 A record of a CSV or TSV file can have 1,000,000 characters. This stops a quote that's never closed from reading the

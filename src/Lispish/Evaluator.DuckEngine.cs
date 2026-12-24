@@ -140,7 +140,8 @@ public sealed partial class Evaluator
             var numbers = _int || _huge || _double || _decimal;
             var dates = _day || _time;
             var groups = (numbers ? 1 : 0) + (dates ? 1 : 0) + (_string ? 1 : 0) + (_bool ? 1 : 0);
-            if (groups > 1 || _double && _decimal) throw TwoKinds(function, name, of, at);
+            // A large int is in a column of any type, which is refused where it holds a double.
+            if (groups > 1 || _double && (_decimal || _huge)) throw TwoKinds(function, name, of, at);
             if (_string) return new(ArrowType.String);
             if (_bool) return new(ArrowType.Bool);
             if (dates) return new(_time ? ArrowType.Time : ArrowType.Day);

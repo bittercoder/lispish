@@ -200,7 +200,8 @@ public sealed partial class Evaluator
         var run = new Run(Math.Max(size, DefaultBatch), true, "f/batch");
         var waiting = new System.Collections.Generic.List<FrameValue>();
         var rows = 0;
-        foreach (var batch in Open(Optimize(plan), null, _ => false, run).Rows)
+        // The program sees the types of the frames, so what is made has to be of the type it has in the whole.
+        foreach (var batch in Open(Optimize(plan), null, _ => true, run).Rows)
         {
             if (batch.Height == 0) continue;
             waiting.Add(batch);

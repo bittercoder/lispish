@@ -126,12 +126,7 @@ internal sealed class ArrowFrames(Assembly arrow)
                         {
                             FrameColumn.TypedColumn<double> d => d.Cells[row],
                             FrameColumn.TypedColumn<long> n => n.Cells[row],
-                            _ => column[row] switch
-                            {
-                                IntValue number => number.Value,
-                                BigIntValue big => (double)big.Value,
-                                var other => ((DoubleValue)other).Value
-                            }
+                            _ => column[row] is IntValue number ? number.Value : ((DoubleValue)column[row]).Value
                         };
                 return [Bytes<double>(reals)];
             case ArrowType.Day:
@@ -175,7 +170,7 @@ internal sealed class ArrowFrames(Assembly arrow)
                     {
                         NilValue => true,
                         IntValue => number,
-                        BigIntValue => number && kind.Type != ArrowType.Int,
+                        BigIntValue => kind.Type is ArrowType.Huge or ArrowType.Decimal,
                         _ => false
                     }))
                     return false;

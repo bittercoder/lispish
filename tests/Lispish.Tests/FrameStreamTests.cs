@@ -92,8 +92,6 @@ public partial class FrameStreamTests
             // What the columns alone show to be wrong is said when a step is written, and may not be what a row shows.
             if (eager.StartsWith("error", StringComparison.Ordinal) && sunk.StartsWith("error", StringComparison.Ordinal))
                 continue;
-            // A column that does not have one type cannot be read a batch at a time, which is said.
-            if (sunk.Contains("in some rows and", StringComparison.Ordinal)) continue;
             Assert.True(eager == sunk, $"{steps} :batch {batch}\neager:\n{eager}\nsunk:\n{sunk}");
         }
     }
@@ -160,6 +158,61 @@ public partial class FrameStreamTests
     }
 
     [Theory]
+    // Ints in the first batches and doubles later, or the other way round, read by a later step.
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 0 1.5)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0) :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/where (= (str :b) \"0.0\")) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3)")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/tail 7)")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/head 3) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/sort-by :b) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/agg :s (sum :b) :l (max :b) :f (first :b) :d (n-distinct :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 0)) (f/group-by :b) (f/agg :c (count))")]
+    [InlineData("(f/agg :s (sum (if (> :n 4) 1.5 0)) :f (first (if (> :n 4) 1.5 0)))")]
+    [InlineData("(f/group-by :a) (f/agg :f (first (if (> :n 4) 1.5 0)) :l (last (if (> :n 4) \"x\" :n)))")]
+    // Values that depend on a type that varies, though the column made of them is of one.
+    [InlineData("(f/with :t (str (if (> :n 4) 1.5 0)))")]
+    [InlineData("(f/where (= (str (if (> :n 4) 1.5 0)) \"0.0\"))")]
+    [InlineData("(f/group-by (:k (str (if (> :n 4) 1.5 0)))) (f/agg :c (count))")]
+    [InlineData("(f/agg :s (first (str (if (> :n 4) 1.5 0))))")]
+    // Arithmetic on a column whose type varies, and on one with no values in the first batches.
+    [InlineData("(f/with :b (+ (if (> :n 4) 1.5 :n) 1)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :b))")]
+    [InlineData("(f/with :b (if (> :n 4) 1.5 :a)) (f/with :c (* :b 2)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :c))")]
+    [InlineData("(f/with :b (if (> :n 4) :a nil)) (f/with :c (str :b))")]
+    // Missing values filled with another type.
+    [InlineData("(f/fill-missing :a 0.5) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :a))")]
+    [InlineData("(f/fill-missing :a \"none\")")]
+    // Branches of different types that nothing reads.
+    [InlineData("(f/with :b (if (> :n 4) \"many\" 0.5))")]
+    [InlineData("(f/with :b (if (> :n 4) \"many\" (if (> :n 2) 0.5 1)))")]
+    // A function of the program's, whose type is not known before it is run.
+    [InlineData("(f/with :b (double :n)) (f/with :c ((lambda (x) (if (> x 4) 1.5 0)) :n)) (f/with :t ((lambda (v) (str (.GetTypeCode v))) :c))")]
+    public void A_made_column_of_two_types_is_what_it_is_eagerly(string steps) => SinksAsEager(Late, steps);
+
+    // Columns put into one, of which the first batches have no values of one.
+    [Theory]
+    [InlineData("(f/pivot-longer #(:n :d)) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :value))")]
+    [InlineData("(f/pivot-longer #(:n :d) :values-to :v) (f/with :t ((lambda (v) (if (nil? v) \"-\" (str (.GetTypeCode v)))) :v))")]
+    [InlineData("(f/pivot-longer #(:n :d))")]
+    public void Columns_of_two_types_put_into_one_are_as_they_are_eagerly(string steps) =>
+        SinksAsEager("n,d\n1,\n2,\n3,1.5\n", steps);
+
+    [Theory]
+    [InlineData("(f/with :t (if (> (int :units) 4) 1.5 0))")]
+    [InlineData("(f/with :t (if (> (int :units) 4) 1.5 0)) (f/head 9)")]
+    public void Batches_of_a_made_column_of_two_types_are_of_one(string steps)
+    {
+        using var data = new Data();
+        var types = Eval(data, $"""
+            (define batches (await (ch/into #() (f/batch 1 (-> (f/scan SALES) {steps})))))
+            (apply str (map (lambda (b) (str (get (last (f/schema b)) :type))) batches))
+            """);
+        Assert.Contains("double", types);
+        Assert.DoesNotContain("int", types);
+    }
+
+    [Theory]
     // A key that has no values in the first batch, and another type later.
     [InlineData("(if (> :n 4) 1.5 :a)")]
     [InlineData("(if (> :n 4) \"x\" :a)")]
@@ -177,18 +230,6 @@ public partial class FrameStreamTests
         SinksAsEager(Late, $"(f/group-by (:k {key})) (f/agg :c (count) :s (sum :n))");
         SinksAsEager(Late, $"(f/group-by :a (:k {key})) (f/agg :c (count))");
         SinksAsEager(Late, $"(f/group-by (:k {key})) (f/agg :c (count)) (f/with :t (str :k))");
-    }
-
-    [Theory]
-    [InlineData("(f/with (f/scan SALES) :t (if (> (int :units) 4) 1.5 0) :u (/ :t 2))", ":t is")]
-    [InlineData("(f/agg (f/scan SALES) :s (sum (if (> (int :units) 4) 1.5 0)))", ":s is")]
-    [InlineData("(-> (f/scan SALES) (f/with :t (if (> (int :units) 4) 1.5 0)) (f/head 9))", ":t is")]
-    public void A_column_of_two_types_that_is_read_is_an_error(string plan, string says)
-    {
-        using var data = new Data();
-        var (message, file) = Failing(data, $"(f/sink {plan} OUT :batch 1)");
-        Assert.Contains("f/sink: " + says, message);
-        Assert.Equal("kept\n", file);
     }
 
     [Fact]
