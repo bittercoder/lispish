@@ -309,6 +309,18 @@ public class ActorTests : IDisposable
     }
 
     [Fact]
+    public async Task AChildsFunctionMayBeAGenericOne()
+    {
+        await Run(Workers + """
+            (defgeneric start (name))
+            (defmethod start (name) (log "generic" name))
+            (define sup (spawn supervisor :one-for-one (list (temporary (child :g start :g)))))
+            (await (log-count 1))
+            """);
+        Assert.Equal(["generic :g"], Log);
+    }
+
+    [Fact]
     public async Task WhichChildrenGivesTheIdsAndPids()
     {
         var kids = await Run(Workers + """

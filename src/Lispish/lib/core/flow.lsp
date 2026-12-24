@@ -67,8 +67,8 @@
 
 ; count of an empty vector fails, so this is used instead
 (define (%flow-count xs) (if (empty? xs) 0 (count xs)))
-(define (%flow-fn? x)
-  (or (instance? (typeof Lispish.ClosureValue) x) (instance? (typeof Lispish.BuiltinFunction) x)))
+; A closure, a built-in or a generic function.
+(define (%flow-fn? x) (%function? x))
 (define (%flow-nat? x) (and (integer? x) (not (neg? x))))
 (define (%flow-pos? x) (and (integer? x) (pos? x)))
 (define (%flow-bool? x) (or (equals x true) (equals x false)))

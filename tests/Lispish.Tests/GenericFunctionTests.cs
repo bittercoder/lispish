@@ -32,6 +32,8 @@ public class GenericFunctionTests
     }
 
     [Theory]
+    [InlineData("(get (flow/map inc :drop-if kind) :kind)", ":stage")]
+    [InlineData("(get (flow/distinct :by kind) :kind)", ":stage")]
     [InlineData("(defgeneric g (a))", "g")]
     [InlineData("(defmethod kind (x) 1)", "kind")]
     [InlineData("(area (circle 2))", "12")]
