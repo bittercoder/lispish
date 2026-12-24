@@ -1,8 +1,12 @@
-error: The stack is full after N nested calls. Recursion that is not a tail call nests; a tail call can go on for ever
+error: Too many nested calls
   ┌─ recur-depth.lsp:1:20
   │
 1 │ (define (f n) (+ 1 (f n)))
-  │                    ^^^^^
+  │                    ^^^^^ there is no stack left for this
+
+The stack is full after N nested calls. Recursion that is not a tail call nests; a tail call can go on for ever
+
+Make the recursive call the last thing the function does, passing on what it has worked out.
 
 Called from:
 
