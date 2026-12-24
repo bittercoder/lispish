@@ -35,7 +35,7 @@ public sealed record Hit(string Message, string File, int Line, int Column);
 /// <summary>What running a case showed the user, and where that was raised from.</summary>
 public sealed record CaseResult(
     string Source, string Output, IReadOnlyList<string> Files, IReadOnlyList<Violation> Violations,
-    IReadOnlyList<Hit> Hits);
+    IReadOnlyList<Hit> Hits, IReadOnlyList<Diagnostic> Diagnostics);
 
 /// <summary>
 /// Runs a case as <c>lispish case.lsp</c> does, once per test run. Tests that use it must not run in parallel with
@@ -49,9 +49,12 @@ public static partial class ErrorCaseRunner
     private static readonly ConcurrentDictionary<string, Lazy<CaseResult>> Results = new();
 
     public static CaseResult Run(ErrorCase @case) =>
-        Results.GetOrAdd(@case.Name, _ => new Lazy<CaseResult>(() => Fresh(@case))).Value;
+        Results.GetOrAdd(@case.Name, _ => new Lazy<CaseResult>(() => Fresh(@case, null))).Value;
 
-    private static CaseResult Fresh(ErrorCase @case)
+    /// <summary>Runs a case again with some of its files changed, as a fix would change them.</summary>
+    public static CaseResult Run(ErrorCase @case, IReadOnlyDictionary<string, string> changed) => Fresh(@case, changed);
+
+    private static CaseResult Fresh(ErrorCase @case, IReadOnlyDictionary<string, string>? changed)
     {
         var folder = Directory.CreateTempSubdirectory("lispish-case-").FullName;
         var thrown = new ConcurrentQueue<Exception>();
@@ -81,7 +84,9 @@ public static partial class ErrorCaseRunner
         {
             var names = @case.Files.Select(f => Path.GetFileName(f)!).ToList();
             foreach (var file in @case.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
-            var source = string.Join('\n', @case.Files.Select(File.ReadAllText));
+            foreach (var (name, text) in changed ?? new Dictionary<string, string>())
+                File.WriteAllText(Path.Combine(folder, name), text);
+            var source = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(folder, n))));
 
             var shown = new StringWriter();
             var background = new ConcurrentQueue<Exception>();
@@ -136,7 +141,7 @@ public static partial class ErrorCaseRunner
             }
 
             // An error in a process or a go block may arrive after the program has ended.
-            var expected = File.Exists(@case.Expected)
+            var expected = changed is null && File.Exists(@case.Expected)
                 ? File.ReadAllText(@case.Expected).ReplaceLineEndings("\n").TrimEnd('\n')
                 : null;
             if (Concurrent().IsMatch(source))
@@ -157,11 +162,13 @@ public static partial class ErrorCaseRunner
             if (last is not null) reported.Add(last);
 
             var messages = reported.SelectMany(Chain).Select(MessageOf).ToList();
-            var nextStep = reported.Count > 0 && reported.All(e => DiagnosticOf(e) is { Hint: not null } or { Expected: not null });
+            var nextStep = reported.Count > 0 && reported.All(e => DiagnosticOf(e)
+                is { Hint: not null } or { Expected: not null } or { Fixes.Count: > 0 });
             return new CaseResult(
                 source, output, names,
                 ErrorCriteria.Check(source, output, names, nextStep, escaped is null ? null : $"{escaped.GetType().Name}: {escaped.Message}"),
-                [.. hits.Where(h => h.Message.Length > 0 && messages.Any(m => m.Contains(h.Message)))]);
+                [.. hits.Where(h => h.Message.Length > 0 && messages.Any(m => m.Contains(h.Message)))],
+                [.. reported.Select(DiagnosticOf).OfType<Diagnostic>()]);
         }
         finally
         {

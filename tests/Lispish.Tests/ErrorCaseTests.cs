@@ -47,6 +47,44 @@ public class ErrorCaseTests
             string.Join('\n', broken.Select(v => $"  {v.Rule}: {v.Found}")) + $"\n\n{result.Output}");
     }
 
+    private static IEnumerable<(Diagnostic Of, Fix Fix)> FixesOf(string name) =>
+        ErrorCaseRunner.Run(new ErrorCase(name)).Diagnostics.SelectMany(d => d.Fixes.Select(f => (d, f)));
+
+    // Each fix is made in the case's own files and the program run again. A certain one has to leave no error, and a
+    // likely one at least to be rid of this one. A suggestion may change what the program means, so it only has to read.
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Its_fixes_put_the_error_right(string name)
+    {
+        var @case = new ErrorCase(name);
+        foreach (var (diagnostic, fix) in FixesOf(name).ToList())
+        {
+            var changed = fix.Edits
+                .GroupBy(e => (SourceStore.Find(e.At) ?? diagnostic.Source)!)
+                .ToDictionary(
+                    g => Path.GetFileName(g.Key.Name ?? @case.Files[0]),
+                    g => Fix.Apply(g.Key.Text, g));
+            foreach (var text in changed.Values) Parser.ParseAll(text);
+            if (fix.Confidence == Confidence.Suggestion) continue;
+
+            var after = ErrorCaseRunner.Run(@case, changed).Output;
+            var gone = fix.Confidence == Confidence.Certain ? "error: " : $"error: {diagnostic.Title}\n";
+            Assert.False((after + "\n").Contains(gone),
+                $"The {fix.Confidence} fix \"{fix.Title}\" of {name} left it wrong:\n{after}");
+        }
+    }
+
+    // So that the test above is not passing for want of anything to apply.
+    [Fact]
+    public void Cases_offer_fixes_that_can_be_applied()
+    {
+        var sure = Cases().Select(row => (string)row.Data)
+            .SelectMany(name => FixesOf(name).Where(f => f.Fix.Confidence != Confidence.Suggestion).Select(_ => name))
+            .Distinct().ToList();
+
+        Assert.True(sure.Count >= 8, $"Only {sure.Count} cases have a fix to apply: {string.Join(", ", sure)}");
+    }
+
 #if NET11_0_OR_GREATER
     [Fact]
     public void Every_allowed_rule_is_still_broken_and_has_a_reason()
