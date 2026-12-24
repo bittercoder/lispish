@@ -1,0 +1,9 @@
+error: Missing query parameter
+  ┌─ duck-sql-params-by-order.lsp:4:33
+  │
+4 │ (duck/sql "select $min" :params #(1))
+  │                                 ^^^^ these have no names
+
+duck/sql: the query reads $min by name, but :params gives values in order
+
+Give them as a map, such as :params {:min 3}.

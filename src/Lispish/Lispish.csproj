@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="lispish-web" />
     <InternalsVisibleTo Include="Lispish.LanguageServer.Tests" />
     <InternalsVisibleTo Include="Lispish.Tests" />
+    <InternalsVisibleTo Include="Lispish.Duck.Tests" />
   </ItemGroup>
 
   <ItemGroup>

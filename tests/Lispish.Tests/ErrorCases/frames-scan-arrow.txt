@@ -1,0 +1,9 @@
+error: Arrow file
+  ┌─ frames-scan-arrow.lsp:4:9
+  │
+4 │ (f/scan "sales.arrow")
+  │         ^^^^^^^^^^^^^ this is an Arrow file
+
+f/scan: Arrow files are read by lispish.duck, not f/scan
+
+Use (duck/scan-arrow path), after (package "DuckDB.NET.Data.Full" "2.0.1") and (require lispish.duck :as duck).

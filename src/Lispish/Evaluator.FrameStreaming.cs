@@ -292,6 +292,8 @@ public sealed partial class Evaluator
                 return Whole(() => source.Frame, run);
             case ScanSource scan:
                 return OpenScan(scan, wanted, run);
+            case ReaderSource reader:
+                return new Batches(Read(reader, wanted, run), new Origin());
         }
 
         var step = (FrameStep)plan;
@@ -346,6 +348,14 @@ public sealed partial class Evaluator
         if (plan is not FrameStep { Verb.Short: "group-by" } group) return Gather(Open(plan, wanted, _ => false, run), run);
         var frame = Gather(Open(group.Inputs[0], Needed(group, wanted)[0], _ => false, run), run);
         return AtSite(group.Site, () => group.Verb.Run(WithInputs(group.Verb, group.Arguments, [frame])));
+    }
+
+    // What fails as a file is read is put where its scan was written.
+    private static IEnumerable<FrameValue> Read(ReaderSource source, IReadOnlySet<string>? wanted, Run run)
+    {
+        using var batches = Placed(source.Site, () => source.Read(wanted, run.Size).GetEnumerator());
+        while (Placed(source.Site, () => batches.MoveNext()))
+            yield return batches.Current;
     }
 
     private Batches OpenScan(ScanSource scan, IReadOnlySet<string>? wanted, Run run)

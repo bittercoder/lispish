@@ -1,0 +1,9 @@
+error: Option without a value
+  ┌─ duck-sql-option-without-value.lsp:4:22
+  │
+4 │ (duck/sql "select 1" :params)
+  │                      ^^^^^^^ no value follows this
+
+duck/sql: :params has no value
+
+Give the values after it, such as :params {:min 3}.

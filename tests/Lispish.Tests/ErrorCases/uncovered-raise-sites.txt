@@ -197,6 +197,7 @@ src/Lispish/Evaluator.DotNet.cs | throw new EvalException($"Unknown .NET type: {
 src/Lispish/Evaluator.DotNet.cs | throw new EvalException($"{name} takes no type arguments", at)
 src/Lispish/Evaluator.DotNet.cs | throw new EvalException(usage, item.Position)
 src/Lispish/Evaluator.DotNet.cs | throw new EvalException(usage, list.Position)
+src/Lispish/Evaluator.Duck.cs | throw new EvalException($"{function} is not available in the browser. Run this with lispish on your own machine", default)
 src/Lispish/Evaluator.Exceptions.cs | throw BadForm("throw expects (throw exception)", form, env)
 src/Lispish/Evaluator.Exceptions.cs | throw new EvalException( $"catch: expected a property such as :Message, got {properties.First.ToSyntax()}", properties.First.Position)
 src/Lispish/Evaluator.Exceptions.cs | throw new EvalException( $"{DotNet.NameOf(type)} has no property or field named {property.Name}", property.Position)

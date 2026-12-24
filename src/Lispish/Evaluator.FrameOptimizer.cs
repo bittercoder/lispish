@@ -407,6 +407,15 @@ public sealed partial class Evaluator
             case FrameSource { Frame: var frame }:
                 lines.Add($"{indent}frame of {Suggest.Plural(frame.Height, "row")}: {ColumnList(frame)}");
                 return;
+            case ReaderSource reader:
+                var columns = "";
+                if (wanted is not null && reader.Schema!.Columns.Count(c => wanted.Contains(c.Name)) is var count
+                    && count < reader.Schema.Width)
+                    columns = $", reading {count} of {reader.Schema.Width} columns" + (count > 0
+                        ? ": " + string.Join(' ', reader.Schema.Columns.Where(c => wanted.Contains(c.Name)).Select(c => ":" + c.Name))
+                        : "");
+                lines.Add($"{indent}scan {reader.Format} {new StringValue(reader.Path).ToSyntax()}{columns}");
+                return;
             case ScanSource scan:
                 var reading = "";
                 // Only separated values can be read a column at a time.

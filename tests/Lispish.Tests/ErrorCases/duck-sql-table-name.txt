@@ -1,0 +1,9 @@
+error: Bad table name
+  ┌─ duck-sql-table-name.lsp:5:33
+  │
+5 │ (duck/sql "select * from sales" {1 sales})
+  │                                 ^^^^^^^^^ 1 is not a table name
+
+duck/sql: a table's name is a string or a keyword, but was given 1
+
+Use a name such as "sales", as the query writes it.

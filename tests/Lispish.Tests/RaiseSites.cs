@@ -28,10 +28,20 @@ public static partial class RaiseSites
 
     private static readonly string[] Raisers = ["raise-error", "check-arg", "check-on-error", "throw"];
 
+    /// <summary>
+    /// The files that only run with DuckDB loaded, whose sites the cases of Lispish.Duck.Tests have to reach instead.
+    /// </summary>
+    public static readonly string[] DuckOnly =
+        ["src/Lispish/Evaluator.DuckEngine.cs", "src/Lispish/Frames/ArrowFrames.cs"];
+
     private static string Root([CallerFilePath] string here = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
-    public static IReadOnlyList<RaiseSite> All()
+    public static IReadOnlyList<RaiseSite> All() => [.. Every().Where(s => !DuckOnly.Contains(s.File))];
+
+    public static IReadOnlyList<RaiseSite> OfDuckOnly() => [.. Every().Where(s => DuckOnly.Contains(s.File))];
+
+    private static IReadOnlyList<RaiseSite> Every()
     {
         var root = Root();
         var sites = Projects

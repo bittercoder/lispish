@@ -1,0 +1,9 @@
+error: Unused parameter
+  ┌─ duck-sql-params-unused.lsp:4:33
+  │
+4 │ (duck/sql "select $min" :params {:min 1 :mn 2})
+  │                                 ^^^^^^^^^^^^^^ the query never reads :mn
+
+duck/sql: the query has no $mn for the parameter :mn
+
+Write $mn where the query needs the value, or take :mn out of :params.

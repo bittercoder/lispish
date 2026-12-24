@@ -1,0 +1,9 @@
+error: Missing query parameter
+  ┌─ duck-sql-params-missing.lsp:5:11
+  │
+5 │ (duck/sql "select * from sales where units > $min" {"sales" sales})
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this needs values
+
+duck/sql: the query's $min has no value
+
+Give a value for each with :params, such as :params {:min 3}.

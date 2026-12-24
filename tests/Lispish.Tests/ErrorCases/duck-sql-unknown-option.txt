@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ duck-sql-unknown-option.lsp:5:68
+  │
+5 │ (duck/sql "select * from sales where units > $min" {"sales" sales} :param {:min 3})
+  │                                                                    ^^^^^^ this is not an option
+
+duck/sql: the only option is :params, but was given :param
+
+Did you mean :params?

@@ -1,0 +1,9 @@
+error: Grouped frame
+  ┌─ duck-write-grouped.lsp:5:21
+  │
+5 │ (duck/write-parquet (f/group-by sales :units) "sales.parquet")
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^ this is a grouped frame
+
+duck/write-parquet: expected a frame or a lazy plan, but was given #<grouped frame by :units, 2 groups, 2 rows>
+
+Summarise it with f/agg, or use the frame from before f/group-by.

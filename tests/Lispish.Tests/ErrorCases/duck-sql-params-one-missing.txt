@@ -1,0 +1,9 @@
+error: Missing query parameter
+  ┌─ duck-sql-params-one-missing.lsp:4:40
+  │
+4 │ (duck/sql "select $low, $high" :params {:low 1})
+  │                                        ^^^^^^^^ this needs values
+
+duck/sql: the query's $high has no value
+
+Give a value for each with :params, such as :params {:high 3}.

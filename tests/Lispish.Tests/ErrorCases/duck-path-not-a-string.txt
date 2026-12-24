@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ duck-path-not-a-string.lsp:4:20
+  │
+4 │ (duck/read-parquet 3)
+  │                    ^ this is an Integer
+
+duck/read-parquet: expected the path of a file as a string, but was given 3
+
+Give the path as a string, such as "sales.parquet".

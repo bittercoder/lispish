@@ -1,0 +1,9 @@
+error: Wrong number of parameters
+  ┌─ duck-sql-params-count.lsp:4:34
+  │
+4 │ (duck/sql "select ? + ?" :params #(1))
+  │                                  ^^^^ the query needs 2 values
+
+duck/sql: the query has 2 marks for values, but :params has 1
+
+Give one value for each ? in the query, in order.

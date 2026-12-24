@@ -206,6 +206,8 @@ public sealed partial class Evaluator
                 return source.Frame;
             case ScanSource scan:
                 return AtSite(scan.Site, () => ReadFrame("f/scan", scan.Path, scan.Options, wanted, scan.FullPath));
+            case ReaderSource reader:
+                return AtSite(reader.Site, () => Together([.. reader.Read(wanted, DefaultBatch)], "f/collect"));
         }
 
         var step = (FrameStep)plan;

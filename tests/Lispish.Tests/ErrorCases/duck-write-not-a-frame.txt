@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ duck-write-not-a-frame.lsp:4:21
+  │
+4 │ (duck/write-parquet "sales.parquet" "sales.parquet")
+  │                     ^^^^^^^^^^^^^^^ this is a String
+
+duck/write-parquet: expected a frame or a lazy plan, but was given "sales.parquet"
+
+Give the data first, then the path, such as (duck/write-parquet df "sales.parquet").

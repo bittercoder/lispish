@@ -39,7 +39,7 @@ public sealed class BuiltInModuleTests : IDisposable
     [InlineData("lispish.nope")]
     [InlineData("lispish.frames.nope")]
     public void AnUnknownBuiltInModuleListsTheOnesThereAre(string name) =>
-        Fails($"require: there is no built-in module {name}; the built-in modules are lispish.common-lisp, lispish.frames",
+        Fails($"require: there is no built-in module {name}; the built-in modules are lispish.common-lisp, lispish.duck, lispish.frames",
             $"(require {name})");
 
     [Fact]

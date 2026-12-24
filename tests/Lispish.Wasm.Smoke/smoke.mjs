@@ -196,6 +196,11 @@ const tests = {
         assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
         assert.match(output.at(-1)[1], /fig.*3\.50.*plum/);
     },
+    async 'duckdb and arrow say they are not in the browser'() {
+        const output = await once('(require lispish.duck :as duck) (duck/sql "select 1")');
+        assert.equal(output.at(-1)[0], 'error');
+        assert.match(output.at(-1)[1], /duck\/sql is not available in the browser/);
+    },
     async '.NET exception messages are sentences, not resource keys'() {
         const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
         assert.equal(kind, 'error');

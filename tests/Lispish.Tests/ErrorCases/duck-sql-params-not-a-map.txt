@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ duck-sql-params-not-a-map.lsp:4:33
+  │
+4 │ (duck/sql "select $min" :params 3)
+  │                                 ^ this is an Integer
+
+duck/sql: :params is a map or a vector of values, but was given 3
+
+Write :params {:min 3} for $min, or :params #(3) for a ? mark.

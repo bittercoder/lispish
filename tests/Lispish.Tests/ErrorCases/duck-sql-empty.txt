@@ -1,0 +1,9 @@
+error: Empty query
+  ┌─ duck-sql-empty.lsp:4:11
+  │
+4 │ (duck/sql "  -- nothing yet")
+  │           ^^^^^^^^^^^^^^^^^^ there is no SQL in this
+
+duck/sql: the query is empty
+
+Write a query, such as "select 1".

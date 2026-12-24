@@ -1,0 +1,9 @@
+error: Bad parameter name
+  ┌─ duck-sql-params-bad-name.lsp:4:33
+  │
+4 │ (duck/sql "select $min" :params {1 2})
+  │                                 ^^^^^ 1 is not a name
+
+duck/sql: a parameter's name is a keyword or a string, but was given 1
+
+Use a keyword, such as :min for $min.

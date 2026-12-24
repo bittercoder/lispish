@@ -1,0 +1,9 @@
+error: Missing query parameter
+  ┌─ duck-sql-params-mark-missing.lsp:4:11
+  │
+4 │ (duck/sql "select ? + ?")
+  │           ^^^^^^^^^^^^^^ this needs values
+
+duck/sql: the query has 2 marks for values, but no :params
+
+Give a value for each with :params, such as :params #(1 2).

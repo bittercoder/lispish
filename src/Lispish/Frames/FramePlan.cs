@@ -40,6 +40,13 @@ internal sealed record FrameSource(FrameValue Frame) : FramePlan;
 internal sealed record ScanSource(string Path, string FullPath, SExprBase Options) : FramePlan;
 
 /// <summary>
+/// A file that something else reads, such as DuckDB a Parquet file. <see cref="Read"/> gives its rows in batches of about
+/// a number of rows, with at least the columns wanted, all where null, and at least one batch.
+/// </summary>
+internal sealed record ReaderSource(
+    string Format, string Path, Func<IReadOnlySet<string>?, int, IEnumerable<FrameValue>> Read) : FramePlan;
+
+/// <summary>
 /// A verb to apply to what the inputs give. The arguments are those of the verb, in which each frame's place is taken by
 /// the input when it is run.
 /// </summary>
@@ -73,7 +80,12 @@ internal sealed record LazyFrameValue(FramePlan Plan) : SExprBase
         var steps = new System.Collections.Generic.List<string>();
         var node = Plan;
         for (; node is FrameStep step; node = step.Inputs[0]) steps.Add(step.Verb.Short);
-        steps.Add(node is ScanSource ? "scan" : "frame");
+        steps.Add(node switch
+        {
+            ScanSource => "scan",
+            ReaderSource reader => "scan-" + reader.Format,
+            _ => "frame"
+        });
         steps.Reverse();
         return $"#<plan {string.Join(' ', steps)}>";
     }

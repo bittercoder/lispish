@@ -1,0 +1,9 @@
+error: Parquet file
+  ┌─ frames-write-parquet.lsp:5:16
+  │
+5 │ (f/write sales "sales.parquet")
+  │                ^^^^^^^^^^^^^^^ this is a Parquet file
+
+f/write: Parquet files are written by lispish.duck, not f/write
+
+Use (duck/write-parquet data path), after (package "DuckDB.NET.Data.Full" "2.0.1") and (require lispish.duck :as duck).

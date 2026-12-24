@@ -1,0 +1,9 @@
+error: Type mismatch
+  ┌─ duck-path-after-data.lsp:5:27
+  │
+5 │ (duck/write-parquet sales :sales)
+  │                           ^^^^^^ this is a Keyword
+
+duck/write-parquet: expected the path of a file as a string, but was given :sales
+
+Give the data first, then the path, such as (duck/write-parquet df "sales.parquet").

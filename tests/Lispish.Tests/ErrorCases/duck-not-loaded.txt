@@ -1,0 +1,11 @@
+error: DuckDB is not loaded
+  ┌─ duck-not-loaded.lsp:4:1
+  │
+4 │ (duck/sql "select 1")
+  │ ^^^^^^^^^^^^^^^^^^^^^ DuckDB is not loaded here
+
+duck/sql needs the DuckDB package, which is not loaded
+
+Add this line near the top of your program, before the call:
+
+    (package "DuckDB.NET.Data.Full" "2.0.1")

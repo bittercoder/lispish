@@ -9,7 +9,8 @@ namespace Lispish.Tests;
 /// <summary>A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp.</summary>
 public sealed record ErrorCase(string Name)
 {
-    public static string Folder { get; } = Path.Combine(Path.GetDirectoryName(Here())!, "ErrorCases");
+    // Lispish.Duck.Tests compiles this file too, and keeps cases of its own.
+    public static string Folder { get; set; } = Path.Combine(Path.GetDirectoryName(Here())!, "ErrorCases");
 
     private static string Here([CallerFilePath] string here = "") => here;
 

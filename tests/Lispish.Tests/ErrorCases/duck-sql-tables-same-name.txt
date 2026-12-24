@@ -1,0 +1,9 @@
+error: Two tables of one name
+  ┌─ duck-sql-tables-same-name.lsp:5:33
+  │
+5 │ (duck/sql "select * from sales" {"sales" sales "Sales" sales})
+  │                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ sales is named twice
+
+duck/sql: two tables are named sales, as SQL ignores the case of names
+
+Give each table its own name.

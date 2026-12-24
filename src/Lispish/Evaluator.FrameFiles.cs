@@ -113,10 +113,26 @@ public sealed partial class Evaluator
             ".md" or ".markdown" => "markdown",
             ".html" or ".htm" => "html",
             ".json" => "json",
+            ".parquet" => throw ThroughDuck(function, path, pathArgument, "parquet", "Parquet"),
+            ".arrow" or ".feather" or ".arrows" => throw ThroughDuck(function, path, pathArgument, "arrow", "Arrow"),
             _ => throw About($"{function}: cannot tell the format from the name {Path.GetFileName(path)}", Spot.Arg(pathArgument),
                 "Unknown format", "this name does not say what format it is",
                 $"Add :format after the path, such as :format :csv. The formats are {list}.")
         };
+    }
+
+    // Parquet and Arrow need packages, so it is lispish.duck that reads and writes them.
+    private static EvalException ThroughDuck(string function, string path, int argument, string format, string name)
+    {
+        var instead = function switch
+        {
+            "f/read" => $"(duck/read-{format} path)",
+            "f/scan" => $"(duck/scan-{format} path)",
+            _ => $"(duck/write-{format} data path)"
+        };
+        return About($"{function}: {name} files are {(argument == 0 ? "read" : "written")} by lispish.duck, not {function}",
+            Spot.Arg(argument), $"{name} file", $"this is {(name == "Arrow" ? "an Arrow" : "a Parquet")} file",
+            $"Use {instead}, after {DuckPackage} and (require lispish.duck :as duck).");
     }
 
     // What f/read and f/scan are told of a file: its format and options, checked, and that it is there.

@@ -1,0 +1,9 @@
+error: Expected a map of tables
+  ┌─ duck-sql-tables-not-a-map.lsp:5:33
+  │
+5 │ (duck/sql "select * from sales" sales)
+  │                                 ^^^^^ this is a Frame
+
+duck/sql: the tables are a map from names to frames, but were given #<frame 2 rows :units>
+
+Name each table that the query reads, such as {"sales" sales}.
