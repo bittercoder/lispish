@@ -135,3 +135,110 @@ public class FrameReadAndJoinBenchmarks
     [Benchmark] public SExprBase ReadCsv() => _evaluator.Eval(_read);
     [Benchmark] public SExprBase Join() => _evaluator.Eval(_join);
 }
+
+/// <summary>
+/// The same work on the same frame done by lispish.frames and by DuckDB through duck/sql, which copies the frame into a
+/// new database on every call and reads the result back into a frame. HandOver does that copy and asks for almost
+/// nothing, and Start copies nothing.
+/// </summary>
+[MemoryDiagnoser]
+public class FrameDuckBenchmarks
+{
+    [Params(100_000, 1_000_000)] public int Rows;
+
+    private Evaluator _evaluator = null!;
+    private readonly Dictionary<string, SExprBase> _parsed = [];
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var random = new Random(42);
+        var k = new long[Rows];
+        var i = new long[Rows];
+        var x = new double[Rows];
+        var s = new string[Rows];
+        var names = Enumerable.Range(0, 100).Select(n => "group-" + n).ToArray();
+        for (var row = 0; row < Rows; row++)
+        {
+            k[row] = random.Next(0, 100);
+            i[row] = random.Next(-1000, 1000);
+            x[row] = random.NextDouble() * 200 - 100;
+            s[row] = names[random.Next(0, 100)];
+        }
+
+        var frame = new FrameValue(
+        [
+            FrameColumn.Ints("k", k, null), FrameColumn.Ints("i", i, null), FrameColumn.Doubles("x", x, null),
+            FrameColumn.Strings("s", s, null)
+        ], Rows);
+        _evaluator = new Evaluator();
+        _evaluator.Define("bench-data", _ => frame);
+        _evaluator.EvalAll("""
+            (require lispish.frames :as f)
+            (require lispish.duck :as duck)
+            (define t (bench-data))
+            (define keys (f/columns :k (apply vector (range 100)) :label (apply vector (map str (range 100)))))
+            """);
+    }
+
+    private SExprBase Run(string source)
+    {
+        if (!_parsed.TryGetValue(source, out var parsed)) _parsed[source] = parsed = Parser.Parse(source);
+        return _evaluator.Eval(parsed);
+    }
+
+    private SExprBase Sql(string query) => Run($$"""(duck/sql "{{query}}" {"t" t})""");
+
+    [Benchmark] public SExprBase Start() => Run("(duck/sql \"select 1 as one\")");
+    [Benchmark] public SExprBase HandOver() => Sql("select count(*) as n from t");
+
+    [Benchmark] public SExprBase FramesGroupBy() => Run("(f/agg (f/group-by t :k) :n (count) :s (sum :i) :m (mean :x))");
+
+    [Benchmark] public SExprBase DuckGroupBy() =>
+        Sql("select k, count(*) as n, sum(i)::bigint as s, avg(x) as m from t group by k");
+
+    [Benchmark] public SExprBase FramesFilter() => Run("(f/where t (> :x 0.0))");
+    [Benchmark] public SExprBase DuckFilter() => Sql("select * from t where x > 0");
+
+    [Benchmark] public SExprBase FramesJoin() => Run("(f/join t keys :on :k)");
+
+    [Benchmark] public SExprBase DuckJoin() =>
+        Run("""(duck/sql "select t.*, keys.label from t join keys using (k)" {"t" t "keys" keys})""");
+}
+
+/// <summary>Expressions that no loop over a column does, which call a function for each row, beside one that has a loop.</summary>
+[MemoryDiagnoser]
+public class FramePerRowBenchmarks
+{
+    private const int Rows = 1_000_000;
+
+    private Evaluator _evaluator = null!;
+    private SExprBase _kernel = null!, _core = null!, _own = null!, _member = null!;
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var random = new Random(42);
+        var i = new long[Rows];
+        var s = new string[Rows];
+        for (var row = 0; row < Rows; row++)
+        {
+            i[row] = random.Next(-1000, 1000);
+            s[row] = "group-" + random.Next(0, 100);
+        }
+
+        var frame = new FrameValue([FrameColumn.Ints("i", i, null), FrameColumn.Strings("s", s, null)], Rows);
+        _evaluator = new Evaluator();
+        _evaluator.Define("bench-data", _ => frame);
+        _evaluator.EvalAll("(require lispish.frames :as f) (define t (bench-data)) (define (next n) (+ n 1))");
+        _kernel = Parser.Parse("(f/with t :r (+ :i 1))");
+        _core = Parser.Parse("(f/with t :r (inc :i))");
+        _own = Parser.Parse("(f/with t :r (next :i))");
+        _member = Parser.Parse("(f/with t :r (.ToUpper :s))");
+    }
+
+    [Benchmark] public SExprBase Kernel() => _evaluator.Eval(_kernel);
+    [Benchmark] public SExprBase CoreFunction() => _evaluator.Eval(_core);
+    [Benchmark] public SExprBase OwnFunction() => _evaluator.Eval(_own);
+    [Benchmark] public SExprBase DotNetMember() => _evaluator.Eval(_member);
+}
