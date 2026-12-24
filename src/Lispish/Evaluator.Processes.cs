@@ -151,6 +151,8 @@ public sealed partial class Evaluator
         },
             signature: "[mode]", doc: "Gives how spawn, spawn-link and spawn-monitor treat a mutable argument or variable that they would share: :off, :warn or :strict. With a mode, sets it.");
 
+        DefineBuiltin("%in-process?", _ => Boolean(ProcessSystem.Current is not null));
+
         DefineBuiltin("self", args =>
             args.Count == 0
                 ? ProcessSystem.Current?.Pid ?? throw new EvalException("self: not in a process", default)

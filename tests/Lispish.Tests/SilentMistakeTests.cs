@@ -168,4 +168,28 @@ public sealed class SilentMistakeTests
     [InlineData("(flow/run (flow f \"does nothing\"))")]
     public void A_flow_with_no_nodes_cannot_be_started(string source) =>
         Assert.Contains("flow f: has no nodes, so there is nothing to run", Rendered(source));
+
+    private const string Counter = """
+        (defserver counter
+          (init (n) n)
+          (call :get n (reply n n))
+          (call :boom n (reply (first n) n)))
+        (define c (spawn counter 7))
+
+        """;
+
+    [Fact]
+    public void A_server_can_be_called_from_outside_a_process()
+    {
+        using var own = new Evaluator();
+        Assert.Equal("7", own.EvalAll(Counter + "(await (call c :get))").ToSyntax());
+    }
+
+    [Fact]
+    public void A_call_from_outside_a_process_hears_that_the_server_ended()
+    {
+        using var own = new Evaluator { ProcessCrashed = (_, _) => { } };
+        var error = Assert.Throws<EvalException>(() => own.EvalAll(Counter + "(await (call c :boom))"));
+        Assert.Contains("call: the server ended before it answered", error.Message);
+    }
 }

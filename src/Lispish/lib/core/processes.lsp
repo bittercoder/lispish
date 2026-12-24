@@ -75,12 +75,23 @@
   (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
 
 ; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid
-; or a name. It is an error if the server ends before it answers, or does not in time.
-(define-async (call server request & more)
+; or a name. It is an error if the server ends before it answers, or does not in time. Waiting for an answer takes a
+; process, so from outside one, as at the top level, a process is started to ask and to pass the answer back.
+(define-async (call server request &optional (timeout 5000))
   "Asks a server, which is a pid or a registered name, and waits for its answer: 5 seconds unless told. It is an error if the server ends before it answers, or does not in time."
+  (if (%in-process?)
+      (await (%call server request timeout))
+      (let (answer (promise-chan))
+        (spawn (async-lambda ()
+                 (try (let (value (await (%call server request timeout)))
+                        (>! answer (vector true value)))
+                   (catch System.Exception e (>! answer (vector false e))))))
+        (let (outcome (<! answer))
+          (if (nth 0 outcome) (nth 1 outcome) (throw (nth 1 outcome)))))))
+
+(define-async (%call server request timeout)
   (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
-        ref (monitor pid)
-        timeout (if (empty? more) 5000 (first more)))
+        ref (monitor pid))
     (send pid (list :call (self) ref request))
     (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) value)
       (list :down r from reason) :when (equals r ref)
