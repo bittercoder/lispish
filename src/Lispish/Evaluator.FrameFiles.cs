@@ -28,6 +28,19 @@ public sealed partial class Evaluator
             FrameCsv.Write(frame, text, options.Separator(','));
             return new StringValue(text.ToString());
         });
+        Define("%frame-parse-markdown", 2, "text options", "A frame from a Markdown table.", args =>
+        {
+            const string function = "f/parse-markdown";
+            var options = FrameOptions.Read(function, args[1], "table", "types", "infer");
+            return FrameMarkdown.Parse(TextOf(function, args[0]), options.Table(), options.Reading(function));
+        });
+        Define("%frame-to-markdown", 1, "frame", "A frame as a Markdown table.", args =>
+        {
+            var frame = AsFrame("f/to-markdown", args[0]);
+            var text = new StringWriter(CultureInfo.InvariantCulture);
+            FrameMarkdown.Write(frame, text);
+            return new StringValue(text.ToString());
+        });
     }
 
     private static string TextOf(string function, SExprBase value) => value is StringValue text
@@ -76,6 +89,14 @@ public sealed partial class Evaluator
                     $"{_function}: :separator is one character, not a quote or a line end, got {given!.ToSyntax()}", default)
                 : separator;
         }
+
+        public int Table() => Get("table") switch
+        {
+            null => 0,
+            IntValue { Value: >= 0 and <= int.MaxValue } number => (int)number.Value,
+            var other => throw new EvalException(
+                $"{_function}: :table is the number of a table, counting from 0, got {other.ToSyntax()}", default)
+        };
 
         public FrameReading Reading(string function)
         {

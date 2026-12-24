@@ -2,7 +2,7 @@
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
   (export frame? columns rows from column row cell column-names shape schema
-          parse-csv to-csv))
+          parse-csv to-csv parse-markdown to-markdown))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -51,3 +51,11 @@
 (define (to-csv frame & options)
   "The frame as CSV text, with a line of column names. :separator is the character between fields, a comma unless given."
   (%frame-to-csv frame options))
+
+(define (parse-markdown text & options)
+  "A frame from a pipe table in Markdown text: the first one, or the one that :table numbers, counting from 0. :types and :infer are as for parse-csv."
+  (%frame-parse-markdown text options))
+
+(define (to-markdown frame)
+  "The frame as a Markdown pipe table, with its numbers aligned to the right."
+  (%frame-to-markdown frame))
