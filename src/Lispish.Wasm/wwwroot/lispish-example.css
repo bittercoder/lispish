@@ -361,12 +361,15 @@
 .lispish-table-box { display: inline-block; max-width: 100%; text-align: left; }
 /* The table scrolls in a box of its own, so that its headings stay at the top of it. */
 .lispish-table-scroll { max-height: 24em; overflow: auto; }
-.lispish-table { border-collapse: separate; border-spacing: 0; }
+/* A page may style every table, as this site does. A table that scrolled itself, or names in capitals, would be wrong here. */
+.lispish-table { display: table; margin: 0; border: 0; border-radius: 0; overflow: visible; border-collapse: separate; border-spacing: 0; font-size: inherit; }
 .lispish-table th,
 .lispish-table td { padding: 2px 10px; border: solid var(--lispish-border); border-width: 0 1px 1px 0; text-align: left; }
+/* :nth-child, to outweigh a page that takes the border from the last row or emboldens the first cell. */
+.lispish-table tbody tr td:nth-child(n) { font-weight: normal; border-bottom: 1px solid var(--lispish-border); }
 .lispish-table th:first-child,
 .lispish-table td:first-child { border-left-width: 1px; }
-.lispish-table th { position: sticky; top: 0; border-top-width: 1px; background: var(--lispish-background, Canvas); vertical-align: top; }
+.lispish-table th { position: sticky; top: 0; border-top-width: 1px; background: var(--lispish-background, Canvas); vertical-align: top; text-transform: none; letter-spacing: normal; }
 .lispish-table th button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: bold; text-align: inherit; cursor: pointer; }
 .lispish-table th small { display: block; font-weight: normal; color: var(--lispish-muted); }
 .lispish-table th[aria-sort="ascending"] span::after { content: " \2191"; }
