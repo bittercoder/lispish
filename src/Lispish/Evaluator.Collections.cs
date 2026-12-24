@@ -9,7 +9,7 @@ public sealed partial class Evaluator
     // its own, but not where a macro's template uses it, nor in lib/core, so that all of those go on meaning Lispish's.
     private static bool IsRedefined(Symbol head, Environment env) =>
         head.Name is "mutable-dict" or "mutable-set" && (head.Home ?? env).TryLookup(head.Name, out _)
-        || _specialFormsRedefined && head.Name is "let" or "cond" or "defclass" or "defmethod" && head.Home is null && head.Position.IsKnown
+        || _specialFormsRedefined && head.Name is "let" or "cond" or "defclass" or "defmethod" && head.Home is null && (head.Position.IsKnown || head.Position.InLibrary)
             && env.TryLookup(head.Name, out var bound) && bound is MacroValue;
 
     private static volatile bool _specialFormsRedefined;

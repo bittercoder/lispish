@@ -303,7 +303,11 @@ public sealed partial class Evaluator
         if (text.StartsWith("#!", StringComparison.Ordinal))
             text = text.IndexOf('\n') is >= 0 and var end ? text[end..] : "";
 
-        var file = SourcePosition.Intern(path, text);
+        // A library's positions are places for a debugger but, as the core's are, unknown to errors, which are shown where
+        // the program called in.
+        var file = Libraries.IsLibrary(path)
+            ? SourcePosition.InternLibrary(EmbeddedSources.IdOf(path), text)
+            : SourcePosition.Intern(path, text);
         IReadOnlyList<SExprBase> expressions;
         try
         {

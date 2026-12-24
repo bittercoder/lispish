@@ -430,7 +430,10 @@ public readonly record struct SourcePosition
     // Files that ship inside the assembly are numbered from here, so that a position in one is told apart by its number
     // alone. Errors treat such a position as unknown, as they always have for the core library, but it is still a place.
     private const int EmbeddedFrom = EntryFile - 255;
+    // The libraries a program can require have the last of those numbers, to be told from the core.
+    private const int LibraryFrom = EntryFile - 32;
     private static readonly System.Collections.Generic.List<SourceText> EmbeddedFiles = [];
+    private static readonly System.Collections.Generic.List<SourceText> LibraryFiles = [];
     private readonly int _line;
     private readonly int _columnAndFile;
 
@@ -467,6 +470,8 @@ public readonly record struct SourcePosition
         {
             var id = FileId;
             if (id is 0 or EntryFile) return null;
+            if (id >= LibraryFrom)
+                lock (LibraryFiles) return LibraryFiles[id - LibraryFrom];
             if (id >= EmbeddedFrom)
                 lock (EmbeddedFiles) return EmbeddedFiles[id - EmbeddedFrom];
             lock (Files) return Files[id];
@@ -515,15 +520,23 @@ public readonly record struct SourcePosition
     /// called into it.
     /// </summary>
     /// <returns>Its number, or 0 when there is no room for another, so that its positions are not places at all.</returns>
-    internal static int InternEmbedded(string id, string text)
+    internal static int InternEmbedded(string id, string text) =>
+        InternEmbedded(EmbeddedFiles, EmbeddedFrom, LibraryFrom, id, text);
+
+    /// <summary>As <see cref="InternEmbedded(string, string)"/>, for a library that a program can require.</summary>
+    internal static int InternLibrary(string id, string text) =>
+        InternEmbedded(LibraryFiles, LibraryFrom, EntryFile, id, text);
+
+    private static int InternEmbedded(
+        System.Collections.Generic.List<SourceText> files, int from, int below, string id, string text)
     {
-        lock (EmbeddedFiles)
+        lock (files)
         {
-            for (var i = EmbeddedFiles.Count - 1; i >= 0; i--)
-                if (EmbeddedFiles[i].Name == id && EmbeddedFiles[i].Text == text) return EmbeddedFrom + i;
-            if (EmbeddedFiles.Count >= EntryFile - EmbeddedFrom) return 0;
-            EmbeddedFiles.Add(new SourceText(id, text));
-            return EmbeddedFrom + EmbeddedFiles.Count - 1;
+            for (var i = files.Count - 1; i >= 0; i--)
+                if (files[i].Name == id && files[i].Text == text) return from + i;
+            if (files.Count >= below - from) return 0;
+            files.Add(new SourceText(id, text));
+            return from + files.Count - 1;
         }
     }
 
@@ -532,6 +545,9 @@ public readonly record struct SourcePosition
 
     /// <summary>Whether this is a place in the program written, as errors show it. Code that ships in the assembly is not.</summary>
     public bool IsKnown => Line > 0 && (FileId < EmbeddedFrom || FileId == EntryFile);
+
+    /// <summary>Whether this is a place in a library that a program can require.</summary>
+    internal bool InLibrary => Line > 0 && FileId >= LibraryFrom && FileId != EntryFile;
 
     /// <summary>Whether this is a place in some source text, embedded in the assembly or not. A debugger can stop at one.</summary>
     public bool HasLocation => Line > 0;

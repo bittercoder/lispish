@@ -80,4 +80,21 @@ public sealed class BuiltInModuleTests : IDisposable
     [Fact]
     public void AHintNamesABuiltInModuleByItsName() =>
         Fails("(require lispish.frames :refer (columns))", "(require lispish.frames) (columns :a #(1))");
+
+    // A library's own lines are not the program's, so an error raised in one is shown where the program called it.
+    [Theory]
+    [InlineData("(require lispish.frames :as f)\n(define df (f/columns :a #(1)))\n\n(f/column df :zzz)", 4)]
+    [InlineData("(require lispish.frames :as f)\n(f/columns\n  :a 5)", 2)]
+    [InlineData("(require lispish.frames :as f)\n\n(f/shape 5)", 3)]
+    [InlineData("(require lispish.common-lisp :as cl)\n\n(cl/elt 5 0)", 3)]
+    public void AnErrorInALibraryIsShownAtTheCall(string source, int line)
+    {
+        using var evaluator = new Evaluator();
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+
+        Assert.Equal(line, error.Position.Line);
+        Assert.True(error.Position.IsKnown);
+        Assert.DoesNotContain("lispish-lib", DiagnosticRenderer.Render(error.Diagnostic));
+    }
 }
