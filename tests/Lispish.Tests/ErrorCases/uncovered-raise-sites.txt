@@ -8,7 +8,7 @@ src/Lispish.Web/LispishWeb.cs | throw EvalException.Blaming($"{name}: expected a
 src/Lispish.Web/LispishWeb.cs | throw new EvalException("endpoint-name expects (endpoint-name verb route)", default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException("the :flows-... options need :flows true", default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException($"{name} expects a function", default)
-src/Lispish.Web/LispishWeb.cs | throw new EvalException(e.Message, default)
+src/Lispish.Web/LispishWeb.cs | throw new EvalException(e.Message + from, default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default)
 src/Lispish.Web/LispishWeb.cs | throw new EvalException(usage, default) #2
 src/Lispish.Web/LispishWeb.cs | throw new InvalidOperationException("The embedded resource Lispish.Web.web.lsp is missing")

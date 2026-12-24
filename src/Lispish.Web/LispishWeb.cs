@@ -83,19 +83,34 @@ public static class LispishWeb
         return $"{char.ToUpperInvariant(verb.Name[0])}{verb.Name[1..]}_{words}".TrimEnd('_');
     }
 
-    /// <summary>Starts serving the endpoints that the evaluator has defined, and the flow endpoints if <paramref name="flows"/> is given.</summary>
-    public static async Task<RunningServer> Start(
-        Evaluator evaluator, string urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
+    private static WebApplicationOptions HostOptions() =>
+        new() { ApplicationName = "lispish-web", ContentRootPath = Directory.GetCurrentDirectory() };
+
+    // Where ASP.NET Core listens when it is given no addresses: those configured, or its ports (ASPNETCORE_HTTP_PORTS,
+    // which its container images set) on every address of the machine, or port 5000 on localhost.
+    private static string ConfiguredUrls()
     {
-        if (flows is not null) FlowEndpoints.CheckAddresses(urls, flows);
+        using var configuration = WebApplication.CreateBuilder(HostOptions()).Configuration;
+        if (configuration["urls"] is { Length: > 0 } urls) return urls;
+        var ports = new[] { "http", "https" }.SelectMany(scheme =>
+            (configuration[scheme + "_ports"] ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(port => $"{scheme}://*:{port}")).ToArray();
+        return ports.Length > 0 ? string.Join(';', ports) : "http://localhost:5000";
+    }
+
+    /// <summary>
+    /// Starts serving the endpoints that the evaluator has defined, and the flow endpoints if <paramref name="flows"/> is
+    /// given. With null for <paramref name="urls"/>, ASP.NET Core's configuration says where.
+    /// </summary>
+    public static async Task<RunningServer> Start(
+        Evaluator evaluator, string? urls = "http://127.0.0.1:0", TextWriter? errors = null, FlowEndpointOptions? flows = null)
+    {
+        if (flows is not null) FlowEndpoints.CheckAddresses(urls ?? ConfiguredUrls(), flows);
         var state = States.TryGetValue(evaluator, out var found) ? found : new State();
         var assemblies = evaluator.CurrentAssemblies().ToArray();
 
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = "lispish-web", ContentRootPath = Directory.GetCurrentDirectory()
-        });
-        builder.WebHost.UseUrls(urls);
+        var builder = WebApplication.CreateBuilder(HostOptions());
+        if (urls is not null) builder.WebHost.UseUrls(urls);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Logging.AddFilter("Wolverine.Configuration.HandlerDiscovery", LogLevel.Error);
         builder.Host.UseWolverine(options =>
@@ -162,7 +177,7 @@ public static class LispishWeb
 
     private static SExprBase Serve(Evaluator evaluator, IReadOnlyList<SExprBase> args)
     {
-        var urls = "http://localhost:5000";
+        string? urls = null;
         var usage = "serve expects (serve [:urls \"http://localhost:5000\"] [:flows true] [:flows-token \"secret\"] [:flows-control true] [:flows-remote true])";
         var flows = false;
         string? token = null;
@@ -188,11 +203,15 @@ public static class LispishWeb
         {
             try
             {
-                FlowEndpoints.CheckAddresses(urls, options);
+                FlowEndpoints.CheckAddresses(urls ?? ConfiguredUrls(), options);
             }
             catch (InvalidOperationException e)
             {
-                throw new EvalException(e.Message, default);
+                // An address that was not written is otherwise a puzzle.
+                var from = urls is null
+                    ? " No :urls was given, so this is the address that ASP.NET Core is configured with, as by ASPNETCORE_HTTP_PORTS."
+                    : "";
+                throw new EvalException(e.Message + from, default);
             }
         }
 

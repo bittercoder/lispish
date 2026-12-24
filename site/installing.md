@@ -60,16 +60,17 @@ COPY --from=build /app .
 CMD ["server.lsp"]
 ```
 
-In a container, the server has to listen on every address. `(serve)` alone listens only on `localhost`, which can't be
-reached from outside:
+The image sets `ASPNETCORE_HTTP_PORTS` to 8080, so `(serve)` listens on that port on every address:
 
 ```lisp no-run
 (defendpoints HelloEndpoints
   (get "/hello/{name}" ((name string)) string
     (System.String:Concat "Hello " name)))
 
-(serve :urls "http://0.0.0.0:8080")
+(serve)
 ```
+
+A program that passes `:urls` listens there instead. In a container, `localhost` can't be reached from outside.
 
 ```sh
 docker build -t hello .

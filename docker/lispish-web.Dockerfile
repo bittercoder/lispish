@@ -14,8 +14,6 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0
 LABEL org.opencontainers.image.source="https://github.com/bittercoder/lispish" \
       org.opencontainers.image.description="lispish-web on the ASP.NET Core runtime" \
       org.opencontainers.image.licenses="MIT"
-# The base image sets a port, which (serve) replaces with its own address, and ASP.NET Core would warn each time.
-ENV ASPNETCORE_HTTP_PORTS=
 COPY --from=tool /lispish-web /opt/lispish-web
 COPY --chmod=755 <<"EOT" /usr/local/bin/lispish-web
 #!/bin/sh

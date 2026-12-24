@@ -31,7 +31,8 @@ curl http://localhost:5050/hello/Ada
 
 An [installed release](installing.md) has a `lispish-web` command: `lispish-web hello.lsp`.
 
-`(serve)` serves until you press **Ctrl+C**. Without `:urls` it uses `http://localhost:5000`.
+`(serve)` serves until you press **Ctrl+C**. Without `:urls`, it listens where ASP.NET Core is configured to, as with the `ASPNETCORE_URLS` or
+`ASPNETCORE_HTTP_PORTS` environment variables. With neither, it uses `http://localhost:5000`.
 
 Only `lispish-web` has `defendpoints`, `serve`, the [service and setup forms](web-services.md) and the result helpers.
 It needs ASP.NET Core as well as the .NET runtime. With no file, it starts a REPL that has these forms.
