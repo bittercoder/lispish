@@ -142,4 +142,29 @@ public sealed class CoreScopeTests
             (define a (atom f))
             true
             """));
+
+    [Fact]
+    public void A_name_already_used_is_the_programs_once_it_defines_it() =>
+        Assert.Equal("(\"5\" \"mine\" \"mine\")", Run("""
+            (define original list)
+            (define (use) (list 1 2))
+            (use)
+            (define (list a b) "mine")
+            (original (-> 5 str) (use) (use))
+            """));
+
+    [Fact]
+    public void A_name_referred_after_it_was_used_is_the_modules()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("shapes.lsp", "(module shapes (export count)) (define (count x) \"mine\")");
+        folder.Write("main.lsp", """
+            (define (use) (count (vector 1 2)))
+            (.Append log (str (use) " "))
+            (require "shapes.lsp" :refer (count))
+            (.Append log (str (use)))
+            """);
+
+        Assert.Equal((0, "2 mine", ""), folder.Run("main.lsp"));
+    }
 }
