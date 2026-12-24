@@ -11,6 +11,9 @@ namespace Lispish;
 ///
 /// Vector&lt;T&gt; is as wide as the machine's usual vector: 128 bits on Arm and in a browser, 256 on most x64. Where an
 /// operand is a span of one value, that value is used for every row.
+///
+/// A browser interprets the program, where narrowing vectors and converting them cost more than the plain loop (timed
+/// at twice as long for a comparison), so those two are not used there. The others are faster there too.
 /// </summary>
 internal static class FrameSimd
 {
@@ -196,7 +199,7 @@ internal static class FrameSimd
     public static void ToDoubles(ReadOnlySpan<long> from, Span<double> result)
     {
         var i = 0;
-        if (Vector.IsHardwareAccelerated)
+        if (Vector.IsHardwareAccelerated && !OperatingSystem.IsBrowser())
         {
             ref var x = ref MemoryMarshal.GetReference(from);
             ref var to = ref MemoryMarshal.GetReference(result);
@@ -284,7 +287,7 @@ internal static class FrameSimd
         where TA : struct, ISide where TB : struct, ISide
     {
         var i = 0;
-        if (Vector.IsHardwareAccelerated && result.Length > 0)
+        if (Vector.IsHardwareAccelerated && !OperatingSystem.IsBrowser() && result.Length > 0)
         {
             ref var x = ref MemoryMarshal.GetReference(a);
             ref var y = ref MemoryMarshal.GetReference(b);
