@@ -55,7 +55,8 @@ export function draw(element, theme = themeOf()) {
             element.setAttribute('data-state', 'drawn');
             if (renderer.label) {
                 element.setAttribute('role', 'img');
-                element.setAttribute('aria-label', renderer.label);
+                // a picture that names itself says more than what kind of thing it is
+                element.setAttribute('aria-label', renderer.labelOf?.(node) || renderer.label);
             }
             element.removeAttribute('title');
         } catch (error) {
@@ -138,13 +139,25 @@ export function sanitise(node) {
     return node;
 }
 
+// A picture that can be drawn in the dark names the dark colour of each of its own, as "light:dark" pairs.
+function darken(node, colours) {
+    for (const name of ['fill', 'stroke']) {
+        const dark = colours.get(node.getAttribute(name));
+        if (dark) node.setAttribute(name, dark);
+    }
+    for (const child of node.children) darken(child, colours);
+}
+
 export function svgRenderer(parse = text => new DOMParser().parseFromString(text, 'image/svg+xml').documentElement) {
     return {
         label: 'Image',
-        render(payload) {
+        labelOf: node => node.getAttribute?.('aria-label'),
+        render(payload, { theme } = {}) {
             const root = parse(payload);
             if (!root || root.localName?.toLowerCase() !== 'svg' || root.querySelector?.('parsererror'))
                 throw new Error('not SVG');
+            const colours = theme === 'dark' && root.getAttribute?.('data-lispish-dark');
+            if (colours) darken(root, new Map(colours.split(' ').map(pair => pair.split(':'))));
             return document.importNode(sanitise(root), true);
         },
     };

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import {
     draw, followTheme, hasRenderer, hydrate, mermaidRenderer, redraw, registerRenderer, renderers, replaceOrAppend, richOf, sanitise,
-    imageRenderer, jsonRenderer, htmlRenderer, sanitiseHtml,
+    imageRenderer, jsonRenderer, htmlRenderer, sanitiseHtml, svgRenderer,
     scriptLoader, showVisual, tableRenderer, themeOf, visualElement,
 } from '../../src/Lispish.Wasm/wwwroot/lispish-visuals.js';
 
@@ -32,7 +32,7 @@ class Node {
     get parentNode() { return this.parent ?? null; }
     get isConnected() { return true; }
 }
-const fakeDocument = { createElement: tag => new Node(tag) };
+const fakeDocument = { createElement: tag => new Node(tag), importNode: node => node };
 const pane = () => Object.assign(new Node('pre'), { ownerDocument: fakeDocument });
 
 beforeEach(() => renderers.clear());
@@ -386,4 +386,21 @@ test('html cannot fetch through the background attribute or a style that is writ
     const kept = el('p', { style: 'color:rgb(1, 2, 3); margin:calc(1px + 2px)' });
     sanitiseHtml(el('div', {}, kept));
     assert.equal(kept.getAttribute('style'), 'color:rgb(1, 2, 3); margin:calc(1px + 2px)');
+});
+
+test('a chart takes its dark colours in the dark theme, and is named by its own label', () => {
+    const chart = () => el('svg', { 'data-lispish-dark': '#ffffff:#191919 #191919:#efefef #257de0:#338ced', 'aria-label': 'bar chart' },
+        el('rect', { fill: '#ffffff' }),
+        el('g', {}, el('text', { fill: '#191919' }), el('path', { stroke: '#257de0', fill: 'none' })));
+    const fills = root => [root.children[0].getAttribute('fill'), ...root.children[1].children.map(c => c.getAttribute('fill') ?? '')];
+    globalThis.document = fakeDocument;
+
+    const renderer = svgRenderer(chart);
+    const light = renderer.render('<svg/>', { theme: 'light' });
+    assert.deepEqual(fills(light), ['#ffffff', '#191919', 'none']);
+
+    const dark = renderer.render('<svg/>', { theme: 'dark' });
+    assert.deepEqual(fills(dark), ['#191919', '#efefef', 'none']);
+    assert.equal(dark.children[1].children[1].getAttribute('stroke'), '#338ced');
+    assert.equal(renderer.labelOf(dark), 'bar chart');
 });
