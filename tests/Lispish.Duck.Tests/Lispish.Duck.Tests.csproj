@@ -12,6 +12,11 @@
     <SelfContained>false</SelfContained>
   </PropertyGroup>
 
+  <!-- Without it beside the built tests, DisableParallelization is ignored, and tests here change the current folder. -->
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
