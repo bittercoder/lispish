@@ -125,4 +125,34 @@ public sealed class CrashTests
         Assert.Contains("boom could not use what it was given", errors.ToString());
         Assert.DoesNotContain("   at ", errors.ToString());
     }
+
+    // On a thread of .NET's own there is nothing to catch an error, which would end the process.
+    [Theory]
+    [InlineData("(define t (new System.Threading.Thread (lambda () (first 5))))\n(.Start t)\n(.Join t)")]
+    [InlineData("(define done (new System.Threading.ManualResetEventSlim))\n"
+        + "(System.Threading.ThreadPool:QueueUserWorkItem (lambda (s) (try (first 5) (finally (.Set done)))))\n(.Wait done)\n"
+        + "(.Wait (System.Threading.Tasks.Task:Delay 200))")]
+    public void An_error_in_a_callback_that_dotnet_calls_is_reported_and_the_script_goes_on(string source)
+    {
+        using var folder = new ScriptFolder();
+        using var own = new Evaluator();
+        var written = new StringWriter();
+        var file = folder.Write("a.lsp", source + "\n(define after true)");
+        Assert.Equal(0, Script.Run(file, [], TextWriter.Synchronized(written), own));
+        Assert.Equal("true", own.EvalAll("after").ToSyntax());
+        var said = written.ToString();
+        Assert.StartsWith("Unhandled error in a function that .NET called:", said);
+        Assert.Contains("a.lsp:", said);
+        Assert.Contains("The first function expects", said);
+        Assert.DoesNotContain("   at ", said);
+    }
+
+    [Fact]
+    public void An_error_in_a_callback_that_Lispish_is_waiting_for_still_reaches_it()
+    {
+        using var own = new Evaluator();
+        own.UnhandledCallbackError = _ => Assert.Fail("the error has somewhere to go");
+        Assert.Throws<EvalException>(() => own.EvalAll(
+            "(define xs (new System.Collections.Generic.List<System.Int32>))\n(.Add xs 1)\n(.ForEach xs (lambda (x) (first x)))"));
+    }
 }

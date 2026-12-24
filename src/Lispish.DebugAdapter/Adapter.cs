@@ -133,7 +133,12 @@ internal sealed partial class Adapter(JsonRpc rpc)
         if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
 
         // One thread for the processes, so that a stop in one of them holds the others too.
-        _evaluator = new Evaluator { ProcessThreads = 1 };
+        _evaluator = new Evaluator
+        {
+            ProcessThreads = 1,
+            UnhandledCallbackError = error => Console.Error.WriteLine(
+                $"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error)}")
+        };
         lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;

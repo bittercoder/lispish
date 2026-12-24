@@ -77,6 +77,22 @@ internal static partial class DotNet
             if (!link.TryGet(out var evaluator, out var function))
                 return returns == typeof(void) ? null : throw Disposed();
 
+            // With no evaluation on this thread, nothing is waiting here for what a void callback throws.
+            if (returns == typeof(void) && Evaluator.Current is null && evaluator.UnhandledCallbackError is { } report)
+            {
+                try
+                {
+                    var started = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
+                    if (function is BuiltinFunction { Async: not null }) Report(evaluator, Evaluator.TaskOf(started)!);
+                }
+                catch (Exception e) when (!ProcessSystem.CannotBeCaught(e))
+                {
+                    report(e);
+                }
+
+                return null;
+            }
+
             var result = evaluator.CallFromDotNet(function, args.Select(ToLispish).ToArray());
             if (returns == typeof(void) && function is BuiltinFunction { Async: not null })
                 Report(evaluator, Evaluator.TaskOf(result)!);

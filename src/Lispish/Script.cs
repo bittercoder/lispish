@@ -9,6 +9,7 @@ public static class Script
     {
         evaluator ??= new Evaluator();
         evaluator.DefineArguments(args);
+        evaluator.ReportCallbackErrorsTo(errors, color);
         try
         {
             evaluator.EvalFile(Path.GetFullPath(path));
