@@ -73,6 +73,7 @@ frames-expressions.md
 frames-grouping.md
 frames-joining.md
 frames-showing.md
+frames-charts.md
 frames-channels.md
 frames-lazy.md
 frames-streaming.md
