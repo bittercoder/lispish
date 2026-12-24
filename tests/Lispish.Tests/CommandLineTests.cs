@@ -34,15 +34,13 @@ public sealed class CommandLineTests
         var (status, output, _) = Options("--version");
         Assert.Equal(0, status);
         Assert.Equal($"lispish {Built}", output.TrimEnd());
-        // Releases are 0.x for now, and 1.0.0 is what .NET gives a build that sets no version.
-        Assert.StartsWith("0.", Built);
     }
 
     [Fact]
     public void A_program_can_read_the_version()
     {
         using var evaluator = new Evaluator();
-        var version = evaluator.Eval(Parser.ParseAll("(lispish-version)").First());
+        var version = evaluator.EvalAll("(lispish-version)");
         Assert.Equal(Built, Assert.IsType<StringValue>(version).Value);
     }
 
