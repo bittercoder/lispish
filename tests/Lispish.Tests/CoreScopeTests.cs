@@ -1,0 +1,123 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+// The core library has a scope of its own, and what a program defines is in a scope inside it.
+public sealed class CoreScopeTests
+{
+    private readonly Evaluator _evaluator = new();
+
+    private string Run(string source) => _evaluator.EvalAll(source).ToSyntax();
+
+    [Fact]
+    public void Redefining_list_does_not_change_what_a_core_macro_does() =>
+        Assert.Equal("(\"5\" \"mine\")", Run("""
+            (define original list)
+            (define (list a b) "mine")
+            (original (-> 5 str) (list 1 2))
+            """));
+
+    [Fact]
+    public void Redefining_a_function_does_not_change_the_core_functions_that_call_it() =>
+        Assert.Equal("true", Run("""
+            (define (empty? x) "mine")
+            (every? number? (vector 1 2 3))
+            """));
+
+    [Fact]
+    public void A_program_sees_its_own_definition_from_its_functions_and_macros() =>
+        Assert.Equal("\"mine mine\"", Run("""
+            (define (before) (list 1 2))
+            (defmacro via () `(list 1 2))
+            (define (list a b) "mine")
+            (str (before) " " (via))
+            """));
+
+    [Fact]
+    public void Assigning_a_core_name_changes_it_for_the_program_only() =>
+        Assert.Equal("(\"mine\" \"5\")", Run("""
+            (define original list)
+            (define (use) (list 1 2))
+            (set! list (lambda (a b) "mine"))
+            (original (use) (-> 5 str))
+            """));
+
+    [Fact]
+    public void Assigning_a_core_name_inside_a_function_changes_it_for_the_program() =>
+        Assert.Equal("7", Run("""
+            (define (change) (set! count 7))
+            (change)
+            count
+            """));
+
+    [Fact]
+    public void A_method_added_to_a_core_generic_is_used_by_the_core() =>
+        Assert.Equal("\"P, P\"", Run("""
+            (defrecord p (x))
+            (defmethod to-str ((v p)) "P")
+            (join ", " (vector (p 1) (p 2)))
+            """));
+
+    [Fact]
+    public void A_generic_function_of_the_programs_own_leaves_the_core_one_alone() =>
+        Assert.Equal("(\"mine\" \"a\")", Run("""
+            (define original list)
+            (defgeneric to-str (x))
+            (defmethod to-str (x) "mine")
+            (original (to-str 1) (str "a"))
+            """));
+
+    [Fact]
+    public void A_host_function_with_a_core_name_is_the_programs_only()
+    {
+        _evaluator.Define("list", _ => new StringValue("host"));
+
+        Assert.Equal("\"5\"", Run("(-> 5 str)"));
+        Assert.Equal("\"host\"", Run("(list)"));
+    }
+
+    [Fact]
+    public void A_library_module_is_not_changed_by_what_the_program_defines() =>
+        Assert.Equal("(1)", Run("""
+            (require lispish.common-lisp :refer (mapcar 1+))
+            (define (map f coll) "mine")
+            (mapcar 1+ '(0))
+            """));
+
+    [Fact]
+    public void A_module_name_referred_over_a_core_one_is_the_programs_only()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("shapes.lsp", "(module shapes (export list)) (define (list a b) \"mine\")");
+        folder.Write("main.lsp", """
+            (require "shapes.lsp" :refer (list))
+            (.Append log (str (list 1 2) " " (-> 5 str)))
+            """);
+
+        Assert.Equal((0, "mine 5", ""), folder.Run("main.lsp"));
+    }
+
+    [Fact]
+    public void The_names_of_a_program_are_listed_once() =>
+        Assert.Equal("1", Run("""
+            (define (second a) "mine")
+            (count (filter (lambda (n) (equals (lispish-name-name n) 'second)) (names)))
+            """));
+
+    [Fact]
+    public void The_arity_of_a_core_function_is_the_cores()
+    {
+        var arity = _evaluator.CoreArity("second");
+        Run("(define (second a b c) 1)");
+
+        Assert.Equal(arity, _evaluator.CoreArity("second"));
+    }
+
+    [Fact]
+    public void A_top_level_function_of_the_program_can_still_be_shared() =>
+        Assert.Equal("true", Run("""
+            (define (f) 1)
+            (define a (atom f))
+            true
+            """));
+}

@@ -11,27 +11,6 @@ internal sealed class Cell(Environment owner, SExprBase value)
     public readonly Environment Owner = owner;
     public SExprBase Value = value;
 
-    /// <summary>Set for a name the language itself defines, which a module may be referred to take over.</summary>
-    public bool Core;
-
-    /// <summary>What a name of the language's was bound to when it was defined.</summary>
-    private SExprBase? _asDefined;
-
-    /// <summary>That, or null for a name that is not the language's.</summary>
-    public SExprBase? AsDefined => _asDefined;
-
-    /// <summary>
-    /// Whether it is still what the language defined: defining the name again clears <see cref="Core"/>, and set! changes
-    /// only the value.
-    /// </summary>
-    public bool IsAsDefined => Core && ReferenceEquals(Value, _asDefined);
-
-    public void MarkCore()
-    {
-        Core = true;
-        _asDefined = Value;
-    }
-
     private WeakReference<Cell>? _weak;
 
     /// <summary>One weak reference to this binding, for all that remember it.</summary>
@@ -76,6 +55,12 @@ public sealed class Environment(Environment? parent = null)
     private volatile string[]? _imports;
 
     public Environment? Parent { get; } = parent;
+
+    /// <summary>Set for the scope of what a program defines, which is inside that of the language's own names.</summary>
+    internal bool IsProgramTop { get; init; }
+
+    /// <summary>Whether this is a scope that every process shares: the language's, or the program's top level.</summary>
+    internal bool IsTop => Parent is null || IsProgramTop;
 
     /// <summary>Imports a .NET namespace in this scope.</summary>
     public void Import(string space)
@@ -167,16 +152,6 @@ public sealed class Environment(Environment? parent = null)
         }
     }
 
-    /// <summary>Marks every name bound here so far as the language's own, which <c>require :refer</c> may shadow.</summary>
-    internal void MarkCore()
-    {
-        lock (this)
-        {
-            EnsureDictionary();
-            foreach (var cell in _bindings!.Values) cell.MarkCore();
-        }
-    }
-
     // Bindings are held in a dictionary of cells, which others can share, instead of the arrays a scope starts with.
     private void EnsureDictionary()
     {
@@ -252,13 +227,22 @@ public sealed class Environment(Environment? parent = null)
 
     private void NoteType(string name)
     {
-        var top = this;
-        while (top.Parent is { } outer) top = outer;
-        LazyInitializer.EnsureInitialized(ref top._named)[name] = true;
+        var root = Root;
+        LazyInitializer.EnsureInitialized(ref root._named)[name] = true;
     }
 
-    /// <summary>Whether a type has been given this name anywhere under this scope, which is the top one.</summary>
-    internal bool IsTypeNamed(string name) => _named?.ContainsKey(name) == true;
+    private Environment Root
+    {
+        get
+        {
+            var scope = this;
+            while (scope.Parent is { } outer) scope = outer;
+            return scope;
+        }
+    }
+
+    /// <summary>Whether a type has been given this name in any scope.</summary>
+    internal bool IsTypeNamed(string name) => Root._named?.ContainsKey(name) == true;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)
@@ -270,13 +254,13 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>
-    /// The names bound in the scopes around a function, without the outermost scope, which every process shares anyway.
+    /// The names bound in the scopes around a function, without the top scopes, which every process shares anyway.
     /// A shadowed name is given once.
     /// </summary>
     internal IEnumerable<(string Name, SExprBase Value)> Captured()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var scope = this; scope?.Parent is not null; scope = scope.Parent)
+        for (var scope = this; scope is { IsTop: false }; scope = scope.Parent)
         {
             if (scope._bindings is not null)
             {
@@ -314,7 +298,7 @@ public sealed class Environment(Environment? parent = null)
     internal IEnumerable<(string Name, SExprBase Value)> Locals()
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var scope = this; scope?.Parent is not null; scope = scope.Parent)
+        for (var scope = this; scope is { IsTop: false }; scope = scope.Parent)
         {
             if (scope._bindings is not null)
             {
@@ -392,12 +376,7 @@ public sealed class Environment(Environment? parent = null)
     private void DefineInDictionary(ConcurrentDictionary<string, Cell> bindings, string name, SExprBase value)
     {
         // A cell that another scope owns is only shared here, so defining the name makes a cell of this scope's own.
-        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this)
-        {
-            // A name the language defined is the user's own once they define it again.
-            cell.Value = value;
-            cell.Core = false;
-        }
+        if (bindings.TryGetValue(name, out var cell) && cell.Owner == this) cell.Value = value;
         else bindings[name] = new Cell(this, value);
     }
 
@@ -412,7 +391,7 @@ public sealed class Environment(Environment? parent = null)
         {
             if (scope._bindings is not null)
             {
-                if (scope.Parent is null)
+                if (scope.IsTop)
                 {
                     if (symbol.GlobalCell is { } known && known.Owner == scope)
                     {
@@ -479,17 +458,23 @@ public sealed class Environment(Environment? parent = null)
         return false;
     }
 
-    /// <summary>Gives a new value to the nearest binding of a name, in this scope or one around it. False if there is none.</summary>
+    /// <summary>
+    /// Gives a new value to the nearest binding of a name, in this scope or one around it. False if there is none. A
+    /// program that assigns a name only the language has gets one of its own, as if it had defined it.
+    /// </summary>
     internal bool Assign(string name, SExprBase value)
     {
+        Environment? program = null;
         for (var scope = this; scope is not null; scope = scope.Parent)
         {
+            if (scope.IsProgramTop) program = scope;
             lock (scope)
             {
                 if (scope._bindings is not null)
                 {
                     if (!scope._bindings.TryGetValue(name, out var cell)) continue;
-                    cell.Value = value;
+                    if (scope.Parent is null && program is not null) program.Define(name, value);
+                    else cell.Value = value;
                     return true;
                 }
 

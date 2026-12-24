@@ -150,7 +150,30 @@ public class FrameFunctionKernelTests
         Assert.Equal(0, RowsCalled("", expression));
     }
 
-    // A function of the language's is called where the program has changed one that it calls.
+    [Theory]
+    [InlineData("(define (+ a b) 42)", "(+ :i 1)")]
+    [InlineData("(define (inc x) 42)", "(inc :i)")]
+    [InlineData("(define (min a b) 42)", "(min :i 4)")]
+    [InlineData("(set! even? (lambda (x) 42))", "(even? :i)")]
+    public void WhatTheProgramChangedIsUsed(string change, string expression)
+    {
+        using var fast = new Evaluator();
+        using var slow = new Evaluator { NoFrameLoops = true };
+        var source = Column(change, expression);
+        Assert.Equal(Outcome(slow, source), Outcome(fast, source));
+        Assert.True(RowsCalled(change, expression) > 0);
+    }
+
+    // Given another of the language's operators, the name is that operator, over a column as anywhere.
+    [Fact]
+    public void AnOperatorGivenAnotherIsThatOne()
+    {
+        using var changed = new Evaluator();
+        using var plain = new Evaluator();
+        Assert.Equal(Outcome(plain, Column("", "(- :i 1)")), Outcome(changed, Column("(set! + -)", "(+ :i 1)")));
+    }
+
+    // The core library goes on calling its own, so what it does is the same whatever the program changes.
     [Theory]
     [InlineData("(define (+ a b) 42)", "(inc :i)")]
     [InlineData("(set! + -)", "(inc :i)")]
@@ -161,23 +184,26 @@ public class FrameFunctionKernelTests
     [InlineData("(define (> a b) true)", "(max :i 4)")]
     [InlineData("(define (number? x) false)", "(min :i 4)")]
     [InlineData("(define (/ a b) 42)", "(quot :d 2)")]
-    [InlineData("(define (inc x) 42)", "(inc :i)")]
     [InlineData("(define (quot a b) 100)", "(rem :i 2)")]
     [InlineData("(define (quot a b) 100)", "(mod :i 2)")]
     [InlineData("(define (rem a b) 1)", "(even? :i)")]
     [InlineData("(define (= a b) true)", "(zero? :i)")]
-    public void WhatTheProgramChangedIsUsed(string change, string expression)
+    public void WhatTheLanguagesFunctionsCallIsNotChangedByTheProgram(string change, string expression)
     {
-        using var fast = new Evaluator();
-        using var slow = new Evaluator { NoFrameLoops = true };
-        var source = $"""
-            (require lispish.frames :as f)
-            {change}
-            (f/column (f/with (f/columns :i #(5 -7 9) :d #(5.0 -7.0 9.0)) :x {expression}) :x)
-            """;
-        Assert.Equal(Outcome(slow, source), Outcome(fast, source));
-        Assert.True(RowsCalled(change, expression) > 0);
+        using var changed = new Evaluator();
+        using var rows = new Evaluator { NoFrameLoops = true };
+        using var plain = new Evaluator();
+        var expected = Outcome(plain, Column("", expression));
+        Assert.Equal(expected, Outcome(changed, Column(change, expression)));
+        Assert.Equal(expected, Outcome(rows, Column(change, expression)));
+        Assert.Equal(0, RowsCalled(change, expression));
     }
+
+    private static string Column(string change, string expression) => $"""
+        (require lispish.frames :as f)
+        {change}
+        (f/column (f/with (f/columns :i #(5 -7 9) :d #(5.0 -7.0 9.0)) :x {expression}) :x)
+        """;
 
     private static long RowsCalled(string change, string expression)
     {

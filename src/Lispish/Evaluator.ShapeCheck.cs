@@ -45,7 +45,7 @@ public sealed partial class Evaluator
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>
     internal (int Required, int Most)? CoreArity(string name)
     {
-        foreach (var (bound, value) in _global.Bindings())
+        foreach (var (bound, value) in _core.Bindings())
             if (bound == name)
                 return value switch
                 {

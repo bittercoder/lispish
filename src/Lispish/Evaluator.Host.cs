@@ -6,13 +6,16 @@ namespace Lispish;
 // move values to and from .NET.
 public sealed partial class Evaluator
 {
-    /// <summary>Adds a function written in C# to the global scope.</summary>
+    /// <summary>
+    /// Adds a function written in C# to the global scope. One with the name of a function of the language is called by
+    /// the program, and leaves what the language itself calls as it was.
+    /// </summary>
     /// <remarks>
     /// An exception that is <see cref="IOffersFixes"/> becomes an <see cref="EvalException"/> at the call, which keeps
     /// it as its cause, so that its fixes are shown.
     /// </remarks>
     public void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-        DefineBuiltin(name, args =>
+        _global.Define(name, Builtin(name, args =>
         {
             try
             {
@@ -22,7 +25,7 @@ public sealed partial class Evaluator
             {
                 throw new EvalException(e.Message, default, e);
             }
-        });
+        }));
 
     /// <summary>Calls a Lispish function, from any thread.</summary>
     public SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);

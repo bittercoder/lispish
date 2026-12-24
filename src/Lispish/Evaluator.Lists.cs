@@ -18,7 +18,7 @@ public sealed partial class Evaluator
             Signature = "f & args",
             Doc = "Calls f with the arguments given, and the items of the last argument, which is a list."
         };
-        _global.Define("apply", _apply);
+        _core.Define("apply", _apply);
 
         DefineBuiltin("cons", args => args.Count == 2
             ? Cons(args[0], AsSequence(args[1], "cons", 1))
@@ -137,7 +137,7 @@ public sealed partial class Evaluator
     private void DefineSequenceFunction<T>(
         string name, Func<SExprBase, string, T> read, Func<T, ISequence, SourcePosition, LazySeq> body,
         string signature, string doc) =>
-        _global.Define(name, new BuiltinFunction(name, (args, at) =>
+        _core.Define(name, new BuiltinFunction(name, (args, at) =>
         {
             if (args.Count != 2) throw EvalException.Misused($"{name} takes exactly two arguments");
             var leading = read(args[0], name); // checked first, so errors are reported in argument order
@@ -164,7 +164,7 @@ public sealed partial class Evaluator
 
     // (map f items) or (map f items more...), where f is given one item from each, until the shortest runs out.
     private void DefineMap() =>
-        _global.Define("map", new BuiltinFunction("map", (args, at) =>
+        _core.Define("map", new BuiltinFunction("map", (args, at) =>
         {
             if (args.Count < 2) throw EvalException.Misused("map takes a function and at least one sequence");
             var function = Function(args[0], "map");
@@ -266,8 +266,8 @@ public sealed partial class Evaluator
 
     private void Alias(string alias, string name)
     {
-        _global.TryLookup(name, out var value);
-        _global.Define(alias, value);
+        _core.TryLookup(name, out var value);
+        _core.Define(alias, value);
     }
 
     // The argument is which of the function's this is, or -1 if it is none of them.

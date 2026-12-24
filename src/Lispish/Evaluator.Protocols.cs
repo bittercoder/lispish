@@ -10,7 +10,7 @@ public sealed partial class Evaluator
         {
             Doc = "What a sequence is: it has empty?, first and rest. A list, a vector, a string and a lazy sequence are, and so is a type of yours that has methods for all three."
         };
-        _global.Define("seq", _sequenceProtocol);
+        _core.Define("seq", _sequenceProtocol);
 
         DefineBuiltin("satisfies?", args =>
         {

@@ -15,7 +15,10 @@ namespace Lispish;
 /// </summary>
 public sealed partial class Evaluator
 {
-    private readonly Environment _global = new();
+    // The language's own names are in _core, and a program's are in _global, inside it. So a program that defines a
+    // name the language has sees its own, while the core library goes on calling the language's.
+    private readonly Environment _core = new();
+    private readonly Environment _global;
     [ThreadStatic] private static int _depth; // calls nest on a thread, and .NET may call from any
 
     // How many evaluations nested since a function was last entered are of a macro's expansion. Recursion starts this
@@ -66,6 +69,7 @@ public sealed partial class Evaluator
     /// <summary>An evaluator that starts with the given definitions in place of the language's own.</summary>
     internal Evaluator(IReadOnlyList<SExprBase> core)
     {
+        _global = new Environment(_core) { IsProgramTop = true };
         DefineBuiltin("awaits?", EvalAwaits, signature: "x",
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
         DefineBuiltin("+", args => Fold(args, "+", 0, Add), Add, "& numbers",
@@ -124,17 +128,19 @@ public sealed partial class Evaluator
         DefinePackages();
         DefineVersion();
         _loadingCore = true;
-        foreach (var definition in core) Eval(definition);
+        foreach (var definition in core) EvalIn(definition, _core);
         _loadingCore = false;
-        _global.MarkCore();
-        _coreMacros = [.. _global.Bindings().Select(b => b.Value).OfType<MacroValue>().Where(m => !AddsWaits(m))];
+        _coreMacros = [.. _core.Bindings().Select(b => b.Value).OfType<MacroValue>().Where(m => !AddsWaits(m))];
     }
 
     // The signature is the parameters as written in a call, without the name: "f coll & colls". The doc says what it does.
     private void DefineBuiltin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
         Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
-        _global.Define(name, new BuiltinFunction(name, (args, _) => body(args))
-            { Binary = binary, Signature = signature, Doc = doc });
+        _core.Define(name, Builtin(name, body, binary, signature, doc));
+
+    private static BuiltinFunction Builtin(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body,
+        Func<SExprBase, SExprBase, SExprBase>? binary = null, string? signature = null, string? doc = null) =>
+        new(name, (args, _) => body(args)) { Binary = binary, Signature = signature, Doc = doc };
 
     /// <summary>Evaluates in the global environment, where <c>define</c> creates its bindings.</summary>
     public SExprBase Eval(SExprBase expr) => EvalIn(expr, _replScope ?? _global);

@@ -16,8 +16,8 @@ public sealed partial class Evaluator
         {
             Printer = PrintMember
         };
-        _global.DefineType(_memberType);
-        DefineRecordPredicateAndAccessors(_memberType, _global);
+        _core.DefineType(_memberType);
+        DefineRecordPredicateAndAccessors(_memberType, _core);
     }
 
     internal static bool IsDescription(SExprBase value) =>

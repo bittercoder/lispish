@@ -288,7 +288,7 @@ public sealed partial class Evaluator
         if (list.First is not Symbol { Package: null } head || !Summaries.TryGetValue(head.Name, out var kind)
             || locals.Contains(head.Name)) return null;
         if ((head.Home ?? env).TryLookup(head.Name, out var bound)
-            && !(_global.OwnCell(head.Name) is { Core: true } core && ReferenceEquals(core.Value, bound))) return null;
+            && !(_core.OwnCell(head.Name) is { } core && ReferenceEquals(core.Value, bound))) return null;
 
         var given = list.Count - 1;
         return kind switch
@@ -643,49 +643,9 @@ public sealed partial class Evaluator
     {
         if (call.Member) return null;
         foreach (var (name, known) in FrameOperator.All)
-            if (_global.OwnCell(name) is { IsAsDefined: true } cell && ReferenceEquals(cell.Value, call.Function))
+            if (_core.OwnCell(name) is { } cell && ReferenceEquals(cell.Value, call.Function))
                 return known;
         return null;
-    }
-
-    // A loop over columns stands for a function of the language's only while every name the function goes by, and every
-    // name those go by, is what the language defined it to be: the program can change (+ a b), and so what inc does.
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _calledBy = new();
-
-    private bool CallsWhatItDid(FrameOperator core)
-    {
-        foreach (var name in _calledBy.GetOrAdd(core.Name, CalledBy))
-            if (_global.OwnCell(name) is not { IsAsDefined: true })
-                return false;
-        return true;
-    }
-
-    private string[] CalledBy(string function)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        var waiting = new Stack<SExprBase>([new Symbol(function)]);
-        while (waiting.TryPop(out var code))
-            switch (code)
-            {
-                case Symbol { Package: null } symbol
-                    when _global.OwnCell(symbol.Name)?.AsDefined is { } defined && names.Add(symbol.Name):
-                    waiting.Push(defined);
-                    break;
-                case ClosureValue closure:
-                    foreach (var form in closure.Body) waiting.Push(form);
-                    break;
-                case MacroValue macro:
-                    foreach (var form in macro.Body) waiting.Push(form);
-                    break;
-                case List list:
-                    foreach (var item in list) waiting.Push(item);
-                    break;
-                case VectorValue vector:
-                    foreach (var item in vector.Items) waiting.Push(item);
-                    break;
-            }
-
-        return [.. names];
     }
 
     private FrameColumn WorkCall(CallExpression call, Rows rows)
@@ -709,7 +669,7 @@ public sealed partial class Evaluator
         Exception failure;
         try
         {
-            if (!NoFrameLoops && core is not null && CallsWhatItDid(core) && core.Kernel(args) is { } result) return result;
+            if (!NoFrameLoops && core?.Kernel(args) is { } result) return result;
             if (single)
                 for (var i = 0; i < args.Length; i++)
                     if (args[i].Length != rows.Count) args[i] = args[i].Repeat(rows.Count);

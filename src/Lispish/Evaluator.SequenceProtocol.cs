@@ -32,7 +32,7 @@ public sealed partial class Evaluator : ISequenceProtocol
         };
         var builtin = new BuiltinFunction(name, (args, _) => body(AsSequence(args[0], name, 0)));
         foreach (var type in BuiltInSequenceTypes) generic.Add(new Method([type], builtin, default));
-        _global.Define(name, generic);
+        _core.Define(name, generic);
         return generic;
     }
 

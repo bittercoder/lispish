@@ -52,7 +52,7 @@ public sealed partial class Evaluator
             or CharacterValue or Symbol or KeywordValue or NilValue or BooleanValue or PidValue or RefValue
             or BuiltinFunction or AtomCell or ChanValue => true,
         // A function made at the top level holds only what every process shares; one made inside another holds its variables.
-        ClosureValue closure => closure.Environment.Parent is null,
+        ClosureValue closure => closure.Environment.IsTop,
         List list => list.All(IsImmutable),
         VectorValue vector => vector.Items.All(IsImmutable),
         MapValue map => map.Items.All(e => IsImmutable(e.Key) && IsImmutable(e.Value)),
@@ -91,7 +91,7 @@ public sealed partial class Evaluator
 
         // (swap! atom f arg...) puts (f value arg...) in the atom, and gives that. If another process changed the atom while f
         // ran, f is run again on what it holds now, so f should have no effect of its own.
-        _global.Define("swap!", new BuiltinFunction("swap!", (args, at) =>
+        _core.Define("swap!", new BuiltinFunction("swap!", (args, at) =>
         {
             if (args.Count < 2) throw new EvalException("swap! takes an atom, a function, and any arguments to it", at);
             var cell = Cell("swap!", args[0], 0);

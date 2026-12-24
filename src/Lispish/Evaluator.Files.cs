@@ -162,7 +162,7 @@ public sealed partial class Evaluator
     {
         var function = new BuiltinFunction(name, (args, at) => body(FileArgument(name, args, at), at))
             { Signature = "\"path\"", Doc = doc };
-        _global.Define(name, function);
+        _core.Define(name, function);
         return function;
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Evaluator
 
     // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.
     private void DefinePackages() =>
-        _global.Define("package", new BuiltinFunction("package", (args, at) =>
+        _core.Define("package", new BuiltinFunction("package", (args, at) =>
         {
             if (args is not [StringValue { Value.Length: > 0 } id, StringValue { Value.Length: > 0 } version])
                 {
@@ -262,17 +262,21 @@ public sealed partial class Evaluator
 
     // *args* is what the command line gave the script, after its name.
     internal void DefineArguments(IReadOnlyList<string> args) =>
-        _global.Define("*args*", new List(args.Select(a => (SExprBase)new StringValue(a)).ToArray()));
+        _core.Define("*args*", new List(args.Select(a => (SExprBase)new StringValue(a)).ToArray()));
 
     /// <summary>Reads a file and evaluates each expression in it in the global environment.</summary>
     /// <returns>The value of the last expression.</returns>
     internal SExprBase EvalFile(string path) => EvalSource(path, File.ReadAllText(path), _global, true).Result;
 
+    // A module that ships with Lispish is part of the language, so what a program defines is not seen from inside it.
+    private Environment ModuleScope(string path, ModuleHeader header) =>
+        new(Libraries.IsLibrary(path) ? _core : _global) { ModuleName = header.Name };
+
     // Each expression is evaluated in env: the global scope, or the scope of the module the file is.
     private (SExprBase Result, Module? Module) EvalSource(string path, string text, Environment env, bool allowModule)
     {
         var (expressions, header) = ReadFile(path, text, allowModule);
-        if (header is not null) env = new Environment(_global) { ModuleName = header.Name };
+        if (header is not null) env = ModuleScope(path, header);
         var outer = _evaluatingFile;
         _evaluatingFile = path;
         try
@@ -291,7 +295,7 @@ public sealed partial class Evaluator
         string path, string text, Environment env, bool allowModule)
     {
         var (expressions, header) = ReadFile(path, text, allowModule);
-        if (header is not null) env = new Environment(_global) { ModuleName = header.Name };
+        if (header is not null) env = ModuleScope(path, header);
         var outer = _evaluatingFile;
         _evaluatingFile = path;
         try

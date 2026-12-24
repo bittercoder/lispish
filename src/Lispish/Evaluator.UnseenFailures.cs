@@ -94,7 +94,7 @@ public sealed partial class Evaluator
 
         // (%watch what task) gives the task, which is reported if it fails and nothing looks at it. What is "go",
         // "ch/each" or "ch/sink"; go is written where it is started, and the others are functions that were called there.
-        _global.Define("%watch", new BuiltinFunction("%watch", (args, at) =>
+        _core.Define("%watch", new BuiltinFunction("%watch", (args, at) =>
         {
             var what = ((StringValue)args[0]).Value;
             // Not through TaskOf, which is looking at it.

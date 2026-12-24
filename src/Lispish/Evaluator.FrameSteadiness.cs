@@ -123,7 +123,7 @@ public sealed partial class Evaluator
     }
 
     private bool IsCore(string name, SExprBase function) =>
-        _global.OwnCell(name) is { Core: true } cell && ReferenceEquals(cell.Value, function);
+        _core.OwnCell(name) is { } cell && ReferenceEquals(cell.Value, function);
 
     // Whether a step that works a batch at a time has to be done to all of the rows at once instead, as the first batch
     // with rows shows the types of the columns it reads. `read` says whether what follows reads a column.

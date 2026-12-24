@@ -29,7 +29,7 @@ public sealed partial class Evaluator
     }
 
     private void DefineScan(string builtin, string function, Func<string, FrameSite, LazyFrameValue> scan) =>
-        _global.Define(builtin, new BuiltinFunction(builtin, (args, _) =>
+        _core.Define(builtin, new BuiltinFunction(builtin, (args, _) =>
         {
             var site = t_site;
             t_site = default;

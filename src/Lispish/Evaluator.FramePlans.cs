@@ -18,7 +18,7 @@ public sealed partial class Evaluator
         string signature, string doc)
     {
         var verb = new FrameVerb(name, run);
-        _global.Define(builtin, new BuiltinFunction(builtin, (args, _) =>
+        _core.Define(builtin, new BuiltinFunction(builtin, (args, _) =>
         {
             var site = t_site;
             t_site = default;
@@ -32,7 +32,7 @@ public sealed partial class Evaluator
                 ? plan
                 : new LazyFrameValue(SourceOf(AsFrame("f/lazy", args[0]))),
             signature: "frame", doc: "A lazy plan that starts from a frame.");
-        _global.Define("%frame-scan", new BuiltinFunction("%frame-scan", (args, _) =>
+        _core.Define("%frame-scan", new BuiltinFunction("%frame-scan", (args, _) =>
         {
             var site = t_site;
             t_site = default;

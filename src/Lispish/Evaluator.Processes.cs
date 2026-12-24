@@ -139,7 +139,7 @@ public sealed partial class Evaluator
     private void DefineSpawn(
         string name, Func<IReadOnlyList<SExprBase>, SourcePosition, List?, SExprBase> body, string signature,
         string doc) =>
-        _global.Define(name, new BuiltinFunction(name, (args, at) => body(args, at, null))
+        _core.Define(name, new BuiltinFunction(name, (args, at) => body(args, at, null))
         {
             Signature = signature, Doc = doc, Start = body
         });

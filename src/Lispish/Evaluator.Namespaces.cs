@@ -7,8 +7,8 @@ public sealed partial class Evaluator
     private void DefineNamespaces()
     {
         _typeType = new RecordType("dotnet-type", ["name", "namespace", "kind"], this) { Printer = PrintType };
-        _global.DefineType(_typeType);
-        DefineRecordPredicateAndAccessors(_typeType, _global);
+        _core.DefineType(_typeType);
+        DefineRecordPredicateAndAccessors(_typeType, _core);
     }
 
     // (namespaces [namespace] [:recursive] [option...]) lists the namespaces directly inside one, or the top level ones.
