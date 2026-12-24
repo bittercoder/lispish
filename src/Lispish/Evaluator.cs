@@ -122,6 +122,7 @@ public sealed partial class Evaluator
         DefineArguments([]);
         DefineFiles();
         DefinePackages();
+        DefineVersion();
         _loadingCore = true;
         foreach (var definition in core) Eval(definition);
         _loadingCore = false;

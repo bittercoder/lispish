@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ version-arity.lsp:1:18
+  │
+1 │ (lispish-version 1)
+  │                  ^ this is one more than lispish-version takes
+
+lispish-version is written:
+
+    (lispish-version)

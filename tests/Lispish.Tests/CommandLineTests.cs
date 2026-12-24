@@ -38,6 +38,14 @@ public sealed class CommandLineTests
         Assert.StartsWith("0.", Built);
     }
 
+    [Fact]
+    public void A_program_can_read_the_version()
+    {
+        using var evaluator = new Evaluator();
+        var version = evaluator.Eval(Parser.ParseAll("(lispish-version)").First());
+        Assert.Equal(Built, Assert.IsType<StringValue>(version).Value);
+    }
+
     [Theory]
     [InlineData("-e")]
     [InlineData("--eval")]
