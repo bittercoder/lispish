@@ -55,7 +55,8 @@ called *bins*. Name the column after the frame.
 (f/histogram prices :price)
 ```
 
-The bins get a round width. `:bins 20` asks for exactly 20 bins from the smallest value to the largest. A value on the
+The bins get a round width. `:bins 20` asks for exactly 20 bins from the smallest value to the largest, and
+you can ask for up to 200. A value on the
 edge between two bins counts in the upper one, and the largest value counts in the last.
 
 ## A chart that keeps up

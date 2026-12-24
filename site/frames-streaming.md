@@ -53,7 +53,7 @@ column in `f/agg`. JSON, Markdown and HTML files are always read whole.
 
 ## Column types
 
-`f/sink` reads a CSV file once to [find its column types](frames-creating.md#column-types), then again for the rows.
+`f/sink` reads a CSV file once to [find its column types](frames-files.md#types-when-reading), then again for the rows.
 Every batch has the same types. It reads the file only once if you give `:infer false`, or `:types` for every column you
 use and none of them is `:date`.
 

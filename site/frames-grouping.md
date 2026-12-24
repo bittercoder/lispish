@@ -101,7 +101,8 @@ In `f/with`, `f/where` and `f/sort-by`, a summary is of the whole frame and has 
 ;=> #("apple")
 ```
 
-There, `first` and `last` work on the value in each row, as does `(count :x)`. Your own functions do too.
+In those verbs, `first`, `last` and `(count :x)` aren't summaries. Like your own functions, they're given the value in each
+row.
 
 ## Describing a frame
 

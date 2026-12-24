@@ -48,7 +48,8 @@ Then pick any chapter from the sidebar. [Getting started](getting-started.md) sh
 install Lispish. If you know Clojure, start with [Lispish for Clojure developers](clojure.md). There is also a page
 [for Common Lisp developers](common-lisp.md).
 
-You can also go straight to [channels](channels.md), [flows](flows-overview.md), [web APIs](web.md), the
+You can also go straight to [data frames](data-frames.md), [channels](channels.md), [flows](flows-overview.md),
+[web APIs](web.md), the
 [formatter](formatter.md), [Parinfer](parinfer.md) or [editor setup](editor-setup.md).
 
 ## Coming from C#

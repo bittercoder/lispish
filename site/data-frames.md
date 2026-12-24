@@ -12,13 +12,22 @@ every row, such as orders or test results. Frames are in `lispish.frames`, a
 ```
 
 The page draws the frame that the example returns. A frame never changes, so you can
-[send it to a process](process-sharing.md). [Making a frame](frames-creating.md) shows the other ways to make one. See
-[reading and writing](frames-files.md) for CSV and other files, [selecting and changing](frames-selecting.md) for
-filtering and sorting, [grouping](frames-grouping.md) for totals, [joining and reshaping](frames-joining.md) to
-combine frames, [showing a frame](frames-showing.md) for how it's drawn, and [charts](frames-charts.md) to plot one.
-To build a frame from a channel or a flow, see [frames from rows as they arrive](frames-channels.md).
-To read only what you use of a large file, write a [lazy plan](frames-lazy.md). For a file too big for memory, see
-[Large files](frames-streaming.md).
+[send it to a process](process-sharing.md). For a worked example that ends in a live chart, follow the
+[tutorial](frames-tutorial.md).
+
+| To | Read |
+|---|---|
+| make a frame from values, records or objects | [Making a frame](frames-creating.md) |
+| use CSV, JSON, Markdown or HTML | [Reading and writing](frames-files.md) |
+| filter, add columns and sort | [Selecting and changing](frames-selecting.md) |
+| total and summarise | [Grouping](frames-grouping.md) |
+| combine frames | [Joining and reshaping](frames-joining.md) |
+| control the table that's drawn | [Showing a frame](frames-showing.md) |
+| plot a frame | [Charts](frames-charts.md) |
+| collect rows from a channel, process or flow | [Rows as they arrive](frames-channels.md) |
+| read only what you use of a file | [Lazy plans](frames-lazy.md) |
+| handle a file too big for memory | [Large files](frames-streaming.md) |
+| query with SQL, or use Parquet and Arrow | [SQL, Parquet and Arrow](frames-duckdb.md) |
 
 ## Rows
 
