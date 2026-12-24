@@ -1,0 +1,9 @@
+error: Column of two types
+  ┌─ duck-table-two-types.lsp:7:32
+  │
+7 │ (duck/sql "select * from rows" {"rows" rows})
+  │                                ^^^^^^^^^^^^^ :size of table rows does not have one type
+
+duck/sql: column :size of table rows is of one type in some rows and another in others
+
+Make it one type where it is made, such as 0.0 rather than 0, or with (str ...).

@@ -1,0 +1,17 @@
+error: SQL error
+  ┌─ duck-sql-no-column.lsp:5:11
+  │
+5 │ (duck/sql "select unit from sales" {"sales" sales})
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^ DuckDB cannot run this query
+
+duck/sql: Binder Error: Referenced column "unit" not found in FROM clause!
+
+DuckDB says:
+
+    Binder Error: Referenced column "unit" not found in FROM clause!
+    Candidate bindings: "units"
+
+    LINE 1: select unit from sales
+                   ^^^^
+
+Correct the SQL where DuckDB says it is wrong.

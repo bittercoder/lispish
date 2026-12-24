@@ -1,0 +1,9 @@
+error: Unnamed column
+  ┌─ duck-write-unnamed-column.lsp:4:21
+  │
+4 │ (duck/write-parquet (f/columns "" #(1 2)) "unnamed.parquet")
+  │                     ^^^^^^^^^^^^^^^^^^^^^ a column here has no name
+
+duck/write-parquet: a column has an empty name, which SQL cannot use
+
+Name it first, with f/rename.

@@ -1,0 +1,9 @@
+error: Files of different types
+  ┌─ duck-read-parquet-files-differ.lsp:6:20
+  │
+6 │ (duck/read-parquet "mixed-?.parquet")
+  │                    ^^^^^^^^^^^^^^^^^ these files differ
+
+duck/read-parquet: the files that mixed-?.parquet matches do not have the same types: Conversion Error: Error while reading file "mixed-2.parquet": failed to cast column "units" from type VARCHAR to BIGINT: Could not convert string 'five' to INT64
+
+Read each file with duck/read-parquet, give a column one type with f/with, and put them together with f/append.

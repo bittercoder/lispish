@@ -1,0 +1,9 @@
+error: Cannot read the Arrow file
+  ┌─ duck-read-arrow-damaged.lsp:5:18
+  │
+5 │ (duck/read-arrow "damaged.arrow")
+  │                  ^^^^^^^^^^^^^^^ this cannot be read
+
+duck/read-arrow: damaged.arrow is damaged, or is compressed
+
+Arrow files that are compressed cannot be read. Save it without compression, which pyarrow does with compression="uncompressed".

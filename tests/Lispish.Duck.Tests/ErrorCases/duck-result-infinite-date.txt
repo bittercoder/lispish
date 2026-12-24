@@ -1,0 +1,9 @@
+error: Value out of range
+  ┌─ duck-result-infinite-date.lsp:4:11
+  │
+4 │ (duck/sql "select 'infinity'::date as until")
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ until has a value too large or too small
+
+duck/sql: column until has a value that a frame cannot hold
+
+Make it a double or a string in the query, such as CAST(until AS VARCHAR).

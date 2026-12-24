@@ -1,0 +1,9 @@
+error: Unsupported column type
+  ┌─ duck-result-list-column.lsp:4:11
+  │
+4 │ (duck/sql "select [1, 2] as sizes")
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^ sizes is List
+
+duck/sql: column sizes is of the type List, which a frame cannot hold
+
+Make it text in the query, such as CAST(sizes AS VARCHAR), or leave it out.

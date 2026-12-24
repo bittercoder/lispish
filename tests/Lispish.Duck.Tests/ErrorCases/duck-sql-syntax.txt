@@ -1,0 +1,16 @@
+error: SQL error
+  ┌─ duck-sql-syntax.lsp:4:11
+  │
+4 │ (duck/sql "selec 1")
+  │           ^^^^^^^^^ DuckDB cannot run this query
+
+duck/sql: Parser Error: syntax error at or near "selec"
+
+DuckDB says:
+
+    Parser Error: syntax error at or near "selec"
+
+    LINE 1: selec 1
+            ^^^^^
+
+Correct the SQL where DuckDB says it is wrong.

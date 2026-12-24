@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ duck-result-two-columns.lsp:4:11
+  │
+4 │ (duck/sql "select 1 as id, 2 as id")
+  │           ^^^^^^^^^^^^^^^^^^^^^^^^^ id is here twice
+
+duck/sql: the result has two columns named id
+
+Give one another name in the query, with AS, such as id as other_id.

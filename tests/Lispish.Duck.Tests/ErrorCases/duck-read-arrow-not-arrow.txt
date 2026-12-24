@@ -1,0 +1,9 @@
+error: Not an Arrow file
+  ┌─ duck-read-arrow-not-arrow.lsp:5:18
+  │
+5 │ (duck/read-arrow "text.arrow")
+  │                  ^^^^^^^^^^^^ this is not Arrow
+
+duck/read-arrow: text.arrow is not an Arrow file
+
+Use f/read for a CSV or JSON file, or duck/read-parquet for a Parquet file.

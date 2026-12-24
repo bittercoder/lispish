@@ -1,0 +1,9 @@
+error: Cannot read the file
+  ┌─ duck-read-parquet-damaged.lsp:5:20
+  │
+5 │ (duck/read-parquet "damaged.parquet")
+  │                    ^^^^^^^^^^^^^^^^^ DuckDB cannot read this
+
+duck/read-parquet cannot read damaged.parquet: Data Corruption Error: Footer length error in file 'damaged.parquet'
+
+Check that the file is a Parquet file, and that you may read it.

@@ -1,0 +1,9 @@
+error: Unsupported column type
+  ┌─ duck-read-arrow-time-column.lsp:5:18
+  │
+5 │ (duck/read-arrow "times.arrow")
+  │                  ^^^^^^^^^^^^^ x is Time32
+
+duck/read-arrow: column x is of the Arrow type Time32, which a frame cannot hold
+
+Leave the column out, or save it as text or numbers.

@@ -1,0 +1,17 @@
+error: SQL error
+  ┌─ duck-sql-wrong-table.lsp:5:11
+  │
+5 │ (duck/sql "select * from sale" {"sales" sales})
+  │           ^^^^^^^^^^^^^^^^^^^^ DuckDB cannot run this query
+
+duck/sql: Catalog Error: Table with name sale does not exist!
+
+DuckDB says:
+
+    Catalog Error: Table with name sale does not exist!
+    Did you mean "sales"?
+
+    LINE 1: select * from sale
+                          ^^^^
+
+The tables this query can read are sales.

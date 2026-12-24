@@ -1,0 +1,9 @@
+error: No columns
+  ┌─ duck-write-no-columns.lsp:4:21
+  │
+4 │ (duck/write-parquet (f/columns) "empty.parquet")
+  │                     ^^^^^^^^^^^ this has no columns
+
+duck/write-parquet: the data has no columns
+
+Give a frame that has at least one column.

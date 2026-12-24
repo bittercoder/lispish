@@ -19,3 +19,6 @@ fi
 
 LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Tests \
     --filter-class Lispish.Tests.ErrorCaseTests Lispish.Tests.ErrorCriteriaTests Lispish.Tests.RaiseSiteTests
+
+# The errors that need DuckDB loaded have cases of their own.
+LISPISH_ERRORS=$mode dotnet test --project tests/Lispish.Duck.Tests --filter-class Lispish.Tests.DuckErrorCaseTests

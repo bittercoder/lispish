@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ duck-write-arrow-no-folder.lsp:5:25
+  │
+5 │ (duck/write-arrow sales "no-such-folder/sales.arrow")
+  │                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ its folder does not exist
+
+duck/write-arrow cannot write the file: there is no folder no-such-folder
+
+Make the folder no-such-folder first, or give another path.

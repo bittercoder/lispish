@@ -1,0 +1,9 @@
+error: File not found
+  ┌─ duck-read-parquet-missing.lsp:4:20
+  │
+4 │ (duck/read-parquet "no-such.parquet")
+  │                    ^^^^^^^^^^^^^^^^^ there is no such file
+
+duck/read-parquet: there is no file no-such.parquet
+
+Check the path. A relative path is looked for in the current folder.

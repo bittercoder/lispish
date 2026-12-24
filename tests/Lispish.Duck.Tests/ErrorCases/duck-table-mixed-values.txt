@@ -1,0 +1,9 @@
+error: Column of mixed values
+  ┌─ duck-table-mixed-values.lsp:5:33
+  │
+5 │ (duck/sql "select * from sales" {"sales" sales})
+  │                                 ^^^^^^^^^^^^^^^ :units of table sales holds a String
+
+duck/sql: column :units of table sales holds "five", which has no SQL or Arrow type
+
+Make every value of the column the same type, such as with (str ...) in f/with, or drop it with f/drop.

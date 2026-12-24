@@ -1,0 +1,9 @@
+error: File not found
+  ┌─ duck-scan-arrow-missing.lsp:4:18
+  │
+4 │ (duck/scan-arrow "no-such.arrow")
+  │                  ^^^^^^^^^^^^^^^ there is no such file
+
+duck/scan-arrow: there is no file no-such.arrow
+
+Check the path. A relative path is looked for in the current folder.

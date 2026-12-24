@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- lispish.duck with DuckDB.NET loaded, which the other test projects must be without. -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(LispishFramework)</TargetFramework>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+    <!-- DuckDB's native library is large, and only this machine's is needed. -->
+    <UseCurrentRuntimeIdentifier>true</UseCurrentRuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DuckDB.NET.Data.Full" Version="2.0.1" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lispish\Lispish.csproj" />
+    <ProjectReference Include="..\..\src\Lispish.Playground\Lispish.Playground.csproj" />
+    <ProjectReference Include="..\..\src\Lispish.Site\Lispish.Site.csproj" />
+  </ItemGroup>
+
+  <!-- The same runner and rules as the other error cases, with cases of its own. -->
+  <ItemGroup>
+    <Compile Include="..\Lispish.Tests\ErrorCaseRunner.cs" Link="ErrorCaseRunner.cs" />
+    <Compile Include="..\Lispish.Tests\ErrorCriteria.cs" Link="ErrorCriteria.cs" />
+    <Compile Include="..\Lispish.Tests\RaiseSites.cs" Link="RaiseSites.cs" />
+    <Compile Include="..\Lispish.Site.Tests\ExampleChecker.cs" Link="ExampleChecker.cs" />
+  </ItemGroup>
+
+</Project>

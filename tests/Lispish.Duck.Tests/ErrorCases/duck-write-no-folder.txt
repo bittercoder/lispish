@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ duck-write-no-folder.lsp:5:27
+  │
+5 │ (duck/write-parquet sales "no-such-folder/sales.parquet")
+  │                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ its folder does not exist
+
+duck/write-parquet cannot write the file: there is no folder no-such-folder
+
+Make the folder no-such-folder first, or give another path.

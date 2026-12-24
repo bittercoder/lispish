@@ -1,0 +1,9 @@
+error: Unsupported column type
+  ┌─ duck-read-arrow-decimal-too-large.lsp:5:18
+  │
+5 │ (duck/read-arrow "large.arrow")
+  │                  ^^^^^^^^^^^^^ x is Decimal128 with more digits than .NET holds
+
+duck/read-arrow: column x is of the Arrow type Decimal128 with more digits than .NET holds, which a frame cannot hold
+
+Leave the column out, or save it as text or numbers.

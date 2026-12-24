@@ -1,0 +1,9 @@
+error: Two columns of one name
+  ┌─ duck-write-names-differing-in-case.lsp:4:21
+  │
+4 │ (duck/write-parquet (f/columns :total #(1) :Total #(2)) "case.parquet")
+  │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ :Total is here twice to SQL
+
+duck/write-parquet: columns :total and :Total are one name to SQL, which ignores case
+
+Rename one, with f/rename.

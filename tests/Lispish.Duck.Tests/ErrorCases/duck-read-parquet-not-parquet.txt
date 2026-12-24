@@ -1,0 +1,9 @@
+error: Not a Parquet file
+  ┌─ duck-read-parquet-not-parquet.lsp:5:20
+  │
+5 │ (duck/read-parquet "text.parquet")
+  │                    ^^^^^^^^^^^^^^ this is not Parquet
+
+duck/read-parquet: text.parquet is not a Parquet file
+
+Use f/read for a CSV or JSON file, or duck/read-arrow for an Arrow file.

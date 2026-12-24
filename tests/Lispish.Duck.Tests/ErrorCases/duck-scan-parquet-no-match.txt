@@ -1,0 +1,9 @@
+error: File not found
+  ┌─ duck-scan-parquet-no-match.lsp:4:20
+  │
+4 │ (duck/scan-parquet "no-such-*.parquet")
+  │                    ^^^^^^^^^^^^^^^^^^^ nothing matches this
+
+duck/scan-parquet: no file matches no-such-*.parquet
+
+Check the path. A relative path is looked for in the current folder.
