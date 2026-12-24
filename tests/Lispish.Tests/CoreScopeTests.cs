@@ -194,4 +194,17 @@ public sealed class CoreScopeTests
 
         Assert.Equal("<b>hi</b>", display!.PlainText);
     }
+
+    // What awaits the call must not carry on inside the evaluation that completes its task.
+    [Fact]
+    public async Task What_awaits_a_call_of_the_language_does_not_carry_on_inside_the_evaluation_that_ends_it()
+    {
+        var wait = _evaluator.EvalAll("(define gate (promise-chan)) (lambda () (go (<! gate)))");
+        var inside = _evaluator.CallAndAwait(wait).ContinueWith(_ => Evaluator.Current is not null,
+            TaskContinuationOptions.ExecuteSynchronously);
+
+        _evaluator.EvalAll("(>! gate 1)");
+
+        Assert.False(await inside);
+    }
 }
