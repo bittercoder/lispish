@@ -51,7 +51,7 @@ internal sealed record FrameValue : SExprBase, ISequence
 
     public override string ToSyntax()
     {
-        var text = new StringBuilder("#<frame ").Append(Height).Append(Height == 1 ? " row" : " rows");
+        var text = new StringBuilder("#<frame ").Append(Suggest.Plural(Height, "row"));
         foreach (var column in Columns) text.Append(" :").Append(column.Name);
         return text.Append('>').ToString();
     }
@@ -95,7 +95,7 @@ internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameE
 {
     public string KeyNames => string.Join(" ", KeyColumns.Select(c => ":" + c.Name));
 
-    public string Summary => $"grouped by {KeyNames}, {Count} {(Count == 1 ? "group" : "groups")}";
+    public string Summary => $"grouped by {KeyNames}, {Suggest.Plural(Count, "group")}";
 
     public bool Equals(GroupedFrameValue? other) => other is not null && Frame.Equals(other.Frame)
         && KeyColumns.Length == other.KeyColumns.Length && KeyNames == other.KeyNames && Ids.SequenceEqual(other.Ids);
@@ -103,7 +103,7 @@ internal sealed record GroupedFrameValue(FrameValue Frame, ImmutableArray<FrameE
     public override int GetHashCode() => HashCode.Combine(KeyNames, Count, Ids.Length);
 
     public override string ToSyntax() =>
-        $"#<grouped frame by {KeyNames}, {Count} {(Count == 1 ? "group" : "groups")}, {Frame.Height} {(Frame.Height == 1 ? "row" : "rows")}>";
+        $"#<grouped frame by {KeyNames}, {Suggest.Plural(Count, "group")}, {Suggest.Plural(Frame.Height, "row")}>";
 
     public override string ToString() => ToSyntax();
 }

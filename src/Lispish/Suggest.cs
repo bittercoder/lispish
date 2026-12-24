@@ -30,6 +30,18 @@ internal static class Suggest
     public static string? DidYouMean(IReadOnlyList<string> names) =>
         names.Count == 0 ? null : $"Did you mean {Join(names, "or")}?";
 
+    /// <summary>
+    /// "Did you mean :units?" for a name that is, or is near, one of those that keywords name, or null. A name that is
+    /// one of them was written as something other than a keyword.
+    /// </summary>
+    public static string? DidYouMeanKeyword(string? meant, IEnumerable<string> names) =>
+        meant is null ? null
+        : names.Contains(meant) ? $"Did you mean :{meant}?"
+        : DidYouMean([.. Similar(meant, names).Select(n => ":" + n)]);
+
+    /// <summary>"1 row" or "2 rows".</summary>
+    public static string Plural(int count, string word) => $"{count} {word}{(count == 1 ? "" : "s")}";
+
     /// <summary>"a, b and c", cut short if there are many.</summary>
     public static string Join(IReadOnlyList<string> names, string last = "and")
     {

@@ -96,9 +96,7 @@ public sealed partial class Evaluator
                     ? given
                     : throw About($"{function}: :format is one of {list}, but was given {Blame.Shown(items[i + 1])}",
                         Spot.Arg(pathArgument + 1 + i + 1), "Unknown format", "this is not a format",
-                        (SpelledName(items[i + 1]) is { } meant
-                            ? FrameFormats.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, FrameFormats)
-                            : null) ?? $"Give one of {list}.");
+                        Suggest.DidYouMeanKeyword(SpelledName(items[i + 1]), FrameFormats) ?? $"Give one of {list}.");
 
         if (path.Length == 0) throw CannotUse(function, pathArgument == 0 ? "read" : "write", path, pathArgument, new IOException());
         return Path.GetExtension(path).ToLowerInvariant() switch
@@ -326,9 +324,7 @@ public sealed partial class Evaluator
                 KeywordValue { Name: "columns" } => FrameJson.Shape.Columns,
                 _ => throw Bad("shape", $":shape is one of :records :rows :split :columns, but was given {Blame.Shown(given)}",
                     "Unknown shape", "this is not a shape of JSON",
-                    (SpelledName(given) is { } meant
-                        ? shapes.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, shapes)
-                        : null) ?? "Use :records, :rows, :split or :columns.")
+                    Suggest.DidYouMeanKeyword(SpelledName(given), shapes) ?? "Use :records, :rows, :split or :columns.")
             };
         }
 
@@ -352,7 +348,7 @@ public sealed partial class Evaluator
                     var name = ColumnName(function, key, Spot.Named("types"));
                     types[name] = type is KeywordValue keyword
                         && Enum.TryParse<FrameType>(keyword.Name, ignoreCase: true, out var found)
-                        && found != FrameType.Any && keyword.Name == TypeName(found)
+                        && found != FrameType.Any && keyword.Name == found.Name()
                             ? found
                             : throw BadType(function, name, type);
                 }
@@ -375,9 +371,7 @@ public sealed partial class Evaluator
             };
             return About($"{function}: a type is one of :int :double :decimal :string :bool :date, but was given {Blame.Shown(type)}",
                 Spot.Named("types", column), "Unknown type", "this is not a type",
-                (meant is not null
-                    ? types.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, types)
-                    : null) ?? "Use :int, :double, :decimal, :string, :bool or :date.");
+                Suggest.DidYouMeanKeyword(meant, types) ?? "Use :int, :double, :decimal, :string, :bool or :date.");
         }
     }
 }

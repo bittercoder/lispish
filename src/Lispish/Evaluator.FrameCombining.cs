@@ -31,7 +31,7 @@ public sealed partial class Evaluator
         {
             if (items[i] is not KeywordValue keyword || !known.Contains(keyword.Name))
             {
-                var near = items[i] is KeywordValue word ? NearName(word.Name, known) : null;
+                var near = items[i] is KeywordValue word ? Suggest.DidYouMeanKeyword(word.Name, known) : null;
                 throw About($"{function}: there is no option {Blame.Shown(items[i])}; the options are {string.Join(" ", list)}",
                     Spot.Arg(first + i), "Unknown option", $"{function} has no {Blame.Shown(items[i])} option",
                     near ?? (known.Length == 1
@@ -69,7 +69,7 @@ public sealed partial class Evaluator
         }
 
         var names = columns.Select(c => c.Name).ToList();
-        var numeric = columns.Select(c => c.Type is FrameType.Int or FrameType.Double or FrameType.Decimal).ToList();
+        var numeric = columns.Select(c => c.Type.IsNumeric()).ToList();
         var ordered = columns.Select((c, i) => numeric[i] || c.Type is FrameType.String or FrameType.Date).ToList();
         SExprBase[] Each(Func<FrameColumn, int, SExprBase> value) => [.. columns.Select(value)];
         SExprBase Of(FrameSummaryKind kind, FrameColumn column, bool applies) =>
@@ -78,7 +78,7 @@ public sealed partial class Evaluator
         var present = columns.Select(c => Enumerable.Range(0, c.Length).Count(row => !c.IsMissing(row))).ToList();
         return new FrameValue([
             FrameColumn.Of("column", [.. names.Select(n => (SExprBase)new KeywordValue(n))]),
-            FrameColumn.Of("type", [.. columns.Select(c => (SExprBase)new KeywordValue(TypeName(c.Type)))]),
+            FrameColumn.Of("type", [.. columns.Select(c => (SExprBase)new KeywordValue(c.Type.Name()))]),
             FrameColumn.Ints("count", [.. present.Select(n => (long)n)], null),
             FrameColumn.Ints("missing", [.. present.Select(n => (long)(frame.Height - n))], null),
             FrameColumn.Of("distinct", Each((c, _) => Summary(FrameSummaryKind.NDistinct, c)[0])),
@@ -128,7 +128,7 @@ public sealed partial class Evaluator
                 : throw About(
                     $"{function}: :how is :inner, :left, :right, :full, :semi or :anti, but was given {Blame.Shown(kind.Value)}",
                     Spot.Arg(kind.Argument), "Unknown kind of join", "this is not a kind of join",
-                    (kinds.Contains(meant) ? $"Did you mean :{meant}?" : NearName(meant, kinds)) ?? Kinds);
+                    Suggest.DidYouMeanKeyword(meant, kinds) ?? Kinds);
         }
 
         var suffix = "-right";
@@ -257,7 +257,7 @@ public sealed partial class Evaluator
     }
 
     private static string Article(FrameType type) =>
-        type is FrameType.Int or FrameType.Any ? $"an {TypeName(type)}" : $"a {TypeName(type)}";
+        type is FrameType.Int or FrameType.Any ? $"an {type.Name()}" : $"a {type.Name()}";
 
     // A key of the left frame, with the right's where there is no left row.
     private static FrameColumn Coalesced(FrameColumn left, int[] leftRows, FrameColumn right, int[] rightRows)
@@ -468,7 +468,7 @@ public sealed partial class Evaluator
                     $"{function}: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, "
                     + $"but was given {Blame.Shown(how.Value)}",
                     Spot.Arg(how.Argument), "Unknown way to combine", "this is not a way to combine values",
-                    (how.Value is KeywordValue near ? NearName(near.Name, ways) : null)
+                    (how.Value is KeywordValue near ? Suggest.DidYouMeanKeyword(near.Name, ways) : null)
                     ?? "Use :sum, :mean, :min, :max, :median, :count, :first, :last or a function of a vector.");
         }
 
@@ -505,7 +505,7 @@ public sealed partial class Evaluator
             {
                 var where = kept.Append(names).Select(c => $":{c.Name} {c[row].ToSyntax()}").ToList();
                 var said = where.Count == 1 ? where[0] : $"{string.Join(", ", where[..^1])} and {where[^1]}";
-                var way = values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal ? "sum" : "first";
+                var way = values.Type.IsNumeric() ? "sum" : "first";
                 throw EvalException.About($"{function}: more than one row has {said}",
                     new CallFault(Spot.Call, "Two values for one cell", $"rows share {said}")
                     {
@@ -537,7 +537,7 @@ public sealed partial class Evaluator
             // Thrown out of the catch, so that it is placed here.
             if (broke is not null)
                 throw About($"{function}: {broke.Detail}", Spot.Arg(how.Argument), "Type mismatch",
-                    $":{values.Name} is a {TypeName(values.Type)} column", "Use :count, :first or :last for it.");
+                    $":{values.Name} is a {values.Type.Name()} column", "Use :count, :first or :last for it.");
         }
         else if (combine is not null)
         {

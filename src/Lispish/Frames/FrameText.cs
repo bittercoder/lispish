@@ -43,7 +43,7 @@ internal static partial class FrameText
                 throw EvalException.About($"{reading.Function}: there is no column :{name}; the columns are {list}",
                     new CallFault(Spot.Named("types", new MapKey(name)), "Unknown column", $"the data has no :{name} column")
                     {
-                        Hint = Suggest.DidYouMean([.. Suggest.Similar(name, names).Select(n => ":" + n)])
+                        Hint = Suggest.DidYouMeanKeyword(name, names)
                             ?? $"The columns are {list}."
                     });
             }
@@ -171,7 +171,7 @@ internal static partial class FrameText
         var row = 0;
         while (row < cells.Count - 1 && Typed(type, name, [cells[row]]) is not null) row++;
         var cell = new StringValue(cells[row]!).ToSyntax();
-        var wanted = type.ToString().ToLowerInvariant();
+        var wanted = type.Name();
         return EvalException.About(
             $"{reading.Function}: {where(row)}, column :{name}: {cell} is not of type :{wanted}",
             new CallFault(Spot.Arg(0), "Value of the wrong type", $"{where(row)} of the data has {cell}")

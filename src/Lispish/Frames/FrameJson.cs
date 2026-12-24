@@ -183,11 +183,11 @@ internal static class FrameJson
                 ?? throw Shaped($"{reading.Function}: row {row} is not an array, though the header is", $"row {row} is not an array");
             if (cells.Count != names.Count)
                 throw EvalException.About(
-                    $"{reading.Function}: row {row} needs {Count(names.Count, "value")}, one per column, but it has {cells.Count}",
-                    new CallFault(Spot.Arg(0), "Row of the wrong length", $"row {row} has {Count(cells.Count, "value")}")
+                    $"{reading.Function}: row {row} needs {Suggest.Plural(names.Count, "value")}, one per column, but it has {cells.Count}",
+                    new CallFault(Spot.Arg(0), "Row of the wrong length", $"row {row} has {Suggest.Plural(cells.Count, "value")}")
                     {
                         Hint = cells.Count < names.Count
-                            ? $"Give row {row} {Count(names.Count, "value")}, with null where there is none."
+                            ? $"Give row {row} {Suggest.Plural(names.Count, "value")}, with null where there is none."
                             : $"Take the extra values out of row {row}, or add their names to the header."
                     });
             for (var i = 0; i < columns.Length; i++) columns[i][row] = cells[i];
@@ -207,8 +207,8 @@ internal static class FrameJson
                 ?? throw Shaped($"{reading.Function}: column :{names[i]} is not an array", $"column :{names[i]} is not an array")];
             if (columns[i].Length != columns[0].Length)
                 throw EvalException.About(
-                    $"{reading.Function}: column :{names[i]} needs {Count(columns[0].Length, "value")}, one per row like :{names[0]}, but it has {columns[i].Length}",
-                    new CallFault(Spot.Arg(0), "Columns of different lengths", $"column :{names[i]} has {Count(columns[i].Length, "value")}")
+                    $"{reading.Function}: column :{names[i]} needs {Suggest.Plural(columns[0].Length, "value")}, one per row like :{names[0]}, but it has {columns[i].Length}",
+                    new CallFault(Spot.Arg(0), "Columns of different lengths", $"column :{names[i]} has {Suggest.Plural(columns[i].Length, "value")}")
                     {
                         Hint = columns[i].Length < columns[0].Length
                             ? $"Give :{names[i]} one value for each row, with null where there is none."
@@ -251,8 +251,6 @@ internal static class FrameJson
             Hint = "Give an array of objects, an array of arrays whose first is the names, "
                 + "{\"columns\": [...], \"rows\": [...]}, or an object with an array of values for each name."
         });
-
-    private static string Count(int count, string word) => $"{count} {word}{(count == 1 ? "" : "s")}";
 
     public enum Shape { Records, Rows, Split, Columns }
 

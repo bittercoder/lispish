@@ -158,7 +158,7 @@ internal static class FrameCsv
             if (reader.IsBlank && columns.Length > 1) continue;
             if (fields.Count != columns.Length)
             {
-                var count = $"{fields.Count} field{(fields.Count == 1 ? "" : "s")}";
+                var count = Suggest.Plural(fields.Count, "field");
                 throw EvalException.About(
                     $"{reading.Function}: line {reader.Line} has {count}, but the header has {columns.Length}",
                     new CallFault(Spot.Arg(0), "Rows of different lengths", $"line {reader.Line} of the data has {count}")

@@ -13,32 +13,27 @@ internal static class FrameJoining
     {
         var total = 0;
         FrameType? type = null;
-        var mixed = false;
         var days = true;
         foreach (var (column, length) in parts)
         {
             total += length;
             if (column is null || AllMissing(column)) continue;
             if (column is FrameColumn.TypedColumn<DateTime> dates) days &= dates.Days;
-            var next = column.Type;
-            if (type is null || type == next) type = next;
-            else if (type == FrameType.Int && next is FrameType.Double or FrameType.Decimal) type = next;
-            else if (next != FrameType.Int || type is not (FrameType.Double or FrameType.Decimal)) mixed = true;
+            type = FrameTypes.Unify(type, column.Type);
         }
 
-        if (!mixed)
-            switch (type)
-            {
-                case FrameType.Int: return Typed<long>(parts, total, (c, m) => FrameColumn.Ints(name, c, m), null);
-                case FrameType.Double:
-                    return Typed<double>(parts, total, (c, m) => FrameColumn.Doubles(name, c, m), v => v);
-                case FrameType.Decimal:
-                    return Typed<decimal>(parts, total, (c, m) => FrameColumn.Decimals(name, c, m), v => v);
-                case FrameType.String: return Typed<string>(parts, total, (c, m) => FrameColumn.Strings(name, c, m), null);
-                case FrameType.Bool: return Typed<bool>(parts, total, (c, m) => FrameColumn.Bools(name, c, m), null);
-                case FrameType.Date:
-                    return Typed<DateTime>(parts, total, (c, m) => FrameColumn.Dates(name, c, m, days), null);
-            }
+        switch (type)
+        {
+            case FrameType.Int: return Typed<long>(parts, total, (c, m) => FrameColumn.Ints(name, c, m), null);
+            case FrameType.Double:
+                return Typed<double>(parts, total, (c, m) => FrameColumn.Doubles(name, c, m), v => v);
+            case FrameType.Decimal:
+                return Typed<decimal>(parts, total, (c, m) => FrameColumn.Decimals(name, c, m), v => v);
+            case FrameType.String: return Typed<string>(parts, total, (c, m) => FrameColumn.Strings(name, c, m), null);
+            case FrameType.Bool: return Typed<bool>(parts, total, (c, m) => FrameColumn.Bools(name, c, m), null);
+            case FrameType.Date:
+                return Typed<DateTime>(parts, total, (c, m) => FrameColumn.Dates(name, c, m, days), null);
+        }
 
         var cells = new SExprBase[total];
         var at = 0;
@@ -89,7 +84,7 @@ internal static class FrameJoining
         if (a == FrameType.Double && b == FrameType.Double) return (NoNaN(left), NoNaN(right));
         if (a == FrameType.Any || b == FrameType.Any || AllMissing(left) || AllMissing(right))
             return (Boxed(left), Boxed(right));
-        if (!IsNumber(a) || !IsNumber(b)) return null;
+        if (!a.IsNumeric() || !b.IsNumeric()) return null;
         if (a == FrameType.Double || b == FrameType.Double)
         {
             var other = a == FrameType.Double ? b : a;
@@ -100,8 +95,6 @@ internal static class FrameJoining
 
         return (ToDecimals(left), ToDecimals(right));
     }
-
-    private static bool IsNumber(FrameType type) => type is FrameType.Int or FrameType.Double or FrameType.Decimal;
 
     // Each cell as a T, or missing where read says there is none.
     private static FrameColumn Convert<T>(FrameColumn column, Func<int, (bool Ok, T Value)> read,

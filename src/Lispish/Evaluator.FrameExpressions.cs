@@ -479,7 +479,7 @@ public sealed partial class Evaluator
             throw Wrong($"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
                 + $"To mean the keyword itself, write (lit :{column.Name})", column.Written.Position,
                 "Unknown column", $"the frame has no :{column.Name} column",
-                NearName(column.Name, frame.Columns.Select(c => c.Name))
+                Suggest.DidYouMeanKeyword(column.Name, frame.Columns.Select(c => c.Name))
                 ?? $"{OneOfColumns(frame)} To mean the keyword itself, write (lit :{column.Name}).");
         }
 
@@ -494,8 +494,7 @@ public sealed partial class Evaluator
         switch (expression)
         {
             case ColumnExpression column when rows.PerGroup:
-                var summarise = rows.Frame.Column(column.Name)!.Type is FrameType.Int or FrameType.Double
-                    or FrameType.Decimal ? "sum" : "first";
+                var summarise = rows.Frame.Column(column.Name)!.Type.IsNumeric() ? "sum" : "first";
                 var needs = $"{rows.Verb}: :{column.Name} has a value in every row, but a summary needs one value for each group";
                 throw new EvalException($"{needs}. Summarise it, as ({summarise} :{column.Name})", column.Written.Position)
                 {

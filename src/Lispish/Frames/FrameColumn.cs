@@ -12,6 +12,25 @@ internal enum FrameType
     Any
 }
 
+internal static class FrameTypes
+{
+    public static bool IsNumeric(this FrameType type) => type is FrameType.Int or FrameType.Double or FrameType.Decimal;
+
+    /// <summary>The type as a program and a message write it, such as int.</summary>
+    public static string Name(this FrameType type) => type.ToString().ToLowerInvariant();
+
+    /// <summary>
+    /// The one type that values of both fit, where the first is null before there are any. An int fits a double or a
+    /// decimal column; nothing else mixes, and any other pair is of any.
+    /// </summary>
+    public static FrameType Unify(FrameType? found, FrameType next)
+    {
+        if (found is null || found == next) return next;
+        if (found == FrameType.Int && next is FrameType.Double or FrameType.Decimal) return next;
+        return next == FrameType.Int && found is FrameType.Double or FrameType.Decimal ? found.Value : FrameType.Any;
+    }
+}
+
 /// <summary>
 /// A named column of a frame, which never changes. Its cells are held in an array of their own type, with a mask of the
 /// missing ones, so that a slice or a column picked into another frame shares them.
@@ -100,7 +119,7 @@ internal abstract class FrameColumn(string name, FrameType type)
     private static readonly Func<DateTime, SExprBase> BoxDay = v => new DotNetObject(DateOnly.FromDateTime(v));
     private static readonly Func<DateTime, SExprBase> BoxTime = v => new DotNetObject(v);
 
-    // The one type that every value that is not nil fits. An int fits a double or a decimal column; nothing else mixes.
+    // The one type that every value that is not nil fits.
     private static FrameType TypeOf(IReadOnlyList<SExprBase> values)
     {
         FrameType? found = null;
@@ -119,9 +138,8 @@ internal abstract class FrameColumn(string name, FrameType type)
                 default: return FrameType.Any;
             }
 
-            if (found is null || found == next) found = next;
-            else if (found == FrameType.Int && next is FrameType.Double or FrameType.Decimal) found = next;
-            else if (next != FrameType.Int || found is not (FrameType.Double or FrameType.Decimal)) return FrameType.Any;
+            found = FrameTypes.Unify(found, next);
+            if (found == FrameType.Any) break;
         }
 
         return found ?? FrameType.Any;

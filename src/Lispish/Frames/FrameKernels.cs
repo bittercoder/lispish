@@ -15,7 +15,7 @@ internal static class FrameKernels
 {
     public static FrameColumn? Arithmetic(FrameArithmetic op, FrameColumn a, FrameColumn b)
     {
-        if (!IsNumeric(a) || !IsNumeric(b)) return null;
+        if (!a.Type.IsNumeric() || !b.Type.IsNumeric()) return null;
         if (a.Type == FrameType.Decimal && b.Type == FrameType.Double || a.Type == FrameType.Double && b.Type == FrameType.Decimal)
             return null;
 
@@ -206,9 +206,6 @@ internal static class FrameKernels
     /// <summary>The cells of a column of true and false with none missing, or an empty span for any other.</summary>
     public static ReadOnlySpan<bool> Truths(FrameColumn column) =>
         column is FrameColumn.TypedColumn<bool> { Missing.IsEmpty: true } typed ? typed.Cells : default;
-
-    private static bool IsNumeric(FrameColumn column) =>
-        column.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
 
     private static ReadOnlySpan<T> Cells<T>(FrameColumn column) => ((FrameColumn.TypedColumn<T>)column).Cells;
 

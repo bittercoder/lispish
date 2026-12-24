@@ -28,9 +28,9 @@ internal static class FrameDisplay
             {
                 var cells = new string[shown.Height + 2];
                 cells[0] = Fit(column.Name);
-                cells[1] = column.Type.ToString().ToLowerInvariant();
+                cells[1] = column.Type.Name();
                 for (var row = 0; row < shown.Height; row++) cells[row + 2] = Fit(CellText(column[row]));
-                var right = column.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
+                var right = column.Type.IsNumeric();
                 return (Cells: cells, Width: cells.Max(WidthOf), Right: right);
             }).ToList();
 
@@ -91,7 +91,7 @@ internal static class FrameDisplay
             foreach (var column in shown.Columns) json.WriteStringValue(column.Name);
             json.WriteEndArray();
             json.WriteStartArray("types");
-            foreach (var column in shown.Columns) json.WriteStringValue(column.Type.ToString().ToLowerInvariant());
+            foreach (var column in shown.Columns) json.WriteStringValue(column.Type.Name());
             json.WriteEndArray();
             json.WriteStartArray("rows");
             for (var row = 0; row < shown.Height; row++)
@@ -127,11 +127,10 @@ internal static class FrameDisplay
         }
     }
 
+    // As a file is written, but for a time, and for what only a file writes apart from Lispish's own way.
     internal static string CellText(SExprBase value) => value switch
     {
-        StringValue text => text.Value,
-        DecimalValue number => number.Value.ToString(CultureInfo.InvariantCulture),
-        DotNetObject { Value: DateOnly day } => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        StringValue or DecimalValue or DotNetObject { Value: DateOnly } => FrameText.Write(value)!,
         DotNetObject { Value: DateTime time } => time.ToString(
             time.TimeOfDay == TimeSpan.Zero ? "yyyy-MM-dd" : "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
         _ => value.ToSyntax()

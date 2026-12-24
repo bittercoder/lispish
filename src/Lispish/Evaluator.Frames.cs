@@ -65,7 +65,7 @@ public sealed partial class Evaluator
             var columns = AsFrame("f/schema", args[0]).Columns;
             return new FrameValue([
                 FrameColumn.Of("column", [.. columns.Select(c => new KeywordValue(c.Name))]),
-                FrameColumn.Of("type", [.. columns.Select(c => new KeywordValue(TypeName(c.Type)))])
+                FrameColumn.Of("type", [.. columns.Select(c => new KeywordValue(c.Type.Name()))])
             ], columns.Length);
         });
     }
@@ -96,8 +96,6 @@ public sealed partial class Evaluator
         return new MapValue(bundle.ToImmutable());
     }
 
-    private static string TypeName(FrameType type) => type.ToString().ToLowerInvariant();
-
     // What an error says at a place that is known: its kind, what to say at the caret, and what to do.
     private static Diagnostic Says(string title, string label, string? hint = null) =>
         new(title) { Primary = new Label(default, label), Hint = hint };
@@ -125,10 +123,6 @@ public sealed partial class Evaluator
     }
 
     private const string GroupedHint = "Summarise it with f/agg, or use the frame from before f/group-by.";
-
-    // "Did you mean :units?" for a column's or an option's name that is near one there is.
-    private static string? NearName(string name, IEnumerable<string> names) =>
-        Suggest.DidYouMean([.. Suggest.Similar(name, names).Select(n => ":" + n)]);
 
     // The frame that an argument of a function is, or an error that says what was given instead.
     private static FrameValue AsFrame(string function, SExprBase value, int argument = 0) => value switch
@@ -168,7 +162,7 @@ public sealed partial class Evaluator
                 ? $"{function}: there is no column :{wanted}; the columns are {ColumnList(frame)}"
                 : $"{function}: the {side} frame has no column :{wanted}; its columns are {ColumnList(frame)}",
             at, "Unknown column", $"the {(side is null ? "" : side + " ")}frame has no :{wanted} column",
-            NearName(wanted, frame.Columns.Select(c => c.Name)) ?? OneOfColumns(frame));
+            Suggest.DidYouMeanKeyword(wanted, frame.Columns.Select(c => c.Name)) ?? OneOfColumns(frame));
 
     private static string OneOfColumns(FrameValue frame) => frame.Width == 0
         ? "The frame has no columns."
@@ -264,13 +258,13 @@ public sealed partial class Evaluator
         var missing = wanted - count;
         var nils = missing is > 0 and <= 5 ? string.Concat(Enumerable.Repeat(" nil", missing)) : null;
         return EvalException.About(
-            $"{function}: column :{name} needs {Plural(wanted, "value")}, one per row like :{first}, but it has {count}",
-            new CallFault(Spot.Arg(argument), "Columns of different lengths", $"{Plural(count, "value")} for :{name}")
+            $"{function}: column :{name} needs {Suggest.Plural(wanted, "value")}, one per row like :{first}, but it has {count}",
+            new CallFault(Spot.Arg(argument), "Columns of different lengths", $"{Suggest.Plural(count, "value")} for :{name}")
             {
-                Also = [(Spot.Arg(1), $"{Plural(wanted, "value")}, one per row")],
+                Also = [(Spot.Arg(1), $"{Suggest.Plural(wanted, "value")}, one per row")],
                 Hint = missing > 0
                     ? $"Add {(missing == 1 ? "a value" : $"{missing} values")} to :{name}, or nil where there is none."
-                    : $"Take {Plural(-missing, "value")} out of :{name}, or give :{first} {-missing} more.",
+                    : $"Take {Suggest.Plural(-missing, "value")} out of :{name}, or give :{first} {-missing} more.",
                 Corrected = call => nils is not null && call[argument + 1] is VectorValue vector
                     ? CallFault.Rewrite($"Add the {(missing == 1 ? "value" : "values")} to :{name}, or nil where there is none:",
                         call, argument, Blame.Shown(vector) is var shown && vector.Count == 0
@@ -317,17 +311,15 @@ public sealed partial class Evaluator
     {
         var missing = width - count;
         return EvalException.About(
-            $"{function}: row {row} needs {Plural(width, "value")}, one per column, but it has {count}",
-            new CallFault(Spot.Arg(1, row), "Row of the wrong length", Plural(count, "value"))
+            $"{function}: row {row} needs {Suggest.Plural(width, "value")}, one per column, but it has {count}",
+            new CallFault(Spot.Arg(1, row), "Row of the wrong length", Suggest.Plural(count, "value"))
             {
-                Also = [(Spot.Arg(0), Plural(width, "column name"))],
+                Also = [(Spot.Arg(0), Suggest.Plural(width, "column name"))],
                 Hint = missing > 0
                     ? $"Add {(missing == 1 ? "a value" : $"{missing} values")} to row {row}, or nil where there is none."
-                    : $"Take {Plural(-missing, "value")} out of row {row}, or add {(-missing == 1 ? "a column name" : "column names")}."
+                    : $"Take {Suggest.Plural(-missing, "value")} out of row {row}, or add {(-missing == 1 ? "a column name" : "column names")}."
             });
     }
-
-    private static string Plural(int count, string word) => $"{count} {word}{(count == 1 ? "" : "s")}";
 
     // Each item is a row, as its names and values. The columns are the names in the order they are first seen, except
     // that where every item is a map, which has no order, they are sorted.

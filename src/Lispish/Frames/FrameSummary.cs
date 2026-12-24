@@ -37,9 +37,9 @@ internal abstract class FrameSummariser
         }
 
         var name = kind.ToString().ToLowerInvariant();
-        if (column.Type is not (FrameType.Int or FrameType.Double or FrameType.Decimal or FrameType.Any))
+        if (!column.Type.IsNumeric() && column.Type != FrameType.Any)
             throw new EvalException(
-                $"{name} needs numbers, but {what} is a {column.Type.ToString().ToLowerInvariant()} column", default);
+                $"{name} needs numbers, but {what} is a {column.Type.Name()} column", default);
 
         return (kind, column.Type) switch
         {

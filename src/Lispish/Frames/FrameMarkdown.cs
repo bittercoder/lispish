@@ -148,7 +148,7 @@ internal static class FrameMarkdown
     {
         if (frame.Width == 0) return;
         Line(i => Escape(frame.Columns[i].Name));
-        Line(i => frame.Columns[i].Type is FrameType.Int or FrameType.Double or FrameType.Decimal ? "---:" : "---");
+        Line(i => frame.Columns[i].Type.IsNumeric() ? "---:" : "---");
         for (var row = 0; row < frame.Height; row++)
             Line(i => Escape(FrameText.Write(frame.Columns[i][row]) ?? ""));
 

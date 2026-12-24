@@ -190,7 +190,7 @@ public sealed partial class Evaluator
             var written = summary.Written as List;
             var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
             var of = written is { Count: > 1 } ? written[1].ToSyntax() : "it";
-            var numeric = values is null || values.Type is FrameType.Int or FrameType.Double or FrameType.Decimal;
+            var numeric = values is null || values.Type.IsNumeric();
             var message = broke.Detail.StartsWith(rows.Verb, StringComparison.Ordinal) ? broke.Detail : $"{rows.Verb}: {broke.Detail}";
             if (summary.Kind is FrameSummaryKind.Min or FrameSummaryKind.Max)
                 throw Wrong(message.Replace("f/sort-by: ", ""), at, "Values that cannot be compared", "not all of these can be compared",
@@ -200,7 +200,7 @@ public sealed partial class Evaluator
                 InExpansion = true,
                 Details = Says("Type mismatch",
                     numeric || values!.Type == FrameType.Any ? "not all of this is numbers"
-                        : $"this is a {TypeName(values.Type)} column",
+                        : $"this is a {values.Type.Name()} column",
                     $"To count the values, use (count {of}) or (n-distinct {of}).") with { Text = message }
             };
         }
