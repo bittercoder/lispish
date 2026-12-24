@@ -105,4 +105,15 @@ public class BuiltInModuleTests
 
         Assert.Equal(["'nope' is not defined"], messages);
     }
+
+    [Fact]
+    public void TheSummariesOfAnExpressionAreNotUndefined()
+    {
+        using var client = Open(Require
+            + "(f/agg (f/group-by df :a (:b (+ :a 1))) :s (sum :a) :m (mean :a) :d (median :a) :n (n-distinct :a))\n"
+            + "(f/with df :share (/ :a (sum :a)))\n(f/where df (> :a (mean :a)))");
+
+        Assert.Empty(client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+            .Select(d => (string)d!["message"]!));
+    }
 }

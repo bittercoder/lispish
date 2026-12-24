@@ -215,7 +215,7 @@ internal sealed partial class Server
         known.UnionWith(ImportedNames(text, syntax.Top));
         known.UnionWith(ProtocolFunctions(text, syntax.Top).Keys);
         // The words that the expressions of a data frame's verbs are written with.
-        if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit"]);
+        if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
 
         var usesWebHost = file.UsesWebHost || _workspace.Files.Any(f => f.UsesWebHost);
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
