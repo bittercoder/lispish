@@ -65,24 +65,69 @@
             (append (if guarded (list :when (named (list (nth 4 clause)))) '())
                     (list (named body))))))
 
+(define %server-kinds '("init" "call" "tell" "info" "terminate"))
+
+(define (%server-fail part title message hint)
+  (%syntax-error part title (str "defserver: " message) message hint))
+
+(define (%server-article kind)
+  (if (some (lambda (k) (equals k kind)) '("init" "info")) "an" "a"))
+
+; The shape of each kind of clause, to show one that doesn't have it.
+(define (%server-shape kind)
+  (cond (equals kind "init") "(init (parameter...) body...)"
+        (equals kind "terminate") "(terminate reason state body...)"
+        :else (str "(" kind " pattern state body...)")))
+
+(define (%server-misshapen clause kind)
+  (%server-fail clause "Bad clause"
+                (str (%server-article kind) " " kind " clause is " (%server-shape kind)) nil))
+
 ; Only a call, tell or info clause takes a guard, after the state.
 (define (%server-check-clause clause)
+  (unless (and (list? clause) (not (empty? clause)) (symbol? (first clause)))
+    (%server-fail clause "Bad clause"
+                  (str "a clause is a list that starts with init, call, tell, info or terminate, not " (pr-str clause))
+                  nil))
   (let (kind (str (first clause))
-        fail (lambda (message) (%union-fail "defserver" message)))
-    (cond (equals kind "init") nil
+        fail (lambda (message) (%server-fail clause "Bad clause" message nil))
+        state-name (lambda ()
+                     (unless (symbol? (nth 2 clause))
+                       (fail (str (%server-article kind) " " kind " clause takes a name for the state, not "
+                                  (pr-str (nth 2 clause)))))))
+    (unless (some (lambda (k) (equals k kind)) %server-kinds)
+      (%unknown-word (first clause) "Unknown clause" (str "defserver: unknown clause " kind)
+                     (str "defserver has no " kind " clause") %server-kinds "clauses"))
+    (cond (equals kind "init")
+          (unless (and (> (count clause) 1) (list? (second clause))) (%server-misshapen clause kind))
           (equals kind "terminate")
-          (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
-            (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"))
+          (do (when (some (lambda (form) (equals form :when)) (take 2 (drop 2 clause)))
+                (fail "a terminate clause cannot have a :when guard. Test the value with when or cond in its body"))
+            (when (< (count clause) 3) (%server-misshapen clause kind))
+            (state-name))
           (some (lambda (form) (equals form :when)) (take 1 (drop 2 clause)))
           (fail (str "write :when after the state name: (" kind " pattern state :when test body...)"))
           (%server-guarded? clause)
-          (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body"))
-                (awaits? (nth 4 clause))
-                (fail (str "a " kind " clause's guard cannot await. Await in the body instead"))))))
+          (do (cond (< (count clause) 6) (fail (str "a " kind " clause with :when needs a test and a body"))
+                    (awaits? (nth 4 clause))
+                    (fail (str "a " kind " clause's guard cannot await. Await in the body instead")))
+            (state-name))
+          (< (count clause) 4) (%server-misshapen clause kind)
+          :else (state-name))))
+
+; There is one init and at most one terminate, as only the first would be used.
+(define (%server-check-once clauses kind)
+  (let (found (apply list (filter (lambda (clause) (equals (str (first clause)) kind)) clauses)))
+    (when (> (count found) 1)
+      (%syntax-error (second found) "Clause written twice" (str "defserver: there is more than one " kind " clause")
+                     (str "a second " kind " clause") (str "Keep one " kind " clause.")
+                     (first found) "the first one"))))
 
 (defmacro defserver (name & clauses)
   "Defines name as the function of a process, which is started with (spawn name argument...). Its clauses are init, which gives the first state, and call, tell, info and terminate, whose patterns are those of match. A call, tell or info clause may have :when test after its state name."
-  (let (clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
+  (let (_ (doseq (clause clauses) (%server-check-clause clause))
+        _ (doseq (kind '("init" "terminate")) (%server-check-once clauses kind))
+        clauses-of (lambda (kind) (filter (lambda (clause) (equals (str (first clause)) kind)) clauses))
         init (first (clauses-of "init"))
         terminate (first (clauses-of "terminate"))
         handler (gensym "handler")
@@ -97,8 +142,6 @@
                         `(:else (noreply ,state))
                         `(:else (%union-fail "defserver" (str "no " ,of " clause fits " (pr-str ,message)))))))
     (when (nil? init) (%union-fail "defserver" "needs an (init (params) body...) clause"))
-    (doseq (clause clauses)
-      (%server-check-clause clause))
     `(define-async (,name & ,args)
        (let (,handler (async-lambda (,kind ,message ,state)
                         (cond (equals ,kind :call) (match ,message ,@(arms "call") ,@(otherwise "call"))

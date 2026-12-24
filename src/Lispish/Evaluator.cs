@@ -94,6 +94,7 @@ public sealed partial class Evaluator
 
         DefineComparisons();
         DefineListFunctions();
+        DefineSyntaxErrors();
         DefineProtocols();
         DefineReflection();
         DefineNamespaces();
