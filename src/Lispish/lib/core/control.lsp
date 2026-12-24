@@ -11,6 +11,10 @@
   "Evaluates the body if test is false, and gives nil if not."
   `(if ,test nil (do ,@body)))
 
+; For a function that takes one optional argument by way of & more, which would otherwise ignore the rest.
+(define (%too-many who shape)
+  (raise-error (str who ": too many arguments; it is " shape)))
+
 ; (-> x (f a) g) is (g (f x a)): each step takes what came before as its first argument.
 (defmacro -> (x & steps)
   "Threads x through the steps, each taking what came before as its first argument: (-> x (f a) g) is (g (f x a))."

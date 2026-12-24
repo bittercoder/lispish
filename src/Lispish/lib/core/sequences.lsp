@@ -36,6 +36,8 @@
 ; item. Without an initial value the first item is the start, and no items at all give nil.
 (define (reduce f x & more)
   "Folds the items into one value: f is given the total so far and the next item. Without an initial value the first item is the start, and no items give nil."
+  (unless (or (empty? more) (empty? (rest more)))
+    (%too-many "reduce" "(reduce f items) or (reduce f initial items)"))
   (let (loop (lambda (total items)
                (if (empty? items) total (loop (f total (first items)) (rest items)))))
     (if (empty? more)
@@ -47,6 +49,8 @@
 ; step, stopping before end. With no end it never stops, so take what is needed.
 (define (range & bounds)
   "Numbers counting up, or down for a negative step, stopping before end: (range), (range end), (range start end) or (range start end step). With no end it never stops, so take what is needed."
+  (when (> (.Count bounds) 3)
+    (%too-many "range" "(range), (range end), (range start end) or (range start end step)"))
   (let (count (.Count bounds)
         start (if (< count 2) 0 (first bounds))
         end (cond (= count 0) nil

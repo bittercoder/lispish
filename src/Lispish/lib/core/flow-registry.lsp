@@ -31,10 +31,15 @@
                                                               :label (get e :label) :loc (get (get e :node) :loc)))
                                         (get view :nodes))))))
 
-(define-async (flow/control fl action)
+(define (flow/control fl action)
   "Pauses, resumes or stops a running flow (action is \"pause\", \"resume\" or \"stop\") and gives its flow/info once it has done so."
+  (%frun-flow "flow/control" fl)
+  (unless (some (lambda (a) (equals a action)) '("pause" "resume" "stop"))
+    (raise-error (str "flow/control: the action is \"pause\", \"resume\" or \"stop\", not " (pr-str action))))
+  (%freg-control fl action))
+
+(define-async (%freg-control fl action)
   (await (cond (equals action "pause") (flow/pause fl)
                (equals action "resume") (flow/resume fl)
-               (equals action "stop") (flow/stop fl)
-               :else (raise-error (str "flow/control: the action is pause, resume or stop, got " (pr-str action)))))
+               :else (flow/stop fl)))
   (flow/info fl))

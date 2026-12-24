@@ -32,9 +32,9 @@
        (or (as System.Collections.IList x) (.GetMethod (.GetType x) "IsSubsetOf"))))
 
 ; The value for a key, or else the default, which is nil if none is given.
-(define (get dictionary key & default)
+(define (get dictionary key &optional default)
   "The value for a key in a dictionary, or else the default, which is nil if none is given."
-  (cond (hash-map? dictionary) (%map-get dictionary key (if (empty? default) nil (first default)))
+  (cond (hash-map? dictionary) (%map-get dictionary key default)
         (or (%sequence-or-string? dictionary) (set? dictionary) (%set-or-list? dictionary))
         (raise-error nil :blame dictionary :expected "a dictionary")
         (check-on-error dictionary (as System.Collections.IEnumerable dictionary) "a dictionary"
@@ -42,8 +42,7 @@
         (if (as System.Collections.Generic.IDictionary<string,object> dictionary)
             (.Item (as System.Collections.Generic.IDictionary<string,object> dictionary) key)
             (.Item dictionary key))
-        (empty? default) nil
-        :else (first default)))
+        :else default))
 
 ; Adds the key or replaces its value, and gives back the value.
 (define (put! dictionary key value)

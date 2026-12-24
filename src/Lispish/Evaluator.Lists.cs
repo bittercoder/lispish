@@ -38,6 +38,8 @@ public sealed partial class Evaluator
             signature: "x", doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
+        DefineBuiltin("%seqable?", args => Boolean(args[0] is NilValue or MapValue or SetValue
+            or DotNetObject { Value: System.Collections.IEnumerable } || args[0] is ISequence && Sequences.IsSequence(args[0])));
         DefineSequenceFunction("take", WholeNumber, Take, "n coll", "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
         DefineSequenceFunction("drop", WholeNumber, Drop, "n coll", "Gives a lazy sequence of coll without its first n items.");
         DefineMap();

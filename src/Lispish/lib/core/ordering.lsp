@@ -9,6 +9,7 @@
 ; argument comes before its second, as > does for largest first. Equal items stay in their original order.
 (define (sort x & more)
   "Puts the items in order, smallest first. With before?, which says whether its first argument comes before its second, uses that instead. Equal items stay in their original order."
+  (unless (or (empty? more) (empty? (rest more))) (%too-many "sort" "(sort items) or (sort before? items)"))
   (let (before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
         merge (lambda (a b done)

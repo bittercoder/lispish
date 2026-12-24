@@ -28,6 +28,7 @@
 ; (join coll) or (join separator coll).
 (define (join x & more)
   "The items of coll as text: (join coll), or (join separator coll) with the separator between each."
+  (unless (or (empty? more) (empty? (rest more))) (%too-many "join" "(join coll) or (join separator coll)"))
   (if (empty? more)
       (System.String:Join "" (map to-str x))
       (System.String:Join (to-str x) (map to-str (first more)))))
@@ -36,21 +37,21 @@
 (define (%spaced xs) (join " " (map (lambda (x) (if (equals x nil) "nil" x)) xs)))
 
 ; Padding to a width. The character to pad with is a space unless one is given.
-(define (pad-left width x & fill)
+(define (pad-left width x &optional (fill #\space))
   "x as text, padded on the left to the width. The character to pad with is a space unless one is given."
-  (.PadLeft (str x) width (if (empty? fill) #\space (first fill))))
+  (.PadLeft (str x) width fill))
 
-(define (pad-right width x & fill)
+(define (pad-right width x &optional (fill #\space))
   "x as text, padded on the right to the width. The character to pad with is a space unless one is given."
-  (.PadRight (str x) width (if (empty? fill) #\space (first fill))))
+  (.PadRight (str x) width fill))
 
 ; Where the space cannot be even, the extra is on the right.
-(define (center width x & fill)
+(define (center width x &optional (fill #\space))
   "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right."
   (let (text (str x)
         length (.Length text)
         left (System.Convert:ToInt32 (System.Math:Floor (double (/ (+ width length) 2)))))
-    (pad-right width (apply pad-left left text fill) (if (empty? fill) #\space (first fill)))))
+    (pad-right width (pad-left left text fill) fill)))
 
 ; A number padded with zeros keeps its sign in front of them.
 (define (zero-pad width text)

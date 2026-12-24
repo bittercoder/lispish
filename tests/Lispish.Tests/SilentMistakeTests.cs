@@ -123,4 +123,43 @@ public sealed class SilentMistakeTests
         Assert.Contains($"input:1:{column}", said);
         Assert.Contains(caret, said);
     }
+
+    // None of these waits for the task, which is where the error used to stay.
+    [Theory]
+    [InlineData("(onto-chan! 5 (list 1))", "1:13", "a channel")]
+    [InlineData("(onto-chan! (chan) 5)", "1:20", "a collection")]
+    [InlineData("(to-chan 5)", "1:10", "a collection")]
+    [InlineData("(to-chan \"ab\")", "1:10", "a collection")]
+    [InlineData("(flow/control 5 \"pause\")", "1:1", "expected a running flow")]
+    public void A_function_that_starts_work_checks_what_it_is_given_first(string source, string at, string expected)
+    {
+        var said = Rendered(source);
+        Assert.Contains(expected, said);
+        Assert.Contains($"input:{at}", said);
+    }
+
+    [Theory]
+    [InlineData(":pause")]
+    [InlineData("\"nope\"")]
+    public void Flow_control_refuses_an_action_it_does_not_have(string action) => Assert.Contains(
+        "flow/control: the action is \"pause\", \"resume\" or \"stop\"",
+        Rendered($"(define f (flow/start (flow f (a (flow/source (list 1))) (b (flow/sink (lambda (x) x)) :in a))))\n(flow/control f {action})"));
+
+    [Theory]
+    [InlineData("(onto-chan! (chan 1) (list 1) :keep)", "onto-chan!: unknown option :keep")]
+    [InlineData("(reduce + 1 (list 1) 5)", "reduce: too many arguments")]
+    [InlineData("(range 1 2 3 4)", "range: too many arguments")]
+    [InlineData("(join \",\" (list 1) 5)", "join: too many arguments")]
+    [InlineData("(sort > (list 1 2) 9)", "sort: too many arguments")]
+    [InlineData("(pad-left 5 \"a\" #\\. #\\x)", "Wrong number of arguments")]
+    [InlineData("(pad-right 5 \"a\" #\\. #\\x)", "Wrong number of arguments")]
+    [InlineData("(center 5 \"a\" #\\. 1)", "Wrong number of arguments")]
+    [InlineData("(get {:a 1} :b 2 3)", "Wrong number of arguments")]
+    [InlineData("(stop-server :normal 1 2 3)", "stop-server: too many arguments")]
+    public void An_argument_too_many_is_an_error_at_the_call(string source, string message)
+    {
+        var said = Rendered(source);
+        Assert.Contains(message, said);
+        Assert.Contains("input:1:1", said);
+    }
 }

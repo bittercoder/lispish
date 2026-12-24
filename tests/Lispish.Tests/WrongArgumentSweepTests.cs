@@ -115,7 +115,8 @@ public class WrongArgumentSweepTests
         {
             try
             {
-                Use(evaluator.EvalAll(call));
+                // Parsed apart, so that thousands of calls don't push other tests' text out of what is kept.
+                Use(evaluator.Eval(Parser.Parse(call)));
             }
             catch (Exception error)
             {

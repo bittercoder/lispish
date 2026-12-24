@@ -70,6 +70,8 @@
 
 (define (stop-server reason value & more)
   "What a server clause gives to end the server with the reason: (stop-server reason state), or (stop-server reason value state) to answer a call first."
+  (unless (or (empty? more) (empty? (rest more)))
+    (%too-many "stop-server" "(stop-server reason state) or (stop-server reason value state)"))
   (if (empty? more) (list :stop reason value) (list :stop-reply reason value (first more))))
 
 ; (call server request [milliseconds]) asks a server and waits for its answer, 5 seconds unless told. The server is a pid

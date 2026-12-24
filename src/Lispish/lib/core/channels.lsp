@@ -18,10 +18,17 @@
 
 ; (onto-chan! ch coll [:keep-open]) puts each item of coll on the channel, waiting for room, and closes it when done unless
 ; :keep-open is given. It gives a task, which is true once the items have all been put, and false if the channel was closed.
-(define-async (onto-chan! ch coll & options)
+(define (onto-chan! ch coll & options)
   "Puts each item of coll on the channel, and closes it when done unless :keep-open is given. Gives a task for whether every item was accepted."
-  (let (keep-open? (some (lambda (o) (equals o :keep-open)) options)
-        accepted (atom true))
+  (check-arg ch (chan? ch) "a channel")
+  (check-arg coll (%seqable? coll) "a collection")
+  (doseq (option options)
+    (unless (equals option :keep-open)
+      (raise-error (str "onto-chan!: unknown option " (pr-str option)) :hint "Its only option is :keep-open.")))
+  (%onto-chan ch coll (not (empty? options))))
+
+(define-async (%onto-chan ch coll keep-open?)
+  (let (accepted (atom true))
     (try
       (doseq (x coll)
         (when (deref accepted)
@@ -33,6 +40,7 @@
 ; (to-chan coll) makes a channel that gives the items of coll, and then closes.
 (define (to-chan coll)
   "Makes a channel that gives the items of coll in turn and then closes."
+  (check-arg coll (%seqable? coll) "a collection")
   (let (ch (chan 1))
     (onto-chan! ch coll)
     ch))
