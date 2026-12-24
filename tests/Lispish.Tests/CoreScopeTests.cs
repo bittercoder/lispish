@@ -184,4 +184,14 @@ public sealed class CoreScopeTests
             (pipeline p (list 1) (flow/twice inc) (ch/each println))
             (get (get (get p :nodes) 'inc) :op)
             """));
+
+    [Fact]
+    public void A_value_is_displayed_by_the_language_whatever_the_program_defines()
+    {
+        Run("(define (%display-parts x) \"mine\")");
+
+        var display = _evaluator.DisplayOf(_evaluator.EvalAll("""(show-html "<b>hi</b>")"""));
+
+        Assert.Equal("<b>hi</b>", display!.PlainText);
+    }
 }

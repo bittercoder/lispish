@@ -31,12 +31,14 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
 {
     private readonly CancellationToken _stopping = stopping;
     private Evaluator Evaluator => evaluator;
-    private readonly SExprBase _registered = evaluator.EvalAll("flow/registered");
-    private readonly SExprBase _find = evaluator.EvalAll("flow/find");
-    private readonly SExprBase _info = evaluator.EvalAll("flow/info");
-    private readonly SExprBase _inspect = evaluator.EvalAll("flow/inspect");
-    private readonly SExprBase _graph = evaluator.EvalAll("flow/graph-info");
-    private readonly SExprBase _subscribe = evaluator.EvalAll("flow/subscribe");
+    private readonly SExprBase _registered = evaluator.CoreValue("flow/registered")!;
+    private readonly SExprBase _find = evaluator.CoreValue("flow/find")!;
+    private readonly SExprBase _info = evaluator.CoreValue("flow/info")!;
+    private readonly SExprBase _inspect = evaluator.CoreValue("flow/inspect")!;
+    private readonly SExprBase _graph = evaluator.CoreValue("flow/graph-info")!;
+    private readonly SExprBase _drain = evaluator.CoreValue("flow/drain")!;
+    private readonly SExprBase _control = evaluator.CoreValue("flow/control")!;
+    private readonly SExprBase _subscribe = evaluator.CoreValue("flow/subscribe")!;
     private int _subscriptions;
 
     public int Subscriptions => Volatile.Read(ref _subscriptions);
@@ -84,11 +86,12 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
             if (action is not ("pause" or "resume" or "drain" or "stop"))
                 return Results.Json(new { error = "the action is pause, resume, drain or stop" }, statusCode: 400);
             if (Find(id) is not { } fl) return Results.NotFound();
-            // drain waits for the end of the flow, so it is not waited for.
-            var call = action == "drain" ? $"(do (flow/drain (flow/find {id})) (flow/info (flow/find {id})))" : $"(await (flow/control (flow/find {id}) \"{action}\"))";
             try
             {
-                return Json(await evaluator.EvalAllAsync(call));
+                // drain's task is for the end of the flow, so it is not waited for.
+                if (action != "drain") return Json(await evaluator.CallAndAwait(_control, fl, new StringValue(action)));
+                evaluator.Call(_drain, fl);
+                return Json(evaluator.Call(_info, fl));
             }
             catch (EvalException e)
             {

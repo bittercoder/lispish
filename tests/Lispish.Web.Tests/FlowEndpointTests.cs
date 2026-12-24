@@ -222,6 +222,28 @@ public class FlowEndpointTests
     }
 
     [Fact]
+    public async Task The_endpoints_call_the_languages_functions_whatever_the_program_defines()
+    {
+        await using var host = await Start(new FlowEndpointOptions { AllowControl = true }, Program + """
+            (define (flow/registered) "mine")
+            (define (flow/find id) "mine")
+            (define (flow/info fl) "mine")
+            (define (flow/control fl action) "mine")
+            (define (flow/drain fl) "mine")
+            """);
+        async Task<string> Act(string action)
+        {
+            var response = await host.Client.PostAsync("/_lispish/flows/1/control", new StringContent($$"""{"action":"{{action}}"}""", System.Text.Encoding.UTF8, "application/json"));
+            return (await Json(response)).GetProperty("status").GetString()!;
+        }
+
+        var list = await Json(await host.Client.GetAsync("/_lispish/flows"));
+        Assert.Equal("svc", list[0].GetProperty("name").GetString());
+        Assert.Equal("paused", await Act("pause"));
+        Assert.Contains(await Act("drain"), new[] { "draining", "completed" });
+    }
+
+    [Fact]
     public async Task Other_interfaces_need_an_explicit_option()
     {
         var evaluator = LispishWeb.NewEvaluator();

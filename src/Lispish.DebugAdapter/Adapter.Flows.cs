@@ -19,16 +19,9 @@ internal sealed partial class Adapter
     private IReadOnlyList<SExprBase> RegisteredFlows() =>
         _evaluator is null ? [] : Debugger.Quietly(() => CallGlobal("flow/registered")) is IEnumerable<SExprBase> flows ? [..flows] : [];
 
-    // The functions of the flow library, found once.
-    private readonly Dictionary<string, SExprBase> _functions = [];
-
-    private SExprBase CallGlobal(string name, params SExprBase[] arguments)
-    {
-        SExprBase? function;
-        lock (_functions)
-            if (!_functions.TryGetValue(name, out function)) _functions[name] = function = _evaluator!.EvalAll(name);
-        return _evaluator!.Call(function, arguments);
-    }
+    // Calls a function of the flow library, which is the language's whatever the program being debugged defines.
+    private SExprBase CallGlobal(string name, params SExprBase[] arguments) =>
+        _evaluator!.Call(_evaluator.CoreValue(name)!, arguments);
 
     // Whether there is a flow to show. A flow library that fails is not allowed to take the other scopes with it.
     private bool HasFlows()

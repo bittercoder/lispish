@@ -16,9 +16,8 @@ public sealed partial class Evaluator
     /// </summary>
     public Display? DisplayOf(SExprBase value)
     {
-        var quoted = new List([new Symbol("quote"), value]);
-        if (!_core.TryLookup("%display-parts", out _)) return null;
-        var parts = TaskSight.Glance(() => Eval(new List([new Symbol("%display-parts"), quoted])));
+        if (CoreValue("%display-parts") is not { } displayParts) return null;
+        var parts = TaskSight.Glance(() => Call(displayParts, value));
         if (parts is not List { Count: 2 } pair || pair[1] is not List entries) return null;
 
         var bundle = new List<KeyValuePair<string, string>>();

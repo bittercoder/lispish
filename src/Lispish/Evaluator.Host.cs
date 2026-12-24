@@ -27,6 +27,16 @@ public sealed partial class Evaluator
             }
         }));
 
+    /// <summary>
+    /// What the language binds the name to, whatever the program defines, or null. A host that calls a function of the
+    /// language takes it from here, and does not evaluate its name where the program's definitions are seen.
+    /// </summary>
+    internal SExprBase? CoreValue(string name) => _core.TryLookup(name, out var value) ? value : null;
+
+    /// <summary>Calls a function that gives a task, and awaits it without blocking the thread.</summary>
+    internal async Task<SExprBase> CallAndAwait(SExprBase function, params SExprBase[] arguments) =>
+        await AwaitValue(Call(function, arguments), List.Empty);
+
     /// <summary>Calls a Lispish function, from any thread.</summary>
     public SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);
 

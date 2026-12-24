@@ -140,7 +140,6 @@ internal sealed partial class Adapter(JsonRpc rpc)
                 $"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error)}"),
             UnseenFailed = said => Output("stderr", said + "\n")
         };
-        lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
         _debugger.Stopped += OnStopped;
         _debugger.FlowStepped += OnFlowStepped;

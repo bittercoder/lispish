@@ -48,6 +48,19 @@ public sealed partial class AdapterTests
     private static JsonNode Named(JsonArray variables, string name) =>
         variables.Single(v => v!["name"]!.GetValue<string>() == name)!;
 
+    [Fact]
+    public void TheFlowsScopeCallsTheLanguagesFunctionsWhateverTheProgramDefines()
+    {
+        var path = Program(Jammed.Replace(
+            "(define gate (promise-chan))",
+            "(define gate (promise-chan)) (define (flow/registered) (list)) (define (flow/inspect fl) nil)"));
+        Start(path, null, (path, [JammedLine]));
+        _client.Event("stopped");
+
+        Assert.Equal("demo (running)", Assert.Single(Variables(FlowsScope()))!["name"]!.GetValue<string>());
+        Finish();
+    }
+
     private JsonNode Body(string command, JsonObject? arguments = null)
     {
         var response = _client.Request(command, arguments);
