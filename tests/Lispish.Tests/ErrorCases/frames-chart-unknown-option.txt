@@ -7,3 +7,5 @@ error: Unknown option
 f/bar: there is no option :titel; the options are :x :y :series :title :width :height :theme
 
 Did you mean :title?
+
+    (f/bar t :x :fruit :y :units :title "Sales")
