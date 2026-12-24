@@ -4,8 +4,12 @@ error: defserver: a clause must give (reply value state), (noreply state) or (st
   │
 2 │ (define c (spawn counter 0))
   │           ^^^^^^^^^^^^^^^^^
-error: call: the server ended before it answered: :noproc
+error: Server ended
   ┌─ server-no-reply.lsp:3:30
   │
 3 │ (define-async (go-) (println (await (call c :get))))
-  │                              ^^^^^^^^^^^^^^^^^^^^^
+  │                              ^^^^^^^^^^^^^^^^^^^^^ this call was not answered
+
+call: the server ended before it answered: (:error "defserver: a clause must give (reply value state), (noreply state) or (stop-server reason state), not 0")
+
+The server crashed or stopped before it replied. A crash is reported where it happens.

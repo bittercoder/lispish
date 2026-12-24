@@ -632,6 +632,5 @@ src/Lispish/lib/core/numbers.lsp | (check-on-error b (number? b) "a number" (che
 src/Lispish/lib/core/numbers.lsp | (check-on-error x (number? x) "a number" (not (even? x)))
 src/Lispish/lib/core/numbers.lsp | (check-on-error x (number? x) "a number" (zero? (rem x 2)))
 src/Lispish/lib/core/numbers.lsp | (raise-error "Division by zero" :title "Division by zero" :blame b :label "this is zero" :exception (new System.DivideByZeroException "Division by zero"))
-src/Lispish/lib/core/processes.lsp | (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))
 src/Lispish/lib/core/processes.lsp | (throw (new System.TimeoutException (str "call: no answer in " timeout " milliseconds")))
 src/Lispish/lib/core/servers.lsp | (throw e)

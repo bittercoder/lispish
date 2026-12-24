@@ -144,7 +144,6 @@ require-error: next-step: audit D/F: says what is wrong, not what to do now
 require-error: title: audit D: the whole message is the title, not a short kind
 select-empty: label: audit D: nothing is written under the caret
 select-empty: next-step: audit D/F: says what is wrong, not what to do now
-server-no-reply: label: audit D: nothing is written under the caret
 server-no-reply: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: title: audit D: the whole message is the title, not a short kind
 server-unknown-msg: next-step: audit D/F: says what is wrong, not what to do now

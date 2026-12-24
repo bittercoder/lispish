@@ -90,22 +90,40 @@
 
 (define-async (%ask server request timeout)
   (if (%in-process?)
-      (await (%call server request timeout))
+      (%call-answer (await (%call server request timeout)))
       (let (answer (promise-chan))
         (spawn (async-lambda ()
-                 (try (let (value (await (%call server request timeout)))
-                        (>! answer (vector true value)))
+                 (try (let (said (await (%call server request timeout)))
+                        (>! answer (vector true said)))
                    (catch System.Exception e (>! answer (vector false e))))))
         (let (outcome (<! answer))
-          (if (nth 0 outcome) (nth 1 outcome) (throw (nth 1 outcome)))))))
+          (if (nth 0 outcome) (%call-answer (nth 1 outcome)) (%call-failed (nth 1 outcome)))))))
+
+; What stopped the process that was asking for a caller outside one, raised again for that caller.
+(define (%call-failed e)
+  (raise-error (.Message e) :title "Call failed" :label "this call failed"
+               :hint "Check that the server is running and that the pid or name is its own."
+               :exception e))
+
+; What %call gives: the server's answer, or why it ended without one. The error is raised here, by whoever asked, so that
+; it is shown the same from inside a process and outside one. The reason a server crashed ends in where it did, which the
+; report of the crash shows, so it is left out.
+(define (%call-answer outcome)
+  (if (nth 0 outcome)
+      (nth 1 outcome)
+      (let (message (str "call: the server ended before it answered: "
+                         (System.Text.RegularExpressions.Regex:Replace (pr-str (nth 1 outcome)) " \\([^()]*line \\d+, column \\d+\\)" "")))
+        (raise-error message
+                     :title "Server ended" :label "this call was not answered"
+                     :hint "The server crashed or stopped before it replied. A crash is reported where it happens."
+                     :exception (new System.InvalidOperationException message)))))
 
 (define-async (%call server request timeout)
   (let (pid (if (pid? server) server (or (whereis server) (throw (new System.InvalidOperationException (str "call: no server is registered as " (pr-str server))))))
         ref (monitor pid))
     (send pid (list :call (self) ref request))
-    (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) value)
-      (list :down r from reason) :when (equals r ref)
-      (throw (new System.InvalidOperationException (str "call: the server ended before it answered: " (pr-str reason))))
+    (receive (list :reply r value) :when (equals r ref) (do (demonitor ref) (vector true value))
+      (list :down r from reason) :when (equals r ref) (vector false reason)
       (after timeout
         (demonitor ref)
         (throw (new System.TimeoutException (str "call: no answer in " timeout " milliseconds")))))))

@@ -731,11 +731,13 @@ internal sealed class ProcessSystem
                 return;
             }
 
-            // It ended before it could be told of the link, so it is as if it had not been there.
+            // It ended before it could be told of the link, but it was there when the link was made, and may have ended
+            // on a message sent since, so what is told is why it ended.
+            var reason = to.Reason;
             RunOn(from, () =>
             {
                 from.RelatedIfAny?.Links.Remove(to);
-                SignalHere(from, to.Pid, NoProc, kill: false);
+                SignalHere(from, to.Pid, reason, kill: false);
             });
         });
     }
@@ -767,10 +769,13 @@ internal sealed class ProcessSystem
                 return;
             }
 
+            // It ended before it could be told of the monitor, but it was there when the monitor was made, and may have
+            // ended on a message sent since, so what is told is why it ended.
+            var reason = target.Reason;
             RunOn(watcher, () =>
             {
                 watcher.RelatedIfAny?.Watching.Remove(reference.Id);
-                watcher.Mailbox.Post(Down(reference, target.Pid, NoProc));
+                watcher.Mailbox.Post(Down(reference, target.Pid, reason));
             });
         });
         return reference;
