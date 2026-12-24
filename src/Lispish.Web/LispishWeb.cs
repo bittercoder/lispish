@@ -34,12 +34,12 @@ public static class LispishWeb
         var state = States.GetOrCreateValue(evaluator);
 
         // (configure-services (lambda (services) ...)) is run with the IServiceCollection before the server is built.
-        evaluator.Define("configure-services", args => Hook(args, "configure-services", state.ServiceHooks));
+        evaluator.DefineInCore("configure-services", args => Hook(args, "configure-services", state.ServiceHooks));
         // (configure-app (lambda (app) ...)) is run with the WebApplication, after Wolverine's endpoints are mapped.
-        evaluator.Define("configure-app", args => Hook(args, "configure-app", state.AppHooks));
-        evaluator.Define("endpoint-name", args => new Symbol(EndpointName(args)));
+        evaluator.DefineInCore("configure-app", args => Hook(args, "configure-app", state.AppHooks));
+        evaluator.DefineInCore("endpoint-name", args => new Symbol(EndpointName(args)));
         // (serve [:urls "http://localhost:5000"]) serves until the program is stopped.
-        evaluator.Define("serve", args => Serve(evaluator, args));
+        evaluator.DefineInCore("serve", args => Serve(evaluator, args));
 
         // Namespaces can only be imported from assemblies that are loaded.
         _ = new[]
@@ -56,7 +56,8 @@ public static class LispishWeb
         // where the program called it.
         var source = reader.ReadToEnd();
         var file = SourcePosition.InternEmbedded(EmbeddedSources.Scheme + "/web.lsp", source);
-        foreach (var form in Parser.ParseAll(source, file, 0)) evaluator.Eval(form);
+        // The web forms are part of the language here, so they are evaluated where its own are.
+        foreach (var form in Parser.ParseAll(source, file, 0)) evaluator.EvalInCore(form);
         return evaluator;
     }
 

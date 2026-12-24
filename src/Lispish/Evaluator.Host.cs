@@ -15,7 +15,17 @@ public sealed partial class Evaluator
     /// it as its cause, so that its fixes are shown.
     /// </remarks>
     public void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
-        _global.Define(name, Builtin(name, args =>
+        _global.Define(name, HostFunction(name, body));
+
+    // A host that adds to the language itself, as lispish-web does, puts what it adds in the language's scope. What it
+    // adds is then there for the program, and goes on working when the program has names of its own.
+    internal void DefineInCore(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+        _core.Define(name, HostFunction(name, body));
+
+    internal void EvalInCore(SExprBase expression) => EvalIn(expression, _core);
+
+    private static BuiltinFunction HostFunction(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+        Builtin(name, args =>
         {
             try
             {
@@ -25,7 +35,7 @@ public sealed partial class Evaluator
             {
                 throw new EvalException(e.Message, default, e);
             }
-        }));
+        });
 
     /// <summary>
     /// What the language binds the name to, whatever the program defines, or null. A host that calls a function of the
