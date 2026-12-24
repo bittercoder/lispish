@@ -21,6 +21,7 @@ public class RaiseSiteTests
         return ([.. uncovered.Except(listed)], [.. listed.Except(uncovered)]);
     }
 
+#if NET11_0_OR_GREATER
     [Fact]
     public void Every_raise_site_is_reached_by_a_case_or_listed()
     {
@@ -49,6 +50,8 @@ public class RaiseSiteTests
             "Now reached by a case, or gone, but still in uncovered-raise-sites.txt (run scripts/record-errors.sh):\n  " +
             string.Join("\n  ", stale));
     }
+
+#endif
 
     [Fact]
     public void A_new_throw_with_no_case_is_missing()

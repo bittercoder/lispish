@@ -20,7 +20,13 @@ public class ErrorCaseTests
             .Select(p => (p[0], p.ElementAtOrDefault(1) ?? "", p.ElementAtOrDefault(2) ?? ""))
     ];
 
-    public static TheoryData<string> Cases() => [.. ErrorCase.All().Select(c => c.Name)];
+    // Unions need .NET 11, so their cases are left out on .NET 10, which shows another error for them. The checks of
+    // the allow lists, and recording, are only true of everything, so they are made on .NET 11 alone.
+    public static TheoryData<string> Cases() => [.. ErrorCase.All().Select(c => c.Name)
+#if !NET11_0_OR_GREATER
+        .Where(n => !n.StartsWith("union-", StringComparison.Ordinal))
+#endif
+    ];
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -41,6 +47,7 @@ public class ErrorCaseTests
             string.Join('\n', broken.Select(v => $"  {v.Rule}: {v.Found}")) + $"\n\n{result.Output}");
     }
 
+#if NET11_0_OR_GREATER
     [Fact]
     public void Every_allowed_rule_is_still_broken_and_has_a_reason()
     {
@@ -64,6 +71,8 @@ public class ErrorCaseTests
         var unexplained = allowed.Where(a => a.Reason.Trim().Length < 10).Select(a => $"{a.Case}: {a.Rule}").ToList();
         Assert.True(unexplained.Count == 0, "Needs a reason in ErrorCases/allowed.txt: " + string.Join(", ", unexplained));
     }
+
+#endif
 
     [Fact]
     public void Every_recorded_output_has_a_program()
