@@ -1,0 +1,44 @@
+; Data frames: (require "frames.lsp" :as f). A frame is a table of named, typed columns that never changes, and a
+; sequence of its rows as maps. The loops over its cells are in .NET.
+(module lispish.frames
+  (export frame? columns rows from column row cell column-names shape schema))
+
+(define (frame? x)
+  "True if x is a data frame."
+  (%frame? x))
+
+(define (columns & names-and-values)
+  "A frame from column names, each followed by its values: (f/columns :name #(\"ann\" \"bob\") :n #(1 22)). A name is a keyword or a string, and the values are any sequence, all of one length. nil is a missing value."
+  (%frame-columns names-and-values))
+
+(define (rows names data)
+  "A frame from column names and rows, each a sequence of values in the order of the names: (f/rows #(:name :n) #(#(\"ann\" 1) #(\"bob\" 22)))."
+  (%frame-rows names data))
+
+(define (from items)
+  "A frame with a row for each item of a sequence of records, maps or .NET objects, or the frame itself if given one. The columns are the fields or properties in their order, but the keys of maps sorted."
+  (%frame-from items))
+
+(define (column frame name)
+  "The values of the column of that name, as a vector. The name is a keyword or a string."
+  (%frame-column frame name))
+
+(define (row frame index)
+  "The row at the index, counting from 0, as a map keyed by keyword, or nil if there is none."
+  (%frame-row frame index))
+
+(define (cell frame index name)
+  "The value in the row at the index and the column of that name, or nil if there is no such row."
+  (%frame-cell frame index name))
+
+(define (column-names frame)
+  "The names of the columns, as a vector of keywords, in order."
+  (%frame-column-names frame))
+
+(define (shape frame)
+  "A vector of the number of rows and the number of columns."
+  (%frame-shape frame))
+
+(define (schema frame)
+  "A frame with a row for each column of the frame: its name under :column, and under :type one of :int, :double, :decimal, :string, :bool, :date and :any."
+  (%frame-schema frame))

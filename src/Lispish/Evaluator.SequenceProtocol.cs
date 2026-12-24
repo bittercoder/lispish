@@ -6,7 +6,7 @@ public sealed partial class Evaluator : ISequenceProtocol
 {
     private static readonly LispType[] BuiltInSequenceTypes = 
         [BuiltinType.List, BuiltinType.LazySeq, BuiltinType.Nil, BuiltinType.Vector, BuiltinType.HashMap, BuiltinType.Set,
-         BuiltinType.Enumerable];
+         BuiltinType.Frame, BuiltinType.Enumerable];
 
     private GenericFunction _empty = null!;
     private GenericFunction _first = null!;

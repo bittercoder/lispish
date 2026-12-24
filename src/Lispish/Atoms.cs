@@ -44,7 +44,9 @@ public sealed partial class Evaluator
         MapValue map => map.Items.All(e => IsImmutable(e.Key) && IsImmutable(e.Value)),
         SetValue set => set.Items.All(IsImmutable),
         RecordValue record => record.Values.All(IsImmutable),
-        DotNetObject { Value: string or Guid or DateTime or DateTimeOffset or TimeSpan or Uri or Enum } => true,
+        FrameValue frame => frame.IsImmutable,
+        FrameRows rows => rows.Frame.IsImmutable,
+        DotNetObject { Value: string or Guid or DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan or Uri or Enum } => true,
         _ => false // a closure inside another function holds its variables, a lazy sequence its progress, and a pair or a .NET object can be changed
     };
 

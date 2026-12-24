@@ -83,6 +83,8 @@
 
 (defmethod count ((x nil)) 0)
 
+(defmethod count ((x frame)) (%frame-height x))
+
 (defmethod count ((x string)) (.Length x))
 
 (defmethod count ((x list)) (.Count x))

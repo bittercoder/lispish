@@ -30,6 +30,7 @@ public sealed class BuiltinType : LispType
     public static readonly BuiltinType Vector = Add("vector");
     public static readonly BuiltinType HashMap = Add("hash-map");
     public static readonly BuiltinType Set = Add("set");
+    public static readonly BuiltinType Frame = Add("frame");
     public static readonly BuiltinType Atom = Add("atom");
     public static readonly BuiltinType Function = Add("function");
     public static readonly BuiltinType Pid = Add("pid");
@@ -75,6 +76,8 @@ public sealed class BuiltinType : LispType
         AtomCell => Atom,
         MapValue => HashMap,
         SetValue => Set,
+        FrameValue => Frame,
+        FrameRows => LazySeq,
         BuiltinFunction or ClosureValue or GenericFunction => Function,
         _ => null // protocols and other .NET objects
     };

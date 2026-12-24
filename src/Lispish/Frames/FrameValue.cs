@@ -1,0 +1,85 @@
+using System.Collections.Immutable;
+using System.Text;
+
+namespace Lispish;
+
+/// <summary>
+/// A data frame: a table of named, typed columns of one length, which never changes. As a sequence it is its rows, each
+/// a map keyed by the columns' names as keywords.
+/// </summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
+internal sealed record FrameValue : SExprBase, ISequence
+{
+    private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
+
+    /// <summary>A frame of columns whose names differ and whose lengths are <paramref name="height"/>.</summary>
+    public FrameValue(ImmutableArray<FrameColumn> columns, int height)
+    {
+        Columns = columns;
+        Height = height;
+        for (var i = 0; i < columns.Length; i++) _indexes.Add(columns[i].Name, i);
+    }
+
+    public ImmutableArray<FrameColumn> Columns { get; }
+
+    /// <summary>The number of rows, which a frame has even where it has no columns.</summary>
+    public int Height { get; }
+
+    public int Width => Columns.Length;
+
+    public bool IsImmutable => Columns.All(c => c.IsImmutable);
+
+    public FrameColumn? Column(string name) => _indexes.TryGetValue(name, out var index) ? Columns[index] : null;
+
+    /// <summary>The first rows, or all of them where there are no more than that.</summary>
+    public FrameValue Head(int rows) => rows >= Height
+        ? this
+        : new FrameValue([.. Columns.Select(c => c.Slice(0, rows))], rows);
+
+    public MapValue Row(int row)
+    {
+        var map = MapValue.Empty.Items.ToBuilder();
+        foreach (var column in Columns) map[new KeywordValue(column.Name)] = column[row];
+        return new MapValue(map.ToImmutable());
+    }
+
+    public bool TryUncons(out SExprBase first, out ISequence rest) => FrameRows.TryUncons(this, 0, out first, out rest);
+
+    // As a sequence, a frame equals any sequence of the same row maps.
+    public bool Equals(FrameValue? other) => other is not null && Sequences.AreEqual(this, other);
+    public override int GetHashCode() => Sequences.HashCodeOfAny;
+
+    public override string ToSyntax()
+    {
+        var text = new StringBuilder("#<frame ").Append(Height).Append(Height == 1 ? " row" : " rows");
+        foreach (var column in Columns) text.Append(" :").Append(column.Name);
+        return text.Append('>').ToString();
+    }
+
+    public override string ToString() => ToSyntax();
+}
+
+/// <summary>What is left of a frame's rows after some of the first ones, as a sequence of row maps.</summary>
+[System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
+internal sealed record FrameRows(FrameValue Frame, int Start) : SExprBase, ISequence
+{
+    public static bool TryUncons(FrameValue frame, int row, out SExprBase first, out ISequence rest)
+    {
+        if (row >= frame.Height)
+        {
+            (first, rest) = (null!, List.Empty);
+            return false;
+        }
+
+        (first, rest) = (frame.Row(row), new FrameRows(frame, row + 1));
+        return true;
+    }
+
+    public bool TryUncons(out SExprBase first, out ISequence rest) => TryUncons(Frame, Start, out first, out rest);
+
+    public bool Equals(FrameRows? other) => other is not null && Sequences.AreEqual(this, other);
+    public override int GetHashCode() => Sequences.HashCodeOfAny;
+
+    public override string ToSyntax() => Sequences.ToSyntax(this);
+    public override string ToString() => ToSyntax();
+}
