@@ -11,6 +11,7 @@ namespace Lispish;
 internal sealed record FrameValue : SExprBase, ISequence
 {
     private readonly Dictionary<string, int> _indexes = new(StringComparer.Ordinal);
+    private KeywordValue[]? _keys; // the columns' names as the keys of a row, made when a row first is
 
     /// <summary>A frame of columns whose names differ and whose lengths are <paramref name="height"/>.</summary>
     public FrameValue(ImmutableArray<FrameColumn> columns, int height)
@@ -50,11 +51,28 @@ internal sealed record FrameValue : SExprBase, ISequence
     public MapValue Row(int row)
     {
         var map = MapValue.Empty.Items.ToBuilder();
-        foreach (var column in Columns) map[new KeywordValue(column.Name)] = column[row];
+        var keys = _keys ??= [.. Columns.Select(c => new KeywordValue(c.Name))];
+        for (var i = 0; i < keys.Length; i++) map[keys[i]] = Columns[i][row];
         return new MapValue(map.ToImmutable());
     }
 
     public bool TryUncons(out SExprBase first, out ISequence rest) => FrameRows.TryUncons(this, 0, out first, out rest);
+
+    /// <summary>
+    /// Whether two frames have the same rows, told a column at a time without making the rows. The order of the columns
+    /// makes no difference to a row, and frames with no rows are all equal, as empty sequences are.
+    /// </summary>
+    public bool SameRows(FrameValue other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        if (Height != other.Height) return false;
+        if (Height == 0) return true;
+        if (Width != other.Width) return false;
+        foreach (var column in Columns)
+            if (other.Column(column.Name) is not { } match || !column.SameCells(match))
+                return false;
+        return true;
+    }
 
     // As a sequence, a frame equals any sequence of the same row maps.
     public bool Equals(FrameValue? other) => other is not null && Sequences.AreEqual(this, other);

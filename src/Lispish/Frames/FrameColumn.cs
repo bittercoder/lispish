@@ -73,6 +73,14 @@ internal abstract class FrameColumn(string name, FrameType type)
 
     public abstract int CellHash(int row);
 
+    /// <summary>Whether another column of this length holds equal values, cell for cell.</summary>
+    public virtual bool SameCells(FrameColumn other)
+    {
+        for (var row = 0; row < Length; row++)
+            if (!Sequences.AreEqual(this[row], other[row])) return false;
+        return true;
+    }
+
     /// <summary>Whether nothing that a cell holds can be changed. Only a column of any type can hold such a thing.</summary>
     public virtual bool IsImmutable => true;
 
@@ -248,6 +256,17 @@ internal abstract class FrameColumn(string name, FrameType type)
         public override bool SameCell(int row, int other) => IsMissing(row) || IsMissing(other)
             ? IsMissing(row) && IsMissing(other)
             : EqualityComparer<T>.Default.Equals(cells.Span[row], cells.Span[other]);
+
+        // Columns of one kind are compared without making a value of any cell.
+        public override bool SameCells(FrameColumn other)
+        {
+            if (other is not TypedColumn<T> typed || typed.Days != Days) return base.SameCells(other);
+            for (var row = 0; row < Length; row++)
+                if (IsMissing(row) != typed.IsMissing(row)
+                    || !IsMissing(row) && !EqualityComparer<T>.Default.Equals(cells.Span[row], typed.Cells[row]))
+                    return false;
+            return true;
+        }
 
         public override int CellHash(int row) => IsMissing(row) ? 0 : EqualityComparer<T>.Default.GetHashCode(cells.Span[row]!);
     }

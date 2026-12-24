@@ -139,22 +139,25 @@ internal static class FrameDisplay
     // On one line, and no wider than the widest cell.
     private static string Fit(string cell)
     {
+        // Most cells are short and plain, and are shown as they are.
+        if (cell.Length <= WidestCell && !cell.AsSpan().ContainsAnyExceptInRange(' ', '~')) return cell;
+
         var text = new StringBuilder();
         var width = 0;
         var fits = 0; // the length of what leaves room for the ellipsis
+        Span<char> units = stackalloc char[2];
         foreach (var rune in cell.EnumerateRunes())
         {
-            var written = rune.Value switch
-            {
-                '\n' => "\\n",
-                '\r' => "\\r",
-                '\t' => "\\t",
-                _ when Rune.IsControl(rune) => "\\u" + rune.Value.ToString("x4", CultureInfo.InvariantCulture),
-                _ => rune.ToString()
-            };
-            width += written.Length > 1 && Rune.IsControl(rune) ? written.Length : DiagnosticRenderer.WidthOf(rune);
+            var before = text.Length;
+            if (!Rune.IsControl(rune)) text.Append(units[..rune.EncodeToUtf16(units)]);
+            else if (rune.Value == '\n') text.Append("\\n");
+            else if (rune.Value == '\r') text.Append("\\r");
+            else if (rune.Value == '\t') text.Append("\\t");
+            else text.Append("\\u").Append(rune.Value.ToString("x4", CultureInfo.InvariantCulture));
+
+            // What is escaped is plain, so is as wide as it is long.
+            width += Rune.IsControl(rune) ? text.Length - before : DiagnosticRenderer.WidthOf(rune);
             if (width > WidestCell) return text.ToString(0, fits) + "…";
-            text.Append(written);
             if (width < WidestCell) fits = text.Length;
         }
 

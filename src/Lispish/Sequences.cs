@@ -128,6 +128,7 @@ internal static class Sequences
     public static bool AreEqual(SExprBase a, SExprBase b)
     {
         if (!IsSequence(a) || !IsSequence(b)) return a.Equals(b);
+        if (a is FrameValue frame && b is FrameValue another) return frame.SameRows(another);
         var (x, y) = ((ISequence)a, (ISequence)b);
 
         // Only sequences produced on demand can nest without end.
