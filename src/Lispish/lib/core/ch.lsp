@@ -385,15 +385,16 @@
   "(ch/each f option... in) calls (f item) for each item of in, and gives a task that completes once in has closed and drained, or throws the first error. A function that gives a task is awaited. Options: :parallel n, :drop-if pred, :retry n, :backoff ms, :on-error :skip."
   (check-arg f (%function? f) "a function")
   (let (parsed (%ch-args "each" (%ch-allowed :each) 1 (cons f args)))
-    (%ch-each f (get parsed :opts) (get parsed :in))))
+    (%watch "ch/each" (%ch-each f (get parsed :opts) (get parsed :in)))))
 
 (define (ch/sink x & args)
   "(ch/sink x option... in) puts each item of in on the channel x, or calls the function x on it, and gives a task that completes once in has closed and drained. :close-sink true closes the channel x after. A function also takes :parallel, :retry, :backoff and :on-error."
   (let (parsed (%ch-args "sink" (%ch-allowed :sink) 1 (cons x args))
         opts (get parsed :opts))
-    (if (chan? x)
-        (%ch-pump x (get parsed :in) (equals (get opts :close-sink) true))
-        (%ch-each x opts (get parsed :in)))))
+    (%watch "ch/sink"
+            (if (chan? x)
+                (%ch-pump x (get parsed :in) (equals (get opts :close-sink) true))
+                (%ch-each x opts (get parsed :in))))))
 
 ; ---- collecting
 

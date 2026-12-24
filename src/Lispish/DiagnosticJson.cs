@@ -28,10 +28,14 @@ public static class DiagnosticJson
         json.WriteString("node", node);
     });
 
+    /// <summary>The failure of a task of go, ch/each or ch/sink that nothing looked at.</summary>
+    internal static string TaskFailed(Exception error, Diagnostic diagnostic, string task) =>
+        Render(error, "task", json => json.WriteString("task", task), diagnostic);
+
     // What only some sources have comes after the source.
-    private static string Render(Exception error, string source, Action<Utf8JsonWriter> of)
+    private static string Render(Exception error, string source, Action<Utf8JsonWriter> of, Diagnostic? said = null)
     {
-        var diagnostic = error switch
+        var diagnostic = said ?? error switch
         {
             EvalException e => e.Diagnostic,
             ParseException e => e.Diagnostic,

@@ -137,7 +137,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             ProcessThreads = 1,
             UnhandledCallbackError = error => Console.Error.WriteLine(
-                $"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error)}")
+                $"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error)}"),
+            UnseenFailed = said => Output("stderr", said + "\n")
         };
         lock (_functions) _functions.Clear();
         _debugger = new Debugger(_evaluator) { StepIntoLibrary = a["stepIntoCore"]?.GetValue<bool>() ?? false };
@@ -183,6 +184,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             _evaluator!.DefineArguments(_arguments);
             _evaluator.EvalFile(_program);
+            _evaluator.ReportUnseenFailures();
         }
         catch (Exception e) // or the adapter would end with the program, and the editor lose the session
         {

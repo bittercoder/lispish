@@ -192,6 +192,15 @@ public sealed partial class AdapterTests : IDisposable
     }
 
     [Fact]
+    public void AGoBlockThatFailedUnseenIsToldOfBeforeTheProgramEnds()
+    {
+        var path = Program("(go (first 5))\n");
+        Start(path);
+        _client.Event("terminated");
+        Assert.Contains(_client.Output(), line => line.StartsWith("A go block failed and nothing was waiting for it:"));
+    }
+
+    [Fact]
     public void AListIsOpenedIntoItsItems()
     {
         var path = Program("(define (f xs)\n  (first xs))\n(f '(7 8))\n");

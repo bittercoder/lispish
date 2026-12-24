@@ -140,7 +140,8 @@ A stage fails when its function throws, after any retries and unless you gave `:
 and closes its output with the error.
 
 You can still take the earlier results. The next take throws the error. The next stage then fails the same way, so the
-error reaches the `ch/each`, `ch/sink`, `ch/reduce` or `ch/into` at the end, whose task throws it.
+error reaches the `ch/each`, `ch/sink`, `ch/reduce` or `ch/into` at the end, whose task throws it. A `ch/each` or `ch/sink` task that
+[nothing looks at](async.md#errors-nothing-looks-at) is reported.
 
 ```lisp
 (define source (chan 1))

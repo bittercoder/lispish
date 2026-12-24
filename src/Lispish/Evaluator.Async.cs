@@ -95,7 +95,8 @@ public sealed partial class Evaluator
                 result = ResultOf(task);
             }
 
-            return DotNet.Natural(result);
+            // A task that is the result is only passed on, to whatever awaits this one.
+            return result is DotNetObject passed ? passed.Value : DotNet.Natural(result);
         }
         finally
         {
@@ -574,7 +575,7 @@ public sealed partial class Evaluator
     internal static Task? TaskOf(SExprBase value)
     {
         if (value is not DotNetObject { Value: var awaited }) return null;
-        return awaited switch
+        return TaskSight.Look(awaited) switch
         {
             Task task => task,
             ValueTask task => task.AsTask(),

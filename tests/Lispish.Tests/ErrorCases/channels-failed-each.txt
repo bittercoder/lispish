@@ -1,0 +1,18 @@
+A ch/each task failed and nothing was waiting for it:
+error: Type mismatch
+  ┌─ channels-failed-each.lsp:2:10
+  │
+2 │   (first order))
+  │          ^^^^^ this is an Integer
+3 │ (ch/each save (to-chan (list 5)))
+  │ --------------------------------- in the ch/each started here
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5
+
+To handle it, await the task ch/each gives, and catch the error there.

@@ -22,11 +22,13 @@ public static class Script
             evaluator.UnhandledCallbackError = error => writer.WriteLine(DiagnosticJson.Render(error, "callback"));
             evaluator.UnseenFlowError = (error, flow, node) =>
                 writer.WriteLine(DiagnosticJson.FlowFailed(error, flow, node));
+            evaluator.UnseenTaskError = (error, diagnostic, task) =>
+                writer.WriteLine(DiagnosticJson.TaskFailed(error, diagnostic, task));
         }
 
         evaluator.DefineArguments(args);
         evaluator.ReportCallbackErrorsTo(errors, color);
-        evaluator.UnseenFlowFailed = errors.WriteLine;
+        evaluator.UnseenFailed = errors.WriteLine;
         try
         {
             evaluator.EvalFile(Path.GetFullPath(path));

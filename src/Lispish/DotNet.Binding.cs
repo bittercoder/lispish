@@ -56,7 +56,7 @@ internal static partial class DotNet
         DoubleValue d => d.Value,
         StringValue s => s.Value,
         CharacterValue c => c.Value.IsBmp ? (char)c.Value.Value : c.Value,
-        DotNetObject o => o.Value,
+        DotNetObject o => TaskSight.Look(o.Value),
         TypedValue t => t.Value,
         _ => value
     };

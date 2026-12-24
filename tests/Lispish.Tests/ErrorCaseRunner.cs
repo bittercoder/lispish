@@ -123,7 +123,8 @@ public static partial class ErrorCaseRunner
                 background.Enqueue(error);
                 Say($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error)}");
             };
-            evaluator.UnseenFlowFailed = Say;
+            evaluator.UnseenFailed = Say;
+            evaluator.TellingOfTask = (error, said) => background.Enqueue(new Told(error, said));
             evaluator.SharingWarning = message => Say("Warning: " + message);
             evaluator.Raising = (form, error) =>
             {
@@ -190,8 +191,15 @@ public static partial class ErrorCaseRunner
 
     private static string MessageOf(Exception e) => e is EvalException own ? own.Detail : e.Message;
 
+    // What was said of a task that failed with nothing looking at it.
+    private sealed class Told(Exception cause, Diagnostic said) : Exception(cause.Message, cause)
+    {
+        public Diagnostic Said { get; } = said;
+    }
+
     private static Diagnostic? DiagnosticOf(Exception e) => e switch
     {
+        Told x => x.Said,
         EvalException x => x.Diagnostic,
         ParseException x => x.Diagnostic,
         _ => null

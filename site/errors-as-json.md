@@ -28,9 +28,10 @@ writes to standard error itself isn't changed.
 | Key | Holds |
 | --- | --- |
 | `severity` | `"error"` or `"warning"` |
-| `source` | `"script"`, `"process"`, `"flow"`, `"async"` or `"callback"`. See below |
+| `source` | `"script"`, `"process"`, `"flow"`, `"task"`, `"async"` or `"callback"`. See below |
 | `process` | the crashed process, such as `"#<pid 1>"`. Only for `"process"` |
 | `flow`, `node` | the names of the flow and the node that failed. Only for `"flow"` |
+| `task` | `"go"`, `"ch/each"` or `"ch/sink"`. Only for `"task"` |
 | `title` | the kind of problem |
 | `message` | one sentence, as `.Detail` has it |
 | `labels` | the places in the source. The one with `primary` is where the error is |
@@ -47,6 +48,7 @@ The `source` says what reported the error:
 | `"script"` | an error that stopped your script |
 | `"process"` | a [crashed process](process-failure.md) |
 | `"flow"` | a [flow that failed](flows-running.md#when-a-node-fails) with nothing waiting for it |
+| `"task"` | a [`go`, `ch/each` or `ch/sink` task](async.md#errors-nothing-looks-at) that failed with nothing looking at it |
 | `"async"` | an error in an async function that nothing was waiting for |
 | `"callback"` | an error in a function that .NET called on a thread of its own, such as a timer's |
 

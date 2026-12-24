@@ -42,7 +42,7 @@ public static class Repl
         };
         evaluator ??= new Evaluator();
         evaluator.ReportCallbackErrorsTo(output, color);
-        evaluator.UnseenFlowFailed = output.WriteLine;
+        evaluator.UnseenFailed = output.WriteLine;
         graphics?.Prepare();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 

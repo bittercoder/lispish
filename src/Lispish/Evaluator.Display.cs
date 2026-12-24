@@ -18,7 +18,7 @@ public sealed partial class Evaluator
     {
         var quoted = new List([new Symbol("quote"), value]);
         if (!_global.TryLookup("%display-parts", out _)) return null;
-        var parts = Eval(new List([new Symbol("%display-parts"), quoted]));
+        var parts = TaskSight.Glance(() => Eval(new List([new Symbol("%display-parts"), quoted])));
         if (parts is not List { Count: 2 } pair || pair[1] is not List entries) return null;
 
         var bundle = new List<KeyValuePair<string, string>>();

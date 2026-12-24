@@ -54,6 +54,10 @@ evaluator.EvalAll("""
 await Task.Delay(100); // give the handler time to fail before the program ends
 ```
 
+A [flow](flows-running.md#when-a-node-fails) or a [`go` block](async.md#errors-nothing-looks-at) that fails unseen is
+passed to `UnseenFailed` as text, which writes it to standard error unless you set it. Call `ReportUnseenFailures()`
+before your program ends, or a failure from the last second is lost.
+
 ## Processes and sharing
 
 These properties of the `Evaluator` control [processes](processes.md). Set them before the program runs.

@@ -80,6 +80,16 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task AGoBlockThatFailsUnseen_IsToldOfShortly()
+    {
+        var told = new TaskCompletionSource<PlaygroundOutput>();
+        var session = new PlaygroundSession(o => { if (o.Kind == OutputKind.Error) told.TrySetResult(o); });
+        await session.RunAsync("(go (first 5))");
+        var said = await told.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.StartsWith("A go block failed and nothing was waiting for it:", said.Text);
+    }
+
+    [Fact]
     public async Task OrdinaryValues_AreStillValues()
     {
         await Run("(+ 1 2)");

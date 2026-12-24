@@ -40,7 +40,7 @@ public sealed class FlowFailureReportTests : IDisposable
     {
         using var own = new Evaluator();
         var told = new TaskCompletionSource<string>();
-        own.UnseenFlowFailed = said => told.TrySetResult(said);
+        own.UnseenFailed = said => told.TrySetResult(said);
         own.EvalAll(Start);
         await told.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }

@@ -112,7 +112,7 @@ public sealed partial class Evaluator
         DefineChannelProcesses();
         DefineFlowMetrics();
         DefineFlowDebug();
-        DefineFlowFailures();
+        DefineUnseenFailures();
         DefineFlowProblems();
         DefineDisplaySink();
         DefineFormLoc();
@@ -376,6 +376,7 @@ public sealed partial class Evaluator
                 if (callee is BuiltinFunction builtin)
                 {
                     if (builtin.KnowsSite) NoteSite(call, list.Position, env);
+                    if (builtin.KnowsCaller) NoteCaller(env);
                     return Result(CallBuiltin(builtin, args, list.Position, call));
                 }
 

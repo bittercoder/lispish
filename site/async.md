@@ -49,8 +49,45 @@ A task that failed or was cancelled throws at the `await`. Catch it with `try`, 
 ;=> -1
 ```
 
-An error inside an async function is stored in its task. Whatever awaits the task gets it. An error in a task that
-nothing awaits isn't reported.
+An error inside an async function is stored in its task, and whatever awaits the task gets it.
+
+## Errors nothing looks at
+
+A task from [`go`](channels.md), [`ch/each` or `ch/sink`](channel-stages.md) that fails while nothing looks at it is
+reported on standard error.
+
+```lisp no-run
+(go (first 5))
+```
+
+```text
+A go block failed and nothing was waiting for it:
+error: Type mismatch
+  ┌─ report.lsp:1:12
+  │
+1 │ (go (first 5))
+  │ -------------- in the go block started here
+  │            ^ this is an Integer
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5
+
+To handle it, await the task go gives, or catch the error inside the block.
+```
+
+You look at a task by awaiting it, reading a member such as `.IsFaulted`, or passing it to a .NET method such as
+`Task:WhenAll`.
+
+The report comes about a second after the failure, or when your script ends. A task that you `await` later than that has
+already been reported, and `await` still throws its error. To avoid the report, catch the error inside the block.
+
+Cancellations and process exits aren't reported. Neither are errors in other tasks, such as one from `define-async`
+that nothing awaits.
 
 ## Where it can be written
 

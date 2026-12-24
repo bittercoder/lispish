@@ -1,0 +1,22 @@
+A go block failed and nothing was waiting for it:
+error: Type mismatch
+  ┌─ async-failed-go.lsp:2:10
+  │
+2 │   (first order))
+  │          ^^^^^ this is an Integer
+3 │ (go (total 5))
+  │ -------------- in the go block started here
+
+The first function expects this argument to be of this type:
+
+    List
+
+But this argument has this value:
+
+    5
+
+To handle it, await the task go gives, or catch the error inside the block.
+
+Called from:
+
+    async-failed-go.lsp:3:5, calling total
