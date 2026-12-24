@@ -162,4 +162,10 @@ public sealed class SilentMistakeTests
         Assert.Contains(message, said);
         Assert.Contains("input:1:1", said);
     }
+
+    [Theory]
+    [InlineData("(flow/start (flow f))")]
+    [InlineData("(flow/run (flow f \"does nothing\"))")]
+    public void A_flow_with_no_nodes_cannot_be_started(string source) =>
+        Assert.Contains("flow f: has no nodes, so there is nothing to run", Rendered(source));
 }

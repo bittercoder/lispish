@@ -638,6 +638,10 @@
                            :else 1))))
 
 (define (%frun-check-startable graph)
+  ; With no node that ends, a flow would never be done.
+  (when (empty? (get graph :order))
+    (%flow-fail (get graph :name) :not-startable nil nil
+                "has no nodes, so there is nothing to run. Add a source and a sink" {}))
   (when (or (not (empty? (or (get graph :inputs) {}))) (not (empty? (or (get graph :outputs) {}))))
     (%flow-fail (get graph :name) :not-startable nil nil
                 "has open :inputs or :outputs, so it is meant to be a subflow, and cannot be started by itself" {})))

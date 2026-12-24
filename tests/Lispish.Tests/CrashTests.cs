@@ -155,4 +155,17 @@ public sealed class CrashTests
         Assert.Throws<EvalException>(() => own.EvalAll(
             "(define xs (new System.Collections.Generic.List<System.Int32>))\n(.Add xs 1)\n(.ForEach xs (lambda (x) (first x)))"));
     }
+
+    [Fact]
+    public void A_superclass_list_in_defclass_is_an_unknown_member_with_what_to_write_instead() => Assert.Equal(
+        """
+        error: Unknown member
+          ┌─ input:1:17
+          │
+        1 │ (defclass point () (field x System.Int32))
+          │                 ^^ defclass has no () member
+
+        A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one.
+        """.ReplaceLineEndings("\n"),
+        Rendered("(defclass point () (field x System.Int32))"));
 }

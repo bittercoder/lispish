@@ -21,6 +21,16 @@ public sealed partial class Evaluator
 
         private EvalException Unknown(SExprBase member) => Fail($"unknown member {member.ToSyntax()}", member);
 
+        // What someone from Common Lisp writes first.
+        private EvalException SuperclassList(SExprBase written) => new($"{what}: unknown member ()", written.Position)
+        {
+            Explain = _ => new Diagnostic("Unknown member")
+            {
+                Primary = new Label(default, "defclass has no () member"),
+                Hint = "A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one."
+            }
+        };
+
         // ---- the three forms
 
         public TypeSpec ReadClass(List members)
@@ -29,6 +39,8 @@ public sealed partial class Evaluator
             {
                 switch (member)
                 {
+                    case List { IsEmpty: true } empty when what == "defclass":
+                        throw SuperclassList(empty);
                     case List { IsEmpty: false, First: KeywordValue { Name: "attributes" } } option:
                         _spec.Attributes.AddRange(evaluator.ReadAttributes(option, env));
                         break;
@@ -42,7 +54,7 @@ public sealed partial class Evaluator
                     case List { Count: 1, First: KeywordValue { Name: "closed" } } when what == "defclass":
                         _spec.Closed = true;
                         break;
-                    case List { First: KeywordValue { Name: "closed" } } clause:
+                    case List { IsEmpty: false, First: KeywordValue { Name: "closed" } } clause:
                         throw Fail(what == "defclass" ? "a closed class is written (:closed)" : "only defclass can be closed", clause);
                     case List { IsEmpty: false, First: Symbol { Name: "property" } } property:
                         ReadProperty(property, null, inInterface: false);
