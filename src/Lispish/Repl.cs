@@ -113,6 +113,12 @@ public static class Repl
                 pending = "";
                 continue;
             }
+            catch (Exception e)
+            {
+                output.WriteLine(DiagnosticRenderer.Render(Evaluator.Unexpected(e, null, default), color));
+                pending = "";
+                continue;
+            }
 
             pending = "";
             last = text;
@@ -195,6 +201,12 @@ public static class Repl
         catch (EvalException e)
         {
             output.WriteLine(DiagnosticRenderer.Render(e, color));
+            return false;
+        }
+        // Nothing should get this far, but whatever does must not end the REPL.
+        catch (Exception e)
+        {
+            output.WriteLine(DiagnosticRenderer.Render(Evaluator.Unexpected(e, null, default), color));
             return false;
         }
     }

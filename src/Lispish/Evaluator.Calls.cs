@@ -178,6 +178,10 @@ public sealed partial class Evaluator
         {
             throw new EvalException("Numeric overflow", at, e);
         }
+        catch (Exception e) when (IsUnexpected(e))
+        {
+            throw Unexpected(e, builtin.Name, at);
+        }
     }
 
     private static SExprBase CallBinary(
@@ -199,6 +203,10 @@ public sealed partial class Evaluator
         catch (OverflowException e)
         {
             throw new EvalException("Numeric overflow", at, e);
+        }
+        catch (Exception e) when (IsUnexpected(e))
+        {
+            throw Unexpected(e, ((Symbol)call.First).Name, at);
         }
     }
 

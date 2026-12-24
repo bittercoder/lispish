@@ -19,5 +19,11 @@ public static class Script
             errors.WriteLine(DiagnosticRenderer.Render(e, color));
             return 1;
         }
+        // Nothing should get this far, but a stack trace is never what the reader needs.
+        catch (Exception e)
+        {
+            errors.WriteLine(DiagnosticRenderer.Render(Evaluator.Unexpected(e, null, default), color));
+            return 1;
+        }
     }
 }

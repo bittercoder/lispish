@@ -410,6 +410,11 @@ public sealed partial class Evaluator
         {
             throw e.Located(env, calledAt);
         }
+        // A special form that went wrong. What a built-in throws is already a Lispish error.
+        catch (Exception e) when (IsFault(e) && expr.Position.IsKnown)
+        {
+            throw Unexpected(e, null, expr.Position);
+        }
         finally
         {
             if (entered is not null) _depth--;

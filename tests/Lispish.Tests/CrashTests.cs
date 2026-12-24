@@ -55,4 +55,74 @@ public sealed class CrashTests
     [InlineData("(define a (atom nil))\n(define b (atom a))\n(reset! a b)\n(str a)", "\"#<atom #<atom #<atom ...>>>\"")]
     public void An_atom_that_holds_itself_can_be_written(string source, string expected) =>
         Assert.Equal(expected, Result(source));
+
+    // A host function stands for a fault in Lispish itself, which no program should be able to reach.
+    private static Evaluator Faulty()
+    {
+        var own = new Evaluator();
+        own.Define("boom", _ => throw new InvalidCastException("Unable to cast object of type 'Lispish.IntValue'."));
+        own.Define("refuse", _ => throw new ArgumentException("the number is taken"));
+        return own;
+    }
+
+    [Fact]
+    public void A_fault_inside_a_built_in_is_a_Lispish_error_at_the_call()
+    {
+        using var own = Faulty();
+        var error = Assert.Throws<EvalException>(() => own.EvalAll("(define x 1)\n(+ x (boom x))"));
+        Assert.IsType<InvalidCastException>(error.InnerException);
+        Assert.Equal(
+            """
+            error: Internal error
+              ┌─ input:2:6
+              │
+            2 │ (+ x (boom x))
+              │      ^^^^^^^^ boom could not use what it was given
+
+            This is a fault in Lispish (InvalidCastException), not only in your code. Check the arguments of this call, and report it with the code that caused it.
+            """.ReplaceLineEndings("\n"),
+            DiagnosticRenderer.Render(error));
+    }
+
+    [Fact]
+    public void What_a_host_function_throws_keeps_its_words_and_its_type()
+    {
+        using var own = Faulty();
+        var error = Assert.Throws<EvalException>(() => own.EvalAll("(refuse)"));
+        Assert.Equal("refuse: the number is taken (line 1, column 1)", error.Message);
+        Assert.Equal("\"the number is taken\"",
+            own.EvalAll("(try (refuse) (catch System.ArgumentException e (.Message e)))").ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(boom)")]
+    [InlineData("(apply boom (list))")]
+    [InlineData("(first (map boom (list 1)))")]
+    public void Any_way_of_calling_it_gives_a_Lispish_error(string source)
+    {
+        using var own = Faulty();
+        Assert.Throws<EvalException>(() => own.EvalAll(source));
+    }
+
+    [Fact]
+    public void The_repl_goes_on_after_a_fault()
+    {
+        using var own = Faulty();
+        var output = new StringWriter();
+        Repl.Run(new StringReader("(boom)\n(+ 1 1)\n"), output, own);
+        Assert.Contains("error: Internal error", output.ToString());
+        Assert.Contains("lispish> 2", output.ToString());
+        Assert.DoesNotContain("   at ", output.ToString());
+    }
+
+    [Fact]
+    public void A_script_reports_a_fault_and_gives_the_exit_code()
+    {
+        using var folder = new ScriptFolder();
+        using var own = Faulty();
+        var errors = new StringWriter();
+        Assert.Equal(1, Script.Run(folder.Write("a.lsp", "(boom)"), [], errors, own));
+        Assert.Contains("boom could not use what it was given", errors.ToString());
+        Assert.DoesNotContain("   at ", errors.ToString());
+    }
 }

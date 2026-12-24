@@ -272,6 +272,10 @@ public sealed partial class Evaluator
         {
             throw e.Located(env, calledAt);
         }
+        catch (Exception e) when (IsFault(e) && expr.Position.IsKnown)
+        {
+            throw Unexpected(e, null, expr.Position);
+        }
     }
 
     // Evaluates all but the last of a body, and returns the last, as EvalAllButLast does.
