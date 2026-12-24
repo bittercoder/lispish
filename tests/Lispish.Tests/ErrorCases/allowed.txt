@@ -146,8 +146,6 @@ select-empty: label: audit D: nothing is written under the caret
 select-empty: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: next-step: audit D/F: says what is wrong, not what to do now
 server-no-reply: title: audit D: the whole message is the title, not a short kind
-server-unknown-msg: next-step: audit D/F: says what is wrong, not what to do now
-server-unknown-msg: title: audit D: the whole message is the title, not a short kind
 str-index: label: audit D: nothing is written under the caret
 str-index: next-step: audit D/F: says what is wrong, not what to do now
 str-index: title: audit D: the whole message is the title, not a short kind

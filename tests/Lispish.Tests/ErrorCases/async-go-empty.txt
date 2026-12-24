@@ -1,9 +1,7 @@
-error: Empty go block
+error: Missing body
   ┌─ async-go-empty.lsp:1:1
   │
 1 │ (go)
-  │ ^^^^ there is nothing to run
+  │ ^^^^ this go has nothing to run
 
-go needs a body
-
-Give it what to do, as in (go (println "working")).
+Write what it should run, as in (go (>! out 1)).

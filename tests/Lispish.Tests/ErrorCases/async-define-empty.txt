@@ -1,9 +1,7 @@
-error: Function with no body
-  ┌─ async-define-empty.lsp:1:1
+error: Missing body
+  ┌─ async-define-empty.lsp:1:16
   │
 1 │ (define-async (f))
-  │ ^^^^^^^^^^^^^^^^^^ this function does nothing
+  │                ^ this function has no body
 
-define-async: f needs a body
-
-Write what it does after its parameters, as in (define-async (f) nil).
+Write what it does after the parameters, as in (define-async (f) (delay-async 100)).
