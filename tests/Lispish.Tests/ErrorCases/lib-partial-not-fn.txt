@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-partial-not-fn.lsp:1:20
+  │
+1 │ (define f (partial 5 1))
+  │                    ^ this is an Integer
+
+The partial function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

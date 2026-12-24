@@ -1,14 +1,14 @@
-error: Type mismatch
+error: Bad argument
   ┌─ frames-where-function-builtin.lsp:3:12
   │
 3 │ (f/where t abs)
   │            ^^^ this function failed
 
-f/where: the function of a row failed: <: cannot compare {:units 1} with 0
+f/where: the function of a row failed: abs: expected a number, got {:units 1}
 
-The < function expects arguments of this type:
+The abs function expects this argument to be:
 
-    Number or Character
+    a number
 
 But it was given this value:
 

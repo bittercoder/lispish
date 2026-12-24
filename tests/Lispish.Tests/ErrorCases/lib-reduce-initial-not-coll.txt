@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-reduce-initial-not-coll.lsp:1:22
+  │
+1 │ (println (reduce + 0 5))
+  │                      ^ this is an Integer
+
+The reduce function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

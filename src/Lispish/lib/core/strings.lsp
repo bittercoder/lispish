@@ -31,6 +31,9 @@
   "The items of coll as text: (join coll), or (join separator coll) with the separator between each."
   (unless (or (empty? more) (empty? (rest more))) (%too-many "join" "(join coll) or (join separator coll)"))
   (if (empty? more)
+      (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
+      (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more))))
+  (if (empty? more)
       (System.String:Join "" (map to-str x))
       (System.String:Join (to-str x) (map to-str (first more)))))
 

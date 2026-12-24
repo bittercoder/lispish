@@ -1,13 +1,13 @@
-error: Type mismatch
-  ┌─ str-join.lsp:1:1
+error: Bad argument
+  ┌─ str-join.lsp:1:12
   │
 1 │ (join ", " 5)
-  │ ^^^^^^^^^^^^^
+  │            ^ this is an Integer
 
-The map function expects this argument to be of this type:
+The join function expects this argument to be:
 
-    List
+    a collection
 
-But it was given this value:
+But this argument has this value:
 
     5

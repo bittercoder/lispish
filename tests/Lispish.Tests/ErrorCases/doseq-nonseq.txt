@@ -1,13 +1,13 @@
-error: Type mismatch (in expansion of unless)
-  ┌─ doseq-nonseq.lsp:1:1
+error: Type mismatch
+  ┌─ doseq-nonseq.lsp:1:11
   │
 1 │ (doseq (x 5) (println x))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^
+  │           ^ this is an Integer
 
-The empty? function expects this argument to be of this type:
+The doseq form expects this argument to be of this type:
 
-    List
+    a collection
 
-But it was given this value:
+But this argument has this value:
 
     5

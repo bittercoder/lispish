@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-inc-nil.lsp:1:15
+  │
+1 │ (println (inc nil))
+  │               ^^^ this is nil
+
+The inc function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    nil

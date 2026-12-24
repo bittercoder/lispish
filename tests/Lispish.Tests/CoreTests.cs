@@ -130,10 +130,10 @@ public class CoreTests
 
     // the core library is not the program's source, so a position in it would only mislead
     [Theory]
-    [InlineData("\n  ((partial 5) 1)", "(line 2, column 3)")]
-    [InlineData("\n  ((comp 5 identity) 1)", "(line 2, column 3)")]
-    [InlineData("(define (f)\n  ((partial 5) 1))\n(f)", "(line 2, column 3)")]
-    [InlineData("\n  (map (partial 5) '(1))", "(line 2, column 3)")]
+    [InlineData("\n  ((partial 5) 1)", "(line 2, column 13)")]
+    [InlineData("\n  ((comp 5 identity) 1)", "(line 2, column 10)")]
+    [InlineData("(define (f)\n  ((partial 5) 1))\n(f)", "(line 2, column 13)")]
+    [InlineData("\n  (map (partial 5) '(1))", "(line 2, column 17)")]
     // an error in the program's own function keeps its position
     [InlineData("((partial map (lambda (x)\n (undefined))) '(1))", "(line 2, column 3)")]
     [InlineData("((comp (lambda (x)\n (undefined))) 1)", "(line 2, column 3)")]

@@ -1,12 +1,12 @@
-(needs logic types)
+(needs logic types errors)
 
 (define (inc x)
   "x plus 1."
-  (+ x 1))
+  (check-on-error x (number? x) "a number" (+ x 1)))
 
 (define (dec x)
   "x minus 1."
-  (- x 1))
+  (check-on-error x (number? x) "a number" (- x 1)))
 
 (define (zero? x)
   "True if x is 0."
@@ -14,15 +14,15 @@
 
 (define (pos? x)
   "True if x is greater than 0."
-  (> x 0))
+  (check-on-error x (number? x) "a number" (> x 0)))
 
 (define (neg? x)
   "True if x is less than 0."
-  (< x 0))
+  (check-on-error x (number? x) "a number" (< x 0)))
 
 (define (abs x)
   "The size of x without its sign."
-  (if (neg? x) (- x) x))
+  (check-on-error x (number? x) "a number" (if (neg? x) (- x) x)))
 
 ; Division that drops the fraction, towards zero.
 (define (quot a b)

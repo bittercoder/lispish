@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-min-not-number.lsp:1:15
+  │
+1 │ (println (min "a" 1))
+  │               ^^^ this is a String
+
+The min function expects this argument to be:
+
+    a number or a character
+
+But this argument has this value:
+
+    "a"

@@ -1,4 +1,4 @@
-(needs sequences)
+(needs sequences errors)
 
 ; Numbers go by value, and anything else by its own IComparable ordering, as strings do.
 (define (ordered? a b)
@@ -10,6 +10,10 @@
 (define (sort x & more)
   "Puts the items in order, smallest first. With before?, which says whether its first argument comes before its second, uses that instead. Equal items stay in their original order."
   (unless (or (empty? more) (empty? (rest more))) (%too-many "sort" "(sort items) or (sort before? items)"))
+  (if (empty? more)
+      (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
+      (do (check-arg x (%function? x) "a function that says whether one item comes before another")
+        (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
   (let (before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
         merge (lambda (a b done)
@@ -25,11 +29,18 @@
                       (merge (split (take middle xs)) (split (drop middle xs)) (list))))))
     (apply list (split (apply list (cached-seq items))))))
 
+(define (%orderable? x)
+  (or (number? x) (instance? (typeof System.Char) x)))
+
 ; The smallest or largest of one or more numbers.
 (define (min x & more)
   "The smallest of one or more numbers."
+  (check-arg x (%orderable? x) "a number or a character")
+  (%check-each more n (%orderable? n) "a number or a character")
   (reduce (lambda (a b) (if (< b a) b a)) x more))
 
 (define (max x & more)
   "The largest of one or more numbers."
+  (check-arg x (%orderable? x) "a number or a character")
+  (%check-each more n (%orderable? n) "a number or a character")
   (reduce (lambda (a b) (if (> b a) b a)) x more))

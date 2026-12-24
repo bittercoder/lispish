@@ -1,14 +1,14 @@
-error: Type mismatch
+error: Bad argument
   ┌─ frames-pivot-wider-combine-builtin.lsp:3:66
   │
 3 │ (f/pivot-wider s :names-from :fruit :values-from :units :combine abs)
   │                                                                  ^^^ this :combine function failed
 
-f/pivot-wider: the :combine function failed: <: cannot compare #(1 2) with 0
+f/pivot-wider: the :combine function failed: abs: expected a number, got #(1 2)
 
-The < function expects arguments of this type:
+The abs function expects this argument to be:
 
-    Number or Character
+    a number
 
 But it was given this value:
 

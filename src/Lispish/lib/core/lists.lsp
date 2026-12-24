@@ -1,5 +1,6 @@
 (define (second coll)
   "The second item of coll."
+  (check-arg coll (%seqable? coll) "a collection" :hint (%collection-hint coll))
   (first (rest coll)))
 
 (define (caar x)

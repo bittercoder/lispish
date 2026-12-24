@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-range-not-number.lsp:1:19
+  │
+1 │ (println (range 1 "10"))
+  │                   ^^^^ this is a String
+
+The range function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "10"

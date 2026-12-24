@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-join-not-coll.lsp:1:16
+  │
+1 │ (println (join 5))
+  │                ^ this is an Integer
+
+The join function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

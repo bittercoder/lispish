@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-sort-not-fn.lsp:1:16
+  │
+1 │ (println (sort 5 (list 1)))
+  │                ^ this is an Integer
+
+The sort function expects this argument to be:
+
+    a function that says whether one item comes before another
+
+But this argument has this value:
+
+    5

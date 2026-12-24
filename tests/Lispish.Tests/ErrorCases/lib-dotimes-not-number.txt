@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ lib-dotimes-not-number.lsp:1:13
+  │
+1 │ (dotimes (i "3") (println i))
+  │             ^^^ this is a String
+
+The dotimes form expects this argument to be of this type:
+
+    a number
+
+But this argument has this value:
+
+    "3"

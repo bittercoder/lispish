@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-error-bad-item.lsp:1:72
+  │
+1 │ (define (f & xs) (raise-error nil :blame xs :expected "a number" :item "first"))
+  │                                                                        ^^^^^^^ this is not the number of an argument
+
+raise-error: :item counts from 0, got "first"
+
+Give which of the rest arguments is wrong, as in :item 0.
+
+Called from:
+
+    raise-error-bad-item.lsp:2:1, calling f

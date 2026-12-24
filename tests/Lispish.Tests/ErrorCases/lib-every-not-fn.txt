@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-every-not-fn.lsp:1:18
+  │
+1 │ (println (every? 5 (list 1 2)))
+  │                  ^ this is an Integer
+
+The every? function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

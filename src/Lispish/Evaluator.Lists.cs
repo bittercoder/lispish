@@ -41,8 +41,7 @@ public sealed partial class Evaluator
             signature: "x", doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
-        DefineBuiltin("%seqable?", args => Boolean(args[0] is NilValue or MapValue or SetValue
-            or DotNetObject { Value: System.Collections.IEnumerable } || args[0] is ISequence && Sequences.IsSequence(args[0])));
+        DefineBuiltin("%seqable?", args => Boolean(IsSeqable(args[0])));
         DefineSequenceFunction("take", WholeNumber, Take, "n coll", "Gives a lazy sequence of the first n items of coll, or all of them if there are fewer.");
         DefineSequenceFunction("drop", WholeNumber, Drop, "n coll", "Gives a lazy sequence of coll without its first n items.");
         DefineMap();
@@ -59,6 +58,10 @@ public sealed partial class Evaluator
         Alias("car", "first");
         Alias("cdr", "rest");
     }
+
+    private static bool IsSeqable(SExprBase value) =>
+        value is NilValue or MapValue or SetValue or DotNetObject { Value: System.Collections.IEnumerable }
+        || value is ISequence && Sequences.IsSequence(value);
 
     // A .NET collection read as a lazy sequence. It is enumerated afresh every time one is made, and only as far as
     // it is read, so an endless one is no trouble.

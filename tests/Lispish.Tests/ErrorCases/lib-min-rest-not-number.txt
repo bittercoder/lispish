@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-min-rest-not-number.lsp:1:17
+  │
+1 │ (println (min 1 nil))
+  │                 ^^^ this is nil
+
+The min function expects this argument to be:
+
+    a number or a character
+
+But this argument has this value:
+
+    nil

@@ -8,7 +8,7 @@ public sealed partial class Evaluator
     private const string RaiseUsage =
         "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
         "[:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] " +
-        "[:confidence level])";
+        "[:confidence level] [:item index])";
 
     /// <summary>
     /// Told of each raise-error, check-on-error and throw as it raises, with the form and the error. The tests of error
@@ -52,6 +52,14 @@ public sealed partial class Evaluator
                 "fixes" => value is NilValue ? raised
                     : raised with { Fixes = [.. ListOfCode(value, form[i + 1].Position)] },
                 "fix-title" => raised with { FixTitle = TextOf(value) },
+                "item" => value switch
+                {
+                    NilValue => raised,
+                    IntValue { Value: >= 0 and <= int.MaxValue } index => raised with { Item = (int)index.Value },
+                    _ => throw BadOption($"raise-error: :item counts from 0, got {value.ToSyntax()}",
+                        form[i + 1].Position, "this is not the number of an argument",
+                        "Give which of the rest arguments is wrong, as in :item 0.")
+                },
                 "confidence" => raised with
                 {
                     Confidence = (value as KeywordValue)?.Name switch
@@ -174,6 +182,9 @@ internal sealed record Raised
     public string? Parameter { get; init; }
     public SExprBase? Value { get; init; }
 
+    /// <summary>Which of the arguments that a rest parameter took is at fault.</summary>
+    public int? Item { get; init; }
+
     // Where the raise-error is, for an error that blames nothing.
     public EvalException Error(SourcePosition raisedAt)
     {
@@ -183,7 +194,9 @@ internal sealed record Raised
         {
             (at, mapped) = Written();
             // What was written for a rest parameter that took one argument is that argument, not the list it is in.
-            if (mapped && IsRest && value is List { Count: 1 } only) value = only.First;
+            if (IsRest && value is List list && (Item ?? (mapped && list.Count == 1 ? 0 : null)) is { } item
+                && item < list.Count)
+                value = list.Skip(item).First();
         }
 
         var function = Scope?.Closure!.Name;
@@ -236,9 +249,11 @@ internal sealed record Raised
         var index = closure.Parameters.IndexOf(Parameter!);
 
         // A rest parameter is one expression only if it took one argument.
+        var rest = closure.IsVariadic && index == closure.Parameters.Length - 1;
+        var at = index + 1 + (rest ? Item ?? 0 : 0);
         var one = index < closure.Required + closure.OptionalCount
-            || (closure.IsVariadic && index == closure.Parameters.Length - 1 && call?.Count == index + 2);
-        var written = one && call is not null && index + 1 < call.Count ? call[index + 1].Position : default;
+            || (rest && (Item is not null || call?.Count == index + 2));
+        var written = one && call is not null && at < call.Count ? call[at].Position : default;
         return written.IsKnown && written != calledAt ? (written, true) : (calledAt, false);
     }
 }

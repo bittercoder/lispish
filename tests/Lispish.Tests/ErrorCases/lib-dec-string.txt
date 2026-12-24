@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-dec-string.lsp:1:15
+  │
+1 │ (println (dec "1"))
+  │               ^^^ this is a String
+
+The dec function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "1"

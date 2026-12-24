@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-comp-not-fn.lsp:1:21
+  │
+1 │ (define f (comp inc 5))
+  │                     ^ this is an Integer
+
+The comp function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

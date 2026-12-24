@@ -60,7 +60,7 @@
   (let (async? (awaits? `(let (,i nil) ,@body))
         limit# (gensym "limit")
         finish (if (empty? result) nil `((let (,i ,limit#) ,@result))))
-    `(let (,limit# ,n)
+    `(let (,limit# (%count-of ,n "dotimes"))
        ,(if async?
             `(let (loop# (async-lambda (,i)
                            (when (< ,i ,limit#)

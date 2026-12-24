@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ lib-nth-swapped.lsp:2:15
+  │
+2 │ (println (nth items 0))
+  │               ^^^^^ this is a List
+
+The nth function expects this argument to be:
+
+    an index, which is an Integer
+
+But this argument has this value:
+
+    (1 2)
+
+nth takes the index first: (nth 0 items).

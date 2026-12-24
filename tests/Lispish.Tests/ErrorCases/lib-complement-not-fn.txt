@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-complement-not-fn.lsp:1:26
+  │
+1 │ (define keep (complement 5))
+  │                          ^ this is an Integer
+
+The complement function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

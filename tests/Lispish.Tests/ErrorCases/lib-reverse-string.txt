@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ lib-reverse-string.lsp:1:19
+  │
+1 │ (println (reverse "abc"))
+  │                   ^^^^^ this is a String
+
+The reverse function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    "abc"
+
+A string is not a collection of characters. (.ToCharArray text) gives them.

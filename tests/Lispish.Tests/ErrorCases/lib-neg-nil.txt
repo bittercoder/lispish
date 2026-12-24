@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-neg-nil.lsp:1:16
+  │
+1 │ (println (neg? nil))
+  │                ^^^ this is nil
+
+The neg? function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    nil

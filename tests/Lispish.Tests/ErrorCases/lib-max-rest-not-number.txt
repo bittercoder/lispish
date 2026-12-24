@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-max-rest-not-number.lsp:1:17
+  │
+1 │ (println (max 1 "a"))
+  │                 ^^^ this is a String
+
+The max function expects this argument to be:
+
+    a number or a character
+
+But this argument has this value:
+
+    "a"

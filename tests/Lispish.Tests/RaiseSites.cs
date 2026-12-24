@@ -104,8 +104,9 @@ public static partial class RaiseSites
         void Walk(SExprBase expression)
         {
             if (expression is not List { IsEmpty: false } list) return;
-            // check-arg is made of a raise-error, which is reached through whatever uses it.
-            if (list.First is Symbol { Name: "defmacro" } && list.Count > 1 && list[1] is Symbol { Name: "check-arg" })
+            // check-arg, and %check-each which is made of it, raise where they are used.
+            if (list.First is Symbol { Name: "defmacro" } && list.Count > 1
+                && list[1] is Symbol { Name: "check-arg" or "%check-each" })
                 return;
             if (list.First is Symbol { Name: var head } && Raisers.Contains(head) && list.Position.IsKnown)
             {

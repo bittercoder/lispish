@@ -48,8 +48,6 @@ define-noval: next-step: audit D/F: says what is wrong, not what to do now
 define-noval: title: audit D: the whole message is the title, not a short kind
 dict-literal-dup: next-step: audit D/F: says what is wrong, not what to do now
 div-zero: next-step: audit D/F: says what is wrong, not what to do now
-doseq-nonseq: expansion: audit B: names a macro the reader did not write
-doseq-nonseq: label: audit D: nothing is written under the caret
 dotimes-bad: label: audit D: nothing is written under the caret
 dotimes-bad: next-step: audit D/F: says what is wrong, not what to do now
 dotimes-bad: title: audit D: the whole message is the title, not a short kind
@@ -198,7 +196,6 @@ server-unknown-msg: title: audit D: the whole message is the title, not a short 
 str-index: label: audit D: nothing is written under the caret
 str-index: next-step: audit D/F: says what is wrong, not what to do now
 str-index: title: audit D: the whole message is the title, not a short kind
-str-join: label: audit D: nothing is written under the caret
 try-bad: label: audit D: nothing is written under the caret
 try-bad: next-step: audit D/F: says what is wrong, not what to do now
 try-bad: title: audit D: the whole message is the title, not a short kind

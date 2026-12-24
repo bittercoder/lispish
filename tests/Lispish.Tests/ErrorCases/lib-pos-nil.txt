@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-pos-nil.lsp:1:16
+  │
+1 │ (println (pos? nil))
+  │                ^^^ this is nil
+
+The pos? function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    nil

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-reduce-not-fn.lsp:1:18
+  │
+1 │ (println (reduce 5 0 (list 1 2)))
+  │                  ^ this is an Integer
+
+The reduce function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

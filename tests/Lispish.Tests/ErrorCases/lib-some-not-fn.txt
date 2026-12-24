@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-some-not-fn.lsp:1:16
+  │
+1 │ (println (some 5 (list 1 2)))
+  │                ^ this is an Integer
+
+The some function expects this argument to be:
+
+    a function
+
+But this argument has this value:
+
+    5

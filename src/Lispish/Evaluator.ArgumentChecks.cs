@@ -9,6 +9,17 @@ public sealed partial class Evaluator
 {
     private void DefineArgumentChecks()
     {
+        DefineBuiltin("%function?", args => Boolean(IsFunction(args[0])));
+        // What a loop is over, checked where the macro has put it, so that the error is at what was written.
+        DefineBuiltin("%walkable", args => IsSeqable(args[0])
+            ? args[0]
+            : throw EvalException.Blaming($"{Name(args[1])}: expected a collection, got {args[0].ToSyntax()}",
+                new Blame(0, Name(args[1]), "a collection", args[0]) { Sort = "form" }));
+        DefineBuiltin("%count-of", args => args[0] is ByteValue or IntValue or BigIntValue or RatioValue
+                or DecimalValue or FloatValue or DoubleValue
+            ? args[0]
+            : throw EvalException.Blaming($"{Name(args[1])}: expected a number, got {args[0].ToSyntax()}",
+                new Blame(0, Name(args[1]), "a number", args[0]) { Sort = "form" }));
         DefineBuiltin("%delay", args => args[0] switch
         {
             IntValue { Value: >= -1 and <= int.MaxValue } or DotNetObject { Value: TimeSpan } => args[0],

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-abs-string.lsp:1:15
+  │
+1 │ (println (abs "-1"))
+  │               ^^^^ this is a String
+
+The abs function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "-1"

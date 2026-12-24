@@ -104,10 +104,10 @@ public sealed class BlameTests
     }
 
     [Fact]
-    public void An_error_from_a_core_function_underlines_the_call_of_it()
+    public void An_error_from_a_core_function_underlines_what_the_call_was_given()
     {
         var error = Fails("(define x 5)\n(second x)");
-        Assert.Equal((2, 1), (error.Position.Line, error.Position.Column));
+        Assert.Equal((2, 9), (error.Position.Line, error.Position.Column));
         Assert.Equal("5", error.Diagnostic.Actual);
     }
 

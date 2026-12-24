@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-last-not-coll.lsp:1:16
+  │
+1 │ (println (last 5))
+  │                ^ this is an Integer
+
+The last function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-sort-not-coll.lsp:1:16
+  │
+1 │ (println (sort 5))
+  │                ^ this is an Integer
+
+The sort function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5

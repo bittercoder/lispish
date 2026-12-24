@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ lib-some-not-coll.lsp:1:21
+  │
+1 │ (println (some odd? 5))
+  │                     ^ this is an Integer
+
+The some function expects this argument to be:
+
+    a collection
+
+But this argument has this value:
+
+    5
