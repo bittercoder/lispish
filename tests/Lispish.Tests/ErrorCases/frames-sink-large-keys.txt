@@ -1,0 +1,15 @@
+error: Column of two types
+  ┌─ frames-sink-large-keys.lsp:5:14
+  │
+5 │ ╭ (define plan (-> (f/scan path)
+6 │ │                  (f/group-by (:key (if (= :id 1) 0.5 :id)))
+7 │ │                  (f/agg :n (count))))
+  │ ╰────────────────────────────────────^ :key does not have one type here
+
+f/sink: :key is int in some rows and double in others, so it cannot be read a batch at a time
+
+Make it one type where it is made, such as 0.0 rather than 0, or with (double ...).
+
+Called from:
+
+    frames-sink-large-keys.lsp:8:1, calling sink

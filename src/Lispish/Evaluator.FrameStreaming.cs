@@ -547,9 +547,45 @@ public sealed partial class Evaluator
             var summarisers = new FrameSummariser?[summaries.Length];
             var last = new FrameColumn?[summaries.Length];
             var shapes = new FrameColumn?[keys.Length];
-            var kinds = new SeenTypes(run.Verb);
+            var seen = keys.Select(_ => new HashSet<(FrameType Type, bool Days)>()).ToArray();
             var givenKinds = summaries.Select(_ => new SeenTypes(run.Verb)).ToArray();
             FrameValue? empty = null;
+
+            // A key has the type that all of its values have together, which is told only as they are seen. Where a batch
+            // changes it, the keys of the groups so far are made into it too and numbered again, in the same order.
+            void Widen(FrameColumn[] batch)
+            {
+                var found = false;
+                var sofar = new FrameColumn[batch.Length];
+                for (var i = 0; i < batch.Length; i++)
+                {
+                    if (KindOf(batch[i]) is { } kind) seen[i].Add(kind);
+                    if (shapes[i] is not { } shape)
+                    {
+                        shapes[i] = batch[i];
+                        continue;
+                    }
+
+                    var held = Together(groups, run.Verb).Columns[i];
+                    var both = FrameJoining.Concat(held.Name, [(held, held.Length), (batch[i], batch[i].Length)], keepType: true);
+                    sofar[i] = both.Slice(0, held.Length);
+                    batch[i] = both.Slice(held.Length, batch[i].Length);
+                    found |= both.Type != shape.Type || IsDays(both) != IsDays(shape);
+                    shapes[i] = batch[i];
+                }
+
+                if (!found) return;
+                var keyed = Together(groups, run.Verb);
+                var changed = new FrameValue([.. keyed.Columns.Select((c, i) => sofar[i] ?? c)], keyed.Height);
+                groups = [changed];
+                grouper = new FrameGrouper(keys.Length);
+                grouper.Add(changed.Columns, changed.Height);
+                // Two large ints can be one double, and what was summarised of the two groups cannot be put together.
+                if (grouper.Count != changed.Height)
+                    Placed<int>(keySite,
+                        () => throw TwoTypes(run.Verb, keys[0].Name, (FrameType.Int, false), (FrameType.Double, false)));
+            }
+
             foreach (var frame in input.Rows)
             {
                 if (empty is null)
@@ -563,20 +599,7 @@ public sealed partial class Evaluator
                 }
 
                 var (keyColumns, values) = Traced(origin, depth, () => Evaluate(frame));
-                for (var i = 0; i < keyColumns.Length; i++)
-                {
-                    var column = keyColumns[i];
-                    AtSite(keySite, () =>
-                    {
-                        kinds.Require(keys[i].Name, column);
-                        return NilValue.Instance;
-                    });
-                    // A batch with no values may be of another type, and is made of this one's.
-                    if (shapes[i] is not { } shape) shapes[i] = column;
-                    else if (shape.Type != FrameType.Any && KindOf(column) is null)
-                        keyColumns[i] = shape.Take(NoRows(column.Length)).Named(column.Name);
-                }
-
+                Widen(keyColumns);
                 var started = new System.Collections.Generic.List<int>();
                 var ids = grouper.Add(keyColumns, frame.Height, started);
                 var firsts = started.ToArray();
@@ -615,6 +638,12 @@ public sealed partial class Evaluator
                     () => (summarisers[s] ?? NewSummariser(summary, sample)).Finish(count)));
             }
 
+            for (var i = 0; i < keys.Length; i++)
+                Placed(keySite, () =>
+                {
+                    RequireExactMixture(run.Verb, keys[i].Name, seen[i].Select(k => ((FrameType, bool)?)k));
+                    return 0;
+                });
             var keyed = keys.Length == 0 ? new FrameValue([], count) : Together(groups, run.Verb);
             var columns = keyed.Columns.ToBuilder();
             foreach (var (name, expression) in AggregatesOf(agg))
@@ -626,12 +655,7 @@ public sealed partial class Evaluator
         return Whole(Result, run);
     }
 
-    private static int[] NoRows(int count)
-    {
-        var rows = new int[count];
-        Array.Fill(rows, -1);
-        return rows;
-    }
+    private static bool IsDays(FrameColumn column) => column is FrameColumn.TypedColumn<DateTime> { Days: true };
 
     // ---- filtering while reading
 

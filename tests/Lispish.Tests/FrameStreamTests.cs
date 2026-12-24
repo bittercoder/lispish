@@ -139,6 +139,46 @@ public partial class FrameStreamTests
             $"(f/write (-> (f/scan \"{data.Path("edge.csv")}\") {steps} (f/collect)) \"{data.Path("sunk.csv")}\")", "sunk.csv"));
     }
 
+    // Rows of which the first have no :a, so that a key or a column made of it has no values in its first batches, then
+    // what each step makes of the later rows.
+    private const string Late = "a,n\n,1\n,2\n,3\n1,4\n2,5\n,6\n1,7\n3,8\n";
+
+    // Streamed, whatever the batch, is what eager gives, which is text that a later step or the writer makes of it.
+    private static void SinksAsEager(string text, string steps)
+    {
+        using var data = new Data();
+        File.WriteAllText(data.Path("edge.csv"), text);
+        var eager = Written(data,
+            $"(f/write (-> (f/read \"{data.Path("edge.csv")}\") {steps}) \"{data.Path("eager.csv")}\")", "eager.csv");
+        foreach (var batch in (int[])[1, 2, 3, 100])
+        {
+            var sunk = Written(data,
+                $"(f/sink (-> (f/scan \"{data.Path("edge.csv")}\") {steps}) \"{data.Path("sunk.csv")}\" :batch {batch})",
+                "sunk.csv");
+            Assert.True(eager == sunk, $"{steps} :batch {batch}\neager:\n{eager}\nsunk:\n{sunk}");
+        }
+    }
+
+    [Theory]
+    // A key that has no values in the first batch, and another type later.
+    [InlineData("(if (> :n 4) 1.5 :a)")]
+    [InlineData("(if (> :n 4) \"x\" :a)")]
+    [InlineData("(if (> :n 4) :a nil)")]
+    [InlineData("(if (> :n 4) (> :a 1) :a)")]
+    // A key that is ints in some batches and doubles in others, whose groups are one where the numbers are equal.
+    [InlineData("(if (> :n 4) 1.0 1)")]
+    [InlineData("(if (> :n 4) (* :a 1.0) :a)")]
+    [InlineData("(if (= :n 5) 1.5 :n)")]
+    [InlineData("(if (= :n 5) \"five\" :n)")]
+    // No values at all.
+    [InlineData("(if (> :n 40) 1 nil)")]
+    public void A_computed_key_is_grouped_as_it_is_eagerly(string key)
+    {
+        SinksAsEager(Late, $"(f/group-by (:k {key})) (f/agg :c (count) :s (sum :n))");
+        SinksAsEager(Late, $"(f/group-by :a (:k {key})) (f/agg :c (count))");
+        SinksAsEager(Late, $"(f/group-by (:k {key})) (f/agg :c (count)) (f/with :t (str :k))");
+    }
+
     [Theory]
     [InlineData("(f/with (f/scan SALES) :t (if (> (int :units) 4) 1.5 0) :u (/ :t 2))", ":t is")]
     [InlineData("(f/agg (f/scan SALES) :s (sum (if (> (int :units) 4) 1.5 0)))", ":s is")]

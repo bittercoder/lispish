@@ -1,0 +1,8 @@
+(require lispish.frames :as f)
+(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-large-keys.csv"))
+(define out (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-large-keys-out.csv"))
+(f/write (f/columns :id (vector 9007199254740992 9007199254740993 1)) path)
+(define plan (-> (f/scan path)
+                 (f/group-by (:key (if (= :id 1) 0.5 :id)))
+                 (f/agg :n (count))))
+(f/sink plan out :batch 2)
