@@ -41,6 +41,20 @@ public sealed partial class Evaluator
             FrameMarkdown.Write(frame, text);
             return new StringValue(text.ToString());
         });
+        Define("%frame-parse-html", 2, "text options", "A frame from a table in HTML.", args =>
+        {
+            const string function = "f/parse-html";
+            var options = FrameOptions.Read(function, args[1], "table", "types", "infer");
+            return FrameHtml.Parse(TextOf(function, args[0]), options.Get("table") ?? Numbers.Int(0),
+                options.Reading(function));
+        });
+        Define("%frame-to-html", 1, "frame", "A frame as an HTML table.", args =>
+        {
+            var frame = AsFrame("f/to-html", args[0]);
+            var text = new StringWriter(CultureInfo.InvariantCulture);
+            FrameHtml.Write(frame, text);
+            return new StringValue(text.ToString());
+        });
     }
 
     private static string TextOf(string function, SExprBase value) => value is StringValue text

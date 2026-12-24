@@ -2,7 +2,8 @@
 ; sequence of its rows as maps. The loops over its cells are in .NET.
 (module lispish.frames
   (export frame? columns rows from column row cell column-names shape schema
-          parse-csv to-csv parse-markdown to-markdown))
+          parse-csv to-csv parse-markdown to-markdown
+          parse-html to-html))
 
 (define (frame? x)
   "True if x is a data frame."
@@ -59,3 +60,11 @@
 (define (to-markdown frame)
   "The frame as a Markdown pipe table, with its numbers aligned to the right."
   (%frame-to-markdown frame))
+
+(define (parse-html text & options)
+  "A frame from a table element in HTML: the first one, or the one that :table picks by its number, counting from 0, or by its id or caption. The header is the rows of thead, or of th at the top, or else the first row. A cell that spans rows or columns is repeated in each. Rows of tfoot are left out. :types and :infer are as for parse-csv."
+  (%frame-parse-html text options))
+
+(define (to-html frame)
+  "The frame as an HTML table element, with its text escaped."
+  (%frame-to-html frame))
