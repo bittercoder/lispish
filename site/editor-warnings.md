@@ -16,12 +16,16 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `wrong-arity` | A call with the wrong number of arguments | warning |
 | `unknown-type` | A .NET type that doesn't exist | warning |
 | `unknown-member` | A static member that doesn't exist | warning |
+| `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning |
+| `module` | A `require` of something that isn't there | warning |
 | `unawaited-task` | A call to an async function whose task is dropped | warning |
 | `flow` | A problem in a [flow or pipeline](flows.md#in-the-editor)'s wiring | error |
 | `unused` | An unused local or private definition | hint |
 
 You can change a severity, or turn one `off`, in the [settings](editor-setup.md#settings). Flow problems are reported
 with codes that start `flow-`, such as `flow-unbound-input`. A merge of one input is only a warning.
+
+Some warnings come with a quick fix, such as the name you probably meant. Parse errors have them too.
 
 ## Names
 
@@ -47,7 +51,8 @@ and neither is a name that starts with `_`.
 ## Arguments and .NET names
 
 The server checks argument counts for your functions, macros, generic and protocol functions, records, and the
-constructors and static methods of your classes. It doesn't check built-ins, instance methods or calls that use `,@`.
+constructors and static methods of your classes. It also checks many of the language's own functions, such as `first`
+and `count`. It doesn't check instance methods or calls that use `,@`.
 
 For .NET, only types in the `System` namespaces are looked up, in the .NET that the server runs on. Other namespaces,
 short names such as `Math`, and generic types are left alone. Missing static members of your own classes are reported
@@ -56,6 +61,21 @@ too.
 ```lisp no-run
 (System.Math:Cube 2)   ; warning: 'System.Math' has no public static member 'Cube'
 ```
+
+## Forms and modules
+
+The server reports these because each one is an error when the code runs:
+
+- an `if`, `cond`, `let`, `lambda` or `define` of the wrong shape, including a repeated parameter
+- `await` inside a `lambda` or a plain function
+- a `require` of a file or built-in module that doesn't exist
+- a name that a module doesn't export
+
+```lisp no-run
+(let ((x 1)) x)   ; warning: this name and value are in a list of their own
+```
+
+`defn` and `defun` get one warning, with a quick fix that writes the function with `define`.
 
 ## Macros
 

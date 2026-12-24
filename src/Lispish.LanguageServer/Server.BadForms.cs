@@ -1,0 +1,212 @@
+namespace Lispish.LanguageServer;
+
+// What fails every time it runs, and can be told from the text: special forms of the wrong shape, await where nothing can
+// wait, a require of what is not there, and another Lisp's way of defining a function.
+internal sealed partial class Server
+{
+    // Forms whose lists are names, fields, patterns or signatures, not calls.
+    private static readonly HashSet<string> NotCalls =
+    [
+        "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
+        "extend", "reify", "match", "receive", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
+        "quasiquote", "lambda", "async-lambda"
+    ];
+
+    // Forms whose insides are data, or are not run as they are written.
+    private static readonly HashSet<string> NotRun =
+    [
+        "quote", "quasiquote", "defmacro", "defrecord", "defunion", "definterface", "defprotocol", "defexception",
+        "import", "module", "require", "reflect"
+    ];
+
+    // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
+    // calls, so only the parameter list is given for it.
+    private static IEnumerable<TextRange> Forms(string text, List<Node> nodes, Func<string, bool> wanted)
+    {
+        foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
+        {
+            if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
+            {
+                if (word is "lambda" or "async-lambda")
+                {
+                    if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                }
+                else
+                {
+                    yield return new TextRange(node.Start, node.End);
+                    continue;
+                }
+            }
+
+            foreach (var found in Forms(text, node.Children, wanted)) yield return found;
+        }
+    }
+
+    private void BadForms(string uri, FileInfo file, string text, SymbolResolver resolver, List<TextRange> opaque,
+        List<Finding> findings, Report add)
+    {
+        IReadOnlyList<SExprBase> forms;
+        try
+        {
+            forms = SourceStore.Parse(text);
+        }
+        catch (ParseException)
+        {
+            return;
+        }
+
+        var defined = file.Definitions.Select(d => d.Name).ToHashSet();
+        var required = file.Requires.SelectMany(r => r.Refer.Select(x => x.Local)).ToHashSet();
+        var index = new TextIndex(text);
+
+        TextRange RangeOf(SExprBase code)
+        {
+            var start = index.Offset(code.Position);
+            return new TextRange(start, Parser.EndOfExpression(text, start) ?? start + 1);
+        }
+
+        void Walk(SExprBase code, bool cannotWait)
+        {
+            if (code is not List { IsEmpty: false } list || !list.Position.IsKnown) return;
+            var name = list.First is Symbol { Package: null } head ? head.Name : null;
+            if (name is not null)
+            {
+                if (name is "defn" or "defun" && !defined.Contains(name) && !required.Contains(name))
+                {
+                    OtherDefinition(list, name);
+                    return;
+                }
+
+                if (NotRun.Contains(name) || IsUserMacro(file, name)) return;
+                if (name == "await" && cannotWait)
+                    add(RangeOf(list),
+                        "await can only be used in the body of define-async or async-lambda, not in a function written inside it",
+                        Warning, "bad-form");
+
+                if (!defined.Contains(name) && SeverityOf("bad-form", Warning) is > 0 and var severity
+                    && Evaluator.ShapeError(list, defined) is { } error)
+                {
+                    findings.Add(Diagnostics.From(uri, text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
+                    opaque.Add(RangeOf(list));
+                    return;
+                }
+            }
+
+            var inside = name switch
+            {
+                "lambda" or "lazy-seq" => true,
+                "define" when list.Count >= 2 && list[1] is List => true,
+                "define-async" or "async-lambda" or "go" or "go-loop" => false,
+                _ => cannotWait
+            };
+            foreach (var item in list) Walk(item, inside);
+        }
+
+        // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.
+        void OtherDefinition(List list, string word)
+        {
+            var whole = RangeOf(list);
+            opaque.Add(whole);
+            var use = RangeOf(list.First);
+            var message = $"'{word}' is not defined";
+            var fixes = new List<DocumentFix>();
+            if (list.Count >= 3 && list[1] is Symbol function && ParameterText(RangeOf(list[1]).End) is var (parameters, end))
+            {
+                var written = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
+                message += $"\nWrite (define ({written}) ...).";
+                fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({written})")]));
+            }
+            else
+            {
+                message += "\nWrite (define (name parameter...) body...).";
+            }
+
+            if (SeverityOf("undefined-symbol", Warning) is > 0 and var severity)
+                findings.Add(new Finding(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["range"] = index.Range(use.Start, use.End), ["severity"] = severity, ["source"] = "lispish",
+                    ["code"] = "undefined-symbol", ["message"] = message
+                }, fixes));
+        }
+
+        // What is between the brackets after a function's name, and where they end.
+        (string Parameters, int End)? ParameterText(int from)
+        {
+            while (from < text.Length && char.IsWhiteSpace(text[from])) from++;
+            if (from >= text.Length || text[from] is not ('[' or '(')) return null;
+            var close = text[from] == '[' ? text.IndexOf(']', from) : (Parser.EndOfExpression(text, from) ?? 0) - 1;
+            return close > from ? (text[(from + 1)..close].Trim(), close + 1) : null;
+        }
+
+        foreach (var form in forms) Walk(form, false);
+        Requires(file, text, forms, RangeOf, add);
+        NotExported(file, resolver, add);
+    }
+
+    private void Requires(FileInfo file, string text, IReadOnlyList<SExprBase> forms, Func<SExprBase, TextRange> rangeOf,
+        Report add)
+    {
+        foreach (var form in forms)
+        {
+            if (form is not List { Count: > 1 } list || list.First is not Symbol { Package: null, Name: "require" }) continue;
+            var (target, byName) = list[1] switch
+            {
+                StringValue s => (s.Value, false),
+                Symbol s => (s.ToSyntax(), true),
+                _ => (null, false)
+            };
+            if (target is null) continue;
+
+            if (byName && Libraries.IsReserved(target))
+            {
+                if (_workspace.BuiltIn(target) is not { } module)
+                    add(rangeOf(list[1]), $"require: there is no built-in module {target}", Warning, "module",
+                        advice: Advice.Near(target, Suggest.Similar(target, Libraries.Names)));
+                else
+                    Referred(list, module, target, rangeOf, add);
+                continue;
+            }
+
+            var require = file.Requires.FirstOrDefault(r => !r.IsLoad && r.ByName == byName
+                && (byName ? r.Target == target.Replace('.', '/') + ".lsp" : r.Target == target));
+            if (require is null) continue;
+            if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
+            else if (!byName && Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) && uri.IsFile
+                     && !File.Exists(Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, target)))
+                add(rangeOf(list[1]), $"require: there is no file {target}", Warning, "module");
+        }
+    }
+
+    // The names given to :refer that the module does not export. A file that is not a module exports everything it has.
+    private static void Referred(List require, FileInfo module, string? name, Func<SExprBase, TextRange> rangeOf, Report add)
+    {
+        if (module.ModuleName is null) return;
+        var items = require.ToArray();
+        var at = Array.FindIndex(items, i => i is KeywordValue { Name: "refer" });
+        if (at < 0 || at + 1 >= items.Length || items[at + 1] is not List referred) return;
+        foreach (var symbol in referred.OfType<Symbol>())
+            if (!module.ExportList.Contains(symbol.Name))
+                add(rangeOf(symbol), $"{name} does not export {symbol.Name}", Warning, "module",
+                    advice: Advice.Near(symbol.Name, Suggest.Similar(symbol.Name, module.ExportList)));
+    }
+
+    // alias/name, where the module that the alias stands for does not export the name.
+    private void NotExported(FileInfo file, SymbolResolver resolver, Report add)
+    {
+        var modules = file.Requires.Where(r => r.Alias is not null)
+            .GroupBy(r => r.Alias!).ToDictionary(g => g.Key, g => _workspace.Resolve(file, g.First()));
+        foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
+        {
+            var slash = use.Name.IndexOf('/');
+            if (slash <= 0 || slash == use.Name.Length - 1
+                || !modules.TryGetValue(use.Name[..slash], out var module) || module?.ModuleName is null)
+                continue;
+            var member = use.Name[(slash + 1)..];
+            var bare = member.Contains('<') ? member[..member.IndexOf('<')] : member;
+            if (module.ExportList.Contains(member) || module.ExportList.Contains(bare)) continue;
+            var near = Suggest.Similar(member, module.ExportList).Select(n => use.Name[..(slash + 1)] + n).ToList();
+            add(use.Range, $"{module.ModuleName} does not export {member}", Warning, "module",
+                advice: Advice.Near(use.Name, near));
+        }
+    }
+}

@@ -5,7 +5,7 @@ namespace Lispish.LanguageServer;
 /// <summary>The quick fixes and small refactors offered for a range of a document.</summary>
 internal static class CodeActions
 {
-    public static JsonArray For(string uri, string text, int start, int end)
+    public static JsonArray For(string uri, string text, int start, int end, IReadOnlyList<Finding> findings)
     {
         var index = new TextIndex(text);
         var actions = new JsonArray();
@@ -27,42 +27,26 @@ internal static class CodeActions
         });
         bool Touches(int from, int to) => start <= to && end >= from;
 
+        foreach (var finding in findings)
+        foreach (var fix in finding.Fixes)
+        {
+            var (from, to) = (index.Offset((int)finding.Diagnostic["range"]!["start"]!["line"]!, (int)finding.Diagnostic["range"]!["start"]!["character"]!),
+                index.Offset((int)finding.Diagnostic["range"]!["end"]!["line"]!, (int)finding.Diagnostic["range"]!["end"]!["character"]!));
+            // Offered where the diagnostic is, and where the change would be made.
+            if (!Touches(from, to) && !fix.Edits.Any(e => Touches(e.Start, e.End))) continue;
+            Add(fix.Title, "quickfix", [.. fix.Edits]);
+            var action = actions[^1]!;
+            action["diagnostics"] = new JsonArray(finding.Diagnostic.DeepClone());
+            if (fix.Confidence == Confidence.Certain) action["isPreferred"] = true;
+        }
+
         try
         {
             Parser.ParseAll(text);
         }
-        catch (ParseException e)
+        catch (ParseException)
         {
-            e.Code = new SourceText(null, text);
-            var diagnostic = e.Diagnostic;
-            var primary = diagnostic.Primary is { } p ? index.Offset(p.At) : index.Offset(new SourcePosition(e.Line, e.Column));
-            if (e.Detail.StartsWith("Unterminated list", StringComparison.Ordinal))
-            {
-                // Where the indentation says the bracket was meant to be, else at the end.
-                var at = diagnostic.Secondary.FirstOrDefault(l => l.Text?.Contains("probably missing") == true) is { } missing
-                    ? index.Offset(missing.At)
-                    : text.TrimEnd().Length;
-                if (Touches(primary, primary + 1) || Touches(at, at)) Add("Insert ')'", "quickfix", (at, at, ")"));
-            }
-            else if (e.Detail.StartsWith("Unterminated string", StringComparison.Ordinal))
-            {
-                // A string may run over lines, so the quote is taken to be missing at the end of the line that opens it.
-                var at = text.IndexOf('\n', primary) is var newline and >= 0 ? newline : text.Length;
-                if (at > primary && text[at - 1] == '\r') at--;
-                while (at > primary + 1 && text[at - 1] is ' ' or '\t') at--;
-                if (Touches(primary, primary + 1)) Add("Close the string with '\"'", "quickfix", (at, at, "\""));
-            }
-            else if (e.Detail.StartsWith("Unterminated block comment", StringComparison.Ordinal))
-            {
-                var at = text.TrimEnd().Length;
-                if (Touches(primary, primary + 2)) Add("Close the block comment with '|#'", "quickfix", (at, at, " |#"));
-            }
-            else if (e.Detail.StartsWith("Unexpected ')'", StringComparison.Ordinal) && Touches(primary, primary + 1))
-            {
-                Add("Remove the extra ')'", "quickfix", (primary, primary + 1, ""));
-            }
-
-            return actions;
+            return actions; // What does not parse has nothing to export or format.
         }
 
         var syntax = Syntax.Of(text);

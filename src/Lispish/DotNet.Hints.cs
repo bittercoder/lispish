@@ -24,7 +24,7 @@ internal static partial class DotNet
         };
 
     // The full names of the types with a short name, those of System first.
-    private static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
+    internal static IReadOnlyList<string> TypesNamed(string name) => AppDomain.CurrentDomain.GetAssemblies()
         .Where(a => !a.IsDynamic)
         .SelectMany(ExportedTypes)
         .Where(t => !t.IsNested && !t.IsGenericType && string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))
@@ -51,7 +51,7 @@ internal static partial class DotNet
             }
         };
 
-    private static (string? Hint, IReadOnlyList<string> Near) MemberHint(Type type, string name, bool isStatic)
+    internal static (string? Hint, IReadOnlyList<string> Near) MemberHint(Type type, string name, bool isStatic)
     {
         var names = MembersOf(type, isStatic ? StaticFlags : InstanceFlags)
             .Where(m => m is FieldInfo { IsSpecialName: false } or PropertyInfo or EventInfo

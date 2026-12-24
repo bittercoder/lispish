@@ -42,9 +42,22 @@ internal sealed partial class Server
 
     private static readonly HashSet<string> WebHostNameSet = [.. WebHostNames];
 
+    // What was last found in each document, with the text it was found in, for the quick fixes to be offered from.
+    private readonly Dictionary<string, (string Text, List<Finding> Findings)> _findings = [];
+
     private JsonArray Diagnose(string uri, string text)
     {
-        var result = Diagnostics.Of(text);
+        var findings = Examine(uri, text);
+        _findings[uri] = (text, findings);
+        return new JsonArray([.. findings.Select(f => f.Diagnostic.DeepClone())]);
+    }
+
+    private IReadOnlyList<Finding> FindingsOf(string uri, string text) =>
+        _findings.TryGetValue(uri, out var last) && last.Text == text ? last.Findings : Examine(uri, text);
+
+    private List<Finding> Examine(string uri, string text)
+    {
+        var result = Diagnostics.Of(uri, text);
         if (result.Count > 0) return result;
         AddFlowProblems(result, text);
         if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver)
@@ -58,10 +71,11 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
 
         var seen = new HashSet<(TextRange, string, string)>();
-        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false)
+        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
             severity = shown;
+            if (advice?.Hint is { } hint) message += "\n" + hint;
             var diagnostic = new JsonObject
             {
                 ["range"] = index.Range(range.Start, range.End),
@@ -71,11 +85,12 @@ internal sealed partial class Server
                 ["message"] = message
             };
             if (unnecessary) diagnostic["tags"] = new JsonArray(Unnecessary);
-            result.Add(diagnostic);
+            result.Add(new Finding(diagnostic, advice is null ? [] : [.. advice.Fixes(text, range)]));
         }
 
         var expansion = ExpandMacros(file, text, syntax, resolver);
-        UndefinedNames(file, text, syntax, uses, opaque, Add, expansion);
+        BadForms(uri, file, text, resolver, opaque, result, Add);
+        UndefinedNames(file, text, syntax, resolver, uses, opaque, Add, expansion);
         DotNetNames(file, uses, resolver, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
@@ -97,17 +112,17 @@ internal sealed partial class Server
         var opaque = new List<TextRange>();
         FindOpaque(file, expansion.Text, syntax.Top, opaque);
 
-        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false)
+        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
             if (start < 0) return;
             for (var i = range.Start; i < range.End; i++)
                 if (expansion.Map[i] != start + i - range.Start) return;
-            add(new TextRange(start, start + range.End - range.Start), message, severity, code);
+            add(new TextRange(start, start + range.End - range.Start), message, severity, code, advice: advice);
         }
 
-        UndefinedNames(file, expansion.Text, syntax, uses, opaque, Mapped, expansion);
+        UndefinedNames(file, expansion.Text, syntax, resolver, uses, opaque, Mapped, expansion);
         DotNetNames(file, uses, resolver, opaque, Mapped);
         WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
     }
@@ -157,7 +172,8 @@ internal sealed partial class Server
         if (asyncNames.Count > 0) Check(syntax.Top);
     }
 
-    private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false);
+    private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false,
+        Advice? advice = null);
 
     private void FindOpaque(FileInfo file, string text, List<Node> nodes, List<TextRange> found)
     {
@@ -185,7 +201,7 @@ internal sealed partial class Server
         return Evaluator.Describe(name) is ("macro", _) && !UnderstoodMacros.Contains(name);
     }
 
-    private void UndefinedNames(FileInfo file, string text, Syntax syntax, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, Expansion? expansion)
+    private void UndefinedNames(FileInfo file, string text, Syntax syntax, SymbolResolver resolver, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add, Expansion? expansion)
     {
         // A macro call that cannot be followed may have defined any name.
         if (expansion is { Unanalysable: true }) return;
@@ -223,7 +239,8 @@ internal sealed partial class Server
             var name = use.Name;
             if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || usesWebHost && WebHostNameSet.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
-            add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol");
+            add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
+                advice: AdviseName(name, use.Range, syntax, resolver, known));
         }
     }
 
@@ -316,6 +333,21 @@ internal sealed partial class Server
                 $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
         }
 
+        // The functions of the core library.
+        var skipped = opaque.Concat(Forms(text, syntax.Top, NotCalls.Contains)).ToList();
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, skipped))
+        {
+            if (use.IsLocal || skipped.Any(o => o.Start <= call.Start && call.End <= o.End)
+                || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
+                || Evaluator.CoreArity(use.Name) is not var (required, most))
+                continue;
+            // Read, as a set or a vector is more than one node of the syntax tree.
+            if (ArgumentsOf(text[call.Start..call.End]) is not { } given || given >= required && given <= most) continue;
+            var all = most == int.MaxValue ? $"at least {required}" : required == most ? $"{required}" : $"{required} to {most}";
+            add(new TextRange(call.Start, call.End),
+                $"'{use.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+        }
+
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf))
         {
             var given = member.Arguments.Count;
@@ -324,6 +356,18 @@ internal sealed partial class Server
             var all = wanted.Count == 1 ? wanted[0] : string.Join(", ", wanted[..^1]) + " or " + wanted[^1];
             add(new TextRange(member.Call.Start, member.Call.End),
                 $"'{member.Name}' takes {all} argument{(all == "1" ? "" : "s")} but is given {given}", Warning, "wrong-arity");
+        }
+    }
+
+    private static int? ArgumentsOf(string call)
+    {
+        try
+        {
+            return Parser.ParseAll(call) is [List list] ? list.Count - 1 : null;
+        }
+        catch (ParseException)
+        {
+            return null;
         }
     }
 

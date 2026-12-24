@@ -12,12 +12,15 @@ public sealed partial class Evaluator
     /// </summary>
     public Action<string> UnseenFlowFailed { get; set; } = Console.Error.WriteLine;
 
+    // Told of the error itself and the names of the flow and node, instead of the above, where errors are written as data.
+    internal Action<Exception, string, string>? UnseenFlowError { get; set; }
+
     private readonly System.Collections.Generic.List<UnseenFailure> _unseen = [];
 
-    private sealed class UnseenFailure(AtomCell seen, Func<string> said)
+    private sealed class UnseenFailure(AtomCell seen, Action tell)
     {
         public AtomCell Seen { get; } = seen;
-        public Func<string> Said { get; } = said;
+        public Action Tell { get; } = tell;
         public Timer? Timer { get; set; }
     }
 
@@ -37,7 +40,7 @@ public sealed partial class Evaluator
         if (_disposed || IsTruthy(failure.Seen.Value)) return;
         try
         {
-            UnseenFlowFailed(failure.Said());
+            failure.Tell();
         }
         catch (Exception)
         {
@@ -60,7 +63,11 @@ public sealed partial class Evaluator
         {
             if (args is not [AtomCell seen, var flow, var node, var item, DotNetObject { Value: Exception error }, var at])
                 return NilValue.Instance;
-            var failure = new UnseenFailure(seen, () => Said(flow, node, item, error, at as StringValue));
+            var failure = new UnseenFailure(seen, () =>
+            {
+                if (UnseenFlowError is { } data) data(error, Name(flow), Name(node));
+                else UnseenFlowFailed(Said(flow, node, item, error, at as StringValue));
+            });
             lock (_unseen)
             {
                 _unseen.Add(failure);
@@ -69,6 +76,8 @@ public sealed partial class Evaluator
 
             return NilValue.Instance;
         });
+
+    private static string Name(SExprBase x) => x is StringValue text ? text.Value : x.ToSyntax();
 
     private static string Said(SExprBase flow, SExprBase node, SExprBase item, Exception error, StringValue? at)
     {
@@ -80,7 +89,6 @@ public sealed partial class Evaluator
             {
                 Hint = at is null ? null : $"The node is at {at.Value}."
             });
-        static string Name(SExprBase x) => x is StringValue text ? text.Value : x.ToSyntax();
         return $"Flow {Name(flow)} failed at node {Name(node)}{of} and nothing was waiting for it:\n{why}\n\n"
                + "To handle it, wait for the flow with flow/result, or give the node :on-error.";
     }

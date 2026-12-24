@@ -88,6 +88,7 @@ protocols.md
 errors.md
 error-messages.md
 raising-errors.md
+errors-as-json.md
 exceptions.md
 resources.md
 [Working with .NET]

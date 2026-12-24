@@ -86,7 +86,7 @@ no member for a link and no error codes yet, so don't invent a format.
 | C#, more to say | `new EvalException(message, at) { Explain = where => new Diagnostic(...) { ... } }` |
 | C#, a name that isn't known | `Suggest.Similar`, `Suggest.DidYouMean`, `Suggest.Join` |
 | C#, a special form with the wrong shape | `BadForm(message, form, env)`, and add the form to `PartsOf` in `Evaluator.PartWords.cs` |
-| Text that doesn't parse | a case in `ParseDiagnostics.Describe` with its repair, and the matching quick fix in `CodeActions.cs` |
+| Text that doesn't parse | a case in `ParseDiagnostics.Describe` with its repair, which the editor offers too |
 
 - Put costly work (suggestions, rereading source) in `Explain`. It runs only when the error is shown, so a `try` that
   catches the error pays nothing.
@@ -321,7 +321,8 @@ first so the reader sees Lispish terms.
 | --- | --- | --- |
 | Script, REPL | `DiagnosticRenderer.Render` | Both catch only some exception types, so anything else kills the process |
 | Browser | `DiagnosticRenderer.Style` (`PlaygroundSession.Fail`) | No files, no packages: say what to run locally (`Unavailable.cs`) |
-| Editor | `Lispish.LanguageServer/Diagnostics.cs`: the label and hint of parse errors only | So the label must read alone. Add a warning in `Server.Analysis.cs` if it can be found without running |
+| Editor | `Lispish.LanguageServer/Diagnostics.cs`: the label and hint, with each fix as a quick fix | So the label must read alone. Add a warning in `Server.BadForms.cs` or `Server.Analysis.cs` if it can be found without running |
+| `--errors=json` | `DiagnosticJson.cs`: every part of the diagnostic | A new part of `Diagnostic` is added there and in `site/errors-as-json.md` |
 | `catch`, exit reasons | the message and `.Detail` | One line, no library names |
 | A host program | `EvalException.Diagnostic` | See `site/embedding-errors.md` |
 
@@ -354,8 +355,8 @@ expected and stop. Don't offer a `%` name, or an edit the reader can't see the p
 - **How it's shown:** `Hint` introduces the corrected lines; with no hint, each fix's title does. Write a hint that
   ends `Did you mean:` or says the thing to do, and give the fix a title of its own.
 - An edit's `At` says which file or entry it's in. A parse error's edits are in `Diagnostic.Source`.
-- Nothing applies a fix unless asked. **Not built yet:** editor quick fixes (`CodeActions.cs` still has its own for
-  brackets), `--errors=json`, `(fix)` in the REPL and an apply button in the browser.
+- Nothing applies a fix unless asked. The editor offers them as quick fixes, and `--errors=json` lists them.
+  **Not built yet:** `(fix)` in the REPL and an apply button in the browser.
 
 ## Error cases
 
@@ -475,5 +476,4 @@ Rust and Gleam report on a file. A Lisp has a running program.
 - **Macro views:** show the reader's form beside the expansion, marking what failed.
 - **Live values:** "this is `nil` because `(get m :b)` found no key; `m` has `:a`".
 - **Process trees:** a crash shows who spawned it, its mailbox and what its supervisor will do.
-- **`--errors=json`** so tools and agents get positions and fixes without parsing text.
 - **`lispish explain <code>`** for the few errors that need a page.

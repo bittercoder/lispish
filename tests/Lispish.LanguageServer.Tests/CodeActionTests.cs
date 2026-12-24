@@ -50,7 +50,7 @@ public class CodeActionTests
         const string text = "(print \"hello)\n(print 2)";
         var fix = Titled(Actions(text, 0, 7), "Close the string")!;
         Assert.Equal("quickfix", (string?)fix["kind"]);
-        Assert.Equal("(print \"hello)\"\n(print 2)", Apply(text, fix));
+        Assert.Equal("(print \"hello\")\n(print 2)", Apply(text, fix));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class CodeActionTests
     public void AMissingCloseBracketAtTheEndCanBeAdded()
     {
         const string text = "(define x (+ 1 2)";
-        var fix = Titled(Actions(text, 0, 0), "Insert ')'")!;
+        var fix = Titled(Actions(text, 0, 0), "Add the missing )")!;
         Assert.Equal("quickfix", (string?)fix["kind"]);
         Assert.Equal("(define x (+ 1 2))", Apply(text, fix));
     }
@@ -79,7 +79,7 @@ public class CodeActionTests
     public void AMissingCloseBracketWhereTheIndentationShowsIsAddedThere()
     {
         const string text = "(define (f x)\n  (+ x 1)\n(define y 2)";
-        var fix = Titled(Actions(text, 0, 0), "Insert ')'")!;
+        var fix = Titled(Actions(text, 0, 0), "Add the missing )")!;
         Assert.Equal("(define (f x)\n  (+ x 1))\n(define y 2)", Apply(text, fix));
     }
 
@@ -87,14 +87,14 @@ public class CodeActionTests
     public void TheFixIsOfferedWhereTheBracketIsMissingToo()
     {
         const string text = "(define (f x)\n  (+ x 1)\n(define y 2)";
-        Assert.NotNull(Titled(Actions(text, 1, 9), "Insert ')'"));
+        Assert.NotNull(Titled(Actions(text, 1, 9), "Add the missing )"));
     }
 
     [Fact]
     public void AStrayCloseBracketCanBeRemoved()
     {
         const string text = "(+ 1 2))";
-        var fix = Titled(Actions(text, 0, 7), "Remove the extra ')'")!;
+        var fix = Titled(Actions(text, 0, 7), "Remove the extra )")!;
         Assert.Equal("(+ 1 2)", Apply(text, fix));
     }
 

@@ -80,7 +80,7 @@ public static class DiagnosticRenderer
     }
 
     // Null if there is no source to show it in, or it is too much to show.
-    private static string? Corrected(Fix fix, Diagnostic diagnostic)
+    internal static string? Corrected(Fix fix, Diagnostic diagnostic)
     {
         if (fix.Edits.Count == 0) return null;
         var at = fix.Edits[0].At;

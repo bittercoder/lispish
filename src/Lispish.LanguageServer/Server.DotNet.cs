@@ -15,7 +15,7 @@ internal sealed partial class Server
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && IsSystemType(u.Name)))
             if (!Hidden(use.Range) && !DefinedHere(file, use.Name) && !FrameworkType(use.Name, out _))
-                add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type");
+                add(use.Range, $"'{use.Name}' is not a .NET type", Warning, "unknown-type", advice: AdviseType(use.Name));
 
         foreach (var qualified in resolver.QualifiedNames)
         {
@@ -24,13 +24,16 @@ internal sealed partial class Server
             if (IsSystemType(qualified.Type) && !DefinedHere(file, qualified.Type))
             {
                 if (!FrameworkType(qualified.Type, out var type))
-                    add(qualified.Range, $"'{qualified.Type}' is not a .NET type", Warning, "unknown-type");
+                    add(qualified.Range, $"'{qualified.Type}' is not a .NET type", Warning, "unknown-type",
+                        advice: AdviseType(qualified.Type));
                 else if (!type.ContainsGenericParameters && DotNet.StaticMembers(type, member).Length == 0)
-                    add(qualified.Range, $"'{qualified.Type}' has no public static member '{member}'", Warning, "unknown-member");
+                    add(qualified.Range, $"'{qualified.Type}' has no public static member '{member}'", Warning, "unknown-member",
+                        advice: Advice.Near(member, DotNet.MemberHint(type, member, true).Near));
             }
             else if (ClassOf(file, qualified.Type) is { } statics && !statics.Contains(member)
                      && DotNet.StaticMembers(typeof(object), member).Length == 0)
-                add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member");
+                add(qualified.Range, $"'{qualified.Type}' has no static member '{member}'", Warning, "unknown-member",
+                    advice: Advice.Near(member, Suggest.Similar(member, statics)));
         }
     }
 

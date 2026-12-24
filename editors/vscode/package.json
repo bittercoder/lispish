@@ -81,6 +81,30 @@
               "default": "warning",
               "description": "A name that is not defined."
             },
+            "bad-form": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A form that fails every time it runs, such as a let or an if of the wrong shape."
+            },
+            "module": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A require of what is not there, or a name that a module does not export."
+            },
             "wrong-arity": {
               "type": "string",
               "enum": [

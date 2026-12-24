@@ -11,7 +11,11 @@ internal sealed record FlowNode(string Id, string Kind, string Op, string Label,
     IReadOnlyList<FlowRef> In, IReadOnlyList<string>? Ports);
 
 /// <summary>A problem a flow form has, which the graph's validation would report, with where to show it.</summary>
-internal sealed record FlowProblem(string Code, string Message, int Start, int End, bool IsWarning);
+internal sealed record FlowProblem(string Code, string Message, int Start, int End, bool IsWarning)
+{
+    /// <summary>A word written in what is underlined, and the one that was probably meant.</summary>
+    public (string Written, string Name)? Meant { get; init; }
+}
 
 /// <summary>A flow or pipeline form of a document: its nodes and what is wrong with it, found from the text alone.</summary>
 internal sealed record FlowForm(string Name, bool IsPipeline, int Start, int End, int NameStart, int NameEnd,
@@ -106,6 +110,9 @@ internal static class Flows
             var body = Items(top.Children.Skip(2).ToList());
             // The ids that the user wrote come first, so that made-up ids steer clear of them.
             var clauses = isPipeline ? [] : body.Where(i => i.Node.Kind == NodeKind.List).ToList();
+            foreach (var word in isPipeline ? [] : body.Where(i => i.Node.Kind == NodeKind.Atom && !i.Vector))
+                _problems.Add(new FlowProblem("bad-clause", "a clause of a flow is a list, such as (id descriptor [:in ref...])",
+                    word.Start, word.End, false));
             foreach (var clause in clauses)
                 if (ClauseKind(clause.Node) == "node") _taken.Add(Text(clause.Node.Children[0]));
             foreach (var pipeline in isPipeline ? [new Item(top, top.Start, top.End, false)] : clauses.Where(c => ClauseKind(c.Node) == "pipeline"))
@@ -138,7 +145,12 @@ internal static class Flows
         private void NodeClause(Node clause)
         {
             var idNode = clause.Children[0];
-            if (clause.Children.Count < 2 || clause.Children[1].Kind != NodeKind.List) return;
+            if (clause.Children.Count < 2 || clause.Children[1].Kind != NodeKind.List)
+            {
+                _problems.Add(new FlowProblem("bad-clause", "a node is written (id descriptor [:in ref...])",
+                    clause.Start, clause.End, false));
+                return;
+            }
             var items = Items(clause.Children.Skip(1).ToList());
             var descriptor = items[0];
             var refs = new List<FlowRef>();
@@ -247,7 +259,8 @@ internal static class Flows
             if (!Stages.TryGetValue(op, out var stage))
             {
                 _problems.Add(new FlowProblem("unknown-kind",
-                    $"unknown stage {op}; the stages are {string.Join(" ", Stages.Keys.Order(StringComparer.Ordinal))}", descriptor.Start, descriptor.End, false));
+                    $"unknown stage {op}; the stages are {string.Join(" ", Stages.Keys.Order(StringComparer.Ordinal))}", descriptor.Start, descriptor.End, false)
+                    { Meant = Suggest.Similar(op, Stages.Keys) is [var stageMeant] ? (op, stageMeant) : null });
                 return ("unknown", op, null, "unknown", null);
             }
 
@@ -349,7 +362,8 @@ internal static class Flows
                     {
                         var near = first.Keys.Select(k => (k, d: Distance(r.From, k))).Where(p => p.d <= 2).OrderBy(p => p.d).Select(p => p.k).FirstOrDefault();
                         _problems.Add(new FlowProblem("unbound-input",
-                            $"input \"{r.From}\" is not a node" + (near is null ? "" : $"; did you mean \"{near}\"?"), r.Start, r.End, false));
+                            $"input \"{r.From}\" is not a node" + (near is null ? "" : $"; did you mean \"{near}\"?"), r.Start, r.End, false)
+                            { Meant = near is null ? null : (r.From, near) });
                     }
                     else if (producer.Kind != "unknown")
                     {

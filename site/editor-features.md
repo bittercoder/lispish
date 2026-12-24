@@ -40,11 +40,12 @@ depends on which of these features your editor supports.
 - **Format as you type** indents each new line and formats a top-level form when you close it. In VS Code, turn on
   `editor.formatOnType`.
 - **Rename** a local in its scope, or a global everywhere it's used, including export lists and importing files.
-- **Quick fixes** add a missing `)`, remove a stray one, close a string or block comment, or add a definition to a
-  module's export list. You can also format just the form you're in.
+- **Quick fixes** put right what an error or warning found, such as a missing `)` or a misspelt name. You can also
+  add a definition to a module's export list, or format just the form you're in.
 
 A rename that would change what some code means is refused. So is renaming a built-in, keyword, literal, .NET name or
-a name that a module doesn't export. A quick fix guesses where a missing bracket or quote goes, so check it.
+a name that a module doesn't export. A quick fix is often a guess, so check it. The editor marks one as preferred
+only when nothing else could have been meant.
 
 While a file doesn't parse, the outline and definitions are unavailable. Completion still offers the names from the
 last successful parse, and parameter help, folding and selection still work.

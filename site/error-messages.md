@@ -126,7 +126,9 @@ Write the names and values one after another. Did you mean:
     (let (x 1) x)
 ```
 
-Nothing changes your code. You copy the line yourself. If several names are near, each is shown on its own line.
+Nothing changes your code unless you ask. If several names are near, each is shown on its own line. The
+[editor](editor-features.md) offers fixes as quick fixes, and [`--errors=json`](errors-as-json.md) lists them as
+edits.
 
 Fixes are proposed for:
 

@@ -4,15 +4,25 @@ using Lispish;
 var status = 0;
 var main = new Thread(() =>
 {
-    // lispish file.lsp args... runs a file; with no arguments it is a REPL.
+    // lispish file.lsp args... runs a file; with no arguments it is a REPL. --errors=json before the file writes errors
+    // as data.
     // lispish fmt formats files instead.
     if (args is ["fmt", ..]) status = FormatCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
-    else if (args.Length > 0)
+    else
     {
-        var color = DiagnosticRenderer.ColorsStandardError;
-        status = Script.Run(args[0], args[1..], Console.Error, color: color);
+        var (json, rest) = Script.ErrorsOption(args);
+        if (json is null || json.Value && rest.Length == 0)
+        {
+            Console.Error.WriteLine("usage: lispish [--errors=json|text] file.lsp [argument ...]");
+            status = 2;
+        }
+        else if (rest.Length > 0)
+        {
+            var color = DiagnosticRenderer.ColorsStandardError;
+            status = Script.Run(rest[0], rest[1..], Console.Error, color: color, json: json.Value);
+        }
+        else Run();
     }
-    else Run();
 }, maxStackSize: 256 * 1024 * 1024);
 main.Start();
 main.Join();
