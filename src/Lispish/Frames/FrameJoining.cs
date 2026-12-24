@@ -9,7 +9,8 @@ internal static class FrameJoining
     /// One column of the parts end to end, where a part with no column is that many missing cells. Columns of one type
     /// keep it, ints widen to doubles or decimals, and any other mixture keeps each value as it is, in a column of any.
     /// </summary>
-    public static FrameColumn Concat(string name, IReadOnlyList<(FrameColumn? Column, int Length)> parts)
+    public static FrameColumn Concat(string name, IReadOnlyList<(FrameColumn? Column, int Length)> parts,
+        bool keepType = false)
     {
         var total = 0;
         FrameType? type = null;
@@ -21,6 +22,15 @@ internal static class FrameJoining
             if (column is FrameColumn.TypedColumn<DateTime> dates) days &= dates.Days;
             type = FrameTypes.Unify(type, column.Type);
         }
+
+        // Batches of one column keep its type where none of them has a value.
+        if (type is null && keepType)
+            foreach (var (column, _) in parts)
+                if (column is not null)
+                {
+                    type = FrameTypes.Unify(type, column.Type);
+                    if (column is FrameColumn.TypedColumn<DateTime> dates) days &= dates.Days;
+                }
 
         switch (type)
         {

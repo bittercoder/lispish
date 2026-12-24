@@ -88,7 +88,7 @@ public sealed partial class Evaluator
         var names = Reading(function, path, full, file =>
         {
             using var input = new StreamReader(file);
-            return FrameCsv.Header(input, separator, function);
+            return FrameCsv.Header(input, separator, function, reading.LongestRecord);
         });
         FrameText.RequireColumns(reading, names);
         var columns = names.Select(name => NoCells(name, reading.Types.TryGetValue(name, out var type) ? type
@@ -209,6 +209,12 @@ public sealed partial class Evaluator
         }
 
         var step = (FrameStep)plan;
+        if (FiltersWhileReading(step))
+        {
+            var run = new Run(DefaultBatch, false, "f/collect");
+            return Gather(Open(step, wanted, _ => false, run), run);
+        }
+
         var needed = Needed(step, wanted);
         var values = step.Inputs.Select((input, i) => Execute(input, needed[i])).ToArray();
         if (step.AsWritten is { } written && !KeysOfMatchingTypes(step, values))

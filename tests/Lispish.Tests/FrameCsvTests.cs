@@ -183,7 +183,7 @@ public class FrameCsvTests
         using var evaluator = new Evaluator();
         evaluator.EvalAll(Require);
         evaluator.EvalAll("(define open (str \"a\\n\\\"\" (new System.String #\\x 2000000)))");
-        Assert.Contains("never closed", Assert.Throws<EvalException>(() => evaluator.EvalAll("(f/parse-csv open)")).Message);
+        Assert.Contains("is not closed", Assert.Throws<EvalException>(() => evaluator.EvalAll("(f/parse-csv open)")).Message);
         // Many names alike.
         evaluator.EvalAll("(f/parse-csv (str (new System.String #\\, 100000) \"\\n\"))");
     }, TestContext.Current.CancellationToken);

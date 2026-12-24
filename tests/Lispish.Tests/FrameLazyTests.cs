@@ -24,7 +24,7 @@ public class FrameLazyTests
         """;
 
     /// <summary>A folder with the data, and a program that starts by requiring frames.</summary>
-    private sealed class Data : IDisposable
+    internal sealed class Data : IDisposable
     {
         private readonly ScriptFolder _folder = new();
 
@@ -177,7 +177,7 @@ public class FrameLazyTests
 
     private static string Pick(Random random, params string[] choices) => choices[random.Next(choices.Length)];
 
-    private static string Test(Random random)
+    internal static string Test(Random random)
     {
         var (column, value) = Pick(random, ":k \"a\"", ":k \"b\"", ":n 2", ":n 5", ":n 1.5", ":x 0.0", ":x 2", ":m 2.0M", ":b true",
             ":y 3", ":w 2", ":z 1.0", ":n nil", ":k 1") is var both ? (both[..2], both[3..]) : default;
@@ -187,7 +187,7 @@ public class FrameLazyTests
             "(> (* :x 2.0) :n)", "(if (= :k \"a\") (> :n 1) false)", "(let (z (* :x :x)) (> z 1.0))");
     }
 
-    private static string Step(Random random)
+    internal static string Step(Random random)
     {
         string Of(params string[] choices) => Pick(random, choices);
         var column = Of(":k", ":n", ":x", ":m", ":y", ":b", ":n", ":x", ":k");
@@ -295,7 +295,7 @@ public class FrameLazyTests
         if (reads.Contains(':')) Assert.Contains(reads[reads.IndexOf(':')..], printed);
     }
 
-    private static string Explained(Data data, string plan)
+    internal static string Explained(Data data, string plan)
     {
         using var evaluator = new Evaluator();
         var output = new StringWriter();
@@ -327,7 +327,7 @@ public class FrameLazyTests
         var lines = printed.TrimEnd().Split('\n');
         Assert.StartsWith("scan \"", lines[0]);
         Assert.Equal("where (> :units 0)  ; moved before sort-by and with", lines[1]);
-        Assert.Equal(["sort-by :code", "select :product :cost"], lines[3..]);
+        Assert.Equal(["sort-by :code  ; holds every row", "select :product :cost"], lines[3..]);
     }
 
     [Fact]

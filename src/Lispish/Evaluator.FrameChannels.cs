@@ -43,7 +43,7 @@ public sealed partial class Evaluator
         const string Shape = "Give the number of rows, then a frame or a channel, such as (f/batch 100 ch).";
         var args = ItemsOf(written);
 
-        if (size is FrameValue or ChanValue)
+        if (size is FrameValue or ChanValue or LazyFrameValue)
             throw EvalException.About($"{function}: the number of rows comes first, but was given {Blame.Shown(size)}",
                 new CallFault(Spot.Arg(0), "Expected a number of rows", $"this is {Blame.Describe(size)}")
                 {
@@ -61,9 +61,10 @@ public sealed partial class Evaluator
                 "Missing source", "nothing to take rows from", Shape);
 
         var source = args[^1];
-        if (source is not (FrameValue or ChanValue))
+        if (source is LazyFrameValue { Plan: var plan }) RequireRows(function, plan, args.Count);
+        if (source is not (FrameValue or ChanValue or LazyFrameValue))
         {
-            var elsewhere = args.FindIndex(a => a is FrameValue or ChanValue);
+            var elsewhere = args.FindIndex(a => a is FrameValue or ChanValue or LazyFrameValue);
             if (elsewhere >= 0)
                 throw About($"{function}: the frame or channel comes last, after the options", Spot.Arg(elsewhere + 1),
                     "Source out of place", "this comes last",
@@ -75,7 +76,6 @@ public sealed partial class Evaluator
                 {
                     Hint = source is VectorValue or List
                         ? "For a channel of the values of a sequence, use to-chan."
-                        : source is LazyFrameValue ? "Run a lazy plan with (f/collect plan)."
                         : Shape,
                     Corrected = source is VectorValue or List
                         ? call => CallFault.Rewrite("Put the rows on a channel with to-chan:", call, args.Count,

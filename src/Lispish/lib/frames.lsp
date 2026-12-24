@@ -5,7 +5,7 @@
           parse-csv to-csv parse-markdown to-markdown
           parse-html to-html
           parse-json to-json
-          read write batch from-chan scan lazy collect explain
+          read write sink batch from-chan scan lazy collect explain
           where with select drop rename sort-by head tail distinct drop-missing fill-missing))
 
 (define (frame? x)
@@ -49,7 +49,7 @@
   (%frame-schema frame))
 
 (define (parse-csv text & options)
-  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text."
+  "A frame from text of separated values, whose first line names the columns. :separator is the character between fields, a comma unless given, such as \"\\t\" for TSV. Each column's type is inferred: :types {:name :string} overrides it for some, and :infer false keeps every other column as text. A record may be at most :max-record characters, 1,000,000 unless given."
   (%frame-parse-csv text options))
 
 (define (to-csv frame & options)
@@ -169,6 +169,10 @@
 
 ; Lazy plans. A verb given a plan adds a step to it and does none of the work, which f/collect does.
 
+(define (sink plan path & options)
+  "Writes what a lazy plan gives to a CSV or TSV file, and returns the number of rows. It works a batch of rows at a time, so a file need not fit in memory, except at the steps that f/explain says hold rows. The file is replaced only once every row has been written. :batch is the number of rows in a batch, :separator the character between fields, and :format :csv or :tsv where the name does not say."
+  (%frame-sink plan path options))
+
 (define (scan path & options)
   "A lazy plan that reads the file at a path when it is collected. The format and the options are those of read. The verbs that work on a frame work on a plan, and each gives a plan."
   (%frame-scan path options))
@@ -190,14 +194,16 @@
 ; a channel gives. f/batch takes its options before the source, as the ch/ stages do, so that it reads in a ->> chain.
 
 (define (batch size & arguments)
-  "(f/batch n option... source) gives a channel of frames of n rows, and of the rows left over when the source ends. The source is a frame, or a channel of rows such as maps or records. :timeout ms also gives a smaller frame that long after its first row came from a channel, and :buffer k holds k frames ready."
+  "(f/batch n option... source) gives a channel of frames of n rows, and of the rows left over when the source ends. The source is a frame, a lazy plan, which is run as the frames are taken, or a channel of rows such as maps or records. :timeout ms also gives a smaller frame that long after its first row came from a channel, and :buffer k holds k frames ready."
   (let (given (%frame-batch-arguments size arguments)
         source (nth 0 given)
         ms (nth 1 given)
         buffer (nth 2 given))
-    (if (%frame? source)
+    (if (or (%frame? source) (%frame-plan? source))
         (let (out (chan buffer))
-          (onto-chan! out (%frame-slices size source))
+          (onto-chan! out (if (%frame? source)
+                              (%frame-slices size source)
+                              (%frame-plan-batches size source)))
           out)
         (ch/map (lambda (rows) (%frame-of-batch rows))
                 :buffer buffer

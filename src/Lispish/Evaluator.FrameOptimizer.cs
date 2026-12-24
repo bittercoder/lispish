@@ -394,11 +394,12 @@ public sealed partial class Evaluator
     private string Explained(FramePlan plan)
     {
         var lines = new System.Collections.Generic.List<string>();
-        Explain(plan, null, "", lines);
+        Explain(plan, null, "", false, lines);
         return string.Join('\n', lines);
     }
 
-    private void Explain(FramePlan plan, IReadOnlySet<string>? wanted, string indent,
+    // Each step that keeps more than a batch of rows says what it keeps. The others work a batch at a time in f/sink.
+    private void Explain(FramePlan plan, IReadOnlySet<string>? wanted, string indent, bool summarised,
         System.Collections.Generic.List<string> lines)
     {
         switch (plan)
@@ -416,16 +417,21 @@ public sealed partial class Evaluator
                         + (read.Count > 0 ? ": " + string.Join(' ', read) : "");
                 }
 
+                if (scan.Schema is null) reading += "  ; read whole";
                 lines.Add($"{indent}scan {new StringValue(scan.Path).ToSyntax()}{reading}");
                 return;
         }
 
         var step = (FrameStep)plan;
         var needed = Needed(step, wanted);
-        Explain(step.Inputs[0], needed[0], indent, lines);
-        var moved = step.MovedPast.Length > 0 ? $"  ; moved before {Suggest.Join([.. step.MovedPast], "and")}" : "";
-        lines.Add(indent + DescribeStep(step) + moved);
-        for (var i = 1; i < step.Inputs.Length; i++) Explain(step.Inputs[i], needed[i], indent + "  ", lines);
+        var flow = Flow(step);
+        Explain(step.Inputs[0], needed[0], indent, flow == FrameFlow.Summaries, lines);
+        var notes = new System.Collections.Generic.List<string>();
+        if (step.MovedPast.Length > 0) notes.Add($"moved before {Suggest.Join([.. step.MovedPast], "and")}");
+        // The groups of a summary that is worked out a batch at a time are made as part of it.
+        if (!(summarised && step.Is("group-by")) && Holding(step, flow) is { } held) notes.Add(held);
+        lines.Add(indent + DescribeStep(step) + (notes.Count > 0 ? "  ; " + string.Join("; ", notes) : ""));
+        for (var i = 1; i < step.Inputs.Length; i++) Explain(step.Inputs[i], needed[i], indent + "  ", false, lines);
     }
 
     private string DescribeStep(FrameStep step)

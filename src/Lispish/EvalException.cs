@@ -190,6 +190,21 @@ public class EvalException(string message, SourcePosition position, Exception? c
             Within = Within, _trace = _trace
         };
 
+    /// <summary>The same error, saying as well which line of a file it happened on.</summary>
+    internal EvalException OnLine(string where)
+    {
+        var error = this;
+        return new EvalException($"{Detail} ({where})", Position, InnerException)
+        {
+            InExpansion = InExpansion, CallAt = CallAt, _trace = _trace,
+            Explain = _ =>
+            {
+                var shown = error.Diagnostic;
+                return shown with { Text = $"{(shown.Text is { } text ? text + "\n\n" : "")}It failed on {where}." };
+            }
+        };
+    }
+
     /// <summary>The same error, placed at a position, to say more when it is shown.</summary>
     internal EvalException Explaining(SourcePosition at, Func<SourcePosition, Diagnostic> explain) =>
         new(Detail, at, InnerException) { Explain = explain, _trace = _trace };

@@ -11,7 +11,7 @@ public sealed partial class Evaluator
         DefineBuiltin("%frame-parse-csv", args =>
         {
             const string function = "f/parse-csv";
-            var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer");
+            var options = FrameOptions.Read(function, args[1], 1, "separator", "types", "infer", "max-record");
             using var text = new StringReader(TextToParse(function, args[0]));
             return FrameCsv.Parse(text, options.Separator(','), options.Reading(function));
         },
@@ -126,7 +126,7 @@ public sealed partial class Evaluator
         var format = FrameFormat(function, path, written, 0);
         var options = FrameOptions.Read(function, written, 1, format switch
         {
-            "csv" or "tsv" => ["format", "separator", "types", "infer"],
+            "csv" or "tsv" => ["format", "separator", "types", "infer", "max-record"],
             "markdown" or "html" => ["format", "table", "types", "infer"],
             _ => ["format", "types"]
         });
@@ -329,6 +329,16 @@ public sealed partial class Evaluator
                 : separator;
         }
 
+        // A number of rows or characters, above 0.
+        public int Count(string name, int otherwise) => Get(name) switch
+        {
+            null => otherwise,
+            IntValue { Value: > 0 and <= int.MaxValue } number => (int)number.Value,
+            var other => throw Bad(name, $":{name} is a whole number above 0, but was given {Blame.Shown(other)}",
+                $"Bad {name}", other is IntValue ? "this is less than 1" : $"this is {Blame.Describe(other)}",
+                $"Give a whole number, such as :{name} {otherwise}.")
+        };
+
         public int Table() => Get("table") switch
         {
             null => 0,
@@ -380,7 +390,7 @@ public sealed partial class Evaluator
                 }
             }
 
-            return new FrameReading(function, types, infer);
+            return new FrameReading(function, types, infer) { LongestRecord = Count("max-record", CsvReader.DefaultLongestRecord) };
         }
 
         private static EvalException BadType(string function, string column, SExprBase type)

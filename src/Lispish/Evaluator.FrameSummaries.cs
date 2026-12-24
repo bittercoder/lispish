@@ -151,36 +151,34 @@ public sealed partial class Evaluator
         return every;
     }
 
-    private FrameColumn WorkSummary(SummaryExpression summary, Rows rows)
+    private FrameSummariser NewSummariser(SummaryExpression summary, FrameColumn? values)
     {
-        var argument = summary.Argument;
-        var values = argument is null ? null : Work(argument, Every(rows, [argument]));
-        var (frame, group) = (rows.Frame, rows.Group);
-        var ids = group.Ids ?? new int[frame.Height];
+        var name = summary.Kind.ToString().ToLowerInvariant();
+        return FrameSummariser.For(summary.Kind, values,
+            summary.Argument is ColumnExpression column ? ":" + column.Name : "the expression", Add,
+            value => IsNumber(value)
+                ? ToDouble(value)
+                : throw new EvalException($"{name} needs numbers, but got {value.ToSyntax()}", default),
+            (a, b) => CompareValues(a, b));
+    }
 
-        FrameColumn result;
+    // Runs a part of the work of a summary, saying of any failure what the summary is and where it was written.
+    private static T Summarising<T>(SummaryExpression summary, string verb, FrameColumn? values, Func<T> work)
+    {
+        T result;
         Exception? failure = null;
         try
         {
-            var name = summary.Kind.ToString().ToLowerInvariant();
-            var summariser = FrameSummariser.For(summary.Kind, values,
-                argument is ColumnExpression column ? ":" + column.Name : "the expression", Add,
-                value => IsNumber(value)
-                    ? ToDouble(value)
-                    : throw new EvalException($"{name} needs numbers, but got {value.ToSyntax()}", default),
-                (a, b) => CompareValues(a, b));
-            summariser.Add(values, ids, group.Count);
-            result = summariser.Finish(group.Count);
+            result = work();
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {
-            (failure, result) = (e, null!);
+            (failure, result) = (e, default!);
         }
         catch (OverflowException e)
         {
-            (failure, result) = (e, null!);
+            (failure, result) = (e, default!);
         }
-
         if (failure is OverflowException) throw Overflowed(summary.Written.Position, failure);
         if (failure is EvalException broke)
         {
@@ -188,7 +186,7 @@ public sealed partial class Evaluator
             var at = written is { Count: > 1 } && written[1].Position.IsKnown ? written[1].Position : summary.Written.Position;
             var of = written is { Count: > 1 } ? written[1].ToSyntax() : "it";
             var numeric = values is null || values.Type.IsNumeric();
-            var message = broke.Detail.StartsWith(rows.Verb, StringComparison.Ordinal) ? broke.Detail : $"{rows.Verb}: {broke.Detail}";
+            var message = broke.Detail.StartsWith(verb, StringComparison.Ordinal) ? broke.Detail : $"{verb}: {broke.Detail}";
             if (summary.Kind is FrameSummaryKind.Min or FrameSummaryKind.Max)
                 throw Wrong(message.Replace("f/sort-by: ", ""), at, "Values that cannot be compared", "not all of these can be compared",
                     $"Make them one type first with f/with, or use (first {of}) or (n-distinct {of}).", broke.InnerException);
@@ -201,6 +199,23 @@ public sealed partial class Evaluator
                     $"To count the values, use (count {of}) or (n-distinct {of}).") with { Text = message }
             };
         }
+
+        return result;
+    }
+
+    private FrameColumn WorkSummary(SummaryExpression summary, Rows rows)
+    {
+        var argument = summary.Argument;
+        var values = argument is null ? null : Work(argument, Every(rows, [argument]));
+        var (frame, group) = (rows.Frame, rows.Group);
+        var ids = group.Ids ?? new int[frame.Height];
+
+        var result = Summarising(summary, rows.Verb, values, () =>
+        {
+            var summariser = NewSummariser(summary, values);
+            summariser.Add(values, ids, group.Count);
+            return summariser.Finish(group.Count);
+        });
 
         if (rows.PerGroup) return rows.Selected is null ? result : result.Take(rows.Selected);
         return result.Take(rows.Selected is null ? ids : [.. rows.Selected.Select(row => ids[row])]);

@@ -15,6 +15,7 @@ public sealed partial class Evaluator
         DefineFrameCombining();
         DefineFrameChannels();
         DefineFramePlans();
+        DefineFrameSinks();
 
         DefineBuiltin("%frame?",
             args => Boolean(args[0] is FrameValue),

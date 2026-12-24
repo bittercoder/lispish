@@ -392,6 +392,9 @@ public sealed partial class Evaluator
         public ImmutableList<(string Name, FrameExpression Value)> Lets { get; init; } =
             ImmutableList<(string, FrameExpression)>.Empty;
 
+        /// <summary>For each group, what the summaries came to, where they were worked out a batch at a time.</summary>
+        public IReadOnlyDictionary<SummaryExpression, FrameColumn>? Summarised { get; init; }
+
         public int Count => Selected?.Length ?? (PerGroup ? Group.Count : Frame.Height);
 
         /// <summary>Some of these, given by their place among them.</summary>
@@ -519,6 +522,8 @@ public sealed partial class Evaluator
                     Locals = rows.Locals.SetItem(let.Name, Work(let.Value, rows)),
                     Lets = rows.Lets.Add((let.Name, let.Value))
                 });
+            case SummaryExpression summary when rows.Summarised is { } done:
+                return rows.Selected is null ? done[summary] : done[summary].Take(rows.Selected);
             case SummaryExpression summary:
                 return WorkSummary(summary, rows);
             case IfExpression branch:
