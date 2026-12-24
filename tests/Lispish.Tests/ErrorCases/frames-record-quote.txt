@@ -1,0 +1,9 @@
+error: Record too long
+  ┌─ frames-record-quote.lsp:2:14
+  │
+2 │ (f/parse-csv "name,qty\n\"apple,3\npear,4\n" :max-record 10)
+  │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a quote opened on line 2 is never closed, or closes too far on
+
+f/parse-csv: line 2: a quoted field is not closed within the 10 characters a record may have
+
+Close the field with a quote. If the record is meant to be that long, give a larger :max-record.

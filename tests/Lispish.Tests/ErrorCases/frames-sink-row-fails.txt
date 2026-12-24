@@ -1,0 +1,13 @@
+error: Division by zero
+  ┌─ frames-sink-row-fails.lsp:5:45
+  │
+5 │ (f/sink (f/with (f/scan path) :share (/ 100 (int :qty))) out)
+  │                                             ^^^^^^^^^^ this is zero
+
+It failed on line 4 of lispish-sink-zero.csv.
+
+Divide by a number that is not zero, or leave those rows out first with f/where.
+
+Called from:
+
+    frames-sink-row-fails.lsp:5:1, calling sink

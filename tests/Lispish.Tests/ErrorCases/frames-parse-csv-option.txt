@@ -4,6 +4,6 @@ error: Unknown option
 2 │ (f/parse-csv "a" :sep ",")
   │                  ^^^^ f/parse-csv has no :sep option
 
-f/parse-csv: there is no option :sep; the options are :separator :types :infer
+f/parse-csv: there is no option :sep; the options are :separator :types :infer :max-record
 
-Its options are :separator, :types and :infer.
+Its options are :separator, :types, :infer and :max-record.

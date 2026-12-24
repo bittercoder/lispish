@@ -1,0 +1,5 @@
+(require lispish.frames :as f)
+(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-sink-zero.csv"))
+(define out (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-sink-zero-out.csv"))
+(f/write (f/columns :qty #(5 2 0 4)) path)
+(f/sink (f/with (f/scan path) :share (/ 100 (int :qty))) out)

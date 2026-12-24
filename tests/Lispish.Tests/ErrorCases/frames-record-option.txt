@@ -1,0 +1,9 @@
+error: Bad max-record
+  ┌─ frames-record-option.lsp:2:39
+  │
+2 │ (f/parse-csv "name,qty\n" :max-record 0)
+  │                                       ^ this is less than 1
+
+f/parse-csv: :max-record is a whole number above 0, but was given 0
+
+Give a whole number, such as :max-record 1000000.

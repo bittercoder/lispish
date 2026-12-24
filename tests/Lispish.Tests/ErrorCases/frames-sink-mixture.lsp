@@ -1,0 +1,5 @@
+(require lispish.frames :as f)
+(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-batch-types.csv"))
+(f/write (f/columns :qty #(1 2)) path)
+(define plan (f/with (f/scan path) :x (if (> :qty 1) "many" 0.5)))
+(f/sink plan (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-mixed-out.csv") :batch 1)

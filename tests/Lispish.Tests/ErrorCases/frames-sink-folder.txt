@@ -1,0 +1,9 @@
+error: Cannot use the file
+  ┌─ frames-sink-folder.lsp:2:31
+  │
+2 │ (f/sink (f/columns :qty #(1)) "." :format :csv)
+  │                               ^^^ this is a folder
+
+f/sink cannot write the file: . is a folder, not a file
+
+Add the name of a file to it.

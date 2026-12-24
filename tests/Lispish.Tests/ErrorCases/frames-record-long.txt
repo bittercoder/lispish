@@ -1,0 +1,9 @@
+error: Record too long
+  ┌─ frames-record-long.lsp:2:14
+  │
+2 │ (f/parse-csv "name,qty\na very long name,3\n" :max-record 10)
+  │              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ line 2 of the data is too long
+
+f/parse-csv: line 2: a record is longer than 10 characters
+
+If the record is meant to be that long, give a larger :max-record.

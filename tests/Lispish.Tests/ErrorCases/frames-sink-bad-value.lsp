@@ -1,0 +1,5 @@
+(require lispish.frames :as f)
+(define path (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-sink-bad-value.csv"))
+(define out (System.IO.Path:Combine (System.IO.Path:GetTempPath) "lispish-sink-bad-value-out.csv"))
+(f/write (f/columns :qty #("1" "many")) path)
+(f/sink (f/scan path :types {:qty :int}) out)

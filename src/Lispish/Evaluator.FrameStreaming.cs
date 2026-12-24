@@ -200,7 +200,9 @@ public sealed partial class Evaluator
         $"{verb}: :{column} is {KindName(first)} in some rows and {KindName(second)} in others, "
         + "so it cannot be read a batch at a time",
         default, "Column of two types", $":{column} does not have one type here",
-        "Make it one type where it is made, such as 0.0 rather than 0, or with (double ...).");
+        first.Item1.IsNumeric() && second.Item1.IsNumeric()
+            ? "Make it one type where it is made, such as 0.0 rather than 0, or with (double ...)."
+            : "Make every value of it the same type where it is made, such as with (str ...).");
 
     // The type that each column had in the batches so far, to say where a later one differs.
     private sealed class SeenTypes(string verb)
@@ -304,7 +306,10 @@ public sealed partial class Evaluator
         switch (Flow(step))
         {
             case FrameFlow.Rows:
-                var made = MadeBy(step).Where(later).ToArray();
+                // A later name of the same f/with can read an earlier one, as a later step can.
+                var made = MadeBy(step).Where(name => later(name) || step.Is("with")
+                    && args.Where((_, i) => i > 0 && i % 2 == 0).Any(e => Reads(e) is not { } read || read.Contains(name)))
+                    .ToArray();
                 var kinds = new SeenTypes(run.Verb);
                 return Mapped(Open(step.Inputs[0], needed[0], ReadLater(step, later), run), step.Site, run, frame =>
                 {
@@ -438,11 +443,11 @@ public sealed partial class Evaluator
             }
             catch (EvalException)
             {
-                return $"line {lines[row]} of {origin.Path}";
+                return $"line {lines[row]} of {Path.GetFileName(origin.Path)}";
             }
         }
 
-        return $"lines {lines[0]} to {lines[^1]} of {origin.Path}";
+        return $"lines {lines[0]} to {lines[^1]} of {Path.GetFileName(origin.Path)}";
     }
 
     private static Batches Headed(Batches input, int count, bool mayStop)
@@ -489,12 +494,19 @@ public sealed partial class Evaluator
 
     // ---- summaries, a batch at a time
 
+    private static bool Holds(FrameExpression expression, SummaryExpression summary) =>
+        ReferenceEquals(expression, summary) || expression.Parts.Any(part => Holds(part, summary));
+
     private Batches Summarised(FrameStep agg, IReadOnlySet<string>? wanted, Run run)
     {
         var group = agg.Inputs[0] is FrameStep { Verb.Short: "group-by" } below ? below : null;
         var keys = KeysOf(group).ToArray();
         var summaries = SummariesOf(agg).Distinct((IEqualityComparer<SummaryExpression>)ReferenceEqualityComparer.Instance)
             .ToArray();
+        // What each is summarising is called, where its type has to be spoken of.
+        var named = summaries.Select(s => s.Argument is ColumnExpression column
+            ? column.Name
+            : AggregatesOf(agg).First(a => Holds(a.Expression, s)).Name).ToArray();
         var read = keys.Select(k => k.Expression).Concat(summaries).Select(e => Reads(e)).ToArray();
         var input = Open(group?.Inputs[0] ?? agg.Inputs[0], group is null ? wanted : Needed(group, wanted)[0],
             name => read.Any(r => r is null || r.Contains(name)), run);
@@ -526,6 +538,7 @@ public sealed partial class Evaluator
             var last = new FrameColumn?[summaries.Length];
             var shapes = new FrameColumn?[keys.Length];
             var kinds = new SeenTypes(run.Verb);
+            var givenKinds = summaries.Select(_ => new SeenTypes(run.Verb)).ToArray();
             FrameValue? empty = null;
             foreach (var frame in input.Rows)
             {
@@ -567,10 +580,9 @@ public sealed partial class Evaluator
                     {
                         last[s] = given;
                         if (KindOf(given) is null) continue;
-                        var name = summary.Argument is ColumnExpression read1 ? read1.Name : "what is summarised";
                         AtSite(site, () =>
                         {
-                            kinds.Require(name, given);
+                            givenKinds[s].Require(named[s], given);
                             return NilValue.Instance;
                         });
                     }

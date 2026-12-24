@@ -139,6 +139,44 @@ public partial class FrameStreamTests
             $"(f/write (-> (f/scan \"{data.Path("edge.csv")}\") {steps} (f/collect)) \"{data.Path("sunk.csv")}\")", "sunk.csv"));
     }
 
+    [Theory]
+    [InlineData("(f/with (f/scan SALES) :t (if (> (int :units) 4) 1.5 0) :u (/ :t 2))", ":t is")]
+    [InlineData("(f/agg (f/scan SALES) :s (sum (if (> (int :units) 4) 1.5 0)))", ":s is")]
+    [InlineData("(-> (f/scan SALES) (f/with :t (if (> (int :units) 4) 1.5 0)) (f/head 9))", ":t is")]
+    public void A_column_of_two_types_that_is_read_is_an_error(string plan, string says)
+    {
+        using var data = new Data();
+        var (message, file) = Failing(data, $"(f/sink {plan} OUT :batch 1)");
+        Assert.Contains("f/sink: " + says, message);
+        Assert.Equal("kept\n", file);
+    }
+
+    [Fact]
+    public void Summaries_of_different_types_do_not_disagree_with_each_other()
+    {
+        using var data = new Data();
+        Assert.Equal("1", Eval(data, $"(f/sink (f/agg (f/scan SALES) :a (sum (* :units 1)) :b (sum (* :units 2.0))) \"{data.Path("out.csv")}\" :batch 1)"));
+        Assert.Equal("a,b\n17,34.0\n", File.ReadAllText(data.Path("out.csv")));
+    }
+
+    [Fact]
+    public void A_sink_leaves_a_file_that_may_not_be_written()
+    {
+        using var data = new Data();
+        var path = data.Path("locked.csv");
+        File.WriteAllText(path, "kept\n");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.Throws<EvalException>(() => Eval(data, $"(f/sink (f/scan SALES) \"{path}\")"));
+            Assert.Equal("kept\n", File.ReadAllText(path));
+        }
+        finally
+        {
+            File.SetAttributes(path, FileAttributes.Normal);
+        }
+    }
+
     private static (string Message, string File) Failing(Data data, string source)
     {
         File.WriteAllText(data.Path("out.csv"), "kept\n");

@@ -1,0 +1,14 @@
+error: Value of the wrong type
+  ┌─ frames-sink-bad-value.lsp:5:17
+  │
+5 │ (f/sink (f/scan path :types {:qty :int}) out)
+  │                 ^^^^ line 3 of the data has "many"
+  │                                   ---- :qty is read as :int because of this
+
+f/scan: line 3, column :qty: "many" is not of type :int
+
+Correct that value, or leave :qty out of :types.
+
+Called from:
+
+    frames-sink-bad-value.lsp:5:1, calling sink

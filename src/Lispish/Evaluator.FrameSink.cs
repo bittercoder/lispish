@@ -49,65 +49,74 @@ public sealed partial class Evaluator
     private long WriteBatches(string path, char separator, Func<Batches> open, Run run)
     {
         const string function = "f/sink";
-        EvalException Cannot(Exception cause) => CannotUse(function, "write", path, 1, cause);
         var written = new List<string>();
-        try
-        {
-            string full = null!;
-            StreamWriter output = null!;
-            string Temporary()
-            {
-                var name = Path.Combine(Path.GetDirectoryName(full)!, $".{Path.GetFileName(full)}.{Guid.NewGuid():N}.tmp");
-                written.Add(name);
-                return name;
-            }
+        string full = null!;
+        StreamWriter? output = null;
 
-            var seen = new Dictionary<string, HashSet<(FrameType Type, bool Days)>>(StringComparer.Ordinal);
-            IReadOnlyList<string> names = [];
-            long rows = 0;
+        // What the file system refuses is said as f/write says it.
+        void Writing(Action write)
+        {
+            Exception failure;
             try
             {
-                if (path.Length == 0 || Directory.Exists(path)) throw Cannot(new IOException());
-                // A link is written through, as f/write does.
-                full = (File.Exists(path) ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null)
-                       ?? Path.GetFullPath(path);
-                if (File.Exists(full) && new FileInfo(full).IsReadOnly) throw Cannot(new UnauthorizedAccessException());
-                output = new StreamWriter(new FileStream(Temporary(), FileMode.CreateNew, FileAccess.Write));
+                write();
+                return;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                throw Cannot(e);
+                failure = e;
             }
 
-            using (output)
+            throw CannotUse(function, "write", path, 1, failure);
+        }
+
+        string Temporary()
+        {
+            var name = Path.Combine(Path.GetDirectoryName(full)!, $".{Path.GetFileName(full)}.{Guid.NewGuid():N}.tmp");
+            written.Add(name);
+            return name;
+        }
+
+        try
+        {
+            var seen = new Dictionary<string, HashSet<(FrameType Type, bool Days)>>(StringComparer.Ordinal);
+            IReadOnlyList<string> names = [];
+            long rows = 0;
+            Writing(() =>
             {
-                var writer = new CsvWriter(output, separator);
-                var first = true;
-                foreach (var batch in open().Rows)
+                // A link is written through, as f/write does.
+                full = (File.Exists(path) ? File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName : null)
+                       ?? Path.GetFullPath(path);
+                // A folder, or a file that may not be written, is refused here, as it would be to f/write.
+                if (File.Exists(full) || Directory.Exists(full)) new FileStream(full, FileMode.Open, FileAccess.Write).Dispose();
+                output = new StreamWriter(new FileStream(Temporary(), FileMode.CreateNew, FileAccess.Write));
+            });
+
+            var writer = new CsvWriter(output!, separator);
+            var first = true;
+            foreach (var batch in open().Rows)
+            {
+                Writing(() =>
                 {
-                    Writing(() =>
+                    if (first)
                     {
-                        if (first)
-                        {
-                            names = [.. batch.Columns.Select(c => c.Name)];
-                            if (batch.Width > 0) writer.Record(names);
-                        }
+                        names = [.. batch.Columns.Select(c => c.Name)];
+                        if (batch.Width > 0) writer.Record(names);
+                    }
 
-                        FrameCsv.WriteRows(batch, writer);
-                    });
-                    first = false;
-                    rows += batch.Height;
-                    foreach (var column in batch.Columns)
-                        if (KindOf(column) is { } kind)
-                        {
-                            if (!seen.TryGetValue(column.Name, out var kinds)) seen[column.Name] = kinds = [];
-                            kinds.Add(kind);
-                        }
-                }
-
-                Writing(output.Flush);
+                    FrameCsv.WriteRows(batch, writer);
+                });
+                first = false;
+                rows += batch.Height;
+                foreach (var column in batch.Columns)
+                    if (KindOf(column) is { } kind)
+                    {
+                        if (!seen.TryGetValue(column.Name, out var kinds)) seen[column.Name] = kinds = [];
+                        kinds.Add(kind);
+                    }
             }
 
+            Writing(output!.Dispose);
             var result = written[0];
             var changes = names.Select(n => Change(n, seen.GetValueOrDefault(n), run.Verb)).ToArray();
             if (changes.Any(c => c is not null))
@@ -125,21 +134,18 @@ public sealed partial class Evaluator
                 File.Move(result, full, overwrite: true);
             });
             return rows;
-
-            void Writing(Action write)
-            {
-                try
-                {
-                    write();
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    throw Cannot(e);
-                }
-            }
         }
         finally
         {
+            // Closed already unless something failed, when what failed is what is said.
+            try
+            {
+                output?.Dispose();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+
             foreach (var file in written)
                 try
                 {
