@@ -288,7 +288,7 @@ public sealed partial class Evaluator
         if (list.First is not Symbol { Package: null } head || !Summaries.TryGetValue(head.Name, out var kind)
             || locals.Contains(head.Name)) return null;
         if ((head.Home ?? env).TryLookup(head.Name, out var bound)
-            && !(_core.OwnCell(head.Name) is { } core && ReferenceEquals(core.Value, bound))) return null;
+            && !IsCore(head.Name, bound)) return null;
 
         var given = list.Count - 1;
         return kind switch
@@ -643,7 +643,7 @@ public sealed partial class Evaluator
     {
         if (call.Member) return null;
         foreach (var (name, known) in FrameOperator.All)
-            if (_core.OwnCell(name) is { } cell && ReferenceEquals(cell.Value, call.Function))
+            if (IsCore(name, call.Function))
                 return known;
         return null;
     }
