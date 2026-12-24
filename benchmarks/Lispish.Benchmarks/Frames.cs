@@ -5,8 +5,8 @@ using Lispish;
 
 /// <summary>
 /// Expressions and summaries over the columns of a large frame, as a program writes them, so what is timed is all that
-/// running one does. The data is the same every run. Run with:
-/// dotnet run -c Release --project benchmarks/Lispish.Benchmarks -- --filter '*Frame*' --job short
+/// running one does. The data is the same every run. Run with (BenchmarkDotNet 0.15.8 needs --inProcess on .NET 11):
+/// dotnet run -c Release --project benchmarks/Lispish.Benchmarks -- --filter '*Frame*' --job short --inProcess
 /// </summary>
 [MemoryDiagnoser]
 public class FrameExpressionBenchmarks
