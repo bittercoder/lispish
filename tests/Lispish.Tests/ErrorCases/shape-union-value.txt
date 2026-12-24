@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-union-value.lsp:1:1
+  │
+1 │ (union-value)
+  │ ^^^^^^^^^^^^^ union-value needs its x argument
+
+union-value is written:
+
+    (union-value x)

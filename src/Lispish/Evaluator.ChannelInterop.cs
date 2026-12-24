@@ -56,37 +56,37 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("->reader", args =>
         {
-            if (args.Count != 1) throw new EvalException("->reader takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("->reader takes a channel");
             return new DotNetObject(Adapt(() => ChanAdapters.Reader(ChanArgument("->reader", args, 0))));
         },
             signature: "ch", doc: "Gives a System.Threading.Channels.ChannelReader<object> over the channel. Its items are the values taken, as .NET values; Completion finishes when the channel is closed and drained, and faults with the error it was closed with. A promise channel has no reader.");
         DefineBuiltin("->writer", args =>
         {
-            if (args.Count != 1) throw new EvalException("->writer takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("->writer takes a channel");
             return new DotNetObject(ChanAdapters.Writer(ChanArgument("->writer", args, 0)));
         },
             signature: "ch", doc: "Gives a System.Threading.Channels.ChannelWriter<object> over the channel. WriteAsync waits for room (so it applies backpressure), and TryComplete closes the channel, with the error if one is given. WaitToWriteAsync finishes true when a write would be accepted at once: there is room in the buffer, or, with no buffer, a taker is waiting.");
         DefineBuiltin("->async-seq", args =>
         {
-            if (args.Count != 1) throw new EvalException("->async-seq takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("->async-seq takes a channel");
             return new DotNetObject(ChanAdapters.AsyncSeq(ChanArgument("->async-seq", args, 0)));
         },
             signature: "ch", doc: "Gives an IAsyncEnumerable<object> of the values taken from the channel, until it is closed and drained, so C# can await foreach it. Each enumeration takes values from the same channel.");
         DefineBuiltin("chan-token", args =>
         {
-            if (args.Count != 1) throw new EvalException("chan-token takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("chan-token takes a channel");
             return new DotNetObject(ChanAdapters.TokenOf(ChanArgument("chan-token", args, 0)));
         },
             signature: "ch", doc: "Gives a CancellationToken that is cancelled when the channel is closed, for any .NET API that takes one.");
         DefineBuiltin("chan-from-token", args =>
         {
-            if (args.Count != 1) throw new EvalException("chan-from-token takes a CancellationToken", default);
+            if (args.Count != 1) throw EvalException.Misused("chan-from-token takes a CancellationToken");
             return new ChanValue(ChanAdapters.FromToken(TokenArgument("chan-from-token", args, 0)));
         },
             signature: "token", doc: "Makes a channel that closes when the CancellationToken is cancelled, so it can be used with select and timeouts.");
         DefineBuiltin("from-reader", args =>
         {
-            if (args.Count is < 1 or > 2) throw new EvalException("from-reader takes a ChannelReader and optionally a buffer size", default);
+            if (args.Count is < 1 or > 2) throw EvalException.Misused("from-reader takes a ChannelReader and optionally a buffer size");
             var reader = DotNetArgument("from-reader", args, 0, "a ChannelReader");
             var chan = BufferedChan("from-reader", args, 1);
             _ = Adapt(() => ChanAdapters.PumpFromReader(reader, chan, _adapters.Token));
@@ -95,7 +95,7 @@ public sealed partial class Evaluator
             signature: "reader [buffer]", doc: "Makes a channel fed from a ChannelReader<T>. Items are put as the channel has room (the buffer, default none, is how far ahead the reader is read); the channel is closed when the reader completes, and closed with the error if the reader faults. It stops, leaving the reader alone, when the channel is closed or the evaluator is disposed.");
         DefineBuiltin("from-async-seq", args =>
         {
-            if (args.Count is < 1 or > 2) throw new EvalException("from-async-seq takes an IAsyncEnumerable and optionally a buffer size", default);
+            if (args.Count is < 1 or > 2) throw EvalException.Misused("from-async-seq takes an IAsyncEnumerable and optionally a buffer size");
             var sequence = DotNetArgument("from-async-seq", args, 0, "an IAsyncEnumerable");
             var chan = BufferedChan("from-async-seq", args, 1);
             _ = Adapt(() => ChanAdapters.PumpFromAsyncSeq(sequence, chan, _adapters.Token));
@@ -104,11 +104,11 @@ public sealed partial class Evaluator
             signature: "sequence [buffer]", doc: "Makes a channel fed from an IAsyncEnumerable<T>, which is closed when the sequence ends (or with its error). Closing the channel stops the enumeration.");
         DefineBuiltin("to-writer", args =>
         {
-            if (args.Count is < 2 or > 3) throw new EvalException("to-writer takes a channel, a ChannelWriter and optionally :keep-open", default);
+            if (args.Count is < 2 or > 3) throw EvalException.Misused("to-writer takes a channel, a ChannelWriter and optionally :keep-open");
             var chan = ChanArgument("to-writer", args, 0);
             var writer = DotNetArgument("to-writer", args, 1, "a ChannelWriter");
             if (args.Count == 3 && args[2] is not KeywordValue { Name: "keep-open" })
-                throw new EvalException($"to-writer: expected :keep-open, got {args[2].ToSyntax()}", default);
+                throw NotA(2, "to-writer", ":keep-open", args[2]);
             var keepOpen = args.Count == 3;
             return new DotNetObject(Adapt(() => ChanAdapters.PumpToWriter(chan, writer, keepOpen, _adapters.Token)));
         },

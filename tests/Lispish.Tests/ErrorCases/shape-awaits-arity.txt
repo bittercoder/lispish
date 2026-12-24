@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-awaits-arity.lsp:1:1
+  │
+1 │ (awaits?)
+  │ ^^^^^^^^^ awaits? needs its x argument
+
+awaits? is written:
+
+    (awaits? x)

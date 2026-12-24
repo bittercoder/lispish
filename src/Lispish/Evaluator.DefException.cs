@@ -20,12 +20,12 @@ public sealed partial class Evaluator
         var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };
         if (!hasBase && form.Count != 3 || form[1] is not Symbol { Package: null } name
             || form[form.Count - 1] is not (List or NilValue))
-            throw new EvalException(usage, form.Position);
+            throw Misshapen(usage, form);
 
         var baseType = typeof(Exception);
         if (hasBase)
         {
-            if (form[3] is not Symbol { Package: null } written) throw new EvalException(usage, form.Position);
+            if (form[3] is not Symbol { Package: null } written) throw Misshapen(usage, form);
             baseType = DotNet.FindType(ExpandAliases(written.Name, written.Home ?? env), written.Position);
             if (!typeof(Exception).IsAssignableFrom(baseType) || baseType.IsSealed)
                 throw new EvalException(

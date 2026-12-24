@@ -178,6 +178,11 @@ public sealed partial class Evaluator
             };
     }
 
+    // A macro of the core library is written by the program as any form is, so an error at its call does not say that it
+    // was in an expansion.
+    private bool IsCoreMacro(string name) =>
+        _global.TryLookup(name, out var value) && value is MacroValue { DefinedAt.IsKnown: false };
+
     private static bool IsFunction(SExprBase value) => value is BuiltinFunction or ClosureValue or GenericFunction;
 
     // Places an error that a call raised. One that blames an argument goes where that argument was written, if the call
@@ -203,6 +208,11 @@ public sealed partial class Evaluator
         try
         {
             return builtin.Start is { } start ? start(args, at, call) : builtin.Body(args, at);
+        }
+        catch (EvalException e) when (e.IsMisuse && at.IsKnown)
+        {
+            // apply and map give no call to read the arguments from, so only what the built-in takes is said.
+            throw e.Placed(at, ExplainShape(call, at, builtin));
         }
         catch (EvalException e) when (!e.Position.IsKnown)
         {

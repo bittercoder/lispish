@@ -1,5 +1,15 @@
-error: spawn expects (spawn function argument...)
-  ┌─ process-spawn-nonfn.lsp:1:1
+error: Type mismatch
+  ┌─ process-spawn-nonfn.lsp:1:8
   │
 1 │ (spawn 5)
-  │ ^^^^^^^^^
+  │        ^ this is an Integer
+
+The spawn function expects this argument to be of this type:
+
+    a function
+
+But this argument has this value:
+
+    5
+
+spawn calls the function itself, with the arguments after it: (spawn worker 5), not (spawn (worker 5)).

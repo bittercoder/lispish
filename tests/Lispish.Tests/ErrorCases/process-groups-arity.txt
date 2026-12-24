@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-groups-arity.lsp:1:9
+  │
+1 │ (groups 1)
+  │         ^ this is one more than groups takes
+
+groups is written:
+
+    (groups)

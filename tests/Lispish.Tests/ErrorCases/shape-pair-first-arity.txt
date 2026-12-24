@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-pair-first-arity.lsp:1:1
+  │
+1 │ (pair-first)
+  │ ^^^^^^^^^^^^ pair-first needs its p argument
+
+pair-first is written:
+
+    (pair-first p)

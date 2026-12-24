@@ -8,7 +8,7 @@ public sealed partial class Evaluator
     {
         const string usage = "definterface expects (definterface Name member...)";
         if (form.Count < 2 || form[1] is not Symbol { Package: null } written)
-            throw new EvalException(usage, form.Position);
+            throw Misshapen(usage, form);
 
         var (bare, typeParameters) = TypeNames.TrySplitGeneric(written.Name, out _, out var arguments)
             ? (written.Name[..written.Name.IndexOf('<')], arguments)

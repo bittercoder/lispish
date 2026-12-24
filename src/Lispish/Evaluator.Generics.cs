@@ -8,7 +8,7 @@ public sealed partial class Evaluator
     private static Symbol EvalDefgeneric(List form, Environment env)
     {
         if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
-            throw new EvalException("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form.Position);
+            throw Misshapen("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defgeneric: expected a symbol to name the function, got {form[1].ToSyntax()}", form[1].Position);
@@ -24,7 +24,7 @@ public sealed partial class Evaluator
     private static Symbol EvalDefmethod(List form, Environment env)
     {
         if (form.Count < 4 || form[2] is not List parameters)
-            throw new EvalException("defmethod expects (defmethod name (parameter...) body...)", form.Position);
+            throw Misshapen("defmethod expects (defmethod name (parameter...) body...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defmethod: expected the name of a generic function, got {form[1].ToSyntax()}", form[1].Position);

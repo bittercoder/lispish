@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-cons-arity.lsp:1:1
+  │
+1 │ (cons 1)
+  │ ^^^^^^^^ cons needs a coll too
+
+cons is written:
+
+    (cons x coll)

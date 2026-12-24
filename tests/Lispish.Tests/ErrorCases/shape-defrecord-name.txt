@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-defrecord-name.lsp:1:12
+  │
+1 │ (defrecord 5 (a))
+  │            ^ this is not a name
+
+defrecord is written:
+
+    (defrecord name (field...))
+
+For example: (defrecord book (title author))

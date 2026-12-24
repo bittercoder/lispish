@@ -13,7 +13,8 @@ public sealed partial class Evaluator
     private Symbol EvalDefclass(List form, Environment env)
     {
         const string usage = "defclass expects (defclass Name option... member...)";
-        if (form.Count < 2 || form[1] is not Symbol { Package: null } name) throw new EvalException(usage, form.Position);
+        if (form.Count < 2 || form[1] is not Symbol { Package: null } name) throw Misshapen(usage, form,
+            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a name" : null);
         RequireBindable(name);
         foreach (var part in name.Name.Split('.')) RequireIdentifier(part, name, "defclass");
 

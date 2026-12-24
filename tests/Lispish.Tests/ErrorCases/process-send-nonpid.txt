@@ -1,5 +1,15 @@
-error: send expects (send pid message), or a name in place of the pid
-  ┌─ process-send-nonpid.lsp:1:1
+error: Type mismatch
+  ┌─ process-send-nonpid.lsp:1:7
   │
 1 │ (send 5 :hi)
-  │ ^^^^^^^^^^^^
+  │       ^ this is an Integer
+
+The send function expects this argument to be of this type:
+
+    a pid or a registered name
+
+But this argument has this value:
+
+    5
+
+Give the pid that spawn returned, or the keyword a process is registered as.

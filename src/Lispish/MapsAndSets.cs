@@ -58,7 +58,7 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("hash-map", args =>
         {
-            if (args.Count % 2 != 0) throw new EvalException("hash-map takes keys and values in pairs", default);
+            if (args.Count % 2 != 0) throw EvalException.Misused("hash-map takes keys and values in pairs");
             var map = MapValue.Empty.Items.ToBuilder();
             for (var i = 0; i < args.Count; i += 2) map[args[i]] = args[i + 1];
             return new MapValue(map.ToImmutable());
@@ -74,7 +74,7 @@ public sealed partial class Evaluator
         DefineBuiltin("assoc", args =>
         {
             if (args.Count < 3 || args.Count % 2 == 0)
-                throw new EvalException("assoc takes a map, then keys and values in pairs", default);
+                throw EvalException.Misused("assoc takes a map, then keys and values in pairs");
             var map = Map("assoc", args[0], 0).Items.ToBuilder();
             for (var i = 1; i < args.Count; i += 2) map[args[i]] = args[i + 1];
             return new MapValue(map.ToImmutable());
@@ -82,13 +82,13 @@ public sealed partial class Evaluator
             signature: "map & keys-and-values", doc: "Gives another map with the keys given the values, in pairs. The map is left as it is.");
         DefineBuiltin("dissoc", args =>
         {
-            if (args.Count < 1) throw new EvalException("dissoc takes a map, then keys", default);
+            if (args.Count < 1) throw EvalException.Misused("dissoc takes a map, then keys");
             return new MapValue(Map("dissoc", args[0], 0).Items.RemoveRange(args.Skip(1)));
         },
             signature: "map & keys", doc: "Gives another map without the keys. The map is left as it is.");
         DefineBuiltin("conj", args =>
         {
-            if (args.Count < 1) throw new EvalException("conj takes a map or set, then what to add", default);
+            if (args.Count < 1) throw EvalException.Misused("conj takes a map or set, then what to add");
             switch (args[0])
             {
                 case MapValue map:
@@ -110,7 +110,7 @@ public sealed partial class Evaluator
             signature: "coll & items", doc: "Gives a map with entries added, each a vector of a key and a value, or a set with items added. The original is left as it is.");
         DefineBuiltin("disj", args =>
         {
-            if (args.Count < 1) throw new EvalException("disj takes a set, then what to remove", default);
+            if (args.Count < 1) throw EvalException.Misused("disj takes a set, then what to remove");
             return args[0] is SetValue set
                 ? new SetValue(set.Items.Except(args.Skip(1)))
                 : throw new EvalException($"disj: expected a set, got {args[0].ToSyntax()}", default);
@@ -229,7 +229,7 @@ public sealed partial class Evaluator
         new($"The {(what == "map" ? "key" : "item")} {value.ToSyntax()} is in the {what} twice", written.Position);
 
     private static SExprBase One(string name, IReadOnlyList<SExprBase> args) =>
-        args.Count == 1 ? args[0] : throw new EvalException($"{name} takes exactly one argument", default);
+        args.Count == 1 ? args[0] : throw EvalException.Misused($"{name} takes exactly one argument");
 
     private static MapValue Map(string name, SExprBase value, int argument) => value switch
     {

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-form-loc.lsp:1:1
+  │
+1 │ (form-loc)
+  │ ^^^^^^^^^^ form-loc needs a form
+
+form-loc is written:
+
+    (form-loc form)

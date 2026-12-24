@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-demonitor-arity.lsp:1:1
+  │
+1 │ (demonitor)
+  │ ^^^^^^^^^^^ demonitor needs a ref
+
+demonitor is written:
+
+    (demonitor ref)

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-apply-arity.lsp:1:1
+  │
+1 │ (apply +)
+  │ ^^^^^^^^^ apply needs a list too
+
+apply is written:
+
+    (apply f & args)

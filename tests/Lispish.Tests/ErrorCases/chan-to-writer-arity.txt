@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-to-writer-arity.lsp:1:1
+  │
+1 │ (to-writer (chan))
+  │ ^^^^^^^^^^^^^^^^^^ to-writer needs a writer too
+
+to-writer is written:
+
+    (to-writer ch writer [:keep-open])

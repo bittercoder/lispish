@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-record-of.lsp:1:1
+  │
+1 │ (record-of 5)
+  │ ^^^^^^^^^^^^^ this is not how record-of is written
+
+record-of is written:
+
+    (record-of name)

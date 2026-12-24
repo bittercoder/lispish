@@ -1,5 +1,9 @@
-error: match: no clause matches 3 (in expansion of match)
+error: No clause fits the value
   ┌─ match-nothing.lsp:1:1
   │
 1 │ (match 3 1 :one 2 :two)
-  │ ^^^^^^^^^^^^^^^^^^^^^^^
+  │ ^^^^^^^^^^^^^^^^^^^^^^^ no pattern here fits 3
+
+match: no clause matches 3
+
+Add a clause for it, or :else with a result for any other value, as in (match x 1 :one :else :other).

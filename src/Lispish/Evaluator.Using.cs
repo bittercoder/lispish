@@ -9,7 +9,8 @@ public sealed partial class Evaluator
 
     private static List UsingBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
-        : throw BadForm("using expects (using (name value...) body...)", form, env);
+        : throw BadForm("using expects (using (name value...) body...)", form, env,
+            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
 
     private SExprBase Using(List bindings, List body, Environment env)
     {

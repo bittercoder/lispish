@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-dissoc-arity.lsp:1:1
+  │
+1 │ (dissoc)
+  │ ^^^^^^^^ dissoc needs a map
+
+dissoc is written:
+
+    (dissoc map & keys)

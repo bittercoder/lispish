@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-registered-arity.lsp:1:13
+  │
+1 │ (registered 1)
+  │             ^ this is one more than registered takes
+
+registered is written:
+
+    (registered)

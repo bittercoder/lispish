@@ -1,0 +1,1 @@
+(group-send "workers" :go)

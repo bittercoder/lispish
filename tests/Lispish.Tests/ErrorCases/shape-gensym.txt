@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-gensym.lsp:1:1
+  │
+1 │ (gensym 1 2)
+  │ ^^^^^^^^^^^^ this is not how gensym is written
+
+gensym is written:
+
+    (gensym & prefix)

@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-exit-kind.lsp:1:7
+  │
+1 │ (exit 5 :shutdown)
+  │       ^ this is an Integer
+
+The exit function expects this argument to be of this type:
+
+    a pid
+
+But this argument has this value:
+
+    5
+
+With two arguments, the first is the process to stop: (exit pid reason).

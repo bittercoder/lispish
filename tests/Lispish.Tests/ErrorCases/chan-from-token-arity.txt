@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-from-token-arity.lsp:1:1
+  │
+1 │ (chan-from-token)
+  │ ^^^^^^^^^^^^^^^^^ chan-from-token needs a token
+
+chan-from-token is written:
+
+    (chan-from-token token)

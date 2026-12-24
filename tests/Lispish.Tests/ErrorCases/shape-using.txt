@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-using.lsp:1:8
+  │
+1 │ (using x 1)
+  │        ^ this is not a list of names and values
+
+using is written:
+
+    (using (name value...) body...)
+
+For example: (using (reader (new System.IO.StringReader "a")) (.ReadLine reader))

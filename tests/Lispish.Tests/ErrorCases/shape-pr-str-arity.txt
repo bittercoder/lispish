@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-pr-str-arity.lsp:1:1
+  │
+1 │ (pr-str)
+  │ ^^^^^^^^ pr-str needs its x argument
+
+pr-str is written:
+
+    (pr-str x)

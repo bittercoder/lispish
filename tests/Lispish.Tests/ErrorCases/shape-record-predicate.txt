@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-record-predicate.lsp:2:10
+  │
+2 │ (book? 1 2)
+  │          ^ this is one more than book? takes
+
+book? is written:
+
+    (book? x)

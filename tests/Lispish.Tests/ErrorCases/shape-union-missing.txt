@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-union-missing.lsp:1:1
+  │
+1 │ (union-missing 1)
+  │ ^^^^^^^^^^^^^^^^^ union-missing needs its types too
+
+union-missing is written:
+
+    (union-missing x types)

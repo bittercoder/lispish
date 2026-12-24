@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-cast-type.lsp:1:7
+  │
+1 │ (cast 5 "a")
+  │       ^ this is not a type
+
+cast is written:
+
+    (cast Type value)

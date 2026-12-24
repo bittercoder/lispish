@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-validate.lsp:1:16
+  │
+1 │ (flow/validate 5)
+  │                ^ this is an Integer
+
+The flow/validate function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

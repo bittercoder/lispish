@@ -89,7 +89,7 @@
         (let (missing (map (lambda (c) (%match-ctor-name family c))
                            (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (%match-family family))))
           (unless (empty? missing)
-            (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))))
+            (%match-incomplete missing missing)))))))
 
 ; The cases of a union that is made of records, checked against what defunion recorded.
 (define (%match-check-records records covering rows catch-all?)
@@ -101,9 +101,17 @@
                                   (first (first pair)) " is a case of " (nth 2 (first (second pair)))))))
     (when-let (twice (%union-first-duplicate (map (lambda (p) (second (%match-record-of p))) covering)))
       (%union-fail "match" (str twice " is matched twice")))
-    (let (missing (map first (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (nth 3 union))))
-      (when (and (not catch-all?) (not (empty? missing)))
-        (%union-fail "match" (str "not exhaustive, missing " (%union-names missing)))))))
+    (let (cases (filter (lambda (c) (not (%match-case-exhaustive? c rows 1))) (nth 3 union)))
+      (when (and (not catch-all?) (not (empty? cases)))
+        (%match-incomplete (map first cases)
+                           (map (lambda (c) (str "(" (join " " (cons (first c) (rest c))) ")")) cases))))))
+
+; A match that leaves cases out, with the pattern of a clause for each of them.
+(define (%match-incomplete missing patterns)
+  (raise-error (str "match: not exhaustive, missing " (%union-names missing))
+               :title "Match does not cover every case"
+               :label (str "nothing here fits " (%union-names missing))
+               :hint (str "Add a clause for " (join " and " patterns) ", or :else with a result for the rest.")))
 
 ; Checks the clauses, against the unions that defunion has made where their patterns are of those.
 (define (%match-check clauses)
@@ -134,4 +142,4 @@
   (let (missing (gensym "missing"))
     `(let (,missing (union-missing ,value (list ,@(map (lambda (p) `(typeof ,(first p))) types))))
        (unless (empty? ,missing)
-         (%union-fail "match" (str "not exhaustive, missing " (%union-names ,missing)))))))
+         (%match-incomplete ,missing (map (lambda (name#) (str "(" name# " x)")) ,missing))))))

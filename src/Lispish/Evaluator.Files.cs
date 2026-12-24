@@ -169,7 +169,8 @@ public sealed partial class Evaluator
     private static string FileArgument(string name, IReadOnlyList<SExprBase> args, SourcePosition at) =>
         args is [StringValue path]
             ? Path.GetFullPath(path.Value, FolderOf(at))
-            : throw new EvalException($"{name} expects ({name} \"path\")", at);
+            : args is [var other] ? throw NotA(0, name, "a path, as a string", other)
+            : throw EvalException.Misused($"{name} expects ({name} \"path\")");
 
     private static string FolderOf(SourcePosition at) =>
         (at.File ?? _evaluatingFile) is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
@@ -192,7 +193,11 @@ public sealed partial class Evaluator
         _global.Define("package", new BuiltinFunction("package", (args, at) =>
         {
             if (args is not [StringValue { Value.Length: > 0 } id, StringValue { Value.Length: > 0 } version])
-                throw new EvalException("package expects (package \"id\" \"version\")", at);
+                {
+                if (args.Count != 2) throw EvalException.Misused("package expects (package \"id\" \"version\")");
+                var wrong = args[0] is StringValue { Value.Length: > 0 } ? 1 : 0;
+                throw NotA(wrong, "package", "a string that is not empty", args[wrong]);
+            }
             // Every version has a digit, or is a * that stands for any. NuGet says nothing of use about one that is neither.
             if (!version.Value.Any(c => char.IsAsciiDigit(c) || c == '*'))
                 throw EvalException.Blaming($"package: {version.ToSyntax()} is not a version",

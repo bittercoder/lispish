@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-from-reader-arity.lsp:1:1
+  │
+1 │ (from-reader)
+  │ ^^^^^^^^^^^^^ from-reader needs a reader
+
+from-reader is written:
+
+    (from-reader reader [buffer])

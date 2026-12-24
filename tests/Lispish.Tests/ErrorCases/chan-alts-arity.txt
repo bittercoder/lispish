@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-alts-arity.lsp:1:1
+  │
+1 │ (alts)
+  │ ^^^^^^ alts needs its ops
+
+alts is written:
+
+    (alts ops [:priority true] [:default value])

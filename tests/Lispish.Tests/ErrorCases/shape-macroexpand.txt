@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-macroexpand.lsp:1:1
+  │
+1 │ (macroexpand-1)
+  │ ^^^^^^^^^^^^^^^ this is not how macroexpand-1 is written
+
+macroexpand-1 is written:
+
+    (macroexpand-1 code)

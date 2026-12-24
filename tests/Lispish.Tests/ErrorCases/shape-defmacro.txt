@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-defmacro.lsp:1:17
+  │
+1 │ (defmacro twice x x)
+  │                 ^ this is not a list of parameters
+
+defmacro is written:
+
+    (defmacro name (parameter...) [doc] body...)
+
+For example: (defmacro twice (x) `(do ,x ,x))

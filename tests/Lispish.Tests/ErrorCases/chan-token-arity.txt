@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-token-arity.lsp:1:1
+  │
+1 │ (chan-token)
+  │ ^^^^^^^^^^^^ chan-token needs a ch
+
+chan-token is written:
+
+    (chan-token ch)

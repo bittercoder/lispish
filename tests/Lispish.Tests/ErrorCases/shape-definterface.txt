@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-definterface.lsp:1:1
+  │
+1 │ (definterface)
+  │ ^^^^^^^^^^^^^^ definterface needs a name
+
+definterface is written:
+
+    (definterface Name member...)

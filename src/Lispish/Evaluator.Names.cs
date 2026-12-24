@@ -14,7 +14,7 @@ public sealed partial class Evaluator
         {
             var name = args.Count == 1 && args[0] is Symbol or StringValue
                 ? args[0] is Symbol symbol ? symbol.Name : ((StringValue)args[0]).Value
-                : throw new EvalException("doc-string expects (doc-string 'name)", default);
+                : throw EvalException.Misused("doc-string expects (doc-string 'name)");
             // A macro is brief in a list of names, but how it is written is what its doc is read for.
             var written = TryGlobalValue(name, out var value) && value is MacroValue macro
                 ? $"({string.Join(" ", macro.Parameters.Select(p => p.ToSyntax()).Prepend(name))})"

@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ chan-to-writer-option.lsp:2:23
+  │
+2 │ (to-writer (chan) out :stay)
+  │                       ^^^^^ this is a Keyword
+
+The to-writer function expects this argument to be of this type:
+
+    :keep-open
+
+But this argument has this value:
+
+    :stay

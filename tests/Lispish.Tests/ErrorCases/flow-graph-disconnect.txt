@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-disconnect.lsp:1:18
+  │
+1 │ (flow/disconnect 5 'a 'b)
+  │                  ^ this is an Integer
+
+The flow/disconnect function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

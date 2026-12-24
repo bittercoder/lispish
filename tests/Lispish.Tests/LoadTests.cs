@@ -119,7 +119,7 @@ public sealed class LoadTests : IDisposable
 
     [Theory]
     [InlineData("load: file not found", "(load \"none.lsp\")")]
-    [InlineData("load expects (load \"path\")", "(load 1)")]
-    [InlineData("require expects (require \"path\" [:as alias]", "(require)")]
+    [InlineData("The load function expects this argument", "(load 1)")]
+    [InlineData("require needs a path", "(require)")]
     public void Errors(string message, string source) => Assert.Contains(message, Run(source).Errors);
 }

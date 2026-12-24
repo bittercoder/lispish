@@ -27,7 +27,7 @@ public sealed partial class Evaluator
         [DotNetObject { Value: { } value } wrapped] when DotNet.IsUnion(value.GetType()) =>
             DotNet.UnionContents(value) is { } contents ? DotNet.ToLispish(contents) : NilValue.Instance,
         [var other] => other,
-        _ => throw new EvalException("union-value expects (union-value x)", default)
+        _ => throw EvalException.Misused("union-value expects (union-value x)")
     },
             signature: "x", doc: "What a .NET union holds, or nil if it holds nothing. Anything else is its own value.");
 
@@ -37,7 +37,9 @@ public sealed partial class Evaluator
     {
         [DotNetObject { Value: Type type }, var value] =>
             Boolean(DotNet.Natural(value) is { } natural && type.IsInstanceOfType(natural)),
-        _ => throw new EvalException("instance? expects (instance? type x), where type is from (typeof Type)", default)
+        [var type, _] => throw NotA(0, "instance?", "a type, from (typeof Type)", type,
+            "Write the type with typeof, as in (instance? (typeof System.String) x)."),
+        _ => throw EvalException.Misused("instance? expects (instance? type x), where type is from (typeof Type)")
     },
             signature: "type x", doc: "True if x, as the .NET value it stands for, is of the type, which is from (typeof Type), or of one derived from it or implementing it. Unlike as, it does not convert.");
 
@@ -46,7 +48,7 @@ public sealed partial class Evaluator
     private void DefineUnionMissing() => DefineBuiltin("union-missing", args =>
     {
         if (args is not [var value, var written])
-            throw new EvalException("union-missing expects (union-missing x types)", default);
+            throw EvalException.Misused("union-missing expects (union-missing x types)");
         var covering = new System.Collections.Generic.List<Type>();
         for (var rest = AsSequence(written, "union-missing", 1); rest.TryUncons(out var item, out rest!);)
             if (item is DotNetObject { Value: Type type }) covering.Add(type);

@@ -1,0 +1,7 @@
+error: Nothing to wait for
+  ┌─ chan-alts-empty.lsp:1:26
+  │
+1 │ (define-async (f) (await (alts (list))))
+  │                          ^^^^^^^^^^^^^ alts has no operation here
+
+Put a channel in the list, as in (alts (list ch)).

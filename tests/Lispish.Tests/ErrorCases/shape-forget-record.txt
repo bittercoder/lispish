@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-forget-record.lsp:1:1
+  │
+1 │ (forget-record)
+  │ ^^^^^^^^^^^^^^^ forget-record needs a name
+
+forget-record is written:
+
+    (forget-record "name")

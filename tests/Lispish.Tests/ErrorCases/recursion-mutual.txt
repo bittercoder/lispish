@@ -12,6 +12,8 @@ But this argument has this value:
 
     0
 
+It is compared with "x", which is a String, and = takes two values of one kind. (equals a b) is false for two kinds, and never an error.
+
 Called from:
 
     recursion-mutual.lsp:3:1, calling ev

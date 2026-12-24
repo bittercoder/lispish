@@ -43,7 +43,11 @@ public sealed partial class Evaluator
     private Symbol EvalDefmacro(List form, Environment env)
     {
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
-            throw BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env);
+            {
+            var (wrong, label) = form.Count < 4 ? (null, null)
+                : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
+            throw BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
+        }
         // A module may make its own let, cond, defclass or defmethod, for a program to ask for; see IsRedefined.
         var redefines = name.Name is "let" or "cond" or "defclass" or "defmethod" && env.ModuleName is not null;
         if (SpecialForms.Contains(name.Name) && !redefines)
@@ -100,7 +104,7 @@ public sealed partial class Evaluator
     // (macroexpand-all expr) also expands the calls inside it.
     private SExprBase EvalMacroexpand(List form, Environment env, string name)
     {
-        if (form.Count != 2) throw new EvalException($"{name} takes exactly one argument", form.Position);
+        if (form.Count != 2) throw Misshapen($"{name} takes exactly one argument", form);
 
         var code = Eval(form[1], env);
         return name switch
@@ -330,7 +334,17 @@ public sealed partial class Evaluator
             else
                 throw new EvalException(
                     $"The macro {macro.Name} expects {parameter.ToSyntax()} here, but was given {argument.ToSyntax()}",
-                    at);
+                    at)
+                {
+                    Explain = _ => new Diagnostic("Wrong part")
+                    {
+                        Primary = new Label(argument.Position == at ? default : argument.Position,
+                            $"{macro.Name} takes a list here, as {parameter.ToSyntax()}"),
+                        Hint = LoopShape(macro.Name) is { } shape
+                            ? $"Write it as {shape}."
+                            : $"Put it in a list, as {parameter.ToSyntax()}."
+                    }
+                };
         }
     }
 

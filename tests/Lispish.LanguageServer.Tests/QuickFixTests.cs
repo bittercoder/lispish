@@ -136,10 +136,10 @@ public class QuickFixTests
     }
 
     [Theory]
-    [InlineData("(let [x 1] x)", "let expects (let (name value...) body...)")]
-    [InlineData("(print (if 1 2 3 4))", "if expects (if test then) or (if test then else)")]
-    [InlineData("(print (lambda x x))", "lambda expects (lambda (parameter...) body...)")]
-    [InlineData("(print (cond ((= 1 1) 2)))", "cond expects pairs of a test and a result")]
+    [InlineData("(let [x 1] x)", "[ ] does not make a list")]
+    [InlineData("(print (if 1 2 3 4))", "this is one more than if takes")]
+    [InlineData("(print (lambda x x))", "this is not a list of parameters")]
+    [InlineData("(print (cond ((= 1 1) 2)))", "this test has no result")]
     [InlineData("(define (f a a) a)\n(f 1 2)", "Duplicate parameter: a")]
     [InlineData("(define (f) (await 5))\n(f)", "await can only be used in the body of define-async or async-lambda, not in a function written inside it")]
     [InlineData("(print (first 1 2))", "'first' takes 1 argument but is given 2")]
@@ -149,8 +149,11 @@ public class QuickFixTests
     [InlineData("(require lispish.common-lisp :refer (defunn))", "lispish.common-lisp does not export defunn\nDid you mean defun?")]
     [InlineData("(flow f\n  (a))", "flow f: a node is written (id descriptor [:in ref...])")]
     [InlineData("(flow f a)", "flow f: a clause of a flow is a list, such as (id descriptor [:in ref...])")]
+    [InlineData("(define-async (f) (receive))", "there is nothing to wait for")]
+    [InlineData("(define-async (f) (select))", "select has no operation here")]
     public void WhatFailsEveryTimeItRunsIsWarnedOf(string text, string message) =>
-        Assert.Equal(message, Assert.Single(Messages(text)));
+        // The message is the label, with the hint under it where there is one.
+        Assert.StartsWith(message, Assert.Single(Messages(text)));
 
     [Theory]
     [InlineData("(define-async (f) (await (delay-async 1)))\n(f)")]

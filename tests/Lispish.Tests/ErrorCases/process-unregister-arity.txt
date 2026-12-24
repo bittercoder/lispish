@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-unregister-arity.lsp:1:1
+  │
+1 │ (unregister)
+  │ ^^^^^^^^^^^^ unregister needs a name
+
+unregister is written:
+
+    (unregister name)

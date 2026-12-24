@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-writer-arity.lsp:1:1
+  │
+1 │ (->writer)
+  │ ^^^^^^^^^^ ->writer needs a ch
+
+->writer is written:
+
+    (->writer ch)

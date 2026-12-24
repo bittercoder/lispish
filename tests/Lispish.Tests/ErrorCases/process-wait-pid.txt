@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-wait-pid.lsp:1:12
+  │
+1 │ (wait-exit 5)
+  │            ^ this is an Integer
+
+The wait-exit function expects this argument to be of this type:
+
+    a pid
+
+But this argument has this value:
+
+    5
+
+spawn gives a pid, and whereis finds one by its registered name.

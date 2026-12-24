@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-group-leave-name.lsp:1:14
+  │
+1 │ (group-leave "workers")
+  │              ^^^^^^^^^ this is a String
+
+The group-leave function expects this argument to be of this type:
+
+    a keyword
+
+But this argument has this value:
+
+    "workers"
+
+A group is named by a keyword, such as :workers.

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-pair-p-arity.lsp:1:1
+  │
+1 │ (pair?)
+  │ ^^^^^^^ pair? needs its x argument
+
+pair? is written:
+
+    (pair? x)

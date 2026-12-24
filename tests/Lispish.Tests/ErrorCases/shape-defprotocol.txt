@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-defprotocol.lsp:1:1
+  │
+1 │ (defprotocol)
+  │ ^^^^^^^^^^^^^ defprotocol needs a name
+
+defprotocol is written:
+
+    (defprotocol name (function (parameter...))...)

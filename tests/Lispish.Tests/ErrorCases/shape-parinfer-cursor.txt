@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-parinfer-cursor.lsp:1:1
+  │
+1 │ (parinfer-indent "a" :cursr 1)
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not how parinfer-indent is written
+
+parinfer-indent is written:
+
+    (parinfer-indent text [:cursor position])

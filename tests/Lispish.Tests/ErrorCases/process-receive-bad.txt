@@ -1,6 +1,8 @@
 Process #<pid N> crashed:
-error: match: :a has no result
-  ┌─ process-receive-bad.lsp:1:35
+error: Missing result
+  ┌─ process-receive-bad.lsp:1:44
   │
 1 │ (define p (spawn (async-lambda () (receive :a))))
-  │                                   ^^^^^^^^^^^^
+  │                                            ^^ this pattern has no result after it
+
+Clauses are a pattern and then its result, one after another, as in (match x 1 :one :else :other).

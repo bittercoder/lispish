@@ -1,5 +1,9 @@
-error: quote takes exactly one argument
-  ┌─ arity-special-quote.lsp:1:1
+error: Too many parts
+  ┌─ arity-special-quote.lsp:1:10
   │
 1 │ (quote a b)
-  │ ^^^^^^^^^^^
+  │          ^ this is one more than quote takes
+
+quote is written:
+
+    (quote x)

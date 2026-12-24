@@ -1,5 +1,11 @@
-error: new expects (new Type argument...)
-  ┌─ net-generic.lsp:1:1
+error: Wrong part
+  ┌─ net-generic.lsp:1:6
   │
 1 │ (new (System.Collections.Generic.List System.Int32) "a")
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not a type
+
+new is written:
+
+    (new Type argument...)
+
+Write a generic type with angle brackets: System.Collections.Generic.List<System.Int32>.

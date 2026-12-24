@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-outline.lsp:1:15
+  │
+1 │ (flow/outline 5)
+  │               ^ this is an Integer
+
+The flow/outline function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

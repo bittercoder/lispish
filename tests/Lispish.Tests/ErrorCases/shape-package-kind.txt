@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ shape-package-kind.lsp:1:14
+  │
+1 │ (package "A" "")
+  │              ^^ this is a String
+
+The package function expects this argument to be of this type:
+
+    a string that is not empty
+
+But this argument has this value:
+
+    ""

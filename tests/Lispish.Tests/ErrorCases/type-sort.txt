@@ -1,5 +1,9 @@
-error: Cannot use .CompareTo on :b
+error: Values that cannot be ordered
   ┌─ type-sort.lsp:1:1
   │
 1 │ (sort (list 1 "a" :b))
   │ ^^^^^^^^^^^^^^^^^^^^^^
+
+cannot order :b and "a"
+
+Numbers and strings order among their own kind. To order other values, sort by a key, as in (sort-by (lambda (x) (str x)) items).

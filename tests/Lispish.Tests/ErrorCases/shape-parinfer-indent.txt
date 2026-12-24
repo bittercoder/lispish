@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-parinfer-indent.lsp:1:1
+  │
+1 │ (parinfer-indent)
+  │ ^^^^^^^^^^^^^^^^^ parinfer-indent needs a text
+
+parinfer-indent is written:
+
+    (parinfer-indent text [:cursor position])

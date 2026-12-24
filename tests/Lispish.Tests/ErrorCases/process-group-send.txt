@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-group-send.lsp:1:1
+  │
+1 │ (group-send :workers)
+  │ ^^^^^^^^^^^^^^^^^^^^^ group-send needs a message too
+
+group-send is written:
+
+    (group-send group message)

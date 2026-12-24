@@ -1,5 +1,11 @@
-error: if expects (if test then) or (if test then else)
-  ┌─ if-toomany.lsp:1:1
+error: Too many parts
+  ┌─ if-toomany.lsp:1:14
   │
 1 │ (if true 1 2 3)
-  │ ^^^^^^^^^^^^^^^
+  │              ^ this is one more than if takes
+
+if is written:
+
+    (if test then [else])
+
+For example: (if (> x 0) "more" "none")

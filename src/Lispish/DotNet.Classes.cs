@@ -120,10 +120,40 @@ internal static partial class DotNet
         {
             return Returned(entry, result, returns, byRef, arguments);
         }
+        catch (EvalException e) when (!e.Position.IsKnown && entry is { Written.Length: 0, Function: ClosureValue body })
+        {
+            throw WrongReturn(e, entry.Member, body, result, returns);
+        }
         finally
         {
             Evaluator.Current = outer;
         }
+    }
+
+    // A method whose body gives a value of another type is shown at the last thing the body does.
+    private static EvalException WrongReturn(
+        EvalException error, string? member, ClosureValue function, SExprBase result, Type returns)
+    {
+        var last = function.Body.IsEmpty ? null : function.Body[^1];
+        if (last is not { Position.IsKnown: true }) return error;
+
+        var expected = Blame.TypeName(TaskValue(returns) ?? returns);
+        // defendpoints makes up the names of its methods, such as Get_todos, which no one has written.
+        var endpoint = member?.Split('_') is [("Get" or "Post" or "Put" or "Delete" or "Patch" or "Head" or "Options"), _, ..];
+        var name = endpoint ? "this endpoint" : member ?? "the method";
+        return new EvalException(
+            $"{name} returns {expected}, but its body gave {result.ToSyntax()}", last.Position, error.InnerException)
+        {
+            Explain = _ => new Diagnostic("Wrong return value")
+            {
+                Primary = new Label(default, $"this gives {Blame.Describe(result)}"),
+                ExpectedIntro = $"{name} is written to return:",
+                Expected = expected,
+                ActualIntro = "But its body gave:",
+                Actual = Blame.Shown(result),
+                Hint = "Give a value of that type at the end of the body, or change the type it is written to return."
+            }
+        };
     }
 
     // What a method gives back, and writes to its out and ref parameters, from what its function gave.
@@ -164,7 +194,7 @@ internal static partial class DotNet
     private static Func<MethodEntry, MethodEntry> Calling(string? name, Type returns, SourcePosition at,
         Func<MethodEntry, MethodEntry>? shape = null) => entry =>
     {
-        var shaped = shape?.Invoke(entry) ?? entry;
+        var shaped = (shape?.Invoke(entry) ?? entry) with { Member = name };
         if (TaskValue(returns) is not null && shaped.Written.Length == 0)
             shaped = shaped with { Function = entry.Evaluator!.AsyncMethod(shaped.Function) };
         if (shaped.Function is not BuiltinFunction { Async: not null }) return shaped;

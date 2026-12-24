@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ shape-instance-type.lsp:1:12
+  │
+1 │ (instance? "String" "a")
+  │            ^^^^^^^^ this is a String
+
+The instance? function expects this argument to be of this type:
+
+    a type, from (typeof Type)
+
+But this argument has this value:
+
+    "String"
+
+Write the type with typeof, as in (instance? (typeof System.String) x).

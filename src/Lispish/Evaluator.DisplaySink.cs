@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 
     private void DefineDisplaySink() => DefineBuiltin("display!", args =>
     {
-        if (args.Count != 1) throw new EvalException("display! takes a value", default);
+        if (args.Count != 1) throw EvalException.Misused("display! takes a value");
         var display = DisplayOf(args[0]) ?? new Display([KeyValuePair.Create("text/plain", args[0] is StringValue text ? text.Value : args[0].ToSyntax())], null);
         if (DisplaySink is { } sink) sink(display);
         else Console.WriteLine(display.PlainText);

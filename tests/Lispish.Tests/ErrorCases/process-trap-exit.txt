@@ -1,0 +1,10 @@
+Process #<pid N> crashed:
+error: Wrong number of arguments
+  ┌─ process-trap-exit.lsp:1:19
+  │
+1 │ (define-async (f) (trap-exit))
+  │                   ^^^^^^^^^^^ trap-exit needs a flag
+
+trap-exit is written:
+
+    (trap-exit flag)

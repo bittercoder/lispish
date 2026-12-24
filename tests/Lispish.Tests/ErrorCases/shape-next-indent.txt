@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-next-indent.lsp:1:1
+  │
+1 │ (parinfer-next-indent "a")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^ parinfer-next-indent needs a position too
+
+parinfer-next-indent is written:
+
+    (parinfer-next-indent text position)

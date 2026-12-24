@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-module-exports.lsp:1:1
+  │
+1 │ (module shapes 5)
+  │ ^^^^^^^^^^^^^^^^^ this is not how module is written
+
+module is written:
+
+    (module name (export name...))

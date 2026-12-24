@@ -5,7 +5,7 @@ public sealed partial class Evaluator
     // (form-loc form) is where a form was written, as "file:line", which the flow and pipeline macros record in their nodes.
     private void DefineFormLoc() => DefineBuiltin("form-loc", args =>
     {
-        if (args.Count != 1) throw new EvalException("form-loc takes a form", default);
+        if (args.Count != 1) throw EvalException.Misused("form-loc takes a form");
         var at = args[0].Position;
         if (!at.IsKnown) return NilValue.Instance;
         return new StringValue($"{at.SourceId ?? "<input>"}:{at.Line}");

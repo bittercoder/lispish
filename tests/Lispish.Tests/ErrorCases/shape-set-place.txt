@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-set-place.lsp:1:7
+  │
+1 │ (set! 5 1)
+  │       ^ this is not a place that can be set
+
+set! is written:
+
+    (set! place value)

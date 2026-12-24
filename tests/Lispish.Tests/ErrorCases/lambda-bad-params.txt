@@ -1,5 +1,11 @@
-error: lambda expects (lambda (parameter...) body...)
-  ┌─ lambda-bad-params.lsp:1:1
+error: Wrong part
+  ┌─ lambda-bad-params.lsp:1:9
   │
 1 │ (lambda x x)
-  │ ^^^^^^^^^^^^
+  │         ^ this is not a list of parameters
+
+lambda is written:
+
+    (lambda (parameter...) [doc] body...)
+
+For example: (lambda (x) (+ x 1))

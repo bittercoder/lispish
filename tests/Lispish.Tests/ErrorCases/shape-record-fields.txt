@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-record-fields.lsp:1:1
+  │
+1 │ (record-fields)
+  │ ^^^^^^^^^^^^^^^ record-fields needs a name
+
+record-fields is written:
+
+    (record-fields "name")

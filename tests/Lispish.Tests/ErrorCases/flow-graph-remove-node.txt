@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-remove-node.lsp:1:19
+  │
+1 │ (flow/remove-node 5 'a)
+  │                   ^ this is an Integer
+
+The flow/remove-node function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

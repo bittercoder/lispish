@@ -21,7 +21,7 @@ public sealed partial class Evaluator
         // Node equality already means "same type and value" (ignoring source position); all sequences are one type.
         DefineBuiltin("equals", args => args.Count == 2
             ? Boolean(Sequences.AreEqual(args[0], args[1]))
-            : throw new EvalException("equals takes exactly two arguments", default),
+            : throw EvalException.Misused("equals takes exactly two arguments"),
             signature: "a b", doc: "Like .NET's object.Equals: true only for the same type and value, and never an error. Sequences are one type.");
     }
 
@@ -159,6 +159,13 @@ public sealed partial class Evaluator
             ? new Blame(0, name, "Number or Character", a) { Every = true }
             : new Blame(1, name, IsNumber(a) && !IsNumber(b) ? "Number" : Blame.TypeName(a), b);
         if (hint.Length > 0) blame = blame with { Hint = "Convert one first, e.g. with (double x) or (decimal x)." };
+        // Equality has no side that is wrong on its own, so the other value is shown as well.
+        else if (name is "=" or "/=")
+            blame = blame with
+            {
+                Hint = $"It is compared with {Blame.Shown(a)}, which is {Blame.Describe(a)}, and {name} takes two values "
+                    + "of one kind. (equals a b) is false for two kinds, and never an error."
+            };
         return EvalException.Blaming($"{name}: cannot compare {a.ToSyntax()} with {b.ToSyntax()}{hint}", blame);
     }
 }

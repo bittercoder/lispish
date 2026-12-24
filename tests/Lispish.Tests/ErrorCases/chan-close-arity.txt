@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-close-arity.lsp:1:1
+  │
+1 │ (close!)
+  │ ^^^^^^^^ close! needs a ch
+
+close! is written:
+
+    (close! ch [error])

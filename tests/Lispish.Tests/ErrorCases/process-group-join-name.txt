@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-group-join-name.lsp:1:13
+  │
+1 │ (group-join "workers")
+  │             ^^^^^^^^^ this is a String
+
+The group-join function expects this argument to be of this type:
+
+    a keyword
+
+But this argument has this value:
+
+    "workers"
+
+A group is named by a keyword, such as :workers.

@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-reflect.lsp:1:1
+  │
+1 │ (reflect)
+  │ ^^^^^^^^^ reflect needs a type
+
+reflect is written:
+
+    (reflect type [:static|:instance|:all] [option...])

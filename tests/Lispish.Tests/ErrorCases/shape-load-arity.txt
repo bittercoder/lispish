@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-load-arity.lsp:1:1
+  │
+1 │ (load)
+  │ ^^^^^^ load needs a path
+
+load is written:
+
+    (load "path")

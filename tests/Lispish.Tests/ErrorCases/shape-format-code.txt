@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-format-code.lsp:1:1
+  │
+1 │ (format-code 5)
+  │ ^^^^^^^^^^^^^^^ this is not how format-code is written
+
+format-code is written:
+
+    (format-code text [:width columns])

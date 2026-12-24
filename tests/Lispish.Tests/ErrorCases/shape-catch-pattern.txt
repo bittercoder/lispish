@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-catch-pattern.lsp:1:49
+  │
+1 │ (try (throw (new System.Exception "no")) (catch 5 e "caught"))
+  │                                                 ^ this is not a pattern
+
+catch is written:
+
+    (catch type name body...)
+
+For example: (catch System.Exception e (.Message e))

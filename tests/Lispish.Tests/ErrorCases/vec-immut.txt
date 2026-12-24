@@ -1,5 +1,11 @@
-error: add! expects (add! event handler), where an event is Type:Event or (.Event object)
-  ┌─ vec-immut.lsp:1:1
+error: Wrong part
+  ┌─ vec-immut.lsp:1:7
   │
 1 │ (add! #(1 2) 3)
-  │ ^^^^^^^^^^^^^^^
+  │       ^^^^^^ this is not an event
+
+add! is written:
+
+    (add! event handler)
+
+add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj.

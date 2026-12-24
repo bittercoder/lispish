@@ -1,5 +1,11 @@
-error: catch expects (catch pattern name body...)
-  ┌─ try-bad.lsp:1:8
+error: Wrong part
+  ┌─ try-bad.lsp:1:15
   │
 1 │ (try 1 (catch e 2))
-  │        ^^^^^^^^^^^
+  │               ^ catch needs a type here, then a name
+
+catch is written:
+
+    (catch type name body...)
+
+For example: (catch System.Exception e (.Message e))

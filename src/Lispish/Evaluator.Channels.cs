@@ -51,14 +51,14 @@ public sealed partial class Evaluator
     {
         DefineBuiltin(take, args =>
         {
-            if (args.Count is < 1 or > 2) throw new EvalException($"{takeShown} takes a channel and optionally a CancellationToken", default);
+            if (args.Count is < 1 or > 2) throw EvalException.Misused($"{takeShown} takes a channel and optionally a CancellationToken");
             var channel = ChanArgument(takeShown, args, 0);
             return new DotNetObject(Bound(TokenArgument(takeShown, args, 1), token => channel.TakeAsync(token).AsTask()));
         },
             signature: "ch [token]", doc: "Gives a task for the next value of the channel (cancelled, if it is still waiting when the CancellationToken is cancelled or the process that started it ends), which is nil once it is closed and drained. A channel closed with an error throws it once it is drained. (<! ch) awaits it.");
         DefineBuiltin(put, args =>
         {
-            if (args.Count is < 2 or > 3) throw new EvalException($"{putShown} takes a channel, a value and optionally a CancellationToken", default);
+            if (args.Count is < 2 or > 3) throw EvalException.Misused($"{putShown} takes a channel, a value and optionally a CancellationToken");
             var channel = ChanArgument(putShown, args, 0);
             var value = Value(putShown, args, 1);
             return new DotNetObject(Bound(TokenArgument(putShown, args, 2), token => channel.PutAsync(value, token).AsTask()));
@@ -74,7 +74,7 @@ public sealed partial class Evaluator
             doc: "Makes a channel. With no size it has no buffer, and a put waits for a take; (chan n) has a buffer of n; (chan n :drop) drops a new value when the buffer is full, and (chan n :slide) drops the oldest.");
         DefineBuiltin("promise-chan", args => args.Count == 0
             ? new ChanValue(Chan.Promise())
-            : throw new EvalException("promise-chan takes no arguments", default),
+            : throw EvalException.Misused("promise-chan takes no arguments"),
             signature: "", doc: "Makes a channel that is given one value, which every take gives, before and after it arrives. Later puts are accepted and forgotten.");
         DefineBuiltin("chan?", args => Boolean(One("chan?", args) is ChanValue),
             signature: "x", doc: "True if x is a channel.");
@@ -84,14 +84,14 @@ public sealed partial class Evaluator
         DefineTakeAndPut("%<!", "<!", "%>!", ">!");
         DefineBuiltin("offer!", args =>
         {
-            if (args.Count != 2) throw new EvalException("offer! takes a channel and a value", default);
+            if (args.Count != 2) throw EvalException.Misused("offer! takes a channel and a value");
             var channel = ChanArgument("offer!", args, 0);
             return Boolean(channel.TryPut(Value("offer!", args, 1)));
         },
             signature: "ch value", doc: "Puts the value on the channel if that needs no waiting, and says whether it did.");
         DefineBuiltin("poll!", args =>
         {
-            if (args.Count != 1) throw new EvalException("poll! takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("poll! takes a channel");
             var channel = ChanArgument("poll!", args, 0);
             var status = channel.TryTake(out var value);
             if (status == ChanTakeStatus.Faulted) throw new EvalException($"poll!: the channel was closed with an error: {channel.Error!.Message}", default, channel.Error);
@@ -100,14 +100,14 @@ public sealed partial class Evaluator
             signature: "ch", doc: "Takes a value from the channel if there is one without waiting, and gives it, or nil.");
         DefineBuiltin("close!", args =>
         {
-            if (args.Count is < 1 or > 2) throw new EvalException("close! takes a channel and optionally an error", default);
+            if (args.Count is < 1 or > 2) throw EvalException.Misused("close! takes a channel and optionally an error");
             var channel = ChanArgument("close!", args, 0);
             return Boolean(channel.Close(args.Count == 2 ? ErrorOf(args[1]) : null));
         },
             signature: "ch [error]", doc: "Closes the channel, and says whether this closed it. Values already in it can still be taken. Given an exception (or a message), the takers are given that error once the channel is drained.");
         DefineBuiltin("chan-drop!", args =>
         {
-            if (args.Count != 1) throw new EvalException("chan-drop! takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("chan-drop! takes a channel");
             ChanArgument("chan-drop!", args, 0).CountDropped();
             return NilValue.Instance;
         },
@@ -118,7 +118,7 @@ public sealed partial class Evaluator
                 throw args is [var only]
                     ? BadOperand("timeout takes a number of milliseconds", 0, "timeout", only,
                         "this is not a number of milliseconds, 0 or more", "Give the milliseconds, as in (timeout 200).")
-                    : new EvalException("timeout takes a number of milliseconds", default);
+                    : EvalException.Misused("timeout takes a number of milliseconds");
             var channel = Chan.Rendezvous();
             if (ms == 0) channel.Close();
             else _ = Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, uint.MaxValue - 2L))).ContinueWith(static (_, c) => ((Chan)c!).Close(), channel,
@@ -128,7 +128,7 @@ public sealed partial class Evaluator
             signature: "ms", doc: "Makes a channel that closes after ms milliseconds, so a take from it waits that long and gives nil.");
         DefineBuiltin("chan-info", args =>
         {
-            if (args.Count != 1) throw new EvalException("chan-info takes a channel", default);
+            if (args.Count != 1) throw EvalException.Misused("chan-info takes a channel");
             var channel = ChanArgument("chan-info", args, 0);
             var snapshot = channel.Snapshot();
             return Info(snapshot);
@@ -164,7 +164,7 @@ public sealed partial class Evaluator
     {
         if (args.Count == 0) return new ChanValue(Chan.Rendezvous());
         const string usage = "chan takes a size, and optionally :drop or :slide";
-        if (args.Count > 2) throw new EvalException(usage, default);
+        if (args.Count > 2) throw EvalException.Misused(usage);
         if (args[0] is not IntValue { Value: >= 0 and <= int.MaxValue } size)
             throw BadOperand(usage, 0, "chan", args[0], "this is not a buffer size, 0 or more",
                 "Give the number of values the channel holds, as in (chan 10).");

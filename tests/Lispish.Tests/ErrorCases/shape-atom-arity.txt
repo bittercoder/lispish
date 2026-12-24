@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-atom-arity.lsp:1:1
+  │
+1 │ (atom)
+  │ ^^^^^^ atom needs a value
+
+atom is written:
+
+    (atom value)

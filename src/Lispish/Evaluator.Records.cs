@@ -10,10 +10,11 @@ public sealed partial class Evaluator
     private Symbol EvalDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
-            throw BadForm("defrecord expects (defrecord name (field...))", form, env);
+            throw BadForm("defrecord expects (defrecord name (field...))", form, env,
+                form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a list of fields" : null);
         if (form[1] is not Symbol { Package: null } name)
-            throw new EvalException(
-                $"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form[1].Position);
+            throw Misshapen($"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form,
+                form[1], "this is not a name");
         if (BuiltinType.TryFind(name.Name, out _))
             throw new EvalException($"defrecord: {name.Name} is the name of a built-in type", name.Position);
 
@@ -46,7 +47,7 @@ public sealed partial class Evaluator
         [StringValue name] => _recordTypes.TryGetValue(name.Value, out var type)
             ? type.Fields.Reverse().Aggregate(List.Empty, (list, field) => List.Cons(new StringValue(field), list))
             : NilValue.Instance,
-        _ => throw new EvalException("record-fields expects (record-fields \"name\")", default)
+        _ => throw EvalException.Misused("record-fields expects (record-fields \"name\")")
     },
             signature: "\"name\"", doc: "The names of the fields of the record that defrecord last made with that name, as strings, or nil.");
 
@@ -57,7 +58,7 @@ public sealed partial class Evaluator
     {
         [BuiltinFunction test] => DescribeRecord(test.Tests),
         [Symbol name] => DescribeRecord(FindRecord(name)),
-        _ => throw new EvalException("record-of expects a name or a record's test", default)
+        _ => throw EvalException.Misused("record-of expects a name or a record's test")
     },
             signature: "name", doc: "A list of a number that tells a record type apart, its name and its fields, for the record that name? tests for where the macro being expanded was called, or nil. It also takes the test itself.");
 
@@ -74,7 +75,7 @@ public sealed partial class Evaluator
     // (calling-module) is the name of the module that the macro being expanded was called in, or "" outside any.
     private void DefineCallingModule() => DefineBuiltin("calling-module", args => args.Count == 0
         ? new StringValue(_expandingIn?.ModuleName ?? "")
-        : throw new EvalException("calling-module takes no arguments", default),
+        : throw EvalException.Misused("calling-module takes no arguments"),
             signature: "", doc: "The name of the module where the macro being expanded was called, or \"\" outside a module.");
 
     // (forget-record "name") stops record-fields from answering for the name, as when a union of records is defined
@@ -82,7 +83,7 @@ public sealed partial class Evaluator
     private void DefineForgetRecord() => DefineBuiltin("forget-record", args => args switch
     {
         [StringValue name] => Boolean(_recordTypes.TryRemove(name.Value, out _)),
-        _ => throw new EvalException("forget-record expects (forget-record \"name\")", default)
+        _ => throw EvalException.Misused("forget-record expects (forget-record \"name\")")
     },
             signature: "\"name\"", doc: "Stops record-fields from answering for the name, and says whether it did.");
 
@@ -104,7 +105,7 @@ public sealed partial class Evaluator
         var predicate = type.Name + "?";
         Define(predicate, (args, _) => args.Count == 1
             ? Boolean(args[0] is RecordValue record && record.Type == type)
-            : throw new EvalException($"{predicate} takes exactly one argument", default),
+            : throw EvalException.Misused($"{predicate} takes exactly one argument"),
             $"True if x is a {type.Name}.", type);
 
         for (var i = 0; i < type.Fields.Length; i++)
@@ -113,7 +114,7 @@ public sealed partial class Evaluator
             var accessor = $"{type.Name}-{type.Fields[i]}";
             Define(accessor, (args, _) =>
             {
-                if (args.Count != 1) throw new EvalException($"{accessor} takes exactly one argument", default);
+                if (args.Count != 1) throw EvalException.Misused($"{accessor} takes exactly one argument");
                 return args[0] is RecordValue record && record.Type == type
                     ? record.Values[index]
                     : throw EvalException.Blaming($"{accessor}: expected a {type.Name}, got {args[0].ToSyntax()}",

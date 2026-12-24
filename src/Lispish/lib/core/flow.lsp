@@ -289,12 +289,15 @@
       (raise-error (str "a docstring is a string, but the :doc of flow " name " is " (pr-str doc))))
     (if doc (assoc graph :doc doc) graph)))
 
+(define (%flow-graph? x) (and (hash-map? x) (has? x :nodes)))
+
 (define %flow-reserved-ids '(defaults on-error flow))
 
 (define (%flow-where loc) (if loc loc "an unknown place"))
 
 (define (flow/append-node graph id node)
   "The graph with the node added last, under the id. A duplicate or reserved id fails at once, as these make the graph ill-defined."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (name (get graph :name)
         loc (get node :loc))
     (unless (symbol? id)
@@ -768,9 +771,11 @@
 
 (define (flow/validate graph)
   "A vector of the problems of a graph, each (hash-map :code :node :message :loc :data :level), empty when it is valid. Warnings have :level :warning."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (%flow-validate graph (get graph :name) ""))
 
 (define (flow/check graph)
   "The graph, if it has no errors; otherwise throws FlowInvalid, with a message that lists every problem on a line. Warnings do not throw."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (errors (filter (lambda (p) (equals (get p :level) :error)) (flow/validate graph)))
     (if (empty? errors) graph (%flow-throw errors))))

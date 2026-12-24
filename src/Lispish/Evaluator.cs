@@ -358,6 +358,9 @@ public sealed partial class Evaluator
                     }
                     catch (EvalException error) when (!error.Position.IsKnown)
                     {
+                        // Too few arguments for apply itself, which only the call that was written can show.
+                        if (error.IsMisuse && callee is BuiltinFunction applied)
+                            throw error.Placed(list.Position, ExplainShape(call, list.Position, applied));
                         throw PlaceIn(error, call, list.Position);
                     }
                 }
@@ -410,7 +413,7 @@ public sealed partial class Evaluator
         {
             throw; // not reached
         }
-        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !IsCoreMacro(m.Name))
         {
             throw e.InExpansionOf(m.Name);
         }
@@ -455,7 +458,7 @@ public sealed partial class Evaluator
 
     private static SExprBase EvalQuote(List list) => list.Count == 2
         ? list[1]
-        : throw new EvalException("quote takes exactly one argument", list.Position);
+        : throw Misshapen("quote takes exactly one argument", list);
 
     // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.
     private SExprBase SelectBranch(List list, Environment env)
@@ -530,7 +533,8 @@ public sealed partial class Evaluator
 
     private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
-        : throw BadForm("let expects (let (name value...) body...)", form, env);
+        : throw BadForm("let expects (let (name value...) body...)", form, env,
+            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
 
     // The name at the front of what is left of a let's bindings, which has a value after it.
     private static Symbol LetName(List rest, List? form = null)
@@ -595,7 +599,8 @@ public sealed partial class Evaluator
         if (list.Count >= 2 && list[1] is List { IsEmpty: false } signature)
         {
             if (signature.First is not Symbol { Package: null } functionName)
-                throw new EvalException($"define: expected a function name, got {signature.First.ToSyntax()}", signature.First.Position);
+                throw Misshapen($"define: expected a function name, got {signature.First.ToSyntax()}", list,
+                    signature.First, "this is not a name");
             RequireBindable(functionName);
             env.Define(functionName.Name,
                 MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position)
@@ -606,7 +611,8 @@ public sealed partial class Evaluator
         if (list.Count != 3)
             throw BadForm("define expects (define name expression) or (define (name parameter...) body...)", list, env);
         if (list[1] is not Symbol { Package: null } name)
-            throw new EvalException($"define: expected a symbol to define, got {list[1].ToSyntax()}", list[1].Position);
+            throw Misshapen($"define: expected a symbol to define, got {list[1].ToSyntax()}", list, list[1],
+                "this is not a name");
 
         RequireBindable(name);
         env.Define(name.Name, Named(Eval(list[2], env), name.Name));

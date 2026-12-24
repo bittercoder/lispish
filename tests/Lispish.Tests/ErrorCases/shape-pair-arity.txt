@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-pair-arity.lsp:1:1
+  │
+1 │ (pair 1)
+  │ ^^^^^^^^ pair needs a second too
+
+pair is written:
+
+    (pair first second)

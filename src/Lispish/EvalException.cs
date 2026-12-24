@@ -112,6 +112,12 @@ public class EvalException(string message, SourcePosition position, Exception? c
     /// <summary>The message without the position suffix.</summary>
     public string Detail { get; } = message;
 
+    /// <summary>Whether it is a built-in's error about how many arguments it was given, until the call is found.</summary>
+    internal bool IsMisuse { get; init; }
+
+    /// <summary>A built-in given too few arguments or too many, for whatever called it to explain from its signature.</summary>
+    internal static EvalException Misused(string message) => new(message, default) { IsMisuse = true };
+
     /// <summary>For a built-in's error about an argument, until the call it was in has been found.</summary>
     internal Blame? Blame { get; init; }
 

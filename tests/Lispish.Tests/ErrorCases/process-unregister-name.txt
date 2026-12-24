@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-unregister-name.lsp:1:13
+  │
+1 │ (unregister "logger")
+  │             ^^^^^^^^ this is a String
+
+The unregister function expects this argument to be of this type:
+
+    a keyword
+
+But this argument has this value:
+
+    "logger"
+
+A name is a keyword, such as :logger.

@@ -6,7 +6,11 @@ public sealed partial class Evaluator
     private SExprBase EvalNew(List list, Environment env)
     {
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw new EvalException("new expects (new Type argument...)", list.Position);
+            throw Misshapen("new expects (new Type argument...)", list,
+                list.Count >= 2 ? list[1] : null, list.Count >= 2 ? "this is not a type" : null,
+                list.Count >= 2 && list[1] is List { IsEmpty: false, First: Symbol generic } genericForm
+                    ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
+                    : null);
 
         var written = ExpandAliases(name.Name, name.Home ?? env);
         if (name.Name is "Type" or "type" && !DotNet.TryFindType(written, out _))
@@ -269,7 +273,7 @@ public sealed partial class Evaluator
                     return value;
                 }
                 default:
-                    throw new EvalException(usage, list.Position);
+                    throw Misshapen(usage, list, list[1], "this is not a place that can be set");
             }
         }
         catch (EvalException e) when (!e.Position.IsKnown)
@@ -305,7 +309,9 @@ public sealed partial class Evaluator
                     DotNet.ChangeEvent(head.Name, args, Eval(list[2], env), add);
                     break;
                 default:
-                    throw new EvalException(usage, list.Position);
+                    throw Misshapen(usage, list, list[1], "this is not an event",
+                        add ? "add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj."
+                            : "remove! takes a handler off a .NET event. To remove from a set, use disj.");
             }
         }
         catch (EvalException e) when (!e.Position.IsKnown)

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-promise-arity.lsp:1:15
+  │
+1 │ (promise-chan 1)
+  │               ^ this is one more than promise-chan takes
+
+promise-chan is written:
+
+    (promise-chan)

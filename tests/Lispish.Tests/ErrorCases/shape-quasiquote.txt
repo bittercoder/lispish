@@ -1,0 +1,9 @@
+error: Too many parts
+  ┌─ shape-quasiquote.lsp:1:15
+  │
+1 │ (quasiquote 1 2)
+  │               ^ this is one more than quasiquote takes
+
+quasiquote is written:
+
+    (quasiquote template)

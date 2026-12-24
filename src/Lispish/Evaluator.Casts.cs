@@ -19,7 +19,8 @@ public sealed partial class Evaluator
     {
         var how = ((Symbol)form.First).Name;
         if (form.Count != 3 || form[1] is not Symbol { Package: null } name)
-            throw BadForm($"{how} expects ({how} Type value)", form, env);
+            throw BadForm($"{how} expects ({how} Type value)", form, env,
+                form.Count == 3 ? form[1] : null, form.Count == 3 ? "this is not a type" : null);
 
         Type type;
         try

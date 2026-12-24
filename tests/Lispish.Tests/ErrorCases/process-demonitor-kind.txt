@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ process-demonitor-kind.lsp:1:12
+  │
+1 │ (demonitor 5)
+  │            ^ this is an Integer
+
+The demonitor function expects this argument to be of this type:
+
+    a ref
+
+But this argument has this value:
+
+    5
+
+monitor gives the ref to pass here.

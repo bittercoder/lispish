@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-calling-module.lsp:1:17
+  │
+1 │ (calling-module 1)
+  │                 ^ this is one more than calling-module takes
+
+calling-module is written:
+
+    (calling-module)

@@ -35,13 +35,15 @@ public sealed partial class Evaluator
     private static bool IsBindings(SExprBase code) =>
         code is List list && list.Count % 2 == 0 && list.Where((_, i) => i % 2 == 0).All(item => item is Symbol);
 
-    // An error about the shape of a special form, which says more if the parts were named.
-    private static EvalException BadForm(string message, List form, Environment env) =>
+    // An error about the shape of a special form, which says more if the parts were named. Otherwise it says which part
+    // is missing or to spare, or underlines the wrong one with the label.
+    private static EvalException BadForm(
+        string message, List form, Environment env, SExprBase? wrong = null, string? label = null) =>
         new(message, form.Position)
         {
-            Explain = _ => ExplainPartWords(form, form.Position, env) is { } explained
+            Explain = at => ExplainPartWords(form, at, env) is { } explained
                 ? explained with { Title = message }
-                : new Diagnostic(message)
+                : ExplainShape(form, at, wrong, label)
         };
 
     // Null if no part is named, or taking the names out does not give a form that would do.

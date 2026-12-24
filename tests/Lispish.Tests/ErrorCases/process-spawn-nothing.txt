@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ process-spawn-nothing.lsp:1:1
+  │
+1 │ (spawn)
+  │ ^^^^^^^ spawn needs its f argument
+
+spawn is written:
+
+    (spawn f & args)
+
+For example: (spawn worker 5), where worker is a function

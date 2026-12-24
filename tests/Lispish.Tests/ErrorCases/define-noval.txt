@@ -1,5 +1,11 @@
-error: define expects (define name expression) or (define (name parameter...) body...)
+error: Missing part
   ┌─ define-noval.lsp:1:1
   │
 1 │ (define x)
-  │ ^^^^^^^^^^
+  │ ^^^^^^^^^^ define needs a value too
+
+define is written:
+
+    (define name expr) or (define (name parameter...) [doc] body...)
+
+For example: (define total 0) or (define (add a b) (+ a b))

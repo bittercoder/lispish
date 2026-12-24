@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-apply-nothing.lsp:1:1
+  │
+1 │ (apply apply (list))
+  │ ^^^^^^^^^^^^^^^^^^^^ apply was not given what it takes
+
+apply is written:
+
+    (apply f & args)

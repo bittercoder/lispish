@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ chan-alts-not-list.lsp:1:7
+  │
+1 │ (alts 5)
+  │       ^ this is an Integer
+
+The alts function expects this argument to be of this type:
+
+    a list of operations
+
+But this argument has this value:
+
+    5
+
+Put the operations in a list, as in (alts (list ch)).

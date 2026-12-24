@@ -41,7 +41,7 @@ public sealed partial class Evaluator
     private List EvalTypes(List list, Environment env)
     {
         const string usage = "types expects (types namespace option...)";
-        if (list.Count < 2) throw new EvalException(usage, list.Position);
+        if (list.Count < 2) throw Misshapen(usage, list);
 
         var name = NamespaceArgument(list[1], env, usage);
         var options = ReadOptions(list.Rest.Rest, env, "types", "recursive");

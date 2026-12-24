@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-defclass-name.lsp:1:11
+  │
+1 │ (defclass 5)
+  │           ^ this is not a name
+
+defclass is written:
+
+    (defclass Name option... member...)

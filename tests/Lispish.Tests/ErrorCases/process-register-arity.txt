@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ process-register-arity.lsp:1:1
+  │
+1 │ (register :a)
+  │ ^^^^^^^^^^^^^ register needs a pid too
+
+register is written:
+
+    (register name pid)
+
+For example: (register :logger (self))

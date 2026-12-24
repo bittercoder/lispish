@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-sharing-arity.lsp:1:21
+  │
+1 │ (sharing-check :off :warn)
+  │                     ^^^^^ this is one more than sharing-check takes
+
+sharing-check is written:
+
+    (sharing-check [mode])

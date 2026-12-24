@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-add-node.lsp:1:16
+  │
+1 │ (flow/add-node 5 'a (flow/source (list 1)))
+  │                ^ this is an Integer
+
+The flow/add-node function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

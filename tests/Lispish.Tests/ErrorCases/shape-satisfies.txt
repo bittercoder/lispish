@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-satisfies.lsp:1:1
+  │
+1 │ (satisfies? 1)
+  │ ^^^^^^^^^^^^^^ satisfies? needs its x argument too
+
+satisfies? is written:
+
+    (satisfies? protocol x)

@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-defexception-base.lsp:1:1
+  │
+1 │ (defexception Bad :base 5 (why))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not how defexception is written
+
+defexception is written:
+
+    (defexception Name [:base Type] (field...))

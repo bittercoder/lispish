@@ -124,10 +124,18 @@
         (code after)
         `(let (,fail (,function () ,after)) ,(code (call `(,fail)))))))
 
+(define (%match-nothing value)
+  (let (message (str "match: no clause matches " (pr-str value)))
+    (raise-error message
+                 :title "No clause fits the value"
+                 :label (str "no pattern here fits " (pr-str value))
+                 :hint "Add a clause for it, or :else with a result for any other value, as in (match x 1 :one :else :other)."
+                 :exception (new NoMatchingClause message value))))
+
 ; Code that evaluates to the clauses' choice.
 (define (%match-build value clauses async?)
   (if (empty? clauses)
-      `(throw (new NoMatchingClause (str "match: no clause matches " (pr-str ,value)) ,value))
+      `(%match-nothing ,value)
       (let (clause (first clauses))
         (if (%match-else? clause)
             (second clause)

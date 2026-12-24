@@ -324,9 +324,8 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
     }
 
     [Theory]
-    [InlineData("(package \"A\")")]
-    [InlineData("(package 'A \"1.0\")")]
-    [InlineData("(package \"A\" \"\")")]
-    public void Errors(string source) =>
-        Assert.Contains("package expects (package \"id\" \"version\")", feed.Run(source).Errors);
+    [InlineData("(package \"A\")", "package needs a version too")]
+    [InlineData("(package 'A \"1.0\")", "a string that is not empty")]
+    [InlineData("(package \"A\" \"\")", "a string that is not empty")]
+    public void Errors(string source, string shown) => Assert.Contains(shown, feed.Run(source).Errors);
 }

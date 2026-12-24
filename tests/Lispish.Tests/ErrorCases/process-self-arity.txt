@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-self-arity.lsp:1:7
+  │
+1 │ (self 1)
+  │       ^ this is one more than self takes
+
+self is written:
+
+    (self)

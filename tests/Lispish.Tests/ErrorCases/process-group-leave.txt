@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-group-leave.lsp:1:1
+  │
+1 │ (group-leave)
+  │ ^^^^^^^^^^^^^ group-leave needs a group
+
+group-leave is written:
+
+    (group-leave group [pid])

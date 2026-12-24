@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-from-async-seq-arity.lsp:1:1
+  │
+1 │ (from-async-seq)
+  │ ^^^^^^^^^^^^^^^^ from-async-seq needs a sequence
+
+from-async-seq is written:
+
+    (from-async-seq sequence [buffer])

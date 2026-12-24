@@ -1,5 +1,9 @@
-error: hash-map takes keys and values in pairs
-  ┌─ hash-map-odd.lsp:1:1
+error: Wrong part
+  ┌─ hash-map-odd.lsp:1:11
   │
 1 │ (hash-map :a)
-  │ ^^^^^^^^^^^^^
+  │           ^^ this key has no value
+
+hash-map is written:
+
+    (hash-map & keys-and-values)

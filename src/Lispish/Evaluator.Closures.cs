@@ -10,7 +10,9 @@ public sealed partial class Evaluator
         if (list.Count < 3 || list[1] is not List parameters)
         {
             var form = ((Symbol)list.First).Name;
-            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env);
+            var notParameters = list.Count >= 2 && list[1] is not List;
+            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env,
+                notParameters ? list[1] : null, notParameters ? "this is not a list of parameters" : null);
         }
 
         var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);

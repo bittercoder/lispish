@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-module.lsp:1:1
+  │
+1 │ (module)
+  │ ^^^^^^^^ module needs a name
+
+module is written:
+
+    (module name (export name...))

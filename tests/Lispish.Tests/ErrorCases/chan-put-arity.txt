@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-put-arity.lsp:1:1
+  │
+1 │ (chan-put (chan))
+  │ ^^^^^^^^^^^^^^^^^ chan-put needs a value too
+
+chan-put is written:
+
+    (chan-put ch value [token])

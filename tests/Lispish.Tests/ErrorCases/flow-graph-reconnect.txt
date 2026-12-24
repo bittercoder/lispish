@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-reconnect.lsp:1:17
+  │
+1 │ (flow/reconnect 5 'a 'b 'c)
+  │                 ^ this is an Integer
+
+The flow/reconnect function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

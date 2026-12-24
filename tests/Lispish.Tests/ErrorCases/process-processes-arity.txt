@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-processes-arity.lsp:1:12
+  │
+1 │ (processes 1)
+  │            ^ this is one more than processes takes
+
+processes is written:
+
+    (processes)

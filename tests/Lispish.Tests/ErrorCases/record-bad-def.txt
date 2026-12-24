@@ -1,5 +1,11 @@
-error: defrecord expects (defrecord name (field...))
-  ┌─ record-bad-def.lsp:1:1
+error: Wrong part
+  ┌─ record-bad-def.lsp:1:17
   │
 1 │ (defrecord book title)
-  │ ^^^^^^^^^^^^^^^^^^^^^^
+  │                 ^^^^^ this is not a list of fields
+
+defrecord is written:
+
+    (defrecord name (field...))
+
+For example: (defrecord book (title author))

@@ -14,7 +14,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("satisfies?", args =>
         {
-            if (args.Count != 2) throw new EvalException("satisfies? takes exactly two arguments", default);
+            if (args.Count != 2) throw EvalException.Misused("satisfies? takes exactly two arguments");
             return args[0] is ProtocolValue protocol
                 ? Boolean(Satisfies(protocol, args[1]))
                 : throw EvalException.Blaming($"satisfies?: expected a protocol, got {args[0].ToSyntax()}",
@@ -35,8 +35,7 @@ public sealed partial class Evaluator
     private static Symbol EvalDefprotocol(List form, Environment env)
     {
         if (form.Count < 2)
-            throw new EvalException(
-                "defprotocol expects (defprotocol name (function (parameter...))...)", form.Position);
+            throw Misshapen("defprotocol expects (defprotocol name (function (parameter...))...)", form);
         if (form[1] is not Symbol { Package: null } name)
             throw new EvalException(
                 $"defprotocol: expected a symbol to name the protocol, got {form[1].ToSyntax()}", form[1].Position);
@@ -85,8 +84,7 @@ public sealed partial class Evaluator
     private SExprBase EvalExtend(List form, Environment env)
     {
         if (form.Count < 3)
-            throw new EvalException(
-                "extend expects (extend type protocol (function (parameter...) body...)...)", form.Position);
+            throw Misshapen("extend expects (extend type protocol (function (parameter...) body...)...)", form);
 
         var type = LookupType(form[1], env, "extend");
         if (Eval(form[2], env) is not ProtocolValue protocol)

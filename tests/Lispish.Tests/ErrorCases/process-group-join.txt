@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-group-join.lsp:1:1
+  │
+1 │ (group-join)
+  │ ^^^^^^^^^^^^ group-join needs a group
+
+group-join is written:
+
+    (group-join group [pid])

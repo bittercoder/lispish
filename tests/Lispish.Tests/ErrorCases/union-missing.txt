@@ -1,6 +1,10 @@
-error: match: not exhaustive, missing String (in expansion of match)
+error: Match does not cover every case
   ┌─ union-missing.lsp:2:1
   │
 2 │ ╭ (match (new IntOrText 5)
 3 │ │   (long n) n)
-  │ ╰─────────────^
+  │ ╰─────────────^ nothing here fits String
+
+match: not exhaustive, missing String
+
+Add a clause for (String x), or :else with a result for the rest.

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-receive-message.lsp:1:1
+  │
+1 │ (receive-message)
+  │ ^^^^^^^^^^^^^^^^^ receive-message needs an accept
+
+receive-message is written:
+
+    (receive-message accept milliseconds)

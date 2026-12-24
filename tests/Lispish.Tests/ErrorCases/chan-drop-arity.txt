@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-drop-arity.lsp:1:1
+  │
+1 │ (chan-drop!)
+  │ ^^^^^^^^^^^^ chan-drop! needs a ch
+
+chan-drop! is written:
+
+    (chan-drop! ch)

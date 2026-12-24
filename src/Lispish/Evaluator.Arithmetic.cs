@@ -77,7 +77,7 @@ public sealed partial class Evaluator
 
     private static SExprBase Convert(IReadOnlyList<SExprBase> args, string name, Func<SExprBase, SExprBase> convert)
     {
-        if (args.Count != 1) throw new EvalException($"{name} takes exactly one argument", default);
+        if (args.Count != 1) throw EvalException.Misused($"{name} takes exactly one argument");
         RankOf(args[0], name);
         return convert(args[0]);
     }

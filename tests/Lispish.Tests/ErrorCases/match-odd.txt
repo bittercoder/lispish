@@ -1,5 +1,7 @@
-error: match: 2 has no result
-  ┌─ match-odd.lsp:1:1
+error: Missing result
+  ┌─ match-odd.lsp:1:17
   │
 1 │ (match 3 1 :one 2)
-  │ ^^^^^^^^^^^^^^^^^^
+  │                 ^ this pattern has no result after it
+
+Clauses are a pattern and then its result, one after another, as in (match x 1 :one :else :other).

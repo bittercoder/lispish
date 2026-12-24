@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-poll-arity.lsp:1:1
+  │
+1 │ (poll!)
+  │ ^^^^^^^ poll! needs a ch
+
+poll! is written:
+
+    (poll! ch)

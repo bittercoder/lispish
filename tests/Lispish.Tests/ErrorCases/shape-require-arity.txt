@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ shape-require-arity.lsp:1:1
+  │
+1 │ (require)
+  │ ^^^^^^^^^ require needs a path
+
+require is written:
+
+    (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])
+
+For example: (require "shapes.lsp" :as shapes)

@@ -131,7 +131,7 @@ public sealed partial class Evaluator
                     switch (special.Name)
                     {
                         case "await":
-                            if (list.Count != 2) throw new EvalException("await expects (await task)", list.Position);
+                            if (list.Count != 2) throw Misshapen("await expects (await task)", list);
                             calledAt = list.Position;
                             // Each await is a reduction of a process, and when its turn is used up it gives way.
                             if (ProcessSystem.Current is { } turn)
@@ -260,7 +260,7 @@ public sealed partial class Evaluator
                     : Apply(target, arguments, list.Position, passed);
             }
         }
-        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion)
+        catch (EvalException e) when (expanded is { } m && e.Position == m.At && !e.InExpansion && !IsCoreMacro(m.Name))
         {
             throw e.InExpansionOf(m.Name);
         }
@@ -629,7 +629,7 @@ public sealed partial class Evaluator
     // a load counts too, as either may have to wait.
     private BooleanValue EvalAwaits(IReadOnlyList<SExprBase> args)
     {
-        if (args.Count != 1) throw new EvalException("awaits? takes exactly one argument", default(SourcePosition));
+        if (args.Count != 1) throw EvalException.Misused("awaits? takes exactly one argument");
 
         _expansionAsked = true;
         var found = args[0] is List code && MentionsAwaitExpanded(code, _expandingIn ?? _global, orUsing: _expandingForAsync);

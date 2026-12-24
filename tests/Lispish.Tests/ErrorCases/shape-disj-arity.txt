@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-disj-arity.lsp:1:1
+  │
+1 │ (disj)
+  │ ^^^^^^ disj needs a set
+
+disj is written:
+
+    (disj set & items)

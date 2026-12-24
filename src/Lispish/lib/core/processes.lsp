@@ -45,13 +45,17 @@
         message (gensym "message")
         each (gensym "each"))
     (when (some (lambda (clause) (and (not (empty? (nth 2 clause))) (awaits? (first (nth 2 clause)))))
-                (%match-clauses arms))
+                (%match-clauses arms "receive"))
       (%union-fail "receive" "a guard cannot await, as it is run for each message that comes in"))
-    (when (and timed? (< (count final) 2)) (%union-fail "receive" "after expects (after milliseconds body...)"))
-    (when (and (not timed?) (empty? arms)) (%union-fail "receive" "needs a pattern to wait for, or an after"))
+    (when (and timed? (< (count final) 2)) (raise-error "receive: after expects (after milliseconds body...)"
+                                                        :title "Missing timeout" :label "this after says nothing of how long to wait"
+                                                        :hint "Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing))."))
+    (when (and (not timed?) (empty? arms)) (raise-error "receive: needs a pattern to wait for, or an after"
+                                                        :title "Nothing to receive" :label "there is nothing to wait for"
+                                                        :hint "Give a pattern and its result, as in (receive (list :done x) x)."))
     (if (empty? arms)
         `(do (await (receive-message (lambda (,each) false) ,milliseconds)) ,@after-body)
-        (let (parsed (%match-clauses arms)
+        (let (parsed (%match-clauses arms "receive")
               accept `(lambda (,each) (match ,each ,@(%receive-accepting parsed)))
               ; What is accepted is the result of the clause that fits, as a function: the patterns and guards have been run
               ; once, for the message, and what is left is to run it.

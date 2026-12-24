@@ -1,0 +1,9 @@
+error: Missing timeout
+  ┌─ receive-after-empty.lsp:1:19
+  │
+1 │ (define-async (f) (receive (after)))
+  │                   ^^^^^^^^^^^^^^^^^ this after says nothing of how long to wait
+
+receive: after expects (after milliseconds body...)
+
+Give the milliseconds and what to do then, as in (receive x x (after 1000 :nothing)).

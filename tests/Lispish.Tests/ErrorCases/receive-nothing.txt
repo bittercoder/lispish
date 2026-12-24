@@ -1,0 +1,9 @@
+error: Nothing to receive
+  ┌─ receive-nothing.lsp:1:19
+  │
+1 │ (define-async (f) (receive))
+  │                   ^^^^^^^^^ there is nothing to wait for
+
+receive: needs a pattern to wait for, or an after
+
+Give a pattern and its result, as in (receive (list :done x) x).

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-vector-p-arity.lsp:1:1
+  │
+1 │ (vector?)
+  │ ^^^^^^^^^ vector? needs its x argument
+
+vector? is written:
+
+    (vector? x)

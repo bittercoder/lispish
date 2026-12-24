@@ -29,11 +29,11 @@ public sealed partial class Evaluator
     {
         DefineBuiltin("pair", args => args.Count == 2
             ? new PairValue(args[0], args[1])
-            : throw new EvalException("pair takes exactly two arguments", default),
+            : throw EvalException.Misused("pair takes exactly two arguments"),
             signature: "first second", doc: "Makes a pair, which unlike a list can be changed in place.");
         DefineBuiltin("pair?", args => args.Count == 1
             ? Boolean(args[0] is PairValue)
-            : throw new EvalException("pair? takes exactly one argument", default),
+            : throw EvalException.Misused("pair? takes exactly one argument"),
             signature: "x", doc: "True if x is a pair.");
         DefineBuiltin("pair-first", args => ThePair(args, 1, "pair-first").First, signature: "p",
             doc: "The first of a pair.");
@@ -48,7 +48,7 @@ public sealed partial class Evaluator
     private static PairValue ThePair(IReadOnlyList<SExprBase> args, int count, string name)
     {
         if (args.Count != count)
-            throw new EvalException($"{name} takes exactly {(count == 1 ? "one argument" : "two arguments")}", default);
+            throw EvalException.Misused($"{name} takes exactly {(count == 1 ? "one argument" : "two arguments")}");
         return args[0] as PairValue
             ?? throw new EvalException($"{name}: expected a pair, got {args[0].ToSyntax()}", args[0].Position);
     }

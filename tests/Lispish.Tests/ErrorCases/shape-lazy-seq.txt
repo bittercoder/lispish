@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-lazy-seq.lsp:1:1
+  │
+1 │ (lazy-seq)
+  │ ^^^^^^^^^^ lazy-seq needs a body
+
+lazy-seq is written:
+
+    (lazy-seq body...)

@@ -1,5 +1,11 @@
-error: map takes a function and at least one sequence
+error: Wrong number of arguments
   ┌─ arity-builtin2.lsp:1:1
   │
 1 │ (map inc)
-  │ ^^^^^^^^^
+  │ ^^^^^^^^^ map needs a coll too
+
+map is written:
+
+    (map f coll & colls)
+
+For example: (map inc (list 1 2 3))

@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-defmethod.lsp:1:1
+  │
+1 │ (defmethod area)
+  │ ^^^^^^^^^^^^^^^^ defmethod needs a list of parameters too
+
+defmethod is written:
+
+    (defmethod name (parameter...) body...)

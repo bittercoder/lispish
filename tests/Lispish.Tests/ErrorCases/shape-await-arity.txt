@@ -1,0 +1,9 @@
+error: Too many parts
+  ┌─ shape-await-arity.lsp:1:28
+  │
+1 │ (define-async (f) (await 1 2))
+  │                            ^ this is one more than await takes
+
+await is written:
+
+    (await task)

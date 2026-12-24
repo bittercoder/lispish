@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-defexception.lsp:1:1
+  │
+1 │ (defexception)
+  │ ^^^^^^^^^^^^^^ defexception needs a name
+
+defexception is written:
+
+    (defexception Name [:base Type] (field...))

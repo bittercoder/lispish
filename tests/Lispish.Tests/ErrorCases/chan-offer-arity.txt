@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-offer-arity.lsp:1:1
+  │
+1 │ (offer! (chan))
+  │ ^^^^^^^^^^^^^^^ offer! needs a value too
+
+offer! is written:
+
+    (offer! ch value)

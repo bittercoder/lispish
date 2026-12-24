@@ -1,5 +1,11 @@
-error: let expects (let (name value...) body...)
-  ┌─ parse-square.lsp:1:1
+error: Wrong part
+  ┌─ parse-square.lsp:1:6
   │
 1 │ (let [x 1] x)
-  │ ^^^^^^^^^^^^^
+  │      ^^ [ ] does not make a list
+
+let is written:
+
+    (let (name value...) body...)
+
+Write ( ) where other Lisps have [ ].

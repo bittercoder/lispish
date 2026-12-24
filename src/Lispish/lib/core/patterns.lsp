@@ -73,15 +73,20 @@
   (if (empty? items) '() (cons (first items) (cons (%match-expand (second items)) (%match-expand-pairs-of-dict (rest (rest items)))))))
 
 ; The clauses as (pattern result guards) lists, where guards is empty or holds the one expression that follows :when.
-(define (%match-clauses clauses)
+(define (%match-no-result who pattern)
+  (%syntax-error pattern "Missing result" (str who ": " (pr-str pattern) " has no result")
+                 "this pattern has no result after it"
+                 "Clauses are a pattern and then its result, one after another, as in (match x 1 :one :else :other)."))
+
+(define (%match-clauses clauses &optional (who "match"))
   (cond (empty? clauses) '()
-        (empty? (rest clauses)) (%union-fail "match" (str (pr-str (first clauses)) " has no result"))
+        (empty? (rest clauses)) (%match-no-result who (first clauses))
         (equals (second clauses) :when)
-        (cond (equals (first clauses) :else) (%union-fail "match" ":else cannot have a :when")
-              (< (count clauses) 4) (%union-fail "match" (str (pr-str (first clauses)) " has no result"))
+        (cond (equals (first clauses) :else) (%union-fail who ":else cannot have a :when")
+              (< (count clauses) 4) (%match-no-result who (first clauses))
               :else (cons (list (first clauses) (nth 3 clauses) (list (nth 2 clauses)))
-                          (%match-clauses (drop 4 clauses))))
-        :else (cons (list (first clauses) (second clauses) '()) (%match-clauses (rest (rest clauses))))))
+                          (%match-clauses (drop 4 clauses) who)))
+        :else (cons (list (first clauses) (second clauses) '()) (%match-clauses (rest (rest clauses)) who))))
 
 (define (%match-else? clause) (equals (first clause) :else))
 

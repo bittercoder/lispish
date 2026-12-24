@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-async-seq-arity.lsp:1:1
+  │
+1 │ (->async-seq)
+  │ ^^^^^^^^^^^^^ ->async-seq needs a ch
+
+->async-seq is written:
+
+    (->async-seq ch)

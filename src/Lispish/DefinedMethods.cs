@@ -74,4 +74,7 @@ internal sealed record MethodEntry(Evaluator? Evaluator, SExprBase Function)
 
     /// <summary>The positions of out and ref parameters, whose values the function gives back.</summary>
     public int[] Written { get; init; } = [];
+
+    /// <summary>The name of the member, for one that has a name.</summary>
+    public string? Member { get; init; }
 }

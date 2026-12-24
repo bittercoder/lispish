@@ -53,7 +53,7 @@ public class ShownNamesTests
     [Theory]
     [InlineData("(await (<! 5))", "The <! function")]
     [InlineData("(await (>! (chan) nil))", ">!: nil cannot be put")]
-    [InlineData("(await (select))", "select needs at least one operation")]
+    [InlineData("(await (select))", "select has no operation here")]
     [InlineData("(<! (go 1))", "Wait for it with await")]
     [InlineData("(imag 1)", "nothing is named imag")]
     public void An_error_names_the_form_that_was_written(string source, string shown)

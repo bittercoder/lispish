@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-conj-arity.lsp:1:1
+  │
+1 │ (conj)
+  │ ^^^^^^ conj needs a coll
+
+conj is written:
+
+    (conj coll & items)

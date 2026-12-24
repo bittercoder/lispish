@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-parinfer-smart.lsp:1:1
+  │
+1 │ (parinfer-smart "a")
+  │ ^^^^^^^^^^^^^^^^^^^^ parinfer-smart needs a text too
+
+parinfer-smart is written:
+
+    (parinfer-smart previous text [:cursor position] [:previous-cursor position])

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-take-arity.lsp:1:1
+  │
+1 │ (take 1)
+  │ ^^^^^^^^ take needs a coll too
+
+take is written:
+
+    (take n coll)

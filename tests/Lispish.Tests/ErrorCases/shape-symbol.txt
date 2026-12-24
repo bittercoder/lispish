@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-symbol.lsp:1:1
+  │
+1 │ (symbol)
+  │ ^^^^^^^^ symbol needs a name
+
+symbol is written:
+
+    (symbol name)

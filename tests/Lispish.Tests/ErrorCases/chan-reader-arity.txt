@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-reader-arity.lsp:1:1
+  │
+1 │ (->reader)
+  │ ^^^^^^^^^^ ->reader needs a ch
+
+->reader is written:
+
+    (->reader ch)

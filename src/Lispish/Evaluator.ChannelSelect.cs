@@ -14,13 +14,26 @@ public sealed partial class Evaluator
             doc: "Like alts, but gives [index value channel], where index is the position in ops of the operation that happened, or -1 for the default. It is what select expands to.");
     }
 
+    private static EvalException NothingToWaitFor(string name, string message) => new(message, default)
+    {
+        Explain = _ => new Diagnostic("Nothing to wait for")
+        {
+            Primary = new Label(default, $"{name} has no operation here"),
+            Hint = name == "select"
+                ? "Write a clause for each operation, as in (select ((<! in) x x) (:default nil))."
+                : "Put a channel in the list, as in (alts (list ch))."
+        }
+    };
+
     private static DotNetObject StartAlts(string name, IReadOnlyList<SExprBase> args, bool withIndex)
     {
-        if (args.Count == 0 || args[0] is not (NilValue or List or LazySeq or ConsSequence or VectorValue))
-            throw new EvalException($"{name} takes a list of operations, and optionally :priority and :default", default);
+        var usage = $"{name} takes a list of operations, and optionally :priority and :default";
+        if (args.Count == 0) throw EvalException.Misused(usage);
+        if (args[0] is not (NilValue or List or LazySeq or ConsSequence or VectorValue))
+            throw NotA(0, name, "a list of operations", args[0], $"Put the operations in a list, as in ({name} (list ch)).");
         var channels = new List<ChanValue>();
         var ops = new List<ChanOp>();
-        if (args[0] is NilValue) throw new EvalException($"{name} needs at least one operation", default);
+        if (args[0] is NilValue) throw NothingToWaitFor(name, $"{name} needs at least one operation");
         for (var rest = (ISequence)args[0]; rest.TryUncons(out var op, out rest);)
         {
             if (op is ChanValue take) { channels.Add(take); ops.Add(new ChanOp(take.Chan)); continue; }
@@ -35,7 +48,7 @@ public sealed partial class Evaluator
             }
             throw new EvalException($"{name}: an operation is a channel to take from, or a [channel value] pair to put, got {op.ToSyntax()}", default);
         }
-        if (ops.Count == 0 && !args.Skip(1).Any(a => a is KeywordValue { Name: "default" })) throw new EvalException($"{name} needs at least one operation, or a :default", default);
+        if (ops.Count == 0 && !args.Skip(1).Any(a => a is KeywordValue { Name: "default" })) throw NothingToWaitFor(name, $"{name} needs at least one operation, or a :default");
         var priority = false;
         var useDefault = false;
         SExprBase fallback = NilValue.Instance;

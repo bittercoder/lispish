@@ -1,0 +1,13 @@
+error: Type mismatch
+  ┌─ shape-load-path.lsp:1:7
+  │
+1 │ (load 5)
+  │       ^ this is an Integer
+
+The load function expects this argument to be of this type:
+
+    a path, as a string
+
+But this argument has this value:
+
+    5

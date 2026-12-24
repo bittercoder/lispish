@@ -1,5 +1,7 @@
-error: select needs at least one operation, or a :default (in expansion of select)
+error: Nothing to wait for
   ┌─ select-empty.lsp:1:19
   │
 1 │ (define-async (f) (select))
-  │                   ^^^^^^^^
+  │                   ^^^^^^^^ select has no operation here
+
+Write a clause for each operation, as in (select ((<! in) x x) (:default nil)).

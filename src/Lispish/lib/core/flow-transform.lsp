@@ -66,6 +66,7 @@
 
 (define (flow/add-node graph id descriptor & more)
   "The graph with a node added last, from a descriptor such as (flow/map f), reading the references after :in. :label, :loc and :form may follow. A duplicate id, or a reference to no node, is an error."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (args (%ft-add-args more '() {}))
     (flow/check (flow/append-node graph id (flow/node descriptor (first args) (assoc (second args) :id id))))))
 
@@ -73,6 +74,7 @@
 
 (define (flow/replace-node graph id replacement)
   "The graph with the node of the id replaced in the same place, reading the same inputs and read by the same consumers. The replacement is a descriptor, or for a test double just the function (or, for a source, the channel or sequence) that the node runs on; the rest of the node is kept. A descriptor keeps the label and location, but not the source form, which it no longer matches."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (old (%ft-node graph id))
     (flow/check
      (%ft-put graph id
@@ -117,6 +119,7 @@
 
 (define (flow/remove-node graph id & options)
   "The graph without the node. A node that is still read is an error, unless :splice true is given: then its consumers read what it read, which is allowed for a node with one input and one unnamed output."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (node (%ft-node graph id)
         given (%flow-pairs options)
         readers (%ft-consumers graph id))
@@ -139,6 +142,7 @@
 
 (define (flow/connect graph from-ref to-id)
   "The graph with an edge added to the inputs of the node to-id. from-ref is an input reference: an id, #(id :port), or either in a list with edge options. The same edge twice is an error."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (to (%ft-node graph to-id)
         edge (flow/ref from-ref))
     (when (some (lambda (e) (%ft-same-ref? e edge)) (get to :in))
@@ -163,6 +167,7 @@
 
 (define (flow/disconnect graph from-ref to-id)
   "The graph without the edge from from-ref into the node to-id. An edge that is not there is an error, and so is leaving the node without an input it needs."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (to (%ft-node graph to-id)
         i (%ft-edge-index graph to-id to from-ref "remove")
         edges (get to :in))
@@ -170,6 +175,7 @@
 
 (define (flow/reconnect graph from-ref to-id new-ref)
   "The graph with the edge from from-ref into to-id read from new-ref instead, in the same place among the inputs. One step that a disconnect and a connect would make in two, with the node unbound in between."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (to (%ft-node graph to-id)
         i (%ft-edge-index graph to-id to from-ref "move")
         edges (get to :in))
@@ -255,6 +261,7 @@
 
 (define (flow/outline graph)
   "A compact summary of a graph for tests and printing: a vector, in node order, of #(id kind inputs), where kind is the stage op for a stage, and an input is the id it reads, or #(id port)."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (%flow-vec
    (map (lambda (id)
           (let (node (get (get graph :nodes) id))
@@ -358,6 +365,7 @@
 
 (define (flow/inline graph & ids)
   "The graph with subflow nodes flattened into it: the inner nodes take the ids outer/inner, the edges that fed the subflow feed the inner node of the port, and its consumers read the inner node of the output port. With ids, those subflow nodes only; without, every subflow, at any depth."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (flow/check (if (empty? ids) (%ft-inline-all graph) (reduce %ft-inline-one graph ids))))
 
 ; ---- policies
@@ -379,6 +387,7 @@
 
 (define (flow/add-policy graph match & options)
   "The graph with a rule for several nodes added last: match is :all, a kind, a stage op or a set of ids, and the options are :retry, :backoff and :then, as for one node."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (given (%flow-pairs options))
     (%ft-check-selector graph match)
     (doseq (k (keys given))
@@ -392,4 +401,5 @@
 
 (define (flow/with-fixture graph replacements)
   "The graph with the nodes in the map from id to replacement swapped as flow/replace-node does: a source for a sequence or channel that is in a test, a sink for a function or channel that collects. The shape of the graph is unchanged."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (reduce (lambda (g id) (flow/replace-node g id (get replacements id))) graph (keys replacements)))

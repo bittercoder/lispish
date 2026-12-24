@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-convert-arity.lsp:1:1
+  │
+1 │ (int)
+  │ ^^^^^ int needs its x argument
+
+int is written:
+
+    (int x)

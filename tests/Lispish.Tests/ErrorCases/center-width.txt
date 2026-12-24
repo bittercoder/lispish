@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ center-width.lsp:1:9
+  │
+1 │ (center -1 "a")
+  │         ^^ this is an Integer
+
+The center function expects this argument to be:
+
+    a width, which is an Integer, 0 or more
+
+But this argument has this value:
+
+    -1

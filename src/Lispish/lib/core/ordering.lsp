@@ -3,7 +3,14 @@
 ; Numbers go by value, and anything else by its own IComparable ordering, as strings do.
 (define (ordered? a b)
   "True if a comes before b: numbers go by value, and anything else by its own IComparable ordering."
-  (if (and (number? a) (number? b)) (< a b) (< (.CompareTo a b) 0)))
+  (if (and (number? a) (number? b))
+      (< a b)
+      (try (< (.CompareTo a b) 0)
+        (catch System.Exception e
+          (raise-error (str "cannot order " (pr-str a) " and " (pr-str b))
+                       :title "Values that cannot be ordered"
+                       :hint "Numbers and strings order among their own kind. To order other values, sort by a key, as in (sort-by (lambda (x) (str x)) items)."
+                       :exception e)))))
 
 ; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first
 ; argument comes before its second, as > does for largest first. Equal items stay in their original order.

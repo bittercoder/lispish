@@ -56,6 +56,8 @@
 ; Where the space cannot be even, the extra is on the right.
 (define (center width x &optional (fill #\space))
   "x as text, padded on both sides to the width. Where the space cannot be even, the extra is on the right."
+  (unless (and (integer? width) (>= width 0))
+    (raise-error nil :blame width :expected "a width, which is an Integer, 0 or more"))
   (let (text (str x)
         length (.Length text)
         left (System.Convert:ToInt32 (System.Math:Floor (double (/ (+ width length) 2)))))

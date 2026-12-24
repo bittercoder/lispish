@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-package-arity.lsp:1:1
+  │
+1 │ (package "A")
+  │ ^^^^^^^^^^^^^ package needs a version too
+
+package is written:
+
+    (package "id" "version")

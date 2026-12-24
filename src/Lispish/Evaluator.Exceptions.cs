@@ -110,7 +110,13 @@ public sealed partial class Evaluator
     private Catch ReadCatch(List clause, Environment env)
     {
         if (clause.Count < 3 || clause[2] is not Symbol { Package: null } name)
-            throw new EvalException("catch expects (catch pattern name body...)", clause.Position);
+        {
+            // The usual mistake is to leave out the type, so the name is where the type should be.
+            var (wrong, label) = clause.Count < 3 ? (null, null)
+                : clause[1] is Symbol { Name: var type } && type.Contains('.') ? (clause[2], "this is not a name")
+                : (clause[1], "catch needs a type here, then a name");
+            throw Misshapen("catch expects (catch pattern name body...)", clause, wrong, label);
+        }
 
         RequireBindable(name);
         CheckExceptionPattern(clause[1], env);
@@ -130,8 +136,8 @@ public sealed partial class Evaluator
 
         var (name, properties) = pattern is List { IsEmpty: false } list ? (list.First, list.Rest) : (pattern, List.Empty);
         if (name is not Symbol { Package: null } symbol || properties.Count % 2 != 0)
-            throw new EvalException(
-                "catch expects a pattern: Type, (Type :Property value...) or (or pattern...)", pattern.Position);
+            throw Misshapen("catch expects a pattern: Type, (Type :Property value...) or (or pattern...)",
+                new List(new Symbol("catch"), pattern) { Position = pattern.Position }, pattern, "this is not a pattern");
 
         Type type;
         try

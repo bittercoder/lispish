@@ -1,0 +1,11 @@
+error: Wrong number of arguments
+  ┌─ process-exit-arity.lsp:1:1
+  │
+1 │ (exit)
+  │ ^^^^^^ exit needs a reason
+
+exit is written:
+
+    (exit [pid] reason)
+
+For example: (exit :normal), or (exit worker :shutdown)

@@ -11,7 +11,7 @@ public sealed partial class Evaluator
     {
         [] => Gensym("G"),
         [StringValue prefix] => Gensym(prefix.Value),
-        _ => throw new EvalException("gensym expects (gensym) or (gensym \"prefix\")", default)
+        _ => throw EvalException.Misused("gensym expects (gensym) or (gensym \"prefix\")")
     }, signature: "& prefix", doc: "Makes a symbol that no one has written, as far as can be arranged. Its name starts with the prefix, or G.");
 
     // (symbol "name") is the symbol with that name, which means what that name means where it is used. It is how a macro
@@ -24,7 +24,7 @@ public sealed partial class Evaluator
                 $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default),
         [StringValue name] => new Symbol(name.Value),
         [var other] => throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default),
-        _ => throw new EvalException("symbol expects (symbol \"name\")", default)
+        _ => throw EvalException.Misused("symbol expects (symbol \"name\")")
     }, signature: "name", doc: "Gives the symbol with the name, which is a string. A macro uses it to make a name from parts.");
 
     // A name that no one has written, as far as can be arranged.
@@ -34,7 +34,7 @@ public sealed partial class Evaluator
     // name ending in # is replaced by a fresh one.
     private SExprBase EvalQuasiquote(List form, Environment env)
     {
-        if (form.Count != 2) throw new EvalException("quasiquote takes exactly one argument", form.Position);
+        if (form.Count != 2) throw Misshapen("quasiquote takes exactly one argument", form);
         return new Template(this, env).Fill(form[1], depth: 1);
     }
 

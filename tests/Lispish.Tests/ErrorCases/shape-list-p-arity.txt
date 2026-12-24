@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-list-p-arity.lsp:1:1
+  │
+1 │ (list?)
+  │ ^^^^^^^ list? needs its x argument
+
+list? is written:
+
+    (list? x)

@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-replace-node.lsp:1:20
+  │
+1 │ (flow/replace-node 5 'a 1)
+  │                    ^ this is an Integer
+
+The flow/replace-node function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

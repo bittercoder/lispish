@@ -35,8 +35,8 @@ public partial class Evaluator
             [StringValue] => (int?)null,
             [StringValue, KeywordValue { Name: "width" }, IntValue { Value: > 0 and <= int.MaxValue } columns] =>
                 (int)columns.Value,
-            _ => throw new EvalException(
-                "format-code expects (format-code text) or (format-code text :width columns)", default)
+            _ => throw EvalException.Misused(
+                "format-code expects (format-code text) or (format-code text :width columns)")
         };
         try
         {
@@ -62,7 +62,7 @@ public partial class Evaluator
         DefineBuiltin("parinfer-next-indent", args =>
         {
             if (args is not [StringValue text, IntValue { Value: >= 0 and <= int.MaxValue } position])
-                throw new EvalException("parinfer-next-indent expects (parinfer-next-indent text position)", default);
+                throw EvalException.Misused("parinfer-next-indent expects (parinfer-next-indent text position)");
             return new StringValue(Parinfer.NextIndent(text.Value, (int)position.Value));
         },
             signature: "text position", doc: "Gives the spaces to start a new line at the position in the text with: those of the body of the form that the position is in. See parinfer-indent.");
@@ -78,16 +78,16 @@ public partial class Evaluator
         {
             var texts = smart ? 2 : 1;
             if (args.Count < texts || args.Take(texts).Any(a => a is not StringValue) || (args.Count - texts) % 2 != 0)
-                throw new EvalException(usage, default);
+                throw EvalException.Misused(usage);
             int? cursor = null, previousCursor = null;
             for (var i = texts; i < args.Count; i += 2)
             {
-                if (args[i + 1] is not IntValue { Value: >= 0 and <= int.MaxValue } position) throw new EvalException(usage, default);
+                if (args[i + 1] is not IntValue { Value: >= 0 and <= int.MaxValue } position) throw EvalException.Misused(usage);
                 switch (args[i])
                 {
                     case KeywordValue { Name: "cursor" }: cursor = (int)position.Value; break;
                     case KeywordValue { Name: "previous-cursor" } when smart: previousCursor = (int)position.Value; break;
-                    default: throw new EvalException(usage, default);
+                    default: throw EvalException.Misused(usage);
                 }
             }
 

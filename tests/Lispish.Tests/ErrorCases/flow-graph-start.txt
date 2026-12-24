@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-start.lsp:1:13
+  │
+1 │ (flow/start 5)
+  │             ^ this is an Integer
+
+The flow/start function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

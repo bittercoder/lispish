@@ -1,5 +1,11 @@
-error: define: expected a symbol to define, got 1
+error: Wrong part
   ┌─ define-bad.lsp:1:9
   │
 1 │ (define 1 2)
-  │         ^
+  │         ^ this is not a name
+
+define is written:
+
+    (define name expr) or (define (name parameter...) [doc] body...)
+
+For example: (define total 0) or (define (add a b) (+ a b))

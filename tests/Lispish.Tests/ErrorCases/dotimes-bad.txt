@@ -1,5 +1,7 @@
-error: The macro dotimes expects (i n & result) here, but was given i
-  ┌─ dotimes-bad.lsp:1:1
+error: Wrong part
+  ┌─ dotimes-bad.lsp:1:10
   │
 1 │ (dotimes i 10 (println i))
-  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  │          ^ dotimes takes a list here, as (i n & result)
+
+Write it as (dotimes (i 10) (println i)).

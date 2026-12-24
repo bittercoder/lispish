@@ -155,7 +155,7 @@ Without a function, `sort` uses `ordered?`. It compares numbers of any type by s
 (ordered? 2 2)
 ;=> false
 (sort (list :b :a))
-;error> Cannot use .CompareTo on
+;error> cannot order
 ```
 
 `reverse` returns a list of the items from last to first. It reads the whole sequence, so don't give it an endless one.

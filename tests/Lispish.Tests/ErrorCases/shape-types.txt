@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-types.lsp:1:1
+  │
+1 │ (types)
+  │ ^^^^^^^ types needs a namespace
+
+types is written:
+
+    (types namespace [:recursive] [option...])

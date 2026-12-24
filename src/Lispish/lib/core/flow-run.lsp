@@ -678,6 +678,7 @@
 
 (define (flow/start graph & options)
   "(flow/start graph [:name n]) checks the graph, flattens its subflows, makes a channel for each edge, starts every node, and gives the running flow: a map with :kind :running-flow, :id, :name, :graph (the graph as given), :flat (the graph with its subflows inlined, which is what runs) and the state the other flow/ functions use. Pass it to flow/status, pause, resume, drain, stop, wait, result, error and errors."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (given (%flow-pairs options)
         _ (doseq (k (keys given))
             (unless (equals k :name) (raise-error (str "flow/start: unknown option " (pr-str k) ", the option is :name"))))
@@ -717,6 +718,7 @@
 
 (define (flow/run graph & options)
   "(flow/run graph option...) starts the graph and gives a task for its result: what flow/result gives, or it throws FlowFailed."
+  (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (flow/result (apply flow/start graph options)))
 
 ; ---- lifecycle

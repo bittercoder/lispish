@@ -8,13 +8,13 @@ public sealed partial class Evaluator
     private ModuleHeader ReadModuleHeader(List form, string path)
     {
         const string usage = "module expects (module name (export name...))";
-        if (form.Count is < 2 or > 3 || form[1] is not Symbol { Package: null } name) throw new EvalException(usage, form.Position);
+        if (form.Count is < 2 or > 3 || form[1] is not Symbol { Package: null } name) throw Misshapen(usage, form);
 
         var exports = new System.Collections.Generic.List<Symbol>();
         if (form.Count == 3)
         {
             if (form[2] is not List { IsEmpty: false, First: Symbol { Package: null, Name: "export" } } list)
-                throw new EvalException(usage, form.Position);
+                throw Misshapen(usage, form);
             foreach (var item in list.Rest)
                 exports.Add(item as Symbol is { Package: null } symbol
                     ? symbol
@@ -74,7 +74,7 @@ public sealed partial class Evaluator
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
         var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : Eval(form[1], env);
         if (requested is not StringValue path || form.Count % 2 != 0)
-            throw new EvalException(usage, form.Position);
+            throw Misshapen(usage, form);
         var byName = form[1] is Symbol;
         var reload = false;
 
@@ -99,7 +99,7 @@ public sealed partial class Evaluator
                     foreach (List pair in pairs) rename[((Symbol)pair[0]).Name] = (Symbol)pair[1];
                     break;
                 default:
-                    throw new EvalException(usage, form[i].Position);
+                    throw Misshapen(usage, form, form[i], "require has no such option here");
             }
         }
 

@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-define-function-name.lsp:1:10
+  │
+1 │ (define (5 x) x)
+  │          ^ this is not a name
+
+define is written:
+
+    (define name expr) or (define (name parameter...) [doc] body...)
+
+For example: (define total 0) or (define (add a b) (+ a b))

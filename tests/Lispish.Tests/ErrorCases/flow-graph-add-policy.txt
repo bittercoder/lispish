@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ flow-graph-add-policy.lsp:1:18
+  │
+1 │ (flow/add-policy 5 :all)
+  │                  ^ this is an Integer
+
+The flow/add-policy function expects this argument to be:
+
+    a flow graph
+
+But this argument has this value:
+
+    5
+
+flow and flow/graph make one.

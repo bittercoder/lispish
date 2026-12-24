@@ -1,0 +1,9 @@
+error: Missing part
+  ┌─ shape-extend.lsp:1:1
+  │
+1 │ (extend)
+  │ ^^^^^^^^ extend needs a type
+
+extend is written:
+
+    (extend type protocol (function (parameter...) body...)...)

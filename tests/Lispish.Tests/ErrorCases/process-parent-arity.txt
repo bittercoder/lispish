@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ process-parent-arity.lsp:1:9
+  │
+1 │ (parent 1)
+  │         ^ this is one more than parent takes
+
+parent is written:
+
+    (parent)

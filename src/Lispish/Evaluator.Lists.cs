@@ -22,7 +22,7 @@ public sealed partial class Evaluator
 
         DefineBuiltin("cons", args => args.Count == 2
             ? Cons(args[0], AsSequence(args[1], "cons", 1))
-            : throw new EvalException("cons takes exactly two arguments", default),
+            : throw EvalException.Misused("cons takes exactly two arguments"),
             signature: "x coll", doc: "Gives a sequence of x followed by the items of coll. A lazy coll is not forced.");
 
         // A value as it would be written, which Lispish has no other way to find out.
@@ -31,13 +31,13 @@ public sealed partial class Evaluator
             args[0] is DotNetObject dotnet && dotnet.CollectionText() is { } text ? new StringValue(text) : NilValue.Instance);
         DefineBuiltin("pr-str", args => args.Count == 1
             ? new StringValue(args[0].ToSyntax())
-            : throw new EvalException("pr-str takes exactly one argument", default),
+            : throw EvalException.Misused("pr-str takes exactly one argument"),
             signature: "x", doc: "Gives x as a string, written as it would be read.");
 
         DefineBuiltin("list", args => new List(args.ToArray()), signature: "& items", doc: "Makes a list of the arguments.");
         DefineBuiltin("list?", args => args.Count == 1
             ? Boolean(args[0] is List)
-            : throw new EvalException("list? takes exactly one argument", default),
+            : throw EvalException.Misused("list? takes exactly one argument"),
             signature: "x", doc: "True if x is a list. A lazy sequence is not one.");
         DefineSequenceProtocol();
 
@@ -92,7 +92,7 @@ public sealed partial class Evaluator
     // (lazy-seq body...) evaluates the body when the sequence is first read, not now.
     private SExprBase EvalLazySeq(List form, Environment env)
     {
-        if (form.Count < 2) throw new EvalException("lazy-seq expects (lazy-seq body...)", form.Position);
+        if (form.Count < 2) throw Misshapen("lazy-seq expects (lazy-seq body...)", form);
 
         var body = form.Rest;
         return Defer(() =>
@@ -139,7 +139,7 @@ public sealed partial class Evaluator
         string signature, string doc) =>
         _global.Define(name, new BuiltinFunction(name, (args, at) =>
         {
-            if (args.Count != 2) throw new EvalException($"{name} takes exactly two arguments", default);
+            if (args.Count != 2) throw EvalException.Misused($"{name} takes exactly two arguments");
             var leading = read(args[0], name); // checked first, so errors are reported in argument order
             return body(leading, AsSequence(args[1], name, 1), at);
         }) { Signature = signature, Doc = doc });
@@ -166,7 +166,7 @@ public sealed partial class Evaluator
     private void DefineMap() =>
         _global.Define("map", new BuiltinFunction("map", (args, at) =>
         {
-            if (args.Count < 2) throw new EvalException("map takes a function and at least one sequence", default);
+            if (args.Count < 2) throw EvalException.Misused("map takes a function and at least one sequence");
             var function = Function(args[0], "map");
             if (args.Count == 2) return Map(function, AsSequence(args[1], "map", 1), at);
             var sources = new ISequence[args.Count - 1];
@@ -210,7 +210,7 @@ public sealed partial class Evaluator
     // (apply function argument... list) as the function and all the arguments it is to be called with.
     private static (SExprBase Function, SExprBase[] Args) Spread(IReadOnlyList<SExprBase> args)
     {
-        if (args.Count < 2) throw new EvalException("apply expects (apply function argument... list)", default);
+        if (args.Count < 2) throw EvalException.Misused("apply expects (apply function argument... list)");
         var function = Function(args[0], "apply");
 
         var spread = new System.Collections.Generic.List<SExprBase>();

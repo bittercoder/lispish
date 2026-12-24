@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-equals-arity.lsp:1:1
+  │
+1 │ (equals 1)
+  │ ^^^^^^^^^^ equals needs its b argument too
+
+equals is written:
+
+    (equals a b)

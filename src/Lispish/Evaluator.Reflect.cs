@@ -28,7 +28,7 @@ public sealed partial class Evaluator
     {
         const string usage = "reflect expects (reflect type option...)";
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw new EvalException(usage, list.Position);
+            throw Misshapen(usage, list);
 
         var options = ReadOptions(list.Rest.Rest, env, "reflect", "static", "instance", "all");
         var flags = BindingFlags.Public;

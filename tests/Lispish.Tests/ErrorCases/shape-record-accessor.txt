@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ shape-record-accessor.lsp:2:1
+  │
+2 │ (book-title)
+  │ ^^^^^^^^^^^^ book-title needs its x argument
+
+book-title is written:
+
+    (book-title x)

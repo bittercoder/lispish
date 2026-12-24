@@ -1,5 +1,9 @@
-error: chan takes a size, and optionally :drop or :slide
-  ┌─ percent-leak2.lsp:1:1
+error: Wrong number of arguments
+  ┌─ percent-leak2.lsp:1:15
   │
 1 │ (chan 1 :drop 5)
-  │ ^^^^^^^^^^^^^^^^
+  │               ^ this is one more than chan takes
+
+chan is written:
+
+    (chan [n [:drop | :slide]])

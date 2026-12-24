@@ -41,7 +41,7 @@ public sealed partial class Evaluator
         var named = list.Rest.OfType<Symbol>()
             .Where(s => s is { Package: null, Name: "test" or "then" or "else" } && !env.TryLookup(s, out _))
             .ToList();
-        if (!named.Any(s => s.Name != "test")) return new EvalException(message, list.Position);
+        if (!named.Any(s => s.Name != "test")) return Misshapen(message, list);
 
         return new EvalException(message, list.Position)
         {
@@ -72,13 +72,13 @@ public sealed partial class Evaluator
         code is Symbol { Package: null, Name: "test" or "result" or "then" or "else" } word
         && !env.TryLookup(word, out _);
 
-    private static EvalException BadCond(List form, Environment env) =>
-        new("cond expects pairs of a test and a result", form.Position)
-        {
-            Explain = form.Rest.Any(item => IsCondWord(item, env))
-                ? _ => ExplainCondWords(form, env, form.Position)
-                : null
-        };
+    private static EvalException BadCond(List form, Environment env)
+    {
+        const string message = "cond expects pairs of a test and a result";
+        return form.Rest.Any(item => IsCondWord(item, env))
+            ? new(message, form.Position) { Explain = _ => ExplainCondWords(form, env, form.Position) }
+            : Misshapen(message, form, form[form.Count - 1], "this test has no result");
+    }
 
     private static Diagnostic ExplainCondWords(List form, Environment env, SourcePosition formAt)
     {

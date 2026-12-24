@@ -482,7 +482,7 @@ public class LinkTests : IDisposable
     [InlineData("(monitor (spawn (async-lambda () nil)))", "monitor: not in a process")]
     [InlineData("(trap-exit true)", "trap-exit: not in a process")]
     [InlineData("(exit :done)", "exit: not in a process")]
-    [InlineData("(link 5)", "link expects a pid")]
+    [InlineData("(link 5)", "link: expected a pid, got 5")]
     public async Task TheseNeedAProcess(string source, string message)
     {
         var error = await Assert.ThrowsAsync<EvalException>(() => Run(source));
