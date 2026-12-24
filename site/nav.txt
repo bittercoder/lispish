@@ -67,6 +67,7 @@ displayables-tutorial.md
 [Data frames]
 data-frames.md
 frames-creating.md
+frames-files.md
 frames-showing.md
 [Macros]
 macros.md

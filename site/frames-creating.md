@@ -1,6 +1,7 @@
 # Making a frame
 
-You can make a [frame](data-frames.md) from columns, from rows, or from records and objects you already have.
+You can make a [frame](data-frames.md) from columns, from rows, or from records and objects you already have. To make one
+from a CSV file or other text, see [reading and writing](frames-files.md).
 
 ```lisp
 (require lispish.frames :as f)
