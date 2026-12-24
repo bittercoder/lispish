@@ -60,4 +60,50 @@ public sealed class SilentMistakeTests
         Assert.Contains("┌─ input:1:", said);
         Assert.DoesNotContain("%", said);
     }
+
+    // Runs a program that starts a process, and gives what its crash says.
+    private static string Crash(string source)
+    {
+        var crashed = new TaskCompletionSource<string>();
+        using var own = new Evaluator { ProcessCrashed = (_, e) => crashed.TrySetResult(DiagnosticRenderer.Render(e)) };
+        own.EvalAll(source);
+        Assert.True(crashed.Task.Wait(TimeSpan.FromSeconds(10)), "the process did not crash");
+        return crashed.Task.Result;
+    }
+
+    [Theory]
+    [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.")]
+    [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.")]
+    [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null)]
+    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a whole number, 0 or more, not \"3\"", null)]
+    [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null)]
+    public void A_supervisor_option_that_is_wrong_crashes_it_where_it_was_started(string options, string title, string? hint)
+    {
+        var said = Crash($"(define s (spawn supervisor :one-for-one (list) {options}))");
+        Assert.Contains(title, said);
+        if (hint is not null) Assert.Contains(hint, said);
+        Assert.Contains("┌─ input:1:11", said);
+        Assert.Contains("(spawn supervisor", said);
+    }
+
+    [Fact]
+    public void A_supervisor_child_that_is_not_a_child_spec_says_how_to_make_one()
+    {
+        var said = Crash("(spawn supervisor :one-for-one (list 5))");
+        Assert.Contains("supervisor: a child is made with (child id function argument...), not 5", said);
+        Assert.Contains("┌─ input:1:1", said);
+        Assert.DoesNotContain("drop", said);
+    }
+
+    [Theory]
+    [InlineData("(child 1 2)", "a child's function")]
+    [InlineData("(permanent nil)", "a child spec, from child")]
+    [InlineData("(transient (list 1))", "a child spec, from child")]
+    [InlineData("(temporary 5)", "a child spec, from child")]
+    public void A_child_spec_is_checked_as_it_is_made(string source, string expected)
+    {
+        var said = Rendered(source);
+        Assert.Contains(expected, said);
+        Assert.Contains("┌─ input:1:", said);
+    }
 }

@@ -599,7 +599,9 @@ internal sealed class ProcessSystem
     /// Starts a process that calls the function. It does not run before this returns. It may be linked to the one that
     /// starts it, and watched by it, from the first, so that nothing it does can be missed.
     /// </summary>
-    public PidValue Spawn(SExprBase function, SExprBase[] arguments, bool link = false, RefValue? monitor = null)
+    public PidValue Spawn(
+        SExprBase function, SExprBase[] arguments, bool link = false, RefValue? monitor = null,
+        SourcePosition startedAt = default)
     {
         var scheduler = NextScheduler();
         var pid = new PidValue(Interlocked.Increment(ref _lastId));
@@ -623,7 +625,7 @@ internal sealed class ProcessSystem
         }
 
         _processes[pid.Id] = process;
-        Task.Factory.StartNew(() => Run(process, function, arguments), CancellationToken.None,
+        Task.Factory.StartNew(() => Run(process, function, arguments, startedAt), CancellationToken.None,
             TaskCreationOptions.DenyChildAttach, scheduler);
         return pid;
     }
@@ -632,7 +634,7 @@ internal sealed class ProcessSystem
     public RefValue NewRef() => new(Interlocked.Increment(ref _lastRef));
 
     // What the process does, from its first call to its end. Whatever ends it, the process is gone afterwards.
-    private async Task Run(LispishProcess process, SExprBase function, SExprBase[] arguments)
+    private async Task Run(LispishProcess process, SExprBase function, SExprBase[] arguments, SourcePosition startedAt)
     {
         Running.Value = process;
         _evaluator.Debugger?.BeginProcess(process.Pid.Id);
@@ -648,8 +650,9 @@ internal sealed class ProcessSystem
                 result = Evaluator.ResultOf(task);
             }
         }
-        catch (Exception error)
+        catch (Exception thrown)
         {
+            var error = thrown;
             if (ExitOf(error) is { } exit)
             {
                 reason = exit.Reason;
@@ -662,6 +665,9 @@ internal sealed class ProcessSystem
             }
             else
             {
+                // Raised by library code that the process was started in, with no call of the program's to show.
+                if (error is EvalException { Position.IsKnown: false } unplaced && startedAt.IsKnown)
+                    error = unplaced.At(startedAt);
                 reason = new List([new KeywordValue("error"), new StringValue(error.Message)]);
                 _evaluator.ReportCrash(process.Pid, error);
             }

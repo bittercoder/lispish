@@ -123,14 +123,19 @@ public sealed partial class Evaluator
     private static LispishProcess Self(string name) =>
         ProcessSystem.Current ?? throw new EvalException($"{name}: not in a process", default);
 
+    // A spawn knows where it was called, which is where an error in the process is shown if it has no place of its own.
+    private void DefineSpawn(
+        string name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> body, string signature, string doc) =>
+        _global.Define(name, new BuiltinFunction(name, body) { Signature = signature, Doc = doc });
+
     private void DefineProcesses()
     {
-        DefineBuiltin("spawn", args =>
+        DefineSpawn("spawn", (args, at) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn expects (spawn function argument...)", default);
             CheckSharing("spawn", args[0], args);
-            return Processes.Spawn(args[0], [.. args.Skip(1)]);
+            return Processes.Spawn(args[0], [.. args.Skip(1)], startedAt: at);
         },
             signature: "f & args", doc: "Starts a process that calls f with the arguments, and gives its pid at once.");
 
@@ -223,24 +228,24 @@ public sealed partial class Evaluator
         },
             signature: "accept milliseconds", doc: "What receive is made of: gives a task for the first message that the function accept takes, or receive-timeout? if none came in the milliseconds, or nil for no limit.");
 
-        DefineBuiltin("spawn-link", args =>
+        DefineSpawn("spawn-link", (args, at) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-link expects (spawn-link function argument...)", default);
             Self("spawn-link");
             CheckSharing("spawn-link", args[0], args);
-            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true);
+            return Processes.Spawn(args[0], [.. args.Skip(1)], link: true, startedAt: at);
         },
             signature: "f & args", doc: "Starts a process that is linked to the one that runs it, and gives its pid.");
 
-        DefineBuiltin("spawn-monitor", args =>
+        DefineSpawn("spawn-monitor", (args, at) =>
         {
             if (args.Count == 0 || args[0] is not (BuiltinFunction or ClosureValue or GenericFunction))
                 throw new EvalException("spawn-monitor expects (spawn-monitor function argument...)", default);
             Self("spawn-monitor");
             CheckSharing("spawn-monitor", args[0], args);
             var reference = Processes.NewRef();
-            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference);
+            var pid = Processes.Spawn(args[0], [.. args.Skip(1)], monitor: reference, startedAt: at);
             return new List([pid, reference]);
         },
             signature: "f & args", doc: "Starts a process that the one that runs it monitors, and gives a list of its pid and the ref of the monitor.");

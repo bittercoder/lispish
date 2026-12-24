@@ -5,20 +5,27 @@
 ; crash, or (temporary child), which never is.
 (define (child id function & args)
   "Says how a supervisor starts a child, and by what name it knows it. It is restarted whenever it ends, unless it is made transient or temporary."
+  (check-arg function (%flow-fn? function) "a child's function")
   (list :child id function args :permanent))
+
+(define (%child-spec? spec)
+  (and (list? spec) (= (count spec) 5) (equals (first spec) :child) (%flow-fn? (nth 2 spec))))
 
 (define (%child-with-restart spec restart) (list :child (nth 1 spec) (nth 2 spec) (nth 3 spec) restart))
 
 (define (permanent spec)
   "Gives the child spec, made to be restarted whenever it ends."
+  (check-arg spec (%child-spec? spec) "a child spec, from child")
   (%child-with-restart spec :permanent))
 
 (define (transient spec)
   "Gives the child spec, made to be restarted only when it ends in a crash."
+  (check-arg spec (%child-spec? spec) "a child spec, from child")
   (%child-with-restart spec :transient))
 
 (define (temporary spec)
   "Gives the child spec, made never to be restarted."
+  (check-arg spec (%child-spec? spec) "a child spec, from child")
   (%child-with-restart spec :temporary))
 
 ; What a supervisor knows of each child that it has: (spec pid), in the order they were started.
@@ -30,6 +37,30 @@
       (list)
       (let (entry (%child-start (first specs)))
         (concat (list entry) (%children-start (rest specs))))))
+
+; What an option's value is wrong for, or nil.
+(define (%supervisor-wrong key value)
+  (cond (equals key :max-restarts)
+        (unless (and (integer? value) (not (neg? value))) "a whole number, 0 or more")
+        :else (unless (and (integer? value) (pos? value)) "a number of milliseconds, more than 0")))
+
+(define (%supervisor-check-options options)
+  (unless (empty? options)
+    (let (key (first options))
+      (unless (some (lambda (k) (equals k key)) '(:max-restarts :per))
+        (raise-error (str "supervisor: unknown option " (pr-str key))
+                     :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
+                                "The options are :max-restarts and :per.")))
+      (when (empty? (rest options))
+        (raise-error (str "supervisor: " (pr-str key) " has no value")))
+      (when-let (wanted (%supervisor-wrong key (second options)))
+        (raise-error (str "supervisor: " (pr-str key) " is " wanted ", not " (pr-str (second options)))))
+      (%supervisor-check-options (rest (rest options))))))
+
+(define (%supervisor-check-children children)
+  (doseq (spec children)
+    (unless (%child-spec? spec)
+      (raise-error (str "supervisor: a child is made with (child id function argument...), not " (pr-str spec))))))
 
 (define (%supervisor-option options key default)
   (cond (empty? options) default
@@ -109,6 +140,8 @@
   "The function of a process that starts the children, linked to it, and starts one again when it ends. The strategy is :one-for-one, :one-for-all or :rest-for-one."
   (unless (some (lambda (s) (equals strategy s)) (list :one-for-one :one-for-all :rest-for-one))
     (throw (new System.ArgumentException (str "supervisor: the strategy is :one-for-one, :one-for-all or :rest-for-one, not " (pr-str strategy)))))
+  (%supervisor-check-options options)
+  (%supervisor-check-children children)
   (trap-exit true)
   (let (running (%children-start children))
     (await (%supervisor-loop strategy running (list)
