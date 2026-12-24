@@ -201,14 +201,81 @@ test('a theme is followed once for a root', () => {
     delete globalThis.document;
 });
 
-test('a table is of text, and not of what the text says', () => {
-    globalThis.document = fakeDocument;
-    const table = tableRenderer().render('{"columns":["a"],"rows":[["<b>x</b>"],[2]]}');
-    const [head, body] = table.children;
-    assert.equal(head.children[0].children[0].textContent, 'a');
-    assert.equal(body.children[0].children[0].textContent, '<b>x</b>');
-    assert.equal(body.children[1].children[0].textContent, '2');
+const tableOf = payload => {
+    globalThis.document = { createElement: tag => Object.assign(new Node(tag), { listeners: {}, addEventListener(type, f) { this.listeners[type] = f; } }) };
+    const box = tableRenderer().render(JSON.stringify(payload));
     delete globalThis.document;
+    const [scroll, footer] = box.children;
+    const [table] = scroll.children;
+    const [head, body] = table.children;
+    const headings = head.children[0].children;
+    return {
+        box, footer, headings,
+        names: () => headings.map(th => th.children[0].children[0].textContent),
+        types: () => headings.map(th => th.children[0].children[1]?.textContent),
+        cells: column => body.children.map(tr => tr.children[column].textContent),
+        row: i => body.children[i].children,
+        click: column => {
+            globalThis.document = { createElement: tag => new Node(tag) };
+            headings[column].children[0].listeners.click();
+            delete globalThis.document;
+        },
+    };
+};
+const people = { columns: ['name', 'age'], types: ['string', 'int'], rows: [['bob', 9], ['ann', 41], ['cat', null], ['dan', 10]], total: 4 };
+
+test('a table is of text, and not of what the text says', () => {
+    const table = tableOf({ columns: ['a'], rows: [['<b>x</b>'], [2]] });
+    assert.deepEqual(table.names(), ['a']);
+    assert.deepEqual(table.cells(0), ['<b>x</b>', '2']);
+});
+
+test('a table shows the types under the names, numbers on the right and nil where a cell is missing', () => {
+    const table = tableOf(people);
+    assert.deepEqual(table.names(), ['name', 'age']);
+    assert.deepEqual(table.types(), ['string', 'int']);
+    assert.equal(table.headings[0].getAttribute('class'), null);
+    assert.equal(table.headings[1].getAttribute('class'), 'lispish-number');
+    assert.equal(table.row(0)[1].getAttribute('class'), 'lispish-number');
+    assert.equal(table.row(2)[1].textContent, 'nil');
+    assert.equal(table.row(2)[1].getAttribute('class'), 'lispish-number lispish-nil');
+    assert.equal(table.footer.textContent, '4 rows');
+});
+
+test('a table without types takes the columns of numbers for numbers', () => {
+    const table = tableOf({ columns: ['a', 'b'], rows: [[1, 'x'], [null, 2]] });
+    assert.equal(table.headings[0].getAttribute('class'), 'lispish-number');
+    assert.equal(table.headings[1].getAttribute('class'), null);
+});
+
+test('a table of only some of the rows says how many there are', () => {
+    assert.equal(tableOf({ columns: ['a'], rows: [[1]], total: 12000 }).footer.textContent, 'showing 1 of 12,000 rows');
+    assert.equal(tableOf({ columns: ['a'], rows: [[1]], total: 1 }).footer.textContent, '1 row');
+});
+
+test('a click on a heading sorts by it, then the other way, then not at all, with missing cells last', () => {
+    const table = tableOf(people);
+    table.click(1);
+    assert.deepEqual(table.cells(1), ['9', '10', '41', 'nil']);
+    assert.equal(table.headings[1].getAttribute('aria-sort'), 'ascending');
+    table.click(1);
+    assert.deepEqual(table.cells(1), ['41', '10', '9', 'nil']);
+    assert.equal(table.headings[1].getAttribute('aria-sort'), 'descending');
+    table.click(1);
+    assert.deepEqual(table.cells(0), ['bob', 'ann', 'cat', 'dan']);
+    assert.equal(table.headings[1].getAttribute('aria-sort'), null);
+    table.click(0);
+    assert.deepEqual(table.cells(0), ['ann', 'bob', 'cat', 'dan']);
+    table.click(1);
+    assert.equal(table.headings[0].getAttribute('aria-sort'), null);
+});
+
+test('numbers that are written as text are sorted as numbers', () => {
+    const table = tableOf({ columns: ['n', 'd'], types: ['int', 'decimal'], rows: [['9007199254740993', '10.50'], ['9007199254740992', '9.00'], [2, '##NaN']] });
+    table.click(0);
+    assert.deepEqual(table.cells(0), ['2', '9007199254740992', '9007199254740993']);
+    table.click(1);
+    assert.deepEqual(table.cells(1), ['9.00', '10.50', '##NaN']);
 });
 
 test('a script is loaded once, and again after it failed', async () => {

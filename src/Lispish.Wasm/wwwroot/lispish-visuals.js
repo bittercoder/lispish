@@ -243,26 +243,84 @@ export function jsonRenderer() {
     };
 }
 
-/** A table, from {"columns": [..], "rows": [[..]..]}. Cells are text. */
+const numberTypes = new Set(['int', 'double', 'decimal']);
+
+// How two cells of a column that are not missing are ordered. Integers past what a number holds exactly arrive as text.
+function compareCells(type, numeric) {
+    if (type === 'int') return (a, b) => { const x = BigInt(a), y = BigInt(b); return x < y ? -1 : x > y ? 1 : 0; };
+    if (numeric) return (a, b) => Number(a) - Number(b);
+    return (a, b) => String(a).localeCompare(String(b));
+}
+
+/**
+ * A table, from {"columns": [..], "types": [..], "rows": [[..]..], "total": n}, of which types and total can be left out.
+ * A null cell is missing. A click on a heading sorts the rows that are here. Cells are text.
+ */
 export function tableRenderer() {
     return {
-        label: 'Table',
+        // no label: a label would make the box an image to a screen reader, and hide the table in it
         render(payload) {
-            const { columns = [], rows = [] } = JSON.parse(payload);
-            const cell = (tag, value) => Object.assign(document.createElement(tag), { textContent: String(value ?? '') });
-            const row = (tag, values) => {
-                const tr = document.createElement('tr');
-                tr.append(...values.map(value => cell(tag, value)));
-                return tr;
+            const { columns = [], types = [], rows = [], total = rows.length } = JSON.parse(payload);
+            const element = (tag, properties) => Object.assign(document.createElement(tag), properties);
+            const numeric = columns.map((_, i) => types[i] ? numberTypes.has(types[i])
+                : rows.some(r => typeof r[i] === 'number') && rows.every(r => r[i] == null || typeof r[i] === 'number'));
+            const classed = (node, i, missing = false) => {
+                const names = [numeric[i] && 'lispish-number', missing && 'lispish-nil'].filter(Boolean).join(' ');
+                if (names) node.setAttribute('class', names);
+                return node;
             };
-            const table = document.createElement('table');
-            table.className = 'lispish-table';
-            const head = document.createElement('thead');
-            head.append(row('th', columns));
-            const body = document.createElement('tbody');
-            body.append(...rows.map(values => row('td', values)));
+            const lines = rows.map(values => {
+                const tr = element('tr');
+                tr.append(...columns.map((_, i) => classed(element('td', { textContent: String(values[i] ?? 'nil') }), i, values[i] == null)));
+                return { values, tr };
+            });
+            const body = element('tbody');
+            body.append(...lines.map(line => line.tr));
+
+            let sorted = null; // { column, direction }, or null for the order given
+            const sortBy = (column, headings) => {
+                sorted = sorted?.column !== column ? { column, direction: 1 }
+                    : sorted.direction === 1 ? { column, direction: -1 } : null;
+                const compare = compareCells(types[column], numeric[column]);
+                const last = v => v == null || (numeric[column] && types[column] !== 'int' && Number.isNaN(Number(v)));
+                const order = !sorted ? lines : [...lines].sort((x, y) => {
+                    const a = x.values[column], b = y.values[column];
+                    return last(a) || last(b) ? last(a) - last(b) : sorted.direction * compare(a, b);
+                });
+                body.replaceChildren(...order.map(line => line.tr));
+                headings.forEach((th, i) => {
+                    if (sorted && i === column) th.setAttribute('aria-sort', sorted.direction === 1 ? 'ascending' : 'descending');
+                    else th.removeAttribute('aria-sort');
+                });
+            };
+
+            const headings = columns.map((name, i) => {
+                const th = classed(element('th'), i);
+                const button = element('button', { type: 'button' });
+                button.append(element('span', { textContent: String(name) }));
+                if (types[i]) button.append(element('small', { textContent: types[i] }));
+                button.addEventListener('click', () => sortBy(i, headings));
+                th.append(button);
+                return th;
+            });
+            const headingRow = element('tr');
+            headingRow.append(...headings);
+            const head = element('thead');
+            head.append(headingRow);
+
+            const table = element('table', { className: 'lispish-table' });
             table.append(head, body);
-            return table;
+            const scroll = element('div', { className: 'lispish-table-scroll' });
+            scroll.append(table);
+            const count = n => n.toLocaleString('en-US');
+            const word = total === 1 ? 'row' : 'rows';
+            const footer = element('div', {
+                className: 'lispish-table-footer',
+                textContent: rows.length < total ? `showing ${count(rows.length)} of ${count(total)} ${word}` : `${count(total)} ${word}`,
+            });
+            const box = element('div', { className: 'lispish-table-box' });
+            box.append(scroll, footer);
+            return box;
         },
     };
 }

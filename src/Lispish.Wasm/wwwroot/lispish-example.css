@@ -358,6 +358,19 @@
 :root[data-theme="dark"] .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]),
 :root[data-theme="dark"] .lispish-visual svg text:not([fill^="#"]):not([fill^="rgb"]) tspan { stroke: rgb(232, 234, 246); stroke-width: 0.8px; }
 
-.lispish-table { border-collapse: collapse; }
+.lispish-table-box { display: inline-block; max-width: 100%; text-align: left; }
+/* The table scrolls in a box of its own, so that its headings stay at the top of it. */
+.lispish-table-scroll { max-height: 24em; overflow: auto; }
+.lispish-table { border-collapse: separate; border-spacing: 0; }
 .lispish-table th,
-.lispish-table td { padding: 2px 10px; border: 1px solid var(--lispish-border); text-align: left; }
+.lispish-table td { padding: 2px 10px; border: solid var(--lispish-border); border-width: 0 1px 1px 0; text-align: left; }
+.lispish-table th:first-child,
+.lispish-table td:first-child { border-left-width: 1px; }
+.lispish-table th { position: sticky; top: 0; border-top-width: 1px; background: var(--lispish-background, Canvas); vertical-align: top; }
+.lispish-table th button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: bold; text-align: inherit; cursor: pointer; }
+.lispish-table th small { display: block; font-weight: normal; color: var(--lispish-muted); }
+.lispish-table th[aria-sort="ascending"] span::after { content: " \2191"; }
+.lispish-table th[aria-sort="descending"] span::after { content: " \2193"; }
+.lispish-table .lispish-number { text-align: right; }
+.lispish-table .lispish-nil { color: var(--lispish-muted); }
+.lispish-table-footer { padding-top: 4px; font-size: 0.85em; color: var(--lispish-muted); }
