@@ -129,7 +129,7 @@ public sealed partial class Evaluator
     {
         ColumnExpression => true,
         SummaryExpression => false,
-        CallExpression { Member: false } call when CoreName(call.Function) is null => false,
+        CallExpression { Member: false } call when OperatorOf(call) is null => false,
         LocalExpression local => !rows.Locals.ContainsKey(local.Name),
         _ => expression.Parts.Any(part => IsRowLevel(part, rows))
     };

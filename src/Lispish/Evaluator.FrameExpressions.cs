@@ -607,28 +607,13 @@ public sealed partial class Evaluator
 
     // ---- calls
 
-    // What a core function does with a missing value.
-    private enum NilRule { Given, Nil, False }
-
-    private static readonly Dictionary<string, NilRule> NilRules = new(StringComparer.Ordinal)
+    // The operator that a call is, if its function is a core one that expressions know.
+    private FrameOperator? OperatorOf(CallExpression call)
     {
-        ["+"] = NilRule.Nil, ["-"] = NilRule.Nil, ["*"] = NilRule.Nil, ["/"] = NilRule.Nil,
-        ["inc"] = NilRule.Nil, ["dec"] = NilRule.Nil, ["abs"] = NilRule.Nil, ["quot"] = NilRule.Nil,
-        ["rem"] = NilRule.Nil, ["mod"] = NilRule.Nil, ["min"] = NilRule.Nil, ["max"] = NilRule.Nil,
-        ["double"] = NilRule.Nil, ["float"] = NilRule.Nil, ["decimal"] = NilRule.Nil, ["int"] = NilRule.Nil,
-        ["="] = NilRule.False, ["/="] = NilRule.False, ["not="] = NilRule.False, ["!="] = NilRule.False,
-        ["<"] = NilRule.False, [">"] = NilRule.False, ["<="] = NilRule.False, [">="] = NilRule.False,
-        ["zero?"] = NilRule.False, ["pos?"] = NilRule.False, ["neg?"] = NilRule.False,
-        ["even?"] = NilRule.False, ["odd?"] = NilRule.False,
-        ["not"] = NilRule.Given
-    };
-
-    // The name of the core function that a value is, if it is one that expressions know.
-    private string? CoreName(SExprBase function)
-    {
-        foreach (var name in NilRules.Keys)
-            if (_global.OwnCell(name) is { Core: true } cell && ReferenceEquals(cell.Value, function))
-                return name;
+        if (call.Member) return null;
+        foreach (var (name, known) in FrameOperator.All)
+            if (_global.OwnCell(name) is { Core: true } cell && ReferenceEquals(cell.Value, call.Function))
+                return known;
         return null;
     }
 
@@ -636,7 +621,7 @@ public sealed partial class Evaluator
     {
         var at = call.Written.Position;
         var written = call.Written as List;
-        var core = call.Member ? null : CoreName(call.Function);
+        var core = OperatorOf(call);
 
         // Out of a summary, a function that does not work value by value is given all of a group's values.
         if (rows.PerGroup && !call.Member && core is null && call.Arguments.Any(a => IsRowLevel(a, rows)))
@@ -647,7 +632,7 @@ public sealed partial class Evaluator
         Exception failure;
         try
         {
-            if (core is not null && Kernel(core, args) is { } result) return result;
+            if (core?.Kernel(args) is { } result) return result;
             return PerRow(call, core, args, rows.Count);
         }
         catch (EvalException e) when (!e.Position.IsKnown && at.IsKnown)
@@ -679,75 +664,17 @@ public sealed partial class Evaluator
         "Numeric overflow", "a result here is too large for its type",
         "Make one of the numbers a double first, such as (double :units).", cause);
 
-    private static FrameColumn? Kernel(string name, FrameColumn[] args)
-    {
-        if (FrameArithmetics.TryGetValue(name, out var arithmetic))
-        {
-            if (args.Length == 0) return null;
-            if (args.Length == 1)
-            {
-                if (name is "+" or "*") return null;
-                var constant = new long[args[0].Length];
-                if (name == "/") Array.Fill(constant, 1);
-                return FrameKernels.Arithmetic(arithmetic, FrameColumn.Ints("", constant, null), args[0]);
-            }
-
-            var total = args[0];
-            for (var i = 1; i < args.Length && total is not null; i++)
-                total = FrameKernels.Arithmetic(arithmetic, total, args[i]);
-            return total;
-        }
-
-        if (FrameComparisons.TryGetValue(name, out var comparison))
-        {
-            // More than two values are compared each with the next, and /= each with every other, which is left to =.
-            if (args.Length < 2 || args.Length > 2 && comparison == FrameComparison.NotEqual) return null;
-            FrameColumn? all = null;
-            for (var i = 1; i < args.Length; i++)
-            {
-                if (FrameKernels.Compare(comparison, args[i - 1], args[i]) is not { } pair) return null;
-                all = all is null ? pair : Both(all, pair);
-            }
-
-            return all;
-        }
-
-        return name == "not" && args.Length == 1 ? FrameKernels.Not(args[0]) : null;
-    }
-
-    private static FrameColumn Both(FrameColumn a, FrameColumn b)
-    {
-        var x = FrameKernels.Truths(a);
-        var y = FrameKernels.Truths(b);
-        var result = new bool[x.Length];
-        for (var i = 0; i < result.Length; i++) result[i] = x[i] & y[i];
-        return FrameColumn.Bools("", result, null);
-    }
-
-    private static readonly Dictionary<string, FrameArithmetic> FrameArithmetics = new(StringComparer.Ordinal)
-    {
-        ["+"] = FrameArithmetic.Add, ["-"] = FrameArithmetic.Subtract,
-        ["*"] = FrameArithmetic.Multiply, ["/"] = FrameArithmetic.Divide
-    };
-
-    private static readonly Dictionary<string, FrameComparison> FrameComparisons = new(StringComparer.Ordinal)
-    {
-        ["="] = FrameComparison.Equal, ["/="] = FrameComparison.NotEqual, ["not="] = FrameComparison.NotEqual,
-        ["!="] = FrameComparison.NotEqual, ["<"] = FrameComparison.Less, [">"] = FrameComparison.Greater,
-        ["<="] = FrameComparison.AtMost, [">="] = FrameComparison.AtLeast
-    };
-
     private void RequireFunction(CallExpression call)
     {
         if (!IsFunction(call.Function) && call.Written is List { IsEmpty: false } form)
             throw NotAFunction(form, call.Function);
     }
 
-    private FrameColumn PerRow(CallExpression call, string? core, FrameColumn[] args, int count)
+    private FrameColumn PerRow(CallExpression call, FrameOperator? core, FrameColumn[] args, int count)
     {
         RequireFunction(call);
 
-        var rule = core is null ? NilRule.Given : NilRules[core];
+        var rule = core?.Nil ?? FrameNilRule.Given;
         var written = call.Written as List;
         var at = call.Written.Position;
         var values = new SExprBase[count];
@@ -760,11 +687,11 @@ public sealed partial class Evaluator
             for (var i = 0; i < args.Length; i++)
             {
                 given[i] = args[i][row];
-                if (given[i] is NilValue && (rule != NilRule.Given || fromRow[i])) nil = true;
+                if (given[i] is NilValue && (rule != FrameNilRule.Given || fromRow[i])) nil = true;
             }
 
-            values[row] = nil ? rule == NilRule.False ? BooleanValue.False : NilValue.Instance
-                : core == "/" ? Quotient(call.Function, given, written, at)
+            values[row] = nil ? rule == FrameNilRule.False ? BooleanValue.False : NilValue.Instance
+                : core?.Arithmetic == FrameArithmetic.Divide ? Quotient(call.Function, given, written, at)
                 : Invoke(call.Function, given, at, written);
         }
 

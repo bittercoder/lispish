@@ -227,6 +227,16 @@ internal static class FrameKernels
         for (var i = 0; i < result.Length; i++) result[i] = equal.Equals(a[i], b[i]) == wanted;
     }
 
+    /// <summary>Where both of two columns of true and false are true.</summary>
+    public static FrameColumn Both(FrameColumn a, FrameColumn b)
+    {
+        var x = Truths(a);
+        var y = Truths(b);
+        var result = new bool[x.Length];
+        for (var i = 0; i < result.Length; i++) result[i] = x[i] & y[i];
+        return FrameColumn.Bools("", result, null);
+    }
+
     /// <summary>The opposite of a column of true and false, or null if it is not all of those.</summary>
     public static FrameColumn? Not(FrameColumn column)
     {
