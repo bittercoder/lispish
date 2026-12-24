@@ -26,7 +26,7 @@ public static class CommandLine
                 output.WriteLine(Usage);
                 return 0;
             case "--version":
-                output.WriteLine($"lispish {typeof(CommandLine).Assembly.GetName().Version!.ToString(3)}");
+                output.WriteLine($"lispish {LispishVersion.Current}");
                 return 0;
             default:
                 errors.WriteLine($"lispish: there is no {args[0]} option");

@@ -34,7 +34,7 @@ internal sealed class FlowMetrics : IDisposable
 
     public FlowMetrics()
     {
-        _meter = new Meter(MeterName, typeof(FlowMetrics).Assembly.GetName().Version?.ToString());
+        _meter = new Meter(MeterName, LispishVersion.Current);
         _running = _meter.CreateUpDownCounter<int>("lispish.flow.running", "{flow}", "Flows that have started and not yet ended.");
         _duration = _meter.CreateHistogram<double>("lispish.flow.node.duration", "s", "The time a node's function took for one item, for each attempt.");
         Counter("lispish.flow.node.items.in", "{item}", "Items a node has taken from its inputs, or a source has pulled.", n => n.Read().In);

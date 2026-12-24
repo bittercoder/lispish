@@ -1,3 +1,4 @@
+using System.Reflection;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -23,12 +24,18 @@ public sealed class CommandLineTests
         Assert.Contains("lispish fmt", output);
     }
 
+    // Every project is given one version, so what these tests were built as is what lispish was.
+    private static string Built => typeof(CommandLineTests).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+
     [Fact]
-    public void The_version_is_given()
+    public void The_version_is_the_one_the_build_was_given()
     {
         var (status, output, _) = Options("--version");
         Assert.Equal(0, status);
-        Assert.Matches(@"^lispish \d+\.\d+\.\d+", output);
+        Assert.Equal($"lispish {Built}", output.TrimEnd());
+        // Releases are 0.x for now, and 1.0.0 is what .NET gives a build that sets no version.
+        Assert.StartsWith("0.", Built);
     }
 
     [Theory]

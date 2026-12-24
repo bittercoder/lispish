@@ -5,6 +5,9 @@
     <LispishFramework Condition="'$(LispishFramework)' == ''">net11.0</LispishFramework>
     <!-- A program built for one release runs on a machine that has only a later one. -->
     <RollForward>Major</RollForward>
+    <!-- The version of every project, and what lispish says it is. A release build passes its tag's number in place of
+         this, as -p:Version=0.2.0 or -p:Version=0.2.0-rc.1. -->
+    <Version>0.1.0</Version>
     <!-- A warning fails the build, so none are left to pile up. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- But for NuGet's audit of packages: an advisory can be published at any time, with no change here. -->
