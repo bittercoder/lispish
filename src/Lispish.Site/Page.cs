@@ -220,7 +220,7 @@ public sealed record Page(
             return $"<span class=\"lispish-rule lispish-rule-{name}\">{match.Value}</span>";
         });
 
-    // A lisp fence is an example to run, unless it says no-run. Other code is left as Markdig writes it.
+    // A lisp fence is an example to run, unless it says no-run or show. Code of no known language is left as Markdig writes it.
     private sealed class FenceRenderer(string path, Func<string, IReadOnlyList<PlaygroundOutput>?>? run) : HtmlObjectRenderer<CodeBlock>
     {
         private readonly CodeBlockRenderer _plain = new();
@@ -303,21 +303,14 @@ public sealed record Page(
                 return;
             }
 
-            if (block is FencedCodeBlock { Info: "csharp" or "clojure" } other)
+            if (block is FencedCodeBlock
+                {
+                    Info: "csharp" or "clojure" or "commonlisp" or "sh" or "bash" or "shell" or "json" or "js" or "lua"
+                } other)
             {
                 renderer.EnsureLine();
                 renderer.Write($"<pre><code class=\"language-{other.Info}\">")
                     .Write(Highlight.Html(other.Info, other.Lines.ToString().TrimEnd('\n', '\r')))
-                    .Write("\n</code></pre>");
-                renderer.WriteLine();
-                return;
-            }
-
-            if (block is FencedCodeBlock { Info: "sh" or "bash" or "shell" } shell)
-            {
-                renderer.EnsureLine();
-                renderer.Write($"<pre><code class=\"language-{shell.Info}\">")
-                    .Write(Highlight.Html("sh", shell.Lines.ToString().TrimEnd('\n', '\r')))
                     .Write("\n</code></pre>");
                 renderer.WriteLine();
                 return;
@@ -344,20 +337,14 @@ public sealed record Page(
             if (option is not ("" or "no-run" or "show"))
                 throw new SiteException($"{path}:{fence.Line + 1}: a lisp fence may only say no-run or show, not '{option}'");
 
-            // Code that is shown coloured and in a frame, as an example is, but is not run: the reference is made of it.
-            if (option == "show")
+            // Code that is not run is coloured and in a frame, as an example is. The reference is made of show.
+            if (option is "show" or "no-run")
             {
                 renderer.EnsureLine();
                 renderer.Write("<div class=\"lispish-code\"><pre><code>")
                     .Write(ExampleHtml.Code(fence.Lines.ToString().TrimEnd()))
                     .Write("</code></pre></div>");
                 renderer.WriteLine();
-                return;
-            }
-
-            if (option == "no-run")
-            {
-                _plain.Write(renderer, block);
                 return;
             }
 

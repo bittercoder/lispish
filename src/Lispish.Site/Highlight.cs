@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 namespace Lispish.Site;
 
 /// <summary>
-/// Colours C# and Clojure roughly, by what each piece looks like, so that an example of either beside Lispish is easier
-/// to read. It does not parse, so it is wrong now and then, which is what a reader of a short example can forgive.
+/// Colours code that is not Lispish roughly, by what each piece looks like, so that an example of it is easier to read.
+/// It does not parse, so it is wrong now and then, which is what a reader of a short example can forgive.
 /// </summary>
 public static partial class Highlight
 {
@@ -18,6 +18,9 @@ public static partial class Highlight
         "clojure" or "commonlisp" => Colour(ClojurePieces, code, ClojureClass),
         "sh" or "bash" or "shell" => Colour(ShellPieces, code, ShellClass),
         "repl" => Repl(code),
+        "json" => Colour(JsonPieces, code, ShellClass),
+        "js" => Colour(ScriptPieces, code, (piece, _) => Word(piece, ScriptKeywords)),
+        "lua" => Colour(LuaPieces, code, (piece, _) => Word(piece, LuaKeywords)),
         _ => WebUtility.HtmlEncode(code)
     };
 
@@ -54,6 +57,46 @@ public static partial class Highlight
         |(?<head>(?<=^|\|\s*|&&\s*|;\s*)[\w./~-]+)
         """, RegexOptions.Multiline | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex ShellPieces { get; }
+
+    // With the comments that editors allow in their settings. A string that names a member is coloured as a head is.
+    [GeneratedRegex("""
+        (?<comment>//[^\n]*|/\*.*?\*/)
+        |(?<head>"(?:[^"\\\n]|\\.)*"(?=\s*:))
+        |(?<string>"(?:[^"\\\n]|\\.)*")
+        |(?<number>-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)
+        |(?<keyword>\b(?:true|false|null)\b)
+        """, RegexOptions.Singleline | RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex JsonPieces { get; }
+
+    private static readonly HashSet<string> ScriptKeywords = new(
+        ("async await break case catch class const continue default delete else export extends false finally for from " +
+         "function if import in instanceof let new null of return super switch this throw true try typeof undefined var " +
+         "void while yield").Split(' '));
+
+    [GeneratedRegex("""
+        (?<comment>//[^\n]*|/\*.*?\*/)
+        |(?<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)
+        |(?<number>\b\d[\d_]*(?:\.\d+)?\b)
+        |(?<word>\b[A-Za-z_]\w*\b)
+        """, RegexOptions.Singleline | RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex ScriptPieces { get; }
+
+    private static readonly HashSet<string> LuaKeywords = new(
+        ("and break do else elseif end false for function goto if in local nil not or repeat return then true until " +
+         "while").Split(' '));
+
+    [GeneratedRegex("""
+        (?<comment>--[^\n]*)
+        |(?<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')
+        |(?<number>\b\d+(?:\.\d+)?\b)
+        |(?<word>\b[A-Za-z_]\w*\b)
+        """, RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex LuaPieces { get; }
+
+    // A word is coloured where it is a keyword of its language, and every other piece by what it is.
+    private static string? Word(Match piece, HashSet<string> keywords) => piece.Groups["word"].Success
+        ? keywords.Contains(piece.Value) ? "tok-keyword" : null
+        : ShellClass(piece, "");
 
     private static string? ShellClass(Match piece, string code) => piece.Groups.Keys
         .Where(name => name != "0" && piece.Groups[name].Success).Select(name => $"tok-{name}").First();

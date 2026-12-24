@@ -81,4 +81,38 @@ public class HighlightTests
     [Fact]
     public void AReplFence_IsShownInTheFrameOfCode() => Assert.Contains("<div class=\"lispish-code\"><pre><code",
         Page.Parse("index.md", "# T\n\n```repl\nlispish> 1\n1\n```\n", _ => null).Body);
+
+    [Theory]
+    [InlineData("{\"a\": \"b\"}", "{<span class=\"tok-head\">&quot;a&quot;</span>: <span class=\"tok-string\">&quot;b&quot;</span>}")]
+    [InlineData("[1.5, true, null]", "[<span class=\"tok-number\">1.5</span>, <span class=\"tok-keyword\">true</span>, <span class=\"tok-keyword\">null</span>]")]
+    [InlineData("// note", "<span class=\"tok-comment\">// note</span>")]
+    public void Json_IsColoured(string code, string html) => Assert.Equal(html, Highlight.Html("json", code));
+
+    [Theory]
+    [InlineData("const x = 'a';", "<span class=\"tok-keyword\">const</span> x = <span class=\"tok-string\">&#39;a&#39;</span>;")]
+    [InlineData("render(x) // y", "render(x) <span class=\"tok-comment\">// y</span>")]
+    public void JavaScript_IsColoured(string code, string html) => Assert.Equal(html, Highlight.Html("js", code));
+
+    [Theory]
+    [InlineData("local x = \"a\" -- y", "<span class=\"tok-keyword\">local</span> x = <span class=\"tok-string\">&quot;a&quot;</span> <span class=\"tok-comment\">-- y</span>")]
+    public void Lua_IsColoured(string code, string html) => Assert.Equal(html, Highlight.Html("lua", code));
+
+    [Theory]
+    [InlineData("json", "1", "tok-number")]
+    [InlineData("js", "const a", "tok-keyword")]
+    [InlineData("lua", "local a", "tok-keyword")]
+    public void TheseFences_AreColouredOnAPage(string language, string code, string cls) => Assert.Contains(cls,
+        Page.Parse("index.md", $"# T\n\n```{language}\n{code}\n```\n", _ => null).Body);
+
+    [Fact]
+    public void ALispFenceThatIsNotRun_IsColouredAsAnExampleIs_AndIsNoExample()
+    {
+        var page = Page.Parse("index.md", "# T\n\n```lisp no-run\n(define x 1) ; one\n```\n", _ => null);
+
+        Assert.Contains("<div class=\"lispish-code\"><pre><code>", page.Body);
+        Assert.Contains("<span class=\"lispish-head\">define</span>", page.Body);
+        Assert.Contains("<span class=\"lispish-comment\">; one</span>", page.Body);
+        Assert.DoesNotContain("lispish-example", page.Body);
+        Assert.Empty(page.Examples);
+    }
 }

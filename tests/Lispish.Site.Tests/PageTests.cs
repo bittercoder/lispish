@@ -22,7 +22,6 @@ public class PageTests
     }
 
     [Theory]
-    [InlineData("lisp no-run")]
     [InlineData("sh")]
     [InlineData("")]
     public void OtherFences_AreOnlyShown(string info)
