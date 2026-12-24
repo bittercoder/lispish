@@ -1,0 +1,9 @@
+error: Expected a frame
+  ┌─ frames-agg-not-a-frame.lsp:2:8
+  │
+2 │ (f/agg '() :k '())
+  │        ^^^ this is a List
+
+f/agg: expected a frame or a grouped frame, but was given ()
+
+Give it a frame, or what f/group-by returns.

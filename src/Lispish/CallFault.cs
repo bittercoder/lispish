@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 
 namespace Lispish;
 
@@ -66,7 +67,7 @@ internal readonly record struct Spot(int Argument, string? Option, object[] Path
 /// What a function of a built-in module says is wrong with a call of it, before what was written there is known. The
 /// call is found once the error is out of the module (see <see cref="EvalException.Located"/>).
 /// </summary>
-internal sealed record CallFault(Spot At, string Title, string Label)
+internal sealed partial record CallFault(Spot At, string Title, string Label)
 {
     private const int MaxCorrection = 80; // characters of a corrected call that is worth showing
 
@@ -106,10 +107,15 @@ internal sealed record CallFault(Spot At, string Title, string Label)
     public static string? Rewrite(string sentence, List call, int argument, string? code)
     {
         var items = call.Select(Blame.Shown).ToList();
+        // A call that a macro made is not what was written, and has names that are no one's to type.
+        if (items.Any(item => InternalName().IsMatch(item))) return null;
         if (argument + 1 >= items.Count) items.Add(code!);
         else if (code is null) items.RemoveAt(argument + 1);
         else items[argument + 1] = code;
         var corrected = $"({string.Join(' ', items)})";
         return corrected.Length > MaxCorrection ? null : $"{sentence}\n\n    {corrected}";
     }
+
+    [GeneratedRegex(@"(?<![\w~%])%[a-zA-Z]")]
+    private static partial Regex InternalName();
 }
