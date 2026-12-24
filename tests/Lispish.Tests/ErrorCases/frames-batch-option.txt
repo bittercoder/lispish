@@ -7,3 +7,5 @@ error: Unknown option
 f/batch: there is no option :timout; the options are :timeout :buffer
 
 Did you mean :timeout?
+
+    (f/batch 2 :timeout 5 df)

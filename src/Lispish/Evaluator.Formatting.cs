@@ -28,8 +28,13 @@ public partial class Evaluator
         }
     });
 
+    private static EvalException NotText(string name, IReadOnlyList<SExprBase> args, int index) =>
+        EvalException.Blaming($"{name}: expected a string, got {args[index].ToSyntax()}",
+            new Blame(index, name, "String", args[index]) { Hint = "Give the code as a string, as in \"(+ 1 2\"." });
+
     private void DefineFormatCode() => DefineBuiltin("format-code", args =>
     {
+        if (args is [not StringValue, ..]) throw NotText("format-code", args, 0);
         var width = args switch
         {
             [StringValue] => (int?)null,
@@ -61,6 +66,7 @@ public partial class Evaluator
 
         DefineBuiltin("parinfer-next-indent", args =>
         {
+            if (args is [not StringValue, _]) throw NotText("parinfer-next-indent", args, 0);
             if (args is not [StringValue text, IntValue { Value: >= 0 and <= int.MaxValue } position])
                 throw EvalException.Misused("parinfer-next-indent expects (parinfer-next-indent text position)");
             return new StringValue(Parinfer.NextIndent(text.Value, (int)position.Value));
@@ -77,7 +83,9 @@ public partial class Evaluator
         DefineBuiltin(name, args =>
         {
             var texts = smart ? 2 : 1;
-            if (args.Count < texts || args.Take(texts).Any(a => a is not StringValue) || (args.Count - texts) % 2 != 0)
+            for (var i = 0; i < Math.Min(texts, args.Count); i++)
+                if (args[i] is not StringValue) throw NotText(name, args, i);
+            if (args.Count < texts || (args.Count - texts) % 2 != 0)
                 throw EvalException.Misused(usage);
             int? cursor = null, previousCursor = null;
             for (var i = texts; i < args.Count; i += 2)

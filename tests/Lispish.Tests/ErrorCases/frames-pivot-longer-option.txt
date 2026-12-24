@@ -7,3 +7,5 @@ error: Unknown option
 f/pivot-longer: there is no option :name-to; the options are :names-to :values-to
 
 Did you mean :names-to?
+
+    (f/pivot-longer t #(:units) :names-to :x)

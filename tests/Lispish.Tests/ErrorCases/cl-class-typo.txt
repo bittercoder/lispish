@@ -6,6 +6,8 @@ error: Unknown class
 
 Did you mean point? The classes are point.
 
+    (make-instance 'point)
+
 Called from:
 
     cl-class-typo.lsp:3:1, calling make-instance

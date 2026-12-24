@@ -1,9 +1,15 @@
-error: Wrong part
-  ┌─ shape-parinfer-options.lsp:1:1
+error: Type mismatch
+  ┌─ shape-parinfer-options.lsp:1:18
   │
 1 │ (parinfer-indent 5)
-  │ ^^^^^^^^^^^^^^^^^^^ this is not how parinfer-indent is written
+  │                  ^ this is an Integer
 
-parinfer-indent is written:
+The parinfer-indent function expects this argument to be of this type:
 
-    (parinfer-indent text [:cursor position])
+    String
+
+But this argument has this value:
+
+    5
+
+Give the code as a string, as in "(+ 1 2".

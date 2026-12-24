@@ -681,7 +681,7 @@
   (check-arg graph (%flow-graph? graph) "a flow graph" :hint "flow and flow/graph make one.")
   (let (given (%flow-pairs options)
         _ (doseq (k (keys given))
-            (unless (equals k :name) (raise-error (str "flow/start: unknown option " (pr-str k) ", the option is :name"))))
+            (unless (equals k :name) (%unknown-option "flow/start" k (list :name) nil)))
         _ (flow/check graph)
         _ (%frun-check-startable graph)
         flat (flow/inline graph)

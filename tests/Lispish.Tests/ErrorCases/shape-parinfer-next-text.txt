@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ shape-parinfer-next-text.lsp:1:23
+  │
+1 │ (parinfer-next-indent 5 0)
+  │                       ^ this is an Integer
+
+The parinfer-next-indent function expects this argument to be of this type:
+
+    String
+
+But this argument has this value:
+
+    5
+
+Give the code as a string, as in "(+ 1 2".

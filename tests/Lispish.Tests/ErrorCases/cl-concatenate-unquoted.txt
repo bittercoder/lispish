@@ -1,0 +1,9 @@
+error: Unbound symbol
+  ┌─ cl-concatenate-unquoted.lsp:2:14
+  │
+2 │ (concatenate string "a" "b")
+  │              ^^^^^^ nothing is named string
+
+The type is given by its name, so quote it: (concatenate 'string ...).
+
+    (concatenate 'string "a" "b")

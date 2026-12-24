@@ -31,12 +31,17 @@ public sealed partial class Evaluator
         {
             if (items[i] is not KeywordValue keyword || !known.Contains(keyword.Name))
             {
-                var near = items[i] is KeywordValue word ? Suggest.DidYouMeanKeyword(word.Name, known) : null;
-                throw About($"{function}: there is no option {Blame.Shown(items[i])}; the options are {string.Join(" ", list)}",
-                    Spot.Arg(first + i), "Unknown option", $"{function} has no {Blame.Shown(items[i])} option",
-                    near ?? (known.Length == 1
-                        ? $"Its only option is {list[0]}."
-                        : $"Its options are {Suggest.Join(list)}."));
+                var word = items[i] as KeywordValue;
+                var near = word is null ? null : Suggest.DidYouMeanKeyword(word.Name, known);
+                throw EvalException.About(
+                    $"{function}: there is no option {Blame.Shown(items[i])}; the options are {string.Join(" ", list)}",
+                    new CallFault(Spot.Arg(first + i), "Unknown option", $"{function} has no {Blame.Shown(items[i])} option")
+                    {
+                        Hint = near ?? (known.Length == 1
+                            ? $"Its only option is {list[0]}."
+                            : $"Its options are {Suggest.Join(list)}."),
+                        Rename = word is null ? null : (word.Name, Suggest.Similar(word.Name, known))
+                    });
             }
 
             if (i + 1 == items.Count)
@@ -125,10 +130,13 @@ public sealed partial class Evaluator
             };
             how = kind.Value is KeywordValue && kinds.Contains(meant)
                 ? meant
-                : throw About(
+                : throw EvalException.About(
                     $"{function}: :how is :inner, :left, :right, :full, :semi or :anti, but was given {Blame.Shown(kind.Value)}",
-                    Spot.Arg(kind.Argument), "Unknown kind of join", "this is not a kind of join",
-                    Suggest.DidYouMeanKeyword(meant, kinds) ?? Kinds);
+                    new CallFault(Spot.Arg(kind.Argument), "Unknown kind of join", "this is not a kind of join")
+                    {
+                        Hint = Suggest.DidYouMeanKeyword(meant, kinds) ?? Kinds,
+                        Rename = kind.Value is KeywordValue ? (meant, Suggest.Similar(meant, kinds)) : null
+                    });
         }
 
         var suffix = "-right";
@@ -464,12 +472,15 @@ public sealed partial class Evaluator
                 summary = kind;
             else if (IsFunction(how.Value)) combine = how.Value;
             else
-                throw About(
+                throw EvalException.About(
                     $"{function}: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, "
                     + $"but was given {Blame.Shown(how.Value)}",
-                    Spot.Arg(how.Argument), "Unknown way to combine", "this is not a way to combine values",
-                    (how.Value is KeywordValue near ? Suggest.DidYouMeanKeyword(near.Name, ways) : null)
-                    ?? "Use :sum, :mean, :min, :max, :median, :count, :first, :last or a function of a vector.");
+                    new CallFault(Spot.Arg(how.Argument), "Unknown way to combine", "this is not a way to combine values")
+                    {
+                        Hint = (how.Value is KeywordValue near ? Suggest.DidYouMeanKeyword(near.Name, ways) : null)
+                            ?? "Use :sum, :mean, :min, :max, :median, :count, :first, :last or a function of a vector.",
+                        Rename = how.Value is KeywordValue way ? (way.Name, Suggest.Similar(way.Name, ways)) : null
+                    });
         }
 
         var rowGrouper = new FrameGrouper(kept.Length);

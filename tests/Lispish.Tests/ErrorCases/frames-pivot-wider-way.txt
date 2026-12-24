@@ -7,3 +7,5 @@ error: Unknown way to combine
 f/pivot-wider: :combine is a function or :sum, :mean, :min, :max, :median, :count, :first or :last, but was given :summ
 
 Did you mean :sum?
+
+    (f/pivot-wider s :names-from :fruit :values-from :units :combine :sum)

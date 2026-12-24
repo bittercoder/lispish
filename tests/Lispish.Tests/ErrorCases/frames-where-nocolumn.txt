@@ -7,3 +7,5 @@ error: Unknown column
 f/where: there is no column :unit; the columns are :fruit :units. To mean the keyword itself, write (lit :unit)
 
 Did you mean :units?
+
+    (f/where s (> :units 1))

@@ -170,8 +170,11 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Gives a .NET type another name in this scope.</summary>
-    public void DefineAlias(string name, string type) =>
+    public void DefineAlias(string name, string type)
+    {
         LazyInitializer.EnsureInitialized(ref _aliases)[name] = type;
+        NoteType(name);
+    }
 
     /// <summary>The type's name that an alias stands for, in this scope or the nearest enclosing one.</summary>
     public bool TryLookupAlias(string name, out string type)
@@ -220,7 +223,24 @@ public sealed class Environment(Environment? parent = null)
     }
 
     /// <summary>Binds (or rebinds) a record type's name in this scope.</summary>
-    public void DefineType(RecordType type) => LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
+    public void DefineType(RecordType type)
+    {
+        LazyInitializer.EnsureInitialized(ref _types)[type.Name] = type;
+        NoteType(type.Name);
+    }
+
+    // The names that have been given to types in any scope, kept at the top, for typep to know a type's name by.
+    private ConcurrentDictionary<string, bool>? _named;
+
+    private void NoteType(string name)
+    {
+        var top = this;
+        while (top.Parent is { } outer) top = outer;
+        LazyInitializer.EnsureInitialized(ref top._named)[name] = true;
+    }
+
+    /// <summary>Whether a type has been given this name anywhere under this scope, which is the top one.</summary>
+    internal bool IsTypeNamed(string name) => _named?.ContainsKey(name) == true;
 
     /// <summary>Finds a record type in this scope or the nearest enclosing one that has it.</summary>
     public bool TryLookupType(string name, out RecordType type)

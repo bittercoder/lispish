@@ -2,14 +2,6 @@ error: Unknown option
   ┌─ chan-onto-option.lsp:1:31
   │
 1 │ (onto-chan! (chan 1) (list 1) :keep)
-  │                               ^^^^^ onto-chan! has no such option
+  │                               ^^^^^ onto-chan! has no :keep option
 
-onto-chan!: unknown option :keep
-
-The onto-chan! function expects this argument to be:
-
-    :keep-open, its only option
-
-But this argument has this value:
-
-    :keep
+Its only option is :keep-open.

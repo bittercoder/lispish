@@ -1,9 +1,15 @@
-error: Wrong part
-  ┌─ shape-format-code.lsp:1:1
+error: Type mismatch
+  ┌─ shape-format-code.lsp:1:14
   │
 1 │ (format-code 5)
-  │ ^^^^^^^^^^^^^^^ this is not how format-code is written
+  │              ^ this is an Integer
 
-format-code is written:
+The format-code function expects this argument to be of this type:
 
-    (format-code text [:width columns])
+    String
+
+But this argument has this value:
+
+    5
+
+Give the code as a string, as in "(+ 1 2".

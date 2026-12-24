@@ -1,0 +1,9 @@
+error: Unknown option
+  ┌─ ch-unknown-option-near.lsp:1:13
+  │
+1 │ (ch/map inc :paralel 2 (to-chan (list 1)))
+  │             ^^^^^^^^ ch/map has no :paralel option
+
+Did you mean :parallel?
+
+    (ch/map inc :parallel 2 (to-chan (list 1)))

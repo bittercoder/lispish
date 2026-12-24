@@ -1,0 +1,9 @@
+error: Unknown type
+  ┌─ cl-typep-unknown.lsp:2:11
+  │
+2 │ (typep 1 'integr)
+  │           ^^^^^^ typep knows no integr type
+
+Did you mean integer? The types are t, integer, rational, real, number, ratio, float, string, sequence, character and 9 more.
+
+    (typep 1 'integer)

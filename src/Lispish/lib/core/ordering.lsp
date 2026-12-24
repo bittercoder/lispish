@@ -35,7 +35,23 @@
                     (let (half (/ (count xs) 2)
                           middle (int half))
                       (merge (split (take middle xs)) (split (drop middle xs)) (list))))))
-    (apply list (split (apply list (cached-seq items))))))
+    (let (all (apply list (cached-seq items)))
+      (if (empty? more)
+          (try (apply list (split all))
+            (catch System.Exception e (%sort-refused all x e)))
+          (apply list (split all))))))
+
+; What sort's own ordering refuses is the items given, so it is they that are marked.
+(define (%sort-refused all x e)
+  (let (odd (first (filter (lambda (item) (not (%comparable? (first all) item))) all)))
+    (raise-error (str "cannot order " (pr-str (first all)) " and " (pr-str odd))
+                 :title "Values that cannot be ordered" :blame x :label "these cannot be put in order"
+                 :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items)."
+                 :exception e)))
+
+(define (%comparable? a b)
+  (try (do (ordered? a b) true)
+    (catch System.Exception e false)))
 
 (define (%orderable? x)
   (or (number? x) (instance? (typeof System.Char) x)))

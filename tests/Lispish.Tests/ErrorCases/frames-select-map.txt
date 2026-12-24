@@ -8,6 +8,8 @@ f/select: there is no column :unit; the columns are :fruit :units
 
 Did you mean :units?
 
+    (println (map (lambda (d) (f/select d :units)) (list t)))
+
 Called from:
 
     frames-select-map.lsp:3:1, calling println

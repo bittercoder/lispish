@@ -178,12 +178,18 @@ public sealed partial class Evaluator
     }
 
     private static EvalException UnknownColumn(
-        string function, FrameValue frame, string wanted, Spot at, string? side = null) =>
-        About(side is null
+        string function, FrameValue frame, string wanted, Spot at, string? side = null)
+    {
+        var columns = frame.Columns.Select(c => c.Name).ToList();
+        return EvalException.About(side is null
                 ? $"{function}: there is no column :{wanted}; the columns are {ColumnList(frame)}"
                 : $"{function}: the {side} frame has no column :{wanted}; its columns are {ColumnList(frame)}",
-            at, "Unknown column", $"the {(side is null ? "" : side + " ")}frame has no :{wanted} column",
-            Suggest.DidYouMeanKeyword(wanted, frame.Columns.Select(c => c.Name)) ?? OneOfColumns(frame));
+            new CallFault(at, "Unknown column", $"the {(side is null ? "" : side + " ")}frame has no :{wanted} column")
+            {
+                Hint = Suggest.DidYouMeanKeyword(wanted, columns) ?? OneOfColumns(frame),
+                Rename = (wanted, Suggest.Similar(wanted, columns))
+            });
+    }
 
     private static string OneOfColumns(FrameValue frame) => frame.Width == 0
         ? "The frame has no columns."

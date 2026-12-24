@@ -7,3 +7,5 @@ error: Unknown column
 f/column: there is no column :unit; the columns are :fruit :units
 
 Did you mean :units?
+
+    (f/column s :units)

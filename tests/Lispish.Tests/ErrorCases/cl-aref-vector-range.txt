@@ -1,0 +1,13 @@
+error: Index out of range
+  ┌─ cl-aref-vector-range.lsp:2:14
+  │
+2 │ (aref #(1 2) 2)
+  │              ^ there is no such item
+
+aref: index 2 is outside the vector
+
+This argument has this value:
+
+    2
+
+Indexes count from 0, so the last here is 1.

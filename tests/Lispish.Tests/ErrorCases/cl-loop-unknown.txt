@@ -5,3 +5,5 @@ error: Unknown loop clause
   │                         ^^^^^^ loop has no colect clause
 
 Did you mean collect? The clauses are for, as, with, repeat, while, until, do, collect, append, sum and 7 more.
+
+    (loop for x in (list 1) collect x)

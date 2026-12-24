@@ -7,3 +7,5 @@ error: Unknown column
 f/pivot-wider: there is no column :fruity; the columns are :day :fruit :units
 
 Did you mean :fruit?
+
+    (f/pivot-wider s :names-from :fruit :values-from :units)

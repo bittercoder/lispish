@@ -85,7 +85,8 @@
   (let (step (lambda (self left out)
                (cond (empty? left) out
                      (not (some (lambda (o) (equals o (first left))) allowed))
-                     (throw (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
+                     (%unknown-option who (first left) allowed
+                                      (new System.ArgumentException (str who ": unknown option " (pr-str (first left)))))
                      (equals (first left) :keep-open) (self self (rest left) (assoc out :keep-open true))
                      (empty? (rest left)) (throw (new System.ArgumentException (str who ": " (first left) " needs a value")))
                      true (self self (drop 2 left) (assoc out (first left) (second left))))))

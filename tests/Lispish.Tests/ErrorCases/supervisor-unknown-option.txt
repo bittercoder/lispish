@@ -12,3 +12,5 @@ This argument has this value:
     :max-restart
 
 Did you mean :max-restarts? The options are :max-restarts and :per.
+
+    (define sup (spawn supervisor :one-for-one (list (child :a w)) :max-restarts 1))

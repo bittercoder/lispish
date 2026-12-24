@@ -5,3 +5,5 @@ error: Unknown slot option
   │                                ^^^^^^^^ a slot has no :acessor option
 
 Did you mean :accessor? The slot options are :accessor, :reader, :writer, :initarg, :initform, :documentation, :type and :allocation.
+
+    (defclass s () ((a :initarg :a :accessor s-a)))

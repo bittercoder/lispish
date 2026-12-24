@@ -1,0 +1,15 @@
+error: Unknown type
+  ┌─ cl-concatenate-unquoted-list.lsp:2:14
+  │
+2 │ (concatenate list (list 1) (list 2))
+  │              ^^^^ this is the function, not the type's name
+
+concatenate: the type is given by its name, so quote it, as in 'list
+
+This argument has this value:
+
+    #<builtin list>
+
+Write (concatenate 'list ...).
+
+    (concatenate 'list (list 1) (list 2))

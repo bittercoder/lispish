@@ -5,3 +5,5 @@ error: Unknown loop clause
   │             ^^^ loop's for has no frm word
 
 Did you mean from? The words after for and a name are in, across, =, from, upfrom, downfrom, to, upto, below, downto and 2 more.
+
+    (loop for x from 1 to 3 collect x)

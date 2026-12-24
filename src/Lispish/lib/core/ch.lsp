@@ -17,7 +17,7 @@
   (cond (empty? xs) {}
         (empty? (rest xs)) (%ch-fail who (str "option " (pr-str (first xs)) " has no value"))
         (not (keyword? (first xs))) (%ch-fail who (str "expected an option keyword, got " (pr-str (first xs))))
-        (not (some (lambda (k) (equals k (first xs))) allowed)) (%ch-fail who (str "unknown option " (first xs)))
+        (not (some (lambda (k) (equals k (first xs))) allowed)) (%unknown-option (str "ch/" who) (first xs) allowed nil)
         :else (assoc (%ch-pairs who allowed (rest (rest xs))) (first xs) (second xs))))
 
 (define (%ch-check-options who opts)

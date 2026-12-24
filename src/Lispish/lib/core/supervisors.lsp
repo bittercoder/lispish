@@ -131,6 +131,7 @@
                     (unless (some (lambda (k) (equals k key)) '(:max-restarts :per))
                       (raise-error (str "supervisor: unknown option " (pr-str key))
                                    :title "Unknown option" :blame options :item i :label "supervisor has no such option"
+                                   :fix (if (equals key :max-restart) ":max-restarts")
                                    :hint (str (if (equals key :max-restart) "Did you mean :max-restarts? " "")
                                               "The options are :max-restarts and :per.")))
                     (when (empty? (rest left))

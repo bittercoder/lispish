@@ -35,12 +35,44 @@ public sealed partial class Evaluator
             {
                 Explain = _ =>
                 {
-                    var near = Suggest.DidYouMean(Suggest.Similar(Said(word)!, known));
+                    var similar = Suggest.Similar(Said(word)!, known);
+                    var near = Suggest.DidYouMean(similar);
                     var all = $"The {what} are {Suggest.Join(known)}.";
                     return new Diagnostic(title)
                     {
                         Primary = new Label(default, label),
-                        Hint = near is null ? all : $"{near} {all}"
+                        Hint = near is null ? all : $"{near} {all}",
+                        Fixes = FixEdits.Renames(word.Position, Said(word)!, similar)
+                    };
+                }
+            };
+        });
+
+        // (%type-named? symbol): whether the program or .NET has a type of this name, wherever it may be seen from.
+        DefineBuiltin("%type-named?", args =>
+            Boolean(args[0] is Symbol symbol && (_global.IsTypeNamed(symbol.Name) || DotNet.TryFindType(symbol.Name, out _))));
+
+        // (%unknown-option who word known exception): for a function that reads its own options, which are only values
+        // by then. The keyword is marked where the call that fails has it written, and put right there.
+        DefineBuiltin("%unknown-option", args =>
+        {
+            var (who, word) = (Said(args[0])!, args[1].ToSyntax());
+            var known = new System.Collections.Generic.List<string>();
+            for (var rest = AsSequence(args[2], "%unknown-option", 2); rest.TryUncons(out var item, out rest);)
+                known.Add(item.ToSyntax());
+            var cause = (args[3] as DotNetObject)?.Value as Exception;
+            throw new EvalException($"{who}: unknown option {word}", default, cause)
+            {
+                Explain = call =>
+                {
+                    var written = WordIn(call, word);
+                    var similar = Suggest.Similar(word, known);
+                    return new Diagnostic("Unknown option")
+                    {
+                        Primary = new Label(written, $"{who} has no {word} option"),
+                        Hint = Suggest.DidYouMean(similar)
+                            ?? (known.Count == 1 ? $"Its only option is {known[0]}." : $"Its options are {Suggest.Join(known)}."),
+                        Fixes = written.IsKnown ? FixEdits.Renames(written, word, similar) : []
                     };
                 }
             };
@@ -67,6 +99,26 @@ public sealed partial class Evaluator
                 }
             };
         });
+
+        // Where a word is written among the items of the call at a position, or nowhere if it is not there to be seen.
+        static SourcePosition WordIn(SourcePosition call, string word)
+        {
+            if (SourceStore.Find(call) is not { } source || Fix.OffsetOf(source.Text, call) is not { } start
+                || Parser.EndOfExpression(source.Text, start) is not { } end)
+                return default;
+            try
+            {
+                if (Parser.ParseAll(source.Text[start..end]) is not [List form]) return default;
+                var found = form.FirstOrDefault(item => item.Position.IsKnown && item.ToSyntax() == word)?.Position
+                    ?? default;
+                return !found.IsKnown ? default
+                    : call.Moved(call.Line + found.Line - 1, found.Line == 1 ? call.Column + found.Column - 1 : found.Column);
+            }
+            catch (ParseException)
+            {
+                return default;
+            }
+        }
 
         static string? Said(SExprBase value) => value switch
         {

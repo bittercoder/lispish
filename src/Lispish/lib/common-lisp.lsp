@@ -209,6 +209,11 @@
   (if (equals type 'string)
     (apply str sequences)
     (do
+      (when (or (equals type list) (equals type vector))
+        (raise-error (str "concatenate: the type is given by its name, so quote it, as in '" (if (equals type list) "list" "vector"))
+                     :title "Unknown type" :blame type :label "this is the function, not the type's name"
+                     :fix (if (equals type list) "'list" "'vector") :confidence :certain
+                     :hint (str "Write (concatenate '" (if (equals type list) "list" "vector") " ...).")))
       (unless (or (equals type 'list) (equals type 'vector))
         (%unknown-word type "Unknown type" "concatenate expects the type string, list or vector"
                        (str "concatenate cannot make " (pr-str type)) (list "string" "list" "vector")
@@ -301,10 +306,21 @@
 
 (define (type-of x) (first (cl-types x)))
 
+; The names that cl-types gives, apart from those of records and .NET types.
+(define cl-type-names
+  '(t integer rational real number ratio float string sequence character symbol keyword boolean null list cons vector
+    array function))
+
 (define (cl-typep x type)
   (if (list? type)
     (cl-compound-type x type)
-    (or (equals type 't) (equals type true) (not (empty? (member type (cl-types x)))))))
+    (if (or (equals type 't) (equals type true) (not (empty? (member type (cl-types x)))))
+      true
+      ; A name that no type has is a mistake, and not merely a type that x is not.
+      (if (and (symbol? type) (not (member type cl-type-names)) (not (%type-named? type)))
+        (%unknown-word type "Unknown type" (str "typep: there is no type " (pr-str type))
+                       (str "typep knows no " (pr-str type) " type") (map str cl-type-names) "types")
+        false))))
 ; (typep x 'type) is a macro so that (satisfies f), which names a function, can be turned into that function where the
 ; type is written out; any other type, including one that is not written out, goes to the function cl-typep.
 ; What typep and typecase call, whose name a trace leaves out.
@@ -622,7 +638,13 @@
 
 (define (aref array & indexes)
   (if (or (vector? array) (list? array))
-    (nth (first indexes) array)
+    (do
+      (define found (cl-from array (first indexes)))
+      (if (empty? found)
+        (raise-error (cl-outside "aref" array (first indexes))
+                     :title "Index out of range" :blame indexes :item 0 :label "there is no such item"
+                     :hint (cl-last-index array) :exception (new System.ArgumentOutOfRangeException "index"))
+        (first found)))
     (do
       (check-arg array (not (or (nil? array) (number? array) (string? array))) "an array, list or vector")
       (try
@@ -638,14 +660,32 @@
                        :title "Index out of range" :blame indexes :item 0 :label "the array has no such element"
                        :hint "Indexes count from 0." :exception e))))))
 
+; The item of a list or vector at an index it has, for elt and aref.
+(define (cl-from sequence index)
+  (if (and (integer? index) (>= index 0)) (drop index sequence) (list)))
+(define (cl-outside who sequence index)
+  (str who ": index " index " is outside the " (if (vector? sequence) "vector" "list")))
+(define (cl-last-index sequence)
+  (if (empty? sequence)
+    "It is empty, so it has no item at any index."
+    (str "Indexes count from 0, so the last here is " (- (count sequence) 1) ".")))
+
 (define (elt sequence index)
-  (if (string? sequence)
-    (try (.Chars sequence index)
-      (catch System.IndexOutOfRangeException e
-        (raise-error (str "elt: index " index " is outside the string")
-                     :title "Index out of range" :blame index :label "the string has no such character"
-                     :hint "Indexes count from 0." :exception e)))
-    (aref sequence index)))
+  (if (or (vector? sequence) (list? sequence))
+    (do
+      (define found (cl-from sequence index))
+      (if (empty? found)
+        (raise-error (cl-outside "elt" sequence index)
+                     :title "Index out of range" :blame index :label "there is no such item"
+                     :hint (cl-last-index sequence) :exception (new System.ArgumentOutOfRangeException "index"))
+        (first found)))
+    (if (string? sequence)
+      (try (.Chars sequence index)
+        (catch System.IndexOutOfRangeException e
+          (raise-error (str "elt: index " index " is outside the string")
+                       :title "Index out of range" :blame index :label "the string has no such character"
+                       :hint "Indexes count from 0." :exception e)))
+      (aref sequence index))))
 
 ; The assignment behind (setf (aref array i...) value) and (setf (elt sequence i) value), which gives the value.
 (define (cl-aset! array indexes value)

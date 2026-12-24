@@ -1,0 +1,13 @@
+error: Index out of range
+  ┌─ cl-elt-vector-range.lsp:2:11
+  │
+2 │ (elt #(1) 5)
+  │           ^ there is no such item
+
+elt: index 5 is outside the vector
+
+This argument has this value:
+
+    5
+
+Indexes count from 0, so the last here is 0.

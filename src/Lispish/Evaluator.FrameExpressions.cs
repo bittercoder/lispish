@@ -479,11 +479,21 @@ public sealed partial class Evaluator
     {
         if (expression is ColumnExpression column && frame.Column(column.Name) is null)
         {
-            throw Wrong($"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
+            var names = frame.Columns.Select(c => c.Name).ToList();
+            var error = Wrong($"{verb}: there is no column :{column.Name}; the columns are {ColumnList(frame)}. "
                 + $"To mean the keyword itself, write (lit :{column.Name})", column.Written.Position,
                 "Unknown column", $"the frame has no :{column.Name} column",
-                Suggest.DidYouMeanKeyword(column.Name, frame.Columns.Select(c => c.Name))
+                Suggest.DidYouMeanKeyword(column.Name, names)
                 ?? $"{OneOfColumns(frame)} To mean the keyword itself, write (lit :{column.Name}).");
+            var at = column.Written.Position;
+            throw new EvalException(error.Detail, at)
+            {
+                Details = error.Details! with
+                {
+                    Fixes = FixEdits.Renames(at, column.Name, Suggest.Similar(column.Name, names))
+                },
+                InExpansion = true
+            };
         }
 
         foreach (var part in expression.Parts) RequireColumns(verb, frame, part);

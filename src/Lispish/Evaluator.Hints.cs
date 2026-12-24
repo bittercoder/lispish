@@ -170,6 +170,11 @@ public sealed partial class Evaluator
 
         if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;
+        if (name == "string" && SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
+            && source.Text[..offset].TrimEnd().EndsWith("(concatenate", StringComparison.Ordinal))
+            return ("The type is given by its name, so quote it: (concatenate 'string ...).",
+                Fix.Replace(at, "'string", "Did you mean 'string?") is { } quoted ? [quoted] : []);
+
         if (DotNet.TryFindType(ExpandAliases(name, env), out _))
             return ($"{name} is a .NET type. Write (new {name} ...) to make one, or {name}:Member for a static member.",
                 []);

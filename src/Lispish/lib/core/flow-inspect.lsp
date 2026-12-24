@@ -181,7 +181,7 @@
 (define (%fi-every who options)
   (let (given (%flow-pairs options)
         _ (doseq (k (keys given))
-            (unless (equals k :every) (raise-error (str who ": unknown option " (pr-str k) ", the option is :every"))))
+            (unless (equals k :every) (%unknown-option who k (list :every) nil)))
         every (or (get given :every) 500))
     (unless (and (integer? every) (pos? every)) (raise-error (str who ": :every is a number of milliseconds greater than zero, got " (pr-str every))))
     every))

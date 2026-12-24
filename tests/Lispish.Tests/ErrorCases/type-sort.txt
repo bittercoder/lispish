@@ -4,6 +4,10 @@ error: Values that cannot be ordered
 1 │ (sort (list 1 "a" :b))
   │ ^^^^^^^^^^^^^^^^^^^^^^ these cannot be put in order
 
-cannot order :b and "a"
+cannot order 1 and "a"
+
+It was given this value:
+
+    (1 "a" :b)
 
 Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items).

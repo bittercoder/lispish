@@ -6,6 +6,8 @@ error: Unknown type
 
 Did you mean string? The types it makes are string, list and vector.
 
+    (concatenate 'string "a" "b")
+
 Called from:
 
     cl-concatenate-type.lsp:2:1, calling concatenate

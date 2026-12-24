@@ -83,6 +83,9 @@ internal sealed partial record CallFault(Spot At, string Title, string Label)
     /// <summary>The other places that are part of it.</summary>
     public ImmutableArray<(Spot At, string Text)> Also { get; init; } = [];
 
+    /// <summary>A name that was written, and those that may have been meant by it, to offer in its place.</summary>
+    public (string Written, IReadOnlyList<string> Meant)? Rename { get; init; }
+
     /// <summary>What more there is to say, as when an error came from a function that the program gave.</summary>
     public Diagnostic? Whole { get; init; }
 
@@ -99,8 +102,10 @@ internal sealed partial record CallFault(Spot At, string Title, string Label)
             Secondary = [.. Whole?.Secondary ?? [], .. Also.Select(a => new Label(a.At.Find(call)?.Position ?? default, a.Text))
                 .Where(l => l.At.IsKnown && l.At != primary)],
             Text = message,
-            Hint = (call is null ? null : Corrected?.Invoke(call)) ?? Hint,
-            Fixes = call is null || Fixes is null ? Whole?.Fixes ?? [] : Fixes(call)
+            Fixes = call is not null && Fixes is not null ? Fixes(call)
+                : Rename is var (written, meant) && primary.IsKnown ? FixEdits.Renames(primary, written, meant)
+                : Whole?.Fixes ?? [],
+            Hint = (call is null ? null : Corrected?.Invoke(call)) ?? Hint
         };
     }
 

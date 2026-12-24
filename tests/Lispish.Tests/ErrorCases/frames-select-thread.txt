@@ -7,3 +7,6 @@ error: Unknown column
 f/select: there is no column :unit; the columns are :fruit :units
 
 Did you mean :units?
+
+    (-> t
+        (f/select :units))

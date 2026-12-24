@@ -8,6 +8,9 @@ f/select: there is no column :unit; the columns are :fruit :units
 
 Did you mean :units?
 
+    (define (g d)
+      (f/select d :units))
+
 Called from:
 
     frames-select-in-function.lsp:5:1, calling g

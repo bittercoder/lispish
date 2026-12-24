@@ -7,3 +7,5 @@ error: Unknown option
 f/join: there is no option :hwo; the options are :on :how :suffix
 
 Did you mean :how?
+
+    (f/join t t :on :units :how :left)
