@@ -11,6 +11,8 @@ error: Unbound symbol
   │    ^^^^ nothing is named totl
 
 Did you mean total?
+
+    (+ total 1)
 ```
 
 The script runner, the REPL, the examples on this site and `lispish-web` show errors this way. `lispish-web` writes an
@@ -101,6 +103,35 @@ also covers the items of `mutable-set` and `mutable-dict`, including a nil or re
 
 For your own functions, see [raising your own errors](raising-errors.md).
 
+## Fixes
+
+Some errors propose a **fix**: the line of your code, written the way it was probably meant.
+
+```text
+error: let takes names and values in one list
+  ┌─ input:1:7
+  │
+1 │ (let ((x 1)) x)
+  │       ^^^^^ this name and value are in a list of their own
+
+Write the names and values one after another. Did you mean:
+
+    (let (x 1) x)
+```
+
+Nothing changes your code. You copy the line yourself. If several names are near, each is shown on its own line.
+
+Fixes are proposed for:
+
+- misspelt names, members, types, keywords and exports
+- a name that another loaded module exports
+- the names of parameters or parts written before their values
+- `let` and `cond` written with a list around each pair
+- a bracket, quote or block comment that doesn't balance
+
+An error with no clear fix says what was expected instead. Your own errors [can offer fixes](raising-errors.md) too. A
+program that hosts Lispish [reads them as data](embedding-errors.md#your-own-errors).
+
 ## What code sees
 
 The drawing is only for display. An error from Lispish has a one-line `.Message` that ends in the line and column, and a
@@ -134,6 +165,9 @@ error: Parse error
   │          - a ) is probably missing here
 
 Line 3 is indented as if the list opened on line 1 had been closed.
+
+    (define (f x)
+      (+ x 1))
 ```
 
 If the indentation gives no clue, the suggestion is the end of the text. Other parse errors are helped too:

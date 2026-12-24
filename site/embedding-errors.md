@@ -102,7 +102,36 @@ Only the title of a `Diagnostic` is required:
 | `ExpectedIntro`, `Expected` | a sentence, then an indented value |
 | `ActualIntro`, `Actual` | a sentence, then an indented value |
 | `Hint` | a paragraph after those |
+| `Fixes` | each line as a `Fix` would leave it |
 | `Calls` | the "Called from" lines, filled in by the evaluator |
 
 A `Label` underlines the expression that starts at its position. Set `Length` to underline that many characters
 instead.
+
+A `Fix` has a `Title`, a list of `Edits` and a `Confidence`. An `Edit` replaces `Length` characters at a position with
+new text. `Fix.Apply(source, fix.Edits)` returns the changed source.
+
+An exception can offer fixes by implementing `IOffersFixes`. `Fix.Replace` puts code in place of the expression at a
+position, such as the call that failed.
+
+```csharp
+using Lispish;
+
+using var evaluator = new Evaluator();
+evaluator.Define("paint", args => args[0] is StringValue { Value: "red" } ? args[0] : throw new UnknownColour());
+
+try
+{
+    evaluator.EvalAll("""(paint "rde")""");
+}
+catch (EvalException e)
+{
+    Console.Error.WriteLine(DiagnosticRenderer.Render(e));
+}
+
+class UnknownColour() : Exception("there is no such colour"), IOffersFixes
+{
+    public IEnumerable<Fix> FixesFor(SourcePosition at) =>
+        Fix.Replace(at, """(paint "red")""") is { } fix ? [fix] : [];
+}
+```

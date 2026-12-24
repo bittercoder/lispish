@@ -77,6 +77,10 @@ over it and takes the same options. The message can be `nil`, to have one made f
 | `:label text` | the text under the underline, such as `this is a String` |
 | `:hint text` | a paragraph at the end |
 | `:exception exception` | a .NET exception to throw, so that `catch` can match its type |
+| `:fix code` | code to put in place of the blamed argument |
+| `:fixes codes` | a list of pieces of code, when more than one would do |
+| `:fix-title text` | what a single fix does. The default is `Replace ... with ...` |
+| `:confidence level` | `:certain`, `:likely` (the default) or `:suggestion`, for a single fix |
 
 ```lisp
 (define (area shape)
@@ -101,6 +105,28 @@ over it and takes the same options. The message can be `nil`, to have one made f
   (catch OutOfRange e (.Limit e)))
 ;=> 100
 ```
+
+A **fix** is shown as your line with the new code in place of the argument. Give the code as a string.
+
+```lisp
+(define (set-volume level)
+  (check-arg level (<= level 10) "a number from 0 to 10" :fix "10")
+  level)
+
+(set-volume 11)
+;error> set-volume: expected a number from 0 to 10, got 11
+```
+
+The error ends like this:
+
+```text
+Replace 11 with 10
+
+    (set-volume 10)
+```
+
+If there's a `:hint`, it introduces the code in place of the title. `:fix` needs `:blame`. No fix is shown when there's
+no expression for the argument.
 
 ## Where the underline goes
 

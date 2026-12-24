@@ -43,7 +43,7 @@ Did you mean ...?                          <- what to do now: a hint, with corre
 | Other places | `Secondary` | Where the other half is: the definition, the first duplicate, the `(` left open, the `spawn` |
 | Explanation | `Text` | Why, when the title and label don't say. One or two sentences |
 | Expected, given | `Expected`, `ActualIntro`, `Actual` | Lispish type names and values |
-| Fix | `Hint` | A concrete change, with the code |
+| Fix | `Hint`, `Fixes` | A concrete change, with the code. An exact edit is a [fix](#fixes) |
 | One line | exception message (`.Detail`) | What `catch` sees. `form: what's wrong, with the value`. Stands alone |
 
 A docs link belongs in the hint only when the fix needs a page to explain (flows, sharing between processes). There is
@@ -86,7 +86,7 @@ no member for a link and no error codes yet, so don't invent a format.
 | C#, more to say | `new EvalException(message, at) { Explain = where => new Diagnostic(...) { ... } }` |
 | C#, a name that isn't known | `Suggest.Similar`, `Suggest.DidYouMean`, `Suggest.Join` |
 | C#, a special form with the wrong shape | `BadForm(message, form, env)`, and add the form to `PartsOf` in `Evaluator.PartWords.cs` |
-| Text that doesn't parse | a case in `ParseDiagnostics.Describe`, and the matching quick fix in `CodeActions.cs` |
+| Text that doesn't parse | a case in `ParseDiagnostics.Describe` with its repair, and the matching quick fix in `CodeActions.cs` |
 
 - Put costly work (suggestions, rereading source) in `Explain`. It runs only when the error is shown, so a `try` that
   catches the error pays nothing.
@@ -325,23 +325,37 @@ first so the reader sees Lispish terms.
 | `catch`, exit reasons | the message and `.Detail` | One line, no library names |
 | A host program | `EvalException.Diagnostic` | See `site/embedding-errors.md` |
 
-## Fixes: today and designed
+## Fixes
 
-**Today** there's no fix object. Offer fixes as text: `Hint`, or `Expected` with `ExpectedIntro = "Did you mean:"` for
-corrected code. `Evaluator.Corrections.cs` is the model: it rewrites the reader's own form, and gives nothing unless
-the result has the right shape and is under `MaxCorrection` characters. Editor quick fixes exist for brackets, quotes,
-block comments and exports only, in `CodeActions.cs`.
+**Propose a fix wherever one exact edit would put the error right.** `Diagnostic.Fixes` holds them. Each has a `Title`
+(read on its own, as in an editor's quick fix list), `Edits` (position, length, new text) and a `Confidence`.
 
-**Designed, NOT BUILT** - don't write code that assumes these exist:
+| Confidence | Means | The corpus test |
+| --- | --- | --- |
+| `Certain` | only one thing could have been meant, and the result was checked to fit (`then`/`else` in `if`) | applies it, and nothing may go wrong |
+| `Likely` | one good guess: the only near name, the indentation's `)` | applies it, and the error's title must be gone |
+| `Suggestion` | one of several, changes meaning, or has a `<placeholder>` | only checks that the result reads |
 
-- `Diagnostic.Fixes`: description, edits (position, length, new text) and confidence `Certain`, `Likely` or
-  `Suggestion`. Written once, used by the terminal, REPL, editor, browser and JSON output.
-- `raise-error ... :fix "(set-volume 10)"`, and a way for .NET exceptions to offer fixes.
-- A test helper that applies each `Certain` fix and checks that the error is gone.
+**Never guess confidently.** One plausible fix: offer it. Several: offer each as a `Suggestion`. None: say what was
+expected and stop. Don't offer a `%` name, or an edit the reader can't see the point of.
 
-So today, write the hint so it could become a fix: one exact change, to one place, with the code. If you're building
-the fix machinery, confidence means: **certain**, only one thing could have been meant; **likely**, one good guess
-(a near name); **suggestion**, has placeholders or changes meaning. Never apply anything without being asked.
+| To offer | Use |
+| --- | --- |
+| a near name, keyword or member | `FixEdits.Renames(at, written, Suggest.Similar(written, known))` |
+| a form written another way | `FixEdits.Rewrite(at, form, corrected, title, confidence)`, or `Corrected(...)` in `Evaluator.Corrections.cs` |
+| code in place of an argument, from `.lsp` | `raise-error` or `check-arg` with `:fix "10"` (or `:fixes`, `:fix-title`, `:confidence`) |
+| the same from C# | `Fix.Replace(at, code)` |
+| a fix from a host's exception | implement `IOffersFixes` |
+
+- Build fixes inside `Explain`, so they cost nothing until the error is shown.
+- `FixEdits` checks that the text at the position says what you think. It returns null for code a macro made, so have
+  something to say without the fix.
+- Edit as little as will do it: comments and layout are kept.
+- **How it's shown:** `Hint` introduces the corrected lines; with no hint, each fix's title does. Write a hint that
+  ends `Did you mean:` or says the thing to do, and give the fix a title of its own.
+- An edit's `At` says which file or entry it's in. A parse error's edits are in `Diagnostic.Source`.
+- Nothing applies a fix unless asked. **Not built yet:** editor quick fixes (`CodeActions.cs` still has its own for
+  brackets), `--errors=json`, `(fix)` in the REPL and an apply button in the browser.
 
 ## Error cases
 
@@ -367,7 +381,7 @@ know what to type next? The tests check what a program can (the rules below). Th
 | `silent`, `crash`, `stack-trace` | nothing is reported, or a .NET exception gets out |
 | `location`, `caret`, `label` | no line of the program, no `^`, or nothing written under it |
 | `title` | the title is over 60 characters or holds `(`, `"` or `: ` |
-| `next-step` | the diagnostic has neither a `Hint` nor `Expected` |
+| `next-step` | the diagnostic has no `Hint`, `Expected` or fix |
 | `percent-name`, `clr-name`, `dotnet-wording` | `%` names, .NET type names or .NET's wording that the program didn't write |
 | `library-path`, `absolute-path`, `expansion` | a library file, a full path, or `(in expansion of x)` for a macro the program didn't use |
 | `one-error` | one mistake shows two errors |
@@ -429,7 +443,7 @@ public void An_unbound_symbol_suggests_a_similar_name()
 - Use `ScriptFolder` for errors across files, to prove the caret is in the caller's file.
 - Cover the ways a call is made: direct, from inside a function, through `apply` or `map`, from a macro, from a
   process or `go` block.
-- A hint that proposes code: run that code and check that it works.
+- A hint that proposes code: make it a fix, and the corpus test applies and runs it. Otherwise run the code yourself.
 - Run one class: `dotnet test --project tests/Lispish.Tests --filter-class Lispish.Tests.HintTests`
   (first `export DOTNET_ROOT=$HOME/.dotnet11; export PATH=$DOTNET_ROOT:$PATH`).
 - Then read the real output: write the mistake to a file and run `dotnet run --project src/Lispish -- file.lsp`, and
@@ -445,6 +459,7 @@ public void An_unbound_symbol_suggests_a_similar_name()
 - [ ] The title, label and one-line message each make sense alone.
 - [ ] It says what was expected and what was given, in Lispish terms.
 - [ ] It says what to do now, without guessing.
+- [ ] Where one exact edit would put it right, there is a fix, and its confidence is honest.
 - [ ] Nothing from [never shown](#never-shown-to-a-user) appears.
 - [ ] Tests assert the rendered output, and the proposed code runs.
 - [ ] If behaviour or wording on the site changed, I updated `site/error-messages.md` (see the writing-docs skill).
