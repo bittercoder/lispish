@@ -17,13 +17,16 @@
 ; match. A message that no pattern fits is left in the mailbox for a later receive, in the order it arrived. If there is
 ; an after, and no message that fits comes in that many milliseconds, it is the body of the after that is run. After 0
 ; takes a message if one is there, and does not wait if none is. It can be used where await can.
-; A timeout written any other way would be read as a pattern, and the receive would wait for ever.
+; A timeout written any other way would be read as a pattern, and the receive would wait for ever. The clauses are
+; walked as they are read, a pattern, perhaps a guard, and a result, since :after is a message like any other when it is
+; a pattern. It is taken for a timeout when the time and perhaps what to do are all that is left.
 (define (%receive-check-timeout clauses)
   (unless (empty? clauses)
     (let (form (first clauses)
           following (rest clauses)
           keyword? (and (equals form :after) (not (empty? following))
-                        (or (number? (first following)) (instance? (typeof System.String) (first following))))
+                        (or (number? (first following)) (instance? (typeof System.String) (first following)))
+                        (<= (count following) 2))
           misplaced? (and (list? form) (not (empty? form)) (equals (str (first form)) "after")
                           (not (empty? (rest form))) (number? (second form))
                           (not (empty? following))))
@@ -31,7 +34,11 @@
         (%syntax-error form "Misplaced timeout" "receive: write (after milliseconds body...) as the last clause"
                        (if keyword? "this is read as a pattern" "this is not the last clause")
                        "Write (after milliseconds body...) as the last clause."))
-      (%receive-check-timeout following))))
+      (unless (empty? following)
+        (%receive-check-timeout
+          (if (and (equals (first following) :when) (not (empty? (rest following))))
+              (rest (rest (rest following)))
+              (rest following)))))))
 
 (defmacro receive (& clauses)
   "Waits, in a process, for the first message that a pattern fits, and gives the value of its result. A message that no pattern fits is left in the mailbox. An (after milliseconds body...) is run if none comes in time."

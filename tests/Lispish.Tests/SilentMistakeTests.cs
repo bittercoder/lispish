@@ -117,6 +117,8 @@ public sealed class SilentMistakeTests
     [InlineData("(receive :go 1 :after \"x\")", "1:16", "^^^^^^")]
     [InlineData("(receive (after 10 :a) :go 1)", "1:10", "^^^^^^^^^^^^^")]
     [InlineData("(receive (after 10 :a) (after 20 :b))", "1:10", "^^^^^^^^^^^^^")]
+    [InlineData("(receive :go 1 :after 50 :late)", "1:16", "^^^^^^")]
+    [InlineData("(receive :go :when true 1 (after 10 :a) :b)", "1:27", "^^^^^^^^^^^^^")]
     public void A_receive_timeout_that_is_not_the_last_after_clause_is_an_error(string receive, string at, string caret)
     {
         // It is checked where it is written, so it need not be called.
@@ -126,6 +128,19 @@ public sealed class SilentMistakeTests
         Assert.Contains("Write (after milliseconds body...) as the last clause.", said);
         Assert.Contains($"input:1:{column}", said);
         Assert.Contains(caret, said);
+    }
+
+    // :after is a message like any other where it is a pattern with a result.
+    [Theory]
+    [InlineData("(receive :after 1 :other 2)", "1")]
+    [InlineData("(receive :after :when true 1 :other 2)", "1")]
+    [InlineData("(receive :other (after 1 :x) :after 2 :more 3)", "2")]
+    public void A_receive_may_wait_for_the_message_after(string receive, string expected)
+    {
+        using var own = new Evaluator();
+        Assert.Equal(expected, own.EvalAll(
+            $"(define out (chan 1))\n(define p (spawn (async-lambda () (>! out {receive}))))\n(send p :after)\n(<! out)")
+            .ToSyntax());
     }
 
     // None of these waits for the task, which is where the error used to stay.
