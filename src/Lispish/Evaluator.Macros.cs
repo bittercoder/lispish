@@ -302,9 +302,21 @@ public sealed partial class Evaluator
         var required = pattern.Count - (variadic ? 2 : 0);
         if (variadic ? arguments.Count < required : arguments.Count != required)
             // Within a parameter that takes a list apart, it is that pattern which was not matched.
-            throw !nested ? WrongArity(macro, arguments.Count, at, call) : new EvalException(
-                $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s)"
-                + $" for {pattern.ToSyntax()} but was given {arguments.Count}", at);
+        {
+            if (!nested) throw WrongArity(macro, arguments.Count, at, call);
+            var message = $"The macro {macro.Name} takes {(variadic ? "at least " : "")}{required} argument(s)"
+                + $" for {pattern.ToSyntax()} but was given {arguments.Count}";
+            throw LoopShape(macro.Name) is { } shape
+                ? new EvalException(message, at)
+                {
+                    Explain = _ => new Diagnostic("Wrong number of arguments")
+                    {
+                        Primary = new Label(default, $"{macro.Name} needs a name and what it is over"),
+                        Hint = $"Write it as {shape}."
+                    }
+                }
+                : new EvalException(message, at);
+        }
 
         var parameters = pattern;
         for (var i = 0; i < required; i++, parameters = parameters.Rest, arguments = arguments.Rest)
@@ -321,6 +333,15 @@ public sealed partial class Evaluator
                     at);
         }
     }
+
+    // What the loops of the core library look like, for one that has its first part wrong.
+    private static string? LoopShape(string macro) => macro switch
+    {
+        "dotimes" => "(dotimes (i 10) (println i))",
+        "doseq" => "(doseq (x items) (println x))",
+        "doseq-chan" => "(doseq-chan (x in) (println x))",
+        _ => null
+    };
 
     // A macro may build its code from lazy sequences, which are made into the lists that code is made of.
     private static SExprBase ToCode(SExprBase value, MacroValue macro, SourcePosition at)

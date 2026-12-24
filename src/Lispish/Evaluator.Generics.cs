@@ -119,6 +119,29 @@ public sealed partial class Evaluator
             if ((symbol.Home ?? env).TryLookupType(symbol.Name, out var record)) return record;
         }
 
-        throw new EvalException($"{form}: unknown type: {expression.ToSyntax()}", expression.Position);
+        var written = expression.ToSyntax();
+        // The .NET names of the values that Lispish has a type for.
+        var meant = written switch
+        {
+            "long" or "System.Int64" or "Int64" or "System.Int32" => "int",
+            "System.String" => "string",
+            "System.Double" => "double",
+            "System.Single" => "float",
+            "System.Decimal" => "decimal",
+            "System.Boolean" or "bool" => "boolean",
+            "System.Char" => "char",
+            "System.Byte" => "byte",
+            "System.Numerics.BigInteger" => "bigint",
+            _ => null
+        };
+        throw new EvalException($"{form}: unknown type: {written}", expression.Position)
+        {
+            Explain = _ => new Diagnostic("Unknown type")
+            {
+                Primary = new Label(default, $"{form} knows no type by this name"),
+                Hint = (meant is null ? "" : $"Did you mean {meant}? ")
+                    + $"It takes the name of a record, or one of {Suggest.Join([.. BuiltinType.Names])}."
+            }
+        };
     }
 }

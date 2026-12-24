@@ -14,6 +14,9 @@
 ; (go body...) starts the body as an async function, and gives its task. The body can await.
 (defmacro go (& body)
   "Starts the body as an async function and gives its task. The body can use await, <! and >!."
+  (when (empty? body)
+    (%syntax-error nil "Missing body" "go: needs a body" "this go has nothing to run"
+                   "Write what it should run, as in (go (>! out 1))."))
   `((async-lambda () ,@body)))
 
 ; (onto-chan! ch coll [:keep-open]) puts each item of coll on the channel, waiting for room, and closes it when done unless

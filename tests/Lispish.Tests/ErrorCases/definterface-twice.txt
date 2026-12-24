@@ -1,0 +1,8 @@
+error: Member written twice
+  ┌─ definterface-twice.lsp:1:41
+  │
+1 │ (definterface IShape (Area (this) int) (Area (this) int))
+  │                       ---- the first one
+  │                                         ^^^^ Area is declared again
+
+Keep one Area, or give them different parameters.

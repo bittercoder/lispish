@@ -19,7 +19,20 @@ public sealed partial class Evaluator
 
         private EvalException Fail(string message, SExprBase at) => new($"{what}: {message}", at.Position);
 
-        private EvalException Unknown(SExprBase member) => Fail($"unknown member {member.ToSyntax()}", member);
+        private EvalException Unknown(SExprBase member) => what == "reify" && member is Symbol type
+            ? BareInterface(type)
+            : Fail($"unknown member {member.ToSyntax()}", member);
+
+        // (reify IThing (M (this) 1)), as Clojure has it.
+        private EvalException BareInterface(Symbol written) =>
+            new($"reify: unknown member {written.ToSyntax()}", written.Position)
+            {
+                Explain = _ => new Diagnostic("Unknown member")
+                {
+                    Primary = new Label(default, "an interface is named in an :implements clause"),
+                    Hint = $"Put its members inside the clause, as in (reify (:implements {written.ToSyntax()} (Member (this) ...)))."
+                }
+            };
 
         // What someone from Common Lisp writes first.
         private EvalException SuperclassList(SExprBase written) => new($"{what}: unknown member ()", written.Position)
@@ -30,6 +43,17 @@ public sealed partial class Evaluator
                 Hint = "A class has no list of superclasses. Leave it out, or write (:extends Type) to extend one."
             }
         };
+
+        private EvalException GivenTwice(MemberSpec second, MemberSpec first) =>
+            new($"{what}: duplicate member: {second.Name}", second.At)
+            {
+                Explain = _ => new Diagnostic("Member written twice")
+                {
+                    Primary = new Label(default, $"{second.Name} is declared again"),
+                    Secondary = [new Label(first.At, "the first one")],
+                    Hint = $"Keep one {second.Name}, or give them different parameters."
+                }
+            };
 
         // ---- the three forms
 
@@ -117,6 +141,13 @@ public sealed partial class Evaluator
                     default:
                         throw Unknown(member);
                 }
+            }
+
+            var seen = new Dictionary<string, MemberSpec>();
+            foreach (var member in _spec.Methods)
+            {
+                var key = $"{member.Name}({string.Join(",", member.Parameters.Select(p => p.Type?.ToString()))})";
+                if (!seen.TryAdd(key, member)) throw GivenTwice(member, seen[key]);
             }
 
             return _spec;

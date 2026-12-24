@@ -1,5 +1,7 @@
-error: extend: unknown type: System.String
+error: Unknown type
   ┌─ protocol-bad-extend.lsp:2:9
   │
 2 │ (extend System.String shape (aera (s) 1))
-  │         ^^^^^^^^^^^^^
+  │         ^^^^^^^^^^^^^ extend knows no type by this name
+
+Did you mean string? It takes the name of a record, or one of byte, int, bigint, decimal, ratio, float, double, string, char, symbol and 14 more.

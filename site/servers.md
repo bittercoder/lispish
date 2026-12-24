@@ -43,7 +43,8 @@ You can `call` from a process or from the top level.
 ;=> 10
 ```
 
-`(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it.
+`(tell server message)` sends a message and doesn't wait. A `(tell pattern state body...)` clause handles it. Nothing
+waits for an answer, so a `tell` or `info` clause that returns `reply` is an error.
 
 The patterns are those of [`match`](pattern-matching.md). `state` names the current state, and the body can use `await`.
 It returns one of these:

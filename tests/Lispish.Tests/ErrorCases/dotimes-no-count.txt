@@ -1,0 +1,7 @@
+error: Wrong number of arguments
+  ┌─ dotimes-no-count.lsp:1:1
+  │
+1 │ (dotimes (i) (println i))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^ dotimes needs a name and what it is over
+
+Write it as (dotimes (i 10) (println i)).

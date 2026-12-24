@@ -1,0 +1,7 @@
+error: Missing body
+  ┌─ go-empty.lsp:1:1
+  │
+1 │ (go)
+  │ ^^^^ this go has nothing to run
+
+Write what it should run, as in (go (>! out 1)).

@@ -72,6 +72,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 | --- | --- |
 | `:title text` | the first line. The default is `Bad argument` if a parameter is blamed or something is expected, else the message |
 | `:blame parameter` | the parameter whose argument is underlined |
+| `:item index` | which argument of a blamed rest parameter is underlined, counting from 0 |
 | `:expected text` | what was expected |
 | `:actual value` | what was found instead. The default is the blamed parameter's value |
 | `:label text` | the text under the underline, such as `this is a String` |
@@ -134,8 +135,8 @@ no expression for the argument.
 `check-arg` or `raise-error` itself is underlined.
 
 The whole call is underlined, and the value shown, when there's no expression for the argument. That happens with
-`apply`, a function passed to `map`, and calls made by Lispish's library or by .NET. A rest parameter's argument is
-underlined only when it took exactly one.
+`apply`, a function passed to `map`, and calls made by Lispish's library or by .NET. When a rest parameter took more
+than one argument, say which to underline with `:item`.
 
 A `catch` inside the function sees the argument's line and column too. So does a check in a
 [`lazy-seq`](lazy.md) that's read later.

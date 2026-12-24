@@ -1,0 +1,7 @@
+error: Unknown member
+  ┌─ reify-bare-interface.lsp:2:18
+  │
+2 │ (define s (reify IShape (Area (this) 1)))
+  │                  ^^^^^^ an interface is named in an :implements clause
+
+Put its members inside the clause, as in (reify (:implements IShape (Member (this) ...))).

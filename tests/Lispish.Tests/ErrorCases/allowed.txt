@@ -171,9 +171,6 @@ process-send-nonpid: title: audit D: the whole message is the title, not a short
 process-spawn-nonfn: label: audit D: nothing is written under the caret
 process-spawn-nonfn: next-step: audit D/F: says what is wrong, not what to do now
 process-spawn-nonfn: title: audit D: the whole message is the title, not a short kind
-protocol-bad-extend: label: audit D: nothing is written under the caret
-protocol-bad-extend: next-step: audit D/F: says what is wrong, not what to do now
-protocol-bad-extend: title: audit D: the whole message is the title, not a short kind
 quasi-splice: label: audit D: nothing is written under the caret
 quasi-splice: next-step: audit D/F: says what is wrong, not what to do now
 quasi-splice: title: audit D: the whole message is the title, not a short kind
