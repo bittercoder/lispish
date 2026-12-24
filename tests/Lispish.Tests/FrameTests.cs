@@ -164,6 +164,14 @@ public class FrameTests
         Assert.Equal("2", Eval("(defgeneric height (x))\n(defmethod height ((x frame)) (count x))\n(height people)"));
 
     [Fact]
+    public void TheExportsAreCompletedUnderTheAlias()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(Require);
+        Assert.Contains("columns", new Completer(evaluator).Complete("(f/colu", 7).Items);
+    }
+
+    [Fact]
     public void EveryExportHasASignatureAndADocstring()
     {
         using var evaluator = new Evaluator();

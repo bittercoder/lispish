@@ -154,6 +154,17 @@ const tests = {
         const output = await once('(.ToString (new System.Xml.Linq.XElement (System.Xml.Linq.XName:Get "a")))');
         assert.deepEqual(output, [['value', '"<a />"']]);
     },
+    async 'data frames load and are drawn as a table'() {
+        const output = [];
+        await lispish.RunAsync('(require "frames.lsp" :as f) (f/from (list (new System.Version 1 2)))', 0,
+            (kind, text, rich) => output.push([kind, text, rich]));
+        const [kind, text, written] = output.at(-1);
+        const rich = JSON.parse(written);
+        assert.equal(kind, 'rich');
+        assert.match(text, /1 row, 6 columns/);
+        assert.equal(rich.mediaType, 'application/x-lispish-table');
+        assert.equal(JSON.parse(rich.bundle[rich.mediaType]).columns[1], 'Minor');
+    },
     async '.NET exception messages are sentences, not resource keys'() {
         const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
         assert.equal(kind, 'error');
