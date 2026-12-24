@@ -14,6 +14,21 @@ internal sealed class Cell(Environment owner, SExprBase value)
     /// <summary>Set for a name the language itself defines, which a module may be referred to take over.</summary>
     public bool Core;
 
+    /// <summary>What a name of the language's was bound to when it was defined.</summary>
+    private SExprBase? _asDefined;
+
+    /// <summary>
+    /// Whether it is still what the language defined: defining the name again clears <see cref="Core"/>, and set! changes
+    /// only the value.
+    /// </summary>
+    public bool IsAsDefined => Core && ReferenceEquals(Value, _asDefined);
+
+    public void MarkCore()
+    {
+        Core = true;
+        _asDefined = Value;
+    }
+
     private WeakReference<Cell>? _weak;
 
     /// <summary>One weak reference to this binding, for all that remember it.</summary>
@@ -155,7 +170,7 @@ public sealed class Environment(Environment? parent = null)
         lock (this)
         {
             EnsureDictionary();
-            foreach (var cell in _bindings!.Values) cell.Core = true;
+            foreach (var cell in _bindings!.Values) cell.MarkCore();
         }
     }
 

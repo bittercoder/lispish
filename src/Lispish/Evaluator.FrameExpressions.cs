@@ -637,7 +637,7 @@ public sealed partial class Evaluator
     {
         if (call.Member) return null;
         foreach (var (name, known) in FrameOperator.All)
-            if (_global.OwnCell(name) is { Core: true } cell && ReferenceEquals(cell.Value, call.Function))
+            if (_global.OwnCell(name) is { IsAsDefined: true } cell && ReferenceEquals(cell.Value, call.Function))
                 return known;
         return null;
     }
