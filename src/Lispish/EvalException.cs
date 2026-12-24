@@ -36,8 +36,23 @@ public class EvalException(string message, SourcePosition position, Exception? c
             var diagnostic = Details ?? Explain?.Invoke(Position) ?? new Diagnostic(Detail);
             if (diagnostic.Primary is not { At.IsKnown: true } && Position.IsKnown)
                 diagnostic = diagnostic with { Primary = new Label(Position, diagnostic.Primary?.Text) };
+            if (InnerException is IOffersFixes offers && Position.IsKnown)
+                diagnostic = diagnostic with { Fixes = [.. diagnostic.Fixes, .. Offered(offers, Position)] };
             if (_trace is not null) diagnostic = diagnostic with { Calls = _trace.Calls(CallAt.IsKnown ? CallAt : Position) };
             return _explained = diagnostic;
+        }
+    }
+
+    // An error is being shown, which a fault in working out its fixes must not stop.
+    private static IReadOnlyList<Fix> Offered(IOffersFixes offers, SourcePosition at)
+    {
+        try
+        {
+            return [.. offers.FixesFor(at)];
+        }
+        catch (Exception)
+        {
+            return [];
         }
     }
 

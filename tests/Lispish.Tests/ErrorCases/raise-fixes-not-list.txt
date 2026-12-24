@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-fixes-not-list.lsp:2:37
+  │
+2 │   (raise-error "no" :blame x :fixes 1))
+  │                                     ^ this is not a list
+
+raise-error: :fixes expects a list of code, got 1
+
+Give each piece of code as a string, as in :fixes (list "1" "2").
+
+Called from:
+
+    raise-fixes-not-list.lsp:3:1, calling f

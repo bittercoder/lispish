@@ -55,7 +55,7 @@ public sealed partial class Evaluator
         ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type"),
         ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left."),
         ["throw"] = new("(throw exception)", "Throws an exception."),
-        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it."),
+        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it."),
         ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead."),
         ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left."),
         ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type"),

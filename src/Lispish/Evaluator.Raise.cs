@@ -7,7 +7,8 @@ public sealed partial class Evaluator
 {
     private const string RaiseUsage =
         "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
-        "[:label text] [:hint text] [:exception exception])";
+        "[:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] " +
+        "[:confidence level])";
 
     /// <summary>
     /// Told of each raise-error, check-on-error and throw as it raises, with the form and the error. The tests of error
@@ -47,11 +48,53 @@ public sealed partial class Evaluator
                     ? raised with { Exception = exception }
                     : throw new EvalException(
                         $"raise-error: :exception expects an exception, got {value.ToSyntax()}", form[i + 1].Position),
+                "fix" => value is NilValue ? raised : raised with { Fixes = [CodeFrom(value, form[i + 1].Position)] },
+                "fixes" => value is NilValue ? raised
+                    : raised with { Fixes = [.. ListOfCode(value, form[i + 1].Position)] },
+                "fix-title" => raised with { FixTitle = TextOf(value) },
+                "confidence" => raised with
+                {
+                    Confidence = (value as KeywordValue)?.Name switch
+                    {
+                        "certain" => Confidence.Certain,
+                        "likely" => Confidence.Likely,
+                        "suggestion" => Confidence.Suggestion,
+                        _ => throw BadOption("raise-error: :confidence is :certain, :likely or :suggestion",
+                            form[i + 1].Position, "this is none of them", "Leave :confidence out for :likely.")
+                    }
+                },
                 _ => throw new EvalException(RaiseUsage, form[i].Position)
             };
         }
 
+        if (raised.Fixes.Count > 0 && raised.Scope is null)
+            throw BadOption("raise-error: :fix replaces the argument that :blame names, so it needs :blame",
+                form.Position, "this has a :fix and no :blame",
+                "Add :blame with the parameter to replace, or say what to do in :hint.");
+
         throw Observed(form, raised.Error(form.Position));
+
+        static string CodeFrom(SExprBase value, SourcePosition at)
+        {
+            var code = value is StringValue text ? text.Value : value.ToSyntax();
+            try
+            {
+                if (Parser.ParseAll(code).Count == 1) return code;
+            }
+            catch (ParseException)
+            {
+            }
+
+            throw BadOption($"raise-error: :fix expects one expression of code, got {value.ToSyntax()}", at,
+                "this does not read as code", "Write the code that should replace the argument, as in :fix \"10\".");
+        }
+
+        static IEnumerable<string> ListOfCode(SExprBase value, SourcePosition at)
+        {
+            if (value is IEnumerable<SExprBase> codes) return codes.Select(code => CodeFrom(code, at));
+            throw BadOption($"raise-error: :fixes expects a list of code, got {value.ToSyntax()}", at,
+                "this is not a list", "Give each piece of code as a string, as in :fixes (list \"1\" \"2\").");
+        }
 
         static string? TextOf(SExprBase value) => value switch
         {
@@ -60,6 +103,17 @@ public sealed partial class Evaluator
             _ => value.ToSyntax()
         };
     }
+
+    private static EvalException BadOption(string message, SourcePosition at, string label, string hint) =>
+        new(message, at)
+        {
+            Explain = _ => new Diagnostic("Bad raise-error option")
+            {
+                Primary = new Label(default, label),
+                Text = message,
+                Hint = hint
+            }
+        };
 
     // The parameter is looked for in the functions around the code, so that an inner function can blame it too.
     private static Raised Blamed(Raised raised, SExprBase written, Environment env)
@@ -108,6 +162,12 @@ internal sealed record Raised
     public string? Hint { get; init; }
     public Exception? Exception { get; init; }
 
+    /// <summary>Code to offer in place of the argument that is blamed.</summary>
+    public IReadOnlyList<string> Fixes { get; init; } = [];
+
+    public string? FixTitle { get; init; }
+    public Confidence Confidence { get; init; } = Confidence.Likely;
+
     /// <summary>The scope of the call whose argument is blamed.</summary>
     public Environment? Scope { get; init; }
 
@@ -153,10 +213,18 @@ internal sealed record Raised
                 Actual = actual is null ? null : Blame.Shown(actual),
                 ActualIntro = !blames ? "But found:"
                     : mapped ? "But this argument has this value:" : "But it was given this value:",
-                Hint = Hint
+                Hint = Hint,
+                // Only the argument's own expression can be replaced.
+                Fixes = mapped ? FixesAt(at) : []
             }
         };
     }
+
+    private IReadOnlyList<Fix> FixesAt(SourcePosition at) =>
+    [
+        .. Fixes.Select(code => Fix.Replace(at, code, Fixes.Count == 1 ? FixTitle : null,
+            Fixes.Count == 1 ? Confidence : Confidence.Suggestion)).OfType<Fix>()
+    ];
 
     private bool IsRest =>
         Scope!.Closure! is { IsVariadic: true } closure && Parameter == closure.Parameters[^1];

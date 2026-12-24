@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-fix-no-blame.lsp:2:3
+  │
+2 │   (raise-error "no" :fix "1"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this has a :fix and no :blame
+
+raise-error: :fix replaces the argument that :blame names, so it needs :blame
+
+Add :blame with the parameter to replace, or say what to do in :hint.
+
+Called from:
+
+    raise-fix-no-blame.lsp:3:1, calling f

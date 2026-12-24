@@ -270,6 +270,7 @@ src/Lispish/Evaluator.Generics.cs | throw new EvalException("defgeneric expects 
 src/Lispish/Evaluator.Generics.cs | throw new EvalException("defmethod expects (defmethod name (parameter...) body...)", form.Position)
 src/Lispish/Evaluator.Generics.cs | throw new EvalException($"defmethod: duplicate parameter: {symbol.Name}", symbol.Position)
 src/Lispish/Evaluator.Generics.cs | throw new EvalException($"{form}: variadic parameters are not supported", parameter.Position)
+src/Lispish/Evaluator.Host.cs | throw new EvalException(e.Message, default, e)
 src/Lispish/Evaluator.Lists.cs | throw EvalException.Blaming($"{name}: expected a whole number, got {value.ToSyntax()}", new Blame(0, name, "Integer", value))
 src/Lispish/Evaluator.Lists.cs | throw new EvalException( $"lazy-seq: expected a list or sequence, got {result.ToSyntax()}", form.Position)
 src/Lispish/Evaluator.Lists.cs | throw new EvalException("apply expects (apply function argument... list)", default)

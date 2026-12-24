@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-fix-confidence.lsp:2:51
+  │
+2 │   (raise-error "no" :blame x :fix "1" :confidence :maybe))
+  │                                                   ^^^^^^ this is none of them
+
+raise-error: :confidence is :certain, :likely or :suggestion
+
+Leave :confidence out for :likely.
+
+Called from:
+
+    raise-fix-confidence.lsp:3:1, calling f

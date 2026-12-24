@@ -160,4 +160,75 @@ public class FixTests
                 (f :width 2)
             """.ReplaceLineEndings("\n"),
             DiagnosticRenderer.Render(Fails("(define (f &key width) width)\n(f :widht 2)")));
+
+    private const string Volume =
+        "(define (set-volume level)\n  (check-arg level (<= level 10) \"a number from 0 to 10\" :fix \"10\")\n  level)\n";
+
+    [Fact]
+    public void A_raised_error_offers_code_for_the_argument_it_blames()
+    {
+        var error = Fails(Volume + "(set-volume 11)");
+
+        var fix = Assert.Single(error.Diagnostic.Fixes);
+        Assert.Equal((Confidence.Likely, "Replace 11 with 10"), (fix.Confidence, fix.Title));
+        Assert.Equal(Volume + "(set-volume 10)", Applied(Volume + "(set-volume 11)", fix));
+        Assert.EndsWith("\n    11\n\nReplace 11 with 10\n\n    (set-volume 10)", DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData(":fix 10 :confidence :certain :fix-title \"Turn it down\"", "Turn it down", Confidence.Certain)]
+    [InlineData(":fix \"<level>\"", "Replace 11 with <level>", Confidence.Suggestion)]
+    public void A_fix_may_be_given_its_title_and_how_sure_it_is(string options, string title, Confidence confidence)
+    {
+        var error = Fails("(define (f x) (raise-error \"too loud\" :blame x " + options + "))\n(f 11)");
+
+        var fix = Assert.Single(error.Diagnostic.Fixes);
+        Assert.Equal((title, confidence), (fix.Title, fix.Confidence));
+    }
+
+    [Fact]
+    public void Several_fixes_are_suggestions()
+    {
+        var error = Fails("(define (f x) (raise-error \"no\" :blame x :fixes (list \"1\" \"2\") :hint \"Use 1 or 2.\"))\n(f 3)");
+
+        Assert.All(error.Diagnostic.Fixes, f => Assert.Equal(Confidence.Suggestion, f.Confidence));
+        Assert.EndsWith("Use 1 or 2.\n\n    (f 1)\n    (f 2)", DiagnosticRenderer.Render(error));
+    }
+
+    [Theory]
+    [InlineData(":fix \"1\"", "raise-error: :fix replaces the argument that :blame names, so it needs :blame")]
+    [InlineData(":blame x :fix \"(oops\"", "raise-error: :fix expects one expression of code, got \"(oops\"")]
+    [InlineData(":blame x :fix \"1\" :confidence :maybe", "raise-error: :confidence is :certain, :likely or :suggestion")]
+    public void A_fix_that_cannot_be_offered_is_an_error_of_the_raise(string options, string message)
+    {
+        var error = Fails("(define (f x) (raise-error \"no\" " + options + "))\n(f 3)");
+
+        Assert.Equal(message, error.Detail);
+    }
+
+    [Fact]
+    public void A_call_with_no_expression_for_the_argument_gets_no_fix() =>
+        Assert.Empty(Fails(Volume + "(apply set-volume (list 11))").Diagnostic.Fixes);
+
+    private sealed class Misspelt : Exception, IOffersFixes
+    {
+        public Misspelt() : base("there is no such colour") { }
+
+        public IEnumerable<Fix> FixesFor(SourcePosition at) =>
+            Fix.Replace(at, "(paint \"red\")") is { } fix ? [fix] : [];
+    }
+
+    [Fact]
+    public void An_exception_from_a_host_function_may_offer_a_fix()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.Define("paint",
+            args => args[0] is StringValue { Value: "red" } ? args[0] : throw new Misspelt());
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(paint \"rde\")"));
+
+        var fix = Assert.Single(error.Diagnostic.Fixes);
+        Assert.Equal("(paint \"red\")", Applied("(paint \"rde\")", fix));
+        Assert.EndsWith("(paint \"red\")", DiagnosticRenderer.Render(error));
+    }
 }

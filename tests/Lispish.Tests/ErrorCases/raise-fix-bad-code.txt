@@ -1,0 +1,13 @@
+error: Bad raise-error option
+  ┌─ raise-fix-bad-code.lsp:2:35
+  │
+2 │   (raise-error "no" :blame x :fix "(oops"))
+  │                                   ^^^^^^^ this does not read as code
+
+raise-error: :fix expects one expression of code, got "(oops"
+
+Write the code that should replace the argument, as in :fix "10".
+
+Called from:
+
+    raise-fix-bad-code.lsp:3:1, calling f

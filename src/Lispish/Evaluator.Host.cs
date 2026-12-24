@@ -7,7 +7,22 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     /// <summary>Adds a function written in C# to the global scope.</summary>
-    public void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) => DefineBuiltin(name, body);
+    /// <remarks>
+    /// An exception that is <see cref="IOffersFixes"/> becomes an <see cref="EvalException"/> at the call, which keeps
+    /// it as its cause, so that its fixes are shown.
+    /// </remarks>
+    public void Define(string name, Func<IReadOnlyList<SExprBase>, SExprBase> body) =>
+        DefineBuiltin(name, args =>
+        {
+            try
+            {
+                return body(args);
+            }
+            catch (Exception e) when (e is IOffersFixes and not EvalException)
+            {
+                throw new EvalException(e.Message, default, e);
+            }
+        });
 
     /// <summary>Calls a Lispish function, from any thread.</summary>
     public SExprBase Call(SExprBase function, params SExprBase[] arguments) => CallFromDotNet(function, arguments);
