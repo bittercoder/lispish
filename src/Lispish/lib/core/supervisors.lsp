@@ -38,11 +38,11 @@
       (let (entry (%child-start (first specs)))
         (concat (list entry) (%children-start (rest specs))))))
 
-; What an option's value is wrong for, or nil.
+; What an option's value is wrong for, or nil. The limits are only compared with, so they need not be whole.
 (define (%supervisor-wrong key value)
   (cond (equals key :max-restarts)
-        (unless (and (integer? value) (not (neg? value))) "a whole number, 0 or more")
-        :else (unless (and (integer? value) (pos? value)) "a number of milliseconds, more than 0")))
+        (unless (and (number? value) (or (pos? value) (zero? value))) "a number, 0 or more")
+        :else (unless (and (number? value) (pos? value)) "a number of milliseconds, more than 0")))
 
 (define (%supervisor-option options key default)
   (cond (empty? options) default

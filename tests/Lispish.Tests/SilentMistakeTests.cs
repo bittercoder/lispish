@@ -79,7 +79,7 @@ public sealed class SilentMistakeTests
     [InlineData(":max-restart 1", "supervisor: unknown option :max-restart", "Did you mean :max-restarts? The options are :max-restarts and :per.", 49)]
     [InlineData(":bogus 1", "supervisor: unknown option :bogus", "The options are :max-restarts and :per.", 49)]
     [InlineData(":max-restarts", "supervisor: :max-restarts has no value", null, 49)]
-    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a whole number, 0 or more, not \"3\"", null, 63)]
+    [InlineData(":max-restarts \"3\"", "supervisor: :max-restarts is a number, 0 or more, not \"3\"", null, 63)]
     [InlineData(":per -1", "supervisor: :per is a number of milliseconds, more than 0, not -1", null, 54)]
     public void A_supervisor_option_that_is_wrong_crashes_it_at_that_option(string options, string title, string? hint, int column)
     {

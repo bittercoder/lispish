@@ -308,6 +308,20 @@ public class ActorTests : IDisposable
         Assert.Equal(["start :a", "start :b"], Log);
     }
 
+    // The limits are only compared with, so any number that makes sense will do.
+    [Theory]
+    [InlineData(":per 5000.0")]
+    [InlineData(":per (/ 10000 3)")]
+    [InlineData(":max-restarts 3.0")]
+    public async Task ASupervisorsLimitsNeedNotBeWholeNumbers(string options)
+    {
+        await Run(Workers + $"""
+            (define sup (spawn supervisor :one-for-one (list (child :a worker :a)) {options}))
+            (await (log-count 1))
+            """);
+        Assert.Equal(["start :a"], Log);
+    }
+
     [Fact]
     public async Task AChildsFunctionMayBeAGenericOne()
     {

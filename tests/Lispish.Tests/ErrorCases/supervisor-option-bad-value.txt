@@ -5,10 +5,10 @@ error: Bad option
 2 │ (define sup (spawn supervisor :one-for-one (list (child :a w)) :max-restarts -1))
   │                                                                              ^^ this is the wrong value
 
-supervisor: :max-restarts is a whole number, 0 or more, not -1
+supervisor: :max-restarts is a number, 0 or more, not -1
 
 This argument has this value:
 
     -1
 
-Give :max-restarts a whole number, 0 or more.
+Give :max-restarts a number, 0 or more.
