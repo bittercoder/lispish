@@ -160,7 +160,7 @@ public class DotNetSetTests
     [Theory]
     [InlineData("(set! Lispish.Tests.SetFixture:Property 5) Lispish.Tests.SetFixture:Property", "5")]
     [InlineData("(set! Lispish.Tests.SetFixture:Field \"a\") Lispish.Tests.SetFixture:Field", "\"a\"")]
-    [InlineData("(set! Lispish.Tests.SetFixture:Field nil)", "nil")] // the value set is the result
+    [InlineData("(set! Lispish.Tests.SetFixture:Cleared nil)", "nil")] // the value set is the result
     [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Length b) 1) (.ToString b)", "\"a\"")]
     [InlineData("(define b (new System.Text.StringBuilder \"abc\")) (set! (.Chars b 0) #\\x) (.ToString b)", "\"xbc\"")]
     [InlineData("(define f (new Lispish.Tests.SetFixture)) (set! (.Count f) 3) (.Count f)", "3")] // a field
@@ -188,6 +188,7 @@ public class SetFixture
     private readonly Dictionary<string, int> _items = new();
     public static int Property { get; set; }
     public static string? Field;
+    public static string? Cleared; // the cases of a theory run at once, so each sets its own
     public static readonly int Initial = 0;
     public int Count;
     public string Name { get; init; } = "";
