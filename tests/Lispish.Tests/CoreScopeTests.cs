@@ -25,6 +25,28 @@ public sealed class CoreScopeTests
             """));
 
     [Fact]
+    public void A_core_macro_that_builds_code_by_hand_calls_the_core()
+    {
+        var written = new StringWriter();
+        var outer = Console.Out;
+        Console.SetOut(written);
+        try
+        {
+            Run("""
+                (define (println x) "mine")
+                (define (doc-string x) "mine")
+                (doc first)
+                """);
+        }
+        finally
+        {
+            Console.SetOut(outer);
+        }
+
+        Assert.Contains("first", written.ToString());
+    }
+
+    [Fact]
     public void A_program_sees_its_own_definition_from_its_functions_and_macros() =>
         Assert.Equal("\"mine mine\"", Run("""
             (define (before) (list 1 2))
