@@ -176,6 +176,17 @@ const tests = {
         assert.equal(output.at(-1)[1], JSON.stringify('[{"a & b":1.5,"code":"007"}]'));
         assert.match(output.at(-2)[1], /a & b,code\\n1\.5,007/);
     },
+    async 'data frames are filtered, added to and sorted'() {
+        const output = await once(`
+            (require lispish.frames :as f)
+            (-> (f/columns :fruit #("pear" "apple" "fig") :units #(3 12 0) :price #(0.75M 0.50M 0.20M))
+                (f/where (> :units 0))
+                (f/with :label (str (.ToUpper :fruit) " " (* :units :price)))
+                (f/sort-by :fruit)
+                (f/column :label))`);
+        assert.deepEqual(output.filter(([kind]) => kind === 'error'), []);
+        assert.equal(output.at(-1)[1], '#("APPLE 6.00" "PEAR 2.25")');
+    },
     async '.NET exception messages are sentences, not resource keys'() {
         const [[kind, text]] = (await once('(.Substring "abc" 5)')).slice(-1);
         assert.equal(kind, 'error');
