@@ -136,7 +136,7 @@ public sealed partial class Evaluator
     private static long ToLong(SExprBase x) => x is ByteValue b ? b.Value : ((IntValue)x).Value;
 
     // Compares without rounding the integer to a double. Returns null for NaN.
-    private static int? CompareExactly(long integer, double floating)
+    internal static int? CompareExactly(long integer, double floating)
     {
         const double twoToThe63 = 9223372036854775808.0;
         if (double.IsNaN(floating)) return null;

@@ -137,6 +137,12 @@ internal static class FrameKernels
             case (FrameType.Double, FrameType.Double):
                 Compare(op, Cells<double>(a), Cells<double>(b), result);
                 break;
+            case (FrameType.Int, FrameType.Double):
+                Compare(op, Cells<long>(a), Cells<double>(b), result);
+                break;
+            case (FrameType.Double, FrameType.Int):
+                Compare(Mirrored(op), Cells<long>(b), Cells<double>(a), result);
+                break;
             case (FrameType.Decimal, FrameType.Decimal or FrameType.Int):
             case (FrameType.Int, FrameType.Decimal):
                 Compare<decimal>(op, ToDecimals(a), ToDecimals(b), result);
@@ -185,6 +191,33 @@ internal static class FrameKernels
                 for (var i = 0; i < result.Length; i++) result[i] = a[i] >= b[i];
                 break;
         }
+    }
+
+    // What the same comparison is with its sides the other way round.
+    private static FrameComparison Mirrored(FrameComparison op) => op switch
+    {
+        FrameComparison.Less => FrameComparison.Greater,
+        FrameComparison.Greater => FrameComparison.Less,
+        FrameComparison.AtMost => FrameComparison.AtLeast,
+        FrameComparison.AtLeast => FrameComparison.AtMost,
+        _ => op
+    };
+
+    // By exact value, as the core compares them, and not by first rounding the int to a double.
+    private static void Compare(FrameComparison op, ReadOnlySpan<long> a, ReadOnlySpan<double> b, Span<bool> result)
+    {
+        var less = op is FrameComparison.NotEqual or FrameComparison.Less or FrameComparison.AtMost;
+        var same = op is FrameComparison.Equal or FrameComparison.AtMost or FrameComparison.AtLeast;
+        var more = op is FrameComparison.NotEqual or FrameComparison.Greater or FrameComparison.AtLeast;
+        var unordered = op is FrameComparison.NotEqual; // where either is NaN
+        for (var i = 0; i < result.Length; i++)
+            result[i] = Evaluator.CompareExactly(a[i], b[i]) switch
+            {
+                null => unordered,
+                < 0 => less,
+                0 => same,
+                _ => more
+            };
     }
 
     private static void Equal<T>(FrameComparison op, ReadOnlySpan<T> a, ReadOnlySpan<T> b, Span<bool> result)

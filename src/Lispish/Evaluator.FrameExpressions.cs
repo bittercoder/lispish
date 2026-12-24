@@ -506,9 +506,11 @@ public sealed partial class Evaluator
                 var held = rows.Frame.Column(column.Name)!;
                 return rows.Selected is null ? held : held.Take(rows.Selected);
             case ConstantExpression constant:
-                var repeated = new SExprBase[rows.Count];
-                if (repeated.Length > 0) Array.Fill(repeated, ValueOf(constant));
-                return FrameColumn.Of("", repeated);
+                // With no rows the value is not asked for, and so there is no type to give the column.
+                return rows.Count == 0
+                    ? FrameColumn.Of("", [])
+                    // The one cell, typed, taken once for each row.
+                    : FrameColumn.Of("", [ValueOf(constant)]).Take(new int[rows.Count]);
             case LocalExpression local:
                 return rows.Locals[local.Name];
             case LetExpression let:

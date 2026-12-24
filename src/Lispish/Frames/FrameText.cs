@@ -69,8 +69,11 @@ internal static partial class FrameText
 
             any = true;
             if (ints) ints = Integer().IsMatch(text) && long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _);
-            // A whole number too long for an int is an identifier, and as a double it would lose digits.
-            if (reals) reals = TryReal(text, out _) && (ints || !Integer().IsMatch(text) || long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _));
+            // While every cell is an int, each is a number too. A whole number too long for an int is an identifier, and as
+            // a double it would lose digits.
+            if (reals && !ints)
+                reals = TryReal(text, out _) && (!Integer().IsMatch(text)
+                    || long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out _));
             if (bools) bools = bool.TryParse(text, out _);
             if (dates) dates = TryDate(text, out _, out _);
             if (!(ints || reals || bools || dates)) break;
