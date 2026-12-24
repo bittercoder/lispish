@@ -165,6 +165,31 @@ public class DuckTests : IDisposable
         Assert.Empty(Directory.GetFiles(_folder));
     }
 
+    [Theory]
+    [InlineData("data[1].parquet", "data1.parquet")]
+    [InlineData("data?.parquet", "data1.parquet")]
+    [InlineData("data*.parquet", "data1.parquet")]
+    [InlineData("[ab]{c}.parquet", "a{c}.parquet")]
+    public void A_file_of_exactly_the_name_is_read_rather_than_a_pattern(string name, string matched)
+    {
+        // Windows allows no such name.
+        Assert.SkipWhen(OperatingSystem.IsWindows() && name.IndexOfAny(['*', '?']) >= 0, "not a file name here");
+        Eval($"(duck/write-parquet (f/columns :a #(1)) {File(name)})");
+        Eval($"(duck/write-parquet (f/columns :a #(2)) {File(matched)})");
+
+        Assert.True(Is($"(= (duck/read-parquet {File(name)}) (f/columns :a #(1)))"));
+        Assert.True(Is($"(= (f/collect (duck/scan-parquet {File(name)})) (f/columns :a #(1)))"));
+    }
+
+    [Fact]
+    public void A_file_in_a_folder_with_brackets_in_its_name_is_read()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "run[1]"));
+        Eval($"(duck/write-parquet (f/columns :a #(1)) {File("run[1]/t[2].parquet")})");
+
+        Assert.True(Is($"(= (duck/read-parquet {File("run[1]/t[2].parquet")}) (f/columns :a #(1)))"));
+    }
+
     [Fact]
     public void A_query_reads_frames_and_plans_and_gives_a_frame()
     {

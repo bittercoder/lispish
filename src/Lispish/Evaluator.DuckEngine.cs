@@ -464,6 +464,11 @@ public sealed partial class Evaluator
 
     private static bool IsPattern(string path) => path.AsSpan().IndexOfAny("*?[") >= 0;
 
+    // The path as DuckDB is to be given it. It reads *, ? and [ as a pattern, so where there is a file of exactly this
+    // name, each is put in brackets, which stands for itself alone.
+    private static string ForDuck(string full) =>
+        File.Exists(full) && IsPattern(full) ? Regex.Replace(full, @"[*?\[]", "[$0]") : full;
+
     // The full path of a file that is to be read, which is there, or is a pattern of files that are.
     private static string FileForDuck(string function, string path)
     {
@@ -507,7 +512,7 @@ public sealed partial class Evaluator
         Exception failure;
         try
         {
-            using var command = Command(connection, ParquetQuery(null) + " limit 0", ("path", full));
+            using var command = Command(connection, ParquetQuery(null) + " limit 0", ("path", ForDuck(full)));
             using var reader = command.ExecuteReader();
             return new FrameValue([.. ResultColumns(function, reader).Select(c => c.Build())], 0);
         }
@@ -527,7 +532,7 @@ public sealed partial class Evaluator
         // Rows cannot be counted without a column of them.
         var read = names.Count > 0 ? names : [schema.Columns[0].Name];
         using var connection = Connect(function);
-        var command = Command(connection, ParquetQuery(read), ("path", full));
+        var command = Command(connection, ParquetQuery(read), ("path", ForDuck(full)));
         DbDataReader? reader = null;
         T Reading<T>(Func<T> step)
         {
