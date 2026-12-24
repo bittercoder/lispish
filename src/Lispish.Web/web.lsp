@@ -49,31 +49,31 @@
     (%endpoint-fail clause "expected (verb route (parameter...) body...)" "this is not an endpoint" %endpoint-shape))
   (let (verb (first clause))
     (cond
-      (keyword? verb)
-      (unless (%one-of? (pr-str verb) %endpoint-options)
-        (%unknown-word verb "Unknown option" (System.String:Concat "defendpoints: unknown option " (pr-str verb))
-                       "defendpoints has no such option" %endpoint-options "options"))
-      (not (%one-of? (pr-str verb) %endpoint-verbs))
-      (%unknown-word verb "Unknown verb" (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")
-                     "this is not a verb" %endpoint-verbs "verbs")
-      (empty? (rest clause))
-      (%endpoint-fail clause "an endpoint needs a route, parameters and a body" "this has no route" %endpoint-shape)
-      (not (string? (second clause)))
-      (%endpoint-fail (second clause) "the route is a string" "a route is a string, such as \"/todos\"" %endpoint-shape)
-      :else
-      (%check-endpoint-rest clause (%endpoint-title verb (second clause))))))
+     (keyword? verb)
+     (unless (%one-of? (pr-str verb) %endpoint-options)
+       (%unknown-word verb "Unknown option" (System.String:Concat "defendpoints: unknown option " (pr-str verb))
+                      "defendpoints has no such option" %endpoint-options "options"))
+     (not (%one-of? (pr-str verb) %endpoint-verbs))
+     (%unknown-word verb "Unknown verb" (System.String:Concat "defendpoints: unknown verb " (pr-str verb) ", expected get, post, put, delete, patch, head or options")
+                    "this is not a verb" %endpoint-verbs "verbs")
+     (empty? (rest clause))
+     (%endpoint-fail clause "an endpoint needs a route, parameters and a body" "this has no route" %endpoint-shape)
+     (not (string? (second clause)))
+     (%endpoint-fail (second clause) "the route is a string" "a route is a string, such as \"/todos\"" %endpoint-shape)
+     :else
+     (%check-endpoint-rest clause (%endpoint-title verb (second clause))))))
 
 (define (%check-endpoint-rest clause title)
   (let (given (rest (rest clause)))
     (cond
-      (empty? given)
-      (%endpoint-fail clause (System.String:Concat title " has no parameter list or body") "this has no parameter list"
-                      %endpoint-shape)
-      (not (list? (first given)))
-      (%endpoint-fail (first given) (System.String:Concat title " needs its parameter list here")
-                      "the parameter list goes here, () for none" %endpoint-shape)
-      :else
-      (%check-endpoint-body clause (rest given) title))))
+     (empty? given)
+     (%endpoint-fail clause (System.String:Concat title " has no parameter list or body") "this has no parameter list"
+                     %endpoint-shape)
+     (not (list? (first given)))
+     (%endpoint-fail (first given) (System.String:Concat title " needs its parameter list here")
+                     "the parameter list goes here, () for none" %endpoint-shape)
+     :else
+     (%check-endpoint-body clause (rest given) title))))
 
 (define (%check-endpoint-body clause after title)
   (let (typed (and (not (empty? after)) (symbol? (first after)) (type-name? (first after)))

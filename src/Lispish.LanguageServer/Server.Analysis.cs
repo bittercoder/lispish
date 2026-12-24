@@ -33,6 +33,8 @@ internal sealed partial class Server
     private static readonly string[] WebHostNames =
     [
         "append-two", "append-all", "%endpoint-result", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
+        "%endpoint-verbs", "%endpoint-options", "%lifetimes", "%endpoint-shape", "%endpoint-fail", "%one-of?",
+        "%endpoint-title", "%check-endpoint", "%check-endpoint-rest", "%check-endpoint-body",
         "no-content", "not-found", "bad-request", "status", "text", "configure-services", "configure-app", "endpoint-name", "serve"
     ];
 
