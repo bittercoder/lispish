@@ -112,6 +112,7 @@ public sealed partial class Evaluator
         DefineChannelProcesses();
         DefineFlowMetrics();
         DefineFlowDebug();
+        DefineFlowFailures();
         DefineDisplaySink();
         DefineFormLoc();
         DefineInstanceOf();

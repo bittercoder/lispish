@@ -10,9 +10,11 @@ public static class Script
         evaluator ??= new Evaluator();
         evaluator.DefineArguments(args);
         evaluator.ReportCallbackErrorsTo(errors, color);
+        evaluator.UnseenFlowFailed = errors.WriteLine;
         try
         {
             evaluator.EvalFile(Path.GetFullPath(path));
+            evaluator.ReportUnseenFailures();
             return 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)

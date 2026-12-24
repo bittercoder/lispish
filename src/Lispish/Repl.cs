@@ -22,7 +22,8 @@ public static class Repl
         if (ReferenceEquals(output, console)) Console.SetOut(tracker = new LineStartWriter(console));
         try
         {
-            Loop(input, output, evaluator, readLine, color, tracker, graphics);
+            Loop(input, output, evaluator ??= new Evaluator(), readLine, color, tracker, graphics);
+            evaluator.ReportUnseenFailures();
         }
         finally
         {
@@ -41,6 +42,7 @@ public static class Repl
         };
         evaluator ??= new Evaluator();
         evaluator.ReportCallbackErrorsTo(output, color);
+        evaluator.UnseenFlowFailed = output.WriteLine;
         graphics?.Prepare();
         output.WriteLine("Lispish. Type (clear) to clear the screen, (exit) or press Ctrl+D to quit.");
 

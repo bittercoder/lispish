@@ -136,7 +136,8 @@ public sealed class PlaygroundSession
             _evaluator = new Evaluator
             {
                 UnhandledAsyncError = error => Fail(error, "Unhandled error in an async function:\n"),
-                ProcessCrashed = (pid, error) => Fail(error, $"Process {pid.ToSyntax()} crashed:\n")
+                ProcessCrashed = (pid, error) => Fail(error, $"Process {pid.ToSyntax()} crashed:\n"),
+                UnseenFlowFailed = said => Emit(OutputKind.Error, said)
             };
             Unavailable.In(_evaluator);
             Completer = new Completer(_evaluator);

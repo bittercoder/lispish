@@ -19,6 +19,7 @@ public sealed partial class Evaluator : IDisposable
         _disposed = true;
         StopAdapters();
         StopProcesses();
+        DropUnseenFailures();
         lock (_methodIds) DefinedMethods.Release(_methodIds);
         foreach (var (link, _) in _links) link.Cut();
         Unsubscribe();
