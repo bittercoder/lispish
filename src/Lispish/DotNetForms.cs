@@ -94,11 +94,48 @@ internal static class DotNetForms
         if (how == "cast")
             throw new EvalException($"cast: cannot cast {value.ToSyntax()} to {DotNet.NameOf(type)}", form.Position);
 
+        // There is no Nullable of these, so there is nothing for as to give.
+        if (type == typeof(void) || type.IsByRefLike) throw NoNil(form, type, value);
+
         // Nothing of a value type can be null, so what as gives is of the nullable type, as it would be in C#.
         return new TypedValue(null, type.IsValueType && Nullable.GetUnderlyingType(type) is null
             ? typeof(Nullable<>).MakeGenericType(type)
             : type);
     }
+
+    private static EvalException NoNil(List form, Type type, SExprBase value)
+    {
+        var typeName = DotNet.NameOf(type);
+        if (type == typeof(void))
+            return new EvalException($"as: {typeName} has no values", Placed(form[1], form))
+            {
+                Explain = _ => new Diagnostic("Type with no values")
+                {
+                    Primary = new Label(default, $"no value is a {typeName}"),
+                    Hint = "Write the type that you want the value as, such as (as System.String value)."
+                }
+            };
+
+        return new EvalException(
+            $"as: {value.ToSyntax()} is not a {typeName}, and as cannot give nil for a ref struct", Placed(form[2], form))
+        {
+            Explain = at => new Diagnostic("Type mismatch")
+            {
+                Primary = new Label(default, $"this is {Blame.Describe(value)}"),
+                Secondary = form[1].Position.IsKnown && form[1].Position != at
+                    ? [new Label(form[1].Position, "a ref struct, which cannot be nil")]
+                    : [],
+                Text = $"as gives nil for a value that is not of the type. {typeName} is a ref struct, which cannot be nil.",
+                Hint = DotNet.IsSpan(type)
+                    ? $"Give an array of {DotNet.NameOf(type.GetGenericArguments()[0])}"
+                        + (type == typeof(ReadOnlySpan<char>) ? " or a String." : ".")
+                    : $"Take out the as: no Lispish value is a {typeName}."
+            }
+        };
+    }
+
+    private static SourcePosition Placed(SExprBase part, List form) =>
+        part.Position.IsKnown ? part.Position : form.Position;
 
     // (typeof Type) is the System.Type that the name stands for in the current scope.
     private static SExprBase TypeOf(EvalContext context, List form)
@@ -165,7 +202,7 @@ internal static class DotNetForms
             || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
             throw new EvalException(usage, list.Position);
 
-        var name = context.ExpandAliases(type.Name);
+        var name = context.ExpandAliases(type.Name, type);
         DotNet.FindType(name, type.Position);
         context.DefineAlias(alias.Name, name);
         return alias;
@@ -181,7 +218,7 @@ internal static class DotNetForms
             if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
                 throw new EvalException(usage, item.Position);
 
-            var full = $"{context.ExpandAliases(space.Name)}.{name.Name}";
+            var full = $"{context.ExpandAliases(space.Name, space)}.{name.Name}";
             var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
                 .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
@@ -205,8 +242,7 @@ internal static class DotNetForms
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
-        // Read where the form is run, even for a name from a macro's template, unlike new, cast and typeof.
-        var type = DotNet.FindType(context.ExpandAliases(name.Name), name.Position);
+        var type = context.FindType(name);
         var record = context.LanguageType("dotnet-member");
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
             // Every type inherits Object's static Equals and ReferenceEquals, which would only be noise.

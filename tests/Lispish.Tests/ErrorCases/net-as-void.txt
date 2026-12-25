@@ -1,0 +1,7 @@
+error: Type with no values
+  ┌─ net-as-void.lsp:1:5
+  │
+1 │ (as System.Void 1)
+  │     ^^^^^^^^^^^ no value is a System.Void
+
+Write the type that you want the value as, such as (as System.String value).

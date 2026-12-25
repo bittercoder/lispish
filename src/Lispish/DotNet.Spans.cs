@@ -10,7 +10,7 @@ internal static partial class DotNet
 {
     private static readonly ConcurrentDictionary<MethodBase, Func<object?, object?[], object?>> Stubs = new();
 
-    private static bool IsSpan(Type type) => type.IsGenericType
+    internal static bool IsSpan(Type type) => type.IsGenericType
         && type.GetGenericTypeDefinition() is var definition
         && (definition == typeof(Span<>) || definition == typeof(ReadOnlySpan<>));
 

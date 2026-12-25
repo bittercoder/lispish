@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `reflect` and `import`, when a macro's template writes them, read a type alias where the macro is defined, as `new`,
+  `cast` and `typeof` do.
+- `as` with a ref struct, such as `System.Span<System.Int32>`, or with `System.Void`, and a value that doesn't fit, is
+  now a Lispish error that points at your code. It showed .NET's message about `Nullable`.
+
 ## 0.2.2
 
 `lispish` and `lispish-web` are now on NuGet.org.

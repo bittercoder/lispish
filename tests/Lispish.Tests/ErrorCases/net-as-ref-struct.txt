@@ -1,0 +1,10 @@
+error: Type mismatch
+  ┌─ net-as-ref-struct.lsp:1:31
+  │
+1 │ (as System.ReadOnlySpan<char> 5)
+  │     ------------------------- a ref struct, which cannot be nil
+  │                               ^ this is an Integer
+
+as gives nil for a value that is not of the type. System.ReadOnlySpan<System.Char> is a ref struct, which cannot be nil.
+
+Give an array of System.Char or a String.

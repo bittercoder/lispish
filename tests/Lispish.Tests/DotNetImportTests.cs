@@ -99,3 +99,25 @@ public class DotNetMethodAliasTests
     [InlineData("Unknown .NET type: No.Such", Parse + "EnumParse<No.Such>")]
     public void Errors(string message, string source) => Fails(message, source);
 }
+
+// A type alias in a macro's template means what it does in the macro's module, wherever the macro is used.
+public sealed class DotNetTemplateAliasTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Theory]
+    [InlineData("(import System.Text.StringBuilder :as SB)", "`(first (reflect SB :instance :match \"Capacity\"))")]
+    [InlineData("(import System.Text.StringBuilder :as SB)", "`(do (import SB :as Builder) (new Builder \"a\"))")]
+    public void AnAliasOfTheModuleIsUsed(string import, string body)
+    {
+        _folder.Write("m.lsp", $"(module m (export f))\n{import}\n(defmacro f () {body})");
+        _folder.Write("main.lsp", "(require \"m.lsp\" :as m)\n(m/f)");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
+}
