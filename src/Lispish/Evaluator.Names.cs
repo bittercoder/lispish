@@ -58,10 +58,13 @@ public sealed partial class Evaluator
         .Where(n => n.Kind is "record-type" or "type-alias")
         .Select(n => (n.Name, n.Kind == "type-alias" ? "class" : n.Kind));
 
+    /// <summary>The special form this evaluator has by a name; null if it has none.</summary>
+    internal SpecialForm? FormOf(string name) => _forms.Find(name);
+
     /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)
     {
-        if (SpecialForms.Contains(name)) return ("special-form", null);
+        if (_forms.Contains(name)) return ("special-form", null);
         foreach (var (bound, value) in (_replScope ?? _global).Bindings())
         {
             if (bound != name) continue;
@@ -80,13 +83,13 @@ public sealed partial class Evaluator
 
     /// <summary>How a name at the top level is written if it is called, or else what kind it is; null if not bound.</summary>
     internal string? Brief(string name) => Describe(name) is var (kind, signature)
-        ? signature ?? SpecialFormOf(name)?.Signature ?? kind.Replace('-', ' ')
+        ? signature ?? FormOf(name)?.Signature ?? kind.Replace('-', ' ')
         : null;
 
     /// <summary>The doc of a name at the top level, or null if it has none or is not bound.</summary>
     public string? DocOf(string name)
     {
-        if (SpecialFormTable.TryGetValue(name, out var form)) return form.Doc;
+        if (FormOf(name) is { } form) return form.Doc;
         foreach (var (bound, value) in (_replScope ?? _global).Bindings())
             if (bound == name)
                 return value switch
@@ -101,9 +104,9 @@ public sealed partial class Evaluator
         return null;
     }
 
-    private static IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
+    private IEnumerable<(string Name, string Kind)> NamesIn(Environment env) =>
     [
-        .. SpecialForms.Select(n => (n, "special-form")),
+        .. _forms.Names.Select(n => (n, "special-form")),
         .. BuiltinType.Names.Select(n => (n, "built-in-type")),
         .. env.TypeNames().Select(n => (n, "record-type")),
         .. env.AliasNames().Select(n => (n, "type-alias")),

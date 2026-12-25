@@ -98,7 +98,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (FormHelp.MemberForm(text, list) is { } member) return Ways(member.Signature);
         if (DefinedIn(text, syntax, name) is { } defined) return [defined];
         if (evaluator.Describe(name) is (_, { } signature)) return Ways(signature);
-        return Evaluator.SpecialFormOf(name) is { } form ? Ways(form.Signature) : [];
+        return evaluator.FormOf(name) is { } form ? Ways(form.Signature) : [];
     }
 
     private static List<(string Name, List<string> Parameters)> Ways(string signature) => [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];

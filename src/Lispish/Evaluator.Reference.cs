@@ -98,7 +98,7 @@ public sealed partial class Evaluator
             ? (_replScope ?? _global).Bindings().FirstOrDefault(b => b.Name == name).Value is MacroValue macro
                 ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(p => p.ToSyntax())) : "")})"
                 : null
-            : Describe(name) is { Signature: { } signature } ? signature : SpecialFormOf(name)?.Signature;
+            : Describe(name) is { Signature: { } signature } ? signature : FormOf(name)?.Signature;
 
     // A call of the macro with its parameters as the arguments, such as (when test body-1 body-2), expanded once.
     private string? ExpansionOf(string name)

@@ -112,7 +112,7 @@ public sealed partial class Completer(Evaluator evaluator)
             if (form.Children is not [{ Kind: NodeKind.Atom } head, ..]) continue;
             var word = text[head.Start..head.End];
             // What a form is written with follows from its signature, which a special form cannot be without.
-            var signature = Evaluator.SpecialFormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
+            var signature = evaluator.FormOf(word)?.Signature ?? (evaluator.Describe(word) is (_, { } written) ? written : null);
             if (signature is not null)
                 foreach (var keyword in FormHelp.KeywordsIn(signature)) offered.TryAdd(keyword, null);
             foreach (var member in FormHelp.MembersOf(text, form).Where(m => m.Head.StartsWith(':'))) offered.TryAdd(member.Head, member.Signature);
@@ -146,7 +146,7 @@ public sealed partial class Completer(Evaluator evaluator)
 
     // Whether the token starting at the offset is where a type is written: a parameter of a form that is a type, or the type
     // of a parameter of a method or an exception, which is written after its name.
-    private static FormHelp.TypeKind? IsTypePlace(string text, int start)
+    private FormHelp.TypeKind? IsTypePlace(string text, int start)
     {
         var chain = CompletionScope.Around(Syntax.Of(text), start == 0 ? 0 : start);
         if (chain.Count == 0) return null;
@@ -170,13 +170,13 @@ public sealed partial class Completer(Evaluator evaluator)
 
         // The first list of a mutable-dict may give the types of its keys and values: the second is written after the first.
         if (index == 1 && form.Parent is { } dict && dict.Children is [{ Kind: NodeKind.Atom } dictHead, _, ..] && dict.Children[1] == form
-            && Word(dictHead) == "mutable-dict" && Evaluator.SpecialFormOf("mutable-dict")!.Types.Contains("ValueType")
+            && Word(dictHead) == "mutable-dict" && evaluator.FormOf("mutable-dict")!.Types.Contains("ValueType")
             && DotNet.KeywordNames.Contains(word))
             return FormHelp.TypeKind.Any;
 
         var member = FormHelp.MemberForm(text, form)
             ?? (form.Parent is { } around ? FormHelp.MembersOf(text, around).FirstOrDefault(m => m.Head == word) : null);
-        var special = member is null ? Evaluator.SpecialFormOf(word) : null;
+        var special = member is null ? evaluator.FormOf(word) : null;
         var signature = member?.Signature ?? special?.Signature;
         if (signature is null) return null;
         var declared = member?.Types ?? special!.Types;
