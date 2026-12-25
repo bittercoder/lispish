@@ -211,7 +211,7 @@ public class EvalMacroBenchmarks
         Expect.Result(Cached(), expected);
     }
 
-    [Benchmark] public SExprBase Cold() => _evaluator.Eval(new List([.. _call]));
+    [Benchmark] public SExprBase Cold() => _evaluator.Eval(List.Cons(_call.First, _call.Rest, _call.Position));
     [Benchmark] public SExprBase Cached() => _evaluator.Eval(_call);
 }
 
