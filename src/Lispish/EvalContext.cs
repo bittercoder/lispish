@@ -6,6 +6,12 @@ internal delegate Step FormEvaluation(EvalContext context, List form);
 /// <summary>Raises the error for how a special form is written, without evaluating anything.</summary>
 internal delegate void FormCheck(EvalContext context, List form);
 
+/// <summary>
+/// Raises the error for how a form is written that only running it would otherwise find, for an editor, which does not
+/// run it. The scope has the names the program defines. It is not made when the form is run.
+/// </summary>
+internal delegate void FormStaticCheck(List form, Environment scope);
+
 /// <summary>Which of a program's definitions of a form's name are called in its place.</summary>
 internal enum Redefinition
 {

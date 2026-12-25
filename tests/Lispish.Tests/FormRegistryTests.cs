@@ -156,6 +156,27 @@ public class FormRegistryTests
     }
 
     [Fact]
+    public void AFormsStaticCheckIsWhatAnEditorIsToldAndIsNotMadeWhenItIsRun()
+    {
+        using var evaluator = WithForm("mine", Mine() with
+        {
+            CheckStatically = (form, _) => throw new EvalException("mine is not well written", form.Position)
+        });
+        Assert.Equal("mine is not well written", evaluator.ShapeError((List)Parser.Parse("(mine)"), [])?.Detail);
+        Assert.Equal("\"form\"", Run(evaluator, "(mine)"));
+    }
+
+    [Theory]
+    [InlineData("lazy-seq")]
+    [InlineData("cond")]
+    [InlineData("let")]
+    [InlineData("lambda")]
+    [InlineData("async-lambda")]
+    [InlineData("define")]
+    public void TheFormsAnEditorChecksSayHow(string name) =>
+        Assert.NotNull(Evaluator.CoreForms.Find(name)?.CheckStatically);
+
+    [Fact]
     public void AFormsCheckIsWhatAnEditorIsTold()
     {
         using var evaluator = WithForm("mine", Mine() with

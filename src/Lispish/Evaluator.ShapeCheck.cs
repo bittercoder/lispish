@@ -22,6 +22,8 @@ public sealed partial class Evaluator
         try
         {
             special?.Check?.Invoke(new EvalContext(this, env), form);
+            special?.CheckStatically?.Invoke(form, env);
+            // Those that are macros of the core library, which have no descriptor to say it.
             switch (head.Name)
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
@@ -29,17 +31,8 @@ public sealed partial class Evaluator
                     throw Misshapen("receive: needs a pattern to wait for, or an after", form,
                         label: "there is nothing to wait for",
                         hint: "Give a pattern and its result, as in (receive (list :done x) x).");
-                case "lazy-seq": LazyForms.RequireBody(form); break;
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
-                case "cond": CheckCond(form, env); break;
-                case "let":
-                    for (var rest = LetBindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) LetName(rest, form);
-                    break;
-                case "lambda" or "async-lambda": EvalLambda(form, env); break;
-                case "define" or "define-async" when form.Count >= 2 && form[1] is List { IsEmpty: false } signature:
-                    var named = signature.First as Symbol;
-                    MakeClosure(named?.Name, signature.Rest, form.Rest.Rest, env, form.Position);
-                    break;
+                case "define-async": CheckSignature(form, env); break;
             }
 
             return null;
@@ -48,6 +41,18 @@ public sealed partial class Evaluator
         {
             return error;
         }
+    }
+
+    private static void CheckLet(List form, Environment env)
+    {
+        for (var rest = LetBindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) LetName(rest, form);
+    }
+
+    // What (define (name parameter...) body...) would refuse of the function it makes.
+    private static void CheckSignature(List form, Environment env)
+    {
+        if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
+            MakeClosure((signature.First as Symbol)?.Name, signature.Rest, form.Rest.Rest, env, form.Position);
     }
 
     /// <summary>How few and how many arguments a function of the core library takes, or null if the name is not one.</summary>
