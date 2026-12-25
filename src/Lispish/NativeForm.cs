@@ -244,6 +244,8 @@ public sealed partial class Evaluator
         ArgumentNullException.ThrowIfNull(form);
         var name = form.Name;
         NativeForms.Require(name.Length > 0, "a form's signature starts with ( and its name, not {0}", form.Signature);
+        NativeForms.Require(NativeForms.IsName(name),
+            "{0} cannot be the name of a form, as it is not read as a plain name", name);
         NativeForms.Require(!_forms.Contains(name), "there is a form named {0} already", name);
         NativeForms.Require(!_global.TryLookup(name, out _), "{0} is defined already, and a form would hide it", name);
         NativeForms.RequireMatchable(form.Parts);
@@ -286,6 +288,21 @@ internal static class NativeForms
     public static void Require([DoesNotReturnIf(false)] bool right, string otherwise, object? of = null)
     {
         if (!right) throw new InvalidOperationException(of is null ? otherwise : string.Format(otherwise, of));
+    }
+
+    // Whether it is read as the name it is written as, rather than as a number, a name from a module (alias/name) or
+    // anything else.
+    public static bool IsName(string name)
+    {
+        try
+        {
+            return Parser.Parse(name) is Symbol { Package: null } read && read.Name == name
+                && !(name.IndexOf('/') is > 0 and var slash && slash < name.Length - 1);
+        }
+        catch (ParseException)
+        {
+            return false;
+        }
     }
 
     // What Lispish calls the types that a value can be asked to be.

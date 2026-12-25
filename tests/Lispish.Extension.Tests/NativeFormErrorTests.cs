@@ -139,6 +139,18 @@ public class NativeFormMistakeTests
         $"an option is a keyword, written with its colon, not {keyword}",
         Refused(Mine($"(mine [{keyword} value])", FormPart.Option(keyword, PartRole.Value))));
 
+    [Theory]
+    [InlineData("my/loop")]
+    [InlineData("true")]
+    [InlineData("nil")]
+    [InlineData(":loop")]
+    [InlineData("12")]
+    [InlineData("'x")]
+    [InlineData("a\"b")]
+    public void ANameThatAProgramCouldNotCallIsRefused(string name) => Assert.Equal(
+        $"{name} cannot be the name of a form, as it is not read as a plain name",
+        Refused(Mine($"({name})")));
+
     private static NativeForm Mine(string signature, params FormPart[] parts) => new()
     {
         Signature = signature, Doc = "A test's form.", Example = signature, Parts = parts,
