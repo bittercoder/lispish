@@ -12,8 +12,8 @@ on NuGet.org, because publishing there isn't set up yet. Install them from the f
 Download both packages into a folder named `packages`, then install from that folder:
 
 ```sh
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.0/lispish.0.1.0.nupkg
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.0/lispish-web.0.1.0.nupkg
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.1/lispish.0.1.1.nupkg
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.1/lispish-web.0.1.1.nupkg
 dotnet tool install --global lispish --source ./packages
 dotnet tool install --global lispish-web --source ./packages
 ```
@@ -21,7 +21,7 @@ dotnet tool install --global lispish-web --source ./packages
 Without `--source`, the install fails with `lispish is not found in NuGet feeds`. With the .NET 10 SDK, it fails with
 `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
-For another release, replace `0.1.0` in both URLs. Each URL has it twice. For a prerelease, such as `0.1.0-rc.1`, also
+For another release, replace `0.1.1` in both URLs. Each URL has it twice. For a prerelease, such as `0.1.0-rc.1`, also
 add `--prerelease` to both install commands.
 
 ## The tools
