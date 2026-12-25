@@ -37,8 +37,9 @@ was no higher than in another of them. The cause is not known. So a stored time 
    with the same command. Run the same filter for both, as benchmarks in one process affect how each other are compiled.
 2. Look at `none` in the special forms and `nothing` in the calls. If they have moved and the change should not have
    touched them, the machine has, and the run is to be done again.
-3. Take a difference under 10% to be noise (20% for loops and cold macro expansion). For a smaller one that matters,
-   alternate the two at least three times and see whether the new one is slower every time.
+3. Take a difference to be real only if it is over 10% (20% for loops and cold macro expansion) and also over the spread
+   recorded for its row, which is larger for some, such as `quasiquote`. For a smaller one that matters, alternate the
+   two at least three times and see whether the new one is slower every time.
 
 Allocations do not depend on the machine's speed. They repeated to the byte in most benchmarks, and within 100 B in cold
 macro expansion and 4 KB in start-up and the whole programs, so a change beyond that is real.
@@ -128,14 +129,16 @@ Per evaluation of the form in an async function, with a hundredth of a turn of t
 
 ### Macro expansion, cold (`EvalMacroBenchmarks.Cold`)
 
-Per call, expanded every time.
+Per call, expanded every time. The times and allocations are from one later run of the macro benchmarks alone, at
+`bae67b7`, where the copy of the call keeps its position, under load too (8 to 15). The spreads are those of the three runs
+before it.
 
 | Macro | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `dotimes` | 18,151 | 13% | 14,431 |
-| `thread-three-steps` | 16,180 | 12% | 9,534 |
-| `user-quasiquote` | 3,789 | 15% | 2,587 |
-| `when` | 3,186 | 10% | 2,220 |
+| `dotimes` | 17,499 | 13% | 14,286 |
+| `thread-three-steps` | 14,960 | 12% | 9,270 |
+| `user-quasiquote` | 3,644 | 15% | 2,359 |
+| `when` | 2,976 | 10% | 2,074 |
 
 ### Macro expansion, cached (`EvalMacroBenchmarks.Cached`)
 
