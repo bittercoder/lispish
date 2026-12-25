@@ -45,7 +45,8 @@ internal sealed class SetForm() : KernelForm("set!")
                 case List { IsEmpty: false, First: Symbol { Package: null } head } place
                     when DotNet.IsMemberName(head.Name):
                 {
-                    var args = place.Rest.Select(a => context.EvalArgument(a)).ToArray();
+                    var args = new SExprBase[place.Count - 1];
+                    for (var i = 0; i < args.Length; i++) args[i] = context.EvalArgument(place[i + 1]);
                     // Reading a struct from a member gives a copy, so changing it would change nothing else.
                     if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && Evaluator.IsMemberUse(place[1], env))
                         throw Evaluator.CopyOfStruct(head.Name, default);

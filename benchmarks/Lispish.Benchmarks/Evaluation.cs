@@ -119,7 +119,7 @@ public class EvalFormBenchmarks
 
     [ParamsSource(nameof(Names))] public string Form = "";
 
-    public static IEnumerable<string> Names => Cases.Keys;
+    public static IEnumerable<string> Names => System.Environment.GetEnvironmentVariable("FORMS")?.Split(',') ?? [.. Cases.Keys];
 
     [GlobalSetup]
     public void Setup()
