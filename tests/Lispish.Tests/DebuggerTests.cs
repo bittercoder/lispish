@@ -225,6 +225,31 @@ public sealed class DebuggerAsyncTests : IDisposable
     }
 
     [Fact]
+    public void SteppingGoesThroughTheFormsThatWait()
+    {
+        var path = Write("""
+            (define-async (work x)
+              (define a
+                (await (System.Threading.Tasks.Task:FromResult x)))
+              (if (and a
+                       (or false (await (System.Threading.Tasks.Task:FromResult true))))
+                  (let (b (await (System.Threading.Tasks.Task:FromResult a))
+                        c (+ b 1))
+                    (try
+                      (await (System.Threading.Tasks.Task:Delay 5))
+                      (+ c 1)
+                      (finally
+                        (println c))))
+                  0))
+            (await (work 1))
+            """);
+        var stops = Run(path, d => d.SetBreakpoints(path, [2]),
+            Enumerable.Repeat(Resume.StepOver, 30).ToArray());
+        Assert.Equal(
+            new[] { 2, 3, 4, 5, 6, 7, 8, 9, 10, 12 }.Select(line => $"work:{line} [work < <top-level>]"), stops);
+    }
+
+    [Fact]
     public void ProcessesThatTakeTurnsKeepTheirOwnFrames()
     {
         var path = Write("""
