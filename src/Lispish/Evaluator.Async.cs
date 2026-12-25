@@ -149,7 +149,7 @@ public sealed partial class Evaluator
                             var operand = ForAsync(true, () => ExpandWhole(list[1], env));
 
                             // A call of an async function needs no task: its body can be run here.
-                            if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First))
+                            if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First, env))
                             {
                                 var function = await Carry(EvalAsync(call.First, env, tail: false));
                                 var (callee, args, written) = await Carry(Arguments(function, call, env));
@@ -740,8 +740,9 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
-    private bool IsSpecialForm(SExprBase head) =>
-        head is Symbol { Package: null } symbol && _forms.Find(symbol) is not null;
+    private bool IsSpecialForm(SExprBase head, Environment env) =>
+        head is Symbol { Package: null } symbol && _forms.Find(symbol) is { } form
+        && (form.Redefinable != Redefinition.ByProgram || !IsRedefined(form, symbol, env));
 
     private bool Awaits(List code, Environment env)
     {
@@ -822,7 +823,7 @@ public sealed partial class Evaluator
             {
                 if (orUsing && form.MayWait) return list;
                 // A program's own function of the name may be what is called, and takes each argument as a value.
-                if (form.Redefinable != Redefinition.ByAnyBinding)
+                if (form.Redefinable is not (Redefinition.ByAnyBinding or Redefinition.ByProgram))
                     return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), orUsing, exceptValues: false);
             }
         }

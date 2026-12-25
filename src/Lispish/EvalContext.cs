@@ -19,7 +19,13 @@ internal enum Redefinition
     /// A macro that a module defines, where the name is written in code of its own, but not where a macro's template
     /// uses it, nor in lib/core, so that all of those go on meaning the form.
     /// </summary>
-    ByModuleMacro
+    ByModuleMacro,
+
+    /// <summary>
+    /// For a form given by .NET code, which whoever wrote the code that is run may never have heard of: anything bound
+    /// to the name, and the language's own code never means the form.
+    /// </summary>
+    ByProgram
 }
 
 /// <summary>

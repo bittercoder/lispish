@@ -155,7 +155,8 @@ public sealed partial class Evaluator
         if (code is not List { IsEmpty: false } list) return code;
 
         var items = list.ToArray();
-        if (list.First is Symbol { Package: null } head && _forms.Find(head) is { } form && !IsRedefined(form, head, env))
+        if (list.First is Symbol { Package: null } head && _forms.Find(head) is { } form && !IsRedefined(form, head, env)
+            && !(form.Redefinable == Redefinition.ByProgram && IsHidden(code, bound)))
             ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);

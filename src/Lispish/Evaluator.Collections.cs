@@ -10,6 +10,7 @@ public sealed partial class Evaluator
     private static bool IsRedefined(SpecialForm form, Symbol head, Environment env) => form.Redefinable switch
     {
         Redefinition.ByAnyBinding => (head.Home ?? env).TryLookup(head.Name, out _),
+        Redefinition.ByProgram => head.Position.InLibrary || (head.Home ?? env).TryLookup(head.Name, out _),
         Redefinition.ByModuleMacro => _specialFormsRedefined && head.Home is null
             && (head.Position.IsKnown || head.Position.InLibrary)
             && env.TryLookup(head.Name, out var bound) && bound is MacroValue,

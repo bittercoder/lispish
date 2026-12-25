@@ -232,8 +232,9 @@ public readonly partial struct EvalContext
 public sealed partial class Evaluator
 {
     /// <summary>
-    /// Gives this evaluator a form written in .NET. It is a form wherever it is written, so its name must not be one
-    /// that means something already. Define it before evaluating code that uses it.
+    /// Gives this evaluator a form written in .NET. Its name must not be one that means something already. Where a
+    /// program later binds the name, as a parameter, a local or a definition of its own, the program's binding is what
+    /// the name means, and the language's own code never means the form. Define it before evaluating code that uses it.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The name is taken, the parts cannot be matched, or the signature does not agree with them.
@@ -343,6 +344,7 @@ internal static class NativeForms
             Parts = form.Parts,
             Example = form.Example,
             IsNative = true,
+            Redefinable = Redefinition.ByProgram,
             Check = (context, written) =>
             {
                 foreach (var (head, meant) in Match(written).Suspects)

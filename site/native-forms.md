@@ -83,5 +83,6 @@ An exception your C# doesn't expect is reported at the form. A program can catch
 ## Limits
 
 - An `await` works in a `Value` part. In a `Code` part it's an error, even in an async function.
-- A form's name has to be new to the evaluator.
+- A form's name has to be new to the evaluator. A program can still use it for a parameter, a local or a definition
+  of its own. The name then means the program's binding.
 - Editors and `lispish check` don't load native forms yet.
