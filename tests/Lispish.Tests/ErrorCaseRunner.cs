@@ -166,6 +166,7 @@ public static partial class ErrorCaseRunner
             evaluator.UnseenFailed = Say;
             evaluator.TellingOfTask = (error, said) => background.Enqueue(new Told(error, said));
             evaluator.SharingWarning = message => Say("Warning: " + message);
+            evaluator.DeprecationWarning = message => Say("Warning: " + message);
             evaluator.Raising = (form, error) =>
             {
                 foreach (var part in form.Prepend(form))

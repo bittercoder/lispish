@@ -1,0 +1,9 @@
+error: Unbound symbol
+  ┌─ deprecate-unknown-name.lsp:2:12
+  │
+2 │ (deprecate totl :since "0.2")
+  │            ^^^^ nothing is named totl
+
+Did you mean total?
+
+    (deprecate total :since "0.2")

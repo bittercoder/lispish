@@ -22,6 +22,7 @@ public static class Script
                 writer.WriteLine(DiagnosticJson.Render(error, "process", pid.ToSyntax()));
             evaluator.UnhandledAsyncError = error => writer.WriteLine(DiagnosticJson.Render(error, "async"));
             evaluator.SharingWarning = message => writer.WriteLine(DiagnosticJson.Warning(message));
+            evaluator.DeprecationWarning = message => writer.WriteLine(DiagnosticJson.Warning(message));
             evaluator.UnhandledCallbackError = error => writer.WriteLine(DiagnosticJson.Render(error, "callback"));
             evaluator.UnseenFlowError = (error, flow, node) =>
                 writer.WriteLine(DiagnosticJson.FlowFailed(error, flow, node));

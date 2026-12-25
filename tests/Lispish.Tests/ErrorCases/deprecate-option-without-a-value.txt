@@ -1,0 +1,13 @@
+error: Missing value
+  ┌─ deprecate-option-without-a-value.lsp:2:29
+  │
+2 │ (deprecate old :since "0.2" :use)
+  │                             ^^^^ nothing follows this
+
+deprecate: :use has no value
+
+This argument has this value:
+
+    :use
+
+Write the value after :use.

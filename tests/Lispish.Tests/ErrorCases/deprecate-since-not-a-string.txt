@@ -1,0 +1,13 @@
+error: Not a version
+  ┌─ deprecate-since-not-a-string.lsp:2:23
+  │
+2 │ (deprecate old :since 0.2)
+  │                       ^^^ not a string
+
+deprecate: :since is a version written as a string, not 0.2
+
+This argument has this value:
+
+    0.2
+
+Write it in quotes, as in :since "0.2".

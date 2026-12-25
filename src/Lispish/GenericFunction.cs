@@ -50,6 +50,9 @@ public sealed record GenericFunction : AtomBase
     /// <summary>An error to use instead of the usual one when no method applies.</summary>
     internal Func<SExprBase[], EvalException>? NoMethodError { get; init; }
 
+    /// <summary>For one that is deprecated, what says so where it is called.</summary>
+    internal Action<SourcePosition>? Deprecated { get; set; }
+
     /// <summary>Adds a method, replacing any that has the same specialisers.</summary>
     internal void Add(Method method)
     {
@@ -87,6 +90,7 @@ public sealed record GenericFunction : AtomBase
     /// <summary>The most specific method that applies to the arguments.</summary>
     internal Method Dispatch(SExprBase[] args, SourcePosition at, List? call = null)
     {
+        Deprecated?.Invoke(at);
         if (args.Length != Arity)
             throw Evaluator.WrongArity(this, args.Length, at);
 

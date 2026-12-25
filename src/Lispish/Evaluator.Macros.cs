@@ -262,6 +262,7 @@ public sealed partial class Evaluator
     // The code to evaluate in place of a call of a macro.
     private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
+        WarnIfDeprecated(macro, call.Position);
         var generation = Volatile.Read(ref _macroGeneration);
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro

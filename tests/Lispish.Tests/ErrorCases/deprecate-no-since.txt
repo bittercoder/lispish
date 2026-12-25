@@ -1,0 +1,9 @@
+error: Missing option
+  ┌─ deprecate-no-since.lsp:2:1
+  │
+2 │ (deprecate old)
+  │ ^^^^^^^^^^^^^^^ there is no :since here
+
+deprecate needs :since, the version it was deprecated in
+
+Write (deprecate old :since "0.2").

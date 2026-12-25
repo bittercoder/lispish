@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ deprecate-not-a-name.lsp:2:12
+  │
+2 │ (deprecate (quote old) :since "0.2")
+  │            ^^^^^^^^^^^ this is a List
+
+The deprecate macro expects this argument to be:
+
+    the name of a definition
+
+But this argument has this value:
+
+    'old
+
+Write the name without quotes, as in (deprecate old-name :since "0.2").
