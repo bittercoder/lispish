@@ -52,7 +52,7 @@ own tag, and there's no `latest` tag.
 
 ## A web program in a container
 
-Make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
+[`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
 FROM ghcr.io/bittercoder/lispish:0.1 AS build

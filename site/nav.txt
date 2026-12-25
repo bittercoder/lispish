@@ -3,6 +3,7 @@ index.md
 getting-started.md
 installing.md
 projects.md
+publishing.md
 testing.md
 upgrading.md
 [Tools]

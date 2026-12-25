@@ -12,6 +12,21 @@ NuGet packages it uses and which file to run.
 
 `project.lsp` is data. Lispish reads it but doesn't evaluate it, so you can't call functions or define names in it.
 
+## Starting a project
+
+`lispish new` makes a project that you can run and test straight away:
+
+```sh
+lispish new console hello    # a command line program
+lispish new web shop         # one that serves HTTP
+```
+
+The folder gets `project.lsp`, a program in `src/`, a test in `tests/`, a `Dockerfile`, ignore files for git and Docker
+and a README. The project asks for the version of Lispish that made it, and so do the images in its `Dockerfile`.
+
+A name starts with a letter and holds letters, digits, `-` and `_`. `new` never writes over a file. If one of those
+files is already there, it makes nothing.
+
 ## Running a project
 
 ```sh
@@ -32,8 +47,8 @@ packages.
 The [debugger](debugging.md) does treat a project's `:main` file as the project. It looks for the nearest
 `project.lsp` in the file's folder and above.
 
-[`lispish check`](testing.md#checking), [`lispish test`](testing.md) and [`lispish upgrade`](upgrading.md) work on a
-project too.
+[`lispish check`](testing.md#checking), [`lispish test`](testing.md), [`lispish upgrade`](upgrading.md) and
+[`lispish publish`](publishing.md) work on a project too.
 
 [`lispish-web`](web.md) reads the same file and takes the same forms, including `lispish-web repl`.
 
@@ -77,7 +92,7 @@ version.
 
 The folder is for one version of .NET. Restore with the same release that runs the project.
 
-## Versions
+### Versions
 
 `(:lispish "0.1")` means version 0.1.0 or later, up to the next version that may break your program. While the major
 number is 0, a new minor version may. From 1.0, only a new major version may.
