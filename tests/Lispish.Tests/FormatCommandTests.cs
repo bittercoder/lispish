@@ -42,6 +42,25 @@ public sealed class FormatCommandTests : IDisposable
         Assert.Equal(message, Assert.Throws<EvalException>(() => Eval(source)).Detail);
 
     [Fact]
+    public void A_folder_that_cannot_be_read_is_said()
+    {
+        // Skipped by returning early, which the analyzer of platforms understands.
+        if (OperatingSystem.IsWindows()) return;
+        Write("shut/a.lsp", "( a )");
+        var shut = Path.Combine(_folder, "shut");
+        File.SetUnixFileMode(shut, UnixFileMode.None);
+        try
+        {
+            Assert.Equal(2, Run("", _folder));
+            Assert.StartsWith(shut + ": ", _errors.ToString());
+        }
+        finally
+        {
+            File.SetUnixFileMode(shut, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void RewritesFilesAndFolders()
     {
         var one = Write("one.lsp", "( a )");

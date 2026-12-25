@@ -18,12 +18,36 @@ internal static class Folders
 
     /// <summary>
     /// Puts a folder that has been filled in the place of another, which is kept as <paramref name="old"/> until that is
-    /// done. Windows refuses to move a folder whose files are in use, and says only that access is denied.
+    /// done, and is put back if it cannot be. Windows refuses to move a folder whose files are in use, and says only
+    /// that access is denied.
     /// </summary>
     public static void Replace(string folder, string made, string old)
     {
-        if (Directory.Exists(folder)) Directory.Move(folder, old);
-        Directory.Move(made, folder);
-        if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+        var moved = Directory.Exists(folder);
+        if (moved) Directory.Move(folder, old);
+        try
+        {
+            Directory.Move(made, folder);
+        }
+        catch when (moved)
+        {
+            Directory.Move(old, folder);
+            throw;
+        }
+
+        // The new folder is in place, so an old one that will not go is no failure.
+        if (moved) TryDelete(old);
+    }
+
+    /// <summary>Removes a folder if it is there and can be removed.</summary>
+    public static void TryDelete(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
     }
 }

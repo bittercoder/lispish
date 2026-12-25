@@ -112,6 +112,20 @@ public sealed class NewTests : IDisposable
         Assert.Single(Directory.GetFileSystemEntries(At("shop")));
     }
 
+    [Theory]
+    [InlineData("src")]
+    [InlineData("tests")]
+    public void A_file_where_a_folder_has_to_be_stops_it_before_anything_is_made(string name)
+    {
+        _folder.Write("shop/" + name, "mine");
+
+        var (code, _, errors) = New("console", "shop");
+
+        Assert.Equal(1, code);
+        Assert.Contains("error: Files already there", errors);
+        Assert.Single(Directory.GetFileSystemEntries(At("shop")));
+    }
+
     [Fact]
     public void A_folder_with_other_files_takes_a_project()
     {
@@ -124,6 +138,10 @@ public sealed class NewTests : IDisposable
     [InlineData("desktop", "shop", "Unknown kind of project")]
     [InlineData("console", "my shop", "Not a project name")]
     [InlineData("console", "1st", "Not a project name")]
+    // Read in a project.lsp, these are not names.
+    [InlineData("console", "true", "Not a project name")]
+    [InlineData("console", "false", "Not a project name")]
+    [InlineData("web", "nil", "Not a project name")]
     public void What_cannot_be_made_is_refused(string kind, string name, string title)
     {
         var (code, _, errors) = New(kind, name);

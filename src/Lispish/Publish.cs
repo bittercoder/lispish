@@ -32,7 +32,9 @@ internal static class Publish
                     "No project to publish", "Run lispish publish in the folder of a project, or name that folder.");
             var project = Project.Read(file);
             project.RequireRuntime();
-            var shown = to ?? Path.Combine(path == "." ? "" : path, DefaultFolder).Replace('\\', '/');
+            // The project's folder as it was named, which a path to its project.lsp names too.
+            var named = Directory.Exists(path) ? path : Path.GetDirectoryName(path)!;
+            var shown = to ?? Path.Combine(named == "." ? "" : named, DefaultFolder).Replace('\\', '/');
             var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to ?? Path.Combine(project.Folder, DefaultFolder)));
             RequireFree(folder, project, shown);
             var web = IsWeb(project);
@@ -213,6 +215,7 @@ internal static class Publish
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            Folders.TryDelete(made);
         }
 
         // Thrown outside the catch, so that this is where it is seen to be raised from.

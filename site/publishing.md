@@ -52,6 +52,9 @@ A path that your program builds while it runs isn't checked.
 copies the project, without using `publish`. The `.dockerignore` it writes leaves out what `publish` would, so remove
 its `nuget.config` line if restoring in the image needs that file, and copy it with `project.lsp`.
 
+`.dockerignore` can't tell a published folder by its marker. One outside `bin`, such as from `-o out`, goes into the
+image unless you add it.
+
 A web program is built in the `lispish` image and runs in the `lispish-web` image, as
 [installing](installing.md#a-web-program-in-a-container) shows. A console program runs in the `lispish` image itself,
 which holds the .NET SDK and runs as root:

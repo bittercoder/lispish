@@ -276,7 +276,12 @@ internal sealed partial class Server
         // The words that the expressions of a data frame's verbs are written with.
         if (file.Requires.Any(r => r.ByName && r.Target == "lispish/frames.lsp")) known.UnionWith(["col", "desc", "lit", "sum", "mean", "median", "n-distinct"]);
 
-        var usesWebHost = file.UsesWebHost || _workspace.Files.Any(f => f.UsesWebHost);
+        // A web.lsp require or a defendpoints makes the workspace a web program's. Another call of the host's, such as
+        // (serve), is easily a name of a program's own, so it speaks only for the file it is in.
+        var defined = Workspace.Defined(_workspace.Files.Concat(
+            file.Requires.Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>()));
+        var usesWebHost = file.UsesWebHost(defined) || _workspace.Files.Any(f =>
+            f.RequiresWebHost || f.HostCalls.Contains("defendpoints") && !defined.Contains("defendpoints"));
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;

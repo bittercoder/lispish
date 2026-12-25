@@ -34,21 +34,21 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
 
-    /// <summary>The forms of the lispish-web host that the file calls, or names of its own that are written like them.</summary>
-    public IReadOnlyList<string> HostCalls { get; init; } = [];
+    private IReadOnlyList<string>? _hostCalls;
+
+    /// <summary>The forms of the lispish-web host that the file calls, one of which it may have defined itself.</summary>
+    public IReadOnlyList<string> HostCalls => _hostCalls ??= WebHost.CalledIn(Text);
 
     /// <summary>Whether the file requires or loads web.lsp.</summary>
     public bool RequiresWebHost =>
         Requires.Any(r => r.Target == "web.lsp" || r.Target.EndsWith("/web.lsp", StringComparison.Ordinal));
 
-    private bool? _usesWebHost;
-
     /// <summary>
-    /// Whether the file uses the lispish-web host: it requires or loads web.lsp, or calls a form of the host that it does
-    /// not define.
+    /// Whether the file uses the lispish-web host: it requires or loads web.lsp, or calls a form of the host that is not
+    /// among the names that the program defines.
     /// </summary>
-    public bool UsesWebHost => _usesWebHost ??=
-        RequiresWebHost || HostCalls.Any(call => Definitions.All(d => d.Name != call));
+    public bool UsesWebHost(IReadOnlySet<string> defined) =>
+        RequiresWebHost || HostCalls.Any(call => !defined.Contains(call));
 
     private bool? _definesMacro;
 
@@ -112,7 +112,10 @@ internal sealed class Workspace
     /// <param name="enter">
     /// Which folders inside it to look in. By default, those that <see cref="ProjectFiles.IsSourceFolder"/> has.
     /// </param>
-    internal static IEnumerable<string> Scan(string folder, Func<string, bool>? enter = null, string pattern = "*.lsp")
+    /// <param name="unreadable">Told of each folder that cannot be read.</param>
+    internal static IEnumerable<string> Scan(
+        string folder, Func<string, bool>? enter = null, string pattern = "*.lsp",
+        Action<string, Exception>? unreadable = null)
     {
         enter ??= ProjectFiles.IsSourceFolder;
         IEnumerable<string> files, folders;
@@ -123,12 +126,13 @@ internal sealed class Workspace
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            unreadable?.Invoke(folder, e);
             yield break;
         }
 
         foreach (var file in files) yield return file;
         foreach (var sub in folders.Where(enter))
-            foreach (var file in Scan(sub, enter, pattern))
+            foreach (var file in Scan(sub, enter, pattern, unreadable))
                 yield return file;
     }
 
@@ -147,6 +151,10 @@ internal sealed class Workspace
         return false;
     }
 
+    /// <summary>The names that any of these files defines.</summary>
+    public static IReadOnlySet<string> Defined(IEnumerable<FileInfo> files) =>
+        files.SelectMany(f => f.Definitions).Select(d => d.Name).ToHashSet();
+
     /// <summary>
     /// Whether the files, taken as one program, use the lispish-web host: one requires web.lsp, or calls a form of the
     /// host that none of them defines.
@@ -155,8 +163,8 @@ internal sealed class Workspace
     {
         var files = paths.Select(p => Index(new Uri(p).AbsoluteUri, File.ReadAllText(p), open: false))
             .OfType<FileInfo>().ToList();
-        var defined = files.SelectMany(f => f.Definitions).Select(d => d.Name).ToHashSet();
-        return files.Any(f => f.RequiresWebHost || f.HostCalls.Any(c => !defined.Contains(c)));
+        var defined = Defined(files);
+        return files.Any(f => f.UsesWebHost(defined));
     }
 
     /// <summary>
@@ -184,7 +192,7 @@ internal sealed class Workspace
     public void Close(string uri)
     {
         var key = Canonical(uri);
-        if (!LoadFromDisk(key) || !InWorkspace(key)) _files.Remove(key);
+        if (!LoadFromDisk(key) || !InWorkspace(key) || IsLeftOut(key)) _files.Remove(key);
     }
 
     /// <summary>A file changed on disk; open documents are not affected.</summary>
@@ -259,7 +267,6 @@ internal sealed class Workspace
         return new FileInfo(uri, text, open, module, Definitions.Find(text), requires)
         {
             ExportList = exports,
-            HostCalls = [.. WebHost.CalledIn(forms).Distinct()],
             Deprecations = Deprecation.In(forms),
             UnfollowedLoad = forms.Sum(CountLoads) > loads
         };

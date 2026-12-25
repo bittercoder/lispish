@@ -103,11 +103,81 @@ public sealed class PublishTests : IDisposable
     [Theory]
     [InlineData("(define (serve) 1)\n(serve)")]
     [InlineData("(require \"lib.lsp\")\n(quote (serve))")]
+    // Names of the program's own that are only written as a call of the host would be.
+    [InlineData("(define (run serve) (serve))")]
+    [InlineData("(define (f service) service)\n(define g (lambda (serve service) 1))")]
+    [InlineData("(define (f) (let (serve 1 service 2) serve))")]
     public void A_program_with_a_serve_of_its_own_is_not_a_web_program(string main)
     {
         Project(main);
 
         Assert.Equal((0, "Published to out. Run it with: lispish out", ""), Publish("out"));
+    }
+
+    [Fact]
+    public void A_project_file_that_is_named_is_published_beside_it()
+    {
+        Project("(require \"lib.lsp\")");
+        var (output, errors) = (new StringWriter(), new StringWriter());
+
+        Assert.Equal(0, Lispish.Publish.Run(At("app/project.lsp"), null, output, errors));
+
+        Assert.Equal("Published to app/bin/publish. Run it with: lispish app/bin/publish", _folder.Said(output));
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_put_in_place_leaves_the_old_one()
+    {
+        _folder.Write("out/kept.txt", "old");
+
+        Assert.ThrowsAny<IOException>(() => Folders.Replace(At("out"), At("missing"), At("out.old")));
+
+        Assert.Equal("old", File.ReadAllText(At("out/kept.txt")));
+        Assert.False(Directory.Exists(At("out.old")));
+    }
+
+    // chflags is how a folder is kept from being moved here, as one in use is on Windows.
+    [Fact]
+    public void A_publish_that_fails_leaves_nothing_beside_the_folder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "needs chflags");
+        Project("(require \"lib.lsp\")");
+        Assert.Equal(0, Publish("out").Code);
+        Flags("uchg", At("out"));
+        try
+        {
+            var (code, _, errors) = Publish("out");
+
+            Assert.Equal(1, code);
+            Assert.Contains("error: Folder could not be written", errors);
+            Assert.Equal(["app", "out"],
+                Directory.GetDirectories(_folder.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            Flags("nouchg", At("out"));
+        }
+
+        static void Flags(string flag, string path)
+        {
+            using var process = System.Diagnostics.Process.Start("chflags", [flag, path]);
+            process.WaitForExit();
+        }
+    }
+
+    [Fact]
+    public void A_published_file_that_the_editor_closes_is_forgotten()
+    {
+        Project("(require \"lib.lsp\")");
+        Assert.Equal(0, Publish("app/dist").Code);
+        var workspace = new Lispish.LanguageServer.Workspace();
+        workspace.AddFolder(new Uri(At("app")).AbsoluteUri);
+        var uri = new Uri(At("app/dist/src/app.lsp")).AbsoluteUri;
+        workspace.SetOpen(uri, "(define x 1)");
+
+        workspace.Close(uri);
+
+        Assert.Equal(3, workspace.Files.Count());
     }
 
     [Fact]

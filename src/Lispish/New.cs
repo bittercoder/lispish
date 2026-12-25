@@ -57,7 +57,8 @@ internal static partial class New
         }
 
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
-        return ProjectName().IsMatch(name)
+        // As project.lsp reads it, where true, false and nil are not names.
+        return ProjectName().IsMatch(name) && Parser.Parse(name) is Symbol
             ? name
             : throw EvalException.CommandLine($"new: {name} cannot be the name of a project", "Not a project name",
                 "Start the name with a letter, and use letters, digits, - and _ after it, as in lispish new "
@@ -70,7 +71,13 @@ internal static partial class New
             throw EvalException.CommandLine($"new: {path} is a file", "Files already there",
                 "Give a name that no file has.");
 
-        string[] taken = [.. files.Where(f => Path.Exists(Path.Combine(path, f)))];
+        // A file where a folder has to be is in the way too.
+        var folders = files.Select(f => Path.GetDirectoryName(f)!).Where(f => f.Length > 0).Distinct();
+        string[] taken =
+        [
+            .. folders.Where(f => File.Exists(Path.Combine(path, f))),
+            .. files.Where(f => Path.Exists(Path.Combine(path, f)))
+        ];
         if (taken.Length > 0)
             throw EvalException.CommandLine(
                 $"new: {path} already has {string.Join(", ", taken)}", "Files already there",

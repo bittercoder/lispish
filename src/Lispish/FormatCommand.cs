@@ -45,8 +45,8 @@ public static class FormatCommand
         {
             if (!Directory.Exists(path)) FormatFile(path);
             else
-                foreach (var file in LanguageServer.Workspace.Scan(path).Where(ProjectFiles.IsSourceFile)
-                             .Order(StringComparer.Ordinal))
+                foreach (var file in LanguageServer.Workspace.Scan(path, unreadable: Unreadable)
+                             .Where(ProjectFiles.IsSourceFile).Order(StringComparer.Ordinal))
                     Try(file, () => FormatFile(file));
         });
 
@@ -65,6 +65,12 @@ public static class FormatCommand
             untidy = true;
             if (!check) File.WriteAllText(path, formatted, new UTF8Encoding(mark));
             output.WriteLine(path);
+        }
+
+        void Unreadable(string folder, Exception e)
+        {
+            failed = true;
+            errors.WriteLine($"{folder}: {e.Message.ReplaceLineEndings(" ")}");
         }
 
         void Try(string name, Action action)

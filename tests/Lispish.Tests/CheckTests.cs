@@ -20,6 +20,31 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void A_serve_that_another_file_defines_says_nothing_of_the_web()
+    {
+        Project("(require \"lib.lsp\")\n(serve)");
+        _folder.Write("lib.lsp", "(define (serve) 1)");
+        _folder.Write("other.lsp", "(define (f) (created 1))");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal((1, "Checked 3 files: 1 warning."), (code, output));
+        Assert.Contains("'created' is not defined", problems);
+    }
+
+    [Fact]
+    public void A_call_of_serve_says_nothing_of_the_other_files()
+    {
+        Project("(serve)");
+        _folder.Write("other.lsp", "(define (f) (created 1))");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal((1, "Checked 2 files: 1 warning."), (code, output));
+        Assert.Contains("other.lsp", problems);
+    }
+
+    [Fact]
     public void A_sound_project_has_no_problems()
     {
         Project("(require shapes :as s)\n(Console:WriteLine (s/area 2))");

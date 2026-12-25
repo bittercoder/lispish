@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Lispish.LanguageServer;
 
 namespace Lispish;
 
@@ -14,21 +15,22 @@ internal static class WebHost
         new[] { "defendpoints", "service", "serve", "configure-services", "configure-app" }.ToFrozenSet();
 
     /// <summary>
-    /// The calls in some code that are written as forms of the host, which a program may also have defined for itself.
+    /// The forms of the host that some code calls by name, where the name is not a local one. A program may still have
+    /// defined one of them for itself, in this code or elsewhere.
     /// </summary>
-    public static IEnumerable<string> CalledIn(IEnumerable<SExprBase> forms)
+    public static IReadOnlyList<string> CalledIn(string text)
     {
-        foreach (var list in forms.OfType<List>())
-        {
-            if (list.IsEmpty) continue;
-            if (list.First is Symbol { Package: null } head)
-            {
-                if (head.Name == "quote") continue;
-                if (Forms.Contains(head.Name)) yield return head.Name;
-            }
-
-            foreach (var inner in CalledIn(list)) yield return inner;
-        }
+        if (!Forms.Any(form => text.Contains(form, StringComparison.Ordinal))) return [];
+        // Text that is being typed may not read, and a defendpoints in it still says what it is.
+        if (SymbolResolver.TryCreate(text) is not { } resolver)
+            return text.Contains("(defendpoints", StringComparison.Ordinal) ? ["defendpoints"] : [];
+        return
+        [
+            .. resolver.Uses
+                .Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code && Forms.Contains(u.Name)
+                            && text.AsSpan(0, u.Range.Start).TrimEnd().EndsWith("("))
+                .Select(u => u.Name).Distinct()
+        ];
     }
 
     /// <summary>Every name, of which several are common words.</summary>
