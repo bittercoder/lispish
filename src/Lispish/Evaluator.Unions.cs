@@ -4,22 +4,6 @@ namespace Lispish;
 // union of existing types. The rest is in lib/core.
 public sealed partial class Evaluator
 {
-    // (typeof Type) is the System.Type that the name stands for in the current scope.
-    private SExprBase EvalTypeof(List form, Environment env)
-    {
-        if (form.Count != 2 || form[1] is not Symbol { Package: null } name)
-            throw BadForm("typeof expects (typeof Type)", form, env);
-        try
-        {
-            return new DotNetObject(DotNet.FindType(ExpandAliases(name.Name, name.Home ?? env), name.Position));
-        }
-        catch (EvalException e)
-        {
-            e = InPattern(e, name, name.Home ?? env);
-            throw e;
-        }
-    }
-
     // (union-value x) is what a .NET union, such as one that C# 15's union makes, holds, or nil if it holds nothing. Anything
     // else is its own value, so it can be used on a value that may or may not be a union.
     private void DefineUnionValue() => DefineBuiltin("union-value", args => args switch

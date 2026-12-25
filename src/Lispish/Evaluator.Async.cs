@@ -539,7 +539,7 @@ public sealed partial class Evaluator
 
         var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
-            ? EvalCast((List)await Carry(ResolveOneAsync(cast, 2, env)), env)
+            ? DotNetForms.Cast(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
             : await Carry(EvalAsync(code, env, tail: false));
     }
 

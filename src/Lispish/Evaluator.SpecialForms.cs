@@ -236,25 +236,18 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> ReflectionForms => new()
     {
-        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalReflect(form, context.KernelScope)), CheckNames = static form => CheckOptionNames(form.Rest.Rest, "reflect", "static", "instance", "all"), Parts = [FormPart.Data("type"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "type") },
-        ["namespaces"] = new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalNamespaces(form, context.KernelScope)), CheckNames = static form => CheckOptionNames(form.Rest.IsEmpty || form.Rest.First is KeywordValue ? form.Rest : form.Rest.Rest, "namespaces", "recursive"), Parts = [P.NameOrValue("[namespace]"), P.Value("[option...]")], Arity = Arity.Unchecked },
-        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalTypes(form, context.KernelScope)), CheckNames = static form => CheckOptionNames(form.Rest.Rest, "types", "recursive"), Parts = [P.NameOrValue("namespace"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "namespace") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalNames(form, context.KernelScope)), CheckNames = static form => CheckOptionNames(form.Rest, "names", Kinds), Parts = [P.Value("[option...]")], Arity = Arity.Unchecked },
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalModules(form)), Parts = [] }
     };
 
     private static Dictionary<string, SpecialForm> CollectionForms => new()
     {
-        ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalNew(form, context.KernelScope)), Example = "(new System.Text.StringBuilder \"a\")", WrittenParts = ["Type", "type"], Fits = static f => f.Length >= 2 && f[1] is Symbol, Parts = [FormPart.Data("type"), P.Argument("[argument...]")] },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDict(form, context.KernelScope)), Redefinable = Redefinition.ByAnyBinding, Parts = [P.Group("[entry...]", P.Value("key"), P.Value("value"))], Arity = Arity.Unchecked, Waiting = Waiting.Dictionary },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalHashSet(form, context.KernelScope)), Redefinable = Redefinition.ByAnyBinding, Parts = [P.Value("[item...]")], Arity = Arity.Unchecked, Waiting = Waiting.HashSet }
     };
 
     private static Dictionary<string, SpecialForm> CastForms => new()
     {
-        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalCastValue(form, context.KernelScope)), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), P.Value("value")] },
-        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalCastValue(form, context.KernelScope)), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), P.Value("value")] },
-        ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalTypeof(form, context.KernelScope)), WrittenParts = ["Type", "type"], Parts = [FormPart.Data("type")] },
         ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefunionTypes(form, context.KernelScope)), Parts = [FormPart.Data("[name]"), P.AnyClause(":members", P.Method), FormPart.Data("[type...]")], Arity = Arity.Unchecked }
     };
 
@@ -266,15 +259,19 @@ public sealed partial class Evaluator
         TypeForms,
         LambdaForms,
         AwaitForms,
+        DotNetForms.Reflection,
         ReflectionForms,
         LazyForms.Forms,
+        DotNetForms.Construction,
         CollectionForms,
         WritingForms,
+        DotNetForms.Events,
+        DotNetForms.Casts,
         CastForms,
         ExceptionForms,
         RaisingForms,
         UsingForms,
-        ImportForms,
+        DotNetForms.Imports,
         ModuleForms,
         ControlForms.Forms);
 

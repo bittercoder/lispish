@@ -11,7 +11,7 @@ public sealed partial class Evaluator
 
     // An error about the shape of a special form, which says more if the parts were named. Otherwise it says which part
     // is missing or to spare, or underlines the wrong one with the label.
-    private static EvalException BadForm(
+    internal static EvalException BadForm(
         string message, List form, Environment env, SExprBase? wrong = null, string? label = null) =>
         new(message, form.Position)
         {

@@ -6,7 +6,7 @@ public sealed partial class Evaluator
     /// The options of namespaces, types and reflect: keywords that stand alone, such as <c>:recursive</c>, and
     /// <c>:match</c>, <c>:skip</c> and <c>:limit</c>, which are followed by a value.
     /// </summary>
-    private sealed class QueryOptions
+    internal sealed class QueryOptions
     {
         public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
         public string? Match { get; set; }
@@ -23,7 +23,7 @@ public sealed partial class Evaluator
         ];
     }
 
-    private QueryOptions ReadOptions(List options, Environment env, string form, params string[] flags)
+    internal QueryOptions ReadOptions(List options, Environment env, string form, params string[] flags)
     {
         var read = new QueryOptions();
         while (!options.IsEmpty)
@@ -73,7 +73,7 @@ public sealed partial class Evaluator
     }
 
     // For an async function, which evaluates the values before the form is run.
-    private static void CheckOptionNames(List options, string form, params string[] flags)
+    internal static void CheckOptionNames(List options, string form, params string[] flags)
     {
         while (!options.IsEmpty) NextOption(ref options, form, flags);
     }

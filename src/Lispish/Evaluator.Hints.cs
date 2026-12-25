@@ -125,7 +125,7 @@ public sealed partial class Evaluator
             });
 
     // A pattern of match that starts with a name no type or record has, such as (piont p) or (a &).
-    private EvalException InPattern(EvalException error, Symbol name, Environment env) =>
+    internal EvalException InPattern(EvalException error, Symbol name, Environment env) =>
         error.Explaining(error.Position, at =>
         {
             if (!EnclosingForms(at).Any(f => f.First is Symbol { Name: "match" or "receive" or "defserver" }))

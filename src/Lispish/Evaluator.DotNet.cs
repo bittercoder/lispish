@@ -6,40 +6,8 @@ public sealed partial class Evaluator
 {
     private static Dictionary<string, SpecialForm> WritingForms => new()
     {
-        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] },
-        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalEvent(form, context.KernelScope, add: true)), WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
-        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalEvent(form, context.KernelScope, add: false)), WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] }
+        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] }
     };
-
-    private static Dictionary<string, SpecialForm> ImportForms => new()
-    {
-        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { Evaluate = static (context, form) => Step.Value(EvalImport(form, context.KernelScope)), Parts = [FormPart.Data("[type or namespace...]")], Arity = new(1, int.MaxValue, "type or namespace") }
-    };
-
-    // (new Type argument...) makes a .NET object.
-    private SExprBase EvalNew(List list, Environment env)
-    {
-        if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw Misshapen("new expects (new Type argument...)", list,
-                list.Count >= 2 ? list[1] : null, list.Count >= 2 ? "this is not a type" : null,
-                list.Count >= 2 && list[1] is List { IsEmpty: false, First: Symbol generic } genericForm
-                    ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
-                    : null);
-
-        var written = ExpandAliases(name.Name, name.Home ?? env);
-        if (name.Name is "Type" or "type" && !DotNet.TryFindType(written, out _))
-            throw BadForm("new expects (new Type argument...)", list, env);
-        var type = DotNet.FindType(written, name.Position);
-        var args = list.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
-        try
-        {
-            return DotNet.Construct(type, args);
-        }
-        catch (EvalException e) when (!e.Position.IsKnown)
-        {
-            throw e.At(list.Position);
-        }
-    }
 
     // A name written with dots that nothing is bound to, read as the chain of members it stands for.
     private sealed record Link(string Name, bool NullSafe);
@@ -306,41 +274,23 @@ public sealed partial class Evaluator
             }
         };
 
-    // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
-    private SExprBase EvalEvent(List list, Environment env, bool add)
+    // The member of an object, or of a type, that the first part of add! or remove! names: null if it names neither.
+    // What it is a member of is evaluated, and the handler is for the form to evaluate after it.
+    internal MemberPlace? ReadMemberPlace(SExprBase written, SourcePosition at, Environment env)
     {
-        var form = add ? "add!" : "remove!";
-        var usage = $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
-        if (list.Count != 3) throw BadForm(usage, list, env);
-
-        try
+        switch (WithColon(written, env))
         {
-            switch (WithColon(list[1], env))
-            {
-                case Symbol written when MayBeChain(written) && DotChain(written, env) is { } chain:
-                    if (PlaceOwner(chain, list.Position, env) is { } owner)
-                        DotNet.ChangeEvent("." + chain.Links[^1].Name, [owner], Eval(list[2], env), add);
-                    break;
-                case Symbol { Package: not null } member:
-                    DotNet.ChangeStaticEvent(ExpandAliases(member, member.Home ?? env), Eval(list[2], env), add);
-                    break;
-                case List { IsEmpty: false, First: Symbol { Package: null } head } place
-                    when DotNet.IsMemberName(head.Name):
-                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
-                    DotNet.ChangeEvent(head.Name, args, Eval(list[2], env), add);
-                    break;
-                default:
-                    throw Misshapen(usage, list, list[1], "this is not an event",
-                        add ? "add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj."
-                            : "remove! takes a handler off a .NET event. To remove from a set, use disj.");
-            }
+            case Symbol dotted when MayBeChain(dotted) && DotChain(dotted, env) is { } chain:
+                return PlaceOwner(chain, at, env) is { } owner
+                    ? new ObjectMember("." + chain.Links[^1].Name, [owner])
+                    : new NilMember();
+            case Symbol { Package: not null } member:
+                return new StaticMember(ExpandAliases(member, member.Home ?? env));
+            case List { IsEmpty: false, First: Symbol { Package: null } head } place when DotNet.IsMemberName(head.Name):
+                return new ObjectMember(head.Name, place.Rest.Select(a => EvalArgument(a, env)).ToArray());
+            default:
+                return null;
         }
-        catch (EvalException e) when (!e.Position.IsKnown)
-        {
-            throw e.At(list.Position);
-        }
-
-        return NilValue.Instance;
     }
 
     // Whether an expression reads or calls a .NET member.
@@ -361,57 +311,6 @@ public sealed partial class Evaluator
             throw new EvalException($"{name} takes no type arguments", at);
 
         return specialise(arguments.Select(a => DotNet.FindType(ExpandAliases(a, env), at)).ToArray());
-    }
-
-    // (import Type :as Name) lets Name be written for the .NET type. (import Namespace) lets .Name call the extension
-    // methods in the namespace.
-    private static SExprBase EvalImport(List list, Environment env)
-    {
-        const string usage = "import expects (import Type :as Name), (import Namespace) or (import (Namespace Type...))";
-        if (list.Count == 2 && list[1] is List { Count: >= 2, First: Symbol { Package: null } group } members)
-            return ImportTypes(group, members.Rest, env, usage);
-
-        if (list.Count == 2 && list[1] is Symbol { Package: null } space)
-        {
-            if (DotNet.Children(space.Name).Count == 0)
-                throw new EvalException(
-                    DotNet.TryFindType(ExpandAliases(space.Name, env), out _)
-                        ? usage
-                        : $"Unknown .NET namespace: {space.Name}", list.Position);
-            env.Import(space.Name);
-            return space;
-        }
-
-        if (list.Count != 4 || list[1] is not Symbol { Package: null } type
-            || list[2] is not KeywordValue { Name: "as" }
-            || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
-            throw new EvalException(usage, list.Position);
-
-        var name = ExpandAliases(type.Name, env);
-        DotNet.FindType(name, type.Position);
-        env.DefineAlias(alias.Name, name);
-        return alias;
-    }
-
-    // (import (Namespace Type...)) gives each type the name it has in the namespace, as Clojure's import does. A generic
-    // type is imported open, so List stands for List<> and List<Todo> can be written.
-    private static List ImportTypes(Symbol space, List names, Environment env, string usage)
-    {
-        var imported = new System.Collections.Generic.List<SExprBase>();
-        foreach (var item in names)
-        {
-            if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
-                throw new EvalException(usage, item.Position);
-
-            var full = $"{ExpandAliases(space.Name, env)}.{name.Name}";
-            var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
-                .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
-            if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
-            env.DefineAlias(name.Name, found);
-            imported.Add(name);
-        }
-
-        return new List(imported.ToArray());
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.

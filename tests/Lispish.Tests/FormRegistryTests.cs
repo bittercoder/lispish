@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -271,18 +272,17 @@ public class FormRegistryTests
     }
 
     // EvalContext's way to the evaluator is for the kernel: the forms that are never anyone's but the language's. A
-    // form that could be an extension, as the .NET interop forms are to be, has only what a context gives.
+    // form that could be an extension, as the .NET interop forms are, has only what a context gives.
     [Fact]
     public void OnlyTheKernelsDescriptorsReachTheEvaluatorThroughAContext()
     {
         string[] kernel =
         [
             "quote", "quasiquote", "unquote", "unquote-splicing", "module", "needs", "if", "do", "define", "set!",
-            "lambda", "defmacro", "try", "throw", "await", "require", "import", "macroexpand-1", "macroexpand",
+            "lambda", "defmacro", "try", "throw", "await", "require", "macroexpand-1", "macroexpand",
             "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify", "base",
             "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "async-lambda", "names", "modules",
-            "mutable-dict", "mutable-set", "defunion-types", "reflect", "namespaces", "types", "new", "add!",
-            "remove!", "cast", "as", "typeof", "raise-error", "check-on-error", "using", "let", "cond"
+            "mutable-dict", "mutable-set", "defunion-types", "raise-error", "check-on-error", "using", "let", "cond"
         ];
         var uses = Directory.EnumerateFiles(SourceFolder(), "*.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) != "EvalContext.cs")
@@ -292,6 +292,17 @@ public class FormRegistryTests
 
         Assert.NotEmpty(uses);
         Assert.DoesNotContain(uses, u => !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
+    }
+
+    // The .NET forms are written as an extension would be, outside the evaluator: of it they use only the descriptor
+    // types and what any code may. Everything else they ask of a context.
+    [Fact]
+    public void TheDotNetFormsReachTheEvaluatorOnlyThroughAContext()
+    {
+        var source = File.ReadAllText(Path.Combine(SourceFolder(), "DotNetForms.cs"));
+        var used = Regex.Matches(source, @"\bEvaluator\.(\w+)").Select(m => m.Groups[1].Value).Distinct().Order();
+        Assert.Equal(["Arity", "CheckOptionNames", "IsTruthy", "SpecialForm"], used);
+        Assert.DoesNotMatch(@"\b(Environment|KernelEvaluator|KernelScope)\b", source);
     }
 
     private static string SourceFolder([CallerFilePath] string here = "") =>
