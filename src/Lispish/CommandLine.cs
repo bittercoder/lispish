@@ -55,9 +55,17 @@ internal static class CommandLine
         var web = tool == Tool.LispishWeb;
         var (name, usage) = web ? ("lispish-web", WebUsage) : ("lispish", Usage);
         Command Wrong(string reason) => new Command.Say($"{name}: {reason}\n{usage}", 2);
+        const string ErrorsUse = "--errors is json or text, and comes before a file or project to run";
 
-        if (!web && args is ["fmt", ..]) return new Command.Format(args[1..]);
-        if (args is ["restore", .. var given])
+        var json = false;
+        if (!web && args is [var option, ..] && option.StartsWith("--errors", StringComparison.Ordinal))
+        {
+            var (format, rest) = Script.ErrorsOption(args);
+            if (format is null) return Wrong(ErrorsUse);
+            (json, args) = (format.Value, rest);
+        }
+
+        Command Restore(string[] given)
         {
             if (web) return Wrong("restore is a command of lispish, which is run where the .NET SDK is");
             if (given.FirstOrDefault(a => a.StartsWith('-') && a != "--locked") is { } unknown)
@@ -68,28 +76,27 @@ internal static class CommandLine
                 : new Command.Restore(paths is [var path] ? path : ".", given.Contains("--locked"));
         }
 
-        var json = false;
-        if (!web && args is [var option, ..] && option.StartsWith("--errors", StringComparison.Ordinal))
+        Command command = args switch
         {
-            var (format, rest) = Script.ErrorsOption(args);
-            // --errors is for running a program, not for the REPL.
-            var program = rest is not ["repl" or "restore", ..] && (rest.Length > 0 || Project.Find(folder) is not null);
-            if (format is null || format.Value && !program)
-                return Wrong("--errors is json or text, and comes before a file or project to run");
-            (json, args) = (format.Value, rest);
-        }
-
-        return args switch
-        {
+            ["fmt", .. var given] when !web => new Command.Format(given),
+            ["restore", .. var given] => Restore(given),
             ["repl"] => new Command.Repl(),
             ["repl", ..] => Wrong("repl takes no arguments"),
-            [] => Project.Find(folder) is { } here ? new Command.Run(here, [], json) : new Command.Repl(),
+            [] => Project.Find(folder) is { } here ? new Command.Run(here, []) : new Command.Repl(),
             ["--help" or "-h", ..] => new Command.Say(usage, 0),
             ["--version", ..] => new Command.Say($"{name} {LispishVersion.Current}", 0),
             [var first, ..] when first.StartsWith('-') => Wrong($"there is no {first} option"),
             [var first, .. var rest] when !web || Directory.Exists(first) || Project.Find(first) is not null =>
-                new Command.Run(first, rest, json),
+                new Command.Run(first, rest),
             _ => new Command.RunFiles(args)
+        };
+
+        // Only running a program reports its errors as json.
+        return !json ? command : command switch
+        {
+            Command.Run run => run with { Json = true },
+            Command.Say => command,
+            _ => Wrong(ErrorsUse)
         };
     }
 }

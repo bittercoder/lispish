@@ -177,6 +177,7 @@ public sealed class CommandLineTests
     [InlineData("lispish: restore has no --lock option", "restore", "--lock")]
     [InlineData("lispish: restore has no --errors=json option", "restore", "--errors=json")]
     [InlineData("lispish: --errors is json or text", "--errors=json", "restore")]
+    [InlineData("lispish: --errors is json or text", "--errors=json", "fmt")]
     public void Restore_refuses_what_it_does_not_take(string reason, params string[] args)
     {
         var said = Assert.IsType<Command.Say>(Lispish(args));
