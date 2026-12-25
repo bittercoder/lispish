@@ -53,13 +53,10 @@ public sealed partial class Evaluator
     public void LimitSteps(long? steps) => _stepLimit = steps is { } n ? _steps + n : long.MaxValue;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Step()
+    internal void CountStep()
     {
         if (++_steps > _stepLimit) Exceeded();
     }
-
-    // For a native form that goes round, which may evaluate nothing that counts.
-    internal void CountStep() => Step();
 
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()
@@ -218,7 +215,7 @@ public sealed partial class Evaluator
                         return Result(expr);
                 }
 
-                Step();
+                CountStep();
                 var list = (List)expr;
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
@@ -285,6 +282,10 @@ public sealed partial class Evaluator
                         case "let":
                             (expr, env) = EnterLet(list, env);
                             continue;
+                        // Falling out of the switch would call whatever the program has bound to the name.
+                        default:
+                            NativeForms.Require(false, "the special form {0} has nothing to run it", special.Name);
+                            break;
                     }
                 }
 

@@ -234,11 +234,6 @@ public class FormRegistryTests
     [InlineData("and")]
     [InlineData("or")]
     [InlineData("lazy-seq")]
-    public void TheControlFormsRunFromTheRegistry(string name) =>
-        Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
-
-    // The kernel is what is never left to the evaluator's switch, and is reserved later.
-    [Theory]
     [InlineData("quote")]
     [InlineData("quasiquote")]
     [InlineData("unquote")]
@@ -254,8 +249,16 @@ public class FormRegistryTests
     [InlineData("require")]
     [InlineData("module")]
     [InlineData("needs")]
-    public void TheKernelFormsRunFromTheRegistry(string name) =>
+    public void TheControlAndKernelFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
+
+    [Fact]
+    public void AFormWithNothingToRunItIsNotTakenForAFunction()
+    {
+        using var evaluator = WithForm("mine", new Evaluator.SpecialForm("(mine x)", "A test's form."));
+        var error = Assert.Throws<InvalidOperationException>(() => evaluator.EvalAll("(define (mine x) x) (mine 1)"));
+        Assert.Contains("the special form mine has nothing to run it", error.ToString());
+    }
 
     [Fact]
     public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()

@@ -126,7 +126,7 @@ public sealed partial class Evaluator
                         : Eval(expr, env);
                 if (expr is not List list || !Awaits(list, env)) return Eval(expr, env);
 
-                Step();
+                CountStep();
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
                 if (head is Symbol { Package: null } special && _forms.Find(special) is { } form

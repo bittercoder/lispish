@@ -22,7 +22,7 @@ public sealed partial class Evaluator
         {
             var site = t_site;
             t_site = default;
-            return FrameInputs(verb, args).Any(f => f is LazyFrameValue) ? Step(verb, args, site) : run(args);
+            return FrameInputs(verb, args).Any(f => f is LazyFrameValue) ? PlanStep(verb, args, site) : run(args);
         }) { Signature = signature, Doc = doc, KnowsSite = true });
     }
 
@@ -128,7 +128,7 @@ public sealed partial class Evaluator
         return made;
     }
 
-    private LazyFrameValue Step(FrameVerb verb, IReadOnlyList<SExprBase> args, FrameSite site)
+    private LazyFrameValue PlanStep(FrameVerb verb, IReadOnlyList<SExprBase> args, FrameSite site)
     {
         var given = FrameInputs(verb, args);
         var inputs = given.Select((value, i) => value switch
