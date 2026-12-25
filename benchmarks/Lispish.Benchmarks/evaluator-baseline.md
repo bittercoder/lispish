@@ -7,11 +7,12 @@ so one that has stopped working shows as `NA` in the table, with the reason in t
 ## What was measured
 
 - Date: 2026-12-25
-- Commit: `a45a3cabe4884354609207f9e910aeb1d25091c3`, whose evaluator is that of `7581d47` on main
+- Commit: `03ec1b7484866cb6419bc6dc37c211df40b0cbee`, whose evaluator is that of `f0cb60c` on main
 - Machine: Apple M1 Pro, 10 cores, 32 GB, macOS 15.7.3
 - Runtime: .NET 11.0.1 (SDK 11.0.101), Arm64 RyuJIT, BenchmarkDotNet 0.15.8, in process, Release
-- Load: the machine was shared with builds, tests and a virtual machine. The one-minute load average was between 2 and 7
-  at the start and end of the runs, on 10 cores.
+- Load: **the machine was not quiet.** Other builds, test suites, benchmarks and a virtual machine were running. The
+  one-minute load average, on 10 cores, was sampled every 20 seconds and went from 3 to 17 in the first run, 6 to 26 in
+  the second and 3 to 33 in the third. Record these again on an idle machine if the figures themselves matter.
 
 With the .NET 11 SDK first on the path (BenchmarkDotNet 0.15.8 needs `--inProcess` on .NET 11), from the root of the
 repository:
@@ -25,21 +26,22 @@ It takes about six minutes.
 
 ## How much difference is real
 
-The suite was run four times. Each time below is the median of the last three, and the spread is the slowest of those
-three over the fastest, less one. The median spread was 4% and the largest 14%.
+The suite was run three times. Each time below is the median of the three, and the spread is the slowest over the
+fastest, less one. The median spread was 5% and the largest 17% (tail calls, in the loops). Most special forms were
+within 2%.
 
-The first run was about 30% slower than the other three in nearly every benchmark, though the load was no higher than in
-the second. The cause is not known. So a stored time is not enough to show a slowdown:
+An earlier set of four runs had one that was about 30% slower than the others in nearly every benchmark, though the load
+was no higher than in another of them. The cause is not known. So a stored time is not enough to show a slowdown:
 
 1. Build this baseline's commit and the new one in two worktrees, and run them one after the other in the same session,
    with the same command. Run the same filter for both, as benchmarks in one process affect how each other are compiled.
 2. Look at `none` in the special forms and `nothing` in the calls. If they have moved and the change should not have
    touched them, the machine has, and the run is to be done again.
-3. Take a difference under 10% to be noise (15% for cold macro expansion). For a smaller one that matters, alternate the
-   two at least three times and see whether the new one is slower every time.
+3. Take a difference under 10% to be noise (20% for loops and cold macro expansion). For a smaller one that matters,
+   alternate the two at least three times and see whether the new one is slower every time.
 
 Allocations do not depend on the machine's speed. They repeated to the byte in most benchmarks, and within 100 B in cold
-macro expansion and 2 KB in start-up and the whole programs, so a change beyond that is real.
+macro expansion and 4 KB in start-up and the whole programs, so a change beyond that is real.
 
 The awaited tasks are already complete, so nothing here times the thread pool or a suspended function (`Processes.cs`
 does that). Start-up is that of a second or later evaluator in a process, after the core library has been parsed.
@@ -48,23 +50,23 @@ does that). Start-up is that of a second or later evaluator in a process, after 
 
 ### Function calls (`EvalCallBenchmarks`)
 
-Per evaluation of the call, with a tenth of a turn of the loop around it. `nothing` is that loop with a symbol in place of the call.
+Per evaluation of the call, with a hundredth of a turn of the loop around it. `nothing` is that loop with a symbol in place of the call.
 
 | Call | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `apply` | 282 | 1% | 503 |
-| `builtin-array` | 139 | 7% | 79 |
-| `builtin-binary` | 94.2 | 8% | 31 |
-| `closure` | 176 | 10% | 335 |
-| `core-count` | 10,416 | 10% | 16,648 |
-| `core-map` | 10,109 | 6% | 11,416 |
-| `core-nth` | 1,331 | 10% | 1,287 |
-| `core-reduce` | 8,292 | 8% | 6,216 |
-| `core-some` | 5,540 | 7% | 5,663 |
-| `function` | 123 | 8% | 335 |
-| `lambda-in-place` | 188 | 9% | 687 |
-| `nothing` | 37.6 | 3% | 31 |
-| `rest-parameter` | 191 | 3% | 487 |
+| `apply` | 264 | 4% | 475 |
+| `builtin-array` | 118 | 4% | 51 |
+| `builtin-binary` | 73.4 | 3% | 3 |
+| `closure` | 159 | 4% | 307 |
+| `core-count` | 10,878 | 7% | 16,620 |
+| `core-map` | 10,192 | 4% | 11,387 |
+| `core-nth` | 1,334 | 0% | 1,259 |
+| `core-reduce` | 8,569 | 1% | 6,188 |
+| `core-some` | 5,668 | 0% | 5,635 |
+| `function` | 102 | 2% | 307 |
+| `lambda-in-place` | 169 | 1% | 659 |
+| `nothing` | 14.7 | 3% | 3 |
+| `rest-parameter` | 174 | 1% | 459 |
 
 ### Loops (`EvalLoopBenchmarks`)
 
@@ -72,53 +74,57 @@ Per turn.
 
 | Loop | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `deep-recursion` | 297 | 2% | 307 |
-| `dotimes` | 421 | 4% | 394 |
-| `mutual-tail-call` | 220 | 6% | 333 |
-| `self-tail-call` | 211 | 8% | 333 |
-| `tail-call-through-forms` | 321 | 5% | 637 |
-| `while` | 322 | 3% | 245 |
+| `deep-recursion` | 304 | 1% | 307 |
+| `dotimes` | 425 | 8% | 394 |
+| `mutual-tail-call` | 240 | 17% | 333 |
+| `self-tail-call` | 231 | 17% | 333 |
+| `tail-call-through-forms` | 331 | 12% | 637 |
+| `while` | 330 | 8% | 245 |
 
 ### Special forms (`EvalFormBenchmarks`)
 
-Per evaluation of the form, with a tenth of a turn of the loop around it. `none` is that loop with a symbol in place of the form. `when-macro` is a cached macro call, to set beside `if`.
+Per evaluation of the form, with a hundredth of a turn of the loop around it. `none` is that loop with a symbol in place of the form. `when-macro` is a cached macro call, to set beside `if`.
 
 | Form | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `and` | 58.4 | 4% | 31 |
-| `cast` | 97.5 | 2% | 127 |
-| `cond` | 57.2 | 2% | 31 |
-| `define` | 72.5 | 1% | 31 |
-| `do` | 56.6 | 1% | 31 |
-| `if` | 63.1 | 5% | 31 |
-| `lambda` | 89.5 | 2% | 367 |
-| `lazy-seq` | 70.4 | 4% | 279 |
-| `let` | 101 | 4% | 335 |
-| `none` | 36.7 | 5% | 31 |
-| `or` | 52.5 | 6% | 31 |
-| `quasiquote` | 137 | 3% | 423 |
-| `quote` | 42.2 | 2% | 31 |
-| `set!` | 79.0 | 4% | 63 |
-| `try` | 126 | 3% | 287 |
-| `typeof` | 69.1 | 3% | 95 |
-| `when-macro` | 128 | 4% | 31 |
+| `and` | 36.0 | 2% | 3 |
+| `cast` | 76.3 | 2% | 99 |
+| `cond` | 35.1 | 1% | 3 |
+| `define` | 49.4 | 0% | 3 |
+| `do` | 34.2 | 1% | 3 |
+| `if` | 41.3 | 1% | 3 |
+| `lambda` | 69.2 | 2% | 339 |
+| `lazy-seq` | 49.3 | 6% | 251 |
+| `let` | 82.5 | 1% | 307 |
+| `none` | 14.8 | 2% | 3 |
+| `or` | 30.7 | 2% | 3 |
+| `quasiquote` | 120 | 16% | 395 |
+| `quote` | 19.6 | 4% | 3 |
+| `set!` | 54.7 | 4% | 35 |
+| `try` | 106 | 4% | 259 |
+| `typeof` | 47.0 | 6% | 67 |
+| `when-macro` | 110 | 3% | 3 |
 
 ### Awaiting (`EvalAsyncBenchmarks`)
 
-Per evaluation of the form in an async function, with a tenth of a turn of the loop around it. The awaited task is already complete.
+Per evaluation of the form in an async function, with a hundredth of a turn of the loop around it. The awaited task is already complete. `none` is that loop with no form and no await, and is what to subtract.
 
 | Form | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `and` | 565 | 3% | 447 |
-| `async-call` | 703 | 3% | 783 |
-| `await` | 398 | 4% | 335 |
-| `cond` | 574 | 1% | 447 |
-| `do` | 646 | 2% | 479 |
-| `if` | 556 | 1% | 447 |
-| `let` | 672 | 5% | 783 |
-| `no-await` | 221 | 0% | 151 |
-| `or` | 537 | 2% | 407 |
-| `try` | 783 | 3% | 799 |
+| `and` | 522 | 6% | 376 |
+| `async-call` | 649 | 7% | 712 |
+| `await` | 333 | 7% | 264 |
+| `cast` | 643 | 3% | 664 |
+| `cond` | 510 | 4% | 376 |
+| `do` | 580 | 7% | 408 |
+| `if` | 506 | 6% | 376 |
+| `let` | 621 | 5% | 712 |
+| `new` | 1,143 | 8% | 1,424 |
+| `no-await` | 155 | 8% | 80 |
+| `none` | 79.3 | 8% | 80 |
+| `or` | 479 | 6% | 336 |
+| `set!` | 599 | 4% | 600 |
+| `try` | 745 | 9% | 728 |
 
 ### Macro expansion, cold (`EvalMacroBenchmarks.Cold`)
 
@@ -126,10 +132,10 @@ Per call, expanded every time.
 
 | Macro | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `dotimes` | 16,968 | 9% | 14,429 |
-| `thread-three-steps` | 15,428 | 8% | 9,538 |
-| `user-quasiquote` | 3,795 | 14% | 2,562 |
-| `when` | 3,024 | 4% | 2,220 |
+| `dotimes` | 18,151 | 13% | 14,431 |
+| `thread-three-steps` | 16,180 | 12% | 9,534 |
+| `user-quasiquote` | 3,789 | 15% | 2,587 |
+| `when` | 3,186 | 10% | 2,220 |
 
 ### Macro expansion, cached (`EvalMacroBenchmarks.Cached`)
 
@@ -137,10 +143,10 @@ Per call, expanded once beforehand.
 
 | Macro | Time (ns) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `dotimes` | 961 | 4% | 2,080 |
-| `thread-three-steps` | 823 | 4% | 648 |
-| `user-quasiquote` | 249 | 5% | 160 |
-| `when` | 280 | 7% | 224 |
+| `dotimes` | 1,022 | 12% | 2,080 |
+| `thread-three-steps` | 858 | 4% | 648 |
+| `user-quasiquote` | 254 | 6% | 160 |
+| `when` | 297 | 9% | 224 |
 
 ### Start-up (`EvalStartupBenchmarks`)
 
@@ -148,8 +154,8 @@ Making an evaluator and disposing of it, and the same with a small program run.
 
 | Benchmark | Time (µs) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `New` | 2,108 | 6% | 2,399,998 |
-| `NewAndRun` | 2,186 | 8% | 2,482,749 |
+| `New` | 2,209 | 12% | 2,397,697 |
+| `NewAndRun` | 2,325 | 7% | 2,480,370 |
 
 ### Whole programs (`EvaluatorBenchmarks`, in Program.cs)
 
@@ -157,11 +163,9 @@ Per program.
 
 | Program | Time (µs) | Spread | Allocated (B) |
 |---|---:|---:|---:|
-| `Fib22` | 16,087 | 4% | 17,424,596 |
-| `TailLoopIntegers` | 31,475 | 2% | 37,568,992 |
-| `TailLoopDoubles` | 35,096 | 3% | 37,568,992 |
-| `LazyPipeline` | 1,619 | 3% | 4,194,769 |
-| `GenericDispatch` | 20,203 | 1% | 24,765,782 |
-| `MacroLoop` | 38,470 | 1% | 34,369,604 |
-| `NewMacroCall` | 3.3 | 4% | 2,293 |
-| `NewEvaluator` | 2,104 | 1% | 2,400,652 |
+| `Fib22` | 16,875 | 5% | 17,424,400 |
+| `TailLoopIntegers` | 33,312 | 5% | 37,569,048 |
+| `TailLoopDoubles` | 36,291 | 5% | 37,569,688 |
+| `LazyPipeline` | 1,648 | 9% | 4,194,772 |
+| `GenericDispatch` | 21,098 | 6% | 24,765,901 |
+| `MacroLoop` | 38,027 | 1% | 34,369,688 |
