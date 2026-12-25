@@ -217,7 +217,8 @@ public sealed partial class Evaluator
                         case Waiting.HashSet:
                             return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
                         case Waiting.Require:
-                            return await Carry(RequireAsync(await Carry(ResolveValuesAsync(list, form.PartsOf(list), env)), env));
+                            return await Carry(RequireAsync(
+                                (List)await Carry(ResolveValuesAsync(list, form.PartsOf(list), env)), env));
                         case Waiting.Reify:
                             return await Carry(ReifyAsync(list, form, env));
                         default:
@@ -356,62 +357,57 @@ public sealed partial class Evaluator
         }
     }
 
-    // The form with its values evaluated, once each and in the order written, so that Eval can do the rest.
-    private async ValueTask<List> ResolveValuesAsync(List form, IReadOnlyList<FormPart>? parts, Environment env)
+    // The form with its values evaluated, once each and in the order written, so that Eval can do the rest. It is the
+    // same form if nothing was put in place of what was written. What a value needs is chosen outside the loop, with one
+    // await for all of them, as this method is felt the larger what it must keep across a wait.
+    private async ValueTask<SExprBase> ResolveValuesAsync(
+        List form, IReadOnlyList<FormPart>? parts, Environment env, int from = 1, SourcePosition at = default)
     {
         var items = form.ToArray();
-        var changed = await Carry(ResolveItemsAsync(items, 1, new PartMatcher(parts, startsAgain: false), form.Position, env));
-        return changed ? Rebuild(items, form.Position) : form;
-    }
-
-    // Whether anything was put in place of what was written.
-    private async ValueTask<bool> ResolveItemsAsync(
-        SExprBase[] items, int from, PartMatcher matcher, SourcePosition at, Environment env)
-    {
+        var matcher = new PartMatcher(parts, startsAgain: from == 0);
+        if (from > 0) at = form.Position;
         var changed = false;
         for (var i = from; i < items.Length; i++)
         {
-            var item = items[i];
-            var part = matcher.Next(item);
-            if (part.Parts is not null && item is List { IsEmpty: false } group)
-            {
-                var members = group.ToArray();
-                if (!await Carry(ResolveItemsAsync(members, 0, new PartMatcher(part.Parts, startsAgain: true), at, env)))
-                    continue;
-                (items[i], changed) = (Rebuild(members, group.Position), true);
-                continue;
-            }
-
-            // What evaluates to itself is left, as a keyword that says what follows it must be.
-            if (item is not (Symbol or List) && !IsLiteral(item)) continue;
-            switch (part.Role)
-            {
-                case PartRole.Value:
-                case PartRole.NameOrValue when item is List:
-                    items[i] = Resolved(await Carry(EvalAsync(item, env, tail: false)), item);
-                    break;
-                case PartRole.Argument:
-                    items[i] = Resolved(await Carry(EvalArgumentAsync(item, env)), item);
-                    break;
-                case PartRole.Place:
-                    items[i] = await Carry(ResolvePlaceAsync(item, part, at, env));
-                    break;
-            }
-
-            changed |= !ReferenceEquals(items[i], item);
+            var part = matcher.Next(items[i]);
+            if (!MayBeResolved(items[i], part)) continue;
+            // A group and a place come back as code. A value is what it came to, so is quoted here.
+            var isValue = part.Parts is null && part.Role != PartRole.Place;
+            var resolved = await Carry(ResolveAsync(items[i], part, at, env));
+            if (isValue) resolved = Resolved(resolved, items[i]);
+            changed |= !ReferenceEquals(resolved, items[i]);
+            items[i] = resolved;
         }
 
-        return changed;
+        return changed ? Rebuild(items, form.Position) : form;
+    }
+
+    // What evaluates to itself is left, as a keyword that says what follows it must be.
+    private static bool MayBeResolved(SExprBase item, FormPart part) =>
+        (item is Symbol or List || IsLiteral(item))
+        && (part.Parts is not null && item is List { IsEmpty: false }
+            || part.Role is PartRole.Value or PartRole.Argument
+            || part.Role is PartRole.NameOrValue && item is List
+            || part.Role is PartRole.Place && item is List { IsEmpty: false, First: Symbol { Package: null } member }
+            && DotNet.IsMemberName(member.Name));
+
+    // The code to put in place of an item that MayBeResolved.
+    private ValueTask<SExprBase> ResolveAsync(SExprBase item, FormPart part, SourcePosition at, Environment env)
+    {
+        if (part.Parts is not null && item is List group)
+            return ResolveValuesAsync(group, part.Parts, env, from: 0, at);
+        return part.Role switch
+        {
+            PartRole.Place => ResolvePlaceAsync((List)item, part, at, env),
+            PartRole.Argument => EvalArgumentAsync(item, env),
+            _ => EvalAsync(item, env, tail: false)
+        };
     }
 
     // For the place of set!, add! and remove!, which may have an object and arguments of its own, which come first.
-    private async ValueTask<SExprBase> ResolvePlaceAsync(
-        SExprBase written, FormPart part, SourcePosition at, Environment env)
+    private async ValueTask<SExprBase> ResolvePlaceAsync(List place, FormPart part, SourcePosition at, Environment env)
     {
-        if (written is not List { IsEmpty: false, First: Symbol { Package: null } member } place
-            || !DotNet.IsMemberName(member.Name))
-            return written;
-
+        var member = (Symbol)place.First;
         var items = place.ToArray();
         for (var i = 1; i < items.Length; i++)
             items[i] = Resolved(await Carry(EvalArgumentAsync(items[i], env)), items[i]);
@@ -455,7 +451,7 @@ public sealed partial class Evaluator
 
         var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
-            ? EvalCast(await Carry(ResolveValuesAsync(cast, _forms.Find((Symbol)cast.First)!.PartsOf(cast), env)), env)
+            ? EvalCast((List)await Carry(ResolveValuesAsync(cast, _forms.Find((Symbol)cast.First)!.PartsOf(cast), env)), env)
             : await Carry(EvalAsync(code, env, tail: false));
     }
 

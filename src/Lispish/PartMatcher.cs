@@ -26,18 +26,19 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
 
         if (item is KeywordValue keyword)
         {
-            foreach (var part in parts)
-                if (part.Keyword == keyword.Name)
+            // By place, as going through the list with foreach would allocate each time.
+            for (var i = 0; i < parts.Count; i++)
+                if (parts[i].Keyword == keyword.Name)
                 {
-                    _option = part;
+                    _option = parts[i];
                     return Data;
                 }
         }
         else if (item is List { IsEmpty: false } list && list.First is Symbol or KeywordValue)
         {
-            foreach (var part in parts)
-                if (part.Head is { } head && Starts(list.First, head))
-                    return part;
+            for (var i = 0; i < parts.Count; i++)
+                if (parts[i].Head is { } head && Starts(list.First, head))
+                    return parts[i];
         }
 
         while (_next < parts.Count && !parts[_next].Positional) _next++;
