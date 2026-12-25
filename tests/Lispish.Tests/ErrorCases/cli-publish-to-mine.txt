@@ -1,0 +1,5 @@
+error: Output folder in use
+
+publish: mine has files that publish did not write, and would remove them
+
+Name a folder that is empty or does not exist yet, or one that lispish publish wrote.

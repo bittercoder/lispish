@@ -1,0 +1,5 @@
+error: Output holds the project
+
+publish: . holds the project, so it cannot be written over
+
+Name another folder with -o, such as -o out, or leave -o out.

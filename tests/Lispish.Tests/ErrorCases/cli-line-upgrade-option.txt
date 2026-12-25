@@ -10,6 +10,8 @@ usage: lispish                                     run the project here, or star
                                                    restore a project's packages, to run it with no .NET SDK
        lispish upgrade [--to version] [folder|project.lsp]
                                                    move a project to this version of Lispish
+       lispish publish [-o folder] [folder|project.lsp]
+                                                   make a folder that runs with no .NET SDK
        lispish check [folder|project.lsp|file.lsp] report problems without running the program
        lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
        lispish fmt [--width columns] [--check] [file or folder ...]

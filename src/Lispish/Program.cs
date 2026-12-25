@@ -20,6 +20,10 @@ var main = new Thread(() =>
         case Command.New made:
             status = New.Run(made.Kind, made.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
             break;
+        case Command.Publish publish:
+            status = Publish.Run(publish.Path, publish.To, Console.Out, Console.Error,
+                DiagnosticRenderer.ColorsStandardError);
+            break;
         case Command.Check check:
             status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
             break;

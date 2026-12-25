@@ -21,43 +21,14 @@ internal static class Check
     {
         try
         {
-            var (folder, files, alone) = Files(path);
-            int wrong = 0, doubtful = 0, deprecated = 0;
-            var server = LanguageServer.Server.ForCheck(make ?? (() => new Evaluator()));
-            if (alone) server.Reach(files[0]);
-            else server.Folder(folder);
-            foreach (var file in files)
-            {
-                var (text, findings) = server.Check(file);
-                var index = new TextIndex(text);
-                foreach (var finding in findings.Where(f => f.Severity <= Warning).OrderBy(f => f.Range.Start))
-                {
-                    if (finding.Code == "deprecated") deprecated++;
-                    else if (finding.Severity == Error) wrong++;
-                    else doubtful++;
-                    if (finding.Parse is { } unparsed)
-                    {
-                        unparsed.Code = new SourceText(file, text);
-                        errors.WriteLine(DiagnosticRenderer.Render(unparsed, color));
-                    }
-                    else
-                    {
-                        var shown = finding.Whole is { } whole
-                            ? Here(whole) with { IsWarning = finding.Severity == Warning, Source = new SourceText(file, text) }
-                            : Shown(finding, file, text, index);
-                        errors.WriteLine(DiagnosticRenderer.Render(shown, color));
-                    }
-                }
-            }
-
-            var found = string.Join(", ", new[]
-            {
+            var (files, wrong, doubtful, deprecated, _) = Look(path, errors, color, make);
+            var found = string.Join(", ", new[]             {
                 wrong > 0 ? Suggest.Plural(wrong, "error") : null,
                 doubtful > 0 ? Suggest.Plural(doubtful, "warning") : null,
                 deprecated == 1 ? "1 use of a deprecated name"
                 : deprecated > 1 ? $"{deprecated} uses of deprecated names" : null
             }.OfType<string>());
-            output.WriteLine($"Checked {Suggest.Plural(files.Count, "file")}: {(found.Length > 0 ? found : "no problems")}.");
+            output.WriteLine($"Checked {Suggest.Plural(files, "file")}: {(found.Length > 0 ? found : "no problems")}.");
             return wrong + doubtful > 0 ? 1 : 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
@@ -65,6 +36,47 @@ internal static class Check
             errors.WriteLine(DiagnosticRenderer.Render(e, color));
             return 1;
         }
+    }
+
+    /// <summary>
+    /// Looks at what <see cref="Run"/> would, shows what it finds and returns how many of each there are, and what each
+    /// says of which file, as named from the folder that was looked at.
+    /// </summary>
+    public static (int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Found)
+        Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    {
+        var (folder, files, alone) = Files(path);
+        int wrong = 0, doubtful = 0, deprecated = 0;
+        var said = new List<(string, string)>();
+        var server = LanguageServer.Server.ForCheck(make ?? (() => new Evaluator()));
+        if (alone) server.Reach(files[0]);
+        else server.Folder(folder);
+        foreach (var file in files)
+        {
+            var (text, findings) = server.Check(file);
+            var index = new TextIndex(text);
+            foreach (var finding in findings.Where(f => f.Severity <= Warning).OrderBy(f => f.Range.Start))
+            {
+                if (finding.Code == "deprecated") deprecated++;
+                else if (finding.Severity == Error) wrong++;
+                else doubtful++;
+                said.Add((Path.GetRelativePath(folder, file), finding.Message));
+                if (finding.Parse is { } unparsed)
+                {
+                    unparsed.Code = new SourceText(file, text);
+                    errors.WriteLine(DiagnosticRenderer.Render(unparsed, color));
+                }
+                else
+                {
+                    var shown = finding.Whole is { } whole
+                        ? Here(whole) with { IsWarning = finding.Severity == Warning, Source = new SourceText(file, text) }
+                        : Shown(finding, file, text, index);
+                    errors.WriteLine(DiagnosticRenderer.Render(shown, color));
+                }
+            }
+        }
+
+        return (files.Count, wrong, doubtful, deprecated, said);
     }
 
     // What to check, and the folder that names are shown from. A project is read, held to its version of Lispish and has

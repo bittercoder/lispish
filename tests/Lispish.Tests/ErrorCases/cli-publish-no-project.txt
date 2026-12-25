@@ -1,0 +1,5 @@
+error: No project to publish
+
+publish: there is no project.lsp at .
+
+Run lispish publish in the folder of a project, or name that folder.

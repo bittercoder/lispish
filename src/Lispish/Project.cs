@@ -22,6 +22,9 @@ internal sealed record Project(
     /// <summary>The version asked for, as it is written.</summary>
     public required StringValue RequiresWritten { get; init; }
 
+    /// <summary>The main file, as it is written.</summary>
+    public required StringValue MainWritten { get; init; }
+
     /// <summary>The folder that holds the project file.</summary>
     public string Folder => Path.GetDirectoryName(File)!;
 
@@ -210,9 +213,11 @@ internal sealed record Project(
                 "Add the file to run, as in (:main \"app.lsp\").");
 
         var packages = found.GetValueOrDefault("packages");
-        return new Project(name, requires, packages is null ? [] : ReadPackages(packages), MainFile(main, file, needsMain))
+        var path = MainFile(main, file, needsMain);
+        return new Project(name, requires, packages is null ? [] : ReadPackages(packages), path)
         {
-            File = file, RequiresWritten = written, PackagesClause = packages, Form = form.First
+            File = file, RequiresWritten = written, MainWritten = (StringValue)main[1], PackagesClause = packages,
+            Form = form.First
         };
     }
 

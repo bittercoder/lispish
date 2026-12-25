@@ -121,7 +121,8 @@ internal sealed class Workspace
         }
 
         foreach (var file in files) yield return file;
-        foreach (var sub in folders.Where(f => enter(System.IO.Path.GetFileName(f))))
+        // What lispish publish wrote is a copy of a project, not more of it.
+        foreach (var sub in folders.Where(f => enter(System.IO.Path.GetFileName(f)) && !Publish.Holds(f)))
             foreach (var file in Scan(sub, enter, pattern))
                 yield return file;
     }

@@ -11,7 +11,8 @@ namespace Lispish.Tests;
 /// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
 /// given to lispish check, and of cli-test- to lispish test (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
-/// to-later or to-word, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
+/// to-later or to-word, cli-publish- to lispish publish, writing out unless the name says
+/// to-project, to-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
 /// read as the programs read theirs, and what is said of it is shown. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
@@ -247,6 +248,11 @@ public static partial class ErrorCaseRunner
                 var words = Words(File.ReadAllText(main));
                 return New.Run(words[0], Path.Combine(folder, string.Join(' ', words[1..])), said, said);
             };
+        if (name.StartsWith("cli-publish-", StringComparison.Ordinal))
+            return () => Publish.Run(folder,
+                name.Contains("to-project") ? folder
+                : Path.Combine(folder, name.Contains("to-file") ? "project.lsp" : name.Contains("to-mine") ? "mine" : "out"),
+                said, said);
         if (name.StartsWith("cli-line-", StringComparison.Ordinal))
             return () => ReadCommandLine(File.ReadAllText(main), folder, said);
         if (!name.StartsWith("cli-upgrade-", StringComparison.Ordinal))

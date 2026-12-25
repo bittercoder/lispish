@@ -69,6 +69,16 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void Publish_takes_a_folder_to_write_to_and_a_project()
+    {
+        Assert.Equal(new Command.Publish(".", null), Lispish("publish"));
+        Assert.Equal(new Command.Publish("app", "out"), Lispish("publish", "-o", "out", "app"));
+        Refused(Lispish("publish", "-o"), "lispish", "-o takes a folder, as in -o out");
+        Refused(Lispish("publish", "--force"), "lispish", "publish has no --force option");
+        Refused(Web("publish"), "lispish-web", "publish is a command of lispish, which is run where the .NET SDK is");
+    }
+
+    [Fact]
     public void New_takes_a_kind_and_a_name()
     {
         Assert.Equal(new Command.New("web", "shop"), Lispish("new", "web", "shop"));

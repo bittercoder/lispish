@@ -1,0 +1,5 @@
+error: Output is a file
+
+publish: project.lsp is a file
+
+Name a folder with -o, such as -o out.

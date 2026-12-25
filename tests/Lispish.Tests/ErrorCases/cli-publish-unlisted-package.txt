@@ -1,0 +1,7 @@
+error: Package not listed
+  ┌─ main.lsp:1:10
+  │
+1 │ (package "Newtonsoft.Json" "13.0.3")
+  │          ^^^^^^^^^^^^^^^^^ this package would not be published
+
+Add it to project.lsp, as in (:packages ("Newtonsoft.Json" "13.0.3")).

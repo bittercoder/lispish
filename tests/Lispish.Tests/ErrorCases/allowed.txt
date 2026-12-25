@@ -124,3 +124,14 @@ cli-new-is-file: location: the fault is in the command line, so there is no sour
 cli-new-is-file: caret: the fault is in the command line, so there is no source to show
 cli-new-files-there: location: the fault is in the command line, so there is no source to show
 cli-new-files-there: caret: the fault is in the command line, so there is no source to show
+cli-publish-no-project: location: the fault is in the command line, so there is no source to show
+cli-publish-no-project: caret: the fault is in the command line, so there is no source to show
+cli-publish-to-project: location: the fault is in the command line, so there is no source to show
+cli-publish-to-project: caret: the fault is in the command line, so there is no source to show
+cli-publish-to-file: location: the fault is in the command line, so there is no source to show
+cli-publish-to-file: caret: the fault is in the command line, so there is no source to show
+cli-publish-to-mine: location: the fault is in the command line, so there is no source to show
+cli-publish-to-mine: caret: the fault is in the command line, so there is no source to show
+cli-publish-in-way: location: the fault is in the command line, so there is no source to show
+cli-publish-in-way: caret: the fault is in the command line, so there is no source to show
+cli-publish-not-alone: label: the first block is check's warning, which underlines with no label

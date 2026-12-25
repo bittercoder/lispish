@@ -1,0 +1,5 @@
+error: Folder in the way
+
+publish: out.new is in the way
+
+Move that folder, which is beside the one to publish to and which publish did not write.

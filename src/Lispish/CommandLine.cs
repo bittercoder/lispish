@@ -31,6 +31,9 @@ internal abstract record Command
     /// <summary>A project to make, of a kind, in a folder of the name.</summary>
     public sealed record New(string Kind, string Path) : Command;
 
+    /// <summary>A project to copy into a folder that runs, bin/publish inside it if none is given.</summary>
+    public sealed record Publish(string Path, string? To) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -52,6 +55,8 @@ internal static class CommandLine
                                                            restore a project's packages, to run it with no .NET SDK
                lispish upgrade [--to version] [folder|project.lsp]
                                                            move a project to this version of Lispish
+               lispish publish [-o folder] [folder|project.lsp]
+                                                           make a folder that runs with no .NET SDK
                lispish check [folder|project.lsp|file.lsp] report problems without running the program
                lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
@@ -121,6 +126,21 @@ internal static class CommandLine
                 : Wrong("new takes a kind of project and a name, as in lispish new console hello");
         }
 
+        Command Publish(string[] given)
+        {
+            if (web) return Wrong("publish is a command of lispish, which is run where the .NET SDK is");
+            var at = Array.IndexOf(given, "-o");
+            string? to = null;
+            if (at >= 0)
+            {
+                if (at + 1 >= given.Length) return Wrong("-o takes a folder, as in -o out");
+                to = given[at + 1];
+                given = [.. given[..at], .. given[(at + 2)..]];
+            }
+
+            return OnePath("publish", given, path => new Command.Publish(path, to));
+        }
+
         // The one path a command is for, which is the current folder if none is given.
         Command OnePath(string command, string[] given, Func<string, Command> made)
         {
@@ -139,6 +159,7 @@ internal static class CommandLine
             ["fmt", .. var given] when !web => new Command.Format(given),
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
+            ["publish", .. var given] => Publish(given),
             ["repl"] => new Command.Repl(),
             ["repl", ..] => Wrong("repl takes no arguments"),
             [] => Project.Find(folder) is { } here ? new Command.Run(here, []) : new Command.Repl(),

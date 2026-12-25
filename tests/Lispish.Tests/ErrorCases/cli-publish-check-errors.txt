@@ -1,0 +1,11 @@
+error: Parse error
+  ┌─ main.lsp:1:1
+  │
+1 │ (define x 1
+  │ ^ Unterminated list, missing ')'
+  │            - a ) is probably missing here
+
+Add the missing )
+
+    (define x 1)
+Nothing was published: check found 1 error. Fix what is shown above, then publish again.

@@ -1,0 +1,7 @@
+error: Main file is not published
+  ┌─ project.lsp:1:38
+  │
+1 │ (project app (:lispish "0.1") (:main "tests/run.txt"))
+  │                                      ^^^^^^^^^^^^^^^ publish leaves this file out
+
+Keep the program in the project's folder, such as src/, and not in tests, bin or obj.

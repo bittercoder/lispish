@@ -1,0 +1,10 @@
+warning: load: there is no file tests/helper.txt
+  ┌─ main.lsp:1:7
+  │
+1 │ (load "tests/helper.txt")
+  │       ^^^^^^^^^^^^^^^^^^
+error: Published folder would not run
+
+The warnings above are of the folder that would be published, and not of the project.
+
+Keep what the program requires and loads in the project's folder, and out of tests, bin and obj.
