@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
@@ -107,9 +106,6 @@ public sealed partial class Evaluator
         /// Refuses an option of a name the form does not have, before an async function evaluates what follows it.
         /// </summary>
         internal Action<List>? CheckNames { get; init; }
-
-        /// <summary>How it is run where there is something to wait for.</summary>
-        internal Waiting Waiting { get; init; }
 
         /// <summary>
         /// The class of a special form of the language's own, which then is what evaluates it in both kinds of code.
@@ -265,71 +261,11 @@ public sealed partial class Evaluator
         return form with { Check = (context, written) => context.CheckParts(written, form) };
     }
 
-    // Every special form is in a group, declared beside what runs it, with its doc; the registry is made from the
-    // groups, so no form can be added without one. A group is a property rather than a field, as the order in which
-    // the fields of different files are made is not defined. The editor reads each signature (see FormHelp): a
+    // Every special form is a class of its own, under Forms, which says what it is beside what runs it; BuiltInForms
+    // lists one of each, so no form can be added without its doc. The editor reads each signature (see FormHelp): a
     // parameter written as Type, or type, offers only types, and a word written as :keyword in brackets is offered as a
-    // keyword. Write them that way and completion and signature help follow. Evaluate is given a lambda rather than a
-    // method, as a delegate of a static method is slower to call.
-
-    private static Dictionary<string, SpecialForm> TypeForms => new()
-    {
-        ["defrecord"] = new DefrecordForm().Descriptor,
-        ["defexception"] = new DefexceptionForm().Descriptor,
-        ["defclass"] = new DefclassForm().Descriptor,
-        ["definterface"] = new DefinterfaceForm().Descriptor,
-        ["reify"] = new ReifyForm().Descriptor,
-        ["base"] = new BaseForm().Descriptor,
-        ["raise-event"] = new RaiseEventForm().Descriptor,
-        ["defgeneric"] = new DefgenericForm().Descriptor,
-        ["defmethod"] = new DefmethodForm().Descriptor,
-        ["defprotocol"] = new DefprotocolForm().Descriptor,
-        ["extend"] = new ExtendForm().Descriptor
-    };
-
-    private static Dictionary<string, SpecialForm> ReflectionForms => new()
-    {
-        ["names"] = new NamesForm().Descriptor,
-        ["modules"] = new ModulesForm().Descriptor
-    };
-
-    private static Dictionary<string, SpecialForm> CollectionForms => new()
-    {
-        ["mutable-dict"] = new MutableDictForm().Descriptor,
-        ["mutable-set"] = new MutableSetForm().Descriptor
-    };
-
-    private static Dictionary<string, SpecialForm> CastForms => new()
-    {
-        ["defunion-types"] = new DefunionTypesForm().Descriptor
-    };
-
-    private static Dictionary<string, SpecialForm> Group(params Form[] forms) =>
-        forms.ToDictionary(form => form.Name, form => form.Descriptor);
-
-    // The order is what completions and listings show.
-    internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(
-        QuotingForms,
-        DefineForms,
-        MacroForms,
-        TypeForms,
-        LambdaForms,
-        Group(new AwaitForm()),
-        DotNetForms.Reflection,
-        ReflectionForms,
-        LazyForms.Forms,
-        DotNetForms.Construction,
-        CollectionForms,
-        WritingForms,
-        DotNetForms.Events,
-        DotNetForms.Casts,
-        CastForms,
-        ExceptionForms,
-        RaisingForms,
-        Group(new UsingForm()),
-        DotNetForms.Imports,
-        ModuleForms,
-        ControlForms.Forms);
+    // keyword. Write them that way and completion and signature help follow.
+    internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(BuiltInForms.All());
 
     /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
     public static SpecialForm? SpecialFormOf(string name) => CoreForms.Find(name);

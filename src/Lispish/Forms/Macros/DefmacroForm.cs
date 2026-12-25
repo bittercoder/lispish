@@ -16,7 +16,6 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
         MayWait = true
     };
 
-    // (defmacro name (parameter...) body...) binds a macro in the current scope.
     public override Step Evaluate(EvalContext context, List form)
     {
         var (evaluator, env) = Reach(context);

@@ -1,14 +1,7 @@
-using P = Lispish.CoreFormParts;
-
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> WritingForms => new()
-    {
-        ["set!"] = new SetForm().Descriptor
-    };
-
     // A name written with dots that nothing is bound to, read as the chain of members it stands for.
     internal sealed record Link(string Name, bool NullSafe);
 

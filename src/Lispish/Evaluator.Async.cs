@@ -201,15 +201,16 @@ public sealed partial class Evaluator
                         }
                     }
 
-                    switch (form.Waiting)
+                    // The simple shapes, which have nothing that an await is refused in. A form that waits by itself is
+                    // here only when it is written in a way that it does not, and is taken part by part.
+                    switch (form.Waiter is null ? form.Shape : ValueShape.General)
                     {
-                        // The simple shapes, which have nothing that an await is refused in.
-                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.One && form.ValuesAt < list.Count:
+                        case ValueShape.One when form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
-                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.FromOn:
+                        case ValueShape.FromOn:
                             return Eval(await Carry(
                                 ResolveFromAsync(list, form.ValuesAt, form.ValuesAreArguments, env)), env);
-                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.PlaceThenValue && list.Count == 3:
+                        case ValueShape.PlaceThenValue when list.Count == 3:
                             return Eval(await Carry(ResolvePlaceAndValueAsync(list, form.Parts![0], env)), env);
                         default:
                             RefuseAwaits(list, form, env);
@@ -435,7 +436,7 @@ public sealed partial class Evaluator
 
         var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
-            ? DotNetForms.Cast(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
+            ? Casts.Of(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
             : await Carry(EvalAsync(code, env, tail: false));
     }
 

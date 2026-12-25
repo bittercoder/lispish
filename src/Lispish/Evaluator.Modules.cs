@@ -1,16 +1,7 @@
-using P = Lispish.CoreFormParts;
-
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> ModuleForms => new()
-    {
-        ["require"] = new RequireForm().Descriptor,
-        ["module"] = new ModuleForm().Descriptor,
-        ["needs"] = new NeedsForm().Descriptor
-    };
-
     private sealed record ModuleHeader(string Name, IReadOnlyList<Symbol> Exports);
 
     // (module name (export name...)), the first form of a file that is a module.

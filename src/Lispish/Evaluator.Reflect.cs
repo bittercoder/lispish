@@ -15,7 +15,7 @@ public sealed partial class Evaluator
     {
         var memberType = new RecordType("dotnet-member", ["name", "kind", "static", "params", "returns"], this)
         {
-            Printer = DotNetForms.PrintMember
+            Printer = ReflectForm.PrintMember
         };
         _core.DefineType(memberType);
         DefineRecordPredicateAndAccessors(memberType, _core);
@@ -23,7 +23,7 @@ public sealed partial class Evaluator
 
     private void DefineNamespaces()
     {
-        var typeType = new RecordType("dotnet-type", ["name", "namespace", "kind"], this) { Printer = DotNetForms.PrintType };
+        var typeType = new RecordType("dotnet-type", ["name", "namespace", "kind"], this) { Printer = TypesForm.PrintType };
         _core.DefineType(typeType);
         DefineRecordPredicateAndAccessors(typeType, _core);
     }

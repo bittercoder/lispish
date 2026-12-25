@@ -1,0 +1,21 @@
+namespace Lispish;
+
+/// <summary>The special forms of the language, one of each.</summary>
+internal static class BuiltInForms
+{
+    // The order is what completions and listings show.
+    public static Form[] All() =>
+    [
+        new QuoteForm(), new QuasiquoteForm(), new UnquoteForm(), new UnquoteSplicingForm(), new DefineForm(),
+        new DefmacroForm(), new MacroexpandOnceForm(), new MacroexpandForm(), new MacroexpandAllForm(),
+        new DefrecordForm(), new DefexceptionForm(), new DefclassForm(), new DefinterfaceForm(),
+        new ReifyForm(), new BaseForm(), new RaiseEventForm(), new DefgenericForm(), new DefmethodForm(),
+        new DefprotocolForm(), new ExtendForm(), new LambdaForm(), new AsyncLambdaForm(), new AwaitForm(),
+        new ReflectForm(), new NamespacesForm(), new TypesForm(), new NamesForm(), new ModulesForm(),
+        new LazySeqForm(), new NewForm(), new MutableDictForm(), new MutableSetForm(), new SetForm(),
+        new AddHandlerForm(), new RemoveHandlerForm(), new CastForm(), new AsForm(), new TypeOfForm(),
+        new DefunionTypesForm(), new TryForm(), new ThrowForm(), new RaiseErrorForm(), new CheckOnErrorForm(),
+        new UsingForm(), new ImportForm(), new RequireForm(), new ModuleForm(), new NeedsForm(), new IfForm(),
+        new LetForm(), new CondForm(), new AndForm(), new OrForm(), new DoForm()
+    ];
+}

@@ -262,5 +262,4 @@ public sealed partial class Evaluator
             throw Unexpected(e, ((Symbol)call.First).Name, at);
         }
     }
-
 }

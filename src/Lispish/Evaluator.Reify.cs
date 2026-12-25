@@ -117,5 +117,4 @@ public sealed partial class Evaluator
             .Select(m => string.Join(",", m.Parameters.Select(p => p.Type).Append(m.Returns)
                 .Select(t => t?.AssemblyQualifiedName ?? t?.ToString()))))
         + string.Join(";", spec.Properties.Concat(spec.Events).Select(p => p.Type?.AssemblyQualifiedName));
-
 }

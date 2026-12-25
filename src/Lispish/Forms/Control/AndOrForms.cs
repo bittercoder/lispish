@@ -48,8 +48,6 @@ internal sealed class AndForm() : ShortCircuitForm("and", stopWhen: false)
         Parts = [FormPart.Code("[expr...]")],
         Layout = FormLayout.Choice
     };
-
-
 }
 
 internal sealed class OrForm() : ShortCircuitForm("or", stopWhen: true)
@@ -60,6 +58,4 @@ internal sealed class OrForm() : ShortCircuitForm("or", stopWhen: true)
         Parts = [FormPart.Code("[expr...]")],
         Layout = FormLayout.Choice
     };
-
-
 }

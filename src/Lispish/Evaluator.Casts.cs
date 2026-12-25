@@ -10,7 +10,7 @@ public sealed partial class Evaluator
     {
         // The cast may be what a macro writes.
         var code = TryExpandOnce(argument, env, out _) ? ExpandWhole(argument, env) : argument;
-        return IsCast(code) ? DotNetForms.Cast(new EvalContext(this, env), (List)code) : Eval(argument, env);
+        return IsCast(code) ? Casts.Of(new EvalContext(this, env), (List)code) : Eval(argument, env);
     }
 
     // Names are read where the macro is called, which is where the aliases and the types that are meant are.

@@ -35,26 +35,6 @@ internal enum Redefinition
 }
 
 /// <summary>
-/// How a special form is run in an async function when there is something to wait for. Most are given no way of their
-/// own: what their parts say is a value is waited for first, and the form is then run as it is anywhere else.
-///
-/// It is a name the descriptor gives rather than a delegate it carries, so that the forms are part of the one async
-/// method that evaluates them. A method of their own, as a delegate has, is another state machine kept by every process
-/// that waits inside the form, await first among them: some 800 bytes more each when it was tried.
-/// </summary>
-internal enum Waiting
-{
-    ForValues,
-    Await,
-    Using,
-    CheckOnError,
-    Require,
-    Dictionary,
-    HashSet,
-    Reify
-}
-
-/// <summary>
 /// What a form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression is in
 /// tail position if the form was, so a form that carries on with one loops without recursing. An
 /// <see cref="EvalContext"/> makes the latter, with <c>Tail</c> and <c>TailBody</c>.
@@ -85,12 +65,6 @@ public readonly partial struct EvalContext
 
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
-
-    // Kernel only: for the descriptors of the kernel forms, which bind in the scope or read what the evaluator keeps.
-    // Nothing that could be an extension may use these, which a test holds the source to.
-    internal Evaluator KernelEvaluator => _evaluator;
-
-    internal Environment KernelScope => _scope;
 
     /// <summary>The value of an expression in this scope.</summary>
     internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);

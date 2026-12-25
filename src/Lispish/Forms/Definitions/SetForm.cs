@@ -13,7 +13,6 @@ internal sealed class SetForm() : KernelForm("set!")
         Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")]
     };
 
-    // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
     public override Step Evaluate(EvalContext context, List list)
     {
         var (evaluator, env) = Reach(context);

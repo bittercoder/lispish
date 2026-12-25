@@ -52,6 +52,10 @@ internal sealed class FormRegistry
     public FormRegistry With(string name, Evaluator.SpecialForm form) =>
         With([KeyValuePair.Create(name, form)]);
 
+    /// <summary>These forms and those given, after them.</summary>
+    public FormRegistry With(params Form[] forms) =>
+        With(forms.Select(form => KeyValuePair.Create(form.Name, form.Descriptor)));
+
     /// <summary>These forms and those of each group, after them and in the order given. No name may be twice.</summary>
     public FormRegistry With(params IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>>[] groups) =>
         new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), .. groups.SelectMany(group => group)]);

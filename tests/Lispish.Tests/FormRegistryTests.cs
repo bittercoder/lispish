@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Lispish;
+using KernelForm = Lispish.EvalContext.KernelForm;
 
 namespace Lispish.Tests;
 
@@ -271,15 +272,70 @@ public class FormRegistryTests
         Assert.Equal("the special form mine has nothing to run it", error.Message);
     }
 
-    // The .NET forms are written as an extension would be, outside the evaluator: of it they use only the descriptor
-    // types and what any code may. Everything else they ask of a context.
+    // Only a KernelForm can reach the evaluator through a context, which the compiler holds to, as what a context holds
+    // is private and KernelForm is nested in it. The forms that could be an extension are not kernel forms.
     [Fact]
-    public void TheDotNetFormsReachTheEvaluatorOnlyThroughAContext()
+    public void TheDotNetAndLazyFormsAreNotKernelForms()
     {
-        var source = File.ReadAllText(Path.Combine(SourceFolder(), "DotNetForms.cs"));
+        var others = BuiltInForms.All().Where(form => form is not KernelForm).Select(form => form.Name);
+        Assert.Equal(
+            ["reflect", "namespaces", "types", "lazy-seq", "new", "add!", "remove!", "cast", "as", "typeof", "import"],
+            others);
+    }
+
+    // They are written as an extension would be, outside the evaluator: of it they use only the descriptor types and what
+    // any code may. Everything else they ask of a context.
+    [Fact]
+    public void TheDotNetAndLazyFormsReachTheEvaluatorOnlyThroughAContext()
+    {
+        var files = new[] { "DotNet", "Lazy" }
+            .SelectMany(area => Directory.EnumerateFiles(Path.Combine(SourceFolder(), "Forms", area), "*.cs"));
+        var source = string.Join("\n", files.Select(File.ReadAllText));
         var used = Regex.Matches(source, @"\bEvaluator\.(\w+)").Select(m => m.Groups[1].Value).Distinct().Order();
-        Assert.Equal(["Arity", "CheckOptionNames", "IsTruthy", "SpecialForm"], used);
-        Assert.DoesNotMatch(@"\b(Environment|KernelEvaluator|KernelScope)\b", source);
+        Assert.Equal(["Arity", "CheckOptionNames", "IsTruthy", "Misshapen", "SpecialForm"], used);
+        Assert.DoesNotMatch(@"\bEnvironment\b", source);
+    }
+
+    // A form is added as it is, with nothing generated: one given only a context, and one that says what it waits for.
+    private sealed class TwiceForm() : Form("twice")
+    {
+        protected override Evaluator.SpecialForm Describe() =>
+            new("(twice x)", "A test's form.") { Parts = [FormPart.Value("x")] };
+
+        public override Step Evaluate(EvalContext context, List form) =>
+            Step.Value(new List(context.Eval(form[1]), context.Eval(form[1])));
+    }
+
+    private sealed class LastForm() : WaitingForm("last-of")
+    {
+        protected override Evaluator.SpecialForm Describe() =>
+            new("(last-of x y)", "A test's form.") { Parts = [FormPart.Code("x"), FormPart.Code("y")] };
+
+        public override Step Evaluate(EvalContext context, List form)
+        {
+            context.Eval(form[1]);
+            return context.Tail(form[2]);
+        }
+
+        public override Wait Begin(
+            Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress) =>
+            Wait.For(form[1], env);
+
+        public override Wait Resume(
+            Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress) =>
+            Wait.Tail(form[2], env);
+    }
+
+    [Theory]
+    [InlineData("(twice 1)", "(1 1)")]
+    [InlineData("(define-async (f) (twice (await (System.Threading.Tasks.Task:FromResult 2)))) (.Result (f))", "(2 2)")]
+    [InlineData("(last-of 1 2)", "2")]
+    [InlineData("(define-async (f) (last-of (await (System.Threading.Tasks.Task:FromResult 1)) "
+        + "(await (System.Threading.Tasks.Task:FromResult 3)))) (.Result (f))", "3")]
+    public void AFormsClassIsAddedToARegistry(string source, string expected)
+    {
+        using var evaluator = new Evaluator(Core.Definitions, Evaluator.CoreForms.With(new TwiceForm(), new LastForm()));
+        Assert.Equal(expected, Run(evaluator, source));
     }
 
     private static string SourceFolder([CallerFilePath] string here = "") =>

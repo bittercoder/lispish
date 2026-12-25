@@ -1,18 +1,9 @@
 using System.Collections.Immutable;
-using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> QuotingForms => new()
-    {
-        ["quote"] = new QuoteForm().Descriptor,
-        ["quasiquote"] = new QuasiquoteForm().Descriptor,
-        ["unquote"] = new UnquoteForm().Descriptor,
-        ["unquote-splicing"] = new UnquoteSplicingForm().Descriptor
-    };
-
     private int _gensyms;
     [ThreadStatic] internal static SourcePosition? ExpandingAt; // where the macro call being expanded is
 
@@ -47,5 +38,4 @@ public sealed partial class Evaluator
                 $"Cannot bind {name.Name}, which is written in a template: "
                 + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.Position);
     }
-
 }

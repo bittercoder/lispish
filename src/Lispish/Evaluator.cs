@@ -324,7 +324,6 @@ public sealed partial class Evaluator
                     return Result(CallBuiltin(builtin, args, list.Position, call));
                 }
 
-
                 var closure = (ClosureValue)callee;
                 expansions = 0;
                 env = Bind(closure, args, list.Position, call);

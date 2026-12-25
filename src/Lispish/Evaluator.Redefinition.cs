@@ -1,7 +1,5 @@
 namespace Lispish;
 
-// (mutable-dict [(KeyType ValueType)] (key value)...) makes a .NET Dictionary, and (mutable-set [Type] item...) a HashSet. With
-// no types written, they are those all the keys, values or items share, or else object.
 public sealed partial class Evaluator
 {
     // Whether a program's own definition is what the head of a list calls, in place of the form of that name. mutable-dict
@@ -19,5 +17,4 @@ public sealed partial class Evaluator
 
     // Set once a module has defined a macro of a form's name, so that until then no name is looked up for it.
     internal static volatile bool SpecialFormsRedefined;
-
 }

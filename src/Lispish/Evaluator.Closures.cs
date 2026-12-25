@@ -1,16 +1,9 @@
 using System.Collections.Immutable;
-using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> LambdaForms => new()
-    {
-        ["lambda"] = new LambdaForm().Descriptor,
-        ["async-lambda"] = new AsyncLambdaForm().Descriptor
-    };
-
     internal static ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at)
     {

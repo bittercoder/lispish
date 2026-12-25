@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
-using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
@@ -26,14 +25,6 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
 
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> MacroForms => new()
-    {
-        ["defmacro"] = new DefmacroForm().Descriptor,
-        ["macroexpand-1"] = new MacroexpandOnceForm().Descriptor,
-        ["macroexpand"] = new MacroexpandForm().Descriptor,
-        ["macroexpand-all"] = new MacroexpandAllForm().Descriptor
-    };
-
     // What a macro asked of the code around it may be answered differently once there is another.
     internal void MacrosChanged() => Interlocked.Increment(ref _macroGeneration);
 
