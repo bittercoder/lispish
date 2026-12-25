@@ -1,10 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Lispish.Web;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Lispish.Web.Tests;
 
@@ -206,6 +209,108 @@ public class EndpointErrorTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains("""3 │     (/ "one" 2)))""", errors.ToString());
+    }
+
+    [Theory]
+    [InlineData("/once", "string", "(/ \"one\" 2)")]
+    [InlineData("/once-later", "System.Threading.Tasks.Task<string>", "(await (System.Threading.Tasks.Task:Delay 1)) (/ \"one\" 2)")]
+    [InlineData("/once-thrown", "string", "(throw (new System.InvalidOperationException \"boom\"))")]
+    public async Task AnErrorInAnEndpoint_IsReportedOnce(string route, string returns, string body)
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        var logged = Logged(evaluator);
+        evaluator.EvalAll($"(defendpoints OnceEndpoints (get \"{route}\" () {returns} {body}))");
+        var errors = new StringWriter();
+        await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+
+        var response = await client.GetAsync(route, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Single(errors.ToString().Split('\n'), line => line.StartsWith("error:", StringComparison.Ordinal));
+        await server.DisposeAsync(); // what is logged is logged by the time the server has stopped
+        Assert.Empty(logged);
+    }
+
+    [Fact]
+    public async Task AFailureThatIsNotFromLispish_IsStillLogged()
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        var logged = Logged(evaluator);
+        evaluator.Define("broken", _ => Evaluator.FromDotNet(new BrokenResult()));
+        evaluator.EvalAll("(defendpoints BrokenEndpoints (get \"/broken\" () (broken)))");
+        var errors = new StringWriter();
+        await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+
+        var response = await client.GetAsync("/broken", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await server.DisposeAsync();
+        Assert.Equal("the result broke", Assert.Single(logged)?.Message);
+        Assert.Equal("", errors.ToString());
+    }
+
+    [Fact]
+    public async Task AnErrorAfterTheAnswerHasStarted_CutsItOff()
+    {
+        using var evaluator = LispishWeb.NewEvaluator();
+        var logged = Logged(evaluator);
+        evaluator.Define("half", _ => Evaluator.FromDotNet(new HalfResult()));
+        evaluator.EvalAll("(defendpoints HalfEndpoints (get \"/half-sent\" () (half)))");
+        var errors = new StringWriter();
+        await using var server = await LispishWeb.Start(evaluator, errors: TextWriter.Synchronized(errors));
+        using var client = new HttpClient { BaseAddress = server.BaseAddress };
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetStringAsync("/half-sent", TestContext.Current.CancellationToken));
+
+        await server.DisposeAsync();
+        Assert.Contains("too late", errors.ToString());
+        Assert.Empty(logged);
+    }
+
+    // The exceptions that the server logs as errors.
+    private static ConcurrentQueue<Exception?> Logged(Evaluator evaluator)
+    {
+        var provider = new Recorder();
+        evaluator.Define("record-logs", args =>
+        {
+            ((IServiceCollection)((DotNetObject)args[0]).Value).AddSingleton<ILoggerProvider>(provider);
+            return NilValue.Instance;
+        });
+        evaluator.EvalAll("(configure-services (lambda (services) (record-logs services)))");
+        return provider.Errors;
+    }
+
+    private sealed class Recorder : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<Exception?> Errors { get; } = new();
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel)) Errors.Enqueue(exception);
+        }
+
+        public void Dispose() { }
+    }
+
+    private sealed class HalfResult : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            await httpContext.Response.WriteAsync("half");
+            await httpContext.Response.Body.FlushAsync();
+            throw new EvalException("too late", default);
+        }
+    }
+
+    private sealed class BrokenResult : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext) => throw new InvalidOperationException("the result broke");
     }
 
     [Theory]

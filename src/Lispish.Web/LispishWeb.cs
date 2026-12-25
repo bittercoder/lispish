@@ -181,7 +181,8 @@ public static class LispishWeb
         foreach (var hook in state.ServiceHooks) evaluator.Call(hook, Evaluator.FromDotNet(builder.Services));
 
         var app = builder.Build();
-        // An error from Lispish is shown with its source, for whoever is running the server, and then goes on as usual.
+        // An error from Lispish is shown with its source, for whoever is running the server, and answered here with a
+        // 500. Thrown on, the server would log it again with a .NET stack trace. Other exceptions are left to it.
         app.Use(async (context, next) =>
         {
             try
@@ -191,7 +192,13 @@ public static class LispishWeb
             catch (EvalException e)
             {
                 await (errors ?? Console.Error).WriteLineAsync(DiagnosticRenderer.Render(e, errors is null && DiagnosticRenderer.ColorsStandardError));
-                throw;
+                // Part of another answer is on its way, so cutting it off is all that says it is not the whole of it.
+                if (context.Response.HasStarted) context.Abort();
+                else
+                {
+                    context.Response.Clear();
+                    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                }
             }
         });
         // What is asked of the container comes from the request's scope, so endpoints see what middleware did.
