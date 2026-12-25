@@ -12,9 +12,7 @@ public sealed class NewTests : IDisposable
     {
         var (output, errors) = (new StringWriter(), new StringWriter());
         var code = Lispish.New.Run(kind, At(name), output, errors);
-        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
-            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
-        return (code, Said(output), Said(errors));
+        return (code, _folder.Said(output), _folder.Said(errors));
     }
 
     private static string Version => VersionRequirement.ForNewProject(LispishVersion.Current);
@@ -60,15 +58,44 @@ public sealed class NewTests : IDisposable
     public void A_new_console_project_runs()
     {
         New("console", "shop");
-        var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var start = new System.Diagnostics.ProcessStartInfo(
-            host, [Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), At("shop"), "Ada"])
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
 
-        Assert.Equal((0, "Hello, Ada!", ""), Feed.Finish(System.Diagnostics.Process.Start(start)!));
+        Assert.Equal((0, "Hello, Ada!", ""), Feed.LispishIn(At("shop"), ".", "Ada"));
+    }
+
+    // What publish keeps back as junk or as a secret is kept out of an image too.
+    [Theory]
+    [InlineData("console")]
+    [InlineData("web")]
+    public void Docker_is_given_nothing_that_publish_would_keep_back(string kind)
+    {
+        New(kind, "shop");
+
+        Assert.Equal(
+            ["**/.*", "**/bin/", "**/obj/", "**/node_modules/", "**/[Nn][Uu][Gg][Ee][Tt].[Cc][Oo][Nn][Ff][Ii][Gg]", "tests/"],
+            File.ReadAllLines(At("shop/.dockerignore")));
+    }
+
+    // The pages of the site show the Dockerfiles that new writes, and have to be kept as they are.
+    [Theory]
+    [InlineData("console", "publishing.md")]
+    [InlineData("web", "installing.md")]
+    public void The_site_shows_the_dockerfile_that_is_written(string kind, string page)
+    {
+        LispishVersion.Pretend("0.1.0");
+        try
+        {
+            New(kind, "shop");
+        }
+        finally
+        {
+            LispishVersion.Pretend(null);
+        }
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "Lispish.slnx"))) root = root.Parent!;
+        var text = File.ReadAllText(Path.Combine(root.FullName, "site", page)).ReplaceLineEndings("\n");
+
+        Assert.Contains($"```dockerfile\n{File.ReadAllText(At("shop/Dockerfile")).ReplaceLineEndings("\n")}```", text);
     }
 
     [Fact]

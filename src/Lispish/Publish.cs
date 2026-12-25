@@ -1,3 +1,5 @@
+using Lispish.LanguageServer;
+
 namespace Lispish;
 
 /// <summary>
@@ -17,7 +19,11 @@ internal static class Publish
 
     /// <summary>Returns the exit code.</summary>
     /// <param name="to">The folder to write, or null for bin/publish in the project.</param>
-    public static int Run(string path, string? to, TextWriter output, TextWriter errors, bool color = false)
+    /// <param name="make">
+    /// What makes an evaluator, which lispish-web gives. Without it, a web program is refused, as it cannot be checked.
+    /// </param>
+    public static int Run(
+        string path, string? to, TextWriter output, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
         try
         {
@@ -29,10 +35,13 @@ internal static class Publish
             var shown = to ?? Path.Combine(path == "." ? "" : path, DefaultFolder).Replace('\\', '/');
             var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(to ?? Path.Combine(project.Folder, DefaultFolder)));
             RequireFree(folder, project, shown);
-            RequireMain(project);
+            var web = IsWeb(project);
+            if (web && make is null)
+                throw EvalException.CommandLine("publish: this is a web program, which lispish-web publishes",
+                    "Web program", "Run lispish-web publish, which checks it with the web forms.");
             if (project.Packages.Count > 0 && Restore.Find(project).Main is null) project.Restore(locked: false);
 
-            var looked = Check.Look(file, errors, color);
+            var looked = Check.Look(file, errors, color, make);
             if (looked.Errors > 0)
             {
                 errors.WriteLine($"Nothing was published: check found {Suggest.Plural(looked.Errors, "error")}. "
@@ -45,16 +54,17 @@ internal static class Publish
             {
                 var staged = Path.Combine(temporary, "published");
                 var sources = Stage(project, folder, staged);
+                RequireMain(project, staged);
                 RequireListed(project, sources);
-                RequireStandsAlone(staged, looked.Found, errors, color);
-                Place(staged, folder);
+                RequireStandsAlone(staged, looked.Messages, errors, color, make);
+                Place(staged, folder, shown);
             }
             finally
             {
                 Directory.Delete(temporary, recursive: true);
             }
 
-            var tool = IsWeb(project) ? "lispish-web" : "lispish";
+            var tool = web ? "lispish-web" : "lispish";
             output.WriteLine($"Published to {shown}. Run it with: {tool} {shown}");
             return 0;
         }
@@ -86,13 +96,10 @@ internal static class Publish
         return !Path.IsPathRooted(relative) && relative != ".." && !relative.StartsWith(".." + Path.DirectorySeparatorChar);
     }
 
-    private static void RequireMain(Project project)
+    private static void RequireMain(Project project, string staged)
     {
-        var relative = Path.GetRelativePath(project.Folder, project.Main);
-        var parts = relative.Split(Path.DirectorySeparatorChar);
-        if (Within(project.Folder, project.Main) && !LeftOut(parts[0], top: true)
-            && !parts.Skip(1).Any(p => LeftOut(p, top: false)))
-            return;
+        var copy = Path.GetFullPath(Path.GetRelativePath(project.Folder, project.Main), staged);
+        if (Within(staged, copy) && File.Exists(copy)) return;
 
         var written = project.MainWritten;
         throw new EvalException($"publish: {written.ToSyntax()} is not part of what is published", written.Position)
@@ -100,42 +107,37 @@ internal static class Publish
             Explain = where => new Diagnostic("Main file is not published")
             {
                 Primary = new Label(where, "publish leaves this file out"),
-                Hint = $"Keep the program in the project's folder, such as src/, and not in tests, bin or obj."
+                Hint = "Keep the program in the project's folder, such as src/, and not in tests, bin or obj."
             }
         };
     }
-
-    // What has no part in running the program, or may hold a secret.
-    private static bool LeftOut(string name, bool top) =>
-        name.StartsWith('.') || name is "bin" or "obj" or "node_modules"
-        || name.Equals("nuget.config", StringComparison.OrdinalIgnoreCase)
-        || (top && name is Testing.Folder or "Dockerfile");
 
     // Fills a folder with what is to be published, and returns the sources that were copied, where they are from.
     private static List<string> Stage(Project project, string output, string staged)
     {
         var sources = new List<string>();
         Copy(project.Folder, staged, top: true);
-        var packages = Path.Combine(project.Folder, Restore.FolderName);
-        if (project.Packages.Count > 0) CopyAll(packages, Path.Combine(staged, Restore.FolderName));
+        if (project.Packages.Count > 0)
+            Folders.Copy(Path.Combine(project.Folder, Restore.FolderName), Path.Combine(staged, Restore.FolderName));
         File.WriteAllText(Path.Combine(staged, Marker), $"Published by lispish {LispishVersion.Current}.\n");
         return sources;
 
+        // Tests and what builds the program are part of the project, and not of what runs.
         void Copy(string from, string to, bool top)
         {
             Directory.CreateDirectory(to);
-            foreach (var file in Directory.GetFiles(from))
+            foreach (var file in Directory.GetFiles(from).Where(ProjectFiles.IsSourceFile))
             {
                 var name = Path.GetFileName(file);
-                if (LeftOut(name, top) && !(top && name == Testing.Folder)) continue;
+                if (top && name == "Dockerfile") continue;
                 File.Copy(file, Path.Combine(to, name));
                 if (name.EndsWith(".lsp", StringComparison.Ordinal) && !(top && name == Project.FileName)) sources.Add(file);
             }
 
-            foreach (var inner in Directory.GetDirectories(from))
+            foreach (var inner in Directory.GetDirectories(from).Where(ProjectFiles.IsSourceFolder))
             {
                 var name = Path.GetFileName(inner);
-                if (LeftOut(name, top) || Holds(inner) || Path.GetFullPath(inner) == output) continue;
+                if ((top && name == Testing.Folder) || Path.GetFullPath(inner) == output) continue;
                 // A link to a folder that holds it would be followed forever.
                 if (new DirectoryInfo(inner).ResolveLinkTarget(returnFinalTarget: true) is { } target
                     && Within(target.FullName, inner))
@@ -143,14 +145,6 @@ internal static class Publish
                 Copy(inner, Path.Combine(to, name), top: false);
             }
         }
-    }
-
-    private static void CopyAll(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
-        foreach (var inner in Directory.GetDirectories(from))
-            CopyAll(inner, Path.Combine(to, Path.GetFileName(inner)));
     }
 
     // A (package ...) form restores as the program runs, which needs the SDK unless lispish restore fetched it, and it
@@ -182,10 +176,10 @@ internal static class Publish
     // A require or load of a file that was left out, or is outside the project, is found in the copy and was not in the
     // project.
     private static void RequireStandsAlone(
-        string staged, IReadOnlyList<(string, string)> before, TextWriter errors, bool color)
+        string staged, IReadOnlyList<(string, string)> before, TextWriter errors, bool color, Func<Evaluator>? make)
     {
         var said = new StringWriter();
-        var after = Check.Look(Path.Combine(staged, Project.FileName), said, color).Found;
+        var after = Check.Look(Path.Combine(staged, Project.FileName), said, color, make).Messages;
         if (!after.Except(before).Any()) return;
         errors.WriteLine(said.ToString()
             .Replace("/private" + staged + Path.DirectorySeparatorChar, "")
@@ -196,28 +190,40 @@ internal static class Publish
             said: "The warnings above are of the folder that would be published, and not of the project.");
     }
 
-    // Filled beside the folder and then put in its place, so that what is there is always whole.
-    private static void Place(string staged, string folder)
+    // Moved beside the folder, or copied there from another disk, and then put in its place.
+    private static void Place(string staged, string folder, string shown)
     {
-        var made = folder + ".new";
-        var old = folder + ".old";
-        foreach (var left in new[] { made, old })
+        // Names that nothing else has.
+        var id = Guid.NewGuid().ToString("N")[..8];
+        var made = $"{folder}.{id}.new";
+        try
         {
-            if (!Directory.Exists(left)) continue;
-            if (!Holds(left))
-                throw EvalException.CommandLine(
-                    $"publish: {Path.GetFileName(left)} is in the way", "Folder in the way",
-                    "Move that folder, which is beside the one to publish to and which publish did not write.");
-            Directory.Delete(left, recursive: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(folder)!);
+            try
+            {
+                Directory.Move(staged, made);
+            }
+            catch (IOException)
+            {
+                Folders.Copy(staged, made);
+            }
+
+            Folders.Replace(folder, made, $"{folder}.{id}.old");
+            return;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
         }
 
-        CopyAll(staged, made);
-        if (Directory.Exists(folder)) Directory.Move(folder, old);
-        Directory.Move(made, folder);
-        if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+        // Thrown outside the catch, so that this is where it is seen to be raised from.
+        throw EvalException.CommandLine($"publish: {shown} could not be written", "Folder could not be written",
+            "Check that it can be written to, and stop any program that is running from it.");
     }
 
-    // As the language server tells a file that uses the host.
-    private static bool IsWeb(Project project) =>
-        Check.Sources(project.Folder).Any(f => File.ReadAllText(f).Contains("(defendpoints", StringComparison.Ordinal));
+    // What is published: the project's own sources but for its tests.
+    private static bool IsWeb(Project project)
+    {
+        var tests = Path.Combine(project.Folder, Testing.Folder) + Path.DirectorySeparatorChar;
+        return Workspace.UsesWebHost(Check.Sources(project.Folder).Where(f => !f.StartsWith(tests, StringComparison.Ordinal)));
+    }
 }

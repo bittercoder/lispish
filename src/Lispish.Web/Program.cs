@@ -21,6 +21,13 @@ void Run()
         return;
     }
 
+    if (command is Command.Publish publish)
+    {
+        exitCode = Publish.Run(publish.Path, publish.To, Console.Out, Console.Error,
+            DiagnosticRenderer.ColorsStandardError, LispishWeb.NewEvaluator);
+        return;
+    }
+
     if (command is Command.Check check)
     {
         exitCode = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError,

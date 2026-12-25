@@ -1,0 +1,5 @@
+error: Web program
+
+publish: this is a web program, which lispish-web publishes
+
+Run lispish-web publish, which checks it with the web forms.

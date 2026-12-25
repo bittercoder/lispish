@@ -78,7 +78,9 @@ internal static class Restore
             var old = folder + ".old";
             foreach (var left in new[] { made, old })
                 if (Directory.Exists(left)) Directory.Delete(left, recursive: true);
-            Copy(built, made);
+            // Without symbols, and the settings that name where packages are kept on the machine that built them.
+            Folders.Copy(built, made, name => !name.EndsWith(".pdb", StringComparison.Ordinal)
+                                              && !name.EndsWith(".runtimeconfig.dev.json", StringComparison.Ordinal));
             File.WriteAllText(Path.Combine(made, Note), JsonSerializer.Serialize(
                 new Made(Packages.Framework, project.Listed.ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
             Replace(folder, made, old);
@@ -90,11 +92,9 @@ internal static class Restore
     {
         try
         {
-            if (Directory.Exists(folder)) Directory.Move(folder, old);
-            Directory.Move(made, folder);
-            if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
+            Folders.Replace(folder, made, old);
         }
-        // Windows refuses to move a folder whose assemblies are loaded, and says only that access is denied.
+        // As Windows does where the assemblies are loaded.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new PackageException($"{FolderName} could not be replaced: {e.Message}", e)
@@ -155,18 +155,4 @@ internal static class Restore
     // Line endings aside, which git may change as it checks a file out.
     private static string Hash(string file) => Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(File.ReadAllText(file).ReplaceLineEndings("\n"))));
-
-    // The folders are made as any other is, and not as a temporary one, which only its owner could read.
-    private static void Copy(string from, string to)
-    {
-        Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from))
-        {
-            // Symbols, and the settings that name where packages are kept on the machine that built them.
-            var name = Path.GetFileName(file);
-            if (!name.EndsWith(".pdb", StringComparison.Ordinal) && !name.EndsWith(".runtimeconfig.dev.json", StringComparison.Ordinal))
-                File.Copy(file, Path.Combine(to, name));
-        }
-        foreach (var inner in Directory.GetDirectories(from)) Copy(inner, Path.Combine(to, Path.GetFileName(inner)));
-    }
 }

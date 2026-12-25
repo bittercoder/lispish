@@ -146,6 +146,10 @@ public sealed class Feed : IDisposable
 
     public string Write(string name, string text) => _folder.Write(name, text);
 
+    /// <summary>Runs lispish with these arguments in a folder, in a process of its own.</summary>
+    public static (int Code, string Output, string Errors) LispishIn(string folder, params string[] arguments) =>
+        Finish(Command(folder, arguments, []));
+
     private static Process Command(string folder, string run, (string Name, string Value)[] environment) =>
         Command(folder, [run], environment);
 

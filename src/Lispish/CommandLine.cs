@@ -68,6 +68,8 @@ internal static class CommandLine
                lispish-web file.lsp ...                    run files one after another, with the web forms
                lispish-web folder|project.lsp [argument ...]
                                                            run the project that the folder's project.lsp describes
+               lispish-web publish [-o folder] [folder|project.lsp]
+                                                           make a folder that runs with no .NET SDK
                lispish-web check [folder|project.lsp|file.lsp]
                                                            report problems without running the program
                lispish-web test [folder|project.lsp|file.lsp]
@@ -105,16 +107,9 @@ internal static class CommandLine
         Command Upgrade(string[] given)
         {
             if (web) return Wrong("upgrade is a command of lispish, which is run where the .NET SDK is");
-            var at = Array.IndexOf(given, "--to");
-            string? to = null;
-            if (at >= 0)
-            {
-                if (at + 1 >= given.Length) return Wrong("--to takes a version, as in --to 0.2");
-                to = given[at + 1];
-                given = [.. given[..at], .. given[(at + 2)..]];
-            }
-
-            return OnePath("upgrade", given, path => new Command.Upgrade(path, to));
+            return TakeValue("--to", given, out var to, out var rest)
+                ? OnePath("upgrade", rest, path => new Command.Upgrade(path, to))
+                : Wrong("--to takes a version, as in --to 0.2");
         }
 
         Command New(string[] given)
@@ -128,17 +123,20 @@ internal static class CommandLine
 
         Command Publish(string[] given)
         {
-            if (web) return Wrong("publish is a command of lispish, which is run where the .NET SDK is");
-            var at = Array.IndexOf(given, "-o");
-            string? to = null;
-            if (at >= 0)
-            {
-                if (at + 1 >= given.Length) return Wrong("-o takes a folder, as in -o out");
-                to = given[at + 1];
-                given = [.. given[..at], .. given[(at + 2)..]];
-            }
+            return TakeValue("-o", given, out var to, out var rest)
+                ? OnePath("publish", rest, path => new Command.Publish(path, to))
+                : Wrong("-o takes a folder, as in -o out");
+        }
 
-            return OnePath("publish", given, path => new Command.Publish(path, to));
+        // An option that is followed by its value, taken out of the rest. False if the value is missing.
+        static bool TakeValue(string option, string[] given, out string? value, out string[] rest)
+        {
+            (value, rest) = (null, given);
+            var at = Array.IndexOf(given, option);
+            if (at < 0) return true;
+            if (at + 1 >= given.Length) return false;
+            (value, rest) = (given[at + 1], [.. given[..at], .. given[(at + 2)..]]);
+            return true;
         }
 
         // The one path a command is for, which is the current folder if none is given.

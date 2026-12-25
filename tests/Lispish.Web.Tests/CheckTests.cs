@@ -17,14 +17,15 @@ public sealed class CheckTests : IDisposable
         return (code, output.ToString().Trim());
     }
 
-    // Nothing in it says that it is a web program, as defendpoints would.
+    // Calling serve, without defining it, is what says that it is a web program.
     private const string Serving = "(configure-app (lambda (app) app))\n(serve :urls \"http://localhost:0\")";
 
     [Fact]
     public void A_file_that_only_serves_is_sound_under_lispish_web()
     {
         Assert.Equal((0, "Checked 1 file: no problems."), Check(Serving, LispishWeb.NewEvaluator));
-        Assert.Equal((1, "Checked 1 file: 2 warnings."), Check(Serving, null));
+        // Without the host, its names are known from that too.
+        Assert.Equal((0, "Checked 1 file: no problems."), Check(Serving, null));
     }
 
     [Fact]

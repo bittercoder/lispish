@@ -1,0 +1,5 @@
+error: Folder could not be written
+
+publish: project.lsp/out could not be written
+
+Check that it can be written to, and stop any program that is running from it.

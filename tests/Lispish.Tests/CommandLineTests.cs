@@ -75,7 +75,7 @@ public sealed class CommandLineTests
         Assert.Equal(new Command.Publish("app", "out"), Lispish("publish", "-o", "out", "app"));
         Refused(Lispish("publish", "-o"), "lispish", "-o takes a folder, as in -o out");
         Refused(Lispish("publish", "--force"), "lispish", "publish has no --force option");
-        Refused(Web("publish"), "lispish-web", "publish is a command of lispish, which is run where the .NET SDK is");
+        Assert.Equal(new Command.Publish("app", "out"), Web("publish", "-o", "out", "app"));
     }
 
     [Fact]

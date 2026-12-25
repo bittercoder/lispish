@@ -45,7 +45,7 @@ public static class FormatCommand
         {
             if (!Directory.Exists(path)) FormatFile(path);
             else
-                foreach (var file in Directory.EnumerateFiles(path, "*.lsp", SearchOption.AllDirectories)
+                foreach (var file in LanguageServer.Workspace.Scan(path).Where(ProjectFiles.IsSourceFile)
                              .Order(StringComparer.Ordinal))
                     Try(file, () => FormatFile(file));
         });

@@ -22,7 +22,8 @@ internal static class Check
         try
         {
             var (files, wrong, doubtful, deprecated, _) = Look(path, errors, color, make);
-            var found = string.Join(", ", new[]             {
+            var found = string.Join(", ", new[]
+            {
                 wrong > 0 ? Suggest.Plural(wrong, "error") : null,
                 doubtful > 0 ? Suggest.Plural(doubtful, "warning") : null,
                 deprecated == 1 ? "1 use of a deprecated name"
@@ -38,12 +39,13 @@ internal static class Check
         }
     }
 
-    /// <summary>
-    /// Looks at what <see cref="Run"/> would, shows what it finds and returns how many of each there are, and what each
-    /// says of which file, as named from the folder that was looked at.
-    /// </summary>
-    public static (int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Found)
-        Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
+    /// <summary>What was looked at: how many of each there are, and what each says of which file.</summary>
+    /// <param name="Messages">With each file as it is named from the folder that was looked at.</param>
+    public sealed record Found(
+        int Files, int Errors, int Warnings, int Deprecated, IReadOnlyList<(string File, string Message)> Messages);
+
+    /// <summary>Looks at what <see cref="Run"/> would, and shows what it finds.</summary>
+    public static Found Look(string path, TextWriter errors, bool color = false, Func<Evaluator>? make = null)
     {
         var (folder, files, alone) = Files(path);
         int wrong = 0, doubtful = 0, deprecated = 0;
@@ -76,7 +78,7 @@ internal static class Check
             }
         }
 
-        return (files.Count, wrong, doubtful, deprecated, said);
+        return new Found(files.Count, wrong, doubtful, deprecated, said);
     }
 
     // What to check, and the folder that names are shown from. A project is read, held to its version of Lispish and has
@@ -108,8 +110,8 @@ internal static class Check
 
     /// <summary>The .lsp files under a folder, but for project.lsp and what is in folders that hold no source.</summary>
     internal static IReadOnlyList<string> Sources(string folder) =>
-        [.. Workspace.Scan(folder, Workspace.IsSource)
-            .Where(f => Path.GetFileName(f) != Project.FileName)
+        [.. Workspace.Scan(folder)
+            .Where(f => ProjectFiles.IsSourceFile(f) && Path.GetFileName(f) != Project.FileName)
             .Order(StringComparer.Ordinal)];
 
     // The places of a diagnostic made while looking at a text are in a source with no name, so they are taken to be in

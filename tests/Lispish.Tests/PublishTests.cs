@@ -8,13 +8,12 @@ public sealed class PublishTests : IDisposable
 
     private string At(string name) => Path.Combine(_folder.Path, name);
 
-    private (int Code, string Output, string Errors) Publish(string? to = null, string path = "app")
+    private (int Code, string Output, string Errors) Publish(string? to = null, string path = "app", bool web = false)
     {
         var (output, errors) = (new StringWriter(), new StringWriter());
-        var code = Lispish.Publish.Run(At(path), to is null ? null : At(to), output, errors);
-        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
-            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
-        return (code, Said(output), Said(errors));
+        var code = Lispish.Publish.Run(At(path), to is null ? null : At(to), output, errors,
+            make: web ? () => new Evaluator() : null);
+        return (code, _folder.Said(output), _folder.Said(errors));
     }
 
     private IEnumerable<string> FilesOf(string folder) =>
@@ -48,17 +47,7 @@ public sealed class PublishTests : IDisposable
         Assert.Equal("Published to out. Run it with: lispish out", output);
         Assert.Equal(
             [".lispish-published", "data/names.txt", "project.lsp", "src/app.lsp", "src/lib.lsp"], FilesOf("out"));
-        Assert.Equal(7, ExitOf(At("out")));
-    }
-
-    // exit ends the process, so the program is run in one of its own.
-    private static int ExitOf(string project)
-    {
-        var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        using var process = System.Diagnostics.Process.Start(host,
-            [Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), project])!;
-        process.WaitForExit();
-        return process.ExitCode;
+        Assert.Equal(7, Feed.LispishIn(At("out"), ".").Code);
     }
 
     [Fact]
@@ -90,12 +79,82 @@ public sealed class PublishTests : IDisposable
         Assert.Equal([".lispish-published", "project.lsp", "src/app.lsp", "src/lib.lsp"], FilesOf("app/dist"));
     }
 
-    [Fact]
-    public void A_web_program_is_to_be_run_by_lispish_web()
+    [Theory]
+    [InlineData("(defendpoints E (get \"/a\" () int 1))\n(serve)")]
+    [InlineData("(serve)")]
+    [InlineData("(when true (serve))")]
+    [InlineData("(require \"web.lsp\")")]
+    public void A_web_program_is_published_by_lispish_web(string main)
     {
-        Project("(require \"lib.lsp\")\n(defendpoints E (get \"/a\" () int (answer)))\n(serve)");
+        Project(main);
 
-        Assert.Equal("Published to out. Run it with: lispish-web out", Publish("out").Output);
+        var (code, _, errors) = Publish("out");
+
+        Assert.Equal(1, code);
+        Assert.Contains("error: Web program", errors);
+        Assert.Contains("lispish-web publish", errors);
+        Assert.False(Directory.Exists(At("out")));
+
+        // These tests have no host to check the web forms with, so what it says of them is not looked at.
+        var published = Publish("out", web: true);
+        Assert.Equal((0, "Published to out. Run it with: lispish-web out"), (published.Code, published.Output));
+    }
+
+    [Theory]
+    [InlineData("(define (serve) 1)\n(serve)")]
+    [InlineData("(require \"lib.lsp\")\n(quote (serve))")]
+    public void A_program_with_a_serve_of_its_own_is_not_a_web_program(string main)
+    {
+        Project(main);
+
+        Assert.Equal((0, "Published to out. Run it with: lispish out", ""), Publish("out"));
+    }
+
+    [Fact]
+    public void Folders_beside_the_one_published_to_are_left_alone()
+    {
+        Project("(require \"lib.lsp\")");
+        _folder.Write("out.new/mine.txt", "keep");
+        _folder.Write("out.old/mine.txt", "keep");
+
+        Assert.Equal(0, Publish("out").Code);
+        Assert.Equal(0, Publish("out").Code);
+
+        Assert.Equal("keep", File.ReadAllText(At("out.new/mine.txt")));
+        Assert.Equal("keep", File.ReadAllText(At("out.old/mine.txt")));
+        Assert.Equal(["app", "out", "out.new", "out.old"],
+            Directory.GetDirectories(_folder.Path).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Fmt_leaves_alone_what_is_not_part_of_the_project()
+    {
+        Project("(require \"lib.lsp\")");
+        Assert.Equal(0, Publish("app/dist").Code);
+        const string Untidy = "(define   x 1)";
+        string[] others = ["app/dist/src/app.lsp", "app/bin/a.lsp", "app/.hidden/a.lsp", "app/.#a.lsp"];
+        foreach (var name in others) _folder.Write(name, Untidy);
+        _folder.Write("app/src/lib.lsp", Untidy);
+        var output = new StringWriter();
+
+        Assert.Equal(0, FormatCommand.Run([At("app")], TextReader.Null, output, TextWriter.Null));
+
+        Assert.Contains("lib.lsp", _folder.Said(output));
+        Assert.All(others, name => Assert.Equal(Untidy, File.ReadAllText(At(name))));
+    }
+
+    // The editor is told of every file that is written, and what was published is not more of the project.
+    [Fact]
+    public void The_editor_does_not_take_in_what_is_published_while_it_is_open()
+    {
+        Project("(require \"lib.lsp\")");
+        var workspace = new Lispish.LanguageServer.Workspace();
+        workspace.AddFolder(new Uri(At("app")).AbsoluteUri);
+        Assert.Equal(0, Publish("app/dist").Code);
+
+        workspace.DiskChanged(new Uri(At("app/dist/src/app.lsp")).AbsoluteUri);
+
+        Assert.Equal(3, workspace.Files.Count());
     }
 
     [Fact]

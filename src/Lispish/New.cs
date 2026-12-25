@@ -16,8 +16,9 @@ internal static partial class New
     {
         try
         {
-            var name = Check(kind, path);
+            var name = Name(kind, path);
             var files = Files(kind, name);
+            RequireFree(path, [.. files.Select(f => f.Name)]);
             foreach (var (file, text) in files)
             {
                 var to = Path.Combine(path, file);
@@ -27,7 +28,7 @@ internal static partial class New
                 writer.Write(text);
             }
 
-            var tool = kind == "web" ? "lispish-web" : "lispish";
+            var tool = Tool(kind == "web");
             output.WriteLine($"""
                 Made a {kind} project in {path}. Next:
                   cd {path}
@@ -43,8 +44,10 @@ internal static partial class New
         }
     }
 
-    // What the project is called, if the project can be made.
-    private static string Check(string kind, string path)
+    private static string Tool(bool web) => web ? "lispish-web" : "lispish";
+
+    // What the project is called.
+    private static string Name(string kind, string path)
     {
         if (!Kinds.Contains(kind))
         {
@@ -54,30 +57,34 @@ internal static partial class New
         }
 
         var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
-        if (!Name().IsMatch(name))
-            throw EvalException.CommandLine($"new: {name} cannot be the name of a project", "Not a project name",
+        return ProjectName().IsMatch(name)
+            ? name
+            : throw EvalException.CommandLine($"new: {name} cannot be the name of a project", "Not a project name",
                 "Start the name with a letter, and use letters, digits, - and _ after it, as in lispish new "
                 + $"{kind} my-shop.");
+    }
+
+    private static void RequireFree(string path, IReadOnlyList<string> files)
+    {
         if (File.Exists(path))
             throw EvalException.CommandLine($"new: {path} is a file", "Files already there",
                 "Give a name that no file has.");
 
-        string[] taken = [.. Files(kind, name).Select(f => f.Name).Where(f => Path.Exists(Path.Combine(path, f)))];
-        return taken.Length == 0
-            ? name
-            : throw EvalException.CommandLine(
+        string[] taken = [.. files.Where(f => Path.Exists(Path.Combine(path, f)))];
+        if (taken.Length > 0)
+            throw EvalException.CommandLine(
                 $"new: {path} already has {string.Join(", ", taken)}", "Files already there",
                 "Nothing was made. Give a new folder name, or move those files first.");
     }
 
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_-]*\z")]
-    private static partial Regex Name();
+    private static partial Regex ProjectName();
 
     private static (string Name, string Text)[] Files(string kind, string name)
     {
         var web = kind == "web";
         var version = VersionRequirement.ForNewProject(LispishVersion.Current);
-        var tool = web ? "lispish-web" : "lispish";
+        var tool = Tool(web);
         return
         [
             ("project.lsp", $"""
@@ -106,14 +113,7 @@ internal static partial class New
                 .env
 
                 """),
-            (".dockerignore", """
-                .git/
-                .lispish/
-                bin/
-                tests/
-                .env
-
-                """),
+            (".dockerignore", string.Join('\n', [.. ProjectFiles.DockerIgnore, Testing.Folder + "/", ""])),
             ("Dockerfile", web ? WebDockerfile(version) : ConsoleDockerfile(version)),
             ("README.md", Readme(name, tool, web))
         ];
@@ -139,8 +139,8 @@ internal static partial class New
         """;
 
     // Restoring comes before the rest is copied, so that Docker only restores again when those two files change.
-    private static string Restored(string version) => $"""
-        FROM ghcr.io/bittercoder/lispish:{version}
+    private static string Restored(string version, string stage = "") => $"""
+        FROM ghcr.io/bittercoder/lispish:{version}{stage}
         COPY project.lsp lispish.lock.jso[n] ./
         RUN lispish restore --locked
         COPY . .
@@ -153,7 +153,7 @@ internal static partial class New
         """;
 
     private static string WebDockerfile(string version) => $"""
-        {Restored(version).Replace($"lispish:{version}", $"lispish:{version} AS build")}
+        {Restored(version, " AS build")}
 
         FROM ghcr.io/bittercoder/lispish-web:{version}
         COPY --from=build /app .
@@ -169,6 +169,7 @@ internal static partial class New
         {tool}{(web ? "          # serves http://localhost:5000/hello/Ada" : " . Ada    # prints Hello, Ada!")}
         {tool} test     # runs the tests in tests/
         {tool} check    # reports mistakes without running anything
+        {tool} publish  # makes bin/publish, which runs with no .NET SDK
         ```
 
         To run it in a container:

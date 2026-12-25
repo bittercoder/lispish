@@ -12,7 +12,7 @@ namespace Lispish.Tests;
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
 /// given to lispish check, and of cli-test- to lispish test (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
 /// to-later or to-word, cli-publish- to lispish publish, writing out unless the name says
-/// to-project, to-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
+/// to-project, to-file, to-inside-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
 /// read as the programs read theirs, and what is said of it is shown. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
@@ -251,6 +251,7 @@ public static partial class ErrorCaseRunner
         if (name.StartsWith("cli-publish-", StringComparison.Ordinal))
             return () => Publish.Run(folder,
                 name.Contains("to-project") ? folder
+                : name.Contains("to-inside-file") ? Path.Combine(folder, "project.lsp", "out")
                 : Path.Combine(folder, name.Contains("to-file") ? "project.lsp" : name.Contains("to-mine") ? "mine" : "out"),
                 said, said);
         if (name.StartsWith("cli-line-", StringComparison.Ordinal))

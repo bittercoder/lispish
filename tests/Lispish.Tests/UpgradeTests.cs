@@ -26,9 +26,7 @@ public sealed class UpgradeTests : IDisposable
     {
         var (output, errors) = (new StringWriter(), new StringWriter());
         var code = Lispish.Upgrade.Run(Path.Combine(_folder.Path, path), to, output, errors);
-        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
-            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
-        return (code, Said(output), Said(errors));
+        return (code, _folder.Said(output), _folder.Said(errors));
     }
 
     private string Read(string name) => File.ReadAllText(Path.Combine(_folder.Path, name));

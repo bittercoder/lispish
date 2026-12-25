@@ -117,7 +117,7 @@ internal static partial class Upgrade
 
     // The workflows are kept in .github, though a folder whose name starts with a dot mostly holds no source.
     private static IEnumerable<string> Containers(string folder) =>
-        Workspace.Scan(folder, name => name == ".github" || Workspace.IsSource(name), "*")
+        Workspace.Scan(folder, f => Path.GetFileName(f) == ".github" || ProjectFiles.IsSourceFolder(f), "*")
             .Where(f => Path.GetFileName(f) is var name
                         && (name.Contains("Dockerfile", StringComparison.OrdinalIgnoreCase)
                             || name.EndsWith(".yml", StringComparison.Ordinal) || name.EndsWith(".yaml", StringComparison.Ordinal)))

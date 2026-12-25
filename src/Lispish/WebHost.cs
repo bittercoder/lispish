@@ -13,6 +13,24 @@ internal static class WebHost
     public static readonly FrozenSet<string> Forms =
         new[] { "defendpoints", "service", "serve", "configure-services", "configure-app" }.ToFrozenSet();
 
+    /// <summary>
+    /// The calls in some code that are written as forms of the host, which a program may also have defined for itself.
+    /// </summary>
+    public static IEnumerable<string> CalledIn(IEnumerable<SExprBase> forms)
+    {
+        foreach (var list in forms.OfType<List>())
+        {
+            if (list.IsEmpty) continue;
+            if (list.First is Symbol { Package: null } head)
+            {
+                if (head.Name == "quote") continue;
+                if (Forms.Contains(head.Name)) yield return head.Name;
+            }
+
+            foreach (var inner in CalledIn(list)) yield return inner;
+        }
+    }
+
     /// <summary>Every name, of which several are common words.</summary>
     public static readonly FrozenSet<string> Names = Forms.Concat([
         "append-two", "append-all", "%endpoint-result", "endpoint-verb-attribute", "endpoint-member", "ok", "created",

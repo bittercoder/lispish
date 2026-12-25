@@ -17,6 +17,10 @@ public sealed class ScriptFolder : IDisposable
 
     public void Dispose() => Directory.Delete(Path, recursive: true);
 
+    /// <summary>What was written, with the paths of files in this folder as they are from it.</summary>
+    public string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
+        .Replace("/private" + Path + "/", "").Replace(Path + System.IO.Path.DirectorySeparatorChar, "").Trim();
+
     /// <summary>Runs a file, giving its exit code, what it added to the log, and what it reported.</summary>
     public (int Code, string Log, string Errors) Run(string file, params string[] args)
     {

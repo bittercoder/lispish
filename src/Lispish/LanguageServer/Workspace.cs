@@ -34,11 +34,21 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     /// <summary>Whether the file has a <c>load</c> that is not followed: not a literal path, or not where it runs in the file's own scope.</summary>
     public bool UnfollowedLoad { get; init; }
 
+    /// <summary>The forms of the lispish-web host that the file calls, or names of its own that are written like them.</summary>
+    public IReadOnlyList<string> HostCalls { get; init; } = [];
+
+    /// <summary>Whether the file requires or loads web.lsp.</summary>
+    public bool RequiresWebHost =>
+        Requires.Any(r => r.Target == "web.lsp" || r.Target.EndsWith("/web.lsp", StringComparison.Ordinal));
+
     private bool? _usesWebHost;
 
-    /// <summary>Whether the file uses the lispish-web host: it has a <c>defendpoints</c> form or requires or loads web.lsp.</summary>
-    public bool UsesWebHost => _usesWebHost ??= Requires.Any(r => r.Target == "web.lsp" || r.Target.EndsWith("/web.lsp", StringComparison.Ordinal))
-        || Text.Contains("(defendpoints", StringComparison.Ordinal);
+    /// <summary>
+    /// Whether the file uses the lispish-web host: it requires or loads web.lsp, or calls a form of the host that it does
+    /// not define.
+    /// </summary>
+    public bool UsesWebHost => _usesWebHost ??=
+        RequiresWebHost || HostCalls.Any(call => Definitions.All(d => d.Name != call));
 
     private bool? _definesMacro;
 
@@ -56,8 +66,6 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
 /// </summary>
 internal sealed class Workspace
 {
-    private static readonly string[] Skipped = ["bin", "obj", "node_modules", ".git"];
-
     private readonly Dictionary<string, FileInfo> _files = [];
     private readonly List<string> _roots = [];
 
@@ -82,14 +90,13 @@ internal sealed class Workspace
 
     // ---- keeping the index
 
-    /// <param name="enter">Which folders inside it to look in, by name; <see cref="Scan"/> says which by default.</param>
-    public void AddFolder(string uri, Func<string, bool>? enter = null)
+    public void AddFolder(string uri)
     {
         var root = Canonical(uri).TrimEnd('/');
         if (_roots.Contains(root)) return;
         _roots.Add(root);
         if (!Uri.TryCreate(root, UriKind.Absolute, out var parsed) || !parsed.IsFile || !Directory.Exists(parsed.LocalPath)) return;
-        foreach (var path in Scan(parsed.LocalPath, enter)) LoadFromDisk(new Uri(path).AbsoluteUri);
+        foreach (var path in Scan(parsed.LocalPath).Where(ProjectFiles.IsSourceFile)) LoadFromDisk(new Uri(path).AbsoluteUri);
     }
 
     public void RemoveFolder(string uri)
@@ -101,14 +108,13 @@ internal sealed class Workspace
                 _files.Remove(file.Uri);
     }
 
-    /// <summary>Whether a folder of this name is one that a program's own source may be in.</summary>
-    internal static bool IsSource(string folder) => !folder.StartsWith('.') && !Skipped.Contains(folder);
-
     /// <summary>The files under a folder, passing over what cannot be read.</summary>
-    /// <param name="enter">Which folders inside it to look in, by name. By default, all but those of builds and of git.</param>
+    /// <param name="enter">
+    /// Which folders inside it to look in. By default, those that <see cref="ProjectFiles.IsSourceFolder"/> has.
+    /// </param>
     internal static IEnumerable<string> Scan(string folder, Func<string, bool>? enter = null, string pattern = "*.lsp")
     {
-        enter ??= name => !Skipped.Contains(name);
+        enter ??= ProjectFiles.IsSourceFolder;
         IEnumerable<string> files, folders;
         try
         {
@@ -121,10 +127,36 @@ internal sealed class Workspace
         }
 
         foreach (var file in files) yield return file;
-        // What lispish publish wrote is a copy of a project, not more of it.
-        foreach (var sub in folders.Where(f => enter(System.IO.Path.GetFileName(f)) && !Publish.Holds(f)))
+        foreach (var sub in folders.Where(enter))
             foreach (var file in Scan(sub, enter, pattern))
                 yield return file;
+    }
+
+    // Whether a file is in a folder of the workspace without being part of it, as a published copy is.
+    private bool IsLeftOut(string key)
+    {
+        if (_roots.FirstOrDefault(r => key.StartsWith(r + "/", StringComparison.Ordinal)) is not { } root
+            || !Uri.TryCreate(key, UriKind.Absolute, out var file) || !file.IsFile)
+            return false;
+        var top = new Uri(root).LocalPath;
+        if (!ProjectFiles.IsSourceFile(file.LocalPath)) return true;
+        for (var folder = System.IO.Path.GetDirectoryName(file.LocalPath);
+             folder is not null && folder.Length > top.Length;
+             folder = System.IO.Path.GetDirectoryName(folder))
+            if (!ProjectFiles.IsSourceFolder(folder)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the files, taken as one program, use the lispish-web host: one requires web.lsp, or calls a form of the
+    /// host that none of them defines.
+    /// </summary>
+    public static bool UsesWebHost(IEnumerable<string> paths)
+    {
+        var files = paths.Select(p => Index(new Uri(p).AbsoluteUri, File.ReadAllText(p), open: false))
+            .OfType<FileInfo>().ToList();
+        var defined = files.SelectMany(f => f.Definitions).Select(d => d.Name).ToHashSet();
+        return files.Any(f => f.RequiresWebHost || f.HostCalls.Any(c => !defined.Contains(c)));
     }
 
     /// <summary>
@@ -160,6 +192,7 @@ internal sealed class Workspace
     {
         var key = Canonical(uri);
         if (_files.TryGetValue(key, out var existing) && existing.IsOpen) return;
+        if (existing is null && IsLeftOut(key)) return;
         if (!LoadFromDisk(key)) _files.Remove(key);
     }
 
@@ -226,6 +259,7 @@ internal sealed class Workspace
         return new FileInfo(uri, text, open, module, Definitions.Find(text), requires)
         {
             ExportList = exports,
+            HostCalls = [.. WebHost.CalledIn(forms).Distinct()],
             Deprecations = Deprecation.In(forms),
             UnfollowedLoad = forms.Sum(CountLoads) > loads
         };

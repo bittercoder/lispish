@@ -7,7 +7,7 @@ internal sealed partial class Server
     public static Server ForCheck(Func<Evaluator> make) => new(new JsonRpc(Stream.Null, Stream.Null)) { _make = make };
 
     /// <summary>Takes in the source files under a folder.</summary>
-    public void Folder(string folder) => _workspace.AddFolder(new Uri(folder).AbsoluteUri, Workspace.IsSource);
+    public void Folder(string folder) => _workspace.AddFolder(new Uri(folder).AbsoluteUri);
 
     /// <summary>Takes in a file and what it requires and loads.</summary>
     public void Reach(string file) => _workspace.Reach(file);

@@ -132,6 +132,8 @@ cli-publish-to-file: location: the fault is in the command line, so there is no 
 cli-publish-to-file: caret: the fault is in the command line, so there is no source to show
 cli-publish-to-mine: location: the fault is in the command line, so there is no source to show
 cli-publish-to-mine: caret: the fault is in the command line, so there is no source to show
-cli-publish-in-way: location: the fault is in the command line, so there is no source to show
-cli-publish-in-way: caret: the fault is in the command line, so there is no source to show
 cli-publish-not-alone: label: the first block is check's warning, which underlines with no label
+cli-publish-web: location: the fault is in the command line or the program as a whole, so there is no line to show
+cli-publish-web: caret: the fault is in the command line or the program as a whole, so there is no line to show
+cli-publish-to-inside-file: location: the fault is in the command line or the program as a whole, so there is no line to show
+cli-publish-to-inside-file: caret: the fault is in the command line or the program as a whole, so there is no line to show
