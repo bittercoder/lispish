@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>
 /// (defunion-types Name Type...).
 /// </summary>
-internal sealed class DefunionTypesForm() : KernelForm("defunion-types")
+internal sealed class DefunionTypesForm() : DefinitionForm("defunion-types")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type")
     {
@@ -13,9 +13,6 @@ internal sealed class DefunionTypesForm() : KernelForm("defunion-types")
         Arity = Evaluator.Arity.Unchecked
     };
 
-    public override Step Evaluate(EvalContext context, List form)
-    {
-        var (evaluator, env) = Reach(context);
-        return Step.Value(evaluator.EvalDefunionTypes(form, env));
-    }
+    protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>
+        evaluator.EvalDefunionTypes(form, env);
 }

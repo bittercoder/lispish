@@ -3,7 +3,7 @@ namespace Lispish;
 /// <summary>
 /// (defrecord name (field...)).
 /// </summary>
-internal sealed class DefrecordForm() : KernelForm("defrecord")
+internal sealed class DefrecordForm() : DefinitionForm("defrecord")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).")
     {
@@ -13,9 +13,6 @@ internal sealed class DefrecordForm() : KernelForm("defrecord")
         Parts = [FormPart.Defines("name", DefinitionKind.Record), FormPart.Data("list of fields")]
     };
 
-    public override Step Evaluate(EvalContext context, List form)
-    {
-        var (evaluator, env) = Reach(context);
-        return Step.Value(evaluator.EvalDefrecord(form, env));
-    }
+    protected override SExprBase Define(Evaluator evaluator, List form, Environment env) =>
+        evaluator.EvalDefrecord(form, env);
 }
