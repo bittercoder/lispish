@@ -184,19 +184,10 @@ internal sealed partial class Server
         }
     }
 
-    // Whether there is no such file on disk. A module's name is looked for beside the file, then in each folder above it,
-    // as it is when the program runs.
-    private static bool Missing(FileInfo from, string path, bool byName)
-    {
-        if (!Uri.TryCreate(from.Uri, UriKind.Absolute, out var uri) || !uri.IsFile) return false;
-        for (var folder = Path.GetDirectoryName(uri.LocalPath); folder is not null; folder = Path.GetDirectoryName(folder))
-        {
-            if (File.Exists(Path.Combine(folder, path))) return false;
-            if (!byName) break;
-        }
-
-        return true;
-    }
+    // Whether there is no such file on disk, looked for where running the program would.
+    private static bool Missing(FileInfo from, string path, bool byName) =>
+        Uri.TryCreate(from.Uri, UriKind.Absolute, out var uri) && uri.IsFile
+        && Evaluator.FindFile(path, byName, Path.GetDirectoryName(uri.LocalPath)!) is null;
 
     // The names given to :refer that the module does not export. A file that is not a module exports everything it has.
     private static void Referred(List require, FileInfo module, string? name, Func<SExprBase, TextRange> rangeOf, Report add)

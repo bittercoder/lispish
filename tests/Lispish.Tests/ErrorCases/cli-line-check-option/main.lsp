@@ -1,0 +1,1 @@
+; lispish check --fast

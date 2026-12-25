@@ -30,15 +30,13 @@ public sealed partial class Evaluator
             args[3] is NilValue ? null : args[3], EmbeddedSources.IsEmbedded(name.Position.SourceId)));
         var warn = new Aside<Action<SourcePosition>?>(at => Warn(notice, at));
         // A copy is marked, so that the other names that what is deprecated is bound to do not warn: the replacement
-        // is often the very function the old name stood for. A generic function is kept, as methods are added to it.
+        // is often the very function the old name stood for.
         switch (value)
         {
             case MacroValue macro: return macro with { Deprecated = warn };
             case BuiltinFunction builtin: return builtin with { Deprecated = warn };
             case ClosureValue closure: return closure with { Deprecated = warn };
-            case GenericFunction generic:
-                generic.Deprecated = warn.Value;
-                return generic;
+            case GenericFunction generic: return generic with { Deprecated = warn.Value };
             default:
                 throw CannotWarn(name, value);
         }

@@ -1025,6 +1025,9 @@ internal sealed class ProcessSystem
     /// <summary>Ends every process and the thread, for a program that is finished with them.</summary>
     public bool HasAny => !_processes.IsEmpty;
 
+    /// <summary>Whether a process has something to do, rather than having ended or waiting for a message.</summary>
+    public bool IsBusy => _processes.Values.Any(p => p.Reason is null && !p.Mailbox.IsWaiting);
+
     public void Stop()
     {
         _names.Clear();

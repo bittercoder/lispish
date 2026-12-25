@@ -27,6 +27,20 @@ public sealed partial class Evaluator
 
     private readonly System.Collections.Generic.List<UnseenFailure> _unseen = [];
 
+    // The watched tasks that are still running.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Task, bool> _running = new();
+
+    /// <summary>
+    /// Waits, for no longer than this, until the go blocks have finished and each process has ended or is waiting for a
+    /// message, so that what fails in them has been told of.
+    /// </summary>
+    internal void Settle(TimeSpan limit)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while ((_running.Keys.Any(t => !t.IsCompleted) || _processes is { IsBusy: true }) && clock.Elapsed < limit)
+            Thread.Sleep(5);
+    }
+
     private sealed class UnseenFailure(Func<bool> seen, Action tell)
     {
         public Func<bool> Seen { get; } = seen;
@@ -119,6 +133,13 @@ public sealed partial class Evaluator
         if (task.IsCompletedSuccessfully || task.IsCanceled || EmbeddedSources.IsEmbedded(at.SourceId)) return;
 
         var seen = TaskSight.Watch(task);
+        if (!task.IsCompleted)
+        {
+            _running[task] = true;
+            task.ContinueWith(done => _running.TryRemove(done, out _), CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        }
+
         if (task.IsFaulted) Failed(task);
         // Added before anything can await the task, so it runs first, and on the thread that failed where it can.
         else

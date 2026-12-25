@@ -93,6 +93,74 @@ public class DeprecatedTests
         Assert.Equal("twice", (string?)fix["edit"]!["changes"]![Uri]![0]!["newText"]);
     }
 
+    private const string Shapes = "(module shapes (export area size surface))\n(define (surface x) (* x x))\n"
+        + "(define (side x) x)\n(define (area x) (surface x))\n(define (size x) (side x))\n"
+        + "(deprecate area :since \"1.4\" :use surface)\n(deprecate size :since \"1.4\" :use side)\n";
+
+    // What the quick fixes of the deprecations in a file that uses shapes would write.
+    private static List<string> Fixes(string shapes, string user)
+    {
+        using var ws = new TempWorkspace(("shapes.lsp", shapes), ("user.lsp", user));
+        using var client = new TestClient();
+        client.Initialize(ws.RootUri, [ws.RootUri]);
+        client.Open(ws.UriOf("user.lsp"), user);
+        client.Notification("textDocument/publishDiagnostics");
+        var actions = client.Request("textDocument/codeAction", new JsonObject
+        {
+            ["textDocument"] = TestClient.Uri(ws.UriOf("user.lsp")),
+            ["range"] = new JsonObject { ["start"] = TestClient.Position(0, 0), ["end"] = TestClient.Position(9, 0) },
+            ["context"] = new JsonObject { ["diagnostics"] = new JsonArray() }
+        })["result"]!.AsArray();
+        return [.. actions.Where(a => (string?)a!["kind"] == "quickfix" && a["diagnostics"] is { } of && (string?)of[0]!["code"] == "deprecated")
+            .Select(a => (string)a!["edit"]!["changes"]![ws.UriOf("user.lsp")]![0]!["newText"]!)];
+    }
+
+    [Theory]
+    [InlineData("(require shapes :as s)\n(s/area 3)", "s/surface")]
+    [InlineData("(require shapes)\n(area 3)", "surface")]
+    [InlineData("(require shapes :refer (area surface))\n(area 3)", "surface")]
+    public void TheQuickFixWritesANameThatIsThere(string user, string written)
+    {
+        Assert.Equal(written, Assert.Single(Fixes(Shapes, user).Distinct()));
+    }
+
+    [Theory]
+    // The replacement is not referred.
+    [InlineData("(require shapes :refer (area))\n(area 3)")]
+    // It is not exported.
+    [InlineData("(require shapes :as s)\n(s/size 3)")]
+    [InlineData("(require shapes :refer (size))\n(size 3)")]
+    public void ThereIsNoQuickFixThatWouldWriteANameThatIsNot(string user) =>
+        Assert.Empty(Fixes(Shapes, user));
+
+    [Fact]
+    public void AReplacementWrittenWithTheModulesAliasIsNotGivenASecondOne() =>
+        Assert.Empty(Fixes("(module shapes (export area))\n(require other :as o)\n(define (area x) x)\n(deprecate area :since \"1.4\" :use o/surface)",
+            "(require shapes :as s)\n(s/area 3)"));
+
+    [Theory]
+    [InlineData("(require nowhere)", 1)]
+    [InlineData("(require beside-the-program)", 0)]
+    public void AModuleIsLookedForWhereRunningLooks(string require, int warnings)
+    {
+        // Running also looks in the folder the program was started in.
+        var file = Path.Combine(Directory.GetCurrentDirectory(), "beside-the-program.lsp");
+        File.WriteAllText(file, "(module beside-the-program (export))");
+        try
+        {
+            using var ws = new TempWorkspace(("user.lsp", require));
+            using var client = new TestClient();
+            client.Initialize(ws.RootUri, [ws.RootUri]);
+            client.Open(ws.UriOf("user.lsp"), require);
+            Assert.Equal(warnings, client.Notification("textDocument/publishDiagnostics")["diagnostics"]!.AsArray()
+                .Count(d => (string?)d!["code"] == "module"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public void ItCanBeTurnedOff()
     {

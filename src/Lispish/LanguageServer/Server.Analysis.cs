@@ -123,33 +123,51 @@ internal sealed partial class Server
         bool Hidden(TextRange use) => opaque.Any(o => o.Start <= use.Start && use.End <= o.End
             && !text.AsSpan(o.Start + 1, use.Start - o.Start - 1).IsWhiteSpace());
 
-        var looked = new Dictionary<string, (Deprecation? Deprecation, bool Here)>(StringComparer.Ordinal);
-        (Deprecation?, bool Here) LookUp(string written)
+        var looked = new Dictionary<string, (Deprecation? Deprecation, FileInfo? From)>(StringComparer.Ordinal);
+        (Deprecation?, FileInfo? From) LookUp(string written)
         {
             if (looked.TryGetValue(written, out var found)) return found;
             found = _crossFile.OriginOf(file, written) is { } origin
-                ? (origin.File.Deprecations.GetValueOrDefault(origin.Name), origin.File.Uri == file.Uri)
+                ? (origin.File.Deprecations.GetValueOrDefault(origin.Name), origin.File)
                 : (file.Deprecations.GetValueOrDefault(written)
-                   ?? (file.Definitions.Any(d => d.Name == written) ? null : Deprecation.OfCore(written)), true);
+                   ?? (file.Definitions.Any(d => d.Name == written) ? null : Deprecation.OfCore(written)), null);
             return looked[written] = found;
         }
 
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
-            var (deprecation, here) = LookUp(use.Name);
+            var (deprecation, from) = LookUp(use.Name);
+            var here = from is null || from.Uri == file.Uri;
             if (deprecation is null || Hidden(use.Range)) continue;
             if (here && file.Definitions.Any(d =>
                     d.Name == deprecation.Name && d.Start <= use.Range.Start && use.Range.End <= d.End))
                 continue;
 
-            // A replacement is written as the old name was: with the alias, if it had one.
-            var slash = use.Name.IndexOf('/');
-            var qualifier = slash > 0 && use.Name.Length > 1 ? use.Name[..(slash + 1)] : "";
-            var replacement = deprecation.Replacement is { } name ? qualifier + name : null;
+            var replacement = deprecation.Replacement is { } name ? Writable(file, here ? null : from, use.Name, name) : null;
             var said = deprecation with { Use = replacement is null ? deprecation.Use : new Symbol(replacement) };
             add(use.Range, said.Message(use.Name), Warning, "deprecated",
                 advice: replacement is null ? null : new Advice(null, Advice.Renames(use.Name, [replacement])));
         }
+    }
+
+    // How the replacement can be written where the old name is, so that it means what was meant; null if it cannot be.
+    // From is the file that the old name came from, or null if it is this one or the language's.
+    private string? Writable(FileInfo file, FileInfo? from, string used, string replacement)
+    {
+        bool Global() => GlobalNames.Contains(replacement) && file.Definitions.All(d => d.Name != replacement);
+        bool Defines(FileInfo other) => other.Definitions.Any(d => d.Name == replacement);
+
+        // One written with an alias means something only in the file that gave the alias.
+        if (replacement.IndexOf('/') > 0)
+            return from is null && _crossFile.OriginOf(file, replacement) is not null ? replacement : null;
+        var slash = used.IndexOf('/');
+        if (from is not null && slash > 0 && used.Length > 1)
+            return from.Exports.Contains(replacement) ? used[..(slash + 1)] + replacement
+                : !Defines(from) && Global() ? replacement : null;
+        if (from is null)
+            return Defines(file) || _crossFile.OriginOf(file, replacement) is not null || Global() ? replacement : null;
+        if (!Defines(from)) return Global() ? replacement : null;
+        return _crossFile.OriginOf(file, replacement)?.File.Uri == from.Uri ? replacement : null;
     }
 
     // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is

@@ -87,8 +87,10 @@ internal static partial class Upgrade
                       && Project.VersionClause(project) is { Count: 2 } asked
             ? asked[1] as StringValue
             : null;
-        // Without one it is not a project, which reading it says.
-        return (text, written ?? Project.Read(file, needsMain: false).RequiresWritten);
+        // Without one it is not a project, which reading it says, as it does what is not a version.
+        return written is not null && VersionRequirement.Parse(written.Value) is not null
+            ? (text, written)
+            : (text, Project.Read(file, needsMain: false).RequiresWritten);
     }
 
     private static string Changed(string text, StringValue written, string target) =>

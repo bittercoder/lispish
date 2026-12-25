@@ -153,4 +153,17 @@ public sealed class UpgradeTests : IDisposable
         Assert.Equal(0, Lispish.Check.Run(_folder.Path, output, errors));
         Assert.Equal(0, Testing.Run(_folder.Path, output, errors));
     }
+
+    [Fact]
+    public void A_version_that_is_not_one_is_refused_and_not_written_over()
+    {
+        const string wrong = "(project demo (:lispish \"newest\") (:main \"app.lsp\"))";
+        Project(wrong);
+
+        var (code, _, errors) = Upgrade();
+
+        Assert.Equal(1, code);
+        Assert.Contains("is not a version", errors);
+        Assert.Equal(wrong, Read("project.lsp"));
+    }
 }

@@ -18,7 +18,14 @@ internal static class Testing
         try
         {
             var (folder, files) = Files(path);
-            int passed = 0, failed = 0, unloaded = 0;
+            int passed = 0, failed = 0, unloaded = 0, unseen = 0;
+            // What runs in the background reports from its own threads.
+            errors = TextWriter.Synchronized(errors);
+            void Background(string said)
+            {
+                Interlocked.Increment(ref unseen);
+                errors.WriteLine(said);
+            }
             foreach (var file in files)
             {
                 var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
@@ -30,8 +37,13 @@ internal static class Testing
 
                 using var evaluator = make();
                 evaluator.DefineArguments([]);
-                evaluator.ReportCallbackErrorsTo(errors, color);
-                evaluator.UnseenFailed = errors.WriteLine;
+                evaluator.UnseenFailed = Background;
+                evaluator.ProcessCrashed = (pid, error) =>
+                    Background($"Process {pid.ToSyntax()} crashed:\n{DiagnosticRenderer.Render(error, color)}");
+                evaluator.UnhandledAsyncError = error =>
+                    Background($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, color)}");
+                evaluator.UnhandledCallbackError = error =>
+                    Background($"Unhandled error in a function that .NET called:\n{DiagnosticRenderer.Render(error, color)}");
                 List<(string Name, SExprBase Body)> tests;
                 try
                 {
@@ -61,14 +73,16 @@ internal static class Testing
                     }
                 }
 
+                evaluator.Settle(TimeSpan.FromSeconds(2));
                 evaluator.ReportUnseenFailures();
             }
 
-            if (passed + failed + unloaded == 0)
+            if (passed + failed + unloaded + unseen == 0)
                 throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
                     "Write (require lispish.testing :refer (deftest is)) and then (deftest \"name\" (is ...)).");
-            output.WriteLine(Summary(passed, failed, unloaded));
-            return failed + unloaded == 0 ? 0 : 1;
+            output.WriteLine(Summary(passed, failed, unloaded)
+                             + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
+            return failed + unloaded + unseen == 0 ? 0 : 1;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
         {

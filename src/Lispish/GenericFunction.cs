@@ -21,7 +21,15 @@ internal sealed record Method(ImmutableArray<LispType?> Specialisers, SExprBase 
 public sealed record GenericFunction : AtomBase
 {
     // Replaced rather than changed, so that a thread choosing a method works from one set of them throughout.
-    private volatile Method[] _methods = [];
+    private sealed class Table
+    {
+        public volatile Method[] Methods = [];
+    }
+
+    // Shared with the copy that deprecating makes, so that a method added by either name is added to both.
+    private readonly Table _table = new();
+
+    private Method[] _methods => _table.Methods;
 
     internal GenericFunction(string name, int arity) => (Name, Arity) = (name, arity);
 
@@ -51,20 +59,20 @@ public sealed record GenericFunction : AtomBase
     internal Func<SExprBase[], EvalException>? NoMethodError { get; init; }
 
     /// <summary>For one that is deprecated, what says so where it is called.</summary>
-    internal Action<SourcePosition>? Deprecated { get; set; }
+    internal Action<SourcePosition>? Deprecated { get; init; }
 
     /// <summary>Adds a method, replacing any that has the same specialisers.</summary>
     internal void Add(Method method)
     {
-        lock (this)
+        lock (_table)
         {
             var existing = IndexOf(_methods, method.Specialisers);
-            if (existing < 0) _methods = [.. _methods, method];
+            if (existing < 0) _table.Methods = [.. _methods, method];
             else
             {
                 Method[] changed = [.. _methods];
                 changed[existing] = method;
-                _methods = changed;
+                _table.Methods = changed;
             }
         }
     }
@@ -124,8 +132,8 @@ public sealed record GenericFunction : AtomBase
 
     private static string TypeName(SExprBase value) => BuiltinType.Of(value)?.Name ?? "unknown";
 
-    public bool Equals(GenericFunction? other) => ReferenceEquals(this, other);
-    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+    public bool Equals(GenericFunction? other) => other is not null && other._table == _table;
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(_table);
 
     public override string ToSyntax() => $"#<generic {Name}>";
 }

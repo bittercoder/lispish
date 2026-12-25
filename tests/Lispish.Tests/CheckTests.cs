@@ -112,6 +112,33 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void A_file_of_a_project_is_held_to_what_the_project_asks()
+    {
+        _folder.Write("project.lsp", "(project demo (:lispish \"9.0\") (:main \"app.lsp\"))");
+        _folder.Write("app.lsp", "1");
+
+        var (code, _, problems) = Check("app.lsp");
+
+        Assert.Equal(1, code);
+        Assert.Contains("9.0", problems);
+    }
+
+    [Fact]
+    public void A_problem_is_said_as_fully_as_running_says_it()
+    {
+        _folder.Write("t.lsp", "(if true)");
+
+        var (_, _, problems) = Check("t.lsp");
+        var errors = new StringWriter();
+        Script.Run(Path.Combine(_folder.Path, "t.lsp"), [], errors);
+
+        // But for calling it a warning, and for where the file is, which running writes in full.
+        var run = errors.ToString().ReplaceLineEndings("\n").Trim()
+            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "");
+        Assert.Equal(run.Replace("error: ", "warning: "), problems);
+    }
+
+    [Fact]
     public void A_wrong_project_file_is_reported()
     {
         _folder.Write("project.lsp", "(project demo (:lispish \"0.1\"))");

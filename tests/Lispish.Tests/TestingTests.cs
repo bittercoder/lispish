@@ -125,4 +125,30 @@ public sealed class TestingTests : IDisposable
         _folder.Write("a.lsp", "1");
         Assert.Contains("there is no project.lsp", Test().Errors);
     }
+
+    [Theory]
+    [InlineData("(deftest \"in a go block\" (go (is (= 1 2))))")]
+    [InlineData("(deftest \"in a later go block\" (go (await (System.Threading.Tasks.Task:Delay 50)) (is false)))")]
+    [InlineData("(define-async (fails) (await (System.Threading.Tasks.Task:Delay 10)) (/ 1 0))\n(deftest \"not awaited\" (go (/ 1 0)) (is true))")]
+    [InlineData("(define (fails) (/ 1 0))\n(deftest \"in a process\" (spawn fails) (is true))")]
+    [InlineData("(deftest \"in a callback\" (.Start (new System.Threading.Thread (lambda () (/ 1 0)))) (System.Threading.Thread:Sleep 200))")]
+    public void What_fails_in_the_background_is_a_failure(string test)
+    {
+        _folder.Write("t.lsp", Require + test);
+
+        var (code, output, errors) = Test("t.lsp");
+
+        Assert.Equal((1, "1 test passed. 1 failure in the background."), (code, output));
+        Assert.NotEqual("", errors);
+    }
+
+    [Fact]
+    public void A_process_that_waits_for_messages_does_not_hold_up_the_tests()
+    {
+        _folder.Write("t.lsp", Require + "(define-async (serve) (receive :stop nil))\n(deftest \"starts\" (spawn serve) (is true))");
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal((0, "1 test passed."), (Test("t.lsp").Code, Test("t.lsp").Output));
+        Assert.InRange(clock.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(4));
+    }
 }

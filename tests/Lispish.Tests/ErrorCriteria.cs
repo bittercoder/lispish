@@ -32,6 +32,8 @@ public static partial class ErrorCriteria
         }
 
         var lines = output.ReplaceLineEndings("\n").Split('\n');
+        // What is wrong with a command line is said in a line, with how the program is used below it.
+        if (CommandLineUse().IsMatch(lines[0]) && lines.Length > 1 && lines[1].StartsWith("usage: ")) return found;
         var calledFrom = false;
         var usesDotNet = DotNetUse().IsMatch(source);
         foreach (var line in lines)
@@ -79,6 +81,7 @@ public static partial class ErrorCriteria
     private static readonly Lazy<string[]> Libraries = new(() =>
         [.. EmbeddedSources.All().Select(id => id[(id.LastIndexOf('/') + 1)..]).Append("web.lsp")]);
 
+    [GeneratedRegex(@"^lispish(-web)?: .")] private static partial Regex CommandLineUse();
     // A program that calls .NET itself may be told .NET's names for its types.
     [GeneratedRegex(@"\bSystem\.[A-Z]|\(\.[A-Za-z]|[\w\-]\.[A-Z]\w*")] private static partial Regex DotNetUse();
     [GeneratedRegex(@"^(System|Microsoft)\.")] private static partial Regex NetNamespace();

@@ -1,0 +1,10 @@
+lispish-web: upgrade is a command of lispish, which is run where the .NET SDK is
+usage: lispish-web                                 run the project here, or start the REPL if there is none
+       lispish-web file.lsp ...                    run files one after another, with the web forms
+       lispish-web folder|project.lsp [argument ...]
+                                                   run the project that the folder's project.lsp describes
+       lispish-web check [folder|project.lsp|file.lsp]
+                                                   report problems without running the program
+       lispish-web test [folder|project.lsp|file.lsp]
+                                                   run tests, with the web forms
+       lispish-web repl                            start the REPL

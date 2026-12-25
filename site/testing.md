@@ -47,7 +47,11 @@ The project's `:packages` are loaded first. Its `:main` file isn't run, so a tes
 [`require`](modules.md) for what it tests, as in `(require "../prices.lsp")`. Each file has its own interpreter, so
 files don't share definitions.
 
-The exit code is 1 if a test fails, a file can't be loaded or there are no tests. Use `lispish-web test` for tests that
+A failure in the background counts too, such as an `is` that fails inside `go`, or a [process](processes.md) that
+crashes, even one the test meant to crash. After a file's tests, `lispish test` waits up to two seconds for `go` blocks
+and busy processes.
+
+The exit code is 1 if anything fails, a file can't be loaded or there are no tests. Use `lispish-web test` for tests that
 need the [web forms](web.md).
 
 ## Checking
@@ -61,8 +65,8 @@ lispish check app.lsp             # one file
 a project it also checks the version of Lispish and loads the packages. Loading packages restores them if you haven't
 run [`lispish restore`](projects.md#restoring).
 
-A file that you name is checked with what it requires and loads, and not with the other
-files beside it. Check a web program with `lispish-web check`, which knows the forms that `lispish-web` adds.
+A file that you name is checked with what it requires and loads, and not with the other files beside it. If it's in a
+project's folder, the project's version and packages apply to it. Check a web program with `lispish-web check`, which knows the forms that `lispish-web` adds.
 
 None of your program runs. A mistake that only shows when the code runs, such as a wrong type, is for a test to find.
 

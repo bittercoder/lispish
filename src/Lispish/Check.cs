@@ -40,7 +40,13 @@ internal static class Check
                         unparsed.Code = new SourceText(file, text);
                         errors.WriteLine(DiagnosticRenderer.Render(unparsed, color));
                     }
-                    else errors.WriteLine(DiagnosticRenderer.Render(Shown(finding, file, text, index), color));
+                    else
+                    {
+                        var shown = finding.Whole is { } whole
+                            ? Here(whole) with { IsWarning = finding.Severity == Warning, Source = new SourceText(file, text) }
+                            : Shown(finding, file, text, index);
+                        errors.WriteLine(DiagnosticRenderer.Render(shown, color));
+                    }
                 }
             }
 
@@ -72,7 +78,12 @@ internal static class Check
         }
 
         var full = Path.GetFullPath(path);
-        if (File.Exists(full)) return (Path.GetDirectoryName(full)!, [full], true);
+        if (File.Exists(full))
+        {
+            var beside = Path.GetDirectoryName(full)!;
+            return (Project.FindAbove(beside) is { } owner ? Project.Open(owner).Folder : beside, [full], true);
+        }
+
         if (!Directory.Exists(full))
             throw EvalException.CommandLine($"check: there is no file or folder {path}", "Nothing to check",
                 "Name a .lsp file, or the folder of a project.");
@@ -88,6 +99,19 @@ internal static class Check
         [.. Workspace.Scan(folder, Workspace.IsSource)
             .Where(f => Path.GetFileName(f) != Project.FileName)
             .Order(StringComparer.Ordinal)];
+
+    // The places of a diagnostic made while looking at a text are in a source with no name, so they are taken to be in
+    // this one.
+    private static Diagnostic Here(Diagnostic diagnostic)
+    {
+        static SourcePosition Placed(SourcePosition at) => at.IsKnown ? new SourcePosition(at.Line, at.Column) : at;
+        return diagnostic with
+        {
+            Primary = diagnostic.Primary is { } primary ? primary with { At = Placed(primary.At) } : null,
+            Secondary = [.. diagnostic.Secondary.Select(l => l with { At = Placed(l.At) })],
+            Fixes = [.. diagnostic.Fixes.Select(f => f with { Edits = [.. f.Edits.Select(e => e with { At = Placed(e.At) })] })]
+        };
+    }
 
     // A finding, as it is shown in a terminal.
     private static Diagnostic Shown(Finding finding, string file, string text, TextIndex index)

@@ -12,7 +12,8 @@ namespace Lispish.Tests;
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
 /// given to lispish check, and of cli-test- to lispish test (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
 /// to-later or to-word): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
-/// folder that holds nothing. A case folder's other files, such as a lock file, are there
+/// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
+/// read as the programs read theirs, and what is said of it is shown. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
 /// </summary>
 public sealed record ErrorCase(string Name)
@@ -240,6 +241,8 @@ public static partial class ErrorCaseRunner
             return () => Check.Run(Asked(name, folder), said, said);
         if (name.StartsWith("cli-test-", StringComparison.Ordinal))
             return () => Testing.Run(Asked(name, folder), said, said);
+        if (name.StartsWith("cli-line-", StringComparison.Ordinal))
+            return () => ReadCommandLine(File.ReadAllText(main), folder, said);
         if (!name.StartsWith("cli-upgrade-", StringComparison.Ordinal))
             return () => Script.Run(main, [], said, evaluator);
         var to = name.Contains("to-later") ? "9.0" : name.Contains("to-word") ? "next" : null;
@@ -247,6 +250,16 @@ public static partial class ErrorCaseRunner
     }
 
     // The path that the command of a case is given.
+    // What is said of a command line, written as ; lispish check --fast.
+    private static int ReadCommandLine(string written, string folder, TextWriter said)
+    {
+        var words = written.TrimStart(';').Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var tool = words[0] == "lispish-web" ? Tool.LispishWeb : Tool.Lispish;
+        if (CommandLine.Read(tool, words[1..], folder) is not Command.Say told) return 0;
+        said.WriteLine(told.Text);
+        return told.Status;
+    }
+
     private static string Asked(string name, string folder) =>
         name.Contains("one-file") ? Path.Combine(folder, "main.lsp")
         : name.Contains("no-path") ? Path.Combine(folder, "missing.lsp")

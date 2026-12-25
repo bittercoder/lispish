@@ -115,6 +115,32 @@ public sealed class DeprecationTests : IDisposable
     }
 
     [Fact]
+    public void Deprecating_a_generic_function_warns_only_by_the_deprecated_name()
+    {
+        var run = Run("""
+            (defgeneric area (x))
+            (define surface area)
+            (deprecate area :since "0.2" :use surface)
+            (defmethod area ((x string)) 1)
+            (defmethod surface ((x int)) 2)
+            (say (+ (surface "a") (surface 1)))
+            """);
+        Assert.Equal((0, "3;", ""), (run.Code, run.Log, run.Errors));
+        Assert.Empty(run.Warnings);
+
+        run = Run("""
+            (defgeneric area (x))
+            (define surface area)
+            (deprecate area :since "0.2" :use surface)
+            (defmethod surface ((x int)) 2)
+            (say (area 1))
+            (say (= area surface))
+            """);
+        Assert.Equal((0, "2;true;", ""), (run.Code, run.Log, run.Errors));
+        Assert.Single(run.Warnings);
+    }
+
+    [Fact]
     public void With_errors_as_json_the_warning_is_json_too()
     {
         _folder.Write("json.lsp", "(define (old) 1)\n(deprecate old :since \"0.2\")\n(old)");

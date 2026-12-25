@@ -18,6 +18,9 @@ internal sealed record Finding(TextRange Range, int Severity, string? Code, stri
     /// <summary>Other places that say something of it.</summary>
     public IReadOnlyList<(TextRange Range, string Message)> Related { get; init; } = [];
 
+    /// <summary>All that was said, where it was more than a message and a hint, for a terminal to show.</summary>
+    public Diagnostic? Whole { get; init; }
+
     /// <summary>What the parser raised, if the document does not parse.</summary>
     public ParseException? Parse { get; init; }
 
@@ -78,6 +81,7 @@ internal static class Diagnostics
         var (start, end) = Span(index, text, label);
         return new Finding(new TextRange(start, end), severity, code, label.Text ?? detail)
         {
+            Whole = diagnostic with { Primary = label },
             Hint = HintOf(diagnostic),
             Related = [.. diagnostic.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
             {

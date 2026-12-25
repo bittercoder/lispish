@@ -1,0 +1,15 @@
+lispish: --to takes a version, as in --to 0.2
+usage: lispish                                     run the project here, or start the REPL if there is none
+       lispish [--errors=json|text] file.lsp [argument ...]
+                                                   run a file, with the arguments as *args*
+       lispish [--errors=json|text] folder|project.lsp [argument ...]
+                                                   run the project that the folder's project.lsp describes
+       lispish repl                                start the REPL
+       lispish restore [--locked] [folder|project.lsp]
+                                                   restore a project's packages, to run it with no .NET SDK
+       lispish upgrade [--to version] [folder|project.lsp]
+                                                   move a project to this version of Lispish
+       lispish check [folder|project.lsp|file.lsp] report problems without running the program
+       lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
+       lispish fmt [--width columns] [--check] [file or folder ...]
+                                                   format files, or standard input
