@@ -64,4 +64,13 @@ internal static class TypeNames
     }
 
     private static bool IsNamePart(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '+' or ',' or '<' or '>';
+
+    // The type that a symbol names, or null if it is an ordinary expression: one that names no type, or that the program
+    // has bound. The functions that convert numbers, such as int, leave their names meaning the types.
+    internal static Type? Written(SExprBase written, Environment env) =>
+        written is Symbol { Package: null } name
+        && (!(name.Home ?? env).TryLookup(name.Name, out var bound) || bound is BuiltinFunction)
+        && DotNet.TryFindType(Evaluator.ExpandAliases(name.Name, name.Home ?? env), out var type)
+            ? type
+            : null;
 }

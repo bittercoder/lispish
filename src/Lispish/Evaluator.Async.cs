@@ -203,10 +203,6 @@ public sealed partial class Evaluator
 
                     switch (form.Waiting)
                     {
-                        case Waiting.Dictionary:
-                            return Eval(await Carry(ResolveDictAsync(list, env)), env);
-                        case Waiting.HashSet:
-                            return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
                         // The simple shapes, which have nothing that an await is refused in.
                         case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.One && form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
@@ -451,10 +447,10 @@ public sealed partial class Evaluator
         value is Symbol or List { IsEmpty: false } || IsLiteral(value) ? LiteralAt(value, written) : value;
 
     // Code that evaluates to the value, placed where the expression it came from was, for an error that blames it.
-    private static List LiteralAt(SExprBase value, SExprBase written) =>
+    internal static List LiteralAt(SExprBase value, SExprBase written) =>
         List.Cons(Quote, new List(value), written.Position);
 
-    private static List Rebuild(SExprBase[] items, SourcePosition at) =>
+    internal static List Rebuild(SExprBase[] items, SourcePosition at) =>
         List.Cons(items[0], new List(items[1..]), at);
 
     // The function a call makes, with apply replaced by what it describes, and its arguments. Written is the call, if

@@ -168,9 +168,6 @@ src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{marker.Name} must
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: expected a keyword, got {pairs[i].ToSyntax()}", at)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: keyword arguments must come in :name value pairs", at)
 src/Lispish/Evaluator.Closures.cs | throw new EvalException($"{name}: keyword {keyword.ToSyntax()} given twice", at)
-src/Lispish/Evaluator.Collections.cs | throw PlaceOn(e, e.Blame is { Argument: var index } ? written[index] : null, list.Position)
-src/Lispish/Evaluator.Collections.cs | throw PlaceOn(e, written, list.Position)
-src/Lispish/Evaluator.Collections.cs | throw new EvalException($"mutable-dict entries are (key value), got {written.ToSyntax()}", written.Position.IsKnown ? written.Position : form.Position)
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #3
 src/Lispish/Evaluator.Comparison.cs | throw CannotCompare(a, b, name) #4
 src/Lispish/Evaluator.Conversion.cs | throw new InvalidOperationException()
@@ -329,6 +326,9 @@ src/Lispish/Evaluator.cs | throw error.Placed(list.Position, ExplainShape(call, 
 src/Lispish/Evaluator.cs | throw new EvalException($"byte: {n} is out of range (0-255)", default)
 src/Lispish/Evaluator.cs | throw new StepLimitExceeded()
 src/Lispish/Formatter.cs | throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive")
+src/Lispish/Forms/Collections/MutableDictForm.cs | throw Evaluator.PlaceOn(e, written, list.Position)
+src/Lispish/Forms/Collections/MutableDictForm.cs | throw new EvalException($"mutable-dict entries are (key value), got {written.ToSyntax()}", written.Position.IsKnown ? written.Position : form.Position)
+src/Lispish/Forms/Collections/MutableSetForm.cs | throw Evaluator.PlaceOn(e, e.Blame is { Argument: var index } ? written[index] : null, list.Position)
 src/Lispish/Forms/Errors/CheckOnErrorForm.cs | throw new EvalException( "check-on-error expects (check-on-error parameter test expected expression)", form.Position)
 src/Lispish/Forms/Errors/RaiseErrorForm.cs | throw new EvalException( $"raise-error: :exception expects an exception, got {value.ToSyntax()}", form[i + 1].Position)
 src/Lispish/Forms/Errors/RaiseErrorForm.cs | throw new EvalException(RaiseUsage, form.Position)

@@ -196,7 +196,7 @@ public sealed partial class Evaluator
             : null, at,
             error.Blame?.Other is { } side && call is not null && side.Argument + 1 < call.Count ? call[side.Argument + 1] : null);
 
-    private static EvalException PlaceOn(
+    internal static EvalException PlaceOn(
         EvalException error, SExprBase? written, SourcePosition at, SExprBase? other = null)
     {
         if (error.Blame is not { } blame) return error.At(at);

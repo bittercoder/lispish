@@ -295,8 +295,8 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> CollectionForms => new()
     {
-        ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDict(form, context.KernelScope)), Redefinable = Redefinition.ByAnyBinding, Parts = [P.Group("[entry...]", P.Value("key"), P.Value("value"))], Arity = Arity.Unchecked, Waiting = Waiting.Dictionary },
-        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalHashSet(form, context.KernelScope)), Redefinable = Redefinition.ByAnyBinding, Parts = [P.Value("[item...]")], Arity = Arity.Unchecked, Waiting = Waiting.HashSet }
+        ["mutable-dict"] = new MutableDictForm().Descriptor,
+        ["mutable-set"] = new MutableSetForm().Descriptor
     };
 
     private static Dictionary<string, SpecialForm> CastForms => new()
