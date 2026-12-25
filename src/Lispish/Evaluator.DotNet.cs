@@ -1,7 +1,21 @@
+using P = Lispish.CoreFormParts;
+
 namespace Lispish;
 
 public sealed partial class Evaluator
 {
+    private static Dictionary<string, SpecialForm> WritingForms => new()
+    {
+        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] },
+        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
+        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] }
+    };
+
+    private static Dictionary<string, SpecialForm> ImportForms => new()
+    {
+        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { Evaluate = static (context, form) => Step.Value(EvalImport(form, context.KernelScope)), Parts = [FormPart.Data("[type or namespace...]")], Arity = new(1, int.MaxValue, "type or namespace") }
+    };
+
     // (new Type argument...) makes a .NET object.
     private SExprBase EvalNew(List list, Environment env)
     {

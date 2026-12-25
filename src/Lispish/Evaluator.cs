@@ -464,7 +464,7 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
-    private static void CheckCond(List form, Environment env)
+    internal static void CheckCond(List form, Environment env)
     {
         if (form.Count % 2 == 0) throw BadCond(form, env);
     }

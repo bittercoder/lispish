@@ -1,8 +1,15 @@
+using P = Lispish.CoreFormParts;
+
 namespace Lispish;
 
 /// <summary>The form that puts evaluation off. It uses only what an <see cref="EvalContext"/> gives.</summary>
 internal static class LazyForms
 {
+    public static Dictionary<string, Evaluator.SpecialForm> Forms => new()
+    {
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { CheckStatically = static (form, _) => RequireBody(form), Evaluate = static (context, form) => LazySeq(context, form), Parts = [P.Deferred("body...")] }
+    };
+
     // Made by running the form, and by an editor, rather than by the descriptor's Check, which would cost a call more
     // each time the form is run.
     public static void RequireBody(List form)

@@ -212,21 +212,15 @@ public sealed partial class Evaluator
         return form with { Check = (context, written) => context.CheckParts(written, form) };
     }
 
-    // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
-    // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
-    // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
-    // Evaluate is given a lambda rather than a method, as a delegate of a static method is slower to call.
-    private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
+    // Every special form is in a group, declared beside what runs it, with its doc; the registry is made from the
+    // groups, so no form can be added without one. A group is a property rather than a field, as the order in which
+    // the fields of different files are made is not defined. The editor reads each signature (see FormHelp): a
+    // parameter written as Type, or type, offers only types, and a word written as :keyword in brackets is offered as a
+    // keyword. Write them that way and completion and signature help follow. Evaluate is given a lambda rather than a
+    // method, as a delegate of a static method is slower to call.
+
+    private static Dictionary<string, SpecialForm> TypeForms => new()
     {
-        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Evaluate = static (_, form) => Step.Value(EvalQuote(form)), Parts = [FormPart.Data("form")] },
-        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalQuasiquote(form, context.KernelScope)), Parts = [P.Template("template")] },
-        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw UnquoteOutside(form), Parts = [FormPart.Code("form")] },
-        ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw SpliceOutside(form), Parts = [FormPart.Code("list")], Arity = Arity.Unchecked },
-        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.") { CheckStatically = static (form, scope) => CheckSignature(form, scope), Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefine(form, context.KernelScope)), Example = "(define total 0) or (define (add a b) (+ a b))", WrittenParts = ["name", "expr", "parameter", "body"], Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && IsSymbolList(f[1]), Parts = [FormPart.Binds("name"), P.Value("value")], Arity = new(2, 2, "name", "value"), SignatureParts = [P.Parameters("signature"), P.Deferred("body...")], Waiting = Waiting.Define },
-        ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefmacro(form, context.KernelScope)), Example = "(defmacro twice (x) `(do ,x ,x))", WrittenParts = ["name", "parameter", "parameters", "body"], Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Data("name"), FormPart.Binds("list of parameters"), P.Deferred("body...")], MayWait = true },
-        ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once.") { Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro.") { Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too.") { Parts = [P.Value("code")], Arity = Arity.Unchecked },
         ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Example = "(defrecord book (title author))", WrittenParts = ["name", "field", "fields"], Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Data("name"), FormPart.Data("list of fields")] },
         ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Parts = [FormPart.Data("name"), FormPart.Data("[rest...]")], Arity = new(2, 4, "name", "list of fields") },
         ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Redefinable = Redefinition.ByModuleMacro, Parts = [.. P.WithMembers("more", FormPart.Data("name"))] },
@@ -237,45 +231,52 @@ public sealed partial class Evaluator
         ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Parts = [FormPart.Data("name"), FormPart.Data("list of parameters"), FormPart.Data("[doc]")] },
         ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Redefinable = Redefinition.ByModuleMacro, Parts = [FormPart.Data("name"), FormPart.Binds("list of parameters"), P.Deferred("body...")] },
         ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Parts = [FormPart.Data("name"), FormPart.Data("[signature...]")] },
-        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Parts = [FormPart.Data("type"), P.Value("protocol"), P.Group("[method...]", FormPart.Data("name"), P.Parameters("list of parameters"), P.Deferred("[body...]"))] },
-        ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.") { CheckStatically = static (form, scope) => EvalLambda(form, scope), Evaluate = static (context, form) => Step.Value(EvalLambda(form, context.KernelScope)), Example = "(lambda (x) (+ x 1))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]), Parts = [P.Parameters("list of parameters"), P.Deferred("body...")], MakesFunction = true },
-        ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called.") { CheckStatically = static (form, scope) => EvalLambda(form, scope), Example = "(async-lambda (ms) (delay-async ms))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]), Parts = [P.Parameters("list of parameters"), P.Deferred("body...")], MakesFunction = true },
-        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result.") { Evaluate = static (_, form) => throw AwaitOutsideAsync(form), Parts = [P.Value("task")], Waiting = Waiting.Await },
+        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Parts = [FormPart.Data("type"), P.Value("protocol"), P.Group("[method...]", FormPart.Data("name"), P.Parameters("list of parameters"), P.Deferred("[body...]"))] }
+    };
+
+    private static Dictionary<string, SpecialForm> ReflectionForms => new()
+    {
         ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type") { CheckNames = static form => CheckOptionNames(form.Rest.Rest, "reflect", "static", "instance", "all"), Parts = [FormPart.Data("type"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "type") },
         ["namespaces"] = new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones.") { CheckNames = static form => CheckOptionNames(form.Rest.IsEmpty || form.Rest.First is KeywordValue ? form.Rest : form.Rest.Rest, "namespaces", "recursive"), Parts = [P.NameOrValue("[namespace]"), P.Value("[option...]")], Arity = Arity.Unchecked },
         ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { CheckNames = static form => CheckOptionNames(form.Rest.Rest, "types", "recursive"), Parts = [P.NameOrValue("namespace"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "namespace") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind.") { CheckNames = static form => CheckOptionNames(form.Rest, "names", Kinds), Parts = [P.Value("[option...]")], Arity = Arity.Unchecked },
-        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = [] },
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { CheckStatically = static (form, _) => LazyForms.RequireBody(form), Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Parts = [P.Deferred("body...")] },
+        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = [] }
+    };
+
+    private static Dictionary<string, SpecialForm> CollectionForms => new()
+    {
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Example = "(new System.Text.StringBuilder \"a\")", WrittenParts = ["Type", "type"], Fits = static f => f.Length >= 2 && f[1] is Symbol, Parts = [FormPart.Data("type"), P.Argument("[argument...]")] },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding, Parts = [P.Group("[entry...]", P.Value("key"), P.Value("value"))], Arity = Arity.Unchecked, Waiting = Waiting.Dictionary },
-        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding, Parts = [P.Value("[item...]")], Arity = Arity.Unchecked, Waiting = Waiting.HashSet },
-        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] },
-        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
-        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
+        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding, Parts = [P.Value("[item...]")], Arity = Arity.Unchecked, Waiting = Waiting.HashSet }
+    };
+
+    private static Dictionary<string, SpecialForm> CastForms => new()
+    {
         ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type") { WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), P.Value("value")] },
         ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type") { WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), P.Value("value")] },
         ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type") { WrittenParts = ["Type", "type"], Parts = [FormPart.Data("type")] },
-        ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type") { Parts = [FormPart.Data("[name]"), P.AnyClause(":members", P.Method), FormPart.Data("[type...]")], Arity = Arity.Unchecked },
-        ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalTry(form, context.KernelScope)), Example = "(try (risky) (catch System.Exception e (.Message e)))", Parts = [P.Catch, P.Finally, FormPart.Code("[body...]")], Arity = Arity.Unchecked, Waiting = Waiting.Try },
-        ["throw"] = new("(throw exception)", "Throws an exception.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalThrow(form, context.KernelScope)), Example = "(throw (new System.InvalidOperationException \"no stock\"))", WrittenParts = ["exception"], Parts = [P.Value("exception")] },
-        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:explanation text] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it.") { Parts = [P.Value("message"), P.Option(":blame"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "message") },
-        ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead.") { Parts = [FormPart.Data("parameter"), FormPart.Code("test"), FormPart.Code("expected text"), FormPart.Code("expression")], Waiting = Waiting.CheckOnError },
-        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.") { Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]), Parts = [P.Bindings(P.Value("value")), FormPart.Code("body...")], Waiting = Waiting.Using, MayWait = true },
-        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { Evaluate = static (context, form) => Step.Value(EvalImport(form, context.KernelScope)), Parts = [FormPart.Data("[type or namespace...]")], Arity = new(1, int.MaxValue, "type or namespace") },
-        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalRequire(form, context.KernelScope)), CheckNames = static form => CheckRequireNames(form), Example = "(require \"shapes.lsp\" :as shapes)", Parts = [P.NameOrValue("path"), P.Option(":as"), P.Option(":refer"), P.Option(":rename"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "path"), Waiting = Waiting.Require, MayWait = true },
-        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { Evaluate = static (_, form) => throw ModuleNotFirst(form), Parts = [FormPart.Data("[name...]")], Arity = new(1, int.MaxValue, "name") },
-        ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it.") { Evaluate = static (_, form) => throw NeedsNotFirst(form), Parts = [FormPart.Data("[name...]")], Arity = Arity.Unchecked },
-        ["if"] = CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Example = "(if (> x 0) \"more\" \"none\")", Parts = [P.Value("test"), FormPart.Code("value for when it is true") with { Word = "then" }, FormPart.Code("[value for when it is not]") with { Word = "else" }], Waiting = Waiting.If }),
-        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { CheckStatically = static (form, scope) => CheckLet(form, scope), Redefinable = Redefinition.ByModuleMacro, Example = "(let (x 1 y 2) (+ x y))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]), Parts = [P.Bindings(FormPart.Code("value")), FormPart.Code("body...")], Waiting = Waiting.Let },
-        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { CheckStatically = static (form, scope) => CheckCond(form, scope), Redefinable = Redefinition.ByModuleMacro, Example = "(cond (> x 0) :more true :none)", Parts = [FormPart.Code("[test and result...]")], Arity = Arity.Unchecked, Waiting = Waiting.Cond },
-        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), WrittenParts = ["expr"], Parts = [FormPart.Code("[expr...]")], Waiting = Waiting.And },
-        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form), WrittenParts = ["expr"], Parts = [FormPart.Code("[expr...]")], Waiting = Waiting.Or },
-        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form), WrittenParts = ["expr", "body"], Parts = [P.Value("[expr...]")], Waiting = Waiting.Do }
+        ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type") { Parts = [FormPart.Data("[name]"), P.AnyClause(":members", P.Method), FormPart.Data("[type...]")], Arity = Arity.Unchecked }
     };
 
-    // It is after the table, which it is made from.
-    internal static FormRegistry CoreForms { get; } = new(SpecialFormTable);
+    // The order is what completions and listings show.
+    internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(
+        QuotingForms,
+        DefineForms,
+        MacroForms,
+        TypeForms,
+        LambdaForms,
+        AwaitForms,
+        ReflectionForms,
+        LazyForms.Forms,
+        CollectionForms,
+        WritingForms,
+        CastForms,
+        ExceptionForms,
+        RaisingForms,
+        UsingForms,
+        ImportForms,
+        ModuleForms,
+        ControlForms.Forms);
 
     /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
     public static SpecialForm? SpecialFormOf(string name) => CoreForms.Find(name);

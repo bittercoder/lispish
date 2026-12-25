@@ -1,3 +1,5 @@
+using P = Lispish.CoreFormParts;
+
 namespace Lispish;
 
 // (raise-error message option...) raises an error with the parts of a diagnostic. One that blames a parameter is shown
@@ -5,6 +7,12 @@ namespace Lispish;
 // nothing more for it. check-arg, in lib/core, names the usual requirement.
 public sealed partial class Evaluator
 {
+    private static Dictionary<string, SpecialForm> RaisingForms => new()
+    {
+        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:explanation text] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it.") { Parts = [P.Value("message"), P.Option(":blame"), P.Value("[option...]")], Arity = new(1, int.MaxValue, "message") },
+        ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead.") { Parts = [FormPart.Data("parameter"), FormPart.Code("test"), FormPart.Code("expected text"), FormPart.Code("expression")], Waiting = Waiting.CheckOnError }
+    };
+
     private const string RaiseUsage =
         "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
         "[:explanation text] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] " +

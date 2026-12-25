@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
+using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
@@ -11,6 +12,11 @@ namespace Lispish;
 // by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
 public sealed partial class Evaluator
 {
+    private static Dictionary<string, SpecialForm> AwaitForms => new()
+    {
+        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result.") { Evaluate = static (_, form) => throw AwaitOutsideAsync(form), Parts = [P.Value("task")], Waiting = Waiting.Await }
+    };
+
     // Whether a list has an await in it, which means expanding its macros to find out, so is remembered. A macro that
     // is defined later may change the answer.
     private int _macroGeneration;

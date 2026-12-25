@@ -1,8 +1,23 @@
+using P = Lispish.CoreFormParts;
+
 namespace Lispish;
 
-/// <summary>The forms that choose what is evaluated. Each uses only what an <see cref="EvalContext"/> gives.</summary>
+/// <summary>
+/// The forms that choose what is evaluated. Those run here use only what an <see cref="EvalContext"/> gives; let and
+/// cond are declared with them, and the evaluator still runs them itself.
+/// </summary>
 internal static class ControlForms
 {
+    public static Dictionary<string, Evaluator.SpecialForm> Forms => new()
+    {
+        ["if"] = Evaluator.CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => If(context, form), Example = "(if (> x 0) \"more\" \"none\")", Parts = [P.Value("test"), FormPart.Code("value for when it is true") with { Word = "then" }, FormPart.Code("[value for when it is not]") with { Word = "else" }], Waiting = Waiting.If }),
+        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { CheckStatically = static (form, scope) => Evaluator.CheckLet(form, scope), Redefinable = Redefinition.ByModuleMacro, Example = "(let (x 1 y 2) (+ x y))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]), Parts = [P.Bindings(FormPart.Code("value")), FormPart.Code("body...")], Waiting = Waiting.Let },
+        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { CheckStatically = static (form, scope) => Evaluator.CheckCond(form, scope), Redefinable = Redefinition.ByModuleMacro, Example = "(cond (> x 0) :more true :none)", Parts = [FormPart.Code("[test and result...]")], Arity = Evaluator.Arity.Unchecked, Waiting = Waiting.Cond },
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => And(context, form), WrittenParts = ["expr"], Parts = [FormPart.Code("[expr...]")], Waiting = Waiting.And },
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => Or(context, form), WrittenParts = ["expr"], Parts = [FormPart.Code("[expr...]")], Waiting = Waiting.Or },
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => Do(context, form), WrittenParts = ["expr", "body"], Parts = [P.Value("[expr...]")], Waiting = Waiting.Do }
+    };
+
     // (if test then [else]) evaluates the test and carries on with the branch it takes. Its check is made first.
     public static Step If(EvalContext context, List form) =>
         context.Tail(Branch(form, context.Eval(form[1])));

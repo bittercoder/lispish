@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using P = Lispish.CoreFormParts;
 
 namespace Lispish;
 
@@ -8,6 +9,12 @@ namespace Lispish;
 // (or pattern...) of those.
 public sealed partial class Evaluator
 {
+    private static Dictionary<string, SpecialForm> ExceptionForms => new()
+    {
+        ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalTry(form, context.KernelScope)), Example = "(try (risky) (catch System.Exception e (.Message e)))", Parts = [P.Catch, P.Finally, FormPart.Code("[body...]")], Arity = Arity.Unchecked, Waiting = Waiting.Try },
+        ["throw"] = new("(throw exception)", "Throws an exception.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalThrow(form, context.KernelScope)), Example = "(throw (new System.InvalidOperationException \"no stock\"))", WrittenParts = ["exception"], Parts = [P.Value("exception")] }
+    };
+
     private sealed record Catch(SExprBase Pattern, Symbol Name, SExprBase? When, List Body);
 
     private SExprBase EvalTry(List form, Environment env)

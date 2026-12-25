@@ -43,7 +43,7 @@ public sealed partial class Evaluator
         }
     }
 
-    private static void CheckLet(List form, Environment env)
+    internal static void CheckLet(List form, Environment env)
     {
         for (var rest = LetBindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) LetName(rest, form);
     }

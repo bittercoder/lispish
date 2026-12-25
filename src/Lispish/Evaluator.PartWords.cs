@@ -6,7 +6,7 @@ public sealed partial class Evaluator
 {
     private static bool IsSymbolList(SExprBase code) => code is List list && list.All(item => item is Symbol);
 
-    private static bool IsBindings(SExprBase code) =>
+    internal static bool IsBindings(SExprBase code) =>
         code is List list && list.Count % 2 == 0 && list.Where((_, i) => i % 2 == 0).All(item => item is Symbol);
 
     // An error about the shape of a special form, which says more if the parts were named. Otherwise it says which part
