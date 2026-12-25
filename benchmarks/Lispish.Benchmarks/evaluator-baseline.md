@@ -39,7 +39,7 @@ the second. The cause is not known. So a stored time is not enough to show a slo
    two at least three times and see whether the new one is slower every time.
 
 Allocations do not depend on the machine's speed. They repeated to the byte in most benchmarks, and within 100 B in cold
-macro expansion and 2 KB in start-up, so any other change in them is real.
+macro expansion and 2 KB in start-up and the whole programs, so a change beyond that is real.
 
 The awaited tasks are already complete, so nothing here times the thread pool or a suspended function (`Processes.cs`
 does that). Start-up is that of a second or later evaluator in a process, after the core library has been parsed.
