@@ -189,7 +189,7 @@ public sealed partial class Evaluator
     }
 
     // An error about the shape of a special form, or of one of its parts, which is underlined with the label.
-    private static EvalException Misshapen(
+    internal static EvalException Misshapen(
         string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null) =>
         new(message, form.Position)
         {

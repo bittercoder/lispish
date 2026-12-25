@@ -39,7 +39,7 @@ public sealed partial class Evaluator
     }
 
     // A template's names keep their meaning, so binding one would not do what it appears to.
-    private static void RequireBindable(Symbol name)
+    internal static void RequireBindable(Symbol name)
     {
         if (name.Home is not null)
             throw new EvalException(

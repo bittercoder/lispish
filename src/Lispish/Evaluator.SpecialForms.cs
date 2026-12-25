@@ -7,9 +7,13 @@ public sealed partial class Evaluator
     /// How a special form is written, and what it does. <paramref name="Types"/> names the parameters of the signature that
     /// are written as a type, so that only types are offered there.
     /// </summary>
-    public sealed record SpecialForm(string Signature, string Doc, params string[] Types);
+    public sealed record SpecialForm(string Signature, string Doc, params string[] Types)
+    {
+        /// <summary>Runs the form; null while it is still a case of <see cref="Eval(SExprBase, Environment)"/>.</summary>
+        internal FormEvaluation? Evaluate { get; init; }
+    }
 
-    // Every special form is here with its doc, and SpecialForms is made from it, so none can be added without one. The editor
+    // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
     // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
     // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
     private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
@@ -70,9 +74,12 @@ public sealed partial class Evaluator
         ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.")
     };
 
+    // It is after the table, which it is made from.
+    internal static FormRegistry CoreForms { get; } = new(SpecialFormTable);
+
     /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
-    public static SpecialForm? SpecialFormOf(string name) => SpecialFormTable.GetValueOrDefault(name);
+    public static SpecialForm? SpecialFormOf(string name) => CoreForms.Find(name);
 
     /// <summary>The names that are handled by the evaluator itself, rather than being bound to anything.</summary>
-    public static IReadOnlyList<string> SpecialForms { get; } = [.. SpecialFormTable.Keys];
+    public static IReadOnlyList<string> SpecialForms { get; } = CoreForms.Names;
 }

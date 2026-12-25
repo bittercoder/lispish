@@ -1,0 +1,75 @@
+using Lispish;
+
+namespace Lispish.Tests;
+
+/// <summary>
+/// A special form is a descriptor in the evaluator's registry, and one that runs itself is given an
+/// <see cref="EvalContext"/>. The forms here are made by the tests, to see what a native form can do.
+/// </summary>
+public class FormRegistryTests
+{
+    private static Evaluator With(string name, FormEvaluation evaluate) => new(Core.Definitions,
+        Evaluator.CoreForms.With(name, new Evaluator.SpecialForm($"({name} x...)", "A test's form.") { Evaluate = evaluate }));
+
+    private static string Run(Evaluator evaluator, string source) => evaluator.EvalAll(source).ToSyntax();
+
+    [Fact]
+    public void AFormIsGivenItsArgumentsAsWritten()
+    {
+        using var evaluator = With("as-written", (_, form) => Step.Value(form.Rest.First));
+        Assert.Equal("(+ 1 2)", Run(evaluator, "(as-written (+ 1 2))"));
+    }
+
+    [Fact]
+    public void AFormEvaluatesInTheScopeItIsWrittenIn()
+    {
+        using var evaluator = With("run", (context, form) => Step.Value(context.Eval(form.Rest.First)));
+        Assert.Equal("3", Run(evaluator, "(let (x 2) (run (+ x 1)))"));
+    }
+
+    [Fact]
+    public void ATailStepDoesNotNest()
+    {
+        using var evaluator = With("then", (context, form) => context.TailBody(form.Rest));
+        Assert.Equal("done", Run(evaluator,
+            "(define (f n) (if (= n 0) 'done (then 1 (f (- n 1))))) (f 100000)"));
+    }
+
+    [Fact]
+    public void AChildScopeKeepsItsNamesToItself()
+    {
+        using var evaluator = With("with-it", (context, form) =>
+        {
+            var child = context.Child();
+            child.Bind(new Symbol("it"), child.Eval(form.Rest.First));
+            return child.Tail(form.Rest.Rest.First);
+        });
+        Assert.Equal("14", Run(evaluator, "(define it 7) (+ (with-it 2 (+ it 5)) it)"));
+    }
+
+    [Fact]
+    public void AFormRaisesAnErrorAtItself()
+    {
+        using var evaluator = With("needs-one", (context, form) =>
+            throw context.Misshapen("needs-one expects (needs-one x)", form));
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("\n  (needs-one)"));
+        Assert.Equal((2, 3), (error.Position.Line, error.Position.Column));
+        Assert.Equal("needs-one expects (needs-one x)", error.Detail);
+    }
+
+    [Fact]
+    public void AFormBelongsToTheEvaluatorThatHasIt()
+    {
+        using var with = With("mine", (_, _) => Step.Value(NilValue.Instance));
+        using var without = new Evaluator();
+        Assert.Equal("nil", Run(with, "(mine)"));
+        Assert.Throws<EvalException>(() => without.EvalAll("(mine)"));
+    }
+
+    [Fact]
+    public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()
+    {
+        Assert.Equal(Evaluator.SpecialForms, Evaluator.CoreForms.Names);
+        Assert.Equal("quote", Evaluator.CoreForms.Names[0]);
+    }
+}

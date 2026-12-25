@@ -126,7 +126,7 @@ public sealed partial class Evaluator
                 Step();
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
-                if (head is Symbol { Package: null } special && SpecialForms.Contains(special.Name)
+                if (head is Symbol { Package: null } special && _forms.Contains(special.Name)
                     && !IsRedefined(special, env))
                 {
                     switch (special.Name)

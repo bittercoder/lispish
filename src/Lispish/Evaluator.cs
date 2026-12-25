@@ -26,6 +26,7 @@ public sealed partial class Evaluator
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
     private ProtocolValue _sequenceProtocol = null!;
+    private readonly FormRegistry _forms;
 
     /// <summary>
     /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
@@ -67,8 +68,9 @@ public sealed partial class Evaluator
     }
 
     /// <summary>An evaluator that starts with the given definitions in place of the language's own.</summary>
-    internal Evaluator(IReadOnlyList<SExprBase> core)
+    internal Evaluator(IReadOnlyList<SExprBase> core, FormRegistry? forms = null)
     {
+        _forms = forms ?? CoreForms;
         _global = new Environment(_core) { IsProgramTop = true };
         DefineBuiltin("awaits?", EvalAwaits, signature: "x",
             doc: "Says whether code has an await in it once its macros are expanded. A macro uses it to choose what to expand to.");
@@ -163,7 +165,7 @@ public sealed partial class Evaluator
 
     // An expression in tail position (an if branch, or the last expression of a function body) is evaluated by going
     // round the loop again with a new expression and environment, instead of recursing. So tail calls use no stack.
-    private SExprBase Eval(SExprBase expr, Environment env)
+    internal SExprBase Eval(SExprBase expr, Environment env)
     {
         // The function this evaluation has entered, if any, and so whether it counts towards the depth, and where it
         // was called from.
@@ -217,10 +219,18 @@ public sealed partial class Evaluator
                 // A form inside a form is evaluated by recursing, and running out of stack would end the process. Inside
                 // a function, EnterCall sees to that. A call by name is left to what follows, which can tell a macro
                 // that never stops from deep nesting.
-                if (_depth == 0 && (head is List || head is Symbol named && SpecialFormTable.ContainsKey(named.Name)))
+                if (_depth == 0 && (head is List || head is Symbol named && _forms.Contains(named.Name)))
                     CheckNesting(expanded, list.Position);
                 if (head is Symbol { Package: null } special)
                 {
+                    if (_forms.Find(special.Name) is { Evaluate: { } evaluate })
+                    {
+                        var step = evaluate(new EvalContext(this, env), list);
+                        if (step.Scope is null) return Result(step.Expression);
+                        (expr, env) = (step.Expression, step.Scope);
+                        continue;
+                    }
+
                     switch (special.Name)
                     {
                         case "quote": return Result(EvalQuote(list));
@@ -475,7 +485,7 @@ public sealed partial class Evaluator
         return Branch(list, Eval(list[1], env));
     }
 
-    private static void CheckIf(List list, Environment env)
+    internal static void CheckIf(List list, Environment env)
     {
         // The names of the parts, where the parts should be, are reported even if there are few enough of them.
         if (list.Count is not (3 or 4) || IsPartName(list[2], env) || list.Count == 4 && IsPartName(list[3], env))
@@ -582,7 +592,7 @@ public sealed partial class Evaluator
 
     // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body
     // gives nil.
-    private SExprBase EvalAllButLast(List body, Environment env)
+    internal SExprBase EvalAllButLast(List body, Environment env)
     {
         if (body.IsEmpty) return NilValue.Instance;
         for (; !body.Rest.IsEmpty; body = body.Rest) Eval(body.First, env);
