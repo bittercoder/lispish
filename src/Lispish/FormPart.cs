@@ -64,7 +64,7 @@ public sealed record FormPart(string Name)
     // the number of parts is right. Those are only looked for once something has failed, and include other names for a
     // part, such as expr, which are too likely to be a variable's to refuse.
     /// <summary>The word for it in the signature, where writing that word before the part is a mistake to point out.</summary>
-    internal string? Word { get; init; }
+    public string? Word { get; init; }
 
     /// <summary>Whether it may be left out. No part that must be written may follow one that may be left out.</summary>
     public bool Optional { get; init; }
