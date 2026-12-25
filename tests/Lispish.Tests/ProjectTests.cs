@@ -139,6 +139,64 @@ public sealed class ProjectTests : IDisposable
         Assert.True(VersionRequirement.Parse(asks)!.IsMetBy(runtime));
     }
 
+    private EvalException Refused(string project)
+    {
+        Write(project);
+        return Assert.Throws<EvalException>(
+            () => Lispish.Project.Read(Path.Combine(_folder.Path, "project.lsp")));
+    }
+
+    [Fact]
+    public void A_misspelt_main_file_is_offered_as_a_fix()
+    {
+        var error = Refused($"""(project a (:lispish "{Today}") (:main "src/ap.lsp"))""");
+        var fix = Assert.Single(error.Diagnostic.Fixes);
+        Assert.Equal(("\"src/app.lsp\"", Confidence.Likely), (Assert.Single(fix.Edits).Text, fix.Confidence));
+    }
+
+    [Theory]
+    [InlineData("0.10")]
+    [InlineData("1.20")]
+    public void An_unquoted_version_is_quoted_as_it_is_written(string written)
+    {
+        var error = Refused($"""(project a (:lispish {written}) (:main "src/app.lsp"))""");
+        Assert.Equal($"project: {written} is not a version of Lispish", error.Detail);
+        Assert.Equal($"\"{written}\"", Assert.Single(Assert.Single(error.Diagnostic.Fixes).Edits).Text);
+    }
+
+    [Theory]
+    [InlineData("(define x 1)")]
+    [InlineData("(project (:lispish \"0.1\"))")]
+    [InlineData("(project a \"b\")")]
+    [InlineData("(project a (:lispish))")]
+    public void The_shape_that_is_shown_asks_for_the_running_version(string project)
+    {
+        LispishVersion.Pretend("3.4.5");
+        try
+        {
+            var hint = Refused(project.Replace("(:lispish \"0.1\")", "(:lispish \"3.4\")")).Diagnostic.Hint;
+            Assert.Contains("(:lispish \"3.4\")", hint);
+        }
+        finally
+        {
+            LispishVersion.Pretend(null);
+        }
+    }
+
+    // Where names differ only in case, as on macOS and Windows unless the disk is set up otherwise.
+    [Fact]
+    public void A_main_file_written_in_another_case_is_the_file_on_disk()
+    {
+        Write($"""(project a (:lispish "{Today}") (:main "SRC/App.lsp"))""");
+        Assert.SkipUnless(File.Exists(Path.Combine(_folder.Path, "SRC", "App.lsp")), "names are told apart by case");
+
+        var project = Path.Combine(_folder.Path, "project.lsp");
+        var app = Path.Combine(_folder.Path, "src", "app.lsp");
+        Assert.Equal(app, Lispish.Project.Read(project).Main);
+        Assert.Equal(project, Lispish.Project.RunBy(app, out _));
+        Assert.Equal(project, Lispish.Project.RunBy(Path.Combine(_folder.Path, "Src", "APP.lsp"), out _));
+    }
+
     [Fact]
     public void A_folder_with_no_project_file_is_not_run()
     {

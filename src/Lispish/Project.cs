@@ -12,7 +12,7 @@ internal sealed record Project(
 {
     public const string FileName = "project.lsp";
 
-    private const string Shape = "(project name (:lispish \"0.1\") (:main \"app.lsp\"))";
+    private static string Shape => $"(project name (:lispish \"{Today}\") (:main \"app.lsp\"))";
 
     private static readonly string[] Clauses = ["lispish", "packages", "main"];
 
@@ -41,14 +41,14 @@ internal sealed record Project(
     public static string? RunBy(string file, out Exception? unreadable)
     {
         unreadable = null;
-        file = Path.GetFullPath(file);
+        file = OnDisk(Path.GetFullPath(file));
         for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
         {
             var project = Path.Combine(folder, FileName);
             if (!System.IO.File.Exists(project)) continue;
             try
             {
-                return Read(project).Main == file ? project : null;
+                return OnDisk(Read(project).Main) == file ? project : null;
             }
             catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
             {
@@ -58,6 +58,27 @@ internal sealed record Project(
         }
 
         return null;
+    }
+
+    // A path with each name in it as the disk has it. Where the disk does not tell names apart by case, a file can be
+    // written in more ways than one; where it does, a path to a file that exists is already right.
+    private static string OnDisk(string path)
+    {
+        if (Path.GetDirectoryName(path) is not { } folder) return path.ToUpperInvariant(); // the root, or a drive
+        folder = OnDisk(folder);
+        var name = Path.GetFileName(path);
+        try
+        {
+            var found = Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).ToArray();
+            if (!found.Contains(name) && Path.Exists(Path.Combine(folder, name)))
+                name = found.FirstOrDefault(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) ?? name;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A folder that may be passed through but not listed.
+        }
+
+        return Path.Combine(folder, name);
     }
 
     /// <summary>
@@ -178,20 +199,30 @@ internal sealed record Project(
     private static (VersionRequirement, StringValue) Version(List clause)
     {
         if (clause is not { Count: 2 })
-            throw Refuse(clause, "project: :lispish takes one version, as in (:lispish \"0.1\")", "Wrong version clause",
+            throw Refuse(clause, $"project: :lispish takes one version, as in (:lispish \"{Today}\")", "Wrong version clause",
                 clause.Count == 1 ? "no version is given" : "more than one version is given",
                 $"Give the earliest version that runs the project, as in (:lispish \"{Today}\").");
 
         var written = clause[1];
         if (written is not StringValue text || VersionRequirement.Parse(text.Value) is not { } requires)
-            throw Refuse(written, $"project: {written.ToSyntax()} is not a version of Lispish", "Not a version",
+        {
+            // As it is in the file: read as a number, 0.10 is 0.1.
+            var code = AsWritten(written);
+            throw Refuse(written, $"project: {code} is not a version of Lispish", "Not a version",
                 written is StringValue ? "this is not a version" : "a version is written as a string",
                 $"Write a version as a string, such as \"{Today}\" or \"{LispishVersion.Current}\".",
-                at => VersionRequirement.Parse(written.ToSyntax()) is not null
-                    ? Offer(Fix.Replace(at, $"\"{written.ToSyntax()}\""))
-                    : []);
+                at => VersionRequirement.Parse(code) is not null ? Offer(Fix.Replace(at, $"\"{code}\"")) : []);
+        }
+
         return (requires, text);
     }
+
+    private static string AsWritten(SExprBase expression) =>
+        SourceStore.Find(expression.Position) is { Text: var text }
+        && Fix.OffsetOf(text, expression.Position) is { } from
+        && Parser.EndOfExpression(text, from) is { } to
+            ? text[from..to]
+            : expression.ToSyntax();
 
     private static void RequireRuntime(VersionRequirement requires, StringValue written)
     {
@@ -258,7 +289,7 @@ internal sealed record Project(
         if (main == project)
             throw Refuse(path, $"project: :main cannot be {FileName} itself", "Project runs itself",
                 "this is the project file", "Name the file that holds the program, as in (:main \"app.lsp\").");
-        if (System.IO.File.Exists(main)) return main;
+        if (System.IO.File.Exists(main)) return OnDisk(main);
 
         var beside = Directory.Exists(Path.GetDirectoryName(main))
             ? Directory.GetFiles(Path.GetDirectoryName(main)!, "*.lsp").Select(f => Path.GetRelativePath(folder, f))
@@ -268,7 +299,8 @@ internal sealed record Project(
         throw Refuse(path, $"project: there is no file {path.ToSyntax()}", "Main file not found",
             Directory.Exists(main) ? "this is a folder" : "there is no such file",
             Suggest.DidYouMean(near) ?? $"The path is from the folder that holds {FileName}. Name a .lsp file there.",
-            at => FixEdits.Renames(at, path.ToSyntax(), [.. near.Select(n => $"\"{n}\"")]));
+            at => [.. near.Select(n => Fix.Replace(
+                at, $"\"{n}\"", confidence: near.Count == 1 ? Confidence.Likely : Confidence.Suggestion)).OfType<Fix>()]);
     }
 
     /// <summary>Loads the listed packages together.</summary>

@@ -51,12 +51,12 @@ public sealed class CommandLineTests
         Assert.Equal(Built, Assert.IsType<StringValue>(version).Value);
     }
 
+    // All of it: the reason, and then the usage that --help shows.
     private static void Refused(Command command, string tool, string reason)
     {
-        var said = Assert.IsType<Command.Say>(command);
-        Assert.Equal(2, said.Status);
-        Assert.StartsWith($"{tool}: {reason}", said.Text);
-        Assert.Contains($"usage: {tool}", said.Text);
+        var usage = Assert.IsType<Command.Say>(tool == "lispish" ? Lispish("--help") : Web("--help")).Text;
+        Assert.StartsWith($"usage: {tool}", usage);
+        Assert.Equal(new Command.Say($"{tool}: {reason}\n{usage}", 2), command);
     }
 
     [Theory]

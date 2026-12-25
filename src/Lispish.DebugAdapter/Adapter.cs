@@ -18,6 +18,7 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private string _program = "";
     // The project.lsp to run, where what was launched is a project or its main file.
     private string? _project;
+    private bool _launchedMain;
     private string[] _arguments = [];
     private bool _stopOnEntry, _entered;
     private Thread? _thread;
@@ -128,13 +129,21 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private void Launch(JsonObject a)
     {
         _program = Path.GetFullPath(a["program"]?.GetValue<string>()
-            ?? throw new ArgumentException("launch needs a program: the path of the file to run"));
+            ?? throw new ArgumentException(
+                $"launch needs a program: the file to run, or a project's folder or {Project.FileName}"));
+        const string what = "Set program to a .lsp file";
+        _launchedMain = false;
         _project = Project.Find(_program);
         if (_project is null)
         {
-            if (Directory.Exists(_program)) throw new IOException($"{_program} is a folder with no {Project.FileName}");
-            if (!File.Exists(_program)) throw new IOException($"There is no file {_program}");
+            if (Directory.Exists(_program))
+                throw new IOException(
+                    $"{_program} is a folder with no {Project.FileName}. {what}, or add a {Project.FileName} to the folder.");
+            if (!File.Exists(_program))
+                throw new IOException(
+                    $"There is no file {_program}. {what}, or to a project's folder or {Project.FileName}.");
             _project = Project.RunBy(_program, out var unreadable);
+            _launchedMain = _project is not null;
             if (unreadable is not null)
                 Output("console",
                     $"A {Project.FileName} could not be read, so {Path.GetFileName(_program)} is run on its own: {unreadable.Message}\n");
@@ -194,7 +203,9 @@ internal sealed partial class Adapter(JsonRpc rpc)
         {
             _evaluator!.DefineArguments(_arguments);
             // A project's version is checked and its packages loaded before any of the program is read.
-            _evaluator.EvalFile(_project is null ? _program : Project.Open(_project).Main);
+            var main = _project is null ? null : Project.Open(_project).Main;
+            // A main file that was launched by name is run by that name, which is what the editor's breakpoints have.
+            _evaluator.EvalFile(main is null || _launchedMain ? _program : main);
             _evaluator.ReportUnseenFailures();
         }
         catch (Exception e) // or the adapter would end with the program, and the editor lose the session

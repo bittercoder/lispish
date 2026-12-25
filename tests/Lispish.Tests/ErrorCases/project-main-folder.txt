@@ -1,0 +1,7 @@
+error: Main file not found
+  ┌─ project.lsp:3:10
+  │
+3 │   (:main "."))
+  │          ^^^ this is a folder
+
+The path is from the folder that holds project.lsp. Name a .lsp file there.

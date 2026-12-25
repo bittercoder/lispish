@@ -62,15 +62,21 @@ public static partial class ErrorCaseRunner
     /// </summary>
     public static readonly SemaphoreSlim CurrentFolder = new(1, 1);
 
+    /// <summary>The version of Lispish that the cases are run as.</summary>
+    private const string Version = "0.1.0";
+
     private static CaseResult Fresh(ErrorCase @case, IReadOnlyDictionary<string, string>? changed)
     {
         CurrentFolder.Wait();
+        // A release changes the version, which must not change what a case shows, or whether it goes wrong at all.
+        LispishVersion.Pretend(Version);
         try
         {
             return InFolder(@case, changed);
         }
         finally
         {
+            LispishVersion.Pretend(null);
             CurrentFolder.Release();
         }
     }
@@ -122,9 +128,7 @@ public static partial class ErrorCaseRunner
                 lock (shown) text = shown.ToString();
                 text = text.ReplaceLineEndings("\n").TrimEnd('\n')
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
-                    .Replace(folder + Path.DirectorySeparatorChar, "")
-                    // What is said of the version that is running, which a release changes.
-                    .Replace($"Lispish {LispishVersion.Current}", "Lispish N.N.N");
+                    .Replace(folder + Path.DirectorySeparatorChar, "");
                 // How deep the stack goes depends on the machine that runs it.
             text = Times().Replace(Depth().Replace(text, "after N nested calls"), "(N times)");
             return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");

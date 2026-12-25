@@ -5,3 +5,7 @@ error: Main file not found
   │          ^^^^^^^^ there is no such file
 
 Did you mean app.lsp?
+
+    (project todo
+      (:lispish "0.1")
+      (:main "app.lsp"))

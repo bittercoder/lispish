@@ -276,6 +276,19 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         Assert.DoesNotContain("package: ", errors);
     }
 
+    [PackageFact]
+    public void The_package_form_says_to_install_the_sdk_where_there_is_none()
+    {
+        var (code, _, errors) = Feed.Finish(feed.Start(SayHello,
+            ("DOTNET_HOST_PATH", Path.Combine(feed.Path, "no-dotnet-here")),
+            ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "no-sdk-form-cache"))));
+
+        Assert.Equal(1, code);
+        Assert.Contains("error: Package could not be loaded", errors);
+        Assert.Contains("the .NET SDK is needed", errors);
+        Assert.Contains("Install the .NET SDK, or make sure that dotnet is on the PATH.", errors);
+    }
+
     private string SayHello => $"(package \"{feed.Words}\" \"1.0.0\")\n(System.Console:WriteLine {feed.Id}.Words:Hello)";
 
     [PackageFact]
@@ -304,7 +317,7 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         var (_, output, errors) = Feed.Finish(feed.Start(
             $"(package \"{feed.Words}\" \"1.0.0\")", ("LISPISH_PACKAGE_CACHE", file)));
         Assert.Equal("", output);
-        Assert.StartsWith("error: package: ", errors);
+        Assert.StartsWith("error: Package could not be loaded\n", errors);
         Assert.Equal((0, "caught", ""), Feed.Finish(feed.Start(script, ("LISPISH_PACKAGE_CACHE", file))));
     }
 

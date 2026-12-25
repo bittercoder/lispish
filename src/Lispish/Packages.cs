@@ -338,9 +338,18 @@ internal static class Packages
 }
 
 /// <summary>A package that could not be loaded: why, and what to do about it where there is something to say.</summary>
-internal sealed class PackageException(string reason, Exception? cause = null)
-    : EvalException($"package: {reason}", default, cause)
+internal sealed class PackageException : EvalException
 {
-    public string Reason { get; } = reason;
+    public PackageException(string reason, Exception? cause = null) : base($"package: {reason}", default, cause)
+    {
+        Reason = reason;
+        // As the package form shows it, placed at the call.
+        Explain = _ => new Diagnostic("Package could not be loaded")
+        {
+            Primary = new Label(default, reason), Hint = Hint
+        };
+    }
+
+    public string Reason { get; }
     public string? Hint { get; init; }
 }

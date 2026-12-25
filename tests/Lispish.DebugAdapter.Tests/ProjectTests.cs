@@ -81,14 +81,30 @@ public sealed partial class AdapterTests
         Assert.Equal(("", 0), Ended());
     }
 
-    [Fact]
-    public void AFolderWithNoProjectFileIsNotLaunched()
+    [Theory]
+    [InlineData(null, "launch needs a program: the file to run, or a project's folder or project.lsp")]
+    [InlineData("none.lsp", "There is no file {0}. Set program to a .lsp file, or to a project's folder or project.lsp.")]
+    [InlineData("", "{0} is a folder with no project.lsp. Set program to a .lsp file, or add a project.lsp to the folder.")]
+    public void WhatCannotBeLaunchedIsSaidInFull(string? program, string message)
     {
         _client.Request("initialize", new JsonObject { ["adapterID"] = "lispish" });
-        var response = _client.Request("launch", new JsonObject { ["program"] = _folder });
+        var path = program is null ? null : Path.GetFullPath(Path.Combine(_folder, program));
+        var response = _client.Request("launch", path is null ? [] : new JsonObject { ["program"] = path });
 
         Assert.False(response["success"]!.GetValue<bool>());
-        Assert.Contains("is a folder with no project.lsp", response["message"]!.GetValue<string>());
+        Assert.Equal(string.Format(message, path), response["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void AMainFileWrittenInAnotherCaseIsStillTheProjects()
+    {
+        var main = Project(version: "99.0");
+        var project = Path.Combine(_folder, "project.lsp");
+        File.WriteAllText(project, File.ReadAllText(project).Replace("src/app.lsp", "Src/App.lsp"));
+        Assert.SkipUnless(File.Exists(Path.Combine(_folder, "Src", "App.lsp")), "names are told apart by case");
+        Start(main);
+
+        Assert.Contains("error: This Lispish is too old for the project", Ended().Errors);
     }
 
     [Fact]
@@ -99,6 +115,6 @@ public sealed partial class AdapterTests
         Start(main);
 
         Assert.Equal(("", 0), Ended());
-        Assert.Contains(_client.Output(), o => o.Contains("A project.lsp could not be read, so app.lsp is run on its own"));
+        Assert.Contains(_client.Output(), o => o.Contains("A project.lsp could not be read, so app.lsp is run on its own: Parse error in "));
     }
 }
