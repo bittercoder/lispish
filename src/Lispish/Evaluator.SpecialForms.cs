@@ -326,7 +326,7 @@ public sealed partial class Evaluator
         CastForms,
         ExceptionForms,
         RaisingForms,
-        UsingForms,
+        Group(new UsingForm()),
         DotNetForms.Imports,
         ModuleForms,
         ControlForms.Forms);

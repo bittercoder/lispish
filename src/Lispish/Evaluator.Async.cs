@@ -203,8 +203,6 @@ public sealed partial class Evaluator
 
                     switch (form.Waiting)
                     {
-                        case Waiting.Using:
-                            return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
                         case Waiting.CheckOnError when list.Count == 5:
                             return await Carry(CheckOnErrorAsync(list, env));
                         case Waiting.Dictionary:
