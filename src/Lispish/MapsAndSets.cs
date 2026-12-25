@@ -238,7 +238,7 @@ public sealed partial class Evaluator
         return changed ? made : literal;
     }
 
-    private static EvalException Duplicate(string what, SExprBase value, SExprBase written) =>
+    internal static EvalException Duplicate(string what, SExprBase value, SExprBase written) =>
         new($"The {(what == "map" ? "key" : "item")} {value.ToSyntax()} is in the {what} twice", written.Position);
 
     private static SExprBase One(string name, IReadOnlyList<SExprBase> args) =>

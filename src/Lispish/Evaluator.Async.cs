@@ -647,14 +647,14 @@ public sealed partial class Evaluator
         // What the thread running now knows, of the code the evaluator is running. Asked for when a wait starts, which
         // is on the thread that has been running the code.
         public static ThreadState Of(Evaluator evaluator) =>
-            new(evaluator, _evaluatingFile, _expandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
+            new(evaluator, _evaluatingFile, Evaluator.ExpandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
 
         public static ThreadState OfThread =>
-            new(Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
+            new(Current, _evaluatingFile, Evaluator.ExpandingAt, _loader, _mustNotWait, Debugger.CurrentFlow);
 
         public void Restore()
         {
-            (Current, _evaluatingFile, _expandingAt, _loader, _mustNotWait) =
+            (Current, _evaluatingFile, Evaluator.ExpandingAt, _loader, _mustNotWait) =
                 (Evaluator, File, ExpandingAt, Loader, MustNotWait);
             if (DebugFlow is not null || Debugger.CurrentFlow is not null) Debugger.SetFlow(DebugFlow);
         }

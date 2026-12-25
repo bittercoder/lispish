@@ -290,9 +290,9 @@ public sealed partial class Evaluator
             throw WithNamesHint(error, macro, call, env);
         }
 
-        var outer = (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync);
+        var outer = (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync);
         // The macro's own code is not for EvalAsync, though what it asks awaits? about is.
-        (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) =
+        (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) =
             (call.Position, env, false, false, forAsync);
         SExprBase code;
         bool asked;
@@ -310,7 +310,7 @@ public sealed partial class Evaluator
         finally
         {
             asked = _expansionAsked;
-            (_expandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
+            (ExpandingAt, _expandingIn, _expansionAsked, _expandForAsync, _expandingForAsync) = outer;
         }
 
         PerEvaluator<List, Expansion>.Set(call, this, new Expansion(macro, code, asked ? generation : null, asked ? forAsync : null));

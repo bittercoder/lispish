@@ -178,7 +178,7 @@ public sealed partial class Evaluator
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the
     // file it was written in is still known.
     // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
-    private static List ResolvePath(List form, SourcePosition written, Environment env) =>
+    internal static List ResolvePath(List form, SourcePosition written, Environment env) =>
         written.File is { } file
         && form is { Count: 2, First: Symbol { Package: null, Name: "load" or "require" } head }
         && (head.Name == "require"
