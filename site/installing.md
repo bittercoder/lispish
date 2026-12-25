@@ -3,26 +3,22 @@
 A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter.
 `lispish-web` runs programs that [serve HTTP](web.md).
 
-To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). The packages aren't
-on NuGet.org, because publishing there isn't set up yet. Install them from the files on the
-[GitHub release](https://github.com/bittercoder/lispish/releases), or use the [container images](#container-images).
+To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). Both are on
+NuGet.org, as [`lispish`](https://www.nuget.org/packages/lispish) and
+[`lispish-web`](https://www.nuget.org/packages/lispish-web). To run them without an SDK, use the
+[container images](#container-images).
 
 ## Installing the tools
 
-Download both packages into a folder named `packages`, then install from that folder:
-
 ```sh
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.2.1/lispish.0.2.1.nupkg
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.2.1/lispish-web.0.2.1.nupkg
-dotnet tool install --global lispish --source ./packages
-dotnet tool install --global lispish-web --source ./packages
+dotnet tool install --global lispish
+dotnet tool install --global lispish-web
 ```
 
-Without `--source`, the install fails with `lispish is not found in NuGet feeds`. With the .NET 10 SDK, it fails with
-`Settings file 'DotnetToolSettings.xml' was not found in the package`.
+With the .NET 10 SDK, the install fails with `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
-For another release, replace `0.2.1` in both URLs. Each URL has it twice. For a prerelease, such as `0.2.0-rc.1`, also
-add `--prerelease` to both install commands.
+To install a particular release, add `--version 0.2.2` to each command. A prerelease, such as `0.3.0-rc.1`, needs
+`--version` or `--prerelease`.
 
 ## The tools
 
