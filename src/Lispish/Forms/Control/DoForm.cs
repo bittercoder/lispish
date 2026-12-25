@@ -16,17 +16,9 @@ internal sealed class DoForm() : WaitingForm("do")
     public override Step Evaluate(EvalContext context, List form) => context.TailBody(form.Rest);
 
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress) =>
-        From(form.Rest, env, ref progress);
+        Bodies.Start(form.Rest, env, ref progress);
 
     public override Wait Resume(
         Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress) =>
-        From(((List)progress.State!).Rest, env, ref progress);
-
-    private static Wait From(List body, Environment env, ref Progress progress)
-    {
-        if (body.IsEmpty) return Wait.Tail(NilValue.Instance, env);
-        if (body.Rest.IsEmpty) return Wait.Tail(body.First, env);
-        progress.State = body;
-        return Wait.For(body.First, env);
-    }
+        Bodies.Next(env, ref progress);
 }

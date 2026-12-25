@@ -41,39 +41,38 @@ internal sealed class LetForm() : WaitingForm("let")
     public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
     {
         var bindings = Bindings(form, env);
-        if (!bindings.IsEmpty) return Value(bindings, env, ref progress);
+        if (!bindings.IsEmpty) return ForValue(bindings, env, ref progress);
 
         env = new Environment(env);
-        return Body(form.Rest.Rest, env, ref progress);
+        return Bodies.Start(form.Rest.Rest, env, ref progress);
     }
 
+    // It is binding while there is a scope for the name that is waited for, and in the body once there is none.
     public override Wait Resume(
-        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
-    {
-        var left = (List)progress.State!;
-        if (progress.Scope is not { } scope) return Body(left.Rest, env, ref progress);
+        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress) =>
+        progress.Scope is { } scope
+            ? Bound(evaluator, form, value, scope, ref env, ref progress)
+            : Bodies.Next(env, ref progress);
 
-        var name = ((Symbol)left.First).Name;
-        scope.Bind(name, evaluator.Named(value, name));
-        if (!left.Rest.Rest.IsEmpty) return Value(left.Rest.Rest, scope, ref progress);
-
-        (env, progress.Scope) = (scope, null);
-        return Body(form.Rest.Rest, env, ref progress);
-    }
-
-    private static Wait Value(List bindings, Environment outer, ref Progress progress)
+    // The first phase: the value of the name at the front of the bindings is waited for, in that name's scope.
+    private static Wait ForValue(List bindings, Environment outer, ref Progress progress)
     {
         NameAt(bindings);
         (progress.State, progress.Scope) = (bindings, new Environment(outer));
         return Wait.For(bindings.Rest.First, progress.Scope);
     }
 
-    private static Wait Body(List body, Environment env, ref Progress progress)
+    // The name is bound, and then there is the next name's value, or else the second phase, which is the body.
+    private static Wait Bound(Evaluator evaluator, List form, SExprBase value, Environment scope,
+        ref Environment env, ref Progress progress)
     {
-        if (body.IsEmpty) return Wait.Tail(NilValue.Instance, env);
-        if (body.Rest.IsEmpty) return Wait.Tail(body.First, env);
-        progress.State = body;
-        return Wait.For(body.First, env);
+        var bindings = (List)progress.State!;
+        var name = ((Symbol)bindings.First).Name;
+        scope.Bind(name, evaluator.Named(value, name));
+        if (!bindings.Rest.Rest.IsEmpty) return ForValue(bindings.Rest.Rest, scope, ref progress);
+
+        (env, progress.Scope) = (scope, null);
+        return Bodies.Start(form.Rest.Rest, env, ref progress);
     }
 
     private static List Bindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
