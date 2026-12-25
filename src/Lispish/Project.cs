@@ -22,6 +22,12 @@ internal sealed record Project(
     /// <summary>The version asked for, as it is written.</summary>
     public required StringValue RequiresWritten { get; init; }
 
+    /// <summary>The folder that holds the project file.</summary>
+    public string Folder => Path.GetDirectoryName(File)!;
+
+    /// <summary>The id and version of each package.</summary>
+    public IReadOnlyList<(string Id, string Version)> Listed => [.. Packages.Select(p => (p.Id.Value, p.Version.Value))];
+
     // Where the :packages clause is, for an error in loading them.
     private SExprBase? PackagesClause { get; init; }
 
@@ -99,7 +105,11 @@ internal sealed record Project(
     /// <exception cref="EvalException">
     /// The file is wrong, or is for another version of Lispish and cannot be read by this one.
     /// </exception>
-    public static Project Read(string file)
+    /// <param name="needsMain">
+    /// Whether the main file has to be there. Restoring does without, so that a container can restore before it copies the
+    /// program.
+    /// </param>
+    public static Project Read(string file, bool needsMain = true)
     {
         file = Path.GetFullPath(file);
         var text = System.IO.File.ReadAllText(file);
@@ -115,14 +125,14 @@ internal sealed record Project(
 
         var asked = form.Rest.OfType<List>()
             .FirstOrDefault(c => c is { IsEmpty: false, First: KeywordValue { Name: "lispish" } });
-        if (asked is null) return Judge(file, forms, form, null, met: true);
+        if (asked is null) return Judge(file, forms, form, null, met: true, needsMain);
 
         var (requires, written) = Version(asked);
         var met = requires.IsMetBy(LispishVersion.Current);
         Project? project = null;
         try
         {
-            project = Judge(file, forms, form, (requires, written), met);
+            project = Judge(file, forms, form, (requires, written), met, needsMain);
         }
         catch (EvalException) when (!met)
         {
@@ -139,7 +149,8 @@ internal sealed record Project(
 
     // Everything but whether this Lispish meets what is asked for.
     private static Project Judge(
-        string file, IReadOnlyList<SExprBase> forms, List form, (VersionRequirement, StringValue)? asked, bool met)
+        string file, IReadOnlyList<SExprBase> forms, List form, (VersionRequirement, StringValue)? asked, bool met,
+        bool needsMain)
     {
         var items = form.ToArray()[1..];
         var named = items is [Symbol, ..];
@@ -191,7 +202,7 @@ internal sealed record Project(
                 "Add the file to run, as in (:main \"app.lsp\").");
 
         var packages = found.GetValueOrDefault("packages");
-        return new Project(name, requires, packages is null ? [] : ReadPackages(packages), MainFile(main, file))
+        return new Project(name, requires, packages is null ? [] : ReadPackages(packages), MainFile(main, file, needsMain))
         {
             File = file, RequiresWritten = written, PackagesClause = packages
         };
@@ -276,7 +287,7 @@ internal sealed record Project(
         return packages;
     }
 
-    private static string MainFile(List clause, string project)
+    private static string MainFile(List clause, string project, bool needed)
     {
         if (clause is not { Count: 2 } || clause[1] is not StringValue { Value.Length: > 0 } path)
             throw Refuse(clause.Count == 2 ? clause[1] : clause, "project: :main takes one file, as in (:main \"app.lsp\")",
@@ -293,6 +304,7 @@ internal sealed record Project(
             throw Refuse(path, $"project: :main cannot be {FileName} itself", "Project runs itself",
                 "this is the project file", "Name the file that holds the program, as in (:main \"app.lsp\").");
         if (System.IO.File.Exists(main)) return OnDisk(main);
+        if (!needed) return main;
 
         var beside = Directory.Exists(Path.GetDirectoryName(main))
             ? Directory.GetFiles(Path.GetDirectoryName(main)!, "*.lsp").Select(f => Path.GetRelativePath(folder, f))
@@ -320,10 +332,9 @@ internal sealed record Project(
             var lockFile = Lispish.Restore.LockFile(this);
             (var main, stale) = Lispish.Restore.Find(this);
             if (main is not null)
-                Lispish.Packages.AddRestored(main, Lispish.Restore.Listed(this), Lispish.Restore.Resolved(lockFile));
+                Lispish.Packages.AddRestored(main, Listed);
             else
-                Lispish.Packages.Add(Lispish.Restore.Listed(this), Path.GetDirectoryName(File)!,
-                    System.IO.File.Exists(lockFile) ? lockFile : null);
+                Lispish.Packages.Add(Listed, Folder, System.IO.File.Exists(lockFile) ? lockFile : null);
             return;
         }
         catch (PackageException e)
@@ -337,8 +348,7 @@ internal sealed record Project(
                 + $"{Lispish.Restore.LockName} and .lispish.")
             : (failed.Reason, failed.Hint);
         // Thrown outside the catch, so that this is where it is seen to be raised from.
-        throw Refuse(PackagesClause!, failed.NeedsSdk ? $"package: {reason}" : failed.Message,
-            "Packages could not be loaded", reason, hint, cause: failed);
+        throw Refuse(PackagesClause!, $"package: {reason}", "Packages could not be loaded", reason, hint, cause: failed);
     }
 
     /// <summary>

@@ -200,4 +200,71 @@ public class RestoreTests(Feed feed) : IClassFixture<Feed>
         Assert.DoesNotContain("SDKs were found", errors);
         Assert.Contains("restoring packages needs the .NET SDK, and there is none here", errors);
     }
+
+    private string Versioned(string name, string version) =>
+        $$"""namespace {{feed.Id}}; public static class {{name}} { public static string Version => "{{version}}"; }""";
+
+    [PackageFact]
+    public void A_later_package_form_keeps_the_versions_the_lock_file_chose()
+    {
+        var id = $"{feed.Id}.Kept";
+        feed.Pack(id, "1.0.0", Versioned("Kept", "1.0.0"));
+        var folder = Make("kept", $"""
+            (package "{feed.Words}" "1.0.0")
+            (System.Console:WriteLine {feed.Id}.Kept:Version)
+            """, (id, "1.*"));
+        Assert.Equal(0, Restore("kept").Code);
+        feed.Pack(id, "1.1.0", Versioned("Kept", "1.1.0"));
+
+        // From the folder, and then from the cache with the lock file's versions.
+        Assert.Equal((0, "1.0.0", ""), Run("kept"));
+        Directory.Delete(Path.Combine(folder, ".lispish"), recursive: true);
+        Assert.Equal((0, "1.0.0", ""), Run("kept"));
+    }
+
+    [PackageFact]
+    public void A_later_package_that_needs_a_newer_dependency_says_which_is_loaded()
+    {
+        var id = $"{feed.Id}.Newer";
+        feed.Pack(id, "1.0.0", Versioned("Newer", "1.0.0"),
+            $"<PackageReference Include=\"{feed.Words}\" Version=\"1.1.0\" />");
+        Make("newer", $"(package \"{id}\" \"1.0.0\")", (feed.Greeter, "1.0.0"));
+        Assert.Equal(0, Restore("newer").Code);
+
+        var (code, _, errors) = Run("newer");
+        Assert.Equal(1, code);
+        Assert.Contains($"{feed.Words} 1.0.0 is already loaded, and 1.1.0 is needed", errors);
+    }
+
+    [PackageFact]
+    public void A_restored_folder_that_is_loaded_is_not_loaded_again()
+    {
+        var folder = Make("again", "", (feed.Greeter, "1.0.0"));
+        Assert.Equal(0, Restore("again").Code);
+        var project = Lispish.Project.Read(Path.Combine(folder, "project.lsp"));
+        var main = Lispish.Restore.Find(project).Main!;
+        try
+        {
+            Packages.AddRestored(main, project.Listed);
+            Directory.Delete(Path.Combine(folder, ".lispish"), recursive: true);
+            Packages.AddRestored(main, project.Listed);
+        }
+        finally
+        {
+            Packages.Forget(feed.Id);
+        }
+    }
+
+    [PackageFact]
+    public void Restoring_needs_only_the_project_and_its_lock_file()
+    {
+        var folder = Make("layers", Greet, (feed.Greeter, "1.0.0"));
+        Assert.Equal(0, Restore("layers").Code);
+        File.Delete(Path.Combine(folder, "app.lsp"));
+
+        var (code, _, errors) = Restore("layers", "--locked");
+        Assert.Equal((0, ""), (code, errors));
+        feed.Write("layers/app.lsp", Greet);
+        Assert.Equal((0, "hello Ada", ""), Run("layers", NoSdk("layers-cache")));
+    }
 }

@@ -21,9 +21,9 @@ internal static class Restore
     private sealed record Made(string Framework, Dictionary<string, string> Packages, string Lock);
 
     /// <summary>The lock file of a project, whether or not it exists.</summary>
-    public static string LockFile(Project project) => Path.Combine(Path.GetDirectoryName(project.File)!, LockName);
+    public static string LockFile(Project project) => Path.Combine(project.Folder, LockName);
 
-    private static string Folder(Project project) => Path.Combine(Path.GetDirectoryName(project.File)!, FolderName);
+    private static string Folder(Project project) => Path.Combine(project.Folder, FolderName);
 
     /// <summary>Runs <c>lispish restore</c> and returns the exit code.</summary>
     public static int Run(string path, bool locked, TextWriter output, TextWriter errors, bool color = false)
@@ -37,12 +37,12 @@ internal static class Restore
 
         try
         {
-            var project = Project.Read(file);
+            var project = Project.Read(file, needsMain: false);
             project.RequireRuntime();
             var count = project.Restore(locked);
             output.WriteLine(count == 0
                 ? "The project lists no packages, so there is nothing to restore."
-                : $"Restored {count} package{(count == 1 ? "" : "s")} into {FolderName}, and locked "
+                : $"Restored {Suggest.Plural(count, "package")} into {FolderName}, and locked "
                   + $"{(count == 1 ? "it" : "them")} in {LockName}.");
             return 0;
         }
@@ -68,7 +68,7 @@ internal static class Restore
             return 0;
         }
 
-        Packages.Publish(Listed(project), Path.GetDirectoryName(project.File)!, lockFile, locked, built =>
+        Packages.Publish(project.Listed, project.Folder, lockFile, locked, built =>
         {
             // Filled beside the folder and then put in its place, so that what is there is always whole.
             var made = folder + ".new";
@@ -77,12 +77,12 @@ internal static class Restore
                 if (Directory.Exists(left)) Directory.Delete(left, recursive: true);
             Copy(built, made);
             File.WriteAllText(Path.Combine(made, Note), JsonSerializer.Serialize(
-                new Made(Packages.Framework, Listed(project).ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
+                new Made(Packages.Framework, project.Listed.ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
             if (Directory.Exists(folder)) Directory.Move(folder, old);
             Directory.Move(made, folder);
             if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
         });
-        return Resolved(lockFile).Count;
+        return Count(lockFile);
     }
 
     /// <summary>
@@ -106,9 +106,9 @@ internal static class Restore
         if (made.Framework != Packages.Framework)
             return (null, $"the packages were restored for {made.Framework}, and this is {Packages.Framework}");
 
-        var listed = Listed(project).ToArray();
+        var listed = project.Listed;
         var before = new Dictionary<string, string>(made.Packages, StringComparer.OrdinalIgnoreCase);
-        if (listed.Length != before.Count
+        if (listed.Count != before.Count
             || listed.Any(p => !before.TryGetValue(p.Id, out var version) || version != p.Version))
             return (null, ":packages has changed since they were restored");
 
@@ -117,20 +117,14 @@ internal static class Restore
         return Hash(lockFile) == made.Lock ? (main, null) : (null, $"{LockName} has changed since they were restored");
     }
 
-    /// <summary>The version of every package in a lock file, those listed and those they depend on.</summary>
-    public static IReadOnlyDictionary<string, string> Resolved(string lockFile)
+    // How many packages a lock file holds, those listed and those they depend on.
+    private static int Count(string lockFile)
     {
-        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         using var document = JsonDocument.Parse(File.ReadAllText(lockFile));
-        foreach (var target in document.RootElement.GetProperty("dependencies").EnumerateObject())
-        foreach (var package in target.Value.EnumerateObject())
-            if (package.Value.TryGetProperty("resolved", out var version))
-                found[package.Name] = version.GetString()!;
-        return found;
+        return document.RootElement.GetProperty("dependencies").EnumerateObject()
+            .SelectMany(target => target.Value.EnumerateObject()).Select(package => package.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count();
     }
-
-    public static IReadOnlyList<(string Id, string Version)> Listed(Project project) =>
-        [.. project.Packages.Select(p => (p.Id.Value, p.Version.Value))];
 
     // Line endings aside, which git may change as it checks a file out.
     private static string Hash(string file) => Convert.ToHexString(

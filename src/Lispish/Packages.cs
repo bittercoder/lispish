@@ -28,11 +28,10 @@ internal static class Packages
     private const string CheckHint = "Check each id and version, and that nuget.config names the source that has them.";
 
     private static readonly Lock Loading = new();
+    // What has been asked for, as it was written, such as 1.*.
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
-    // The version of every package that has put something into the process, asked for or depended on.
+    // The version of every package that has been loaded, asked for or depended on. Whatever is restored later keeps to it.
     private static readonly Dictionary<string, string> Loaded = new(StringComparer.OrdinalIgnoreCase);
-    // The version of every package in the restored sets that have been loaded, those listed and those they depend on.
-    private static readonly Dictionary<string, string> Chosen = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<AssemblyDependencyResolver> Resolvers = [];
 
     /// <summary>The dotnet that a test has run in place of the real one.</summary>
@@ -71,47 +70,72 @@ internal static class Packages
     {
         lock (Loading)
         {
-            var wanted = new SortedDictionary<string, string>(References, StringComparer.OrdinalIgnoreCase);
-            var added = new List<(string Id, string Version)>();
-            foreach (var (id, version) in packages)
-            {
-                if (IsLoaded(id, version)) continue;
-                wanted[id] = version;
-                added.Add((id, version));
-            }
-
-            if (added.Count == 0) return;
-            Reporting(() => Load(Build(wanted, folder, lockFile)));
+            var added = packages.Where(p => !IsLoaded(p.Id, p.Version)).ToArray();
+            if (added.Length == 0) return;
+            Reporting(() => Load(BuildAgainstLoaded(added, folder, lockFile)));
             foreach (var (id, version) in added) References[id] = version;
         }
     }
 
     /// <summary>Loads what <see cref="Restore"/> put in a project's folder.</summary>
-    /// <param name="chosen">The version of every package that is there.</param>
-    public static void AddRestored(
-        string main, IReadOnlyList<(string Id, string Version)> listed, IReadOnlyDictionary<string, string> chosen)
+    public static void AddRestored(string main, IReadOnlyList<(string Id, string Version)> listed)
     {
         lock (Loading)
         {
             var added = listed.Where(p => !IsLoaded(p.Id, p.Version)).ToArray();
+            if (added.Length == 0) return;
             Reporting(() => Load(main));
             foreach (var (id, version) in added) References[id] = version;
-            foreach (var (id, version) in chosen) Chosen[id] = version;
         }
     }
 
-    // Whether this version is loaded: one that was asked for, or that a restored set holds. Another one cannot be.
+    // Whether this version is loaded: as it was asked for, or as it was chosen. Another one cannot be.
     private static bool IsLoaded(string id, string version)
     {
-        var chosen = Chosen.GetValueOrDefault(id);
-        if (chosen is not null && Normalised(chosen) == Normalised(version)) return true;
-        var existing = References.GetValueOrDefault(id) ?? chosen;
+        var asked = References.GetValueOrDefault(id);
+        var chosen = Loaded.GetValueOrDefault(id);
+        if (new[] { asked, chosen }.Any(v => v is not null && Normalised(v) == Normalised(version))) return true;
+        var existing = asked ?? chosen;
         if (existing is null) return false;
-        if (Normalised(existing) == Normalised(version)) return true;
         throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
         {
-            Hint = $"A program can load one version of a package. Ask for {id} {existing} instead."
+            Hint = asked is null
+                ? $"Ask for {id} {version} before anything that brings in {existing}."
+                : $"A program can load one version of a package. Ask for {id} {existing} instead."
         };
+    }
+
+    /// <summary>
+    /// For a test that loads packages in its own process, so that what is restored later there does not ask for them.
+    /// </summary>
+    public static void Forget(string prefix)
+    {
+        lock (Loading)
+            foreach (var known in new[] { References, Loaded })
+            foreach (var id in known.Keys.Where(id => id.StartsWith(prefix, StringComparison.Ordinal)).ToArray())
+                known.Remove(id);
+    }
+
+    // Builds what is added along with what is loaded, at the versions that are loaded, so that those are chosen again.
+    private static string BuildAgainstLoaded(
+        IReadOnlyList<(string Id, string Version)> added, string folder, string? lockFile)
+    {
+        var direct = new SortedDictionary<string, string>(References, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in References.Keys)
+            if (Loaded.TryGetValue(id, out var version)) direct[id] = version;
+        foreach (var (id, version) in added) direct[id] = version;
+        var all = new SortedDictionary<string, string>(Loaded, StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, version) in direct) all[id] = version;
+        try
+        {
+            return Build(all, folder, lockFile);
+        }
+        // NU1605 is NuGet refusing to go back to a version that a dependency has passed. Without the pins on
+        // dependencies it chooses the newer one, and loading it says which is in the way.
+        catch (PackageException e) when (all.Count > direct.Count && e.Reason.Contains("NU1605", StringComparison.Ordinal))
+        {
+            return Build(direct, folder, lockFile);
+        }
     }
 
     private static void Reporting(Action action)
@@ -293,8 +317,31 @@ internal static class Packages
     {
         var host = TestHost.Value
             ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
-        // Asked first: where only a runtime is installed, dotnet says of a build whatever it likes, and at length.
-        if (!HasSdk(host)) throw NoSdk();
+        var result = Run(host, arguments, directory);
+        if (result is { Status: 0 }) return;
+        // Asked only now: where only a runtime is installed, dotnet says of a build whatever it likes, and at length.
+        if (result is null || !HasSdk(host, directory)) throw NoSdk();
+
+        var said = result.Value.Output + result.Value.Errors;
+        var reasons = said.Split('\n')
+            .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+            .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Split(" [")[0].Trim())
+            // What NuGet leaves MSBuild to say of a reference that it could not read.
+            .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
+                ? "NuGet could not read an id or a version, and did not say which"
+                : reason)
+            .Distinct()
+            .ToArray();
+        throw new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
+    }
+
+    private static bool HasSdk(string host, string directory) =>
+        Run(host, ["--list-sdks"], directory) is { } listed
+        && (listed.Status != 0 || !string.IsNullOrWhiteSpace(listed.Output));
+
+    // Runs dotnet and waits for it. Null if it could not be started.
+    private static (int Status, string Output, string Errors)? Run(string host, string[] arguments, string directory)
+    {
         var start = new ProcessStartInfo(host, arguments)
         {
             WorkingDirectory = directory,
@@ -303,42 +350,34 @@ internal static class Packages
             RedirectStandardInput = true // what is typed is for the program
         };
 
-        using (var process = Process.Start(start)!)
+        Process started;
+        try
         {
-            process.StandardInput.Close();
-            var errors = process.StandardError.ReadToEndAsync();
-            var outputTask = process.StandardOutput.ReadToEndAsync();
-            if (!process.WaitForExit(Timeout()))
-            {
-                // dotnet starts others, such as the build server, which hold the pipes open.
-                process.Kill(entireProcessTree: true);
-                throw new PackageException(
-                    $"dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; "
-                    + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it may take")
-                {
-                    Hint = "Check that the package sources can be reached, or allow it longer."
-                };
-            }
+            started = Process.Start(start)!;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
 
-            process.WaitForExit(); // for the output to be complete
-            var output = outputTask.Result;
-            if (process.ExitCode == 0) return;
-
-            var reasons = (output + errors.Result).Split('\n')
-                .Where(line => line.Contains(": error ", StringComparison.Ordinal))
-                .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Split(" [")[0].Trim())
-                // What NuGet leaves MSBuild to say of a reference that it could not read.
-                .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
-                    ? "NuGet could not read an id or a version, and did not say which"
-                    : reason)
-                .Distinct()
-                .ToArray();
+        using var process = started;
+        process.StandardInput.Close();
+        var errors = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(Timeout()))
+        {
+            // dotnet starts others, such as the build server, which hold the pipes open.
+            process.Kill(entireProcessTree: true);
             throw new PackageException(
-                reasons.Length > 0 ? string.Join("; ", reasons) : (output + errors.Result).Trim())
+                $"dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; "
+                + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it may take")
             {
-                Hint = CheckHint
+                Hint = "Check that the package sources can be reached, or allow it longer."
             };
         }
+
+        process.WaitForExit(); // for the output to be complete
+        return (process.ExitCode, output.Result, errors.Result);
     }
 
     private static PackageException NoSdk() =>
@@ -348,32 +387,6 @@ internal static class Packages
             Hint = "List the package in :packages of a project.lsp, run lispish restore where the .NET SDK is, and run "
                 + "the project here. Or install the .NET SDK here, with dotnet on the PATH."
         };
-
-    private static bool HasSdk(string host)
-    {
-        var start = new ProcessStartInfo(host, ["--list-sdks"])
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true // what is typed is for the program
-        };
-        Process started;
-        try
-        {
-            started = Process.Start(start)!;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return false;
-        }
-
-        using var process = started;
-        process.StandardInput.Close();
-        _ = process.StandardError.ReadToEndAsync();
-        var listed = process.StandardOutput.ReadToEndAsync();
-        if (!process.WaitForExit(Timeout())) process.Kill(entireProcessTree: true);
-        return !process.HasExited || process.ExitCode != 0 || !string.IsNullOrWhiteSpace(listed.Result);
-    }
 
     // Loads every assembly in the output folder, taking the one for this machine where there are several.
     private static void Load(string main)
@@ -390,8 +403,8 @@ internal static class Packages
 
         // Checked before any is loaded, so that a conflict changes nothing. The package's version is compared, as the
         // assembly's is often the same from one release to the next.
-        var packages = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
-        foreach (var (id, version) in packages)
+        var resolved = PackagesIn(Path.ChangeExtension(main, ".deps.json"));
+        foreach (var (id, version, _) in resolved.Where(p => p.HasAssets))
         {
             if (Loaded.TryGetValue(id, out var existing) && existing != version)
                 throw new PackageException(
@@ -429,20 +442,19 @@ internal static class Packages
             throw;
         }
 
-        foreach (var (id, version) in packages) Loaded[id] = version;
+        foreach (var (id, version, _) in resolved) Loaded[id] = version;
     }
 
-    // The packages that have an assembly or a native library to load, with the versions that were chosen.
-    private static (string Id, string Version)[] PackagesIn(string deps)
+    // Every package that was chosen, and whether it has an assembly or a native library to load.
+    private static (string Id, string Version, bool HasAssets)[] PackagesIn(string deps)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(deps));
         return document.RootElement.GetProperty("targets").EnumerateObject()
             .SelectMany(target => target.Value.EnumerateObject())
-            .Where(library => new[] { "runtime", "runtimeTargets", "native" }
-                .Any(kind => library.Value.TryGetProperty(kind, out _)))
-            .Select(library => library.Name.Split('/'))
-            .Where(name => name[0] != "Packages") // the project that was built
-            .Select(name => (name[0], name[1]))
+            .Select(library => (Name: library.Name.Split('/'), HasAssets: new[] { "runtime", "runtimeTargets", "native" }
+                .Any(kind => library.Value.TryGetProperty(kind, out _))))
+            .Where(library => library.Name[0] != "Packages") // the project that was built
+            .Select(library => (library.Name[0], library.Name[1], library.HasAssets))
             .ToArray();
     }
 }
