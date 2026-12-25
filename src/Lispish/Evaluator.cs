@@ -292,12 +292,6 @@ public sealed partial class Evaluator
                         case "cond" when !IsRedefined(special, env):
                             expr = SelectClause(list, env);
                             continue;
-                        case "and":
-                        case "or":
-                            var (deciding, decided) = EvalAndOr(list, env, stopWhen: special.Name == "or");
-                            if (decided) return Result(deciding);
-                            expr = deciding;
-                            continue;
                         case "let" when !IsRedefined(special, env):
                             (expr, env) = EnterLet(list, env);
                             continue;
@@ -492,23 +486,6 @@ public sealed partial class Evaluator
     private static void CheckCond(List form, Environment env)
     {
         if (form.Count % 2 == 0) throw BadCond(form, env);
-    }
-
-    // (and expr...) and (or expr...) stop at the first value that decides the answer, which is false for "and" and
-    // true for "or", and return it. If none before the last does, the last expression is returned unevaluated, to be
-    // evaluated in tail position.
-    private (SExprBase Result, bool Decided) EvalAndOr(List form, Environment env, bool stopWhen)
-    {
-        var rest = form.Rest;
-        if (rest.IsEmpty) return (stopWhen ? NilValue.Instance : Boolean(true), true);
-
-        for (; !rest.Rest.IsEmpty; rest = rest.Rest)
-        {
-            var value = Eval(rest.First, env);
-            if (IsTruthy(value) == stopWhen) return (value, true);
-        }
-
-        return (rest.First, false);
     }
 
     // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body

@@ -69,6 +69,8 @@ public class FormRegistryTests
     [Theory]
     [InlineData("if")]
     [InlineData("do")]
+    [InlineData("and")]
+    [InlineData("or")]
     public void TheControlFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 

@@ -69,8 +69,8 @@ public sealed partial class Evaluator
         ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = ControlForms.If },
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order."),
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is."),
-        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one."),
-        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one."),
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = ControlForms.And },
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = ControlForms.Or },
         ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = ControlForms.Do }
     };
 
