@@ -298,7 +298,6 @@ src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :match
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :{keyword} expects a count of zero or more", expression.Position)
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :{keyword} needs a value", option.Position)
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: unknown option {option.ToSyntax()}", option.Position)
-src/Lispish/Evaluator.Raise.cs | throw Observed(form, Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position))
 src/Lispish/Evaluator.Raise.cs | throw new EvalException( "check-on-error expects (check-on-error parameter test expected expression)", form.Position)
 src/Lispish/Evaluator.Raise.cs | throw new EvalException( $"raise-error: :exception expects an exception, got {value.ToSyntax()}", form[i + 1].Position)
 src/Lispish/Evaluator.Raise.cs | throw new EvalException(RaiseUsage, form.Position)

@@ -477,7 +477,7 @@ public sealed partial class Evaluator
         catch (EvalException e) when (e.InnerException is null)
         {
             if (IsTruthy(await Carry(EvalAsync(form[2], env, tail: false)))) throw;
-            throw ArgumentBlamed(form, await Carry(EvalAsync(form[3], env, tail: false)), env);
+            return BlameArgument(form, await Carry(EvalAsync(form[3], env, tail: false)), env);
         }
     }
 

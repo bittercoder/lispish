@@ -1,0 +1,13 @@
+error: Bad argument
+  ┌─ check-on-error.lsp:3:4
+  │
+3 │ (f "two")
+  │    ^^^^^ this is a String
+
+The f function expects this argument to be:
+
+    a number
+
+But this argument has this value:
+
+    "two"

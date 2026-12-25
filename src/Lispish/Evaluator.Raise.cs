@@ -154,13 +154,14 @@ public sealed partial class Evaluator
         catch (EvalException e) when (e.InnerException is null)
         {
             if (IsTruthy(Eval(form[2], env))) throw;
-            throw ArgumentBlamed(form, Eval(form[3], env), env);
+            return BlameArgument(form, Eval(form[3], env), env);
         }
     }
 
-    // What check-on-error raises once its test has failed too.
-    private EvalException ArgumentBlamed(List form, SExprBase expected, Environment env) =>
-        Observed(form, Blamed(new Raised { Expected = (expected as StringValue)?.Value }, form[1], env).Error(form.Position));
+    // What check-on-error raises once its test has failed too. It throws here rather than in the catch, so that the
+    // stack says where.
+    private SExprBase BlameArgument(List form, SExprBase expected, Environment env) =>
+        throw Observed(form, Blamed(new Raised { Expected = (expected as StringValue)?.Value }, form[1], env).Error(form.Position));
 }
 
 // What a raise-error was given.
