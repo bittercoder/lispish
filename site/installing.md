@@ -12,8 +12,8 @@ on NuGet.org, because publishing there isn't set up yet. Install them from the f
 Download both packages into a folder named `packages`, then install from that folder:
 
 ```sh
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.1/lispish.0.1.1.nupkg
-curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.1/lispish-web.0.1.1.nupkg
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.2.0/lispish.0.2.0.nupkg
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.2.0/lispish-web.0.2.0.nupkg
 dotnet tool install --global lispish --source ./packages
 dotnet tool install --global lispish-web --source ./packages
 ```
@@ -21,7 +21,7 @@ dotnet tool install --global lispish-web --source ./packages
 Without `--source`, the install fails with `lispish is not found in NuGet feeds`. With the .NET 10 SDK, it fails with
 `Settings file 'DotnetToolSettings.xml' was not found in the package`.
 
-For another release, replace `0.1.1` in both URLs. Each URL has it twice. For a prerelease, such as `0.1.0-rc.1`, also
+For another release, replace `0.2.0` in both URLs. Each URL has it twice. For a prerelease, such as `0.2.0-rc.1`, also
 add `--prerelease` to both install commands.
 
 ## The tools
@@ -44,7 +44,7 @@ Both images are on GitHub's container registry, for x64 and Arm.
 Both start in `/app`, and their arguments go to the tool. To run a file in the current folder:
 
 ```sh
-docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.1 hello.lsp
+docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.2 hello.lsp
 ```
 
 A release `1.2.3` is tagged `1.2.3`, `1.2` and `1`. The shorter tags move to newer releases. A prerelease only has its
@@ -55,12 +55,12 @@ own tag, and there's no `latest` tag.
 [`lispish new web`](projects.md#starting-a-project) writes these files for you. To do it by hand, make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
-FROM ghcr.io/bittercoder/lispish:0.1 AS build
+FROM ghcr.io/bittercoder/lispish:0.2 AS build
 COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .
 
-FROM ghcr.io/bittercoder/lispish-web:0.1
+FROM ghcr.io/bittercoder/lispish-web:0.2
 COPY --from=build /app .
 ```
 

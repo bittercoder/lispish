@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.2.0
+
+### Upgrading from 0.1
+
+A project that says `(:lispish "0.1")` doesn't run on 0.2. Install the 0.2.0 tools, run `lispish upgrade` in the
+project, then `lispish check` and `lispish test`. Change the image tags in your Dockerfiles from `:0.1` to `:0.2`;
+`lispish upgrade` lists them. See [Upgrading](https://bittercoder.github.io/lispish/upgrading.html) and
+[Installing a release](https://bittercoder.github.io/lispish/installing.html).
+
+### Added
+
+- `lispish new console` and `lispish new web` make a project with a test and a Dockerfile.
+- `lispish check` reports mistakes without running the program.
+- `lispish test` runs tests written with `deftest` and `is`, from the new `lispish.testing` module.
+- `lispish upgrade` moves a project to the version of Lispish you have.
+- `lispish publish` makes a folder that runs with no .NET SDK.
+- `lispish-web` has `check`, `test` and `publish` too. Publish a web program with `lispish-web publish`, because
+  `lispish publish` refuses it.
+- `deprecate` keeps an old name working and warns its callers. The editor warns at each use and can write the
+  replacement.
+- The editor reports a `require` or `load` of a file that isn't there.
+
+### Changed
+
+- `lispish fmt` passes over hidden files and folders, `bin`, `obj`, `node_modules` and published folders when you give
+  it a folder. It reports a folder that it can't read.
+- `new`, `check`, `test`, `upgrade` and `publish` are now commands of `lispish`. To run a file or folder with one of
+  those names, write it as a path, such as `./test`. The same goes for `check`, `test` and `publish` with
+  `lispish-web`.
+- `await` now works in the arguments of `raise-error`, `check-on-error`, `names`, `namespaces`, `types`, `reflect`,
+  `require`, `extend`, `raise-event`, `macroexpand` and `reify`.
+- `macroexpand-all` now expands macros in class, interface and union methods, `reify`, attribute arguments, constructor
+  bases, `catch` patterns and parameter defaults. It leaves names and data, such as a `:refer` list, as they are.
+- `lispish restore --locked` no longer says that it wrote the lock file.

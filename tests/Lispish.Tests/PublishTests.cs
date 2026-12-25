@@ -3,6 +3,8 @@ namespace Lispish.Tests;
 /// <summary><c>lispish publish</c>: a folder that holds what a program needs to run, and nothing to build it with.</summary>
 public sealed class PublishTests : IDisposable
 {
+    private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
+
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
@@ -22,7 +24,7 @@ public sealed class PublishTests : IDisposable
 
     private void Project(string main = "(require \"lib.lsp\")\n(System.Environment:Exit (answer))")
     {
-        _folder.Write("app/project.lsp", "(project app (:lispish \"0.1\") (:main \"src/app.lsp\"))");
+        _folder.Write("app/project.lsp", $"(project app (:lispish \"{Today}\") (:main \"src/app.lsp\"))");
         _folder.Write("app/src/app.lsp", main);
         _folder.Write("app/src/lib.lsp", "(define (answer) 7)");
     }
@@ -276,7 +278,7 @@ public sealed class PublishTests : IDisposable
         Project();
         _folder.Write("shared.lsp", "1");
         _folder.Write("app/tests/run.lsp", "1");
-        _folder.Write("app/project.lsp", $"(project app (:lispish \"0.1\") (:main \"{main}\"))");
+        _folder.Write("app/project.lsp", $"(project app (:lispish \"{Today}\") (:main \"{main}\"))");
 
         var (code, _, errors) = Publish("out");
 

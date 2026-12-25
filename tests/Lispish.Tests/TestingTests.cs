@@ -3,6 +3,8 @@ namespace Lispish.Tests;
 /// <summary><c>lispish test</c> and the module <c>lispish.testing</c>.</summary>
 public sealed class TestingTests : IDisposable
 {
+    private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
+
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
@@ -17,7 +19,7 @@ public sealed class TestingTests : IDisposable
 
     private void Project()
     {
-        _folder.Write("project.lsp", "(project demo (:lispish \"0.1\") (:main \"app.lsp\"))");
+        _folder.Write("project.lsp", $"(project demo (:lispish \"{Today}\") (:main \"app.lsp\"))");
         _folder.Write("app.lsp", "(Console:WriteLine \"the program ran\")\n(exit 3)");
         _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
     }

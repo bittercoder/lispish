@@ -1,10 +1,11 @@
 # Upgrading
 
 `lispish upgrade` moves a [project](projects.md) to the version of Lispish you have installed. Update the tool, then
-upgrade, check and test:
+upgrade, check and test. `./packages` holds the new release's
+package, [downloaded](installing.md#installing-the-tools) as for a first install:
 
 ```sh
-dotnet tool update --global lispish
+dotnet tool update --global lispish --source ./packages
 lispish upgrade
 lispish check
 lispish test

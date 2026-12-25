@@ -6,9 +6,9 @@
     <!-- A program built for one release runs on a machine that has only a later one. -->
     <RollForward>Major</RollForward>
     <!-- The version of every project, and what lispish says it is. A release build passes its tag's number in place of
-         this, as -p:LispishVersion=0.2.0 or -p:LispishVersion=0.2.0-rc.1. It is not -p:Version, which a host that
+         this, as -p:LispishVersion=0.3.0 or -p:LispishVersion=0.3.0-rc.1. It is not -p:Version, which a host that
          builds Lispish as part of itself sets to its own. -->
-    <LispishVersion>0.1.0</LispishVersion>
+    <LispishVersion>0.2.0</LispishVersion>
     <Version>$(LispishVersion)</Version>
     <InformationalVersion>$(LispishVersion)</InformationalVersion>
     <!-- What the released packages say about where they are from. -->

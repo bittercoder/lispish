@@ -34,7 +34,8 @@ Text that doesn't parse is an error:
 
 ## Command line and REPL
 
-`lispish fmt` formats files. It takes files and folders, and formats every `.lsp` file under a folder. From a
+`lispish fmt` formats files. It takes files and folders, and formats the `.lsp` files under a folder. It passes over hidden files and
+folders, `bin`, `obj`, `node_modules` and [published folders](publishing.md). From a
 [source checkout](getting-started.md):
 
 ```sh

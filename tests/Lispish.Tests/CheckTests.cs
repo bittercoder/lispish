@@ -3,6 +3,8 @@ namespace Lispish.Tests;
 /// <summary><c>lispish check</c>, which reports what can be found wrong without running the program.</summary>
 public sealed class CheckTests : IDisposable
 {
+    private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
+
     private readonly ScriptFolder _folder = new();
     public void Dispose() => _folder.Dispose();
 
@@ -15,7 +17,7 @@ public sealed class CheckTests : IDisposable
 
     private void Project(string main = "(define (main) 1)")
     {
-        _folder.Write("project.lsp", "(project demo (:lispish \"0.1\") (:main \"app.lsp\"))");
+        _folder.Write("project.lsp", $"(project demo (:lispish \"{Today}\") (:main \"app.lsp\"))");
         _folder.Write("app.lsp", main);
     }
 
@@ -164,7 +166,7 @@ public sealed class CheckTests : IDisposable
     [Fact]
     public void A_wrong_project_file_is_reported()
     {
-        _folder.Write("project.lsp", "(project demo (:lispish \"0.1\"))");
+        _folder.Write("project.lsp", $"(project demo (:lispish \"{Today}\"))");
 
         var (code, _, problems) = Check();
 
