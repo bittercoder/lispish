@@ -116,6 +116,7 @@ public sealed partial class Evaluator
         if (args.Length < required || (!closure.TakesMore && args.Length > positional))
             throw WrongArity(closure, args.Length, at, call);
 
+        closure.Deprecated.Value?.Invoke(at);
         var scope = new Environment(closure.Environment)
         {
             Frame = closure.IsLambda ? Frame.Lambda : Frame.Call, Closure = closure, Call = call, CalledAt = at

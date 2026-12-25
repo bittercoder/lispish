@@ -11,6 +11,9 @@ namespace Lispish;
 public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SExprBase> Body, Environment Environment)
     : AtomBase
 {
+    // Told where it is expanded, once it has been deprecated.
+    internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
+
     /// <summary>The leading string of its body, which says what it does; null if it has none.</summary>
     public string? Doc { get; init; }
 
@@ -262,7 +265,7 @@ public sealed partial class Evaluator
     // The code to evaluate in place of a call of a macro.
     private SExprBase Expand(MacroValue macro, List call, Environment env)
     {
-        WarnIfDeprecated(macro, call.Position);
+        macro.Deprecated.Value?.Invoke(call.Position);
         var generation = Volatile.Read(ref _macroGeneration);
         var forAsync = _expandForAsync;
         if (PerEvaluator<List, Expansion>.TryGet(call, this, out var known) && known.Macro == (object)macro

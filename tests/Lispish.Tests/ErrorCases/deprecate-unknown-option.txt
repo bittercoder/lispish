@@ -2,12 +2,6 @@ error: Unknown option
   ┌─ deprecate-unknown-option.lsp:2:29
   │
 2 │ (deprecate old :since "0.2" :instead car)
-  │                             ^^^^^^^^ not an option of deprecate
-
-deprecate has no :instead option
-
-This argument has this value:
-
-    :instead
+  │                             ^^^^^^^^ deprecate has no :instead option
 
 Its options are :since and :use.

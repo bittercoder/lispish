@@ -5,6 +5,9 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record BuiltinFunction(string Name, Func<IReadOnlyList<SExprBase>, SourcePosition, SExprBase> Body) : AtomBase
 {
+    // Told where it is applied, once it has been deprecated.
+    internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
+
     /// <summary>
     /// What the function does when given exactly two arguments, if that is worth a route of its own: it saves
     /// allocating an argument array. It must give the same result as <see cref="Body"/> would.

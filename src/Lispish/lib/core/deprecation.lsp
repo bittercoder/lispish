@@ -15,9 +15,7 @@
                 (unless (empty? left)
                   (let (word (first left))
                     (unless (or (= word :since) (= word :use))
-                      (raise-error (str "deprecate has no " word " option") :title "Unknown option"
-                                   :blame options :item i :label "not an option of deprecate"
-                                   :hint "Its options are :since and :use."))
+                      (%unknown-option "deprecate" word (list :since :use) nil))
                     (when (empty? (rest left))
                       (raise-error (str "deprecate: " word " has no value") :title "Missing value"
                                    :blame options :item i :label "nothing follows this"

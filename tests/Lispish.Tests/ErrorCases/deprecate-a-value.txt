@@ -1,0 +1,9 @@
+error: Cannot be deprecated
+  ┌─ deprecate-a-value.lsp:2:12
+  │
+2 │ (deprecate limit :since "0.2")
+  │            ^^^^^ using this cannot warn
+
+deprecate: limit is not a function or a macro; it is 3
+
+Only using a function or a macro warns. To deprecate a value, give it by a function, as in (define (limit) ...).

@@ -1,10 +1,7 @@
-using System.Runtime.CompilerServices;
-
 namespace Lispish;
 
-// (deprecate name ...), in lib/core, keeps a deprecated name working and says once that it is used. What is looked for
-// on the way to a call is kept to what a program that deprecates nothing would not notice: a function is replaced by one
-// that says so and then calls it, and a macro or a generic function is told apart by a test that fails at once.
+// (deprecate name ...), in lib/core, keeps a deprecated name working and says once that it is used. What is deprecated
+// is given a notice where it is, which is looked for where it is applied, so it is called as it always was.
 public sealed partial class Evaluator
 {
     /// <summary>
@@ -18,63 +15,43 @@ public sealed partial class Evaluator
         public int Told;
     }
 
-    // Null until a macro is deprecated.
-    private ConditionalWeakTable<MacroValue, Notice>? _deprecatedMacros;
-
     private void Warn(Notice notice, SourcePosition at)
     {
-        if (Interlocked.Exchange(ref notice.Told, 1) == 1) return;
+        if (Volatile.Read(ref notice.Told) == 1 || Interlocked.Exchange(ref notice.Told, 1) == 1) return;
         var name = SourceStore.Find(at)?.Name ?? at.File;
         var where = at.IsKnown ? $" (used at {name ?? "input"}:{at.Line}:{at.Column})" : "";
         DeprecationWarning(notice.Deprecation.Message(notice.Deprecation.Name) + where);
     }
 
-    private void WarnIfDeprecated(MacroValue macro, SourcePosition at)
-    {
-        if (_deprecatedMacros is { } deprecated && deprecated.TryGetValue(macro, out var notice)) Warn(notice, at);
-    }
-
     private void DefineDeprecation() => DefineBuiltin("%deprecated", args =>
     {
         var (name, value) = ((Symbol)args[0], args[1]);
-        var notice = new Notice(new Deprecation(
-            name.ToSyntax(), ((StringValue)args[2]).Value, args[3] is NilValue ? null : args[3], _loadingCore));
+        var notice = new Notice(new Deprecation(name.ToSyntax(), ((StringValue)args[2]).Value,
+            args[3] is NilValue ? null : args[3], EmbeddedSources.IsEmbedded(name.Position.SourceId)));
+        var warn = new Aside<Action<SourcePosition>?>(at => Warn(notice, at));
+        // A copy is marked, so that the other names that what is deprecated is bound to do not warn: the replacement
+        // is often the very function the old name stood for. A generic function is kept, as methods are added to it.
         switch (value)
         {
-            case MacroValue macro:
-                LazyInitializer.EnsureInitialized(ref _deprecatedMacros).AddOrUpdate(macro, notice);
-                return macro;
+            case MacroValue macro: return macro with { Deprecated = warn };
+            case BuiltinFunction builtin: return builtin with { Deprecated = warn };
+            case ClosureValue closure: return closure with { Deprecated = warn };
             case GenericFunction generic:
-                generic.Deprecated = at => Warn(notice, at);
+                generic.Deprecated = warn.Value;
                 return generic;
-            case BuiltinFunction builtin:
-                return builtin with
-                {
-                    Binary = null,
-                    Body = (given, at) =>
-                    {
-                        Warn(notice, at);
-                        return builtin.Body(given, at);
-                    },
-                    Start = (given, at, call) =>
-                    {
-                        Warn(notice, at);
-                        return builtin.Start is { } start ? start(given, at, call) : builtin.Body(given, at);
-                    }
-                };
-            case ClosureValue closure:
-                return new BuiltinFunction(closure.Name ?? name.Name, (given, at) => Call(given, at, null))
-                {
-                    Start = Call, Doc = closure.Doc, Signature = string.Join(' ', closure.Written())
-                };
-
-                SExprBase Call(IReadOnlyList<SExprBase> given, SourcePosition at, List? written)
-                {
-                    Warn(notice, at);
-                    return Invoke(closure, [..given], at, written);
-                }
             default:
-                return value;
+                throw CannotWarn(name, value);
         }
     });
+
+    private static EvalException CannotWarn(Symbol name, SExprBase value) =>
+        new($"deprecate: {name.ToSyntax()} is not a function or a macro", name.Position)
+        {
+            Details = new Diagnostic("Cannot be deprecated")
+            {
+                Primary = new Label(name.Position, "using this cannot warn"),
+                Text = $"deprecate: {name.ToSyntax()} is not a function or a macro; it is {value.ToSyntax()}",
+                Hint = $"Only using a function or a macro warns. To deprecate a value, give it by a function, as in (define ({name.ToSyntax()}) ...)."
+            }
+        };
 }

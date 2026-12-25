@@ -339,8 +339,9 @@ public sealed partial class Evaluator
                 if (_depth == 0) CheckNesting(expanded, list.Position);
 
                 // Two arguments to a built-in that has a route for them need no argument array.
-                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary })
+                if (list.Count == 3 && callee is BuiltinFunction { Binary: { } binary } direct)
                 {
+                    direct.Deprecated.Value?.Invoke(list.Position);
                     var left = Eval(list[1], env);
                     var right = Eval(list[2], env);
                     return Result(CallBinary(binary, left, right, list));

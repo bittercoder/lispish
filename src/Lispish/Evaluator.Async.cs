@@ -149,8 +149,9 @@ public sealed partial class Evaluator
                             {
                                 var function = await Carry(EvalAsync(call.First, env, tail: false));
                                 var (callee, args, written) = await Carry(Arguments(function, call, env));
-                                if (callee is BuiltinFunction { Async: { } next })
+                                if (callee is BuiltinFunction { Async: { } next } deferred)
                                 {
+                                    deferred.Deprecated.Value?.Invoke(call.Position);
                                     (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
                                     expanded = null;
                                     expansions = 0;

@@ -27,8 +27,9 @@ library's version. `:use` is the replacement: a name, or a string such as `"the 
 Warning: 'area' is deprecated since 1.4: use surface instead (used at app.lsp:6:1)
 ```
 
-A function, macro or generic function warns when it runs. A value made with `define`, such as a number, is only
-reported by `check` and your editor.
+Only a function, a macro or a generic function can be deprecated, as using one is what warns. A value such as a number
+is an error. To deprecate a value, give it by a function. Only the deprecated name of a function or a macro warns, so
+`(define surface area)` can be followed by deprecating `area`.
 
 In a [module](modules.md), put `deprecate` in the module's file and keep exporting the name. Those who require it are
 warned. You can't deprecate a special form such as `if`.

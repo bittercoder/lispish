@@ -209,6 +209,7 @@ public sealed partial class Evaluator
     private static SExprBase CallBuiltin(
         BuiltinFunction builtin, SExprBase[] args, SourcePosition at, List? call = null)
     {
+        builtin.Deprecated.Value?.Invoke(at);
         try
         {
             return builtin.Start is { } start ? start(args, at, call) : builtin.Body(args, at);

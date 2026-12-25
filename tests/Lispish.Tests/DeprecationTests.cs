@@ -82,12 +82,36 @@ public sealed class DeprecationTests : IDisposable
         Assert.Single(run.Warnings);
     }
 
-    [Fact]
-    public void A_value_is_left_as_it_is()
+    [Theory]
+    [InlineData("(define limit 3)", "limit")]
+    [InlineData("(define limit (list 1))", "limit")]
+    public void What_cannot_warn_cannot_be_deprecated(string definition, string name)
     {
-        var run = Run("(define limit 3)\n(deprecate limit :since \"0.2\")\n(say (+ limit 1))");
-        Assert.Equal((0, "4;", ""), (run.Code, run.Log, run.Errors));
+        var run = Run($"{definition}\n(deprecate {name} :since \"0.2\")");
+        Assert.Equal(1, run.Code);
+        Assert.Contains($"deprecate: {name} is not a function or a macro", run.Errors);
+    }
+
+    [Theory]
+    [InlineData("(define (area x) x)\n(define surface area)")]
+    [InlineData("(defmacro area (x) x)\n(define surface area)")]
+    public void Only_the_deprecated_name_of_a_function_warns(string definitions)
+    {
+        var run = Run($"{definitions}\n(deprecate area :since \"0.2\" :use surface)\n(say (surface 1))");
+        Assert.Equal((0, "1;", ""), (run.Code, run.Log, run.Errors));
         Assert.Empty(run.Warnings);
+    }
+
+    [Theory]
+    [InlineData("(define (old x) x)", "(old 1)")]
+    [InlineData("(define-async (old x) x)", "(await (old 1))")]
+    [InlineData("(define old +)", "(old 1 0)")]
+    public void Deprecating_keeps_what_kind_of_function_it_is(string definition, string use)
+    {
+        var run = Run($"{definition}\n(define before (str old))\n(deprecate old :since \"0.2\")\n" +
+            $"(say (= before (str old)))\n(define-async (go) (await (identity {use})))\n(say {use})");
+        Assert.Equal((0, "true;1;", ""), (run.Code, run.Log, run.Errors));
+        Assert.Single(run.Warnings);
     }
 
     [Fact]
