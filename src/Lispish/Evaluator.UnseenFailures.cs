@@ -31,14 +31,24 @@ public sealed partial class Evaluator
     private readonly System.Collections.Concurrent.ConcurrentDictionary<Task, bool> _running = new();
 
     /// <summary>
-    /// Waits, for no longer than this, until the go blocks have finished and each process has ended or is waiting for a
-    /// message, so that what fails in them has been told of.
+    /// Waits until the go blocks have finished and each process has ended or is waiting for a message, so that what fails
+    /// in them has been told of. Only time in which there were threads to run them counts against the limit, as a busy
+    /// machine can keep a block waiting for its turn. It gives up after fifteen times the limit however busy it is.
     /// </summary>
     internal void Settle(TimeSpan limit)
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        while ((_running.Keys.Any(t => !t.IsCompleted) || _processes is { IsBusy: true }) && clock.Elapsed < limit)
-            Thread.Sleep(5);
+        var turn = TimeSpan.FromMilliseconds(50);
+        for (var had = TimeSpan.Zero; Pending() && had < limit; had += turn)
+        {
+            // Done only once the pool has run a timer and what waits for it, which is what a go block needs of it.
+            var given = Task.Run(() => Task.Delay(turn));
+            while (!given.Wait(5))
+                if (!Pending() || clock.Elapsed >= limit * 15) return;
+        }
+
+        // A task stays listed until what failed in it has been noted, which is after it has completed.
+        bool Pending() => !_running.IsEmpty || _processes is { IsBusy: true };
     }
 
     private sealed class UnseenFailure(Func<bool> seen, Action tell)
@@ -133,18 +143,19 @@ public sealed partial class Evaluator
         if (task.IsCompletedSuccessfully || task.IsCanceled || EmbeddedSources.IsEmbedded(at.SourceId)) return;
 
         var seen = TaskSight.Watch(task);
-        if (!task.IsCompleted)
+        if (task.IsCompleted)
         {
-            _running[task] = true;
-            task.ContinueWith(done => _running.TryRemove(done, out _), CancellationToken.None,
-                TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            if (task.IsFaulted) Failed(task);
+            return;
         }
 
-        if (task.IsFaulted) Failed(task);
+        _running[task] = true;
         // Added before anything can await the task, so it runs first, and on the thread that failed where it can.
-        else
-            task.ContinueWith(Failed, CancellationToken.None,
-                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        task.ContinueWith(done =>
+        {
+            if (done.IsFaulted) Failed(done);
+            _running.TryRemove(done, out _);
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return;
 
         void Failed(Task failed)
