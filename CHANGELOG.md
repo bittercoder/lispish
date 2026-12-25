@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2
+
+`lispish` and `lispish-web` are now on NuGet.org.
+
+### Fixed
+
+- The errors for a `module` or `needs` that is out of place, and for a `,@` with nothing to splice into, no longer say
+  things that are untrue when the form was typed in the REPL or nested in another form.
+
 ## 0.2.1
 
 ### Fixed
