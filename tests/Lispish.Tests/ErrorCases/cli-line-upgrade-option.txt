@@ -5,6 +5,7 @@ usage: lispish                                     run the project here, or star
        lispish [--errors=json|text] folder|project.lsp [argument ...]
                                                    run the project that the folder's project.lsp describes
        lispish repl                                start the REPL
+       lispish new console|web name                make a new project in a folder of that name
        lispish restore [--locked] [folder|project.lsp]
                                                    restore a project's packages, to run it with no .NET SDK
        lispish upgrade [--to version] [folder|project.lsp]

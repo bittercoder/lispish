@@ -116,3 +116,11 @@ cli-upgrade-to-word: location: the fault is in the command line, so there is no 
 cli-upgrade-to-word: caret: the fault is in the command line, so there is no source to show
 cli-upgrade-no-project: location: the fault is in the command line, so there is no source to show
 cli-upgrade-no-project: caret: the fault is in the command line, so there is no source to show
+cli-new-unknown-kind: location: the fault is in the command line, so there is no source to show
+cli-new-unknown-kind: caret: the fault is in the command line, so there is no source to show
+cli-new-bad-name: location: the fault is in the command line, so there is no source to show
+cli-new-bad-name: caret: the fault is in the command line, so there is no source to show
+cli-new-is-file: location: the fault is in the command line, so there is no source to show
+cli-new-is-file: caret: the fault is in the command line, so there is no source to show
+cli-new-files-there: location: the fault is in the command line, so there is no source to show
+cli-new-files-there: caret: the fault is in the command line, so there is no source to show

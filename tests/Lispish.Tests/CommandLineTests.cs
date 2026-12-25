@@ -69,6 +69,16 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void New_takes_a_kind_and_a_name()
+    {
+        Assert.Equal(new Command.New("web", "shop"), Lispish("new", "web", "shop"));
+        Refused(Lispish("new"), "lispish", "new takes a kind of project and a name, as in lispish new console hello");
+        Refused(Lispish("new", "web"), "lispish", "new takes a kind of project and a name, as in lispish new console hello");
+        Refused(Lispish("new", "web", "shop", "--force"), "lispish", "new has no --force option");
+        Refused(Web("new", "web", "shop"), "lispish-web", "new is a command of lispish, which is run where the .NET SDK is");
+    }
+
+    [Fact]
     public void Check_takes_a_path_or_is_of_the_current_folder()
     {
         Assert.Equal(new Command.Check("."), Lispish("check"));

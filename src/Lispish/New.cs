@@ -1,0 +1,184 @@
+using System.Text.RegularExpressions;
+
+namespace Lispish;
+
+/// <summary>
+/// <c>lispish new</c>: the files of a project that runs, checks and passes its tests as it is made. A file that is there
+/// is never written over: where one is in the way, nothing at all is made.
+/// </summary>
+internal static partial class New
+{
+    public static readonly string[] Kinds = ["console", "web"];
+
+    /// <summary>Returns the exit code.</summary>
+    /// <param name="path">The folder to make the project in, the last name of which is the project's.</param>
+    public static int Run(string kind, string path, TextWriter output, TextWriter errors, bool color = false)
+    {
+        try
+        {
+            var name = Check(kind, path);
+            var files = Files(kind, name);
+            foreach (var (file, text) in files)
+            {
+                var to = Path.Combine(path, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(to))!);
+                // CreateNew, so that a file made since the check is kept too.
+                using var writer = new StreamWriter(new FileStream(to, FileMode.CreateNew));
+                writer.Write(text);
+            }
+
+            var tool = kind == "web" ? "lispish-web" : "lispish";
+            output.WriteLine($"""
+                Made a {kind} project in {path}. Next:
+                  cd {path}
+                  {tool} test
+                  {tool}
+                """);
+            return 0;
+        }
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            errors.WriteLine(DiagnosticRenderer.Render(e, color));
+            return 1;
+        }
+    }
+
+    // What the project is called, if the project can be made.
+    private static string Check(string kind, string path)
+    {
+        if (!Kinds.Contains(kind))
+        {
+            var near = Suggest.Similar(kind, Kinds);
+            throw EvalException.CommandLine($"new: there is no kind of project called {kind}", "Unknown kind of project",
+                Suggest.DidYouMean(near) ?? "The kinds are console and web, as in lispish new web shop.");
+        }
+
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)));
+        if (!Name().IsMatch(name))
+            throw EvalException.CommandLine($"new: {name} cannot be the name of a project", "Not a project name",
+                "Start the name with a letter, and use letters, digits, - and _ after it, as in lispish new "
+                + $"{kind} my-shop.");
+        if (File.Exists(path))
+            throw EvalException.CommandLine($"new: {path} is a file", "Files already there",
+                "Give a name that no file has.");
+
+        string[] taken = [.. Files(kind, name).Select(f => f.Name).Where(f => Path.Exists(Path.Combine(path, f)))];
+        return taken.Length == 0
+            ? name
+            : throw EvalException.CommandLine(
+                $"new: {path} already has {string.Join(", ", taken)}", "Files already there",
+                "Nothing was made. Give a new folder name, or move those files first.");
+    }
+
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_-]*\z")]
+    private static partial Regex Name();
+
+    private static (string Name, string Text)[] Files(string kind, string name)
+    {
+        var web = kind == "web";
+        var version = VersionRequirement.ForNewProject(LispishVersion.Current);
+        var tool = web ? "lispish-web" : "lispish";
+        return
+        [
+            ("project.lsp", $"""
+                (project {name}
+                  (:lispish "{version}")
+                  (:main "src/app.lsp"))
+
+                """),
+            ("src/app.lsp", web ? WebApp : ConsoleApp),
+            ("src/greeting.lsp", """
+                (define (greeting who)
+                  (str "Hello, " who "!"))
+
+                """),
+            ("tests/greeting.lsp", """
+                (require lispish.testing :refer (deftest is))
+                (require "../src/greeting.lsp")
+
+                (deftest "greets by name"
+                  (is (= "Hello, Ada!" (greeting "Ada"))))
+
+                """),
+            (".gitignore", """
+                .lispish/
+                bin/
+                .env
+
+                """),
+            (".dockerignore", """
+                .git/
+                .lispish/
+                bin/
+                tests/
+                .env
+
+                """),
+            ("Dockerfile", web ? WebDockerfile(version) : ConsoleDockerfile(version)),
+            ("README.md", Readme(name, tool, web))
+        ];
+    }
+
+    private const string ConsoleApp = """
+        (require "greeting.lsp")
+
+        (define who (if (empty? *args*) "world" (first *args*)))
+        (System.Console:WriteLine (greeting who))
+
+        """;
+
+    private const string WebApp = """
+        (require "greeting.lsp")
+
+        (defendpoints HelloEndpoints
+          (get "/hello/{name}" ((name string)) string
+            (greeting name)))
+
+        (serve)
+
+        """;
+
+    // Restoring comes before the rest is copied, so that Docker only restores again when those two files change.
+    private static string Restored(string version) => $"""
+        FROM ghcr.io/bittercoder/lispish:{version}
+        COPY project.lsp lispish.lock.jso[n] ./
+        RUN lispish restore --locked
+        COPY . .
+        """;
+
+    private static string ConsoleDockerfile(string version) => $"""
+        {Restored(version)}
+        ENTRYPOINT ["lispish", "."]
+
+        """;
+
+    private static string WebDockerfile(string version) => $"""
+        {Restored(version).Replace($"lispish:{version}", $"lispish:{version} AS build")}
+
+        FROM ghcr.io/bittercoder/lispish-web:{version}
+        COPY --from=build /app .
+
+        """;
+
+    private static string Readme(string name, string tool, bool web) => $"""
+        # {name}
+
+        A Lispish {(web ? "web" : "console")} program.
+
+        ```sh
+        {tool}{(web ? "          # serves http://localhost:5000/hello/Ada" : " . Ada    # prints Hello, Ada!")}
+        {tool} test     # runs the tests in tests/
+        {tool} check    # reports mistakes without running anything
+        ```
+
+        To run it in a container:
+
+        ```sh
+        docker build -t {name.ToLowerInvariant()} .
+        docker run --rm {(web ? "-p 8080:8080 " : "")}{name.ToLowerInvariant()}{(web ? "" : " Ada")}
+        ```
+
+        If you list packages in `project.lsp`, run `lispish restore` and commit `lispish.lock.json` before you build.
+
+        """;
+}

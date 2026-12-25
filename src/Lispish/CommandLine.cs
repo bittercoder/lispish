@@ -28,6 +28,9 @@ internal abstract record Command
     /// <summary>A project to move to another version of Lispish, the one that is running if none is given.</summary>
     public sealed record Upgrade(string Path, string? To) : Command;
 
+    /// <summary>A project to make, of a kind, in a folder of the name.</summary>
+    public sealed record New(string Kind, string Path) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -44,6 +47,7 @@ internal static class CommandLine
                lispish [--errors=json|text] folder|project.lsp [argument ...]
                                                            run the project that the folder's project.lsp describes
                lispish repl                                start the REPL
+               lispish new console|web name                make a new project in a folder of that name
                lispish restore [--locked] [folder|project.lsp]
                                                            restore a project's packages, to run it with no .NET SDK
                lispish upgrade [--to version] [folder|project.lsp]
@@ -108,6 +112,15 @@ internal static class CommandLine
             return OnePath("upgrade", given, path => new Command.Upgrade(path, to));
         }
 
+        Command New(string[] given)
+        {
+            if (web) return Wrong("new is a command of lispish, which is run where the .NET SDK is");
+            if (given.FirstOrDefault(a => a.StartsWith('-')) is { } unknown) return Wrong($"new has no {unknown} option");
+            return given is [var kind, var path]
+                ? new Command.New(kind, path)
+                : Wrong("new takes a kind of project and a name, as in lispish new console hello");
+        }
+
         // The one path a command is for, which is the current folder if none is given.
         Command OnePath(string command, string[] given, Func<string, Command> made)
         {
@@ -125,6 +138,7 @@ internal static class CommandLine
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
             ["restore", .. var given] => Restore(given),
+            ["new", .. var given] => New(given),
             ["repl"] => new Command.Repl(),
             ["repl", ..] => Wrong("repl takes no arguments"),
             [] => Project.Find(folder) is { } here ? new Command.Run(here, []) : new Command.Repl(),

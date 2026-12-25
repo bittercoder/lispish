@@ -1,0 +1,5 @@
+error: Files already there
+
+new: notes is a file
+
+Give a name that no file has.

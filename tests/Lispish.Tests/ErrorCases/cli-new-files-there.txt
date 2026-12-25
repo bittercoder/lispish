@@ -1,0 +1,5 @@
+error: Files already there
+
+new: shop already has README.md
+
+Nothing was made. Give a new folder name, or move those files first.

@@ -1,0 +1,5 @@
+error: Not a project name
+
+new: my shop cannot be the name of a project
+
+Start the name with a letter, and use letters, digits, - and _ after it, as in lispish new console my-shop.

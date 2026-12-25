@@ -1,0 +1,5 @@
+error: Unknown kind of project
+
+new: there is no kind of project called consle
+
+Did you mean console?
