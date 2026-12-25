@@ -36,8 +36,12 @@ internal static class Restore
             var count = project.Restore(locked);
             output.WriteLine(count == 0
                 ? "The project lists no packages, so there is nothing to restore."
-                : $"Restored {Suggest.Plural(count, "package")} into {FolderName}, and locked "
-                  + $"{(count == 1 ? "it" : "them")} in {LockName}.");
+                : locked
+                    // With --locked nothing is written, and the file is what they were held to.
+                    ? $"Restored {Suggest.Plural(count, "package")} into {FolderName}, as {LockName} lists "
+                      + $"{(count == 1 ? "it" : "them")}."
+                    : $"Restored {Suggest.Plural(count, "package")} into {FolderName}, and locked "
+                      + $"{(count == 1 ? "it" : "them")} in {LockName}.");
             return 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)

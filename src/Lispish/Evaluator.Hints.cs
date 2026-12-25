@@ -182,6 +182,8 @@ public sealed partial class Evaluator
         if (name.StartsWith('~') && name.Length > 1)
             return ("Lispish unquotes with , and ,@ inside a ` template, not with ~.", []);
 
+        if (WebHint(name, at) is { } web) return (web, []);
+
         if (NumberHint(name) is { } number) return (number, []);
         if (ForeignNames.Hint(name) is { } foreign) return (foreign, []);
 
@@ -189,6 +191,15 @@ public sealed partial class Evaluator
             env.Bindings().Select(b => b.Name).Concat(env.TypeNames()).Concat(env.AliasNames()));
         return (Suggest.DidYouMean(near), FixEdits.Renames(at, name, near));
     }
+
+    // What lispish-web adds, which plain lispish does not have. Only a call of one, as service and serve are words that a
+    // program may well use for something of its own.
+    private string? WebHint(string name, SourcePosition at) =>
+        name is "defendpoints" or "service" or "serve" or "configure-services" or "configure-app"
+        && EnclosingForms(at) is [var form, ..] && form.First is Symbol head && head.Name == name
+            ? $"{name} is a form of lispish-web, which runs programs that serve HTTP. Run this program with lispish-web "
+              + "in place of lispish. Install it with dotnet tool install --global lispish-web."
+            : null;
 
     // 1.2.3, which is not a number and so is read as a name.
     private static string? NumberHint(string name) => char.IsAsciiDigit(name[0]) && name.Contains('.')

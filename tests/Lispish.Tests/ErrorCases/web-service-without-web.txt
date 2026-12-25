@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ web-service-without-web.lsp:2:2
+  │
+2 │ (service make-clock :singleton)
+  │  ^^^^^^^ nothing is named service
+
+service is a form of lispish-web, which runs programs that serve HTTP. Run this program with lispish-web in place of lispish. Install it with dotnet tool install --global lispish-web.

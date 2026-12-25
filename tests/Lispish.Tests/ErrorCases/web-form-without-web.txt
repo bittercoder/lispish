@@ -1,0 +1,7 @@
+error: Unbound symbol
+  ┌─ web-form-without-web.lsp:1:2
+  │
+1 │ (defendpoints HelloEndpoints
+  │  ^^^^^^^^^^^^ nothing is named defendpoints
+
+defendpoints is a form of lispish-web, which runs programs that serve HTTP. Run this program with lispish-web in place of lispish. Install it with dotnet tool install --global lispish-web.

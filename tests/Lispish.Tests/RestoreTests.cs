@@ -54,6 +54,27 @@ public class RestoreTests(Feed feed) : IClassFixture<Feed>
     }
 
     [PackageFact]
+    public void With_locked_it_says_the_lock_file_was_kept_to_and_tests_use_the_packages()
+    {
+        var folder = Make("tested", Greet, (feed.Greeter, "1.0.0"));
+        feed.Write("tested/tests/greet.lsp", $"""
+            (require lispish.testing :refer (deftest is))
+            (deftest "greets" (is (= "hello Ada" ({feed.Id}.Greeter:Greet "Ada"))))
+            """);
+        Assert.Equal(0, Restore("tested").Code);
+        var written = File.ReadAllText(Path.Combine(folder, Lock));
+
+        var (code, output, errors) = Restore("tested", "--locked");
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Equal("Restored 2 packages into .lispish/packages, as lispish.lock.json lists them.", output);
+        Assert.Equal(written, File.ReadAllText(Path.Combine(folder, Lock)));
+
+        var passed = (0, "1 test passed.", "");
+        Assert.Equal(passed, feed.Lispish("tested", ["test"], NoSdk("tested-cache")));
+        Assert.Equal(passed, feed.Lispish("tested", ["test", "tests/greet.lsp"], NoSdk("tested-cache")));
+    }
+
+    [PackageFact]
     public void A_package_form_for_a_restored_package_needs_no_sdk()
     {
         Make("forms", $"""
