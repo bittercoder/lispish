@@ -4,4 +4,6 @@ error: Not inside a quasiquote
 2 │ (list 1 ,@parts)
   │         ^^^^^^^ there is no ` template around this
 
+unquote-splicing (,@) can only be used inside a quasiquote (`).
+
 Write ` before the list that it splices into, as in `(1 ,@parts).

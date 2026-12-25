@@ -57,6 +57,7 @@ public sealed partial class Evaluator
             Details = new Diagnostic("Module not first")
             {
                 Primary = new Label(default, "another form is written before this one"),
+                Text = "module must be the first form of a file.",
                 Hint = "Move (module ...) to the top of the file, above every other form."
             }
         };
@@ -67,6 +68,7 @@ public sealed partial class Evaluator
             Details = new Diagnostic("Needs not first")
             {
                 Primary = new Label(default, "only the core library's own files are loaded by what they need"),
+                Text = "needs must be the first form of a file of the core library.",
                 Hint = "To use another file, write (require \"file.lsp\") instead."
             }
         };

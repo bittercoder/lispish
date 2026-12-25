@@ -4,4 +4,6 @@ error: Needs not first
 2 │ (needs sequences)
   │ ^^^^^^^^^^^^^^^^^ only the core library's own files are loaded by what they need
 
+needs must be the first form of a file of the core library.
+
 To use another file, write (require "file.lsp") instead.

@@ -43,6 +43,7 @@ public sealed partial class Evaluator
             Details = new Diagnostic("Not inside a quasiquote")
             {
                 Primary = new Label(default, "there is no ` template around this"),
+                Text = "unquote-splicing (,@) can only be used inside a quasiquote (`).",
                 Hint = "Write ` before the list that it splices into, as in `(1 ,@parts)."
             }
         };
