@@ -141,8 +141,8 @@ public sealed partial class Evaluator
         return code;
     }
 
-    // Quoted data is left as it is, as are the names that a form binds. A name bound around a call hides a macro of the
-    // same name, so those are collected on the way in.
+    // What a form's descriptor says is not code is left as it is, such as quoted data and the names that it binds. A
+    // name bound around a call hides a macro of the same name, so those are collected on the way in.
     private SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
@@ -154,90 +154,69 @@ public sealed partial class Evaluator
         if (IsLiteral(code)) return MapLiteral(code, item => ExpandAll(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
 
-        SExprBase Inner(SExprBase item) => ExpandAll(item, env, bound, depth + 1);
         var items = list.ToArray();
-
-        // Expands the items from the given one on, with the parameters bound.
-        void Body(SExprBase[] forms, int from, SExprBase parameters)
-        {
-            var outer = bound;
-            bound = bound.Union(NamesIn(parameters));
-            for (var i = from; i < forms.Length; i++) forms[i] = Inner(forms[i]);
-            bound = outer;
-        }
-
-        switch ((list.First as Symbol)?.Name)
-        {
-            case "quote" or "defrecord" or "defexception" or "defclass" or "definterface" or "reify" or "defgeneric" or "defprotocol": return code;
-            case "quasiquote":
-                return list.Count == 2 ? new List(items[0], ExpandUnquoted(items[1], env, bound, depth + 1)) : code;
-            case "let" when list.Count >= 2 && items[1] is List bindings:
-                var around = bound;
-                var pairs = bindings.ToArray();
-                for (var i = 1; i < pairs.Length; i += 2)
-                {
-                    // As when it runs, only a function sees the name it is being bound to, to call itself.
-                    var isFunction = pairs[i] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" } };
-                    if (isFunction) bound = bound.Union(NamesIn(pairs[i - 1]));
-                    pairs[i] = Inner(pairs[i]);
-                    bound = bound.Union(NamesIn(pairs[i - 1]));
-                }
-
-                items[1] = new List(pairs);
-                for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
-                bound = around;
-                break;
-            case "using" when list.Count >= 2 && items[1] is List resources:
-                var outside = bound;
-                var named = resources.ToArray();
-                for (var i = 1; i < named.Length; i += 2)
-                {
-                    named[i] = Inner(named[i]);
-                    bound = bound.Union(NamesIn(named[i - 1]));
-                }
-
-                items[1] = new List(named);
-                for (var i = 2; i < items.Length; i++) items[i] = Inner(items[i]);
-                bound = outside;
-                break;
-            case "try":
-                for (var i = 1; i < items.Length; i++)
-                {
-                    // A catch's pattern and name are not code.
-                    if (items[i] is List { Count: >= 3, First: Symbol { Name: "catch" } } clause)
-                    {
-                        var parts = clause.ToArray();
-                        Body(parts, 3, parts[2]);
-                        items[i] = new List(parts);
-                    }
-                    else items[i] = Inner(items[i]);
-                }
-
-                break;
-            case "lambda" or "async-lambda" or "define" when list.Count >= 2:
-                Body(items, 2, items[1]);
-                break;
-            case "defmethod" or "defmacro" when list.Count >= 3:
-                Body(items, 3, items[2]);
-                break;
-            case "extend" when list.Count >= 3:
-                items[2] = Inner(items[2]);
-                for (var i = 3; i < items.Length; i++)
-                {
-                    if (items[i] is not List { Count: >= 2 } clause) continue;
-                    var method = clause.ToArray();
-                    Body(method, 2, method[1]);
-                    items[i] = new List(method);
-                }
-
-                break;
-            default:
-                for (var i = 0; i < items.Length; i++) items[i] = Inner(items[i]);
-                break;
-        }
-
+        if (list.First is Symbol { Package: null } head && _forms.Find(head) is { } form && !IsRedefined(form, head, env))
+            ExpandParts(items, 1, new PartMatcher(form.PartsOf(list), startsAgain: false), env, ref bound, depth);
+        else
+            for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
         return new List(items);
     }
+
+    // Expands the items from the given one on, each as the part it is. What a part binds is bound for those after it.
+    private void ExpandParts(SExprBase[] items, int from, PartMatcher matcher, Environment env,
+        ref ImmutableHashSet<string> bound, int depth)
+    {
+        SExprBase? waiting = null; // a name whose value does not see it
+        for (var i = from; i < items.Length; i++)
+        {
+            var part = matcher.Next(items[i]);
+            if (part.BoundAfterNext)
+            {
+                waiting = items[i];
+                continue;
+            }
+
+            // As when it runs, only a function sees the name it is being bound to, to call itself.
+            if (waiting is not null && MakesFunction(items[i])) bound = bound.Union(NamesIn(waiting));
+            items[i] = ExpandPart(items[i], part, env, ref bound, depth);
+            if (waiting is null) continue;
+            bound = bound.Union(NamesIn(waiting));
+            waiting = null;
+        }
+    }
+
+    private SExprBase ExpandPart(SExprBase item, FormPart part, Environment env, ref ImmutableHashSet<string> bound,
+        int depth)
+    {
+        if (part.Parts is not null && item is List { IsEmpty: false } group)
+        {
+            var members = group.ToArray();
+            var inside = bound;
+            ExpandParts(members, 0, new PartMatcher(part.Parts, startsAgain: true), env, ref inside, depth + 1);
+            // One of several is a scope of its own, as a catch clause is. A list of bindings passes on what it binds.
+            if (!part.Repeats) bound = inside;
+            if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
+            return new List(members);
+        }
+
+        switch (part.Role)
+        {
+            case PartRole.Data:
+                return item;
+            case PartRole.Binds:
+                bound = bound.Union(NamesIn(item));
+                return item;
+            case PartRole.NameOrValue when item is not List:
+                return item;
+            case PartRole.Template:
+                return ExpandUnquoted(item, env, bound, depth + 1);
+            default:
+                return ExpandAll(item, env, bound, depth + 1);
+        }
+    }
+
+    private bool MakesFunction(SExprBase code) =>
+        code is List { IsEmpty: false, First: Symbol head } && _forms.Find(head) is { MakesFunction: true };
 
     // A name written in a template means what it did there, whatever is bound around it now.
     private static bool IsHidden(SExprBase code, ImmutableHashSet<string> bound) =>

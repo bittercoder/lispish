@@ -70,6 +70,31 @@ public class FormDescriptionTests
             p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + ":" + p.Role)));
     }
 
+    // Parts may be grouped, as a list of pairs is, and a clause found by the word it starts with.
+    [Fact]
+    public void AnAddedFormCanGroupItsParts()
+    {
+        var mine = new Evaluator.SpecialForm("(mine (name value...) body... (also code...))", "A test's form.")
+        {
+            Parts =
+            [
+                new FormPart("list of names and values")
+                {
+                    Role = PartRole.Data,
+                    Parts = [new FormPart("name") { Role = PartRole.Data }, new FormPart("value")]
+                },
+                new FormPart("also") { Head = "also", Optional = true, Parts = [new FormPart("head") { Role = PartRole.Data }, new FormPart("code") { Repeats = true }] },
+                new FormPart("body") { Repeats = true }
+            ]
+        };
+        using var evaluator = With(mine);
+        evaluator.EvalAll("(defmacro mac (v & more) v) (defmacro also (v & more) :expanded)");
+
+        Assert.Equal("(mine (a 1 b 2) 3 (also 4))", evaluator.EvalAll(
+            "(macroexpand-all '(mine ((mac a) (mac 1) b (mac 2)) (mac 3) (also (mac 4))))").ToSyntax()
+            .Replace("(mac a)", "a"));
+    }
+
     [Fact]
     public void PartsThatCannotBeToldApartAreRefused()
     {
