@@ -114,7 +114,7 @@ public sealed partial class Evaluator
     }
 
     // (catch e e) or (catch ex ...), where the type has been left out.
-    private static EvalException InCatch(EvalException error, Symbol name) =>
+    internal static EvalException InCatch(EvalException error, Symbol name) =>
         char.IsUpper(name.Name[0]) || name.Name.Contains('.')
             ? error
             : error.Explaining(error.Position, at => new Diagnostic("Unknown .NET type")

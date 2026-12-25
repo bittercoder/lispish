@@ -24,7 +24,7 @@ public sealed partial class Evaluator
     /// </summary>
     internal Action<List, EvalException>? Raising { get; set; }
 
-    private EvalException Observed(List form, EvalException error)
+    internal EvalException Observed(List form, EvalException error)
     {
         Raising?.Invoke(form, error);
         return error;

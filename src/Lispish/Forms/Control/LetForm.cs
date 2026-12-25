@@ -1,0 +1,125 @@
+using P = Lispish.CoreFormParts;
+
+namespace Lispish;
+
+/// <summary>
+/// (let (name value...) body...) binds the names one after another, then evaluates the body, the last of it in place of
+/// the form. While it waits for a value, the state is the bindings from that name on and the scope is the name's; while it
+/// waits in the body, there is no scope and the state is what is left of the body.
+/// </summary>
+internal sealed class LetForm() : WaitingForm("let")
+{
+    protected override Evaluator.SpecialForm Describe() => new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.")
+    {
+        CheckStatically = static (form, scope) => Check(form, scope),
+        Redefinable = Redefinition.ByModuleMacro,
+        Example = "(let (x 1 y 2) (+ x y))",
+        WrittenParts = ["name", "value", "body"],
+        Fits = static f => f.Length >= 3 && Evaluator.IsBindings(f[1]),
+        Parts = [P.Bindings(FormPart.Code("value")), FormPart.Code("body...")],
+        Layout = FormLayout.Block
+    };
+
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var (evaluator, env) = Reach(context);
+        var bindings = Bindings(form, env);
+        var scope = env;
+        for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
+        {
+            var name = NameAt(rest, form);
+            // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
+            // value is evaluated inside it, so that a function can call itself.
+            scope = new Environment(scope);
+            scope.Bind(name.Name, evaluator.Named(evaluator.Eval(rest.Rest.First, scope), name.Name));
+        }
+
+        if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
+        return new Step(evaluator.EvalAllButLast(form.Rest.Rest, scope), scope);
+    }
+
+    public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
+    {
+        var bindings = Bindings(form, env);
+        if (!bindings.IsEmpty) return Value(bindings, env, ref progress);
+
+        env = new Environment(env);
+        return Body(form.Rest.Rest, env, ref progress);
+    }
+
+    public override Wait Resume(
+        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
+    {
+        var left = (List)progress.State!;
+        if (progress.Scope is not { } scope) return Body(left.Rest, env, ref progress);
+
+        var name = ((Symbol)left.First).Name;
+        scope.Bind(name, evaluator.Named(value, name));
+        if (!left.Rest.Rest.IsEmpty) return Value(left.Rest.Rest, scope, ref progress);
+
+        (env, progress.Scope) = (scope, null);
+        return Body(form.Rest.Rest, env, ref progress);
+    }
+
+    private static Wait Value(List bindings, Environment outer, ref Progress progress)
+    {
+        NameAt(bindings);
+        (progress.State, progress.Scope) = (bindings, new Environment(outer));
+        return Wait.For(bindings.Rest.First, progress.Scope);
+    }
+
+    private static Wait Body(List body, Environment env, ref Progress progress)
+    {
+        if (body.IsEmpty) return Wait.Tail(NilValue.Instance, env);
+        if (body.Rest.IsEmpty) return Wait.Tail(body.First, env);
+        progress.State = body;
+        return Wait.For(body.First, env);
+    }
+
+    private static List Bindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
+        ? bindings
+        : throw Evaluator.BadForm("let expects (let (name value...) body...)", form, env,
+            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
+
+    // The name at the front of what is left of the bindings, which has a value after it.
+    private static Symbol NameAt(List rest, List? form = null)
+    {
+        if (rest.First is not Symbol { Package: null } name)
+        {
+            var message = $"let: expected a name to bind, got {rest.First.ToSyntax()}";
+            throw new EvalException(message, rest.First.Position)
+            {
+                Explain = form is null ? null : _ => ExplainPairs(form) ?? new Diagnostic(message)
+            };
+        }
+
+        if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
+
+        Evaluator.RequireBindable(name);
+        return name;
+    }
+
+    // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
+    private static Diagnostic? ExplainPairs(List form)
+    {
+        if (form.Rest.First is not List bindings
+            || !bindings.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null }))
+            return null;
+
+        var flat = new List([.. bindings.SelectMany(pair => (List)pair)]);
+        var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);
+        return Evaluator.Corrected(
+            new Diagnostic("let takes names and values in one list")
+            {
+                Primary = new Label(default, "this name and value are in a list of their own")
+            },
+            form.Position, form, corrected, Confidence.Certain, "Take the parentheses from around each name and value",
+            "Write the names and values one after another. Did you mean:");
+    }
+
+    // What running it would refuse of how it is written, for an editor to report without running it.
+    private static void Check(List form, Environment env)
+    {
+        for (var rest = Bindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) NameAt(rest, form);
+    }
+}

@@ -157,7 +157,7 @@ public sealed partial class Evaluator
             || message.StartsWith("Only catch", StringComparison.Ordinal)
             || message is "Unknown .NET type: type" or "Unknown .NET type: Type" or "Unknown .NET type: pattern");
 
-    private static T Reading<T>(List form, Environment env, Func<List, Environment, T> read)
+    internal static T Reading<T>(List form, Environment env, Func<List, Environment, T> read)
     {
         try
         {

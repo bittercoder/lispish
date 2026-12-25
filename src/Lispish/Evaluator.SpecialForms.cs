@@ -112,19 +112,23 @@ public sealed partial class Evaluator
         internal Waiting Waiting { get; init; }
 
         /// <summary>
-        /// The class that runs it, for a form that has one, which is then what evaluates it in both kinds of code.
+        /// The class of a special form of the language's own, which then is what evaluates it in both kinds of code.
         /// </summary>
-        internal KernelForm? Kernel
+        internal Form? Form
         {
-            get => _kernel;
+            get => _form;
             init
             {
-                _kernel = value;
+                _form = value;
+                Waiter = value as WaitingForm;
                 if (value is not null) Evaluate = value.Evaluate;
             }
         }
 
-        private readonly KernelForm? _kernel;
+        private readonly Form? _form;
+
+        /// <summary>The class again, if it says for itself how it waits.</summary>
+        internal WaitingForm? Waiter { get; private init; }
 
         /// <summary>Whether it may have to wait though nothing in it is written await.</summary>
         internal bool MayWait { get; init; }

@@ -19,7 +19,7 @@ public sealed partial class Evaluator
 
     // Shows a form written correctly: as a fix, where its text is to be had, and otherwise as code to read. The intro
     // says what leads up to it, and ends with "Did you mean:".
-    private static Diagnostic Corrected(
+    internal static Diagnostic Corrected(
         Diagnostic diagnostic, SourcePosition at, SExprBase written, SExprBase corrected, Confidence confidence,
         string title, string intro = "Did you mean:")
     {
@@ -98,7 +98,7 @@ public sealed partial class Evaluator
         code is Symbol { Package: null, Name: "test" or "result" or "then" or "else" } word
         && !env.TryLookup(word, out _);
 
-    private static EvalException BadCond(List form, Environment env)
+    internal static EvalException BadCond(List form, Environment env)
     {
         const string message = "cond expects pairs of a test and a result";
         return form.Rest.Any(item => IsCondWord(item, env))

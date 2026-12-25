@@ -208,7 +208,7 @@ public sealed partial class Evaluator
     }
 
     // What a failure to open or to read a file is said as.
-    private static T Reading<T>(string function, string path, string full, Func<string, T> read)
+    internal static T Reading<T>(string function, string path, string full, Func<string, T> read)
     {
         Exception failure;
         try

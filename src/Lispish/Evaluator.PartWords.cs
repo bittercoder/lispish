@@ -4,7 +4,7 @@ namespace Lispish;
 // The names are taken out, and what is left is only shown if it has the shape the form wants.
 public sealed partial class Evaluator
 {
-    private static bool IsSymbolList(SExprBase code) => code is List list && list.All(item => item is Symbol);
+    internal static bool IsSymbolList(SExprBase code) => code is List list && list.All(item => item is Symbol);
 
     internal static bool IsBindings(SExprBase code) =>
         code is List list && list.Count % 2 == 0 && list.Where((_, i) => i % 2 == 0).All(item => item is Symbol);

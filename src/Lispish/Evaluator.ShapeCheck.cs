@@ -43,13 +43,8 @@ public sealed partial class Evaluator
         }
     }
 
-    internal static void CheckLet(List form, Environment env)
-    {
-        for (var rest = LetBindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) LetName(rest, form);
-    }
-
     // What (define (name parameter...) body...) would refuse of the function it makes.
-    private static void CheckSignature(List form, Environment env)
+    internal static void CheckSignature(List form, Environment env)
     {
         if (form.Count >= 2 && form[1] is List { IsEmpty: false } signature)
             MakeClosure((signature.First as Symbol)?.Name, signature.Rest, form.Rest.Rest, env, form.Position);

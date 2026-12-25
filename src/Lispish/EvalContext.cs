@@ -46,8 +46,6 @@ internal enum Waiting
 {
     ForValues,
     Await,
-    Cond,
-    Do,
     Using,
     CheckOnError,
     Require,

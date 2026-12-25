@@ -293,8 +293,6 @@ public class FormRegistryTests
         Assert.NotEmpty(uses);
         // And what the three macroexpand forms share.
         Assert.DoesNotContain(uses, u => !u.Line.StartsWith("private static FormEvaluation Macroexpand ", StringComparison.Ordinal)
-            // What the classes of the kernel forms reach it by.
-            && !u.Line.StartsWith("protected static (Evaluator, Environment) Reach(", StringComparison.Ordinal)
             && !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
     }
 

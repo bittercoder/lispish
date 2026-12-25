@@ -401,62 +401,6 @@ public sealed partial class Evaluator
         }
     }
 
-    // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
-    // evaluated in tail position. If none is true the answer is nil.
-    internal SExprBase SelectClause(List form, Environment env)
-    {
-        CheckCond(form, env);
-        for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
-            if (IsTruthy(Eval(clause.First, env))) return clause.Rest.First;
-        return NilValue.Instance;
-    }
-
-    internal static void CheckCond(List form, Environment env)
-    {
-        if (form.Count % 2 == 0) throw BadCond(form, env);
-    }
-
-    private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
-        ? bindings
-        : throw BadForm("let expects (let (name value...) body...)", form, env,
-            form.Count >= 2 ? form[1] : null, form.Count >= 2 ? "this is not a list of names and values" : null);
-
-    // The name at the front of what is left of a let's bindings, which has a value after it.
-    private static Symbol LetName(List rest, List? form = null)
-    {
-        if (rest.First is not Symbol { Package: null } name)
-        {
-            var message = $"let: expected a name to bind, got {rest.First.ToSyntax()}";
-            throw new EvalException(message, rest.First.Position)
-            {
-                Explain = form is null ? null : _ => ExplainLetPairs(form) ?? new Diagnostic(message)
-            };
-        }
-
-        if (rest.Rest.IsEmpty) throw new EvalException($"let: {name.Name} has no value", name.Position);
-
-        RequireBindable(name);
-        return name;
-    }
-
-    // (let ((x 1) (y 2)) ...), with each name and its value in a list, as Scheme and Common Lisp write them.
-    private static Diagnostic? ExplainLetPairs(List form)
-    {
-        if (form.Rest.First is not List bindings
-            || !bindings.All(item => item is List { Count: 2 } pair && pair.First is Symbol { Package: null }))
-            return null;
-
-        var flat = new List([.. bindings.SelectMany(pair => (List)pair)]);
-        var corrected = new List([.. form.Select((item, i) => i == 1 ? flat : item)]);
-        return Corrected(
-            new Diagnostic("let takes names and values in one list")
-            {
-                Primary = new Label(default, "this name and value are in a list of their own")
-            },
-            form.Position, form, corrected, Confidence.Certain, "Take the parentheses from around each name and value",
-            "Write the names and values one after another. Did you mean:");
-    }
-
     // Evaluates all but the last of a body, and returns the last, to be evaluated in tail position. An empty body
     // gives nil.
     internal SExprBase EvalAllButLast(List body, Environment env)
@@ -466,8 +410,15 @@ public sealed partial class Evaluator
         return body.First;
     }
 
+    internal SExprBase EvalBody(List body, Environment env)
+    {
+        SExprBase result = NilValue.Instance;
+        foreach (var expression in body) result = Eval(expression, env);
+        return result;
+    }
+
     // A function bound to a name is shown by that name.
-    private SExprBase Named(SExprBase value, string name) => value switch
+    internal SExprBase Named(SExprBase value, string name) => value switch
     {
         ClosureValue { Name: null } anonymous => anonymous with { Name = name },
         BuiltinFunction { Async: { Name: null } anonymous } => AsyncFunction(anonymous with { Name = name }),

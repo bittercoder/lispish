@@ -145,29 +145,68 @@ public sealed partial class Evaluator
                         return await Carry(RunNativeAsync(native, list, env));
                     }
 
-                    if (form.Kernel is { } kernel && kernel.Waits(list))
+                    if (form.Waiter is { } waiter && waiter.Waits(list))
                     {
+                        if (waiter.PlacesErrors(list)) calledAt = list.Position;
                         var progress = new Progress();
-                        var wait = kernel.Begin(this, list, ref env, ref progress);
-                        while (wait.Resumes)
+                        var wait = waiter.Begin(this, list, tail, ref env, ref progress);
+                        while (wait.Next >= Wait.Kind.For)
                         {
-                            SExprBase value;
+                            var value = (SExprBase)NilValue.Instance;
                             try
                             {
-                                value = await Carry(EvalAsync(wait.Expression, wait.Scope!, tail: false));
+                                switch (wait.Next)
+                                {
+                                    case Wait.Kind.For:
+                                        value = await Carry(EvalAsync(wait.Expression, wait.Scope!, tail: false));
+                                        break;
+                                    case Wait.Kind.Argument:
+                                        value = await Carry(EvalArgumentAsync(wait.Expression, wait.Scope!));
+                                        break;
+                                    case Wait.Kind.Values:
+                                        value = await Carry(ResolveValuesAsync(list,
+                                            PartMatcher.ForForm(form.PartsOf(list)), 1, wait.Scope!, list.Position));
+                                        break;
+                                    case Wait.Kind.Yield:
+                                        await Carry(YieldTurn());
+                                        break;
+                                    case Wait.Kind.Task:
+                                        await Carry(new ValueTask(wait.Work));
+                                        break;
+                                }
                             }
-                            catch (Exception error) when (kernel.Handles(progress))
+                            catch (Exception error) when (waiter.Handles(progress))
                             {
-                                wait = kernel.Caught(this, list, error, ref env, ref progress);
+                                wait = waiter.Caught(this, list, error, ref env, ref progress);
                                 continue;
                             }
 
-                            wait = kernel.Resume(this, list, value, ref env, ref progress);
+                            wait = waiter.Resume(this, list, value, ref env, ref progress);
                         }
 
-                        if (wait.Scope is null) return wait.Expression;
-                        (expr, env) = (wait.Expression, wait.Scope);
-                        continue;
+                        switch (wait.Next)
+                        {
+                            case Wait.Kind.Value:
+                                return wait.Expression;
+                            case Wait.Kind.Tail:
+                                (expr, env) = (wait.Expression, wait.Scope!);
+                                continue;
+                            case Wait.Kind.Await:
+                                return await Carry(AwaitValue(wait.Expression, list));
+                            default:
+                                var call = (List)progress.State!;
+                                var (callee, args, written) = await Carry(Arguments(wait.Expression, call, wait.Scope!));
+                                if (callee is BuiltinFunction { Async: { } next } deferred)
+                                {
+                                    deferred.Deprecated.Value?.Invoke(call.Position);
+                                    (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
+                                    expanded = null;
+                                    expansions = 0;
+                                    continue;
+                                }
+
+                                return await Carry(AwaitValue(Apply(callee, args, call.Position, written), list));
+                        }
                     }
 
                     switch (form.Waiting)
@@ -202,20 +241,6 @@ public sealed partial class Evaluator
                             }
 
                             return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
-                        case Waiting.Cond:
-                            CheckCond(list, env);
-                            expr = NilValue.Instance;
-                            for (var clause = list.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
-                            {
-                                if (!IsTruthy(await Carry(EvalAsync(clause.First, env, tail: false)))) continue;
-                                expr = clause.Rest.First;
-                                break;
-                            }
-
-                            continue;
-                        case Waiting.Do:
-                            expr = await Carry(EvalAllButLastAsync(list.Rest, env));
-                            continue;
                         case Waiting.Using:
                             return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
                         case Waiting.CheckOnError when list.Count == 5:
@@ -230,12 +255,12 @@ public sealed partial class Evaluator
                         case Waiting.Reify:
                             return await Carry(ReifyAsync(list, form, env));
                         // The simple shapes, which have nothing that an await is refused in.
-                        case Waiting.ForValues when form.Shape == ValueShape.One && form.ValuesAt < list.Count:
+                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.One && form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
-                        case Waiting.ForValues when form.Shape == ValueShape.FromOn:
+                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.FromOn:
                             return Eval(await Carry(
                                 ResolveFromAsync(list, form.ValuesAt, form.ValuesAreArguments, env)), env);
-                        case Waiting.ForValues when form.Shape == ValueShape.PlaceThenValue && list.Count == 3:
+                        case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.PlaceThenValue && list.Count == 3:
                             return Eval(await Carry(ResolvePlaceAndValueAsync(list, form.Parts![0], env)), env);
                         default:
                             RefuseAwaits(list, form, env);
@@ -770,7 +795,7 @@ public sealed partial class Evaluator
     }
 
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
-    private bool MentionsAwait(SExprBase code, bool orUsing = true) => AwaitIn(code, orUsing) is not null;
+    internal bool MentionsAwait(SExprBase code, bool orUsing = true) => AwaitIn(code, orUsing) is not null;
 
     // The first of them; with orUsing, what else may have to wait counts too.
     private SExprBase? AwaitIn(SExprBase code, bool orUsing)

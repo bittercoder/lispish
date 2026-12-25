@@ -26,7 +26,7 @@ public sealed partial class Evaluator
         return closure with { IsLambda = true, DefinedAt = parameters.Position };
     }
 
-    private static ClosureValue MakeClosure(
+    internal static ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at)
     {
         if (body.IsEmpty) throw new EvalException("A function needs at least one body expression", at);
