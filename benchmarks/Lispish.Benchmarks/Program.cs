@@ -30,8 +30,8 @@ public class EvaluatorBenchmarks
     private Evaluator _evaluator = null!;
     private SExprBase _fib = null!, _loop = null!, _floatLoop = null!, _lazy = null!, _generic = null!, _macros = null!;
 
-    [GlobalSetup]
-    public void Setup()
+    // Each benchmark has a setup of its own, so that only its program is run to check it.
+    private void Define()
     {
         _evaluator = new Evaluator();
         foreach (var form in Parser.ParseAll("""
@@ -59,14 +59,48 @@ public class EvaluatorBenchmarks
         _lazy = Parser.Parse("(first (drop 2000 (filter big? (map (lambda (n) (+ n 1)) (numbers-from 0)))))");
         _generic = Parser.Parse("(areas 20000 0)");
         _macros = Parser.Parse("(count-small 100000 0)");
+    }
 
+    [GlobalSetup(Target = nameof(Fib22))]
+    public void SetupFib22()
+    {
+        Define();
         Expect.Result(Fib22(), "17711");
+    }
+
+    [GlobalSetup(Target = nameof(TailLoopIntegers))]
+    public void SetupTailLoopIntegers()
+    {
+        Define();
         Expect.Result(TailLoopIntegers(), "5000050000");
+    }
+
+    [GlobalSetup(Target = nameof(TailLoopDoubles))]
+    public void SetupTailLoopDoubles()
+    {
+        Define();
         Expect.Result(TailLoopDoubles(), "50000.0");
+    }
+
+    [GlobalSetup(Target = nameof(LazyPipeline))]
+    public void SetupLazyPipeline()
+    {
+        Define();
         Expect.Result(LazyPipeline(), "2101");
+    }
+
+    [GlobalSetup(Target = nameof(GenericDispatch))]
+    public void SetupGenericDispatch()
+    {
+        Define();
         Expect.Result(GenericDispatch(), "480000");
+    }
+
+    [GlobalSetup(Target = nameof(MacroLoop))]
+    public void SetupMacroLoop()
+    {
+        Define();
         Expect.Result(MacroLoop(), "4");
-        Expect.Result(NewMacroCall(), "1");
     }
 
     [Benchmark] public SExprBase Fib22() => _evaluator.Eval(_fib);
@@ -75,6 +109,4 @@ public class EvaluatorBenchmarks
     [Benchmark] public SExprBase LazyPipeline() => _evaluator.Eval(_lazy);
     [Benchmark] public SExprBase GenericDispatch() => _evaluator.Eval(_generic);
     [Benchmark] public SExprBase MacroLoop() => _evaluator.Eval(_macros);
-    [Benchmark] public SExprBase NewMacroCall() => _evaluator.Eval(Parser.Parse("(when true 1)"));
-    [Benchmark] public Evaluator NewEvaluator() => new();
 }

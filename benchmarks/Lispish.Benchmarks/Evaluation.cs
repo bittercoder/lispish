@@ -8,13 +8,6 @@ using Lispish;
 /// <summary>Checks of what the programs give.</summary>
 internal static class Expect
 {
-    public static void Value(Evaluator evaluator, string source, string expected)
-    {
-        var actual = evaluator.EvalAll(source).ToSyntax();
-        if (actual != expected)
-            throw new InvalidOperationException($"Benchmark program {source} gave {actual}, not {expected}");
-    }
-
     public static void Result(SExprBase actual, string expected)
     {
         if (actual.ToSyntax() != expected)
@@ -23,13 +16,13 @@ internal static class Expect
 }
 
 /// <summary>
-/// An expression evaluated ten times in the body of a function that calls itself in tail position, with x bound to 7. The
-/// reported time and allocation are for one evaluation of the expression, with a tenth of one turn of the loop.
+/// An expression evaluated a hundred times in the body of a function that calls itself in tail position, with x bound to 7. The
+/// reported time and allocation are for one evaluation of the expression, with a hundredth of one turn of the loop.
 /// </summary>
 internal static class Repeated
 {
-    public const int Turns = 1000;
-    public const int Copies = 10;
+    public const int Turns = 100;
+    public const int Copies = 100;
     public const int Operations = Turns * Copies;
 
     public static SExprBase Define(Evaluator evaluator, string expression, bool async = false)
@@ -82,7 +75,7 @@ public class EvalCallBenchmarks
             (define numbers (list 1 2 3 4 5 6 7 8 9 10))
             """);
         var (code, expected) = Cases[Call];
-        Expect.Value(_evaluator, $"(let (x 7) {code})", expected);
+        Expect.Result(_evaluator.EvalAll($"(let (x 7) {code})"), expected);
         _run = Repeated.Define(_evaluator, code);
         Expect.Result(_evaluator.Eval(_run), "7");
     }
@@ -97,26 +90,28 @@ public class EvalCallBenchmarks
 [MemoryDiagnoser]
 public class EvalFormBenchmarks
 {
-    // The form, then an expression to check it by, in which {0} stands for the form and x is 7, and what that gives.
-    private static readonly Dictionary<string, (string Code, string Check, string Expected)> Cases = new()
+    // Check is an expression to check the form by, in which {0} stands for the form and x is 7.
+    private sealed record Case(string Code, string Check = "{0}", string Expected = "7");
+
+    private static readonly Dictionary<string, Case> Cases = new()
     {
-        ["none"] = ("x", "{0}", "7"),
-        ["quote"] = ("(quote a)", "{0}", "a"),
-        ["quasiquote"] = ("`(a ,x)", "{0}", "(a 7)"),
-        ["if"] = ("(if x x x)", "{0}", "7"),
-        ["cond"] = ("(cond x x)", "{0}", "7"),
-        ["and"] = ("(and x x)", "{0}", "7"),
-        ["or"] = ("(or x x)", "{0}", "7"),
-        ["do"] = ("(do x x)", "{0}", "7"),
-        ["let"] = ("(let (y x) y)", "{0}", "7"),
-        ["lambda"] = ("(lambda () x)", "({0})", "7"),
-        ["lazy-seq"] = ("(lazy-seq (list x))", "(first {0})", "7"),
-        ["define"] = ("(define y x)", "(do {0} y)", "7"),
-        ["set!"] = ("(set! x 7)", "(do {0} x)", "7"),
-        ["try"] = ("(try x (finally x))", "{0}", "7"),
-        ["typeof"] = ("(typeof System.Int64)", "(instance? {0} x)", "true"),
-        ["cast"] = ("(cast System.Int64 x)", "{0}", "7"),
-        ["when-macro"] = ("(when x x)", "{0}", "7")
+        ["none"] = new("x"),
+        ["quote"] = new("(quote a)", Expected: "a"),
+        ["quasiquote"] = new("`(a ,x)", Expected: "(a 7)"),
+        ["if"] = new("(if x x x)"),
+        ["cond"] = new("(cond x x)"),
+        ["and"] = new("(and x x)"),
+        ["or"] = new("(or x x)"),
+        ["do"] = new("(do x x)"),
+        ["let"] = new("(let (y x) y)"),
+        ["lambda"] = new("(lambda () x)", "({0})"),
+        ["lazy-seq"] = new("(lazy-seq (list x))", "(first {0})"),
+        ["define"] = new("(define y x)", "(do {0} y)"),
+        ["set!"] = new("(set! x 7)", "(do {0} x)"),
+        ["try"] = new("(try x (finally x))"),
+        ["typeof"] = new("(typeof System.Int64)", "(instance? {0} x)", "true"),
+        ["cast"] = new("(cast System.Int64 x)"),
+        ["when-macro"] = new("(when x x)")
     };
 
     private Evaluator _evaluator = null!;
@@ -131,7 +126,7 @@ public class EvalFormBenchmarks
     {
         _evaluator = new Evaluator();
         var (code, check, expected) = Cases[Form];
-        Expect.Value(_evaluator, $"(let (x 7) {string.Format(check, code)})", expected);
+        Expect.Result(_evaluator.EvalAll($"(let (x 7) {string.Format(check, code)})"), expected);
         _run = Repeated.Define(_evaluator, code);
         Expect.Result(_evaluator.Eval(_run), "7");
     }
@@ -249,19 +244,28 @@ public class EvalStartupBenchmarks
 [MemoryDiagnoser]
 public class EvalAsyncBenchmarks
 {
-    private static readonly Dictionary<string, string> Cases = new()
+    // Check is as for the special forms, and always gives 7.
+    private sealed record Case(string Code, string Check = "{0}");
+
+    private static readonly Dictionary<string, Case> Cases = new()
     {
-        ["await"] = "(await done)",
-        ["if"] = "(if x (await done) x)",
-        ["cond"] = "(cond x (await done))",
-        ["and"] = "(and x (await done))",
-        ["or"] = "(or (await done) x)",
-        ["do"] = "(do x (await done))",
-        ["let"] = "(let (y (await done)) y)",
-        ["try"] = "(try (await done) (finally x))",
-        ["async-call"] = "(await (seven))",
-        // No await in it, so the async function hands it to the ordinary walk.
-        ["no-await"] = "(if x x x)"
+        // No form and no await, and what to subtract.
+        ["none"] = new("x"),
+        ["await"] = new("(await done)"),
+        ["if"] = new("(if x (await done) x)"),
+        ["cond"] = new("(cond x (await done))"),
+        ["and"] = new("(and x (await done))"),
+        ["or"] = new("(or (await done) x)"),
+        ["do"] = new("(do x (await done))"),
+        ["let"] = new("(let (y (await done)) y)"),
+        ["try"] = new("(try (await done) (finally x))"),
+        // These have what they await resolved first, and are then run by the ordinary walk.
+        ["set!"] = new("(set! x (await done))", "(do {0} x)"),
+        ["cast"] = new("(cast System.Int64 (await done))"),
+        ["new"] = new("(new System.DateTime (await done))", "(.Ticks {0})"),
+        ["async-call"] = new("(await (seven))"),
+        // A form with no await in it, so the async function hands it to the ordinary walk.
+        ["no-await"] = new("(if x x x)")
     };
 
     private Evaluator _evaluator = null!;
@@ -278,8 +282,8 @@ public class EvalAsyncBenchmarks
         var done = Evaluator.FromDotNet(Task.FromResult(7L));
         _evaluator.Define("done-task", _ => done);
         _evaluator.EvalAll("(define done (done-task)) (define-async (seven) 7)");
-        var code = Cases[Form];
-        Expect.Value(_evaluator, $"(define-async (check x) {code}) (.Result (check 7))", "7");
+        var (code, check) = Cases[Form];
+        Expect.Result(_evaluator.EvalAll($"(define-async (check x) {string.Format(check, code)}) (.Result (check 7))"), "7");
         _run = Repeated.Define(_evaluator, code, async: true);
         Expect.Result(Run(), "7");
     }
@@ -287,7 +291,7 @@ public class EvalAsyncBenchmarks
     [Benchmark(OperationsPerInvoke = Repeated.Operations)]
     public SExprBase Run()
     {
-        var task = (Task)((DotNetObject)_evaluator.Eval(_run)).Value!;
-        return Evaluator.FromDotNet(((Task<object?>)task).GetAwaiter().GetResult());
+        var task = (Task<object?>)((DotNetObject)_evaluator.Eval(_run)).Value!;
+        return Evaluator.FromDotNet(task.GetAwaiter().GetResult());
     }
 }
