@@ -1,0 +1,7 @@
+error: Wrong version clause
+  ┌─ project.lsp:2:3
+  │
+2 │   (:lispish "0.1" "0.2")
+  │   ^^^^^^^^^^^^^^^^^^^^^^ more than one version is given
+
+Give the earliest version that runs the project, as in (:lispish "0.1").

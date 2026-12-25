@@ -17,9 +17,10 @@ public sealed record ErrorCase(string Name)
     public bool IsFolder => Directory.Exists(Path.Combine(Folder, Name));
     public string Expected => Path.Combine(Folder, Name + ".txt");
 
-    /// <summary>Its files, the one that is run first.</summary>
+    /// <summary>Its files, the one that is run first: a project.lsp where there is one, else main.lsp.</summary>
     public IReadOnlyList<string> Files => IsFolder
-        ? [.. Directory.GetFiles(Path.Combine(Folder, Name), "*.lsp").OrderBy(f => Path.GetFileName(f) != "main.lsp")]
+        ? [.. Directory.GetFiles(Path.Combine(Folder, Name), "*.lsp")
+            .OrderBy(f => Path.GetFileName(f) switch { "project.lsp" => 0, "main.lsp" => 1, _ => 2 })]
         : [Path.Combine(Folder, Name + ".lsp")];
 
     public static IReadOnlyList<ErrorCase> All() =>
@@ -121,7 +122,9 @@ public static partial class ErrorCaseRunner
                 lock (shown) text = shown.ToString();
                 text = text.ReplaceLineEndings("\n").TrimEnd('\n')
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
-                    .Replace(folder + Path.DirectorySeparatorChar, "");
+                    .Replace(folder + Path.DirectorySeparatorChar, "")
+                    // What is said of the version that is running, which a release changes.
+                    .Replace($"Lispish {LispishVersion.Current}", "Lispish N.N.N");
                 // How deep the stack goes depends on the machine that runs it.
             text = Times().Replace(Depth().Replace(text, "after N nested calls"), "(N times)");
             return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");

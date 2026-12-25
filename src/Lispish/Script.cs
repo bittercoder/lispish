@@ -3,7 +3,10 @@ namespace Lispish;
 /// <summary>Runs a .lsp file, as the command line does.</summary>
 public static class Script
 {
-    /// <summary>Evaluates a file, with the arguments as <c>*args*</c>. Returns the exit code.</summary>
+    /// <summary>
+    /// Evaluates a file, or the main file of a project given as its folder or its project.lsp, with the arguments as
+    /// <c>*args*</c>. Returns the exit code.
+    /// </summary>
     /// <param name="json">Whether errors are written as <see cref="DiagnosticJson"/>, one to a line.</param>
     public static int Run(
         string path, IReadOnlyList<string> args, TextWriter errors, Evaluator? evaluator = null, bool color = false,
@@ -29,16 +32,19 @@ public static class Script
         evaluator.DefineArguments(args);
         evaluator.ReportCallbackErrorsTo(errors, color);
         evaluator.UnseenFailed = errors.WriteLine;
-        if (Directory.Exists(path))
+        var project = Project.Find(path);
+        if (project is null && Directory.Exists(path))
         {
-            var folder = $"{path} is a folder, not a file. Name a .lsp file to run, or use lispish fmt {path} to format the files in it.";
+            var folder = $"{path} is a folder with no {Project.FileName}. Name a .lsp file to run, or add a {Project.FileName} to run the folder.";
             errors.WriteLine(json ? DiagnosticJson.Render(new IOException(folder)) : $"error: {folder}");
             return 1;
         }
 
         try
         {
-            evaluator.EvalFile(Path.GetFullPath(path));
+            // A project's version is checked and its packages loaded before any of the program is read.
+            var file = project is null ? Path.GetFullPath(path) : Project.Open(project).Main;
+            evaluator.EvalFile(file);
             evaluator.ReportUnseenFailures();
             return 0;
         }

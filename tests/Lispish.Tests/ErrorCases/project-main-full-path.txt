@@ -1,0 +1,7 @@
+error: Path is not relative
+  ┌─ project.lsp:3:10
+  │
+3 │   (:main "/srv/app.lsp"))
+  │          ^^^^^^^^^^^^^^ this is a full path
+
+Write the path from the folder that holds project.lsp, as in (:main "src/app.lsp").

@@ -1,0 +1,9 @@
+error: Clause written twice
+  ┌─ project.lsp:4:3
+  │
+3 │   (:packages ("A" "1.0"))
+  │   ----------------------- the first :packages
+4 │   (:packages ("B" "2.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^ a second :packages
+
+List every package in one :packages, as in (:packages ("A" "1.0") ("B" "2.0")).

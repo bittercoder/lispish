@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "1.x"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ NuGet could not read an id or a version, and did not say which
+
+Check each id and version, and that nuget.config names the source that has them.

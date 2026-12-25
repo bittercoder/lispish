@@ -1,0 +1,120 @@
+namespace Lispish.Tests;
+
+/// <summary>project.lsp: what <c>lispish</c> does when it is given a project.</summary>
+[TestClass(DisableParallelization = true)]
+public sealed class ProjectTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose() => _folder.Dispose();
+
+    private static string Built => LispishVersion.Current;
+    // What a project written today asks for, which this build meets even if it is a release candidate.
+    private static string Today => Built.Contains('-') ? Built : Built[..Built.LastIndexOf('.')];
+
+    private void Write(string project, string main = "(say \"ran\")")
+    {
+        _folder.Write("project.lsp", project);
+        _folder.Write("src/app.lsp", main);
+    }
+
+    private static string Project(string version) => $"""
+        (project todo
+          (:lispish "{version}")
+          (:main "src/app.lsp"))
+        """;
+
+    private (int Code, string Log, string Errors) Run(string path = "", params string[] args)
+    {
+        var errors = new StringWriter();
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(define log (new System.Text.StringBuilder)) (define (say x) (.Append log x))");
+        var code = Script.Run(Path.Combine(_folder.Path, path), args, errors, evaluator);
+        return (code, ((StringValue)evaluator.EvalAll("(.ToString log)")).Value, errors.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("project.lsp")]
+    public void A_folder_or_its_project_file_runs_the_main_file(string path)
+    {
+        Write(Project(Today));
+        Assert.Equal((0, "ran", ""), Run(path));
+    }
+
+    [Fact]
+    public void The_arguments_are_passed_on()
+    {
+        Write(Project(Today), "(doseq (a *args*) (say a))");
+        Assert.Equal((0, "xy", ""), Run("", "x", "y"));
+    }
+
+    [Fact]
+    public void Paths_in_the_main_file_are_still_relative_to_it()
+    {
+        Write(Project(Today), "(load \"other.lsp\")");
+        _folder.Write("src/other.lsp", "(say \"other\")");
+        Assert.Equal((0, "other", ""), Run());
+    }
+
+    [Fact]
+    public void An_older_runtime_refuses_a_newer_project_and_names_both_versions()
+    {
+        Write(Project("99.2"));
+        var (code, log, errors) = Run();
+        Assert.Equal((1, ""), (code, log));
+        Assert.Contains($"The project needs Lispish 99.2 or later (below 100.0), and this is Lispish {Built}.", errors);
+        Assert.Contains("project.lsp:2:13", errors);
+    }
+
+    [Fact]
+    public void The_version_is_checked_before_anything_the_runtime_might_not_know()
+    {
+        Write("""
+            (project todo
+              (:from-the-future true)
+              (:main 1 2 3)
+              (:lispish "99.0"))
+            """);
+        var errors = Run().Errors;
+        Assert.Contains("error: This Lispish is too old for the project", errors);
+        Assert.DoesNotContain("from-the-future :", errors);
+    }
+
+    [Fact]
+    public void The_project_file_is_data_and_is_not_evaluated()
+    {
+        Write($"""
+            (project todo
+              (:lispish "{Today}")
+              (:main (say "evaluated")))
+            """);
+        var (code, log, _) = Run();
+        Assert.Equal((1, ""), (code, log));
+    }
+
+    [Fact]
+    public void A_project_can_be_read_without_running_it()
+    {
+        Write($"""
+            ; comments are fine
+            (project todo
+              (:lispish "{Today}")
+              (:packages ("A.B" "1.0.0") ("C" "2.*"))
+              (:main "src/app.lsp"))
+            """);
+        var project = Lispish.Project.Read(Path.Combine(_folder.Path, "project.lsp"));
+        Assert.Equal("todo", project.Name);
+        Assert.Equal(Today, project.Requires.Written);
+        Assert.Equal([("A.B", "1.0.0"), ("C", "2.*")], project.Packages);
+        Assert.Equal(Path.Combine(_folder.Path, "src", "app.lsp"), project.Main);
+    }
+
+    [Fact]
+    public void A_folder_with_no_project_file_is_not_run()
+    {
+        var (code, _, errors) = Run();
+        Assert.Equal(1, code);
+        // The folder is given with the separator that Path.Combine leaves it.
+        Assert.Contains("is a folder with no project.lsp.", errors);
+    }
+}

@@ -1,0 +1,7 @@
+error: Wrong main clause
+  ┌─ project.lsp:3:10
+  │
+3 │   (:main app.lsp))
+  │          ^^^^^^^ this is not one path
+
+Give the file to run as a string, as in (:main "src/app.lsp").

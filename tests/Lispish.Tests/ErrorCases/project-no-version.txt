@@ -1,0 +1,7 @@
+error: Missing version
+  ┌─ project.lsp:1:2
+  │
+1 │ (project todo
+  │  ^^^^^^^ this project does not say which Lispish it needs
+
+Add (:lispish "0.1") to the project.

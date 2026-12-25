@@ -325,10 +325,24 @@ public sealed partial class Evaluator
         var file = Libraries.IsLibrary(path)
             ? SourcePosition.InternLibrary(EmbeddedSources.IdOf(path), text)
             : SourcePosition.Intern(path, text);
-        IReadOnlyList<SExprBase> expressions;
+        IReadOnlyList<SExprBase> expressions = ParseFile(path, text, file);
+        ModuleHeader? header = null;
+        if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
+        {
+            if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
+            header = ReadModuleHeader(first, path);
+            expressions = expressions.Skip(1).ToList();
+        }
+
+        return (expressions, header);
+    }
+
+    /// <summary>The expressions of a file, placed in it, or the error of one that does not parse.</summary>
+    internal static IReadOnlyList<SExprBase> ParseFile(string path, string text, int file)
+    {
         try
         {
-            expressions = Parser.ParseAll(text, file, 0);
+            return Parser.ParseAll(text, file, 0);
         }
         catch (ParseException e)
         {
@@ -343,14 +357,5 @@ public sealed partial class Evaluator
                 }
             };
         }
-        ModuleHeader? header = null;
-        if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
-        {
-            if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
-            header = ReadModuleHeader(first, path);
-            expressions = expressions.Skip(1).ToList();
-        }
-
-        return (expressions, header);
     }
 }

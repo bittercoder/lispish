@@ -1,0 +1,7 @@
+error: Not a project file
+  ┌─ project.lsp:1:1
+  │
+1 │ (System.Console:WriteLine "I am a script")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a project file starts with (project name ...)
+
+Write (project name (:lispish "0.1") (:main "app.lsp")). To run a program, give it another file name.

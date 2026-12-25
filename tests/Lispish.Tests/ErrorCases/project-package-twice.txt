@@ -1,0 +1,9 @@
+error: Package listed twice
+  ┌─ project.lsp:4:14
+  │
+3 │   (:packages ("Acme.Lispish" "2.1.0")
+  │              ------------------------ listed here first
+4 │              ("acme.lispish" "2.2.0"))
+  │              ^^^^^^^^^^^^^^^^^^^^^^^^ acme.lispish again
+
+Keep one of them.

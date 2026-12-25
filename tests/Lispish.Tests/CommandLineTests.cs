@@ -67,7 +67,7 @@ public sealed class CommandLineTests
         var errors = new StringWriter();
         Assert.Equal(1, Script.Run(folder.Path, [], errors));
         Assert.Equal(
-            $"error: {folder.Path} is a folder, not a file. Name a .lsp file to run, or use lispish fmt {folder.Path} to format the files in it.\n",
+            $"error: {folder.Path} is a folder with no project.lsp. Name a .lsp file to run, or add a project.lsp to run the folder.\n",
             errors.ToString().ReplaceLineEndings("\n"));
     }
 

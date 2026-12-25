@@ -1,0 +1,14 @@
+error: Parse error
+  ┌─ project.lsp:1:1
+  │
+1 │ (project todo
+  │ ^ Unterminated list, missing ')'
+  ⋮
+3 │   (:main "app.lsp")
+  │                    - a ) is probably missing here
+
+Add the missing )
+
+    (project todo
+      (:lispish "0.1")
+      (:main "app.lsp"))

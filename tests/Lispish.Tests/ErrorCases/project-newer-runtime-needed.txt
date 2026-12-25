@@ -1,0 +1,9 @@
+error: This Lispish is too old for the project
+  ┌─ project.lsp:2:13
+  │
+2 │   (:lispish "99.0")
+  │             ^^^^^^ the project needs Lispish 99.0
+
+The project needs Lispish 99.0 or later (below 100.0), and this is Lispish N.N.N.
+
+Install Lispish 99.0 or later, below 100.0. dotnet tool update --global lispish gets the latest release, and lispish-web is updated the same way.

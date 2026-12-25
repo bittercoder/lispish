@@ -1,0 +1,7 @@
+error: Not a version
+  ┌─ project.lsp:3:30
+  │
+3 │   (:packages ("Acme.Lispish" "latest"))
+  │                              ^^^^^^^^ "latest" is not a version
+
+Write a version as NuGet has it, such as "13.0.3".

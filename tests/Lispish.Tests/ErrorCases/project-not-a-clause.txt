@@ -1,0 +1,7 @@
+error: Not a clause
+  ┌─ project.lsp:3:3
+  │
+3 │   "app.lsp")
+  │   ^^^^^^^^^ this is not a clause
+
+Each part of a project is a list that starts with a keyword, as in (project name (:lispish "0.1") (:main "app.lsp")).

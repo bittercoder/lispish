@@ -40,13 +40,16 @@ internal sealed partial class VersionRequirement
     /// <summary>Whether a runtime of this version, such as 0.2.0-rc.1, can run a project that asks for this.</summary>
     public bool IsMetBy(string runtime)
     {
-        var running = Parse(runtime) ?? throw new ArgumentException($"{runtime} is not a version", nameof(runtime));
+        var running = Parse(runtime)!;
         // The limit is on the numbers alone: 0.2.0-rc.1 already has what 0.2 changes.
         var within = _number.Major == 0
             ? running._number.Major == 0 && running._number.Minor == _number.Minor
             : running._number.Major == _number.Major;
         return within && Compare(running, this) >= 0;
     }
+
+    /// <summary>Whether this version is later than the runtime's.</summary>
+    public bool IsAfter(string runtime) => Compare(this, Parse(runtime)!) > 0;
 
     // As semantic versioning orders them.
     private static int Compare(VersionRequirement a, VersionRequirement b)

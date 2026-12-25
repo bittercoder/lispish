@@ -1,0 +1,7 @@
+error: Missing project name
+  ┌─ project.lsp:2:3
+  │
+2 │   (:lispish "0.1")
+  │   ^^^^^^^^^^^^^^^^ the name of the project goes before this
+
+Name it after project, as in (project name (:lispish "0.1") (:main "app.lsp")).

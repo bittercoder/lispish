@@ -1,0 +1,7 @@
+error: Project runs itself
+  ┌─ project.lsp:3:10
+  │
+3 │   (:main "project.lsp"))
+  │          ^^^^^^^^^^^^^ this is the project file
+
+Name the file that holds the program, as in (:main "app.lsp").

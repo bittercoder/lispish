@@ -1,0 +1,12 @@
+error: The project is for an earlier Lispish
+  ┌─ project.lsp:2:13
+  │
+2 │   (:lispish "0.0.1")
+  │             ^^^^^^^ this asks for a version below 0.1
+
+The project is for Lispish 0.0.1 or later (below 0.1), and this is Lispish N.N.N.
+
+A later version may change what a program does. Run the project with Lispish 0.0.1, or try it with this one and then ask for this one:
+
+    (project todo
+      (:lispish "0.1")

@@ -122,12 +122,26 @@ public sealed class Feed : IDisposable
     public Process Start(string inside, string source, params (string Name, string Value)[] environment)
     {
         var script = _folder.Write(System.IO.Path.Combine(inside, $"{Guid.NewGuid():N}.lsp"), source);
+        return Command(System.IO.Path.GetDirectoryName(script)!, script, environment);
+    }
+
+    /// <summary>Writes a project in a folder inside this one and runs it, in a process of its own.</summary>
+    public Process StartProject(string inside, string project, string main)
+    {
+        _folder.Write(System.IO.Path.Combine(inside, "project.lsp"), project);
+        _folder.Write(System.IO.Path.Combine(inside, "app.lsp"), main);
+        var folder = System.IO.Path.Combine(Path, inside);
+        return Command(folder, folder, []);
+    }
+
+    private static Process Command(string folder, string run, (string Name, string Value)[] environment)
+    {
         var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), script])
+        var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), run])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            WorkingDirectory = System.IO.Path.GetDirectoryName(script)!
+            WorkingDirectory = folder
         };
         foreach (var (name, value) in environment) start.Environment[name] = value;
         return Process.Start(start)!;
@@ -231,6 +245,16 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
         feed.Stamp(id, "1.1.0");
         Assert.Equal((0, "1.1.0", ""), Feed.Finish(feed.Start(script)));
     }
+
+    [PackageFact]
+    public void A_projects_packages_are_loaded_together_before_its_main_file() =>
+        // Words 2.0.0, which the project asks for, and not the 1.0.0 that Greeter alone would bring.
+        Assert.Equal((0, "howdy Ada", ""), Feed.Finish(feed.StartProject("project-app", $"""
+            (project app
+              (:lispish "{LispishVersion.Current}")
+              (:packages ("{feed.Greeter}" "1.0.0") ("{feed.Words}" "2.0.0"))
+              (:main "app.lsp"))
+            """, $"(System.Console:WriteLine ({feed.Id}.Greeter:Greet \"Ada\"))")));
 
     private string SayHello => $"(package \"{feed.Words}\" \"1.0.0\")\n(System.Console:WriteLine {feed.Id}.Words:Hello)";
 

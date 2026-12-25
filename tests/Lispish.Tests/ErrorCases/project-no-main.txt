@@ -1,0 +1,7 @@
+error: Missing main file
+  ┌─ project.lsp:1:2
+  │
+1 │ (project todo
+  │  ^^^^^^^ this project does not say which file to run
+
+Add the file to run, as in (:main "app.lsp").

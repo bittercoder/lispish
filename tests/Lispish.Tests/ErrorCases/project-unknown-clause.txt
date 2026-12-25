@@ -1,0 +1,12 @@
+error: Unknown clause
+  ┌─ project.lsp:4:4
+  │
+4 │   (:package ("Acme.Lispish" "2.1.0")))
+  │    ^^^^^^^^ project has no :package clause
+
+Did you mean :packages?
+
+    (project todo
+      (:lispish "0.1")
+      (:main "app.lsp")
+      (:packages ("Acme.Lispish" "2.1.0")))

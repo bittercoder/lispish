@@ -1,0 +1,7 @@
+error: More than the project
+  ┌─ project.lsp:4:1
+  │
+4 │ (define x 1)
+  │ ^^^^^^^^^^^^ nothing may follow (project ...)
+
+Move this code to the file that :main names.

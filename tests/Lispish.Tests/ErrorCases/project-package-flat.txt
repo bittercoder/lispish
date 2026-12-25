@@ -1,0 +1,7 @@
+error: Not a package
+  ┌─ project.lsp:3:14
+  │
+3 │   (:packages "Acme.Lispish" "2.1.0")
+  │              ^^^^^^^^^^^^^^ this is not an id and a version
+
+Write each package as a list of two strings, as in (:packages ("Newtonsoft.Json" "13.0.3")).

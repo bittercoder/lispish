@@ -231,6 +231,10 @@ internal static class Packages
             var reasons = (output + errors.Result).Split('\n')
                 .Where(line => line.Contains(": error ", StringComparison.Ordinal))
                 .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Split(" [")[0].Trim())
+                // What NuGet leaves MSBuild to say of a reference that it could not read.
+                .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
+                    ? "NuGet could not read an id or a version, and did not say which"
+                    : reason)
                 .Distinct()
                 .ToArray();
             throw new EvalException(
