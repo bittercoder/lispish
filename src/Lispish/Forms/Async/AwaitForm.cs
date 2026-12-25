@@ -55,8 +55,7 @@ internal sealed class AwaitForm() : WaitingForm("await")
     // A call of an async function in tail position needs no task: its body can be run here.
     private static Wait Operand(Evaluator evaluator, List form, bool tail, Environment env, ref Progress progress)
     {
-        var scope = env;
-        var operand = Evaluator.ForAsync(true, () => evaluator.ExpandWhole(form[1], scope));
+        var operand = evaluator.ExpandWholeForAsync(form[1], env);
         if (tail && operand is List { IsEmpty: false } call && !evaluator.IsSpecialForm(call.First, env))
         {
             progress.State = call;

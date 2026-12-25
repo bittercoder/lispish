@@ -434,7 +434,7 @@ public sealed partial class Evaluator
     {
         if (argument is not List list || !Awaits(list, env)) return EvalArgument(argument, env);
 
-        var code = ForAsync(true, () => ExpandWhole(argument, env));
+        var code = ExpandWholeForAsync(argument, env);
         return code is List { Count: 3 } cast && IsCast(cast)
             ? Casts.Of(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
             : await Carry(EvalAsync(code, env, tail: false));
@@ -673,6 +673,21 @@ public sealed partial class Evaluator
         var found = MentionsAwaitExpanded(code, env, orUsing: true);
         PerEvaluator<List, Awaiting>.Set(code, this, new Awaiting(found, generation));
         return found;
+    }
+
+    // ForAsync of ExpandWhole, which an await does each time, and so without a closure to allocate.
+    internal SExprBase ExpandWholeForAsync(SExprBase code, Environment env)
+    {
+        var outer = _expandForAsync;
+        _expandForAsync = true;
+        try
+        {
+            return ExpandWhole(code, env);
+        }
+        finally
+        {
+            _expandForAsync = outer;
+        }
     }
 
     // Expands macros for code that is, or is not, evaluated by EvalAsync.
