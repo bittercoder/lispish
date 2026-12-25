@@ -10,9 +10,7 @@ public sealed class TestingTests : IDisposable
     {
         var (output, errors) = (new StringWriter(), new StringWriter());
         var code = Testing.Run(Path.Combine(_folder.Path, path), output, errors);
-        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
-            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
-        return (code, Said(output), Said(errors));
+        return (code, _folder.Said(output), _folder.Said(errors));
     }
 
     private const string Require = "(require lispish.testing :refer (deftest is throws?))\n";
