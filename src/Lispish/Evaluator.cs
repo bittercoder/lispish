@@ -244,7 +244,6 @@ public sealed partial class Evaluator
                     // The forms whose descriptors do not run them yet.
                     switch (special.Name)
                     {
-                        case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defexception": return Result(Reading(list, env, EvalDefexception));
                         case "defclass": return Result(Reading(list, env, EvalDefclass));
@@ -256,12 +255,10 @@ public sealed partial class Evaluator
                         case "defmethod": return Result(Reading(list, env, EvalDefmethod));
                         case "defprotocol": return Result(Reading(list, env, EvalDefprotocol));
                         case "extend": return Result(Reading(list, env, EvalExtend));
-                        case "defmacro": return Result(EvalDefmacro(list, env));
                         case "macroexpand-1":
                         case "macroexpand":
                         case "macroexpand-all":
                             return Result(EvalMacroexpand(list, env, special.Name));
-                        case "lambda": return Result(EvalLambda(list, env));
                         case "async-lambda": return Result(EvalAsyncLambda(list, env));
                         case "await": throw AwaitOutsideAsync(list);
                         case "reflect": return Result(EvalReflect(list, env));
@@ -272,7 +269,6 @@ public sealed partial class Evaluator
                         case "new": return Result(EvalNew(list, env));
                         case "mutable-dict": return Result(EvalDict(list, env));
                         case "mutable-set": return Result(EvalHashSet(list, env));
-                        case "set!": return Result(EvalSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));
                         case "remove!": return Result(EvalEvent(list, env, add: false));
                         case "try": return Result(EvalTry(list, env));
@@ -560,31 +556,4 @@ public sealed partial class Evaluator
 
     /// <summary>Only <c>nil</c> and <c>false</c> are false; everything else, including 0 and "", is true.</summary>
     public static bool IsTruthy(SExprBase value) => value is not (NilValue or BooleanValue { Value: false });
-
-    // (define name expr) and (define (name param...) body...) bind name in the current scope and return the symbol,
-    // so the REPL echoes the name. The second form is shorthand for (define name (lambda (param...) body...)).
-    private SExprBase EvalDefine(List list, Environment env)
-    {
-        if (list.Count >= 2 && list[1] is List { IsEmpty: false } signature)
-        {
-            if (signature.First is not Symbol { Package: null } functionName)
-                throw Misshapen($"define: expected a function name, got {signature.First.ToSyntax()}", list,
-                    signature.First, "this is not a name");
-            RequireBindable(functionName);
-            env.Define(functionName.Name,
-                MakeClosure(functionName.Name, signature.Rest, list.Rest.Rest, env, list.Position)
-                    with { DefinedAt = signature.Position });
-            return functionName;
-        }
-
-        if (list.Count != 3)
-            throw BadForm("define expects (define name expression) or (define (name parameter...) body...)", list, env);
-        if (list[1] is not Symbol { Package: null } name)
-            throw Misshapen($"define: expected a symbol to define, got {list[1].ToSyntax()}", list, list[1],
-                "this is not a name");
-
-        RequireBindable(name);
-        env.Define(name.Name, Named(Eval(list[2], env), name.Name));
-        return name;
-    }
 }

@@ -243,6 +243,10 @@ public class FormRegistryTests
     [InlineData("quasiquote")]
     [InlineData("unquote")]
     [InlineData("unquote-splicing")]
+    [InlineData("define")]
+    [InlineData("lambda")]
+    [InlineData("defmacro")]
+    [InlineData("set!")]
     public void TheKernelFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 
