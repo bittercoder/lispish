@@ -17,17 +17,18 @@ public sealed partial class Evaluator
             get => _parts;
             init
             {
+                // A host's mistake rather than a program's, so these are not among the errors a .lsp case can raise.
+                if (value is not null)
+                {
+                    ArgumentOutOfRangeException.ThrowIfNotEqual(
+                        value.SkipWhile(p => !p.Optional).Count(p => !p.Optional), 0, "required parts after an optional one");
+                    ArgumentOutOfRangeException.ThrowIfGreaterThan(value.Count(p => p.Repeats), 1, "repeating parts");
+                }
+
                 _parts = value;
-                if (value is null) return;
-
-                if (value.SkipWhile(p => !p.Optional).Any(p => !p.Optional))
-                    throw new ArgumentException("A part that must be written cannot follow one that may be left out.");
-                if (value.Count(p => p.Repeats) > 1) throw new ArgumentException("Only one part of a form can repeat.");
-
-                _fewest = value.Count(p => !p.Optional);
-                _most = value.Any(p => p.Repeats) ? int.MaxValue : value.Count;
-                _words = [.. value.Select(p => p.Word).OfType<string>()];
-                _firstWord = value.TakeWhile(p => p.Word is null).Count();
+                _words = value is null ? [] : [.. value.Select(p => p.Word).OfType<string>()];
+                _firstWord = value?.TakeWhile(p => p.Word is null).Count() ?? 0;
+                Recount();
             }
         }
 
@@ -41,15 +42,22 @@ public sealed partial class Evaluator
             init
             {
                 _undescribed = value;
-                if (value is not null) (_fewest, _most) = (value.Fewest, value.Most);
+                Recount();
             }
         }
+
+        // Worked out again from whichever says, as a copy made with "with" may take either away.
+        private void Recount() => (_fewest, _most) =
+            _undescribed is { } said ? (said.Fewest, said.Most)
+            : _parts is { } parts
+                ? (parts.Count(p => !p.Optional), parts.Any(p => p.Repeats) ? int.MaxValue : parts.Count)
+                : (0, int.MaxValue);
 
         // Worked out once, as a form is checked each time it is run.
         private readonly IReadOnlyList<FormPart>? _parts;
         private readonly Arity? _undescribed;
-        private readonly int _fewest;
-        private readonly int _most = int.MaxValue;
+        private int _fewest;
+        private int _most = int.MaxValue;
         private readonly string[] _words = [];
         private readonly int _firstWord;
 
@@ -98,8 +106,13 @@ public sealed partial class Evaluator
     // The form checked against its parts before it is run: that there are as many as it takes, and that no part's word
     // is written where its value goes. The check is a delegate like any other, which the runtime can then inline, and
     // holds the descriptor, which would otherwise have to be found each time.
-    internal static SpecialForm CheckedByParts(SpecialForm form) =>
-        form with { Check = (context, written) => context.CheckParts(written, form) };
+    // It is applied last: the check holds the descriptor it is given, so a copy made from the result with other Parts
+    // would still be checked against these.
+    internal static SpecialForm CheckedByParts(SpecialForm form)
+    {
+        ArgumentNullException.ThrowIfNull(form.Parts, nameof(form));
+        return form with { Check = (context, written) => context.CheckParts(written, form) };
+    }
 
     // Parts written as in a signature: "name...", any number of them; "[name]", one that may be left out.
     private static FormPart[] PartsAs(params string[] written) => [.. written.Select(w =>

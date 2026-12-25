@@ -73,14 +73,28 @@ public class FormDescriptionTests
     [Fact]
     public void PartsThatCannotBeToldApartAreRefused()
     {
-        Assert.Throws<ArgumentException>(() => Mine() with
+        Assert.ThrowsAny<ArgumentException>(() => Mine() with
         {
             Parts = [new FormPart("first") { Optional = true }, new FormPart("second")]
         });
-        Assert.Throws<ArgumentException>(() => Mine() with
+        Assert.ThrowsAny<ArgumentException>(() => Mine() with
         {
             Parts = [new FormPart("first") { Repeats = true }, new FormPart("second") { Repeats = true }]
         });
+    }
+
+    [Fact]
+    public void AFormWithNoPartsCannotBeCheckedByThem() => Assert.Throws<ArgumentNullException>(() =>
+        Evaluator.CheckedByParts(new Evaluator.SpecialForm("(mine x)", "A test's form.")));
+
+    [Fact]
+    public void ACopyWithoutPartsForgetsWhatTheySaid()
+    {
+        var copy = Positional() with { Parts = null };
+        Assert.True(copy.Takes(0));
+        Assert.True(copy.Takes(9));
+        Assert.Empty(copy.Words);
+        Assert.Equal(0, copy.FirstWord);
     }
 
     // An example shows the form, so has as many parts as the form takes.
