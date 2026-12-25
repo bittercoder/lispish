@@ -126,9 +126,10 @@ public sealed partial class Evaluator
                 Step();
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
-                if (head is Symbol { Package: null } special && _forms.Contains(special.Name)
-                    && !IsRedefined(special, env))
+                if (head is Symbol { Package: null } special && _forms.Find(special) is { } form
+                    && !IsRedefined(form, special, env))
                 {
+                    form.Check?.Invoke(new EvalContext(this, env), list);
                     switch (special.Name)
                     {
                         case "await":
@@ -161,8 +162,7 @@ public sealed partial class Evaluator
 
                             return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
                         case "if":
-                            CheckIf(list, env);
-                            expr = Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
+                            expr = ControlForms.Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
                             continue;
                         case "cond":
                             CheckCond(list, env);
@@ -273,13 +273,6 @@ public sealed partial class Evaluator
         {
             throw Unexpected(e, null, expr.Position);
         }
-    }
-
-    // The branch of an if to take, as ControlForms.If chooses it.
-    private static SExprBase Branch(List list, SExprBase test)
-    {
-        if (IsTruthy(test)) return list[2];
-        return list.Count == 4 ? list[3] : NilValue.Instance;
     }
 
     // Evaluates all but the last of a body, and returns the last, as EvalAllButLast does.
@@ -604,8 +597,8 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
-    private static bool IsSpecialForm(SExprBase head) =>
-        head is Symbol { Package: null } symbol && SpecialForms.Contains(symbol.Name);
+    private bool IsSpecialForm(SExprBase head) =>
+        head is Symbol { Package: null } symbol && _forms.Find(symbol) is not null;
 
     private bool Awaits(List code, Environment env)
     {

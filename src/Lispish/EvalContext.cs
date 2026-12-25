@@ -3,6 +3,25 @@ namespace Lispish;
 /// <summary>Runs a special form, which is given as it is written, its head included.</summary>
 internal delegate Step FormEvaluation(EvalContext context, List form);
 
+/// <summary>Raises the error for how a special form is written, without evaluating anything.</summary>
+internal delegate void FormCheck(EvalContext context, List form);
+
+/// <summary>Which of a program's definitions of a form's name are called in its place.</summary>
+internal enum Redefinition
+{
+    /// <summary>None: the name is always the form.</summary>
+    Never,
+
+    /// <summary>Anything bound to the name, where the name is written.</summary>
+    ByAnyBinding,
+
+    /// <summary>
+    /// A macro that a module defines, where the name is written in code of its own, but not where a macro's template
+    /// uses it, nor in lib/core, so that all of those go on meaning the form.
+    /// </summary>
+    ByModuleMacro
+}
+
 /// <summary>
 /// What a special form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression
 /// is in tail position if the form was, so a form loops without recursing. An <see cref="EvalContext"/> makes the latter.
@@ -38,6 +57,9 @@ internal readonly struct EvalContext
     /// <summary>Evaluates a body, the last of it in place of the form. An empty one gives nil.</summary>
     public Step TailBody(List body) => Tail(_evaluator.EvalAllButLast(body, _scope));
 
+    /// <summary>Evaluates a body and gives the value of the last of it. An empty one gives nil.</summary>
+    public SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
+
     /// <summary>A new scope inside this one.</summary>
     public EvalContext Child() => new(_evaluator, new Environment(_scope));
 
@@ -54,6 +76,7 @@ internal readonly struct EvalContext
     /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
     public SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);
 
-    // For the language's own forms, until how a form is written is described well enough to check it from that.
-    internal void CheckIf(List form) => Evaluator.CheckIf(form, _scope);
+    // For the checks of the language's own forms, which ask what a name is bound to, until how a form is written is
+    // described well enough to check it from that.
+    internal Environment Scope => _scope;
 }

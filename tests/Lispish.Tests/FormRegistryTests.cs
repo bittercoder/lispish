@@ -11,6 +11,12 @@ public class FormRegistryTests
     private static Evaluator With(string name, FormEvaluation evaluate) => new(Core.Definitions,
         Evaluator.CoreForms.With(name, new Evaluator.SpecialForm($"({name} x...)", "A test's form.") { Evaluate = evaluate }));
 
+    private static Evaluator WithForm(string name, Evaluator.SpecialForm form) =>
+        new(Core.Definitions, Evaluator.CoreForms.With(name, form));
+
+    private static Evaluator.SpecialForm Mine(FormEvaluation? evaluate = null) =>
+        new("(mine x)", "A test's form.") { Evaluate = evaluate ?? ((_, _) => Step.Value(new StringValue("form"))) };
+
     private static string Run(Evaluator evaluator, string source) => evaluator.EvalAll(source).ToSyntax();
 
     [Fact]
@@ -107,6 +113,87 @@ public class FormRegistryTests
     [Fact]
     public void ANameCannotBeRegisteredTwice() => Assert.Throws<ArgumentException>(() =>
         Evaluator.CoreForms.With("if", new Evaluator.SpecialForm("(if)", "A test's form.")));
+
+    [Theory]
+    [InlineData("(names :special-form :match \"mine\")", "(#<special-form mine>)")]
+    [InlineData("(doc-string 'mine)", "\"(mine x)\\nA test's form.\"")]
+    public void AnAddedFormIsListedAsOne(string source, string expected)
+    {
+        using var evaluator = WithForm("mine", Mine());
+        Assert.Equal(expected, Run(evaluator, source));
+    }
+
+    [Theory]
+    [InlineData("mine", "mine is a special form")]
+    [InlineData("(defmacro mine (x) x)", "defmacro: mine is a special form")]
+    public void AnAddedFormsNameIsTreatedAsAForms(string source, string expected)
+    {
+        using var evaluator = WithForm("mine", Mine());
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+        Assert.Contains(expected, DiagnosticRenderer.Render(error));
+    }
+
+    [Fact]
+    public void AnAddedFormCanBeWhatATailAwaitIsGiven()
+    {
+        using var evaluator = WithForm("mine", Mine((_, _) =>
+            Step.Value(Evaluator.FromDotNet(Task.FromResult(7L)))));
+        Assert.Equal("7", Run(evaluator, "(define-async (f) (await (mine 1))) (.Result (f))"));
+    }
+
+    [Theory]
+    [InlineData("(mine)")]
+    [InlineData("(define-async (f) (mine (await 1))) (.Result (f))")]
+    public void AFormsCheckIsMadeBeforeItIsRun(string source)
+    {
+        using var evaluator = WithForm("mine", Mine((_, _) => throw new InvalidOperationException("ran")) with
+        {
+            Check = (context, form) => throw context.Misshapen("mine is not to be run", form)
+        });
+        var error = Assert.ThrowsAny<Exception>(() => evaluator.EvalAll(source));
+        Assert.Contains("mine is not to be run", error.ToString());
+    }
+
+    [Fact]
+    public void AFormsCheckIsWhatAnEditorIsTold()
+    {
+        using var evaluator = WithForm("mine", Mine() with
+        {
+            Check = (context, form) => throw context.Misshapen("mine is not to be run", form)
+        });
+        var error = evaluator.ShapeError((List)Parser.Parse("(mine)"), []);
+        Assert.Equal("mine is not to be run", error?.Detail);
+    }
+
+    [Theory]
+    [InlineData("(mine 1)", "\"form\"")]
+    [InlineData("(define (mine x) x) (mine 1)", "1")]
+    [InlineData("(let (mine (lambda (x) x)) (mine 2))", "2")]
+    public void AFormThatMayBeRedefinedGivesWayToABinding(string source, string expected)
+    {
+        using var evaluator = WithForm("mine", Mine() with { Redefinable = Redefinition.ByAnyBinding });
+        Assert.Equal(expected, Run(evaluator, source));
+    }
+
+    [Fact]
+    public void AFormThatMayNotBeRedefinedDoesNot()
+    {
+        using var evaluator = WithForm("mine", Mine());
+        Assert.Equal("\"form\"", Run(evaluator, "(define (mine x) x) (mine 1)"));
+    }
+
+    [Theory]
+    [InlineData("let", "ByModuleMacro")]
+    [InlineData("cond", "ByModuleMacro")]
+    [InlineData("defclass", "ByModuleMacro")]
+    [InlineData("defmethod", "ByModuleMacro")]
+    [InlineData("mutable-dict", "ByAnyBinding")]
+    [InlineData("mutable-set", "ByAnyBinding")]
+    public void TheFormsThatAProgramMayRedefine(string name, string redefinable)
+    {
+        Assert.Equal(redefinable, Evaluator.CoreForms.Find(name)!.Redefinable.ToString());
+        Assert.Equal(6, Evaluator.CoreForms.Names.Count(n => Evaluator.CoreForms.Find(n)!.Redefinable != Redefinition.Never));
+    }
 
     [Theory]
     [InlineData("if")]

@@ -160,7 +160,7 @@ public sealed partial class Evaluator
                 return ThroughFunction(list, 2, false, env, locals, summary);
         }
 
-        if (head is { Package: null } && SpecialForms.Contains(head.Name) && !IsRedefined(head, env))
+        if (head is { Package: null } && _forms.Find(head) is { } special && !IsRedefined(special, head, env))
             throw Bad($"{head.Name} cannot be used in a column expression", "Not allowed in a column expression",
                 $"{head.Name} is not a value of a column",
                 "Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.");

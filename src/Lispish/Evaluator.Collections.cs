@@ -4,14 +4,19 @@ namespace Lispish;
 // no types written, they are those all the keys, values or items share, or else object.
 public sealed partial class Evaluator
 {
-    // mutable-dict and mutable-set are not reserved, so a program that has its own function of either name calls that. Nor are let, cond,
-    // defclass and defmethod, for a module that defines a macro of either name: it is what is called where the name is written in code of
-    // its own, but not where a macro's template uses it, nor in lib/core, so that all of those go on meaning Lispish's.
-    private static bool IsRedefined(Symbol head, Environment env) =>
-        head.Name is "mutable-dict" or "mutable-set" && (head.Home ?? env).TryLookup(head.Name, out _)
-        || _specialFormsRedefined && head.Name is "let" or "cond" or "defclass" or "defmethod" && head.Home is null && (head.Position.IsKnown || head.Position.InLibrary)
-            && env.TryLookup(head.Name, out var bound) && bound is MacroValue;
+    // Whether a program's own definition is what the head of a list calls, in place of the form of that name. mutable-dict
+    // and mutable-set are not reserved, so a program that has its own function of either name calls that. Nor are let,
+    // cond, defclass and defmethod, for a module that defines a macro of the name.
+    private static bool IsRedefined(SpecialForm form, Symbol head, Environment env) => form.Redefinable switch
+    {
+        Redefinition.ByAnyBinding => (head.Home ?? env).TryLookup(head.Name, out _),
+        Redefinition.ByModuleMacro => _specialFormsRedefined && head.Home is null
+            && (head.Position.IsKnown || head.Position.InLibrary)
+            && env.TryLookup(head.Name, out var bound) && bound is MacroValue,
+        _ => false
+    };
 
+    // Set once a module has defined a macro of a form's name, so that until then no name is looked up for it.
     private static volatile bool _specialFormsRedefined;
 
     private SExprBase EvalDict(List list, Environment env)

@@ -10,9 +10,7 @@ internal static class LazyForms
 
         return Step.Value(context.Defer(() =>
         {
-            var scope = context.Child();
-            SExprBase result = NilValue.Instance;
-            foreach (var expression in form.Rest) result = scope.Eval(expression);
+            var result = context.Child().EvalBody(form.Rest);
             if (result is NilValue) return List.Empty;
             return Sequences.IsSequence(result)
                 ? (ISequence)result

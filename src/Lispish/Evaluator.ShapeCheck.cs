@@ -14,6 +14,7 @@ public sealed partial class Evaluator
         foreach (var name in defined) env.Bind(name, NilValue.Instance);
         try
         {
+            _forms.Find(head)?.Check?.Invoke(new EvalContext(this, env), form);
             switch (head.Name)
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
@@ -22,7 +23,6 @@ public sealed partial class Evaluator
                         label: "there is nothing to wait for",
                         hint: "Give a pattern and its result, as in (receive (list :done x) x).");
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
-                case "if": CheckIf(form, env); break;
                 case "cond": CheckCond(form, env); break;
                 case "let":
                     for (var rest = LetBindings(form, env); !rest.IsEmpty; rest = rest.Rest.Rest) LetName(rest, form);

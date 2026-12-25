@@ -3,12 +3,15 @@ namespace Lispish;
 /// <summary>The forms that choose what is evaluated. Each uses only what an <see cref="EvalContext"/> gives.</summary>
 internal static class ControlForms
 {
-    // (if test then [else]) evaluates the test and carries on with the branch it takes. A missing else gives nil.
-    public static Step If(EvalContext context, List form)
+    // (if test then [else]) evaluates the test and carries on with the branch it takes. Its check is made first.
+    public static Step If(EvalContext context, List form) =>
+        context.Tail(Branch(form, context.Eval(form[1])));
+
+    // The branch of an if that its test chooses, which the walk for code that awaits takes too. A missing else is nil.
+    public static SExprBase Branch(List form, SExprBase test)
     {
-        context.CheckIf(form);
-        if (Evaluator.IsTruthy(context.Eval(form[1]))) return context.Tail(form[2]);
-        return form.Count == 4 ? context.Tail(form[3]) : Step.Value(NilValue.Instance);
+        if (Evaluator.IsTruthy(test)) return form[2];
+        return form.Count == 4 ? form[3] : NilValue.Instance;
     }
 
     // (do expr...) evaluates each expression and gives the last.

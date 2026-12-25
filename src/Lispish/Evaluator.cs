@@ -219,11 +219,13 @@ public sealed partial class Evaluator
                 // A form inside a form is evaluated by recursing, and running out of stack would end the process. Inside
                 // a function, EnterCall sees to that. A call by name is left to what follows, which can tell a macro
                 // that never stops from deep nesting.
-                if (_depth == 0 && (head is List || head is Symbol named && _forms.Contains(named.Name)))
-                    CheckNesting(expanded, list.Position);
-                if (head is Symbol { Package: null } special)
+                var special = head as Symbol;
+                var form = special is { Package: null } ? _forms.Find(special) : null;
+                if (_depth == 0 && (head is List || form is not null)) CheckNesting(expanded, list.Position);
+                if (form is not null && !IsRedefined(form, special!, env))
                 {
-                    if (_forms.Find(special) is { Evaluate: { } evaluate })
+                    form.Check?.Invoke(new EvalContext(this, env), list);
+                    if (form.Evaluate is { } evaluate)
                     {
                         var step = evaluate(new EvalContext(this, env), list);
                         if (step.Scope is null) return Result(step.Expression);
@@ -231,7 +233,8 @@ public sealed partial class Evaluator
                         continue;
                     }
 
-                    switch (special.Name)
+                    // The forms whose descriptors do not run them yet.
+                    switch (special!.Name)
                     {
                         case "quote": return Result(EvalQuote(list));
                         case "quasiquote": return Result(EvalQuasiquote(list, env));
@@ -243,13 +246,13 @@ public sealed partial class Evaluator
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defexception": return Result(Reading(list, env, EvalDefexception));
-                        case "defclass" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefclass));
+                        case "defclass": return Result(Reading(list, env, EvalDefclass));
                         case "definterface": return Result(Reading(list, env, EvalDefinterface));
                         case "reify": return Result(Reading(list, env, EvalReify));
                         case "base": return Result(EvalBase(list, env));
                         case "raise-event": return Result(EvalRaiseEvent(list, env));
                         case "defgeneric": return Result(Reading(list, env, EvalDefgeneric));
-                        case "defmethod" when !IsRedefined(special, env): return Result(Reading(list, env, EvalDefmethod));
+                        case "defmethod": return Result(Reading(list, env, EvalDefmethod));
                         case "defprotocol": return Result(Reading(list, env, EvalDefprotocol));
                         case "extend": return Result(Reading(list, env, EvalExtend));
                         case "defmacro": return Result(EvalDefmacro(list, env));
@@ -266,8 +269,8 @@ public sealed partial class Evaluator
                         case "names": return Result(EvalNames(list, env));
                         case "modules": return Result(EvalModules(list));
                         case "new": return Result(EvalNew(list, env));
-                        case "mutable-dict" when !IsRedefined(special, env): return Result(EvalDict(list, env));
-                        case "mutable-set" when !IsRedefined(special, env): return Result(EvalHashSet(list, env));
+                        case "mutable-dict": return Result(EvalDict(list, env));
+                        case "mutable-set": return Result(EvalHashSet(list, env));
                         case "set!": return Result(EvalSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));
                         case "remove!": return Result(EvalEvent(list, env, add: false));
@@ -288,10 +291,10 @@ public sealed partial class Evaluator
                             return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
                         case "typeof": return Result(EvalTypeof(list, env));
                         case "defunion-types": return Result(EvalDefunionTypes(list, env));
-                        case "cond" when !IsRedefined(special, env):
+                        case "cond":
                             expr = SelectClause(list, env);
                             continue;
-                        case "let" when !IsRedefined(special, env):
+                        case "let":
                             (expr, env) = EnterLet(list, env);
                             continue;
                     }

@@ -11,6 +11,15 @@ public sealed partial class Evaluator
     {
         /// <summary>Runs the form; null while it is still a case of <see cref="Eval(SExprBase, Environment)"/>.</summary>
         internal FormEvaluation? Evaluate { get; init; }
+
+        /// <summary>
+        /// Raises the error for a form that is not written as it should be, or null. It is made before the form is
+        /// run, and by an editor that does not run it.
+        /// </summary>
+        internal FormCheck? Check { get; init; }
+
+        /// <summary>Whether a program's own definition of the name may be called in place of the form.</summary>
+        internal Redefinition Redefinable { get; init; }
     }
 
     // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
@@ -29,13 +38,13 @@ public sealed partial class Evaluator
         ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too."),
         ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field)."),
         ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type"),
-        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions."),
+        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Redefinable = Redefinition.ByModuleMacro },
         ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope."),
         ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it."),
         ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method."),
         ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object."),
         ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope."),
-        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it."),
+        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Redefinable = Redefinition.ByModuleMacro },
         ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature."),
         ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type"),
         ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc."),
@@ -48,8 +57,8 @@ public sealed partial class Evaluator
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded."),
         ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = LazyForms.LazySeq },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type"),
-        ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType"),
-        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type"),
+        ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
+        ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
         ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object)."),
         ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object)."),
         ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object)."),
@@ -66,9 +75,9 @@ public sealed partial class Evaluator
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish."),
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = ControlForms.If },
-        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order."),
-        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is."),
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = ControlForms.If, Check = static (context, form) => Evaluator.CheckIf(form, context.Scope) },
+        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro },
+        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro },
         ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = ControlForms.And },
         ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = ControlForms.Or },
         ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = ControlForms.Do }

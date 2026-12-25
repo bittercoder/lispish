@@ -48,9 +48,10 @@ public sealed partial class Evaluator
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
             throw BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
         }
-        // A module may make its own let, cond, defclass or defmethod, for a program to ask for; see IsRedefined.
-        var redefines = name.Name is "let" or "cond" or "defclass" or "defmethod" && env.ModuleName is not null;
-        if (SpecialForms.Contains(name.Name) && !redefines)
+        // A module may make its own of some forms, for a program to ask for; see IsRedefined.
+        var special = _forms.Find(name.Name);
+        var redefines = special?.Redefinable == Redefinition.ByModuleMacro && env.ModuleName is not null;
+        if (special is not null && !redefines)
             throw new EvalException($"defmacro: {name.Name} is a special form", name.Position);
         if (redefines) _specialFormsRedefined = true;
 
@@ -118,7 +119,7 @@ public sealed partial class Evaluator
     private bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
     {
         if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
-            && (!SpecialForms.Contains(head.Name) || IsRedefined(head, env))
+            && (_forms.Find(head) is not { } special || IsRedefined(special, head, env))
             && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
         {
             expansion = Expand(macro, call, env);
