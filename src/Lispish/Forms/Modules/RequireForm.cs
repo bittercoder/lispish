@@ -1,0 +1,168 @@
+using P = Lispish.CoreFormParts;
+
+namespace Lispish;
+
+/// <summary>
+/// (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)]) evaluates a file the first
+/// time it is asked for. A name may be written for the file, and lispish.x is the library x (see Libraries). If the file is
+/// a module, :as lets alias/name be written for each name it exports, and :refer lets the names themselves be written.
+/// </summary>
+internal sealed class RequireForm() : WaitingForm("require")
+{
+    protected override Evaluator.SpecialForm Describe() => new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.")
+    {
+        CheckNames = static form => CheckNames(form),
+        Example = "(require \"shapes.lsp\" :as shapes)",
+        Parts = [P.NameOrValue("path"), P.Option(":as"), P.Option(":refer"), P.Option(":rename"), P.Value("[option...]")],
+        Arity = new(1, int.MaxValue, "path"),
+        MayWait = true
+    };
+
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var (evaluator, env) = Reach(context);
+        var require = Read(evaluator, form, env);
+        return Step.Value(Import(require, evaluator.RequireFile(require.File, form.Position), form, env));
+    }
+
+    // What follows an option is waited for before the form is read, and then the file is loaded.
+    public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
+    {
+        return Wait.Values(form, env);
+    }
+
+    public override Wait Resume(
+        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
+    {
+        if (progress.State is Pending pending)
+            return Wait.Value(Import(pending.Require, pending.Module.Result, pending.Form, env));
+
+        var written = (List)value;
+        var require = Read(evaluator, written, env);
+        var module = evaluator.RequireFileAsync(require.File, written.Position).AsTask();
+        progress.State = new Pending(require, written, module);
+        return Wait.Until(module);
+    }
+
+    private sealed record Pending(Require Require, List Form, Task<Module?> Module);
+
+    private sealed record Require(string File, string Written, Symbol? Alias,
+        System.Collections.Generic.List<Symbol> Refer, Dictionary<string, Symbol> Rename, bool Reload);
+
+    private const string RequireUsage =
+        "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
+
+    // For an async function, which evaluates what follows an option before the form is run.
+    private static void CheckNames(List form)
+    {
+        for (var i = 2; i < form.Count; i += 2)
+            if (form[i] is not KeywordValue { Name: "reload" or "as" or "refer" or "rename" })
+                throw Evaluator.Misshapen(RequireUsage, form, form[i], "require has no such option here");
+    }
+
+    private static Require Read(Evaluator evaluator, List form, Environment env)
+    {
+        // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
+        var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : evaluator.Eval(form[1], env);
+        if (requested is not StringValue path || form.Count % 2 != 0)
+            throw Evaluator.Misshapen(RequireUsage, form);
+        var byName = form[1] is Symbol;
+        var reload = false;
+
+        Symbol? alias = null;
+        var refer = new System.Collections.Generic.List<Symbol>();
+        var rename = new Dictionary<string, Symbol>(StringComparer.Ordinal);
+        for (var i = 2; i < form.Count; i += 2)
+        {
+            switch (form[i], form[i + 1])
+            {
+                case (KeywordValue { Name: "reload" }, var flag):
+                    reload = Evaluator.IsTruthy(evaluator.Eval(flag, env));
+                    break;
+                case (KeywordValue { Name: "as" }, Symbol { Package: null } name):
+                    alias = name;
+                    break;
+                case (KeywordValue { Name: "refer" }, List names) when names.All(n => n is Symbol { Package: null }):
+                    refer.AddRange(names.Cast<Symbol>());
+                    break;
+                case (KeywordValue { Name: "rename" }, List pairs)
+                    when pairs.All(p => p is List { Count: 2 } pair && pair[0] is Symbol { Package: null } && pair[1] is Symbol { Package: null }):
+                    foreach (List pair in pairs) rename[((Symbol)pair[0]).Name] = (Symbol)pair[1];
+                    break;
+                default:
+                    throw Evaluator.Misshapen(RequireUsage, form, form[i], "require has no such option here");
+            }
+        }
+
+        var builtIn = form[1] is Symbol { Package: null } symbol && Libraries.IsReserved(symbol.Name) ? symbol.Name : null;
+        var full = builtIn is null ? FileToRequire(path.Value, byName, form.Position) : BuiltInToRequire(builtIn, form.Position);
+        if (reload) evaluator.Forget(full);
+        return new Require(full, builtIn ?? path.Value, alias, refer, rename, reload);
+    }
+
+    // A library is only ever the one in the assembly, so that no file can stand in for it.
+    private static string BuiltInToRequire(string name, SourcePosition at) =>
+        Libraries.PathOf(name) ?? throw new EvalException(
+            $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at);
+
+    private static string FileToRequire(string path, bool byName, SourcePosition at)
+    {
+        if (Evaluator.FindFile(path, byName, Evaluator.FolderOf(at)) is { } found) return found;
+
+        var full = Path.GetFullPath(path, Evaluator.FolderOf(at));
+        var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
+        if (Libraries.MeantBy(path) is { } meant)
+            throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
+        return byName ? throw new EvalException($"require: {missing}", at) : full;
+    }
+
+    // Gives the names that were asked for, from the module that was required.
+    private static SExprBase Import(Require require, Module? module, List form, Environment env)
+    {
+        var (_, written, alias, refer, rename, reload) = require;
+        if (alias is null && refer.Count == 0 && rename.Count == 0) return NilValue.Instance;
+        if (module is null) throw new EvalException($"require: {written} is not a module", form.Position);
+
+        var unknown = rename.Keys.FirstOrDefault(n => refer.All(r => r.Name != n));
+        if (unknown is not null)
+            throw new EvalException($"require: {unknown} is renamed but not referred", form.Position);
+
+        if (alias is not null)
+        {
+            foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position, reload);
+            foreach (var (name, type) in module.Types) LinkType(env, $"{alias.Name}/{name}", type, form.Position, reload);
+            env.DefineModuleAlias(alias.Name, module);
+        }
+
+        foreach (var name in refer)
+        {
+            var target = rename.TryGetValue(name.Name, out var other) ? other.Name : name.Name;
+            if (module.Exports.TryGetValue(name.Name, out var cell)) LinkName(env, target, cell, name.Position, reload);
+            else if (module.Types.TryGetValue(name.Name, out var type)) LinkType(env, target, type, name.Position, reload);
+            else throw NotExported(module, name);
+        }
+
+        return NilValue.Instance;
+    }
+
+    private static EvalException NotExported(Module module, Symbol name) =>
+        new($"require: {module.Name} does not export {name.Name}", name.Position)
+        {
+            Explain = at => Evaluator.NotExportedBy(module, name.Name, "", at)
+        };
+
+    // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
+    private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)
+    {
+        if (env.OwnCell(name) is { } existing && existing != cell && !replace)
+            throw new EvalException($"require: {name} is already defined", at);
+        env.Link(name, cell);
+    }
+
+    private static void LinkType(Environment env, string name, string type, SourcePosition at, bool replace)
+    {
+        if (env.TryGetOwnAlias(name, out var existing) && existing != type && !replace)
+            throw new EvalException($"require: {name} is already defined", at);
+        env.DefineAlias(name, type);
+    }
+}

@@ -54,7 +54,7 @@ public sealed partial class Evaluator
     }
 
     // Evaluates a file once, however often it is asked for. Gives the module it is, or null if it is not one.
-    private Module? RequireFile(string path, SourcePosition at)
+    internal Module? RequireFile(string path, SourcePosition at)
     {
         Requirement mine;
         lock (_gate)
@@ -89,7 +89,7 @@ public sealed partial class Evaluator
     }
 
     // RequireFile, where what is waited for is awaited.
-    private async ValueTask<Module?> RequireFileAsync(string path, SourcePosition at)
+    internal async ValueTask<Module?> RequireFileAsync(string path, SourcePosition at)
     {
         var loader = Loader;
         Requirement mine;
@@ -172,7 +172,7 @@ public sealed partial class Evaluator
             : args is [var other] ? throw NotA(0, name, "a path, as a string", other)
             : throw EvalException.Misused($"{name} expects ({name} \"path\")");
 
-    private static string FolderOf(SourcePosition at) =>
+    internal static string FolderOf(SourcePosition at) =>
         (at.File ?? _evaluatingFile) is { } file ? Path.GetDirectoryName(file)! : Directory.GetCurrentDirectory();
 
     // A template's code is placed where its macro is called, so a path written in a template is made whole while the

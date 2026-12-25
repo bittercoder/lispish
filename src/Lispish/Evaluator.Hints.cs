@@ -140,7 +140,7 @@ public sealed partial class Evaluator
         });
 
     // The hint for a name a module does not export, and the near ones as fixes.
-    private static Diagnostic NotExportedBy(Module module, string name, string prefix, SourcePosition at)
+    internal static Diagnostic NotExportedBy(Module module, string name, string prefix, SourcePosition at)
     {
         var exports = module.Exports.Keys.Concat(module.Types.Keys).Order(StringComparer.Ordinal).ToList();
         var near = Suggest.Similar(name, exports);

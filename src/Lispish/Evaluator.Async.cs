@@ -209,9 +209,6 @@ public sealed partial class Evaluator
                             return Eval(await Carry(ResolveDictAsync(list, env)), env);
                         case Waiting.HashSet:
                             return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
-                        case Waiting.Require:
-                            return await Carry(RequireAsync((List)await Carry(ResolveValuesAsync(
-                                list, PartMatcher.ForForm(form.PartsOf(list)), 1, env, list.Position)), env));
                         // The simple shapes, which have nothing that an await is refused in.
                         case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.One && form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
