@@ -10,7 +10,7 @@ namespace Lispish;
 // call .NET, such as a framework that finds endpoints or handlers by their attributes.
 public sealed partial class Evaluator
 {
-    private Symbol EvalDefclass(List form, Environment env)
+    internal Symbol EvalDefclass(List form, Environment env)
     {
         const string usage = "defclass expects (defclass Name option... member...)";
         if (form.Count < 2 || form[1] is not Symbol { Package: null } name) throw Misshapen(usage, form,

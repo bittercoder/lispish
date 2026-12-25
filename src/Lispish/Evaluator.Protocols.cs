@@ -32,7 +32,7 @@ public sealed partial class Evaluator
     }
 
     // (defprotocol name (function (parameter...))...) declares a generic function for each signature.
-    private static Symbol EvalDefprotocol(List form, Environment env)
+    internal static Symbol EvalDefprotocol(List form, Environment env)
     {
         if (form.Count < 2)
             throw Misshapen("defprotocol expects (defprotocol name (function (parameter...))...)", form);
@@ -81,7 +81,7 @@ public sealed partial class Evaluator
 
     // (extend type protocol (function (parameter...) body...)...) adds a method to every function of the protocol,
     // specialised on the first parameter. Nothing is added unless all of them are right.
-    private SExprBase EvalExtend(List form, Environment env)
+    internal SExprBase EvalExtend(List form, Environment env)
     {
         if (form.Count < 3)
             throw Misshapen("extend expects (extend type protocol (function (parameter...) body...)...)", form);

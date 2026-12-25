@@ -274,17 +274,17 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> TypeForms => new()
     {
-        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefrecord(form, context.KernelScope)), Example = "(defrecord book (title author))", WrittenParts = ["name", "field", "fields"], Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Defines("name", DefinitionKind.Record), FormPart.Data("list of fields")] },
-        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefexception)), Parts = [FormPart.Defines("name", DefinitionKind.Class), FormPart.Data("[rest...]")], Arity = new(2, 4, "name", "list of fields") },
-        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefclass)), Redefinable = Redefinition.ByModuleMacro, Parts = [.. P.WithMembers("more", FormPart.Defines("name", DefinitionKind.Class))] },
-        ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefinterface)), Parts = [.. P.WithMembers("member", FormPart.Defines("name", DefinitionKind.Interface))] },
-        ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalReify)), Parts = [.. P.ReifyParts], Arity = Arity.Unchecked, Waiting = Waiting.Reify },
-        ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalBase(form, context.KernelScope)), Parts = [FormPart.Data(".Method"), P.Argument("object"), P.Argument("[argument...]")] },
-        ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalRaiseEvent(form, context.KernelScope)), Parts = [P.Value("object"), FormPart.Data("name of the event"), P.Argument("[argument...]")] },
-        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefgeneric)), Parts = [FormPart.Defines("name", DefinitionKind.Generic), FormPart.Data("list of parameters"), FormPart.Data("[doc]") with { IsBody = true }] },
-        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefmethod)), Redefinable = Redefinition.ByModuleMacro, Parts = [FormPart.Defines("name", DefinitionKind.Method), P.NameList("list of parameters"), P.Deferred("body...")] },
-        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefprotocol)), Parts = [FormPart.Defines("name", DefinitionKind.Interface), FormPart.Data("[signature...]")] },
-        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalExtend)), Parts = [FormPart.Data("type"), P.Value("protocol"), P.Group("[method...]", FormPart.Data("name"), P.Parameters("list of parameters"), P.Deferred("[body...]"))] }
+        ["defrecord"] = new DefrecordForm().Descriptor,
+        ["defexception"] = new DefexceptionForm().Descriptor,
+        ["defclass"] = new DefclassForm().Descriptor,
+        ["definterface"] = new DefinterfaceForm().Descriptor,
+        ["reify"] = new ReifyForm().Descriptor,
+        ["base"] = new BaseForm().Descriptor,
+        ["raise-event"] = new RaiseEventForm().Descriptor,
+        ["defgeneric"] = new DefgenericForm().Descriptor,
+        ["defmethod"] = new DefmethodForm().Descriptor,
+        ["defprotocol"] = new DefprotocolForm().Descriptor,
+        ["extend"] = new ExtendForm().Descriptor
     };
 
     private static Dictionary<string, SpecialForm> ReflectionForms => new()
@@ -301,7 +301,7 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> CastForms => new()
     {
-        ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefunionTypes(form, context.KernelScope)), Parts = [FormPart.Data("[name]"), P.AnyClause(":members", P.Method), FormPart.Data("[type...]")], Arity = Arity.Unchecked }
+        ["defunion-types"] = new DefunionTypesForm().Descriptor
     };
 
     // The order is what completions and listings show.

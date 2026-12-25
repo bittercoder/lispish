@@ -8,7 +8,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // A class made for a form, and what each object of it needs: the functions, and how each method calls its own.
-    private sealed record Reified(Type Type, IReadOnlyList<SExprBase> Functions,
+    internal sealed record Reified(Type Type, IReadOnlyList<SExprBase> Functions,
         IReadOnlyList<(int Function, Func<MethodEntry, MethodEntry> Shape)> Entries);
 
     // By the form, so that evaluating it again doesn't make another class. A macro makes a new form each time it is
@@ -33,17 +33,17 @@ public sealed partial class Evaluator
         }
     }
 
-    private SExprBase EvalReify(List form, Environment env) => Instantiate(form, env, ReifiedClass(form, env), null);
+    internal SExprBase EvalReify(List form, Environment env) => Instantiate(form, env, ReifiedClass(form, env), null);
 
     // What is written for the base class's constructor, in (:extends Type (:args argument...)).
-    private static IEnumerable<SExprBase> ReifyArguments(List form) => form.Rest.OfType<List>()
+    internal static IEnumerable<SExprBase> ReifyArguments(List form) => form.Rest.OfType<List>()
         .Where(c => c is { Count: >= 2, First: KeywordValue { Name: "extends" } })
         .SelectMany(c => c.Rest.Rest.OfType<List>())
         .Where(c => c is { IsEmpty: false, First: KeywordValue { Name: "args" } })
         .SelectMany(c => c.Rest);
 
     // The class that the form makes an object of.
-    private Reified ReifiedClass(List form, Environment env)
+    internal Reified ReifiedClass(List form, Environment env)
     {
         var reader = new TypeReader(this, env, "reify");
         var clauses = form.Rest.OfType<List>()
@@ -62,7 +62,7 @@ public sealed partial class Evaluator
     }
 
     // The arguments are those given, if they have been evaluated already, as ones that await are.
-    private SExprBase Instantiate(List form, Environment env, Reified made, IReadOnlyList<SExprBase>? given)
+    internal SExprBase Instantiate(List form, Environment env, Reified made, IReadOnlyList<SExprBase>? given)
     {
         var functions = EvalMethods(made.Functions, env, new ClassScope { Type = made.Type });
         object[] entries = made.Entries
@@ -118,42 +118,4 @@ public sealed partial class Evaluator
                 .Select(t => t?.AssemblyQualifiedName ?? t?.ToString()))))
         + string.Join(";", spec.Properties.Concat(spec.Events).Select(p => p.Type?.AssemblyQualifiedName));
 
-    private static Type EnclosingClass(List form, Environment env, string what) =>
-        env.Class?.Type ?? throw new EvalException($"{what} can only be used in the methods of a class", form.Position);
-
-    private SExprBase EvalBase(List form, Environment env)
-    {
-        if (form.Count < 3 || form[1] is not Symbol { Package: null } method || !DotNet.IsMemberName(method.Name))
-            throw WithClauseWords(new EvalException("base expects (base .Method object argument...)", form.Position), form, env);
-
-        var type = EnclosingClass(form, env, "base");
-        var args = form.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
-        try
-        {
-            return DotNet.CallBase(type, method.Name[1..], args);
-        }
-        catch (EvalException e) when (!e.Position.IsKnown)
-        {
-            throw e.At(form.Position);
-        }
-    }
-
-    private SExprBase EvalRaiseEvent(List form, Environment env)
-    {
-        if (form.Count < 3 || form[2] is not Symbol { Package: null } name)
-            throw WithClauseWords(
-                new EvalException("raise-event expects (raise-event object Name argument...)", form.Position), form, env);
-
-        var type = EnclosingClass(form, env, "raise-event");
-        var target = Eval(form[1], env);
-        var args = form.Rest.Rest.Rest.Select(a => EvalArgument(a, env)).ToArray();
-        try
-        {
-            return DotNet.RaiseEvent(type, target, name.Name, args);
-        }
-        catch (EvalException e) when (!e.Position.IsKnown)
-        {
-            throw e.At(form.Position);
-        }
-    }
 }

@@ -141,7 +141,7 @@ public sealed partial class Evaluator
 
     // Adds what was probably meant to an error about how a form with clauses is written. Errors from running code
     // that is in it keep what they have to say. It is worked out only when the error is shown.
-    private static EvalException WithClauseWords(EvalException error, List form, Environment env)
+    internal static EvalException WithClauseWords(EvalException error, List form, Environment env)
     {
         if (!IsAboutWriting(error.Detail, ((Symbol)form.First).Name)) return error;
         var at = error.Position.IsKnown ? error.Position : form.Position;

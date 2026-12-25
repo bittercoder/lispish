@@ -14,7 +14,7 @@ public sealed partial class Evaluator
 
     private bool _loadingCore;
 
-    private Symbol EvalDefexception(List form, Environment env)
+    internal Symbol EvalDefexception(List form, Environment env)
     {
         const string usage = "defexception expects (defexception Name [:base Type] (field...))";
         var hasBase = form.Count == 5 && form[2] is KeywordValue { Name: "base" };

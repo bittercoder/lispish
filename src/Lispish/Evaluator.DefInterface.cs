@@ -4,7 +4,7 @@ namespace Lispish;
 // is written Name<T,U>, and Name then stands for it as List does for List<>.
 public sealed partial class Evaluator
 {
-    private Symbol EvalDefinterface(List form, Environment env)
+    internal Symbol EvalDefinterface(List form, Environment env)
     {
         const string usage = "definterface expects (definterface Name member...)";
         if (form.Count < 2 || form[1] is not Symbol { Package: null } written)

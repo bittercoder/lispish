@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 {
     // (defrecord name (field...)) binds a constructor (name), a predicate (name?) and an accessor for each field
     // (name-field) in the current scope.
-    private Symbol EvalDefrecord(List form, Environment env)
+    internal Symbol EvalDefrecord(List form, Environment env)
     {
         if (form.Count != 3 || form[2] is not List fieldList)
             throw BadForm("defrecord expects (defrecord name (field...))", form, env,

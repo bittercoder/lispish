@@ -5,7 +5,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     // (defgeneric name (parameter...) ["doc"]) binds a generic function with no methods in the current scope.
-    private static Symbol EvalDefgeneric(List form, Environment env)
+    internal static Symbol EvalDefgeneric(List form, Environment env)
     {
         if (form.Count is not (3 or 4) || form[2] is not List parameters || form.Count == 4 && form[3] is not StringValue)
             throw Misshapen("defgeneric expects (defgeneric name (parameter...) [\"doc\"])", form);
@@ -21,7 +21,7 @@ public sealed partial class Evaluator
     }
 
     // (defmethod name (parameter...) body...), where a parameter is a name, or (name type) to specialise it.
-    private static Symbol EvalDefmethod(List form, Environment env)
+    internal static Symbol EvalDefmethod(List form, Environment env)
     {
         if (form.Count < 4 || form[2] is not List parameters)
             throw Misshapen("defmethod expects (defmethod name (parameter...) body...)", form);

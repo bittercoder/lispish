@@ -52,7 +52,7 @@ public sealed partial class Evaluator
 
     // (defunion-types Name Type...) makes a union type of existing types, with the name for the current scope. What
     // defunion expands to, where its cases are types.
-    private Symbol EvalDefunionTypes(List form, Environment env)
+    internal Symbol EvalDefunionTypes(List form, Environment env)
     {
         if (form.Count < 3 || form[1] is not Symbol { Package: null } name)
             throw new EvalException("defunion-types expects (defunion-types Name Type...)", form.Position);

@@ -252,8 +252,6 @@ public sealed partial class Evaluator
                         case Waiting.Require:
                             return await Carry(RequireAsync((List)await Carry(ResolveValuesAsync(
                                 list, PartMatcher.ForForm(form.PartsOf(list)), 1, env, list.Position)), env));
-                        case Waiting.Reify:
-                            return await Carry(ReifyAsync(list, form, env));
                         // The simple shapes, which have nothing that an await is refused in.
                         case Waiting.ForValues when form.Waiter is null && form.Shape == ValueShape.One && form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
@@ -325,7 +323,7 @@ public sealed partial class Evaluator
         await Carry(EvalAsync(await Carry(EvalAllButLastAsync(body, env)), env, tail: false));
 
     // Refuses an await written where the form would not have it waited for, before anything is evaluated.
-    private void RefuseAwaits(List form, SpecialForm descriptor, Environment env)
+    internal void RefuseAwaits(List form, SpecialForm descriptor, Environment env)
     {
         if (!descriptor.MayRefuseAwait) return;
 
@@ -491,17 +489,6 @@ public sealed partial class Evaluator
             if (IsTruthy(await Carry(EvalAsync(form[2], env, tail: false)))) throw;
             return BlameArgument(form, await Carry(EvalAsync(form[3], env, tail: false)), env);
         }
-    }
-
-    // A reify is given what its base class's constructor is, waited for here, as the form is what its class is made for.
-    private async ValueTask<SExprBase> ReifyAsync(List form, SpecialForm descriptor, Environment env)
-    {
-        RefuseAwaits(form, descriptor, env);
-        // The class is made first, so that a reify that cannot be made waits for nothing.
-        var made = Reading(form, env, ReifiedClass);
-        var given = new System.Collections.Generic.List<SExprBase>();
-        foreach (var argument in ReifyArguments(form)) given.Add(await Carry(EvalArgumentAsync(argument, env)));
-        return Reading(form, env, (written, scope) => Instantiate(written, scope, made, given));
     }
 
     // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.
