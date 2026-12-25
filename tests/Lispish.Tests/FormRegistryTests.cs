@@ -71,6 +71,7 @@ public class FormRegistryTests
     [InlineData("do")]
     [InlineData("and")]
     [InlineData("or")]
+    [InlineData("lazy-seq")]
     public void TheControlFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 

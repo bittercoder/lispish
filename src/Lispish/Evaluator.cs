@@ -6,12 +6,12 @@ using System.Runtime.CompilerServices;
 namespace Lispish;
 
 /// <summary>
-/// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, the special
-/// forms <c>quote</c>, <c>quasiquote</c>, <c>define</c>, <c>defmacro</c>, <c>defrecord</c>, <c>defgeneric</c>,
-/// <c>defmethod</c>, <c>defprotocol</c>, <c>extend</c>, <c>if</c>, <c>lambda</c> and
-/// <c>lazy-seq</c>, <c>async-lambda</c>, <c>do</c>, <c>let</c>, <c>cond</c>, <c>and</c>, <c>or</c>, <c>new</c>, <c>cast</c>, <c>as</c>, <c>using</c>, <c>try</c>, <c>throw</c>, <c>set!</c>, <c>add!</c>, <c>remove!</c>, <c>import</c>, <c>reflect</c>, <c>namespaces</c>, <c>types</c> and <c>names</c> are handled here, and any other list is a function
-/// call. A qualified symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such
-/// as <c>.Length</c> that has no definition is an instance member of its first argument, or an extension method. Calls in tail position don't nest, so a function can loop by calling itself indefinitely.
+/// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, a list that
+/// starts with the name of a special form is run by that form, and any other list is a function call. The forms are in
+/// a <see cref="FormRegistry"/>; one is run by the code its descriptor carries, or else by a case here. A qualified
+/// symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such as <c>.Length</c> that has no
+/// definition is an instance member of its first argument, or an extension method. Calls in tail position don't nest,
+/// so a function can loop by calling itself indefinitely.
 /// </summary>
 public sealed partial class Evaluator
 {
@@ -288,7 +288,6 @@ public sealed partial class Evaluator
                             return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
                         case "typeof": return Result(EvalTypeof(list, env));
                         case "defunion-types": return Result(EvalDefunionTypes(list, env));
-                        case "lazy-seq": return Result(EvalLazySeq(list, env));
                         case "cond" when !IsRedefined(special, env):
                             expr = SelectClause(list, env);
                             continue;

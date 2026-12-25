@@ -89,25 +89,6 @@ public sealed partial class Evaluator
     private static SExprBase Cons(SExprBase first, ISequence rest) =>
         rest is List list ? List.Cons(first, list) : new ConsSequence(first, rest);
 
-    // (lazy-seq body...) evaluates the body when the sequence is first read, not now.
-    private SExprBase EvalLazySeq(List form, Environment env)
-    {
-        if (form.Count < 2) throw Misshapen("lazy-seq expects (lazy-seq body...)", form);
-
-        var body = form.Rest;
-        return Defer(() =>
-        {
-            var scope = new Environment(env);
-            SExprBase result = NilValue.Instance;
-            foreach (var expression in body) result = Eval(expression, scope);
-            if (result is NilValue) return List.Empty;
-            return Sequences.IsSequence(result)
-                ? (ISequence)result
-                : throw new EvalException(
-                    $"lazy-seq: expected a list or sequence, got {result.ToSyntax()}", form.Position);
-        }, form.Position);
-    }
-
     // A lazy sequence whose producer counts towards the call depth, as producing one may require producing others.
     internal LazySeq Defer(Func<ISequence> produce, SourcePosition at) => new(() =>
     {

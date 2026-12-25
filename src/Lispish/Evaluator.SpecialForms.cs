@@ -46,7 +46,7 @@ public sealed partial class Evaluator
         ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types."),
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded."),
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now."),
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = LazyForms.LazySeq },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type"),
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType"),
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type"),
