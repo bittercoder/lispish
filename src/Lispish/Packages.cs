@@ -15,6 +15,18 @@ namespace Lispish;
 /// </summary>
 internal static class Packages
 {
+    /// <summary>What to say of a version that <see cref="IsVersion"/> refuses.</summary>
+    public const string VersionHint = "Write a version as NuGet has it, such as \"13.0.3\".";
+
+    /// <summary>
+    /// Whether this could be a version: every one has a digit, or is a * that stands for any. NuGet says nothing of use
+    /// about one that is neither.
+    /// </summary>
+    public static bool IsVersion(string written) => written.Any(c => char.IsAsciiDigit(c) || c == '*');
+
+    // What to do about a failure that is in what was asked for.
+    private const string CheckHint = "Check each id and version, and that nuget.config names the source that has them.";
+
     private static readonly Lock Loading = new();
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
     // The version of every package that has put something into the process, asked for or depended on.
@@ -54,8 +66,10 @@ internal static class Packages
                 if (wanted.TryGetValue(id, out var existing))
                 {
                     if (Normalised(existing) == Normalised(version)) continue;
-                    throw new EvalException(
-                        $"package: {id} {existing} is already loaded, so {version} cannot be", default);
+                    throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
+                    {
+                        Hint = $"A program can load one version of a package. Ask for {id} {existing} instead."
+                    };
                 }
 
                 wanted[id] = version;
@@ -70,7 +84,7 @@ internal static class Packages
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
                                           or BadImageFormatException or JsonException)
             {
-                throw new EvalException($"package: {e.Message}", default, e);
+                throw new PackageException(e.Message, e);
             }
 
             foreach (var (id, version) in added) References[id] = version;
@@ -207,7 +221,10 @@ internal static class Packages
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            throw new EvalException($"package: the .NET SDK is needed, and {host} could not be run: {e.Message}", default);
+            throw new PackageException($"the .NET SDK is needed, and {host} could not be run: {e.Message}")
+            {
+                Hint = "Install the .NET SDK, or make sure that dotnet is on the PATH."
+            };
         }
 
         using (process)
@@ -219,9 +236,12 @@ internal static class Packages
             {
                 // dotnet starts others, such as the build server, which hold the pipes open.
                 process.Kill(entireProcessTree: true);
-                throw new EvalException(
-                    $"package: dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; "
-                    + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it may take", default);
+                throw new PackageException(
+                    $"dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; "
+                    + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it may take")
+                {
+                    Hint = "Check that the package sources can be reached, or allow it longer."
+                };
             }
 
             process.WaitForExit(); // for the output to be complete
@@ -237,9 +257,11 @@ internal static class Packages
                     : reason)
                 .Distinct()
                 .ToArray();
-            throw new EvalException(
-                $"package: {(reasons.Length > 0 ? string.Join("; ", reasons) : (output + errors.Result).Trim())}",
-                default);
+            throw new PackageException(
+                reasons.Length > 0 ? string.Join("; ", reasons) : (output + errors.Result).Trim())
+            {
+                Hint = CheckHint
+            };
         }
     }
 
@@ -262,9 +284,12 @@ internal static class Packages
         foreach (var (id, version) in packages)
         {
             if (Loaded.TryGetValue(id, out var existing) && existing != version)
-                throw new EvalException(
-                    $"package: {id} {existing} is already loaded, and {version} is needed; "
-                    + $"ask for {id} {version} first", default);
+                throw new PackageException(
+                    $"{id} {existing} is already loaded, and {version} is needed; "
+                    + $"ask for {id} {version} first")
+                {
+                    Hint = $"Ask for {id} {version} before anything that brings in {existing}."
+                };
         }
 
         var current = AppDomain.CurrentDomain.GetAssemblies()
@@ -283,7 +308,7 @@ internal static class Packages
                 }
                 catch (Exception e) when (e is IOException or BadImageFormatException)
                 {
-                    throw new EvalException($"package: {name.Name} cannot be loaded: {e.Message}", default, e);
+                    throw new PackageException($"{name.Name} cannot be loaded: {e.Message}", e);
                 }
             }
         }
@@ -310,4 +335,12 @@ internal static class Packages
             .Select(name => (name[0], name[1]))
             .ToArray();
     }
+}
+
+/// <summary>A package that could not be loaded: why, and what to do about it where there is something to say.</summary>
+internal sealed class PackageException(string reason, Exception? cause = null)
+    : EvalException($"package: {reason}", default, cause)
+{
+    public string Reason { get; } = reason;
+    public string? Hint { get; init; }
 }

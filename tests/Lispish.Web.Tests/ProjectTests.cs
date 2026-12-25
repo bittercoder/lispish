@@ -18,16 +18,7 @@ public sealed class ProjectTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "server.lsp"), main);
     }
 
-    // What a project written today asks for, which this build meets even if it is a release candidate.
-    private static string Today
-    {
-        get
-        {
-            using var evaluator = new Evaluator();
-            var built = ((StringValue)evaluator.EvalAll("(lispish-version)")).Value;
-            return built.Contains('-') ? built : built[..built.LastIndexOf('.')];
-        }
-    }
+    private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
 
     private (int Code, string Output, string Errors) Run(string input, params string[] args)
     {
@@ -81,6 +72,14 @@ public sealed class ProjectTests : IDisposable
         var (code, output, _) = Run("(+ 1 2)\n", "repl");
         Assert.Equal(0, code);
         Assert.Contains("3", output);
+    }
+
+    [Fact]
+    public void Repl_takes_no_arguments()
+    {
+        var (code, output, errors) = Run("", "repl", "server.lsp");
+        Assert.Equal((2, ""), (code, output));
+        Assert.StartsWith("lispish-web: repl takes no arguments", errors);
     }
 
     [Fact]

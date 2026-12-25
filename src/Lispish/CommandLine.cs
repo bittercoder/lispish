@@ -1,7 +1,29 @@
 namespace Lispish;
 
-/// <summary>The options of the command line that do something of their own, instead of running a file.</summary>
-public static class CommandLine
+/// <summary>The two programs, which read their command lines almost alike.</summary>
+public enum Tool { Lispish, LispishWeb }
+
+/// <summary>What a command line asks for.</summary>
+internal abstract record Command
+{
+    private Command() { }
+
+    public sealed record Repl : Command;
+
+    /// <summary>A file, or the project of a folder or a project.lsp, to run with the arguments.</summary>
+    public sealed record Run(string Path, string[] Arguments, bool Json = false) : Command;
+
+    /// <summary>Files to run one after another, as lispish-web does.</summary>
+    public sealed record RunFiles(string[] Paths) : Command;
+
+    public sealed record Format(string[] Arguments) : Command;
+
+    /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
+    public sealed record Say(string Text, int Status) : Command;
+}
+
+/// <summary>Reads the command line of lispish and of lispish-web.</summary>
+internal static class CommandLine
 {
     private const string Usage = """
         usage: lispish                                     run the project here, or start the REPL if there is none
@@ -14,46 +36,45 @@ public static class CommandLine
                                                            format files, or standard input
         """;
 
-    /// <summary>
-    /// The program to run and its arguments, or null for the REPL: that is <c>lispish repl</c>, or no arguments in a
-    /// folder with no project.lsp.
-    /// </summary>
+    private const string WebUsage = """
+        usage: lispish-web                                 run the project here, or start the REPL if there is none
+               lispish-web file.lsp ...                    run files one after another, with the web forms
+               lispish-web folder|project.lsp [argument ...]
+                                                           run the project that the folder's project.lsp describes
+               lispish-web repl                            start the REPL
+        """;
+
     /// <param name="folder">The current folder.</param>
-    internal static string[]? Program(string[] args, string folder) => args switch
+    public static Command Read(Tool tool, string[] args, string folder)
     {
-        ["repl"] => null,
-        [] => Project.Find(folder) is { } project ? [project] : null,
-        _ => args
-    };
+        var web = tool == Tool.LispishWeb;
+        var (name, usage) = web ? ("lispish-web", WebUsage) : ("lispish", Usage);
+        Command Wrong(string reason) => new Command.Say($"{name}: {reason}\n{usage}", 2);
 
-    /// <summary>
-    /// What to exit with, for --help, --version, an option there is none of or a command used wrongly; null if the arguments are for running.
-    /// </summary>
-    public static int? Options(IReadOnlyList<string> args, TextWriter output, TextWriter errors)
-    {
-        if (args is ["repl", _, ..])
+        if (!web && args is ["fmt", ..]) return new Command.Format(args[1..]);
+
+        var json = false;
+        if (!web && args is [var option, ..] && option.StartsWith("--errors", StringComparison.Ordinal))
         {
-            errors.WriteLine("lispish: repl takes no arguments");
-            errors.WriteLine(Usage);
-            return 2;
+            var (format, rest) = Script.ErrorsOption(args);
+            // --errors is for running a program, not for the REPL.
+            var program = rest is not ["repl", ..] && (rest.Length > 0 || Project.Find(folder) is not null);
+            if (format is null || format.Value && !program)
+                return Wrong("--errors is json or text, and comes before a file or project to run");
+            (json, args) = (format.Value, rest);
         }
 
-        if (args.Count == 0 || !args[0].StartsWith('-')
-            || args[0].StartsWith("--errors", StringComparison.Ordinal))
-            return null;
-
-        switch (args[0])
+        return args switch
         {
-            case "--help" or "-h":
-                output.WriteLine(Usage);
-                return 0;
-            case "--version":
-                output.WriteLine($"lispish {LispishVersion.Current}");
-                return 0;
-            default:
-                errors.WriteLine($"lispish: there is no {args[0]} option");
-                errors.WriteLine(Usage);
-                return 2;
-        }
+            ["repl"] => new Command.Repl(),
+            ["repl", ..] => Wrong("repl takes no arguments"),
+            [] => Project.Find(folder) is { } here ? new Command.Run(here, [], json) : new Command.Repl(),
+            ["--help" or "-h", ..] => new Command.Say(usage, 0),
+            ["--version", ..] => new Command.Say($"{name} {LispishVersion.Current}", 0),
+            [var first, ..] when first.StartsWith('-') => Wrong($"there is no {first} option"),
+            [var first, .. var rest] when !web || Directory.Exists(first) || Project.Find(first) is not null =>
+                new Command.Run(first, rest, json),
+            _ => new Command.RunFiles(args)
+        };
     }
 }

@@ -5,7 +5,7 @@ using Lispish.Web;
 // project.lsp, with any arguments after it, runs that project, as no arguments do in a folder that has one. With no
 // project it starts a REPL that has the forms, as lispish-web repl always does. The plain lispish program is the one to
 // use for anything that does not serve HTTP: it needs only the .NET runtime, where this needs ASP.NET Core too.
-var files = CommandLine.Program(args, Directory.GetCurrentDirectory());
+var command = CommandLine.Read(Tool.LispishWeb, args, Directory.GetCurrentDirectory());
 var thread = new Thread(Run, maxStackSize: 256 * 1024 * 1024);
 var exitCode = 0;
 thread.Start();
@@ -14,16 +14,24 @@ return exitCode;
 
 void Run()
 {
-    var evaluator = LispishWeb.NewEvaluator();
-    if (files is null)
+    if (command is Command.Say say)
     {
-        Repl.Run(Console.In, Console.Out, evaluator);
+        (say.Status == 0 ? Console.Out : Console.Error).WriteLine(say.Text);
+        exitCode = say.Status;
         return;
     }
 
-    if (Directory.Exists(files[0]) || Project.Find(files[0]) is not null)
+    var evaluator = LispishWeb.NewEvaluator();
+    if (command is Command.Run run)
     {
-        exitCode = Script.Run(files[0], files[1..], Console.Error, evaluator, DiagnosticRenderer.ColorsStandardError);
+        var color = DiagnosticRenderer.ColorsStandardError;
+        exitCode = Script.Run(run.Path, run.Arguments, Console.Error, evaluator, color);
+        return;
+    }
+
+    if (command is not Command.RunFiles { Paths: var files })
+    {
+        Repl.Run(Console.In, Console.Out, evaluator);
         return;
     }
 

@@ -1,11 +1,14 @@
 namespace Lispish;
 
+/// <summary>A package a project lists, with the strings as they are written, for where they are.</summary>
+internal sealed record PackageReference(StringValue Id, StringValue Version);
+
 /// <summary>
 /// What a project.lsp says: the version of Lispish it needs, the NuGet packages it uses and the file to run. It is read
 /// by the reader and never evaluated.
 /// </summary>
 internal sealed record Project(
-    string Name, VersionRequirement Requires, IReadOnlyList<(string Id, string Version)> Packages, string Main)
+    string Name, VersionRequirement Requires, IReadOnlyList<PackageReference> Packages, string Main)
 {
     public const string FileName = "project.lsp";
 
@@ -15,6 +18,9 @@ internal sealed record Project(
 
     /// <summary>The project file, as a full path.</summary>
     public required string File { get; init; }
+
+    /// <summary>The version asked for, as it is written.</summary>
+    public required StringValue RequiresWritten { get; init; }
 
     // Where the :packages clause is, for an error in loading them.
     private SExprBase? PackagesClause { get; init; }
@@ -27,16 +33,24 @@ internal sealed record Project(
         return System.IO.File.Exists(path) ? Path.GetFullPath(path) : null;
     }
 
-    /// <summary>Reads a project and loads its packages, ready for its main file to be run.</summary>
+    /// <summary>
+    /// Reads a project, checks that this Lispish can run it and loads its packages, ready for its main file to be run.
+    /// </summary>
     public static Project Open(string file)
     {
         var project = Read(file);
+        RequireRuntime(project.Requires, project.RequiresWritten);
         project.LoadPackages();
         return project;
     }
 
-    /// <summary>Reads and checks a project file, loading and running nothing.</summary>
-    /// <exception cref="EvalException">The file is wrong, or needs another version of Lispish.</exception>
+    /// <summary>
+    /// Reads and checks a project file, loading and running nothing. A project for another version of Lispish is read
+    /// too, if what this one knows of it makes sense, and its other clauses are passed over.
+    /// </summary>
+    /// <exception cref="EvalException">
+    /// The file is wrong, or is for another version of Lispish and cannot be read by this one.
+    /// </exception>
     public static Project Read(string file)
     {
         file = Path.GetFullPath(file);
@@ -51,13 +65,34 @@ internal sealed record Project(
                 forms.Count > 0 ? "a project file starts with (project name ...)" : "the file has no (project ...)",
                 $"Write {Shape}. To run a program, give it another file name.", length: forms.Count > 0 ? 0 : 1);
 
+        var asked = form.Rest.OfType<List>()
+            .FirstOrDefault(c => c is { IsEmpty: false, First: KeywordValue { Name: "lispish" } });
+        if (asked is null) return Judge(file, forms, form, null, met: true);
+
+        var (requires, written) = Version(asked);
+        var met = requires.IsMetBy(LispishVersion.Current);
+        Project? project = null;
+        try
+        {
+            project = Judge(file, forms, form, (requires, written), met);
+        }
+        catch (EvalException) when (!met)
+        {
+            // A project for another Lispish may be written in ways that this one does not know, so what is wrong with it
+            // here is that.
+        }
+
+        if (project is null) RequireRuntime(requires, written);
+        return project!;
+    }
+
+    // Everything but whether this Lispish meets what is asked for.
+    private static Project Judge(
+        string file, IReadOnlyList<SExprBase> forms, List form, (VersionRequirement, StringValue)? asked, bool met)
+    {
         var items = form.ToArray()[1..];
         var named = items is [Symbol, ..];
         var clauses = items.Skip(named ? 1 : 0).ToArray();
-
-        // Before anything else is looked at: a project for a newer Lispish may be written in ways this one does not know.
-        var asked = clauses.Where(c => Is(c, "lispish")).Select(c => (List)c).FirstOrDefault();
-        var requires = asked is null ? null : Version(asked);
 
         if (forms.Count > 1)
             throw Refuse(forms[1], $"project: {FileName} holds one (project ...) and nothing else",
@@ -76,12 +111,15 @@ internal sealed record Project(
                     "Not a clause", "this is not a clause",
                     $"Each part of a project is a list that starts with a keyword, as in {Shape}.");
             if (!Clauses.Contains(word.Name))
+            {
+                if (!met) continue;
+                string[] near = [.. Suggest.Similar(word.Name, Clauses).Select(n => ":" + n)];
                 throw Refuse(word, $"project: unknown clause :{word.Name}", "Unknown clause",
                     $"project has no :{word.Name} clause",
-                    Suggest.DidYouMean([.. Suggest.Similar(word.Name, Clauses).Select(n => ":" + n)])
-                        ?? "Its clauses are :lispish, :packages and :main.",
-                    at => FixEdits.Renames(at, ":" + word.Name,
-                        [.. Suggest.Similar(word.Name, Clauses).Select(n => ":" + n)]));
+                    Suggest.DidYouMean(near) ?? "Its clauses are :lispish, :packages and :main.",
+                    at => FixEdits.Renames(at, ":" + word.Name, near));
+            }
+
             if (!found.TryAdd(word.Name, clause))
                 throw Refuse(clause, $"project: :{word.Name} is written twice", "Clause written twice",
                     $"a second :{word.Name}",
@@ -92,10 +130,10 @@ internal sealed record Project(
         }
 
         var name = ((Symbol)items[0]).ToSyntax();
-        if (requires is null)
+        if (asked is not var (requires, written))
             throw Refuse(form.First, "project: there is no :lispish clause", "Missing version",
                 "this project does not say which Lispish it needs",
-                $"Add (:lispish \"{Running}\") to the project.");
+                $"Add (:lispish \"{Today}\") to the project.");
         if (!found.TryGetValue("main", out var main))
             throw Refuse(form.First, "project: there is no :main clause", "Missing main file",
                 "this project does not say which file to run",
@@ -104,36 +142,33 @@ internal sealed record Project(
         var packages = found.GetValueOrDefault("packages");
         return new Project(name, requires, packages is null ? [] : ReadPackages(packages), MainFile(main, file))
         {
-            File = file, PackagesClause = packages
+            File = file, RequiresWritten = written, PackagesClause = packages
         };
     }
 
-    private static bool Is(SExprBase clause, string word) =>
-        clause is List { IsEmpty: false, First: KeywordValue keyword } && keyword.Name == word;
+    private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
 
-    // The major and minor numbers of the Lispish that is running, which is what a project written now asks for.
-    private static string Running =>
-        LispishVersion.Current.Contains('-')
-            ? LispishVersion.Current
-            : LispishVersion.Current[..LispishVersion.Current.LastIndexOf('.')];
-
-    private static VersionRequirement Version(List clause)
+    private static (VersionRequirement, StringValue) Version(List clause)
     {
         if (clause is not { Count: 2 })
             throw Refuse(clause, "project: :lispish takes one version, as in (:lispish \"0.1\")", "Wrong version clause",
                 clause.Count == 1 ? "no version is given" : "more than one version is given",
-                $"Give the earliest version that runs the project, as in (:lispish \"{Running}\").");
+                $"Give the earliest version that runs the project, as in (:lispish \"{Today}\").");
 
         var written = clause[1];
         if (written is not StringValue text || VersionRequirement.Parse(text.Value) is not { } requires)
             throw Refuse(written, $"project: {written.ToSyntax()} is not a version of Lispish", "Not a version",
                 written is StringValue ? "this is not a version" : "a version is written as a string",
-                $"Write a version as a string, such as \"{Running}\" or \"{LispishVersion.Current}\".",
+                $"Write a version as a string, such as \"{Today}\" or \"{LispishVersion.Current}\".",
                 at => VersionRequirement.Parse(written.ToSyntax()) is not null
                     ? Offer(Fix.Replace(at, $"\"{written.ToSyntax()}\""))
                     : []);
+        return (requires, text);
+    }
 
-        if (requires.IsMetBy(LispishVersion.Current)) return requires;
+    private static void RequireRuntime(VersionRequirement requires, StringValue written)
+    {
+        if (requires.IsMetBy(LispishVersion.Current)) return;
 
         var range = $"{requires.Written} or later (below {requires.Limit})";
         // Later than what is running, rather than before a change that may break it.
@@ -149,15 +184,15 @@ internal sealed record Project(
             "The project is for an earlier Lispish", $"this asks for a version below {requires.Limit}",
             $"A later version may change what a program does. Run the project with Lispish {requires.Written}, "
             + "or try it with this one and then ask for this one:",
-            at => Offer(Fix.Replace(at, $"\"{Running}\"", confidence: Confidence.Suggestion)),
+            at => Offer(Fix.Replace(at, $"\"{Today}\"", confidence: Confidence.Suggestion)),
             text: $"The project is for Lispish {range}, and this is Lispish {LispishVersion.Current}.");
     }
 
     private static IReadOnlyList<Fix> Offer(Fix? fix) => fix is null ? [] : [fix];
 
-    private static List<(string Id, string Version)> ReadPackages(List clause)
+    private static List<PackageReference> ReadPackages(List clause)
     {
-        var packages = new List<(string Id, string Version)>();
+        var packages = new List<PackageReference>();
         var first = new Dictionary<string, SExprBase>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in clause.Rest)
         {
@@ -167,15 +202,14 @@ internal sealed record Project(
                 throw Refuse(item, $"project: a package is written (\"id\" \"version\"), not {item.ToSyntax()}",
                     "Not a package", "this is not an id and a version",
                     "Write each package as a list of two strings, as in (:packages (\"Newtonsoft.Json\" \"13.0.3\")).");
-            // The same test as the package form makes.
-            if (!version.Value.Any(c => char.IsAsciiDigit(c) || c == '*'))
+            if (!Lispish.Packages.IsVersion(version.Value))
                 throw Refuse(version, $"project: {version.ToSyntax()} is not a version", "Not a version",
-                    $"{version.ToSyntax()} is not a version", "Write a version as NuGet has it, such as \"13.0.3\".");
+                    $"{version.ToSyntax()} is not a version", Lispish.Packages.VersionHint);
             if (!first.TryAdd(id.Value, entry))
                 throw Refuse(entry, $"project: the package {id.Value} is listed twice", "Package listed twice",
                     $"{id.Value} again", "Keep one of them.",
                     other: new Label(first[id.Value].Position, "listed here first"));
-            packages.Add((id.Value, version.Value));
+            packages.Add(new PackageReference(id, version));
         }
 
         return packages;
@@ -214,24 +248,25 @@ internal sealed record Project(
     public void LoadPackages()
     {
         if (Packages.Count == 0) return;
-        EvalException failed;
+        PackageException failed;
         try
         {
-            Lispish.Packages.Add(Packages, Path.GetDirectoryName(File)!);
+            Lispish.Packages.Add(
+                [.. Packages.Select(p => (p.Id.Value, p.Version.Value))], Path.GetDirectoryName(File)!);
             return;
         }
-        catch (EvalException e)
+        catch (PackageException e)
         {
             failed = e;
         }
 
         // Thrown outside the catch, so that this is where it is seen to be raised from.
-        throw Refuse(PackagesClause!, failed.Detail, "Packages could not be loaded", failed.Detail["package: ".Length..],
-            "Check each id and version, and that nuget.config names the source that has them.", cause: failed);
+        throw Refuse(PackagesClause!, failed.Message, "Packages could not be loaded", failed.Reason, failed.Hint,
+            cause: failed);
     }
 
     private static EvalException Refuse(
-        SExprBase at, string message, string title, string label, string hint,
+        SExprBase at, string message, string title, string label, string? hint,
         Func<SourcePosition, IReadOnlyList<Fix>>? fixes = null, Label? other = null, Exception? cause = null,
         string? text = null, int length = 0) =>
         new(message, at.Position, cause)

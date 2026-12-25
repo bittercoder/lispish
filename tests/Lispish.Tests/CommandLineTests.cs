@@ -6,24 +6,30 @@ namespace Lispish.Tests;
 /// <summary>What the command line and the piped REPL say to what they cannot do.</summary>
 public sealed class CommandLineTests
 {
-    private static (int? Status, string Output, string Errors) Options(params string[] args)
-    {
-        var (output, errors) = (new StringWriter(), new StringWriter());
-        var status = CommandLine.Options(args, output, errors);
-        return (status, output.ToString(), errors.ToString());
-    }
+    private static readonly string Nowhere = Path.Combine(Path.GetTempPath(), "no-such-folder");
+
+    private static Command Lispish(params string[] args) => CommandLine.Read(Tool.Lispish, args, Nowhere);
+    private static Command Web(params string[] args) => CommandLine.Read(Tool.LispishWeb, args, Nowhere);
 
     [Theory]
     [InlineData("--help")]
     [InlineData("-h")]
     public void Help_says_how_lispish_is_run(string option)
     {
-        var (status, output, errors) = Options(option);
-        Assert.Equal((0, ""), (status, errors));
-        Assert.Contains("lispish [--errors=json|text] file.lsp [argument ...]", output);
-        Assert.Contains("lispish fmt", output);
-        Assert.Contains("lispish repl", output);
-        Assert.Contains("project.lsp", output);
+        var said = Assert.IsType<Command.Say>(Lispish(option));
+        Assert.Equal(0, said.Status);
+        Assert.Contains("lispish [--errors=json|text] file.lsp [argument ...]", said.Text);
+        Assert.Contains("lispish fmt", said.Text);
+        Assert.Contains("lispish repl", said.Text);
+        Assert.Contains("project.lsp", said.Text);
+    }
+
+    [Fact]
+    public void Help_of_lispish_web_is_its_own()
+    {
+        var said = Assert.IsType<Command.Say>(Web("--help"));
+        Assert.Contains("lispish-web file.lsp ...", said.Text);
+        Assert.DoesNotContain("fmt", said.Text);
     }
 
     // Every project is given one version, so what these tests were built as is what lispish was.
@@ -33,9 +39,8 @@ public sealed class CommandLineTests
     [Fact]
     public void The_version_is_the_one_the_build_was_given()
     {
-        var (status, output, _) = Options("--version");
-        Assert.Equal(0, status);
-        Assert.Equal($"lispish {Built}", output.TrimEnd());
+        Assert.Equal(new Command.Say($"lispish {Built}", 0), Lispish("--version"));
+        Assert.Equal(new Command.Say($"lispish-web {Built}", 0), Web("--version"));
     }
 
     [Fact]
@@ -46,21 +51,84 @@ public sealed class CommandLineTests
         Assert.Equal(Built, Assert.IsType<StringValue>(version).Value);
     }
 
+    private static void Refused(Command command, string tool, string reason)
+    {
+        var said = Assert.IsType<Command.Say>(command);
+        Assert.Equal(2, said.Status);
+        Assert.StartsWith($"{tool}: {reason}", said.Text);
+        Assert.Contains($"usage: {tool}", said.Text);
+    }
+
     [Theory]
     [InlineData("-e")]
     [InlineData("--eval")]
     public void An_unknown_option_is_named_with_the_usage(string option)
     {
-        var (status, _, errors) = Options(option, "(+ 1 2)");
-        Assert.Equal(2, status);
-        Assert.StartsWith($"lispish: there is no {option} option", errors);
-        Assert.Contains("usage: lispish", errors);
+        Refused(Lispish(option, "(+ 1 2)"), "lispish", $"there is no {option} option");
+        Refused(Web(option), "lispish-web", $"there is no {option} option");
+    }
+
+    [Fact]
+    public void The_repl_takes_no_arguments()
+    {
+        Refused(Lispish("repl", "main.lsp"), "lispish", "repl takes no arguments");
+        Refused(Web("repl", "main.lsp"), "lispish-web", "repl takes no arguments");
     }
 
     [Theory]
-    [InlineData("main.lsp")]
+    [InlineData("--errors=xml", "main.lsp")]
     [InlineData("--errors=json")]
-    public void What_is_not_an_option_of_its_own_is_left(string first) => Assert.Null(Options(first).Status);
+    [InlineData("--errors=json", "repl")]
+    public void Errors_used_wrongly_shows_the_usage(params string[] args) =>
+        Refused(Lispish(args), "lispish", "--errors is json or text, and comes before a file or project to run");
+
+    [Fact]
+    public void Errors_as_json_is_for_what_is_run()
+    {
+        var run = Assert.IsType<Command.Run>(Lispish("--errors=json", "main.lsp", "a"));
+        Assert.Equal((true, "main.lsp a"), (run.Json, string.Join(' ', [run.Path, .. run.Arguments])));
+    }
+
+    [Fact]
+    public void Fmt_is_given_what_follows_it() =>
+        Assert.Equal(["--check", "a.lsp"], Assert.IsType<Command.Format>(Lispish("fmt", "--check", "a.lsp")).Arguments);
+
+    private static (Type, string) Meant(Tool tool, string folder, params string[] args)
+    {
+        var command = CommandLine.Read(tool, args, folder);
+        return (command.GetType(), command switch
+        {
+            Command.Run run => string.Join(' ', [run.Path, .. run.Arguments]),
+            Command.RunFiles files => string.Join(' ', files.Paths),
+            _ => ""
+        });
+    }
+
+    [Theory]
+    [InlineData(Tool.Lispish)]
+    [InlineData(Tool.LispishWeb)]
+    public void With_no_arguments_the_project_in_the_current_folder_is_run(Tool tool)
+    {
+        using var folder = new ScriptFolder();
+        Assert.Equal((typeof(Command.Repl), ""), Meant(tool, folder.Path));
+        var project = folder.Write("project.lsp", "(project a)");
+        Assert.Equal((typeof(Command.Run), project), Meant(tool, folder.Path));
+        Assert.Equal((typeof(Command.Repl), ""), Meant(tool, folder.Path, "repl"));
+    }
+
+    [Fact]
+    public void Lispish_runs_the_first_file_with_the_rest_as_arguments() =>
+        Assert.Equal((typeof(Command.Run), "a.lsp b.lsp repl"), Meant(Tool.Lispish, Nowhere, "a.lsp", "b.lsp", "repl"));
+
+    [Fact]
+    public void Lispish_web_runs_files_in_turn_but_a_folder_or_project_with_arguments()
+    {
+        using var folder = new ScriptFolder();
+        var project = folder.Write("project.lsp", "(project a)");
+        Assert.Equal((typeof(Command.RunFiles), "a.lsp b.lsp"), Meant(Tool.LispishWeb, Nowhere, "a.lsp", "b.lsp"));
+        Assert.Equal((typeof(Command.Run), $"{folder.Path} x"), Meant(Tool.LispishWeb, Nowhere, folder.Path, "x"));
+        Assert.Equal((typeof(Command.Run), $"{project} x"), Meant(Tool.LispishWeb, Nowhere, project, "x"));
+    }
 
     [Fact]
     public void A_folder_is_not_run()
@@ -71,45 +139,6 @@ public sealed class CommandLineTests
         Assert.Equal(
             $"error: {folder.Path} is a folder with no project.lsp. Name a .lsp file to run, or add a project.lsp to run the folder.\n",
             errors.ToString().ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public void With_no_arguments_the_project_in_the_current_folder_is_run()
-    {
-        using var folder = new ScriptFolder();
-        var project = folder.Write("project.lsp", "(project a)");
-        Assert.Equal([project], CommandLine.Program([], folder.Path)!);
-    }
-
-    [Fact]
-    public void With_no_arguments_and_no_project_it_is_the_repl()
-    {
-        using var folder = new ScriptFolder();
-        Assert.Null(CommandLine.Program([], folder.Path));
-    }
-
-    [Fact]
-    public void Repl_asks_for_the_repl_even_in_a_project()
-    {
-        using var folder = new ScriptFolder();
-        folder.Write("project.lsp", "(project a)");
-        Assert.Null(CommandLine.Program(["repl"], folder.Path));
-    }
-
-    [Fact]
-    public void The_repl_takes_no_arguments()
-    {
-        var (status, _, errors) = Options("repl", "main.lsp");
-        Assert.Equal(2, status);
-        Assert.StartsWith("lispish: repl takes no arguments", errors);
-    }
-
-    [Fact]
-    public void What_is_given_is_run()
-    {
-        using var folder = new ScriptFolder();
-        folder.Write("project.lsp", "(project a)");
-        Assert.Equal(["a.lsp", "repl"], CommandLine.Program(["a.lsp", "repl"], folder.Path)!);
     }
 
     private static string Piped(string input)

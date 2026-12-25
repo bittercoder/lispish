@@ -8,8 +8,7 @@ public sealed class ProjectTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     private static string Built => LispishVersion.Current;
-    // What a project written today asks for, which this build meets even if it is a release candidate.
-    private static string Today => Built.Contains('-') ? Built : Built[..Built.LastIndexOf('.')];
+    private static string Today => VersionRequirement.ForNewProject(Built);
 
     private void Write(string project, string main = "(say \"ran\")")
     {
@@ -105,8 +104,39 @@ public sealed class ProjectTests : IDisposable
         var project = Lispish.Project.Read(Path.Combine(_folder.Path, "project.lsp"));
         Assert.Equal("todo", project.Name);
         Assert.Equal(Today, project.Requires.Written);
-        Assert.Equal([("A.B", "1.0.0"), ("C", "2.*")], project.Packages);
+        Assert.Equal([("A.B", "1.0.0"), ("C", "2.*")], project.Packages.Select(r => (r.Id.Value, r.Version.Value)));
+        // Where each was written, for what check and upgrade will say and change.
+        Assert.Equal((4, 21), (project.Packages[0].Version.Position.Line, project.Packages[0].Version.Position.Column));
+        Assert.Equal((3, 13), (project.RequiresWritten.Position.Line, project.RequiresWritten.Position.Column));
         Assert.Equal(Path.Combine(_folder.Path, "src", "app.lsp"), project.Main);
+    }
+
+    [Theory]
+    [InlineData("99.0")]
+    [InlineData("0.0.1")]
+    public void A_project_for_another_version_can_be_read_though_not_opened(string version)
+    {
+        Write($"""
+            (project todo
+              (:from-another-version true)
+              (:lispish "{version}")
+              (:main "src/app.lsp"))
+            """);
+        var file = Path.Combine(_folder.Path, "project.lsp");
+        var project = Lispish.Project.Read(file);
+        Assert.Equal(("todo", version), (project.Name, project.Requires.Written));
+        var refused = Assert.Throws<EvalException>(() => Lispish.Project.Open(file));
+        Assert.Contains($"Lispish {version}", refused.Message);
+    }
+
+    [Theory]
+    [InlineData("0.1.0", "0.1")]
+    [InlineData("1.4.2", "1.4")]
+    [InlineData("0.2.0-rc.1", "0.2.0-rc.1")]
+    public void A_new_project_asks_for_what_is_running(string runtime, string asks)
+    {
+        Assert.Equal(asks, VersionRequirement.ForNewProject(runtime));
+        Assert.True(VersionRequirement.Parse(asks)!.IsMetBy(runtime));
     }
 
     [Fact]

@@ -126,12 +126,13 @@ public sealed class Feed : IDisposable
     }
 
     /// <summary>Writes a project in a folder inside this one and runs it, in a process of its own.</summary>
-    public Process StartProject(string inside, string project, string main)
+    public Process StartProject(
+        string inside, string project, string main, params (string Name, string Value)[] environment)
     {
         _folder.Write(System.IO.Path.Combine(inside, "project.lsp"), project);
         _folder.Write(System.IO.Path.Combine(inside, "app.lsp"), main);
         var folder = System.IO.Path.Combine(Path, inside);
-        return Command(folder, folder, []);
+        return Command(folder, folder, environment);
     }
 
     private static Process Command(string folder, string run, (string Name, string Value)[] environment)
@@ -255,6 +256,25 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
               (:packages ("{feed.Greeter}" "1.0.0") ("{feed.Words}" "2.0.0"))
               (:main "app.lsp"))
             """, $"(System.Console:WriteLine ({feed.Id}.Greeter:Greet \"Ada\"))")));
+
+    [PackageFact]
+    public void A_failure_that_is_not_about_the_packages_does_not_say_to_check_them()
+    {
+        var (code, _, errors) = Feed.Finish(feed.StartProject("project-no-sdk", $"""
+            (project app
+              (:lispish "{LispishVersion.Current}")
+              (:packages ("{feed.Words}" "1.0.0"))
+              (:main "app.lsp"))
+            """, "",
+            ("DOTNET_HOST_PATH", Path.Combine(feed.Path, "no-dotnet-here")),
+            ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "no-sdk-cache"))));
+
+        Assert.Equal(1, code);
+        Assert.Contains("the .NET SDK is needed", errors);
+        Assert.Contains("Install the .NET SDK", errors);
+        Assert.DoesNotContain("Check each id and version", errors);
+        Assert.DoesNotContain("package: ", errors);
+    }
 
     private string SayHello => $"(package \"{feed.Words}\" \"1.0.0\")\n(System.Console:WriteLine {feed.Id}.Words:Hello)";
 

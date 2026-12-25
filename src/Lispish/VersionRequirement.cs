@@ -37,6 +37,13 @@ internal sealed partial class VersionRequirement
         return !group.Success || int.TryParse(group.Value, NumberStyles.None, CultureInfo.InvariantCulture, out number);
     }
 
+    /// <summary>
+    /// What a project written for a runtime asks for: its major and minor numbers, or all of a prerelease's version,
+    /// which nothing shorter would accept.
+    /// </summary>
+    public static string ForNewProject(string runtime) =>
+        runtime.Contains('-') ? runtime : runtime[..runtime.LastIndexOf('.')];
+
     /// <summary>Whether a runtime of this version, such as 0.2.0-rc.1, can run a project that asks for this.</summary>
     public bool IsMetBy(string runtime)
     {

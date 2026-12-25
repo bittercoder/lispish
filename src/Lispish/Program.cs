@@ -4,28 +4,22 @@ using Lispish;
 var status = 0;
 var main = new Thread(() =>
 {
-    // lispish file.lsp args... runs a file, and a folder or a project.lsp runs that project. With no arguments it runs the
-    // project in the current folder, or is a REPL where there is none, as lispish repl always is. --errors=json before
-    // the file writes errors as data.
-    // lispish fmt formats files instead.
-    if (args is ["fmt", ..]) status = FormatCommand.Run(args[1..], Console.In, Console.Out, Console.Error);
-    else if (CommandLine.Options(args, Console.Out, Console.Error) is { } done) status = done;
-    else
+    switch (CommandLine.Read(Tool.Lispish, args, System.Environment.CurrentDirectory))
     {
-        var (json, rest) = Script.ErrorsOption(args);
-        var program = CommandLine.Program(rest, System.Environment.CurrentDirectory);
-        // --errors is for running a program, not for the REPL.
-        if (json is null || json.Value && program is null)
-        {
-            Console.Error.WriteLine("usage: lispish [--errors=json|text] file.lsp [argument ...]");
-            status = 2;
-        }
-        else if (program is not null)
-        {
+        case Command.Repl:
+            Run();
+            break;
+        case Command.Run run:
             var color = DiagnosticRenderer.ColorsStandardError;
-            status = Script.Run(program[0], program[1..], Console.Error, color: color, json: json.Value);
-        }
-        else Run();
+            status = Script.Run(run.Path, run.Arguments, Console.Error, color: color, json: run.Json);
+            break;
+        case Command.Format format:
+            status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error);
+            break;
+        case Command.Say say:
+            (say.Status == 0 ? Console.Out : Console.Error).WriteLine(say.Text);
+            status = say.Status;
+            break;
     }
 }, maxStackSize: 256 * 1024 * 1024);
 main.Start();

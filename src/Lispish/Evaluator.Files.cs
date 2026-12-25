@@ -198,13 +198,12 @@ public sealed partial class Evaluator
                 var wrong = args[0] is StringValue { Value.Length: > 0 } ? 1 : 0;
                 throw NotA(wrong, "package", "a string that is not empty", args[wrong]);
             }
-            // Every version has a digit, or is a * that stands for any. NuGet says nothing of use about one that is neither.
-            if (!version.Value.Any(c => char.IsAsciiDigit(c) || c == '*'))
+            if (!Packages.IsVersion(version.Value))
                 throw EvalException.Blaming($"package: {version.ToSyntax()} is not a version",
                     new Blame(1, "package", "a version", version)
                     {
                         Fault = ("Not a version", $"{version.ToSyntax()} is not a version"),
-                        Hint = "Write a version as NuGet has it, such as \"13.0.3\"."
+                        Hint = Packages.VersionHint
                     });
             Packages.Add(id.Value, version.Value, FolderOf(at));
             return NilValue.Instance;
