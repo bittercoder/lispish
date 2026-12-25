@@ -1,6 +1,9 @@
 # A tag such as v0.2.0, or v0.2.0-rc.1 for a prerelease, releases that version: it is tested and packed, the container
-# images are pushed to ghcr.io, a GitHub release is made with the packages, and they are pushed to NuGet.org if the
-# repository has a NUGET_API_KEY secret. A run that fails part way can be run again.
+# images are pushed to ghcr.io, a GitHub release is made with the packages, and they are pushed to NuGet.org. A run
+# that fails part way can be run again.
+#
+# NuGet.org takes the packages by Trusted Publishing, so no key is kept here: its policy names this repository, this
+# file and the `nuget` environment, and the last job asks for a key that lasts an hour.
 name: Release
 
 on:
@@ -153,6 +156,9 @@ jobs:
   nuget:
     needs: release
     runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      id-token: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -161,13 +167,13 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
+      # The user is the nuget.org profile that made the policy, which is not a secret.
+      - id: login
+        uses: NuGet/login@v1
+        with:
+          user: bittercoder_nz
       - env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::notice::Nothing was pushed to NuGet.org, as there is no NUGET_API_KEY secret."
-            echo "Nothing was pushed to NuGet.org, as there is no NUGET_API_KEY secret. The packages are on the GitHub release." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json --skip-duplicate

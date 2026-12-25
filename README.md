@@ -7,8 +7,9 @@ An indulgent, Lisp-derived language on the .NET runtime. The documentation is in
 whose examples run in the browser, on the interpreter compiled to WebAssembly.
 
 A tag such as `v0.2.0` releases that version. [Installing a release](site/installing.md) says what it publishes, and
-[`release.yml`](.github/workflows/release.yml) how. NuGet.org gets the packages only if the repository has a
-`NUGET_API_KEY` secret.
+[`release.yml`](.github/workflows/release.yml) how. It pushes the packages to NuGet.org with
+[Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing), so the repository keeps no
+API key.
 
 ## Common tasks
 
