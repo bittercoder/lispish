@@ -3,6 +3,8 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>f/describe, f/join, f/append, f/pivot-longer and f/pivot-wider.</summary>
+// Kept source is shared by the process, and only the latest is kept, so other tests could push out what is shown.
+[TestClass(DisableParallelization = true)]
 public class FrameCombineTests
 {
     private const string Require = "(require lispish.frames :as f)\n";

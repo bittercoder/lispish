@@ -3,6 +3,8 @@ using Lispish;
 namespace Lispish.Tests;
 
 /// <summary>f/group-by and f/agg.</summary>
+// Kept source is shared by the process, and only the latest is kept, so other tests could push out what is shown.
+[TestClass(DisableParallelization = true)]
 public class FrameGroupTests
 {
     private const string Require = "(require lispish.frames :as f)\n";
