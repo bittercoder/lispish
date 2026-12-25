@@ -71,9 +71,10 @@ public readonly struct Step
 }
 
 /// <summary>
-/// All that a form may do with the program that runs it: evaluate, carry on with an expression, bind names and work in
-/// a scope of its own. It gives no way to the evaluator or its scopes, so that what a form relies on can be kept as
-/// they change. It is good only while the form is run, or what the form made to be run later.
+/// What a form may do with the program that runs it: evaluate, carry on with an expression, bind names and work in a
+/// scope of its own. A form given by .NET code has no more than that, so that what it relies on can be kept as the
+/// evaluator changes; only the language's kernel forms reach further. It is good only while the form is run, or what
+/// the form made to be run later.
 /// </summary>
 public readonly partial struct EvalContext
 {
@@ -83,11 +84,11 @@ public readonly partial struct EvalContext
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
-    // For the language's own forms that bind in the scope or read what the evaluator keeps, which a form given by .NET
-    // code has no way to.
-    internal Evaluator Evaluator => _evaluator;
+    // Kernel only: for the descriptors of the kernel forms, which bind in the scope or read what the evaluator keeps.
+    // Nothing that could be an extension may use these, which a test holds the source to.
+    internal Evaluator KernelEvaluator => _evaluator;
 
-    internal Environment Scope => _scope;
+    internal Environment KernelScope => _scope;
 
     /// <summary>The value of an expression in this scope.</summary>
     internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -259,6 +260,29 @@ public class FormRegistryTests
         var error = Assert.Throws<InvalidOperationException>(() => evaluator.EvalAll("(define (mine x) x) (mine 1)"));
         Assert.Contains("the special form mine has nothing to run it", error.ToString());
     }
+
+    // EvalContext's way to the evaluator is for the kernel: the forms that are never anyone's but the language's. A
+    // form that could be an extension, as the .NET interop forms are to be, has only what a context gives.
+    [Fact]
+    public void OnlyTheKernelsDescriptorsReachTheEvaluatorThroughAContext()
+    {
+        string[] kernel =
+        [
+            "quote", "quasiquote", "unquote", "unquote-splicing", "module", "needs", "if", "do", "define", "set!",
+            "lambda", "defmacro", "try", "throw", "await", "require", "import"
+        ];
+        var uses = Directory.EnumerateFiles(SourceFolder(), "*.cs", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) != "EvalContext.cs")
+            .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: line.Trim())))
+            .Where(u => u.Line.Contains("KernelEvaluator") || u.Line.Contains("KernelScope"))
+            .ToList();
+
+        Assert.NotEmpty(uses);
+        Assert.DoesNotContain(uses, u => !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
+    }
+
+    private static string SourceFolder([CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "Lispish"));
 
     [Fact]
     public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()
