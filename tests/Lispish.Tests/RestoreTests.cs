@@ -44,6 +44,9 @@ public class RestoreTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains($"\"{feed.Greeter}\"", locked);
         Assert.Contains($"\"{feed.Words}\"", locked);
         Assert.DoesNotContain(feed.Path, locked);
+        // Nothing in the folder is of this machine alone.
+        var made = Path.Combine(folder, ".lispish", "packages");
+        Assert.DoesNotContain(Directory.GetFiles(made), f => f.EndsWith(".dev.json") || f.EndsWith(".pdb"));
 
         var cache = "offline-cache";
         Assert.Equal((0, "hello Ada", ""), Run("offline", NoSdk(cache)));

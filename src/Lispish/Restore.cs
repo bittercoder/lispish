@@ -140,7 +140,13 @@ internal static class Restore
     private static void Copy(string from, string to)
     {
         Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (var file in Directory.GetFiles(from))
+        {
+            // Symbols, and the settings that name where packages are kept on the machine that built them.
+            var name = Path.GetFileName(file);
+            if (!name.EndsWith(".pdb", StringComparison.Ordinal) && !name.EndsWith(".runtimeconfig.dev.json", StringComparison.Ordinal))
+                File.Copy(file, Path.Combine(to, name));
+        }
         foreach (var inner in Directory.GetDirectories(from)) Copy(inner, Path.Combine(to, Path.GetFileName(inner)));
     }
 }
