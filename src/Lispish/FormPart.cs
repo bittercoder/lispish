@@ -102,4 +102,54 @@ public sealed record FormPart(string Name)
 
     /// <summary>Whether it is placed by where it is written, rather than by what it starts with or follows.</summary>
     internal bool Positional => Placement == PartPlacement.Positional;
+
+    // The factories below take a part as it is written in a signature: "name...", any number of them; "[name]", one
+    // that may be left out.
+
+    /// <summary>Code that the form evaluates when and if it chooses. See <see cref="PartRole.Code"/>.</summary>
+    public static FormPart Code(string written) => Written(PartRole.Code, written);
+
+    /// <summary>Evaluated once, before the form is run. See <see cref="PartRole.Value"/>.</summary>
+    public static FormPart Value(string written) => Written(PartRole.Value, written);
+
+    /// <summary>A value given to a .NET member. See <see cref="PartRole.Argument"/>.</summary>
+    public static FormPart Argument(string written) => Written(PartRole.Argument, written);
+
+    /// <summary>Taken as it is written. See <see cref="PartRole.Data"/>.</summary>
+    public static FormPart Data(string written) => Written(PartRole.Data, written);
+
+    /// <summary>A name that the form binds. See <see cref="PartRole.Binds"/>.</summary>
+    public static FormPart Binds(string written) => Written(PartRole.Binds, written);
+
+    /// <summary>Code that is run later, by a function the form makes. See <see cref="PartRole.Deferred"/>.</summary>
+    public static FormPart Deferred(string written) => Written(PartRole.Deferred, written);
+
+    /// <summary>
+    /// A list made of the parts given, each written once, as the (name from to) of a loop. What a <see cref="Binds"/>
+    /// part in it names is bound in what follows the list.
+    /// </summary>
+    public static FormPart Group(string name, params FormPart[] parts) =>
+        Data(name) with { Parts = parts, PassesOnBinds = parts.Any(p => p.Role == PartRole.Binds) };
+
+    /// <summary>
+    /// A list that starts with the word, wherever it is written, such as (then result). It may be left out, and be
+    /// written once; set <see cref="Optional"/> or <see cref="Repeats"/> for otherwise.
+    /// </summary>
+    public static FormPart Clause(string head, params FormPart[] parts) =>
+        new(head) { Placement = PartPlacement.Clause, Optional = true, Parts = parts };
+
+    /// <summary>
+    /// What is written after a keyword, such as the step of :by step. It may be left out. The role says what is done
+    /// with what follows the keyword.
+    /// </summary>
+    public static FormPart Option(string keyword, PartRole role) =>
+        new(keyword) { Placement = PartPlacement.Option, Role = role, Optional = true };
+
+    private static FormPart Written(PartRole role, string written)
+    {
+        var optional = written.StartsWith('[');
+        var name = optional ? written[1..^1] : written;
+        var repeats = name.EndsWith("...", StringComparison.Ordinal);
+        return new FormPart(repeats ? name[..^3] : name) { Role = role, Optional = optional, Repeats = repeats };
+    }
 }

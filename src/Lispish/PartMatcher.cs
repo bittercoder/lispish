@@ -10,7 +10,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
     private static readonly FormPart Undescribed = new("part") { Repeats = true };
 
     // What is written beyond the parts, and a keyword that an option is written after.
-    private static readonly FormPart Data = new("data") { Role = PartRole.Data };
+    public static readonly FormPart Beyond = new("data") { Role = PartRole.Data };
 
     public static PartMatcher ForForm(IReadOnlyList<FormPart>? parts) => new(parts, startsAgain: false);
 
@@ -40,7 +40,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
                 if (parts[i].Placement == PartPlacement.Option && Spells(parts[i].Name, keyword))
                 {
                     _option = parts[i];
-                    return Data;
+                    return Beyond;
                 }
         }
         else if (item is List { IsEmpty: false } list && list.First is Symbol or KeywordValue)
@@ -53,10 +53,10 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
         while (_next < parts.Count && !parts[_next].Positional) _next++;
         if (_next == parts.Count)
         {
-            if (!startsAgain) return Data;
+            if (!startsAgain) return Beyond;
             _next = 0;
             while (_next < parts.Count && !parts[_next].Positional) _next++;
-            if (_next == parts.Count) return Data;
+            if (_next == parts.Count) return Beyond;
         }
 
         var found = parts[_next];

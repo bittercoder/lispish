@@ -26,7 +26,8 @@ public sealed partial class Evaluator
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
     private ProtocolValue _sequenceProtocol = null!;
-    private readonly FormRegistry _forms;
+    // Replaced rather than changed by DefineForm.
+    private volatile FormRegistry _forms;
 
     /// <summary>
     /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
@@ -55,6 +56,9 @@ public sealed partial class Evaluator
     {
         if (++_steps > _stepLimit) Exceeded();
     }
+
+    // For a native form that goes round, which may evaluate nothing that counts.
+    internal void CountStep() => Step();
 
     // The limit is taken away as it is passed, so that what cleans up after the code is not stopped as well.
     private void Exceeded()

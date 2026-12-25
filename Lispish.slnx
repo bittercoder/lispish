@@ -13,6 +13,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />
+    <Project Path="tests/Lispish.Extension.Tests/Lispish.Extension.Tests.csproj" />
     <Project Path="tests/Lispish.Duck.Tests/Lispish.Duck.Tests.csproj" />
     <Project Path="tests/Lispish.LanguageServer.Tests/Lispish.LanguageServer.Tests.csproj" />
     <Project Path="tests/Lispish.DebugAdapter.Tests/Lispish.DebugAdapter.Tests.csproj" />

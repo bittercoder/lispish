@@ -6,15 +6,15 @@ namespace Lispish;
 /// </summary>
 internal static class CoreFormParts
 {
-    public static FormPart Code(string written) => Written(PartRole.Code, written);
+    public static FormPart Code(string written) => FormPart.Code(written);
 
-    public static FormPart Value(string written) => Written(PartRole.Value, written);
+    public static FormPart Value(string written) => FormPart.Value(written);
 
-    public static FormPart Argument(string written) => Written(PartRole.Argument, written);
+    public static FormPart Argument(string written) => FormPart.Argument(written);
 
-    public static FormPart Data(string written) => Written(PartRole.Data, written);
+    public static FormPart Data(string written) => FormPart.Data(written);
 
-    public static FormPart Binds(string written) => Written(PartRole.Binds, written);
+    public static FormPart Binds(string written) => FormPart.Binds(written);
 
     public static FormPart NameOrValue(string written) => Value(written) with { Special = PartSpecial.NameOrValue };
 
@@ -22,15 +22,7 @@ internal static class CoreFormParts
 
     public static FormPart Place(string written) => Value(written) with { Special = PartSpecial.Place };
 
-    public static FormPart Deferred(string written) => Written(PartRole.Deferred, written);
-
-    private static FormPart Written(PartRole role, string written)
-    {
-        var optional = written.StartsWith('[');
-        var name = optional ? written[1..^1] : written;
-        var repeats = name.EndsWith("...", StringComparison.Ordinal);
-        return new FormPart(repeats ? name[..^3] : name) { Role = role, Optional = optional, Repeats = repeats };
-    }
+    public static FormPart Deferred(string written) => FormPart.Deferred(written);
 
     /// <summary>A part that is a list made of the parts given.</summary>
     public static FormPart Group(string written, params FormPart[] parts) => Data(written) with { Parts = parts };
@@ -41,11 +33,10 @@ internal static class CoreFormParts
 
     /// <summary>A list that starts with the word, of which there may be any number, wherever they are written.</summary>
     public static FormPart Clause(string head, params FormPart[] after) =>
-        new(head) { Placement = PartPlacement.Clause, Optional = true, Repeats = true, Parts = after };
+        FormPart.Clause(head, after) with { Repeats = true };
 
     /// <summary>An option, which is what is written after the keyword, and is taken as it is written.</summary>
-    public static FormPart Option(string keyword) =>
-        new(keyword) { Placement = PartPlacement.Option, Role = PartRole.Data, Optional = true };
+    public static FormPart Option(string keyword) => FormPart.Option(keyword, PartRole.Data);
 
     // The parameters of a function, where (name default) may be written after &optional and &key.
     public static FormPart Parameters(string written) => Binds(written) with

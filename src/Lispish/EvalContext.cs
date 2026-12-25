@@ -47,10 +47,11 @@ internal enum Waiting
 }
 
 /// <summary>
-/// What a special form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression
-/// is in tail position if the form was, so a form loops without recursing. An <see cref="EvalContext"/> makes the latter.
+/// What a form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression is in
+/// tail position if the form was, so a form that carries on with one loops without recursing. An
+/// <see cref="EvalContext"/> makes the latter, with <c>Tail</c> and <c>TailBody</c>.
 /// </summary>
-internal readonly struct Step
+public readonly struct Step
 {
     internal Step(SExprBase expression, Environment? scope) => (Expression, Scope) = (expression, scope);
 
@@ -59,14 +60,16 @@ internal readonly struct Step
     /// <summary>Where to evaluate the expression; null if it is the value.</summary>
     internal Environment? Scope { get; }
 
+    /// <summary>The form comes to this value.</summary>
     public static Step Value(SExprBase value) => new(value, null);
 }
 
 /// <summary>
-/// All that a special form may do: evaluate, carry on with an expression, work in a scope of its own, and raise an
-/// error. It gives no way to the evaluator or its scopes, so that what a form relies on can be kept as they change.
+/// All that a form may do with the program that runs it: evaluate, carry on with an expression, bind names and work in
+/// a scope of its own. It gives no way to the evaluator or its scopes, so that what a form relies on can be kept as
+/// they change. It is good only while the form is run, or what the form made to be run later.
 /// </summary>
-internal readonly struct EvalContext
+public readonly partial struct EvalContext
 {
     private readonly Evaluator _evaluator;
     private readonly Environment _scope;
@@ -74,6 +77,7 @@ internal readonly struct EvalContext
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
+    /// <summary>The value of an expression in this scope.</summary>
     public SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 
     /// <summary>Has an expression evaluated in this scope, in place of the form.</summary>
@@ -85,18 +89,24 @@ internal readonly struct EvalContext
     /// <summary>Evaluates a body and gives the value of the last of it. An empty one gives nil.</summary>
     public SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
 
-    /// <summary>A new scope inside this one.</summary>
+    /// <summary>A new scope inside this one, which sees its names. What is bound in it is not seen outside.</summary>
     public EvalContext Child() => new(_evaluator, new Environment(_scope));
 
-    /// <summary>Binds a name in this scope.</summary>
+    /// <summary>
+    /// Binds a name in this scope, as define does. For a name that only the form's own parts see, bind it in a
+    /// <see cref="Child"/>.
+    /// </summary>
     public void Bind(Symbol name, SExprBase value)
     {
         Evaluator.RequireBindable(name);
         _scope.Define(name.Name, value);
     }
 
+    // A value that is given to a .NET member, where a cast also says which type the member is given.
+    internal SExprBase EvalArgument(SExprBase argument) => _evaluator.EvalArgument(argument, _scope);
+
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
-    public EvalException Misshapen(string message, List form) =>
+    internal EvalException Misshapen(string message, List form) =>
         Evaluator.Misshapen(message, form,
             descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head) : null);
 
@@ -104,9 +114,9 @@ internal readonly struct EvalContext
     /// Raises the error for a form with more or fewer parts than the descriptor says, or with a part's word written
     /// where its value goes.
     /// </summary>
-    public void CheckParts(List form, Evaluator.SpecialForm descriptor) =>
+    internal void CheckParts(List form, Evaluator.SpecialForm descriptor) =>
         Evaluator.CheckParts(form, descriptor, _scope);
 
     /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
-    public SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);
+    internal SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);
 }
