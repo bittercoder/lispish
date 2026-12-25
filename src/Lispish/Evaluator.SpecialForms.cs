@@ -289,8 +289,8 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> ReflectionForms => new()
     {
-        ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalNames(form, context.KernelScope)), CheckNames = static form => CheckOptionNames(form.Rest, "names", Kinds), Parts = [P.Value("[option...]")], Arity = Arity.Unchecked },
-        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalModules(form)), Parts = [] }
+        ["names"] = new NamesForm().Descriptor,
+        ["modules"] = new ModulesForm().Descriptor
     };
 
     private static Dictionary<string, SpecialForm> CollectionForms => new()

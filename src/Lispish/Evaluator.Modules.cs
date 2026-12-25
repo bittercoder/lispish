@@ -237,11 +237,10 @@ public sealed partial class Evaluator
             : $"Unbound symbol: {symbol.Name}";
     }
 
-    // (modules) lists, in order, the names of the modules that have been loaded.
-    private List EvalModules(List list)
+    /// <summary>The names of the modules that have been loaded, in order.</summary>
+    internal string[] LoadedModuleNames()
     {
-        if (list.Count != 1) throw new EvalException("modules expects (modules)", list.Position);
-        lock (_gate) return new List([.. _moduleNames.Keys.Order(StringComparer.Ordinal).Select(n => (SExprBase)new StringValue(n))]);
+        lock (_gate) return [.. _moduleNames.Keys.Order(StringComparer.Ordinal)];
     }
 
     /// <summary>What the module reached through an alias at the top level exports, for completion.</summary>

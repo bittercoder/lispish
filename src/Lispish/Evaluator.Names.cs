@@ -2,7 +2,7 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static readonly string[] Kinds =
+    internal static readonly string[] Kinds =
         ["special-form", "macro", "function", "generic", "protocol", "record-type", "built-in-type", "type-alias", "value"];
 
     private RecordType _nameType = null!;
@@ -30,7 +30,7 @@ public sealed partial class Evaluator
     }
 
     // (names [:kind...] [option...]) lists what can be named where it is called.
-    private List EvalNames(List list, Environment env)
+    internal List EvalNames(List list, Environment env)
     {
         var options = ReadOptions(list.Rest, env, "names", Kinds);
         var found = NamesIn(env)
