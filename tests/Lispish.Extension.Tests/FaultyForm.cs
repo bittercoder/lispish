@@ -15,9 +15,11 @@ public static class FaultyForm
         [
             FormPart.Data("how"), FormPart.Option(":note", PartRole.Value), FormPart.Clause("with", FormPart.Code("x"))
         ],
-        Run = static (_, call) => Step.Value(((KeywordValue)call["how"].Code).Name switch
+        Run = static (context, call) => Step.Value(((KeywordValue)call["how"].Code).Name switch
         {
             "throws" => throw new InvalidOperationException("the disk is full"),
+            // Calling what is not a function, and was not written in the form.
+            "calls" => context.Call(new IntValue(5)),
             // Asking for a part and for a clause that were not written.
             "takes-note" => call[":note"].Value,
             "takes-with" => call.Inside("with")["x"].Code,

@@ -1,0 +1,7 @@
+error: Not a function
+  ┌─ native-tried-to-call.lsp:1:1
+  │
+1 │ (faulty :calls)
+  │ ^^^^^^^^^^^^^^^ faulty tried to call an Integer
+
+Give faulty a function, such as (lambda (x) x).
