@@ -22,6 +22,8 @@ public sealed class CommandLineTests
         Assert.Equal((0, ""), (status, errors));
         Assert.Contains("lispish [--errors=json|text] file.lsp [argument ...]", output);
         Assert.Contains("lispish fmt", output);
+        Assert.Contains("lispish repl", output);
+        Assert.Contains("project.lsp", output);
     }
 
     // Every project is given one version, so what these tests were built as is what lispish was.
@@ -69,6 +71,45 @@ public sealed class CommandLineTests
         Assert.Equal(
             $"error: {folder.Path} is a folder with no project.lsp. Name a .lsp file to run, or add a project.lsp to run the folder.\n",
             errors.ToString().ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void With_no_arguments_the_project_in_the_current_folder_is_run()
+    {
+        using var folder = new ScriptFolder();
+        var project = folder.Write("project.lsp", "(project a)");
+        Assert.Equal([project], CommandLine.Program([], folder.Path)!);
+    }
+
+    [Fact]
+    public void With_no_arguments_and_no_project_it_is_the_repl()
+    {
+        using var folder = new ScriptFolder();
+        Assert.Null(CommandLine.Program([], folder.Path));
+    }
+
+    [Fact]
+    public void Repl_asks_for_the_repl_even_in_a_project()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("project.lsp", "(project a)");
+        Assert.Null(CommandLine.Program(["repl"], folder.Path));
+    }
+
+    [Fact]
+    public void The_repl_takes_no_arguments()
+    {
+        var (status, _, errors) = Options("repl", "main.lsp");
+        Assert.Equal(2, status);
+        Assert.StartsWith("lispish: repl takes no arguments", errors);
+    }
+
+    [Fact]
+    public void What_is_given_is_run()
+    {
+        using var folder = new ScriptFolder();
+        folder.Write("project.lsp", "(project a)");
+        Assert.Equal(["a.lsp", "repl"], CommandLine.Program(["a.lsp", "repl"], folder.Path)!);
     }
 
     private static string Piped(string input)
