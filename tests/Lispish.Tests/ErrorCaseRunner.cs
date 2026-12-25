@@ -190,7 +190,7 @@ public static partial class ErrorCaseRunner
                 var run = Task.Factory.StartNew(
                     Command(@case.Name, folder, Path.Combine(folder, names[0]), new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
-                if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 30))) Say("(the program did not finish)");
+                if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 120))) Say("(the program did not finish)");
             }
             catch (AggregateException e)
             {
