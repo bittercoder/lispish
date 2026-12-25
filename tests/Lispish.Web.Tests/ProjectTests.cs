@@ -147,4 +147,35 @@ public sealed class ProjectTests : IDisposable
         Assert.DoesNotContain("fail:", shown);
     }
 
+    [Fact]
+    public async Task A_new_web_project_checks_passes_its_test_and_serves()
+    {
+        var project = Path.Combine(_folder, "site");
+        Assert.Equal(0, New.Run("web", project, TextWriter.Null, TextWriter.Null));
+        Assert.Equal((0, "Checked 3 files: no problems.", ""), Run("", "check", "site"));
+        Assert.Equal((0, "1 test passed.", ""), Run("", "test", "site"));
+
+        // Port 0 is any free one, and the program says which it got.
+        System.Environment.SetEnvironmentVariable("ASPNETCORE_URLS", "http://127.0.0.1:0");
+        Process process;
+        try
+        {
+            process = Start("site");
+        }
+        finally
+        {
+            System.Environment.SetEnvironmentVariable("ASPNETCORE_URLS", null);
+        }
+
+        using (process)
+        {
+            var cancel = TestContext.Current.CancellationToken;
+            var listening = await process.StandardOutput.ReadLineAsync(cancel);
+            using var client = new HttpClient();
+            var address = listening!.Split(' ')[2].TrimEnd('.');
+            var said = await client.GetStringAsync(address + "/hello/Ada", cancel);
+            process.Kill();
+            Assert.Equal("Hello, Ada!", said);
+        }
+    }
 }
