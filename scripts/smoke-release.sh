@@ -49,8 +49,9 @@ case $2 in
         restored() {
             cat > "$work/Dockerfile" <<EOF
 FROM $prefix/lispish AS build
-COPY . .
+COPY project.lsp ./
 RUN lispish restore
+COPY . .
 
 FROM $prefix/lispish-web
 COPY --from=build /app .
