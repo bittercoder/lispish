@@ -75,6 +75,12 @@ public sealed class CommandLineTests
         Assert.Equal(new Command.Check("app"), Web("check", "app"));
         Refused(Lispish("check", "a", "b"), "lispish", "check takes one folder or file");
         Refused(Lispish("check", "--fix"), "lispish", "check has no --fix option");
+        Assert.Equal(new Command.Test("."), Lispish("test"));
+        Assert.Equal(new Command.Upgrade(".", null), Lispish("upgrade"));
+        Assert.Equal(new Command.Upgrade("app", "0.3"), Lispish("upgrade", "--to", "0.3", "app"));
+        Refused(Lispish("upgrade", "--to"), "lispish", "--to takes a version, as in --to 0.2");
+        Refused(Web("upgrade"), "lispish-web", "upgrade is a command of lispish, which is run where the .NET SDK is");
+        Assert.Equal(new Command.Test("t.lsp"), Web("test", "t.lsp"));
     }
 
     [Fact]

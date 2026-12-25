@@ -1,0 +1,5 @@
+error: Version cannot be run here
+
+upgrade: this is Lispish 0.1.0, which cannot run a project for Lispish 9.0
+
+Install Lispish 9.0 and run lispish upgrade with it. dotnet tool update --global lispish gets the latest release.

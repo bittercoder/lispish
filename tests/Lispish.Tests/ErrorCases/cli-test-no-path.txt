@@ -1,0 +1,5 @@
+error: Nothing to test
+
+test: there is no file or folder missing.lsp
+
+Name a test file, or the folder of a project.

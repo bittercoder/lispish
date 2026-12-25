@@ -1,0 +1,9 @@
+error: Empty test
+  ┌─ testing-empty-test.lsp:2:1
+  │
+2 │ (deftest "adds")
+  │ ^^^^^^^^^^^^^^^^ this test has no body
+
+deftest: there is nothing to test
+
+Write what to check after the name, as in (is (= 3 (+ 1 2))).

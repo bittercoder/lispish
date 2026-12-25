@@ -10,7 +10,8 @@ namespace Lispish.Tests;
 /// A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp or a project.lsp. The folder of a name
 /// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
 /// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
-/// given to lispish check: one with no-path in its name is asked for a file that is not there, and one with no-files a
+/// given to lispish check, and of cli-test- to lispish test (cli-upgrade- to lispish upgrade, with --to 9.0 or next where the name says
+/// to-later or to-word): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
 /// </summary>
@@ -182,11 +183,7 @@ public static partial class ErrorCaseRunner
             {
                 Packages.TestHost.Value = @case.Name.Contains("no-sdk") ? Path.Combine(folder, "no-dotnet") : null;
                 var run = Task.Factory.StartNew(
-                    () => @case.Name.StartsWith("restore-", StringComparison.Ordinal)
-                        ? Restore.Run(folder, @case.Name.Contains("locked"), new Writer(Say), new Writer(Say))
-                        : @case.Name.StartsWith("cli-check-", StringComparison.Ordinal)
-                            ? Check.Run(Asked(@case.Name, folder), new Writer(Say), new Writer(Say))
-                            : Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
+                    Command(@case.Name, folder, Path.Combine(folder, names[0]), new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
                 if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 30))) Say("(the program did not finish)");
             }
@@ -233,9 +230,26 @@ public static partial class ErrorCaseRunner
         }
     }
 
+    // What a case is run with, by its name. It is chosen here rather than in what is run, so that a program has the
+    // same stack to run in whatever commands there are: how deep one gets before it runs out decides what it says.
+    private static Func<int> Command(string name, string folder, string main, TextWriter said, Evaluator evaluator)
+    {
+        if (name.StartsWith("restore-", StringComparison.Ordinal))
+            return () => Restore.Run(folder, name.Contains("locked"), said, said);
+        if (name.StartsWith("cli-check-", StringComparison.Ordinal))
+            return () => Check.Run(Asked(name, folder), said, said);
+        if (name.StartsWith("cli-test-", StringComparison.Ordinal))
+            return () => Testing.Run(Asked(name, folder), said, said);
+        if (!name.StartsWith("cli-upgrade-", StringComparison.Ordinal))
+            return () => Script.Run(main, [], said, evaluator);
+        var to = name.Contains("to-later") ? "9.0" : name.Contains("to-word") ? "next" : null;
+        return () => Upgrade.Run(folder, to, said, said);
+    }
+
     // The path that the command of a case is given.
     private static string Asked(string name, string folder) =>
-        name.Contains("no-path") ? Path.Combine(folder, "missing.lsp")
+        name.Contains("one-file") ? Path.Combine(folder, "main.lsp")
+        : name.Contains("no-path") ? Path.Combine(folder, "missing.lsp")
         : name.Contains("no-files") ? Directory.CreateDirectory(Path.Combine(folder, "empty")).FullName
         : folder;
 

@@ -20,6 +20,13 @@ var main = new Thread(() =>
         case Command.Check check:
             status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
             break;
+        case Command.Test test:
+            status = Testing.Run(test.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+            break;
+        case Command.Upgrade upgrade:
+            status = Upgrade.Run(upgrade.Path, upgrade.To, Console.Out, Console.Error,
+                DiagnosticRenderer.ColorsStandardError);
+            break;
         case Command.Format format:
             status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error);
             break;

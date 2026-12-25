@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ testing-same-name.lsp:3:10
+  │
+3 │ (deftest "adds" (is true))
+  │          ^^^^^^ this is a String
+
+The deftest macro expects this argument to be:
+
+    a name that no other test has
+
+But this argument has this value:
+
+    "adds"
+
+Give this test a name of its own.

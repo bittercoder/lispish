@@ -1,0 +1,5 @@
+error: Not a version
+
+upgrade: next is not a version of Lispish
+
+Give a version such as --to 0.1.

@@ -1,0 +1,156 @@
+using System.Text;
+
+namespace Lispish.Tests;
+
+/// <summary><c>lispish upgrade</c>, which moves a project to the Lispish that is running, or one it can stand in for.</summary>
+public sealed class UpgradeTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose()
+    {
+        LispishVersion.Pretend(null);
+        _folder.Dispose();
+    }
+
+    public UpgradeTests() => LispishVersion.Pretend("0.3.1");
+
+    private const string Written = """
+        ; The shop.
+        (project shop
+          (:lispish "0.2")   ; moved by lispish upgrade
+          (:main "app.lsp"))
+
+        """;
+
+    private (int Code, string Output, string Errors) Upgrade(string? to = null, string path = "")
+    {
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        var code = Lispish.Upgrade.Run(Path.Combine(_folder.Path, path), to, output, errors);
+        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
+            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
+        return (code, Said(output), Said(errors));
+    }
+
+    private string Read(string name) => File.ReadAllText(Path.Combine(_folder.Path, name));
+
+    private void Project(string text = Written)
+    {
+        _folder.Write("project.lsp", text);
+        _folder.Write("app.lsp", "(Console:WriteLine \"ran\")");
+    }
+
+    [Fact]
+    public void Changes_only_the_version()
+    {
+        Project();
+
+        var (code, output, errors) = Upgrade();
+
+        Assert.Equal((0, ""), (code, errors));
+        Assert.Equal(Written.Replace("\"0.2\"", "\"0.3\""), Read("project.lsp"));
+        Assert.Equal("project.lsp: (:lispish \"0.2\") is now (:lispish \"0.3\").\nNext: lispish check, then lispish test.", output);
+    }
+
+    [Fact]
+    public void Keeps_line_endings_and_a_byte_order_mark()
+    {
+        var path = _folder.Write("project.lsp", "");
+        _folder.Write("app.lsp", "1");
+        File.WriteAllText(path, Written.ReplaceLineEndings("\r\n"), new UTF8Encoding(true));
+
+        Upgrade();
+
+        var expected = Encoding.UTF8.GetPreamble()
+            .Concat(Encoding.UTF8.GetBytes(Written.ReplaceLineEndings("\r\n").Replace("\"0.2\"", "\"0.3\"")));
+        Assert.Equal(expected, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_version_can_be_given()
+    {
+        Project();
+
+        Assert.Equal(0, Upgrade("0.3.1").Code);
+        Assert.Contains("(:lispish \"0.3.1\")", Read("project.lsp"));
+    }
+
+    [Theory]
+    [InlineData("0.4", "cannot run a project for Lispish 0.4")]
+    [InlineData("0.3.2", "cannot run a project for Lispish 0.3.2")]
+    [InlineData("next", "next is not a version")]
+    public void A_version_that_this_Lispish_cannot_run_is_refused(string to, string message)
+    {
+        Project();
+
+        var (code, _, errors) = Upgrade(to);
+
+        Assert.Equal(1, code);
+        Assert.Contains(message, errors);
+        Assert.Equal(Written, Read("project.lsp"));
+    }
+
+    [Fact]
+    public void A_project_that_already_asks_for_it_is_left_alone()
+    {
+        Project(Written.Replace("0.2", "0.3"));
+
+        var (code, output, _) = Upgrade();
+
+        Assert.Equal(0, code);
+        Assert.StartsWith("project.lsp already asks for Lispish 0.3.", output);
+    }
+
+    [Fact]
+    public void Says_which_images_in_other_files_to_change()
+    {
+        Project();
+        _folder.Write("Dockerfile", "FROM ghcr.io/bittercoder/lispish:0.2 AS build\nRUN true\n\nFROM ghcr.io/bittercoder/lispish-web:0.2\n");
+        _folder.Write(".github/workflows/ci.yml", "    image: ghcr.io/bittercoder/lispish:0.2.1\n");
+        _folder.Write("compose.yaml", "image: ghcr.io/bittercoder/lispish:0.3\nimage: ghcr.io/bittercoder/lispish:${TAG}\n");
+
+        var output = Upgrade().Output;
+
+        Assert.Contains("Change these too:\n", output);
+        Assert.Contains("  .github/workflows/ci.yml:1: ghcr.io/bittercoder/lispish:0.2.1 to ghcr.io/bittercoder/lispish:0.3\n", output);
+        Assert.Contains("  Dockerfile:1: ghcr.io/bittercoder/lispish:0.2 to ghcr.io/bittercoder/lispish:0.3\n", output);
+        Assert.Contains("  Dockerfile:4: ghcr.io/bittercoder/lispish-web:0.2 to ghcr.io/bittercoder/lispish-web:0.3\n", output);
+        Assert.DoesNotContain("compose.yaml", output);
+    }
+
+    [Fact]
+    public void A_project_that_cannot_be_read_is_not_changed()
+    {
+        Project("(project shop (:lispish \"0.2\") (:mian \"app.lsp\"))");
+
+        var (code, _, errors) = Upgrade();
+
+        Assert.Equal(1, code);
+        Assert.Contains("no :mian clause", errors);
+        Assert.Contains("\"0.2\"", Read("project.lsp"));
+    }
+
+    [Fact]
+    public void There_has_to_be_a_project()
+    {
+        var (code, _, errors) = Upgrade();
+        Assert.Equal(1, code);
+        Assert.Contains("there is no project.lsp", errors);
+    }
+
+    [Fact]
+    public void An_upgraded_application_passes_a_check_and_its_tests()
+    {
+        Project();
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+        _folder.Write("tests/area.lsp",
+            "(require lispish.testing :refer (deftest is))\n(require shapes :as s)\n(deftest \"squares\" (is (= 4 (s/area 2))))");
+
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        Assert.Equal(1, Lispish.Check.Run(_folder.Path, output, errors));
+        Assert.Contains("is for an earlier Lispish", errors.ToString());
+
+        Assert.Equal(0, Upgrade().Code);
+        Assert.Equal(0, Lispish.Check.Run(_folder.Path, output, errors));
+        Assert.Equal(0, Testing.Run(_folder.Path, output, errors));
+    }
+}

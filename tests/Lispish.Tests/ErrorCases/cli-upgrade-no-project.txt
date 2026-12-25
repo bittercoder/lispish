@@ -1,0 +1,5 @@
+error: No project to upgrade
+
+upgrade: there is no project.lsp at .
+
+Run lispish upgrade in the folder of a project, or name that folder.

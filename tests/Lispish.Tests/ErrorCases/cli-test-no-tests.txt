@@ -1,0 +1,5 @@
+error: No tests
+
+test: there are no tests: no .lsp file in tests/
+
+Put test files in a folder named tests, beside project.lsp.

@@ -27,6 +27,13 @@ void Run()
         return;
     }
 
+    if (command is Command.Test test)
+    {
+        exitCode = Testing.Run(test.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError,
+            LispishWeb.NewEvaluator);
+        return;
+    }
+
     var evaluator = LispishWeb.NewEvaluator();
     if (command is Command.Run run)
     {

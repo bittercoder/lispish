@@ -1,0 +1,15 @@
+error: Bad argument
+  ┌─ testing-name-not-a-string.lsp:2:10
+  │
+2 │ (deftest adds (is (= 2 (+ 1 1))))
+  │          ^^^^ this is a Symbol
+
+The deftest macro expects this argument to be:
+
+    a string that says what is tested
+
+But this argument has this value:
+
+    adds
+
+Write the name in quotes, as in (deftest "adds two numbers" ...).

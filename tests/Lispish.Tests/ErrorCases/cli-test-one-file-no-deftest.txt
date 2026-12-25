@@ -1,0 +1,5 @@
+error: No tests
+
+test: there are no tests: no file has a deftest
+
+Write (require lispish.testing :refer (deftest is)) and then (deftest "name" (is ...)).

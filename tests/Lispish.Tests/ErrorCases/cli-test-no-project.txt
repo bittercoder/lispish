@@ -1,0 +1,5 @@
+error: No project
+
+test: there is no project.lsp in .
+
+Name a test file, or the folder of a project.

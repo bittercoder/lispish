@@ -102,3 +102,17 @@ cli-check-no-files: location: the fault is in the command line, so there is no s
 cli-check-no-files: caret: the fault is in the command line, so there is no source to show
 cli-check-no-path: location: the fault is in the command line, so there is no source to show
 cli-check-no-path: caret: the fault is in the command line, so there is no source to show
+cli-test-no-tests: location: the fault is in the command line or the project's files, so there is no line to show
+cli-test-no-tests: caret: the fault is in the command line or the project's files, so there is no line to show
+cli-test-no-project: location: the fault is in the command line or the project's files, so there is no line to show
+cli-test-no-project: caret: the fault is in the command line or the project's files, so there is no line to show
+cli-test-no-path: location: the fault is in the command line or the project's files, so there is no line to show
+cli-test-no-path: caret: the fault is in the command line or the project's files, so there is no line to show
+cli-test-one-file-no-deftest: location: the fault is in the command line or the project's files, so there is no line to show
+cli-test-one-file-no-deftest: caret: the fault is in the command line or the project's files, so there is no line to show
+cli-upgrade-to-later: location: the fault is in the command line, so there is no source to show
+cli-upgrade-to-later: caret: the fault is in the command line, so there is no source to show
+cli-upgrade-to-word: location: the fault is in the command line, so there is no source to show
+cli-upgrade-to-word: caret: the fault is in the command line, so there is no source to show
+cli-upgrade-no-project: location: the fault is in the command line, so there is no source to show
+cli-upgrade-no-project: caret: the fault is in the command line, so there is no source to show

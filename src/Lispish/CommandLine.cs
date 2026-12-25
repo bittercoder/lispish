@@ -22,6 +22,12 @@ internal abstract record Command
     /// <summary>A project or a file to report the problems of, without running it.</summary>
     public sealed record Check(string Path) : Command;
 
+    /// <summary>A project or a file to run the tests of.</summary>
+    public sealed record Test(string Path) : Command;
+
+    /// <summary>A project to move to another version of Lispish, the one that is running if none is given.</summary>
+    public sealed record Upgrade(string Path, string? To) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -40,7 +46,10 @@ internal static class CommandLine
                lispish repl                                start the REPL
                lispish restore [--locked] [folder|project.lsp]
                                                            restore a project's packages, to run it with no .NET SDK
+               lispish upgrade [--to version] [folder|project.lsp]
+                                                           move a project to this version of Lispish
                lispish check [folder|project.lsp|file.lsp] report problems without running the program
+               lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
         """;
@@ -52,6 +61,8 @@ internal static class CommandLine
                                                            run the project that the folder's project.lsp describes
                lispish-web check [folder|project.lsp|file.lsp]
                                                            report problems without running the program
+               lispish-web test [folder|project.lsp|file.lsp]
+                                                           run tests, with the web forms
                lispish-web repl                            start the REPL
         """;
 
@@ -82,6 +93,21 @@ internal static class CommandLine
                 : new Command.Restore(paths is [var path] ? path : ".", given.Contains("--locked"));
         }
 
+        Command Upgrade(string[] given)
+        {
+            if (web) return Wrong("upgrade is a command of lispish, which is run where the .NET SDK is");
+            var at = Array.IndexOf(given, "--to");
+            string? to = null;
+            if (at >= 0)
+            {
+                if (at + 1 >= given.Length) return Wrong("--to takes a version, as in --to 0.2");
+                to = given[at + 1];
+                given = [.. given[..at], .. given[(at + 2)..]];
+            }
+
+            return OnePath("upgrade", given, path => new Command.Upgrade(path, to));
+        }
+
         // The one path a command is for, which is the current folder if none is given.
         Command OnePath(string command, string[] given, Func<string, Command> made)
         {
@@ -94,7 +120,9 @@ internal static class CommandLine
 
         Command command = args switch
         {
+            ["upgrade", .. var given] => Upgrade(given),
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
+            ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
             ["restore", .. var given] => Restore(given),
             ["repl"] => new Command.Repl(),
