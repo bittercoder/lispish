@@ -416,25 +416,6 @@ public sealed partial class Evaluator
         if (form.Count % 2 == 0) throw BadCond(form, env);
     }
 
-    // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body
-    // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
-    internal Step EnterLet(List form, Environment env)
-    {
-        var bindings = LetBindings(form, env);
-        var scope = env;
-        for (var rest = bindings; !rest.IsEmpty; rest = rest.Rest.Rest)
-        {
-            var name = LetName(rest, form);
-            // Each name has a scope of its own, so that a function made earlier doesn't see a later binding. The
-            // value is evaluated inside it, so that a function can call itself.
-            scope = new Environment(scope);
-            scope.Bind(name.Name, Named(Eval(rest.Rest.First, scope), name.Name));
-        }
-
-        if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
-        return new Step(EvalAllButLast(form.Rest.Rest, scope), scope);
-    }
-
     private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings
         ? bindings
         : throw BadForm("let expects (let (name value...) body...)", form, env,

@@ -259,6 +259,7 @@ public class EvalAsyncBenchmarks
         ["do"] = new("(do x (await done))"),
         ["let"] = new("(let (y (await done)) y)"),
         ["try"] = new("(try (await done) (finally x))"),
+        ["define"] = new("(define y (await done))", "(do {0} y)"),
         // These have what they await resolved first, and are then run by the ordinary walk.
         ["set!"] = new("(set! x (await done))", "(do {0} x)"),
         ["cast"] = new("(cast System.Int64 (await done))"),

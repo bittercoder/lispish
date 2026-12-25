@@ -111,6 +111,21 @@ public sealed partial class Evaluator
         /// <summary>How it is run where there is something to wait for.</summary>
         internal Waiting Waiting { get; init; }
 
+        /// <summary>
+        /// The class that runs it, for a form that has one, which is then what evaluates it in both kinds of code.
+        /// </summary>
+        internal KernelForm? Kernel
+        {
+            get => _kernel;
+            init
+            {
+                _kernel = value;
+                if (value is not null) Evaluate = value.Evaluate;
+            }
+        }
+
+        private readonly KernelForm? _kernel;
+
         /// <summary>Whether it may have to wait though nothing in it is written await.</summary>
         internal bool MayWait { get; init; }
 

@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using P = Lispish.CoreFormParts;
 
 namespace Lispish;
@@ -146,6 +145,31 @@ public sealed partial class Evaluator
                         return await Carry(RunNativeAsync(native, list, env));
                     }
 
+                    if (form.Kernel is { } kernel && kernel.Waits(list))
+                    {
+                        var progress = new Progress();
+                        var wait = kernel.Begin(this, list, ref env, ref progress);
+                        while (wait.Resumes)
+                        {
+                            SExprBase value;
+                            try
+                            {
+                                value = await Carry(EvalAsync(wait.Expression, wait.Scope!, tail: false));
+                            }
+                            catch (Exception error) when (kernel.Handles(progress))
+                            {
+                                wait = kernel.Caught(this, list, error, ref env, ref progress);
+                                continue;
+                            }
+
+                            wait = kernel.Resume(this, list, value, ref env, ref progress);
+                        }
+
+                        if (wait.Scope is null) return wait.Expression;
+                        (expr, env) = (wait.Expression, wait.Scope);
+                        continue;
+                    }
+
                     switch (form.Waiting)
                     {
                         case Waiting.Await:
@@ -178,9 +202,6 @@ public sealed partial class Evaluator
                             }
 
                             return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
-                        case Waiting.If:
-                            expr = ControlForms.Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
-                            continue;
                         case Waiting.Cond:
                             CheckCond(list, env);
                             expr = NilValue.Instance;
@@ -192,38 +213,9 @@ public sealed partial class Evaluator
                             }
 
                             continue;
-                        case Waiting.And:
-                        case Waiting.Or:
-                            var stopWhen = form.Waiting == Waiting.Or;
-                            var rest = list.Rest;
-                            if (rest.IsEmpty) return stopWhen ? NilValue.Instance : Boolean(true);
-                            for (; !rest.Rest.IsEmpty; rest = rest.Rest)
-                            {
-                                var value = await Carry(EvalAsync(rest.First, env, tail: false));
-                                if (IsTruthy(value) == stopWhen) return value;
-                            }
-
-                            expr = rest.First;
-                            continue;
                         case Waiting.Do:
                             expr = await Carry(EvalAllButLastAsync(list.Rest, env));
                             continue;
-                        case Waiting.Let:
-                            var bindings = LetBindings(list, env);
-                            var scope = env;
-                            for (var pair = bindings; !pair.IsEmpty; pair = pair.Rest.Rest)
-                            {
-                                var name = LetName(pair);
-                                scope = new Environment(scope);
-                                scope.Bind(name.Name,
-                                    Named(await Carry(EvalAsync(pair.Rest.First, scope, tail: false)), name.Name));
-                            }
-
-                            env = bindings.IsEmpty ? new Environment(env) : scope;
-                            expr = await Carry(EvalAllButLastAsync(list.Rest.Rest, env));
-                            continue;
-                        case Waiting.Try:
-                            return await Carry(EvalTryAsync(list, env));
                         case Waiting.Using:
                             return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
                         case Waiting.CheckOnError when list.Count == 5:
@@ -237,11 +229,6 @@ public sealed partial class Evaluator
                                 list, PartMatcher.ForForm(form.PartsOf(list)), 1, env, list.Position)), env));
                         case Waiting.Reify:
                             return await Carry(ReifyAsync(list, form, env));
-                        case Waiting.Define when list.Count == 3 && list[1] is Symbol { Package: null } defined:
-                            RequireBindable(defined);
-                            env.Define(defined.Name,
-                                Named(await Carry(EvalAsync(list[2], env, tail: false)), defined.Name));
-                            return defined;
                         // The simple shapes, which have nothing that an await is refused in.
                         case Waiting.ForValues when form.Shape == ValueShape.One && form.ValuesAt < list.Count:
                             return Eval(await Carry(ResolveOneAsync(list, form.ValuesAt, env)), env);
@@ -311,46 +298,6 @@ public sealed partial class Evaluator
 
     private async ValueTask<SExprBase> EvalBodyAsync(List body, Environment env) =>
         await Carry(EvalAsync(await Carry(EvalAllButLastAsync(body, env)), env, tail: false));
-
-    // EvalTry, for one with an await in it. Nothing in it is in tail position, as the clauses have still to apply.
-    private async ValueTask<SExprBase> EvalTryAsync(List form, Environment env)
-    {
-        var (body, catches, final) = Reading(form, env, ReadTry);
-        // Patterns are matched without waiting.
-        foreach (var clause in catches)
-            if (MentionsAwait(clause.Pattern))
-                throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position);
-
-        try
-        {
-            return await Carry(EvalBodyAsync(body, env));
-        }
-        catch (Exception error) when (MayCatch(catches, error, env))
-        {
-            var exception = Thrown(error);
-            foreach (var clause in catches)
-            {
-                if (!Matches(clause.Pattern, exception, env)) continue;
-                var scope = CatchScope(clause, exception, env);
-                if (clause.When is not null && !IsTruthy(await Carry(EvalAsync(clause.When, scope, tail: false)))) continue;
-                try
-                {
-                    return await Carry(EvalBodyAsync(clause.Body, scope));
-                }
-                catch (EvalException again) when (again.LeavingCatch(exception))
-                {
-                    throw; // not reached
-                }
-            }
-
-            ExceptionDispatchInfo.Throw(error);
-            throw; // not reached
-        }
-        finally
-        {
-            await Carry(EvalBodyAsync(final, env));
-        }
-    }
 
     // Refuses an await written where the form would not have it waited for, before anything is evaluated.
     private void RefuseAwaits(List form, SpecialForm descriptor, Environment env)
