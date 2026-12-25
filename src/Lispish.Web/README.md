@@ -3,8 +3,9 @@
 `lispish-web` runs [Lispish](https://github.com/bittercoder/lispish) programs that serve HTTP, on ASP.NET Core. It needs
 the .NET 11 SDK to install.
 
+[Installing a release](https://bittercoder.github.io/lispish/installing.html) has the commands that install it.
+
 ```sh
-dotnet tool install --global lispish-web
 lispish-web server.lsp
 lispish-web          # run the project.lsp here
 ```

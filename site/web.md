@@ -136,8 +136,10 @@ The return type decides the response:
 
 Returning `nil` for a class or a string is a 404. To send a number as JSON, return a `long`, as `(cast long n)` does.
 
-An error that an endpoint doesn't catch is a 500. The server prints it with the line of source it came from. The first request to each
-endpoint is slower than the rest, because its .NET code is made then.
+An error that an endpoint doesn't catch is a 500. The server prints it with the line of source it came from. It also
+logs the error and its exception to your other loggers, in the `Lispish.Web.Errors` category.
+
+The first request to each endpoint is slower than the rest, because its .NET code is made then.
 
 ### Result helpers
 

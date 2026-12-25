@@ -19,8 +19,10 @@ dotnet tool install --global lispish-web --source ./packages
 ```
 
 Without `--source`, the install fails with `lispish is not found in NuGet feeds`. With the .NET 10 SDK, it fails with
-`Settings file 'DotnetToolSettings.xml' was not found in the package`. For a prerelease, such as `0.1.0-rc.1`, add
-`--prerelease` to the install command.
+`Settings file 'DotnetToolSettings.xml' was not found in the package`.
+
+For another release, replace `0.1.0` in both URLs. Each URL has it twice. For a prerelease, such as `0.1.0-rc.1`, also
+add `--prerelease` to both install commands.
 
 ## The tools
 
