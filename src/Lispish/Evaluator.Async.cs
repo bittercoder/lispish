@@ -32,11 +32,8 @@ public sealed partial class Evaluator
     public Action<Exception> UnhandledAsyncError { get; set; } =
         error => Console.Error.WriteLine($"Unhandled error in an async function:\n{DiagnosticRenderer.Render(error, DiagnosticRenderer.ColorsStandardError)}");
 
-    private SExprBase EvalAsyncLambda(List list, Environment env) =>
-        AsyncFunction((ClosureValue)EvalLambda(list, env));
-
     // It is a built-in as far as the rest of the evaluator is concerned: calling it starts the closure.
-    private BuiltinFunction AsyncFunction(ClosureValue closure, bool awaitsResult = false) =>
+    internal BuiltinFunction AsyncFunction(ClosureValue closure, bool awaitsResult = false) =>
         new(closure.Name ?? "function", (args, at) => StartAsync(closure, args, at, null, awaitsResult))
         {
             Async = closure,

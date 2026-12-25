@@ -7,24 +7,9 @@ public sealed partial class Evaluator
 {
     private static Dictionary<string, SpecialForm> LambdaForms => new()
     {
-        ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.") { CheckStatically = static (form, scope) => EvalLambda(form, scope), Evaluate = static (context, form) => Step.Value(EvalLambda(form, context.KernelScope)), Example = "(lambda (x) (+ x 1))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]), Parts = [P.Parameters("list of parameters"), P.Deferred("body...")], MakesFunction = true },
-        ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalAsyncLambda(form, context.KernelScope)), CheckStatically = static (form, scope) => EvalLambda(form, scope), Example = "(async-lambda (ms) (delay-async ms))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]), Parts = [P.Parameters("list of parameters"), P.Deferred("body...")], MakesFunction = true }
+        ["lambda"] = new LambdaForm().Descriptor,
+        ["async-lambda"] = new AsyncLambdaForm().Descriptor
     };
-
-    // (lambda (param...) body...) creates a closure over the current environment.
-    private static SExprBase EvalLambda(List list, Environment env)
-    {
-        if (list.Count < 3 || list[1] is not List parameters)
-        {
-            var form = ((Symbol)list.First).Name;
-            var notParameters = list.Count >= 2 && list[1] is not List;
-            throw BadForm($"{form} expects ({form} (parameter...) body...)", list, env,
-                notParameters ? list[1] : null, notParameters ? "this is not a list of parameters" : null);
-        }
-
-        var closure = MakeClosure(null, parameters, list.Rest.Rest, env, list.Position);
-        return closure with { IsLambda = true, DefinedAt = parameters.Position };
-    }
 
     internal static ClosureValue MakeClosure(
         string? name, List parameters, List body, Environment env, SourcePosition at)
