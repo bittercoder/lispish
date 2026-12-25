@@ -13,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Wolverine;
 using Wolverine.Http;
 
@@ -28,6 +29,9 @@ public static class LispishWeb
     }
 
     private static readonly ConditionalWeakTable<Evaluator, State> States = new();
+
+    // The category of the log of Lispish errors in endpoints.
+    private const string ErrorLog = "Lispish.Web.Errors";
 
     /// <summary>An evaluator that also has the web forms, such as <c>defendpoints</c>, <c>serve</c> and the hooks.</summary>
     public static Evaluator NewEvaluator()
@@ -169,6 +173,8 @@ public static class LispishWeb
         if (urls is not null) builder.WebHost.UseUrls(urls);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Logging.AddFilter("Wolverine.Configuration.HandlerDiscovery", LogLevel.Error);
+        // The console has the report already, written to be read. The log of it is for the program's other loggers.
+        builder.Logging.AddFilter<ConsoleLoggerProvider>(ErrorLog, LogLevel.None);
         builder.Host.UseWolverine(options =>
         {
             foreach (var assembly in assemblies) options.Discovery.IncludeAssembly(assembly);
@@ -182,7 +188,9 @@ public static class LispishWeb
 
         var app = builder.Build();
         // An error from Lispish is shown with its source, for whoever is running the server, and answered here with a
-        // 500. Thrown on, the server would log it again with a .NET stack trace. Other exceptions are left to it.
+        // 500. It is logged here too, as thrown on the server would log it to the console with a .NET stack trace.
+        // Other exceptions are left to it.
+        var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(ErrorLog);
         app.Use(async (context, next) =>
         {
             try
@@ -192,6 +200,8 @@ public static class LispishWeb
             catch (EvalException e)
             {
                 await (errors ?? Console.Error).WriteLineAsync(DiagnosticRenderer.Render(e, errors is null && DiagnosticRenderer.ColorsStandardError));
+                log.LogError(e, "{Method} {Path} failed\n{Report}", context.Request.Method, context.Request.Path.Value,
+                    DiagnosticRenderer.Render(e));
                 // Part of another answer is on its way, so cutting it off is all that says it is not the whole of it.
                 if (context.Response.HasStarted) context.Abort();
                 else

@@ -20,7 +20,7 @@ public sealed class ProjectTests : IDisposable
 
     private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
 
-    private (int Code, string Output, string Errors) Run(string input, params string[] args)
+    private Process Start(params string[] args)
     {
         var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
         var start = new ProcessStartInfo(host, [Path.Combine(AppContext.BaseDirectory, "lispish-web.dll"), .. args])
@@ -30,7 +30,12 @@ public sealed class ProjectTests : IDisposable
             RedirectStandardError = true,
             WorkingDirectory = _folder
         };
-        using var process = Process.Start(start)!;
+        return Process.Start(start)!;
+    }
+
+    private (int Code, string Output, string Errors) Run(string input, params string[] args)
+    {
+        using var process = Start(args);
         process.StandardInput.Write(input);
         process.StandardInput.Close();
         var errors = process.StandardError.ReadToEndAsync();
@@ -112,6 +117,34 @@ public sealed class ProjectTests : IDisposable
         var (code, _, errors) = Run("", "tests/run.lsp");
         Assert.Equal(1, code);
         Assert.Contains("┌─ tests/run.lsp:1:6", errors);
+    }
+
+
+    // The console is where the report is read, so the log of it, which has the stack trace, is not shown there too.
+    [Fact]
+    public async Task The_console_shows_an_error_in_an_endpoint_once()
+    {
+        File.WriteAllText(Path.Combine(_folder, "server.lsp"), """
+            (defendpoints Failing (get "/fails" () string (/ "one" 2)))
+            (serve :urls "http://127.0.0.1:0")
+            """);
+        using var process = Start("server.lsp");
+        var cancel = TestContext.Current.CancellationToken;
+        var errors = process.StandardError.ReadToEndAsync(cancel);
+        var listening = await process.StandardOutput.ReadLineAsync(cancel);
+        var output = process.StandardOutput.ReadToEndAsync(cancel);
+        using var client = new HttpClient();
+        var address = listening!.Split(' ')[2].TrimEnd('.');
+
+        var response = await client.GetAsync(address + "/fails", cancel);
+        await Task.Delay(1000, cancel); // the console logger writes on a thread of its own
+        process.Kill();
+
+        Assert.Equal(System.Net.HttpStatusCode.InternalServerError, response.StatusCode);
+        var shown = await output + await errors;
+        Assert.Single(shown.Split('\n'), line => line.Contains("error: ", StringComparison.Ordinal));
+        Assert.DoesNotContain("EvalException", shown);
+        Assert.DoesNotContain("fail:", shown);
     }
 
 }

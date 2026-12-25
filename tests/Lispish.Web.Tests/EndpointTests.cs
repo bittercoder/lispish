@@ -229,7 +229,11 @@ public class EndpointErrorTests
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Single(errors.ToString().Split('\n'), line => line.StartsWith("error:", StringComparison.Ordinal));
         await server.DisposeAsync(); // what is logged is logged by the time the server has stopped
-        Assert.Empty(logged);
+        // Once, to the program's own loggers too, with the exception and so what .NET threw inside it.
+        var (message, exception) = Assert.Single(logged);
+        Assert.StartsWith($"GET {route} failed", message);
+        Assert.Contains("error:", message);
+        Assert.IsType<EvalException>(exception);
     }
 
     [Fact]
@@ -247,7 +251,7 @@ public class EndpointErrorTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         await server.DisposeAsync();
-        Assert.Equal("the result broke", Assert.Single(logged)?.Message);
+        Assert.Equal("the result broke", Assert.Single(logged).Exception?.Message);
         Assert.Equal("", errors.ToString());
     }
 
@@ -266,11 +270,11 @@ public class EndpointErrorTests
 
         await server.DisposeAsync();
         Assert.Contains("too late", errors.ToString());
-        Assert.Empty(logged);
+        Assert.Equal("too late", Assert.IsType<EvalException>(Assert.Single(logged).Exception).Message);
     }
 
-    // The exceptions that the server logs as errors.
-    private static ConcurrentQueue<Exception?> Logged(Evaluator evaluator)
+    // What the server logs as an error, to a logger of the program's own.
+    private static ConcurrentQueue<(string Message, Exception? Exception)> Logged(Evaluator evaluator)
     {
         var provider = new Recorder();
         evaluator.Define("record-logs", args =>
@@ -284,7 +288,7 @@ public class EndpointErrorTests
 
     private sealed class Recorder : ILoggerProvider, ILogger
     {
-        public ConcurrentQueue<Exception?> Errors { get; } = new();
+        public ConcurrentQueue<(string Message, Exception? Exception)> Errors { get; } = new();
         public ILogger CreateLogger(string categoryName) => this;
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Error;
@@ -292,7 +296,7 @@ public class EndpointErrorTests
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel)) Errors.Enqueue(exception);
+            if (IsEnabled(logLevel)) Errors.Enqueue((formatter(state, exception), exception));
         }
 
         public void Dispose() { }
