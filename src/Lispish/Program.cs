@@ -35,7 +35,8 @@ var main = new Thread(() =>
                 DiagnosticRenderer.ColorsStandardError);
             break;
         case Command.Format format:
-            status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error);
+            status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error,
+                terminal: !Console.IsInputRedirected);
             break;
         case Command.Say say:
             (say.Status == 0 ? Console.Out : Console.Error).WriteLine(say.Text);

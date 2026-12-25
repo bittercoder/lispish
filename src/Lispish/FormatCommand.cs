@@ -9,7 +9,9 @@ public static class FormatCommand
     private const string Usage = "Usage: lispish fmt [--width columns] [--check] [file or folder ...]";
 
     /// <returns>0; 1 if <c>--check</c> found a file that is not formatted; 2 if something could not be done.</returns>
-    public static int Run(IReadOnlyList<string> args, TextReader input, TextWriter output, TextWriter errors)
+    /// <param name="terminal">Whether the input is typed at a terminal, where silence would look like a hang.</param>
+    public static int Run(
+        IReadOnlyList<string> args, TextReader input, TextWriter output, TextWriter errors, bool terminal = false)
     {
         int? width = null;
         var check = false;
@@ -33,6 +35,9 @@ public static class FormatCommand
         }
 
         var (untidy, failed) = (false, false);
+        if (paths.Count == 0 && terminal)
+            errors.WriteLine("lispish fmt: reading code to format from standard input. End it with Ctrl+D "
+                             + "(Ctrl+Z then Enter on Windows). To format the files of a folder, name it: lispish fmt .");
         if (paths.Count == 0) Try("<input>", () =>
         {
             var source = input.ReadToEnd();

@@ -20,6 +20,21 @@ public class FormatterTests
         Lines("(define (sum-to n)", "(if (= n 0)", "0", "          (+ n (sum-to (- n 1)))))"),
         Lines("(define (sum-to n)", "  (if (= n 0)", "      0", "      (+ n (sum-to (- n 1)))))"));
 
+    // As lispish new writes it, and the projects page shows it.
+    [Fact]
+    public void KeepsAProjectFileAsItIsWritten()
+    {
+        var written = Lines("(project todo", "  (:lispish \"0.2\")", "  (:packages (\"Newtonsoft.Json\" \"13.0.3\"))",
+            "  (:main \"src/app.lsp\"))");
+        Formats(written, written);
+        Formats(Lines("(project todo", "(:lispish \"0.2\")", "         (:main \"a.lsp\"))"),
+            Lines("(project todo", "  (:lispish \"0.2\")", "  (:main \"a.lsp\"))"));
+    }
+
+    [Fact]
+    public void AFunctionNamedProjectLinesUpItsArguments() =>
+        Formats(Lines("(project frame :a", ":b)"), Lines("(project frame :a", "         :b)"));
+
     [Theory]
     [InlineData("(f  #(1   2)  #C(1 2)  #c(3 4))", "(f #(1 2) #C(1 2) #c(3 4))\n")]
     [InlineData("(f #x1F #b101 0b11 3d0 #\\u03BB)", "(f #x1F #b101 0b11 3d0 #\\u03BB)\n")]

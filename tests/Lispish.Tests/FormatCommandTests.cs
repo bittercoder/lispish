@@ -23,6 +23,25 @@ public sealed class FormatCommandTests : IDisposable
     private int Run(string input, params string[] args) =>
         FormatCommand.Run(args, new StringReader(input), _output, _errors);
 
+    [Fact]
+    public void Says_what_it_waits_for_at_a_terminal()
+    {
+        Assert.Equal(0, FormatCommand.Run([], new StringReader("( a )"), _output, _errors, terminal: true));
+
+        Assert.Equal("(a)\n", _output.ToString());
+        Assert.Equal("lispish fmt: reading code to format from standard input. End it with Ctrl+D "
+                     + "(Ctrl+Z then Enter on Windows). To format the files of a folder, name it: lispish fmt .\n",
+            _errors.ToString());
+    }
+
+    [Fact]
+    public void Says_nothing_of_input_that_is_piped()
+    {
+        Run("( a )");
+
+        Assert.Equal("", _errors.ToString());
+    }
+
     private static string Eval(string source)
     {
         using var own = new Evaluator();

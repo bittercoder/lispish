@@ -14,6 +14,8 @@
   nor a file is reported as such, rather than as a file that can't be found.
 - A failed `is` shows the expected and actual values once. `raise-error` has an `:explanation` option, which sets the
   paragraph shown in place of the message.
+- `lispish fmt` lays out `project.lsp` as `lispish new` writes it, with each clause indented two spaces.
+- `lispish fmt` with no files, typed at a terminal, says that it is reading standard input.
 
 ## 0.2.0
 

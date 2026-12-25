@@ -104,6 +104,11 @@ internal sealed class FormStyles
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
         if (head is null || context is Context.Binding or Context.Pairs or Context.Quoted) return new FormStyle(head, null, context);
 
+        // The form of project.lsp, told from a function of that name by the clause that each project has.
+        if (head == "project" && context == Context.Code && list.Children.Any(c => c.Type == SyntaxNode.Kind.List
+                && c.Children.FirstOrDefault() is { Text: ":lispish" }))
+            return new FormStyle(head, 1, context);
+
         int? body = context switch
         {
             Context.Member when !head.StartsWith(':') => head switch
