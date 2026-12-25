@@ -1,13 +1,15 @@
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Lispish.Site;
 
 /// <summary>
 /// Builds the site from a folder of Markdown pages, whose nav.txt names each of them, a line each, in the order of the
-/// navigation. A line in square brackets starts a chapter.
+/// navigation. A line in square brackets starts a chapter, and a line such as {data: Data} starts a section of chapters,
+/// with the name of its icon and its title.
 /// </summary>
-public static class SiteBuilder
+public static partial class SiteBuilder
 {
     // Says that a folder was made by a build, and so may be emptied by the next.
     private const string Marker = ".lispish-site";
@@ -19,22 +21,42 @@ public static class SiteBuilder
     public static IReadOnlyList<Page> Load(
         string source, Func<string, IReadOnlyList<Lispish.Playground.PlaygroundOutput>?>? run = null)
     {
-        var listed = new List<string>();
-        var topBar = new HashSet<string>();
-        var chapters = new List<string>();
+        var listed = new List<Listed>();
+        var area = (Icon: "", Title: "");
         var chapter = "";
+        var number = 0;
         foreach (var line in File.ReadAllLines(Path.Combine(source, "nav.txt")).Select(line => line.Trim()))
         {
+            number++;
             if (line.Length == 0 || line.StartsWith('#')) continue;
             if (line.StartsWith('[') && line.EndsWith(']')) chapter = line[1..^1];
             else
             {
+                var braces = Braces().Match(line);
+                if (!braces.Success && (line.Contains('{') || line.Contains('}')))
+                    throw new SiteException(
+                        $"nav.txt:{number}: '{line}' needs the form {{icon: Title}}, alone for a section or after a page");
+                var icon = braces.Groups["icon"].Value;
+                if (braces.Success && !NavIcons.Has(icon)) throw UnknownIcon($"nav.txt:{number}", icon);
+                var title = braces.Groups["title"].Value.Trim();
+                var path = braces.Success ? braces.Groups["path"].Value.Trim() : line;
+
+                if (path.Length == 0)
+                {
+                    area = (icon, title);
+                    chapter = "";
+                }
                 // A page that starts with @ is linked from the top bar, and is in no chapter.
-                var inTopBar = line.StartsWith('@');
-                var path = inTopBar ? line[1..].Trim() : line;
-                listed.Add(path);
-                chapters.Add(inTopBar ? "" : chapter);
-                if (inTopBar) topBar.Add(path);
+                else if (path.StartsWith('@'))
+                    listed.Add(new Listed(path[1..].Trim()) { InTopBar = true });
+                else
+                    listed.Add(new Listed(path)
+                    {
+                        Area = area.Title,
+                        Chapter = chapter,
+                        Icon = braces.Success ? icon : area.Icon,
+                        Label = braces.Success ? title : null
+                    });
             }
         }
 
@@ -42,17 +64,20 @@ public static class SiteBuilder
             .Select(file => Path.GetRelativePath(source, file).Replace('\\', '/'))
             .ToHashSet(StringComparer.Ordinal);
 
-        if (listed.GroupBy(path => path).FirstOrDefault(group => group.Count() > 1) is { } twice)
+        var paths = listed.Select(entry => entry.Path).ToList();
+        if (paths.GroupBy(path => path).FirstOrDefault(group => group.Count() > 1) is { } twice)
             throw new SiteException($"nav.txt lists {twice.Key} more than once");
-        if (listed.FirstOrDefault(path => !present.Contains(path)) is { } missing)
+        if (paths.FirstOrDefault(path => !present.Contains(path)) is { } missing)
             throw new SiteException($"nav.txt lists {missing}, which there is no page for");
-        if (present.Except(listed).Order().FirstOrDefault() is { } unlisted)
+        if (present.Except(paths).Order().FirstOrDefault() is { } unlisted)
             throw new SiteException($"{unlisted} is not listed in nav.txt");
 
         // A folder of pages with no reference.txt has no reference.
         var pages = listed
-            .Select((path, i) =>
-                Page.Parse(path, File.ReadAllText(Path.Combine(source, path)), run) with { Chapter = chapters[i], InTopBar = topBar.Contains(path) })
+            .Select(entry => Page.Parse(entry.Path, File.ReadAllText(Path.Combine(source, entry.Path)), run) with
+            {
+                Area = entry.Area, Chapter = entry.Chapter, Icon = entry.Icon, Label = entry.Label, InTopBar = entry.InTopBar
+            })
             .ToList();
 
         // The reference links to the pages, so it is made from them.
@@ -62,7 +87,8 @@ public static class SiteBuilder
             : [];
         present.UnionWith(reference.Select(page => page.Path));
 
-        pages.AddRange(reference);
+        // The reference is a section of its own, after the others.
+        pages.AddRange(reference.Select(page => page with { Area = "Reference", Icon = "ref" }));
 
         foreach (var page in pages)
         {
@@ -70,7 +96,44 @@ public static class SiteBuilder
                 throw new SiteException($"{page.Path} links to {broken}, which there is no page for");
         }
 
-        return pages;
+        return pages.Select(page => Filled(page, pages)).ToList();
+    }
+
+    private sealed record Listed(string Path)
+    {
+        public string Area { get; init; } = "";
+        public string Chapter { get; init; } = "";
+        public string Icon { get; init; } = "";
+        public string? Label { get; init; }
+        public bool InTopBar { get; init; }
+    }
+
+    [GeneratedRegex(@"^(?<path>[^{}]*)\{(?<icon>\w+):(?<title>[^{}]+)\}$")]
+    private static partial Regex Braces();
+
+    // A page asks for a section's icon with <i data-icon="name"></i>, and for how many pages it has with data-count.
+    [GeneratedRegex("<i data-(?<what>icon|count)=\"(?<name>[^\"]*)\"></i>")]
+    private static partial Regex Placeholder();
+
+    private static SiteException UnknownIcon(string where, string name) => new(
+        $"{where}: there is no icon named '{name}'. The icons are {string.Join(", ", NavIcons.Names)}");
+
+    private static Page Filled(Page page, IReadOnlyList<Page> pages)
+    {
+        if (!Placeholder().IsMatch(page.Body)) return page;
+        return page with
+        {
+            Body = Placeholder().Replace(page.Body, match =>
+            {
+                var name = match.Groups["name"].Value;
+                if (!NavIcons.Has(name)) throw UnknownIcon(page.Path, name);
+                if (match.Groups["what"].Value == "icon") return NavIcons.Svg(name);
+                var count = pages.Count(other => other.Area.Length > 0 && other.Icon == name);
+                if (count == 0)
+                    throw new SiteException($"{page.Path}: no section of nav.txt has the icon '{name}', so it has no pages to count");
+                return $"<span class=\"count\">{count} {(count == 1 ? "page" : "pages")}</span>";
+            })
+        };
     }
 
     /// <param name="runtime">The published wwwroot of Lispish.Wasm, or null to write the pages alone.</param>
@@ -118,7 +181,7 @@ public static class SiteBuilder
     public static string SearchIndex(IReadOnlyList<Page> pages) => System.Text.Json.JsonSerializer.Serialize(
         new
         {
-            pages = pages.Select(page => new { url = page.HtmlPath, title = page.Title, chapter = page.Chapter }),
+            pages = pages.Select(page => new { url = page.HtmlPath, title = page.Title, area = page.Area, chapter = page.Chapter }),
             entries = pages.SelectMany((page, i) => page.Entries.Select(entry => new
             {
                 page = i, id = entry.Id, heading = entry.Heading, text = entry.Text, code = entry.Code
@@ -181,7 +244,7 @@ public static class SiteBuilder
 
     // Every address of a script that is in quotes, as './name.js' or './_framework/name.js', is given the version.
     private static string Versioned(string script, string version) =>
-        System.Text.RegularExpressions.Regex.Replace(
+        Regex.Replace(
             script, @"(['""])(\./[\w./-]+\.js)\1", $"$1$2?v={version}$1");
 
     private static string Html(Page page, IReadOnlyList<Page> pages, string version)
@@ -190,30 +253,29 @@ public static class SiteBuilder
         // The way from the page to the top of the site, so that every address can be relative.
         var root = string.Concat(Enumerable.Repeat("../", page.Path.Count(c => c == '/')));
 
-        var navigation = new StringBuilder();
         var sequence = pages.Where(other => !other.InTopBar).ToList();
-        foreach (var chapter in sequence.GroupBy(other => other.Chapter))
+        var navigation = Navigation(page, sequence, root);
+
+        // Previous and next stay in the section that is being read, which the documentation's home page leads into.
+        var footer = "";
+        var at = sequence.IndexOf(page);
+        if (at >= 0)
         {
-            if (chapter.Key.Length > 0) navigation.Append($"<p class=\"chapter\">{Encode(chapter.Key)}</p>\n");
-            navigation.Append("<ul>\n");
-            foreach (var other in chapter)
-                navigation.Append($"<li><a href=\"{root}{other.HtmlPath}\"{Current(other.Path)}>{Encode(other.Title)}</a></li>\n");
-            navigation.Append("</ul>\n");
+            var home_ = sequence.LastOrDefault(other => other.Area.Length == 0);
+            var before = at == 0 ? null : sequence[at - 1];
+            if (before is not null && page.Area.Length > 0 && before.Area != page.Area) before = home_;
+            var after = at + 1 == sequence.Count ? null : sequence[at + 1];
+            if (after is not null && page.Area.Length > 0 && after.Area != page.Area) after = null;
+
+            var back = before is null ? "" : Step("back", "prev", before, "← Previous");
+            var next = after is null ? "" : Step("next", "next", after, "Next →");
+            footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
         }
 
         string Current(string path) => path == page.Path ? " aria-current=\"page\"" : "";
 
-        var footer = "";
-        var at = sequence.TakeWhile(other => other != page).Count();
-        if (at < sequence.Count)
-        {
-            var back = at == 0 ? "" : Step("back", "prev", sequence[at - 1], "← Previous");
-            var next = at + 1 == sequence.Count ? "" : Step("next", "next", sequence[at + 1], "Next →");
-            footer = $"<footer class=\"pager\">\n{back}{next}</footer>\n";
-        }
-
         string Step(string name, string rel, Page to, string label) =>
-            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\"><small>{label}</small>{Encode(to.Title)}</a>\n";
+            $"<a class=\"{name}\" rel=\"{rel}\" href=\"{root}{to.HtmlPath}\"><small>{label}</small>{Encode(to.Label ?? to.Title)}</a>\n";
 
         var styles = new StringBuilder();
         var script = new StringBuilder();
@@ -229,7 +291,8 @@ public static class SiteBuilder
             $"<a class=\"toplink\" href=\"{root}{other.HtmlPath}\"{Current(other.Path)}>{Encode(other.Title)}</a>\n"));
 
         var toc = "";
-        if (page.Sections.Count > 0)
+        // The cards of the documentation's home page are its contents, so it has no list of them beside it.
+        if (page.Sections.Count > 0 && !page.Body.Contains("<div class=\"cards\""))
         {
             var links = string.Concat(page.Sections.Select(
                 section => $"<a href=\"#{section.Id}\">{Encode(section.Title)}</a>\n"));
@@ -278,6 +341,55 @@ public static class SiteBuilder
             """;
     }
 
+    // The pages that are in no section, then each section, which is folded unless the page being read is in it. So is each
+    // chapter of a section.
+    private static string Navigation(Page page, IReadOnlyList<Page> sequence, string root)
+    {
+        var navigation = new StringBuilder();
+
+        void Links(IEnumerable<Page> pages)
+        {
+            navigation.Append("<ul>\n");
+            foreach (var other in pages)
+            {
+                var current = other.Path == page.Path ? " aria-current=\"page\"" : "";
+                var icon = other.Area.Length == 0 && other.Icon.Length > 0 ? NavIcons.Svg(other.Icon) : "";
+                navigation.Append(
+                    $"<li><a href=\"{root}{other.HtmlPath}\"{current}>{icon}{Encode(other.Label ?? other.Title)}</a></li>\n");
+            }
+
+            navigation.Append("</ul>\n");
+        }
+
+        void Fold(string kind, string key, string summary, IEnumerable<Page> pages)
+        {
+            var open = pages.Any(other => other.Path == page.Path) ? " open" : "";
+            navigation.Append($"<details class=\"{kind}\" data-key=\"{Encode(key)}\"{open}>\n<summary>{summary}</summary>\n");
+        }
+
+        foreach (var area in sequence.GroupBy(other => other.Area))
+        {
+            if (area.Key.Length > 0)
+            {
+                var icon = area.First().Icon;
+                Fold("area", area.Key, $"{(icon.Length > 0 ? NavIcons.Svg(icon) : "")}<span>{Encode(area.Key)}</span>", area);
+            }
+
+            foreach (var chapter in area.GroupBy(other => other.Chapter))
+            {
+                // A chapter named as its section is, such as the reference, is listed in the section itself.
+                var folded = chapter.Key.Length > 0 && chapter.Key != area.Key;
+                if (folded) Fold("chapter", $"{area.Key}/{chapter.Key}", $"<span>{Encode(chapter.Key)}</span>", chapter);
+                Links(chapter);
+                if (folded) navigation.Append("</details>\n");
+            }
+
+            if (area.Key.Length > 0) navigation.Append("</details>\n");
+        }
+
+        return navigation.ToString();
+    }
+
     // Run before the page is painted. theme.js and docs.js, which change what is remembered, come later. On a narrow
     // screen the navigation starts out of the way, as it is a drawer there.
     private const string ApplyTheme =
@@ -286,11 +398,18 @@ public static class SiteBuilder
         "{let n='open';try{n=localStorage.getItem('lispish-nav')==='closed'?'closed':'open'}catch{}" +
         "document.documentElement.dataset.nav=matchMedia('(max-width:52em)').matches?'closed':n}";
 
-    // Run as soon as the navigation is there, before it is painted. It is scrolled to where it was left, and then, if the
-    // current page's link is out of sight, so that the link is in the middle. While the navigation is closed it has no
-    // width, so nothing is measured or remembered until it is opened.
+    // Run as soon as the navigation is there, before it is painted. What the reader unfolded is unfolded again, and the
+    // navigation is scrolled to where it was left. What was unfolded for the page it was on is not remembered, or the
+    // navigation would grow long again. Then, if the current page's link is out of sight, the link is put in the middle.
+    // While the navigation is closed it has no width, so nothing is measured or scrolled until it is opened.
     private const string PlaceNavigation =
-        "{const side=document.getElementById('side'),key='lispish-nav-scroll';" +
+        "{const side=document.getElementById('side'),key='lispish-nav-scroll',opened='lispish-nav-open';" +
+        "let kept=[];try{kept=JSON.parse(sessionStorage.getItem(opened))||[]}catch{}" +
+        "for(const fold of side.querySelectorAll('details'))if(kept.includes(fold.dataset.key))fold.open=true;" +
+        "side.addEventListener('click',event=>{const summary=event.target.closest('summary');if(!summary)return;" +
+        "const fold=summary.parentElement;kept=kept.filter(name=>name!==fold.dataset.key);" +
+        "if(!fold.open)kept.push(fold.dataset.key);" +
+        "try{sessionStorage.setItem(opened,JSON.stringify(kept))}catch{}});" +
         "const place=()=>{if(!side.clientWidth)return;" +
         "try{side.scrollTop=+sessionStorage.getItem(key)||0}catch{}" +
         "const link=side.querySelector('[aria-current]');if(!link)return;" +

@@ -3,7 +3,7 @@
 <div class="hero">
 <p class="headline">Be sensible at work.<br>Be <em>Lispish</em> at home.</p>
 <p class="lede">An indulgent, Lisp-derived language on the .NET runtime, for the project that is yours alone. Macros, actors, error messages that teach, and every .NET library a call away.</p>
-<p class="cta"><a class="button" href="getting-started.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
+<p class="cta"><a class="button" href="docs.html">Get started</a> <a class="button outline" href="repl.html">Try it in your browser</a></p>
 </div>
 <pre class="repl"><span class="p">λ</span> (should-i-use-lispish? :project "work, with a team")
 <span class="o">;=> false. Use C#, it's lovely. (really)</span>
@@ -44,13 +44,10 @@ If you're new to Lisp, read these in order. They assume you know C#.
 3. [Defining names](names.md) and [naming conventions](naming-conventions.md).
 4. [Functions](functions.md) and [quoting](quoting.md).
 
-Then pick any chapter from the sidebar. [Getting started](getting-started.md) shows you how to run the examples and
-install Lispish. If you know Clojure, start with [Lispish for Clojure developers](clojure.md). There is also a page
-[for Common Lisp developers](common-lisp.md).
+[Getting started](getting-started.md) shows you how to run the examples and install Lispish.
 
-You can also go straight to [data frames](data-frames.md), [channels](channels.md), [flows](flows-overview.md),
-[web APIs](web.md), the
-[formatter](formatter.md), [Parinfer](parinfer.md) or [editor setup](editor-setup.md).
+The [documentation home](docs.md) lists everything else by topic. If you know Clojure, start with
+[Lispish for Clojure developers](clojure.md). There is also a page [for Common Lisp developers](common-lisp.md).
 
 ## Coming from C#
 

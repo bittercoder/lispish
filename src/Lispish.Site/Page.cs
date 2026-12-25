@@ -30,8 +30,16 @@ public sealed record Page(
     /// <summary>The chapter that the navigation lists the page in, or empty.</summary>
     public string Chapter { get; init; } = "";
 
-    /// <summary>
-    /// Whether the page is linked from the top bar, rather than listed in the navigation and between the pages before
+    /// <summary>The section of the navigation that the chapter is in, or empty for a page that is in none.</summary>
+    public string Area { get; init; } = "";
+
+    /// <summary>The name of the icon of the page's section, or of the page where it is in none; or empty.</summary>
+    public string Icon { get; init; } = "";
+
+    /// <summary>What the navigation calls the page, or null for its title.</summary>
+    public string? Label { get; init; }
+
+    /// <summary>Whether the page is linked from the top bar, rather than listed in the navigation and between the pages before
     /// and after it.
     /// </summary>
     public bool InTopBar { get; init; }

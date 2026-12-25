@@ -97,7 +97,8 @@ function mountSearch(root, indexUrl) {
 
         list.replaceChildren(...shown.map((result, i) => {
             // The page's own entry has its title for a heading already.
-            const where = [result.page.chapter, result.entry.heading === result.page.title ? '' : result.page.title]
+            const { area, chapter, title } = result.page;
+            const where = [area, chapter === area ? '' : chapter, result.entry.heading === title ? '' : title]
                 .filter(Boolean).join(' › ') || 'Page';
             const snippet = result.snippet;
             return el('a', { href: root + result.url, role: 'option', id: `result-${i}`, 'aria-selected': 'false' },
@@ -163,7 +164,7 @@ function mountHeadingLinks() {
         timer = setTimeout(() => toast.classList.remove('on'), 1600);
     };
 
-    for (const heading of $$('.article :is(h1, h2, h3)[id]')) {
+    for (const heading of $$('.article :is(h1, h2, h3)[id]').filter(heading => !heading.closest('.cards'))) {
         const anchor = el('a', { class: 'anchor', href: `#${heading.id}`, 'aria-label': `Link to “${heading.textContent}”` });
         anchor.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
         heading.append(anchor);

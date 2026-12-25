@@ -306,22 +306,90 @@ svg {
     list-style: none;
 }
 
-.side .chapter {
-    margin: 22px 0 4px;
-    padding: 0 10px;
-    color: var(--ink);
-    font-size: 11.5px;
-    font-weight: 750;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+.side a,
+.side summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.side .chapter:first-child {
-    margin-top: 0;
+.navicon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Sections, and the chapters in them, fold. */
+.side summary {
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+    line-height: 1.4;
+}
+
+.side summary::-webkit-details-marker {
+    display: none;
+}
+
+.side summary::after {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-left: auto;
+    border: solid var(--muted);
+    border-width: 1.5px 1.5px 0 0;
+    rotate: 45deg;
+}
+
+.side details[open] > summary::after {
+    rotate: 135deg;
+}
+
+.side summary:hover {
+    background: var(--hover);
+}
+
+.side .area > summary {
+    color: var(--ink);
+    font-size: 14.5px;
+    font-weight: 650;
+}
+
+.side .area[open] > summary {
+    color: var(--accent);
+}
+
+/* The pages that are in no section are set apart from the sections. */
+.side ul + .area {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+}
+
+.side .area > :not(summary) {
+    margin-left: 18px;
+    padding-left: 6px;
+    border-left: 1px solid var(--line);
+}
+
+.side .chapter > summary {
+    color: var(--nav-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.side .chapter > ul {
+    padding-left: 10px;
 }
 
 .side a {
-    display: block;
     padding: 5px 10px;
     border-radius: 8px;
     color: var(--nav-ink);
@@ -932,3 +1000,86 @@ pre.repl .o {
 /* A session of the REPL. */
 .tok-prompt { color: var(--teal); user-select: none; }
 .tok-output { color: var(--muted); }
+
+/* The documentation's home page: a card for each section. */
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+    gap: 14px;
+    margin: 24px 0;
+}
+
+.card {
+    --tint: var(--iris);
+    position: relative;
+    padding: 16px 18px 14px 74px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+}
+
+.card-net, .card-conc, .card-data { --tint: var(--teal); }
+.card-tools, .card-from { --tint: var(--coral); }
+.card-ref { --tint: var(--amber); }
+
+.card > .navicon {
+    position: absolute;
+    left: 16px;
+    top: 18px;
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--tint) 13%, var(--bg));
+    color: var(--tint);
+}
+
+.card > .count {
+    position: absolute;
+    right: 16px;
+    top: 19px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.card h2 {
+    margin: 0 80px 2px 0;
+    font-size: 18px;
+}
+
+.card h2 a {
+    color: var(--ink);
+}
+
+.card p {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.card p:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    margin: 0;
+}
+
+.tasks p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.tasks a {
+    padding: 3px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+.tasks a:hover {
+    border-color: var(--accent);
+    text-decoration: none;
+}

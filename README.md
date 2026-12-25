@@ -68,7 +68,8 @@ The builder is `src/Lispish.Site`, the runtime `src/Lispish.Wasm`, and the logo 
 Follow the [writing style guide](.claude/skills/writing-docs/SKILL.md) for the words. Claude Code loads it as a skill.
 
 A page is a Markdown file in `site/`, and must have a `# Title` heading. List each in `site/nav.txt`, in the order of
-the navigation; a line in square brackets there starts a chapter. Link to other pages by their `.md` file, with a
+the navigation; a line such as `{data: Data}` there starts a section, and a line in square brackets starts a chapter of
+it. The cards on `site/docs.md`, the documentation's home, are written by hand. Link to other pages by their `.md` file, with a
 relative address. A link to a page that is missing fails the build.
 
 A fence marked `lisp` becomes an example that can be run and edited, on its own: it sees nothing that another defined.

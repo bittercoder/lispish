@@ -85,7 +85,8 @@ Don't use `###` to hide a long page. Grouping doesn't reduce the word count.
 
 After a split:
 
-- Add each new page to `site/nav.txt`, in reading order.
+- Add each new page to `site/nav.txt`, in reading order. If it starts a new topic, check whether its section's card in
+  `site/docs.md` should name it.
 - Keep the first page's file name, so that links to it still work.
 - Search the whole repository for links to the headings you moved, and update them.
 - Run `pnpm test`. A broken link or anchor on the site fails it.

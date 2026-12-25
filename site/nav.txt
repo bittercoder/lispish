@@ -1,23 +1,14 @@
-# The pages of the site, a line each, in the order of the navigation. A line in square brackets starts a chapter.
-index.md
+# The pages of the site, a line each, in the order of the navigation. A line such as {data: Data} starts a section, with
+# the name of its icon and its title, and a line in square brackets starts a chapter of it. The pages before the first
+# section are always shown. A page that starts with @ is linked from the top bar. The reference is a section of its own,
+# made from reference.txt.
+index.md {intro: Intro}
+docs.md {docs: Docs}
+
+{learn: Learn}
+[Start here]
 getting-started.md
 installing.md
-projects.md
-publishing.md
-testing.md
-upgrading.md
-[Tools]
-formatter.md
-parinfer.md
-editor-setup.md
-editor-features.md
-editor-warnings.md
-live-flows.md
-debugging.md
-debugging-processes.md
-debugging-library.md
-debugging-flows.md
-tool-protocol.md
 [Lisp for C# developers]
 s-expressions.md
 forms.md
@@ -25,16 +16,6 @@ names.md
 naming-conventions.md
 functions.md
 quoting.md
-[Lispish for Clojure developers]
-clojure.md
-clojure-data.md
-clojure-abstractions.md
-clojure-dotnet.md
-[Lispish for Common Lisp developers]
-common-lisp.md
-common-lisp-module.md
-common-lisp-forms.md
-common-lisp-classes.md
 [Values]
 values.md
 numbers.md
@@ -60,36 +41,8 @@ strings.md
 interpolation.md
 format.md
 fstr.md
-[Displayables]
-displayables.md
-displayable-protocol.md
-media-types.md
-show-forms.md
-images.md
-displayables-browser.md
-displayables-terminal.md
-displayables-tutorial.md
-[Data frames]
-data-frames.md
-frames-creating.md
-frames-files.md
-frames-selecting.md
-frames-expressions.md
-frames-grouping.md
-frames-joining.md
-frames-showing.md
-frames-charts.md
-frames-channels.md
-frames-lazy.md
-frames-streaming.md
-frames-duckdb.md
-frames-tutorial.md
-[Inside data frames]
-frames-storage.md
-frames-kernels.md
-frames-execution.md
-frames-duckdb-internals.md
-frames-benchmarks.md
+
+{lang: Language}
 [Macros]
 macros.md
 templates.md
@@ -108,6 +61,12 @@ raising-errors.md
 errors-as-json.md
 exceptions.md
 resources.md
+[Modules]
+modules.md
+loading.md
+deprecating.md
+
+{net: .NET}
 [Working with .NET]
 dotnet.md
 dotnet-types.md
@@ -120,10 +79,12 @@ embedding-lifetime.md
 classes.md
 interfaces.md
 class-members.md
-[Modules]
-modules.md
-loading.md
-deprecating.md
+[Web]
+web.md
+web-services.md
+web-flows.md
+
+{conc: Concurrency}
 [Async]
 async.md
 async-dotnet.md
@@ -159,10 +120,71 @@ flow-runtime.md
 flow-snapshots.md
 flow-formats.md
 flows-tutorial.md
-[Web]
-web.md
-web-services.md
-web-flows.md
+
+{data: Data}
+[Data frames]
+data-frames.md
+frames-creating.md
+frames-files.md
+frames-selecting.md
+frames-expressions.md
+frames-grouping.md
+frames-joining.md
+frames-showing.md
+frames-charts.md
+frames-channels.md
+frames-lazy.md
+frames-streaming.md
+frames-duckdb.md
+frames-tutorial.md
+[Inside data frames]
+frames-storage.md
+frames-kernels.md
+frames-execution.md
+frames-duckdb-internals.md
+frames-benchmarks.md
+[Displayables]
+displayables.md
+displayable-protocol.md
+media-types.md
+show-forms.md
+images.md
+displayables-browser.md
+displayables-terminal.md
+displayables-tutorial.md
+
+{tools: Tools}
+[Projects]
+projects.md
+testing.md
+publishing.md
+upgrading.md
+[Editors and formatting]
+formatter.md
+parinfer.md
+editor-setup.md
+editor-features.md
+editor-warnings.md
+tool-protocol.md
+[Debugging]
+debugging.md
+debugging-processes.md
+debugging-library.md
+debugging-flows.md
+live-flows.md
 [In the browser]
 browser.md
+
+{from: Coming from…}
+[Lispish for Clojure developers]
+clojure.md
+clojure-data.md
+clojure-abstractions.md
+clojure-dotnet.md
+[Lispish for Common Lisp developers]
+common-lisp.md
+common-lisp-module.md
+common-lisp-forms.md
+common-lisp-classes.md
+
 @repl.md

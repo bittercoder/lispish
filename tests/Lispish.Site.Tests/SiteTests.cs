@@ -280,7 +280,72 @@ public sealed class SiteTests : IDisposable
         SiteBuilder.Build(Source, Output);
 
         Assert.Equal(["", "Guides & more"], SiteBuilder.Load(Source).Select(page => page.Chapter));
-        Assert.Contains("<p class=\"chapter\">Guides &amp; more</p>", Read("index.html"));
+        Assert.Contains("<summary><span>Guides &amp; more</span></summary>", Read("index.html"));
+    }
+
+    private void Sections()
+    {
+        Put("pages/nav.txt", "index.md {intro: Intro}\ndocs.md\n{learn: Learn}\n[Basics]\na.md\nb.md\n{data: Data}\nc.md\n");
+        Put("pages/index.md", "# Home\n");
+        Put("pages/docs.md", "# Docs\n\n<div class=\"cards\">\n<i data-icon=\"learn\"></i><i data-count=\"learn\"></i>\n\n## One\n\n</div>\n");
+        foreach (var name in new[] { "a", "b", "c" }) Put($"pages/{name}.md", $"# {name}\n");
+    }
+
+    [Fact]
+    public void ASection_IsUnfolded_OnlyOnItsOwnPages()
+    {
+        Sections();
+        SiteBuilder.Build(Source, Output);
+
+        var inside = Read("a.html");
+        Assert.Contains("data-key=\"Learn\" open>", inside);
+        Assert.Contains("data-key=\"Learn/Basics\" open>", inside);
+        Assert.Contains("data-key=\"Data\">", inside);
+        Assert.Contains(">Intro</a>", inside);
+        Assert.DoesNotContain(" open>", Read("index.html"));
+    }
+
+    [Fact]
+    public void BackAndNext_StayInTheSection_AndGoBackToThePageBeforeIt()
+    {
+        Sections();
+        SiteBuilder.Build(Source, Output);
+
+        Assert.Contains("rel=\"next\" href=\"a.html\"", Read("docs.html"));
+        Assert.DoesNotContain("rel=\"next\"", Read("b.html"));
+        Assert.Contains("rel=\"prev\" href=\"docs.html\"", Read("c.html"));
+    }
+
+    [Fact]
+    public void APage_CanShowASectionsIcon_AndHowManyPagesItHas()
+    {
+        Sections();
+        SiteBuilder.Build(Source, Output);
+
+        var page = Read("docs.html");
+        Assert.Contains("<span class=\"count\">2 pages</span>", page);
+        Assert.DoesNotContain("data-icon", page);
+        Assert.DoesNotContain("class=\"toc\"", page);
+    }
+
+    [Theory]
+    [InlineData("index.md\n{nope: Learn}\nguide/a.md\n", "no icon named 'nope'")]
+    [InlineData("index.md\n{learn}\nguide/a.md\n", "needs the form {icon: Title}")]
+    public void ASectionWrittenWrongly_IsRefused(string nav, string said)
+    {
+        TwoPages();
+        Put("pages/nav.txt", nav);
+        Assert.Contains(said, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
+    }
+
+    [Theory]
+    [InlineData("<i data-icon=\"nope\"></i>", "no icon named 'nope'")]
+    [InlineData("<i data-count=\"data\"></i>", "no section of nav.txt has the icon 'data'")]
+    public void APlaceholderForWhatThereIsNot_IsRefused(string placeholder, string said)
+    {
+        TwoPages();
+        Put("pages/index.md", $"# Home\n\n{placeholder}\n");
+        Assert.Contains(said, Assert.Throws<SiteException>(() => SiteBuilder.Load(Source)).Message);
     }
 
     [Fact]
