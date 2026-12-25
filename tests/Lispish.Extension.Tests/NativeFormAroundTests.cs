@@ -66,3 +66,39 @@ public class NativeFormAroundTests
         Assert.Throws<StepLimitExceeded>(() => evaluator.EvalAll("(for-range (i 0 100000000) i)"));
     }
 }
+
+public class NativeFormAwaitedValueTests
+{
+    private static readonly NativeForm Pick = new()
+    {
+        Signature = "(pick x y [:or fallback])",
+        Doc = "Lists what it was given.",
+        Example = "(pick 1 2)",
+        Parts = [FormPart.Value("x"), FormPart.Value("y"), FormPart.Option(":or", PartRole.Value)],
+        Run = static (_, _) => Step.Value(NilValue.Instance)
+    };
+
+    private static string Run(string source)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(Pick with
+        {
+            Run = static (_, call) => Step.Value(new StringValue(string.Join(' ',
+                call["x"].Value.ToSyntax(), call["y"].Value.ToSyntax(), call.Find(":or")?.Value.ToSyntax() ?? "-")))
+        });
+        return ((StringValue)evaluator.EvalAll(source)).Value;
+    }
+
+    [Theory]
+    [InlineData("(pick (await (k)) 2)", ":or 2 -")]
+    [InlineData("(pick (await (k)) 2 :or 3)", ":or 2 3")]
+    [InlineData("(pick 1 2 :or (await (k)))", "1 2 :or")]
+    public void AKeywordThatAValueComesToIsNotReadAsAnOption(string call, string given) => Assert.Equal(given,
+        Run($"(define-async (k) :or)\n(define-async (f) {call})\n(await (f))"));
+
+    [Fact]
+    public void ValuesAreAwaitedInTheOrderWritten() => Assert.Equal("1 2 3", Run(
+        "(define seen (mutable-dict (\"n\" 0)))\n"
+        + "(define-async (k) (delay-async 1) (set! (.Item seen \"n\") (+ (get seen \"n\") 1)) (get seen \"n\"))\n"
+        + "(define-async (f) (pick (await (k)) (await (k)) :or (await (k))))\n(await (f))"));
+}

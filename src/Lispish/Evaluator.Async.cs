@@ -134,6 +134,12 @@ public sealed partial class Evaluator
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
                     form.CheckNames?.Invoke(list);
+                    if (form.Native is { } native)
+                    {
+                        RefuseAwaits(list, form, env);
+                        return await Carry(RunNativeAsync(native, list, env));
+                    }
+
                     switch (form.Waiting)
                     {
                         case Waiting.Await:
@@ -369,7 +375,7 @@ public sealed partial class Evaluator
                 Primary = new Label(refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default,
                     $"{name} cannot wait for this"),
                 // What a native form runs itself it may run many times, or not at all.
-                Hint = descriptor.IsNative
+                Hint = descriptor.Native is not null
                     ? $"{name} decides when this runs, and how often, so it cannot wait here. If the result is the same "
                       + $"each time, await it before the {name} and use its name. If not, write the loop or the choice "
                       + "as a define-async function of your own."
@@ -437,6 +443,18 @@ public sealed partial class Evaluator
         }
 
         return changed ? Rebuild(items, form.Position) : form;
+    }
+
+    // A native form's values are waited for here and handed to it, rather than written into the form, where one that is
+    // a keyword would be read as an option's.
+    private async ValueTask<SExprBase> RunNativeAsync(NativeRunner native, List form, Environment env)
+    {
+        var writing = native.Match(form);
+        var values = new SExprBase[writing.Values.Count];
+        for (var i = 0; i < values.Length; i++)
+            values[i] = await Carry(EvalAsync(writing.Values[i].Code, env, tail: false));
+        var step = native.Run(new EvalContext(this, env), form, writing, values);
+        return step.Scope is null ? step.Expression : Eval(step.Expression, step.Scope);
     }
 
     // What evaluates to itself is left, as a keyword that says what follows it must be.

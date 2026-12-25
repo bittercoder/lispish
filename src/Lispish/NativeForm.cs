@@ -327,62 +327,27 @@ internal static class NativeForms
 
     public static Evaluator.SpecialForm Descriptor(NativeForm form)
     {
-        var name = form.Name;
-        var matched = new ConditionalWeakTable<List, NativeWriting>();
-        var shape = new NativeShape(form);
-
-        NativeWriting Match(List written)
-        {
-            if (matched.TryGetValue(written, out var known)) return known;
-            var found = shape.Match(written);
-            matched.AddOrUpdate(written, found);
-            return found;
-        }
-
+        var runner = new NativeRunner(form);
         return new Evaluator.SpecialForm(form.Signature, form.Doc)
         {
             Parts = form.Parts,
             Example = form.Example,
-            IsNative = true,
+            Native = runner,
             Redefinable = Redefinition.ByProgram,
-            Check = (context, written) =>
-            {
-                foreach (var (head, meant) in Match(written).Suspects)
-                    if (!context.Means(head))
-                        throw shape.UnknownClause(head, meant);
-            },
+            Check = runner.Check,
             Evaluate = (context, written) =>
             {
-                var writing = Match(written);
+                var writing = runner.Match(written);
                 var valued = writing.Values;
                 var values = valued.Count == 0 ? [] : new SExprBase[valued.Count];
-                Exception fault;
-                try
-                {
-                    for (var i = 0; i < values.Length; i++) values[i] = context.Eval(valued[i].Code);
-                    var step = form.Run(context, new FormCall(new NativeCall(name, written, values), writing.Match));
-                    Require(step.Expression is not null, "its Run gave no Step: give Step.Value or a tail");
-                    return step;
-                }
-                // What Call raised has no place of its own, as it was not written anywhere.
-                catch (EvalException e) when (!e.Position.IsKnown && written.Position.IsKnown)
-                {
-                    throw e.At(written.Position);
-                }
-                catch (Exception e) when (Evaluator.IsUnexpected(e))
-                {
-                    fault = e;
-                }
-
-                // Out of the catch, so that the stack says where it was raised.
-                if (fault is NotCallable not) throw Uncallable(name, not, written, valued, values);
-                throw Fault(name, fault, written.Position);
+                for (var i = 0; i < values.Length; i++) values[i] = context.Eval(valued[i].Code);
+                return runner.Run(context, written, writing, values);
             }
         };
     }
 
     // Underlines what was written for the value, where the value that cannot be called is one of the form's.
-    private static EvalException Uncallable(
+    public static EvalException Uncallable(
         string name, NotCallable not, List written, List<NativeNode> valued, SExprBase[] values)
     {
         var index = Array.FindIndex(values, v => ReferenceEquals(v, not.Value));
@@ -399,7 +364,7 @@ internal static class NativeForms
     }
 
     // What the .NET code of a form threw, which a program can still catch by its type.
-    private static EvalException Fault(string name, Exception e, SourcePosition at)
+    public static EvalException Fault(string name, Exception e, SourcePosition at)
     {
         var said = e.Message.ReplaceLineEndings(" ");
         return new EvalException($"{name}: {said}", at, e)
@@ -412,5 +377,53 @@ internal static class NativeForms
                     + "so report it to whoever wrote the form."
             }
         };
+    }
+}
+
+// Matches and runs one native form. Its values are evaluated by whoever calls it, as an async function waits for them
+// where the form itself cannot.
+internal sealed class NativeRunner(NativeForm form)
+{
+    private readonly ConditionalWeakTable<List, NativeWriting> _matched = new();
+    private readonly NativeShape _shape = new(form);
+
+    public NativeWriting Match(List written)
+    {
+        if (_matched.TryGetValue(written, out var known)) return known;
+        var found = _shape.Match(written);
+        _matched.AddOrUpdate(written, found);
+        return found;
+    }
+
+    public void Check(EvalContext context, List written)
+    {
+        foreach (var (head, meant) in Match(written).Suspects)
+            if (!context.Means(head))
+                throw _shape.UnknownClause(head, meant);
+    }
+
+    public Step Run(EvalContext context, List written, NativeWriting writing, SExprBase[] values)
+    {
+        var name = form.Name;
+        Exception fault;
+        try
+        {
+            var step = form.Run(context, new FormCall(new NativeCall(name, written, values), writing.Match));
+            NativeForms.Require(step.Expression is not null, "its Run gave no Step: give Step.Value or a tail");
+            return step;
+        }
+        // What Call raised has no place of its own, as it was not written anywhere.
+        catch (EvalException e) when (!e.Position.IsKnown && written.Position.IsKnown)
+        {
+            throw e.At(written.Position);
+        }
+        catch (Exception e) when (Evaluator.IsUnexpected(e))
+        {
+            fault = e;
+        }
+
+        // Out of the catch, so that the stack says where it was raised.
+        if (fault is NotCallable not) throw NativeForms.Uncallable(name, not, written, writing.Values, values);
+        throw NativeForms.Fault(name, fault, written.Position);
     }
 }

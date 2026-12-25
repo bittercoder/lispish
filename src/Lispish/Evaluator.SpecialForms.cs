@@ -90,8 +90,8 @@ public sealed partial class Evaluator
         /// <summary>Whether it may have to wait though nothing in it is written await.</summary>
         internal bool MayWait { get; init; }
 
-        /// <summary>Whether it was given to this evaluator by <see cref="DefineForm"/>.</summary>
-        internal bool IsNative { get; init; }
+        /// <summary>What runs it, if it was given to this evaluator by <see cref="DefineForm"/>.</summary>
+        internal NativeRunner? Native { get; init; }
 
         /// <summary>Whether it makes a function, which may call itself by the name it is bound to.</summary>
         internal bool MakesFunction { get; init; }
