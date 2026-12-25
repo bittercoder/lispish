@@ -1,0 +1,7 @@
+error: Macro expansion does not end
+  ┌─ macro-endless-tail.lsp:1:23
+  │
+1 │ (defmacro forever () '(forever))
+  │                       ^^^^^^^^^ expanding forever gives more to expand
+
+Give forever a case in which what it makes does not use forever again.

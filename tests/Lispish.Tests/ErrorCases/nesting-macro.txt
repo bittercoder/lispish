@@ -1,7 +1,7 @@
 error: Macro expansion does not end (in expansion of forever)
   ┌─ nesting-macro.lsp:1:28
   │
-1 │ (defmacro forever () '(+ 1 (forever)))
+1 │ (defmacro forever () '{:ab (forever)})
   │                            ^^^^^^^^^ expanding forever gives more to expand
 
 Give forever a case in which what it makes does not use forever again.

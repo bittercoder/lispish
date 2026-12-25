@@ -315,6 +315,8 @@ src/Lispish/Evaluator.Reify.cs | throw new EvalException($"{what} can only be us
 src/Lispish/Evaluator.SequenceProtocol.cs | throw new EvalException( $"rest: a method must return a sequence or nil, got {value.ToSyntax()}", method)
 src/Lispish/Evaluator.ShapeCheck.cs | throw Misshapen("receive: needs a pattern to wait for, or an after", form, label: "there is nothing to wait for", hint: "Give a pattern and its result, as in (r
 src/Lispish/Evaluator.ShapeCheck.cs | throw NothingToWaitFor("select", "select needs at least one operation")
+src/Lispish/Evaluator.SpecialForms.cs | throw new ArgumentException("A part that must be written cannot follow one that may be left out.")
+src/Lispish/Evaluator.SpecialForms.cs | throw new ArgumentException("Only one part of a form can repeat.")
 src/Lispish/Evaluator.TopLevel.cs | throw new EvalException( "await: cannot wait here, as this file was loaded by a function; load or require it at the top level", list.Position)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail( $"{DotNet.NameOf(type)} is {(type.IsInterface ? "an interface" : "sealed")}, " + "so it cannot be extended", clause[1])
 src/Lispish/Evaluator.TypeReader.cs | throw Fail("a class extends one class", clause)

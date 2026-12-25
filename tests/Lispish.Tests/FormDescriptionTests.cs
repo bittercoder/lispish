@@ -15,7 +15,7 @@ public class FormDescriptionTests
     {
         Parts = [new FormPart("thing"), new FormPart("other one") { Optional = true }],
         Example = "(mine 1)",
-        Evaluate = static (context, form) => throw context.Misshapen(form)
+        Check = static (context, form) => context.CheckParts(form)
     };
 
     private static string Shown(Evaluator evaluator, string source) =>
@@ -48,12 +48,39 @@ public class FormDescriptionTests
     [InlineData("and", "expr*?")]
     [InlineData("or", "expr*?")]
     [InlineData("lazy-seq", "body*")]
-    public void TheControlFormsSayWhatTheirPartsAre(string name, string parts)
+    public void TheControlFormsSayWhatTheirPartsAre(string name, string parts) =>
+        Assert.Equal(parts, string.Join(" ", Evaluator.CoreForms.Find(name)!.Parts!.Select(p =>
+            p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + (p.Optional ? "?" : ""))));
+
+    // Forms that a flat list of parts would not tell the truth of say only how many there are.
+    [Theory]
+    [InlineData("define")]
+    [InlineData("cond")]
+    [InlineData("defexception")]
+    [InlineData("import")]
+    [InlineData("require")]
+    [InlineData("module")]
+    [InlineData("raise-error")]
+    [InlineData("reflect")]
+    [InlineData("types")]
+    public void AFormThatPartsCannotDescribeHasNone(string name)
     {
         var form = Evaluator.CoreForms.Find(name)!;
-        Assert.Equal(parts, string.Join(" ", form.Parts!.Select(p =>
-            p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + (p.Optional ? "?" : ""))));
-        Assert.All(form.Parts!, p => Assert.Equal(PartRole.Evaluated, p.Role));
+        Assert.Null(form.Parts);
+        Assert.NotNull(form.UndescribedArity);
+    }
+
+    [Fact]
+    public void PartsThatCannotBeToldApartAreRefused()
+    {
+        Assert.Throws<ArgumentException>(() => Mine() with
+        {
+            Parts = [new FormPart("first") { Optional = true }, new FormPart("second")]
+        });
+        Assert.Throws<ArgumentException>(() => Mine() with
+        {
+            Parts = [new FormPart("first") { Repeats = true }, new FormPart("second") { Repeats = true }]
+        });
     }
 
     // An example shows the form, so has as many parts as the form takes.
@@ -63,11 +90,10 @@ public class FormDescriptionTests
         foreach (var name in Evaluator.SpecialForms)
         {
             var form = Evaluator.CoreForms.Find(name)!;
-            if (form.Example is not { } example || form.Parts is not { } parts) continue;
+            if (form.Example is not { } example) continue;
             var written = (List)Parser.Parse(FormHelp.Alternatives(example)[0]);
             Assert.Equal(name, written.First.ToSyntax());
-            Assert.True(written.Count - 1 >= parts.Count(p => !p.Optional), example);
-            Assert.True(parts.Any(p => p.Repeats) || written.Count - 1 <= parts.Count, example);
+            Assert.True(form.Takes(written.Count - 1), example);
         }
     }
 
@@ -108,6 +134,15 @@ public class FormDescriptionTests
     {
         using var evaluator = With(Positional());
         Assert.Equal("\"ran\"", evaluator.EvalAll(source).ToSyntax());
+    }
+
+    // Only where the part itself would go is its word taken for a mistake.
+    [Fact]
+    public void APartsWordInAnEarlierPlaceIsAnOrdinaryName()
+    {
+        using var evaluator = new Evaluator();
+        Assert.Equal("Unbound symbol: then (line 1, column 5)",
+            Assert.Throws<EvalException>(() => evaluator.EvalAll("(if then 1 2)")).Message);
     }
 
     [Theory]

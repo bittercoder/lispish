@@ -18,18 +18,49 @@ public sealed partial class Evaluator
             init
             {
                 _parts = value;
-                _fewest = value?.Count(p => !p.Optional) ?? 0;
-                _most = value is null || value.Any(p => p.Repeats) ? int.MaxValue : value.Count;
+                if (value is null) return;
+
+                if (value.SkipWhile(p => !p.Optional).Any(p => !p.Optional))
+                    throw new ArgumentException("A part that must be written cannot follow one that may be left out.");
+                if (value.Count(p => p.Repeats) > 1) throw new ArgumentException("Only one part of a form can repeat.");
+
+                _fewest = value.Count(p => !p.Optional);
+                _most = value.Any(p => p.Repeats) ? int.MaxValue : value.Count;
+                _words = [.. value.Select(p => p.Word).OfType<string>()];
+                _firstWord = value.TakeWhile(p => p.Word is null).Count();
             }
         }
 
-        // Kept so that checking a form, which is done each time it is run, does not work them out again.
-        private readonly int _fewest, _most;
+        /// <summary>
+        /// How few and how many parts there are of a form that <see cref="Parts"/> cannot yet describe, as it repeats a
+        /// group of them, may leave one out before another, or is written in more than one way.
+        /// </summary>
+        internal Arity? UndescribedArity
+        {
+            get => _undescribed;
+            init
+            {
+                _undescribed = value;
+                if (value is not null) (_fewest, _most) = (value.Fewest, value.Most);
+            }
+        }
+
+        // Worked out once, as a form is checked each time it is run.
         private readonly IReadOnlyList<FormPart>? _parts;
+        private readonly Arity? _undescribed;
+        private readonly int _fewest;
+        private readonly int _most = int.MaxValue;
+        private readonly string[] _words = [];
+        private readonly int _firstWord;
 
         internal int Fewest => _fewest;
 
         internal int Most => _most;
+
+        /// <summary>The words of the parts, and the place of the first part that has one.</summary>
+        internal string[] Words => _words;
+
+        internal int FirstWord => _firstWord;
 
         /// <summary>What to write, shown when the form is written wrongly.</summary>
         public string? Example { get; init; }
@@ -61,7 +92,8 @@ public sealed partial class Evaluator
         internal Redefinition Redefinable { get; init; }
     }
 
-    private static FormPart Evaluated(string name) => new(name) { Role = PartRole.Evaluated };
+    /// <summary>How few and how many parts there are, and what a missing one of the first of them is called.</summary>
+    internal sealed record Arity(int Fewest, int Most, params string[] Names);
 
     // Parts written as in a signature: "name...", any number of them; "[name]", one that may be left out.
     private static FormPart[] PartsAs(params string[] written) => [.. written.Select(w =>
@@ -82,13 +114,13 @@ public sealed partial class Evaluator
         ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Parts = PartsAs("template") },
         ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Parts = PartsAs("form") },
         ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote."),
-        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.") { Parts = PartsAs("name", "value"), Example = "(define total 0) or (define (add a b) (+ a b))", WrittenParts = ["name", "expr", "parameter", "body"], Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && IsSymbolList(f[1]) },
+        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.") { UndescribedArity = new(2, 2, "name", "value"), Example = "(define total 0) or (define (add a b) (+ a b))", WrittenParts = ["name", "expr", "parameter", "body"], Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && IsSymbolList(f[1]) },
         ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Parts = PartsAs("name", "list of parameters", "body..."), Example = "(defmacro twice (x) `(do ,x ,x))", WrittenParts = ["name", "parameter", "parameters", "body"], Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List },
         ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once."),
         ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro."),
         ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too."),
         ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Parts = PartsAs("name", "list of fields"), Example = "(defrecord book (title author))", WrittenParts = ["name", "field", "fields"], Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List },
-        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Parts = PartsAs("name", "list of fields", "[more]", "[more]") },
+        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { UndescribedArity = new(2, 4, "name", "list of fields") },
         ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("name", "[more...]") },
         ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope.") { Parts = PartsAs("name", "[member...]") },
         ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it."),
@@ -101,12 +133,12 @@ public sealed partial class Evaluator
         ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.") { Parts = PartsAs("list of parameters", "body..."), Example = "(lambda (x) (+ x 1))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]) },
         ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called.") { Parts = PartsAs("list of parameters", "body..."), Example = "(async-lambda (ms) (delay-async ms))", WrittenParts = ["parameter", "parameters", "body"], Fits = static f => f.Length >= 3 && IsSymbolList(f[1]) },
         ["await"] = new("(await task)", "In an async function, waits for a task and gives its result.") { Parts = PartsAs("task") },
-        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type") { Parts = PartsAs("type", "[option...]") },
+        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type") { UndescribedArity = new(1, int.MaxValue, "type") },
         ["namespaces"] = new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones."),
-        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { Parts = PartsAs("namespace", "[option...]") },
+        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { UndescribedArity = new(1, int.MaxValue, "namespace") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = PartsAs() },
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [Evaluated("body") with { Repeats = true }] },
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Check = static (context, form) => context.CheckParts(form), Parts = PartsAs("body...") },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Parts = PartsAs("type", "[argument...]"), Example = "(new System.Text.StringBuilder \"a\")", WrittenParts = ["Type", "type"], Fits = static f => f.Length >= 2 && f[1] is Symbol },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
@@ -119,19 +151,19 @@ public sealed partial class Evaluator
         ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type"),
         ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left.") { Example = "(try (risky) (catch System.Exception e (.Message e)))" },
         ["throw"] = new("(throw exception)", "Throws an exception.") { Parts = PartsAs("exception"), Example = "(throw (new System.InvalidOperationException \"no stock\"))", WrittenParts = ["exception"] },
-        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it.") { Parts = PartsAs("message", "[option...]") },
+        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it.") { UndescribedArity = new(1, int.MaxValue, "message") },
         ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead.") { Parts = PartsAs("parameter", "test", "expected text", "expression") },
         ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.") { Parts = PartsAs("list of names and values", "body..."), Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]) },
-        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { Parts = PartsAs("type or namespace", "[more...]") },
-        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { Parts = PartsAs("path", "[option...]"), Example = "(require \"shapes.lsp\" :as shapes)" },
-        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { Parts = PartsAs("name", "[exports...]") },
+        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { UndescribedArity = new(1, int.MaxValue, "type or namespace") },
+        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { UndescribedArity = new(1, int.MaxValue, "path"), Example = "(require \"shapes.lsp\" :as shapes)" },
+        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { UndescribedArity = new(1, int.MaxValue, "name") },
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [Evaluated("test"), Evaluated("value for when it is true") with { Word = "then" }, Evaluated("value for when it is not") with { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [new("test"), new("value for when it is true") { Word = "then" }, new("value for when it is not") { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("list of names and values", "body..."), Example = "(let (x 1 y 2) (+ x y))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]) },
-        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("[test...]", "[result...]"), Example = "(cond (> x 0) :more true :none)" },
-        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }], WrittenParts = ["expr"] },
-        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }], WrittenParts = ["expr"] },
-        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }], WrittenParts = ["expr", "body"] }
+        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro, UndescribedArity = new(0, int.MaxValue), Example = "(cond (> x 0) :more true :none)" },
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), Parts = PartsAs("[expr...]"), WrittenParts = ["expr"] },
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form), Parts = PartsAs("[expr...]"), WrittenParts = ["expr"] },
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form), Parts = PartsAs("[expr...]"), WrittenParts = ["expr", "body"] }
     };
 
     // It is after the table, which it is made from.

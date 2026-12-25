@@ -34,39 +34,34 @@ public sealed partial class Evaluator
     // A form whose parts are given by position, checked against what its descriptor says of them.
     internal static void CheckParts(List list, SpecialForm form, Environment env)
     {
-        var parts = form.Parts!;
-        var given = list.Count - 1;
-        var fits = form.Takes(given);
-
-        // A part's word, where a value should be, is reported even if there are few enough parts.
-        var rest = list.Rest;
-        for (var i = 0; fits && i < given; i++, rest = rest.Rest)
-            if (rest.First is Symbol { Package: null } written && IsWordOfAPart(written, parts) && !env.TryLookup(written, out _))
-                fits = false;
-
-        if (!fits) throw WronglyPositioned(list, form, env);
+        if (!form.Takes(list.Count - 1) || form.Words.Length > 0 && WritesAWord(list, form, env))
+            throw WronglyPositioned(list, form, env);
     }
 
-    private static bool IsWordOfAPart(Symbol written, IReadOnlyList<FormPart> parts)
+    // Whether a part's word is written where a value should be, which is reported even if there are few enough parts.
+    private static bool WritesAWord(List list, SpecialForm form, Environment env)
     {
-        for (var i = 0; i < parts.Count; i++)
-            if (parts[i].Word == written.Name) return true;
+        var rest = list.Rest;
+        for (var i = 0; i < form.FirstWord && !rest.IsEmpty; i++) rest = rest.Rest;
+        for (; !rest.IsEmpty; rest = rest.Rest)
+            if (rest.First is Symbol { Package: null } written && Array.IndexOf(form.Words, written.Name) >= 0
+                && !env.TryLookup(written, out _))
+                return true;
         return false;
     }
 
     private static EvalException WronglyPositioned(List list, SpecialForm form, Environment env)
     {
         var head = ((Symbol)list.First).Name;
-        var message = $"{head} expects {WaysToWrite(form.Signature)}";
         var words = form.Parts!.Select(p => p.Word ?? p.Name).ToArray();
         var named = list.Rest.OfType<Symbol>()
             .Where(s => s.Package is null && words.Contains(s.Name) && !env.TryLookup(s, out _))
             .ToList();
         // The first part's name alone, such as test, is as likely to be a variable's.
         if (!named.Any(s => form.Parts!.Any(p => p.Word == s.Name)))
-            return Misshapen(message, list, descriptor: form);
+            return Misshapen(list, form);
 
-        return new EvalException(message, list.Position)
+        return new EvalException(Expects(list, form), list.Position)
         {
             Explain = _ =>
             {

@@ -33,9 +33,10 @@ public sealed partial class Evaluator
 
     internal static IEnumerable<string> OtherShapeNames => Shapes.Keys.Concat(Examples.Keys);
 
-    private static Shape? ShapeOf(SpecialForm form) => form.Parts is { } parts
-        ? new([.. parts.Select(p => p.Name)], form.Fewest, form.Most)
-        : null;
+    private static Shape? ShapeOf(SpecialForm form) =>
+        (form.UndescribedArity?.Names ?? form.Parts?.Select(p => p.Name).ToArray()) is { } names
+            ? new(names, form.Fewest, form.Most)
+            : null;
 
     // An error about a special form. The wrong part, if there is one, is underlined.
     // A form that an evaluator has been given is not among those of the language, so is passed in by what knows it.
@@ -167,8 +168,11 @@ public sealed partial class Evaluator
         };
 
     // The same for a form whose message is only how it is written.
-    internal static EvalException Misshapen(List form, SpecialForm descriptor) => Misshapen(
-        $"{((Symbol)form.First).Name} expects {WaysToWrite(descriptor.Signature)}", form, descriptor: descriptor);
+    private static EvalException Misshapen(List form, SpecialForm descriptor) =>
+        Misshapen(Expects(form, descriptor), form, descriptor: descriptor);
+
+    private static string Expects(List form, SpecialForm descriptor) =>
+        $"{((Symbol)form.First).Name} expects {WaysToWrite(descriptor.Signature)}";
 
     // A built-in's argument that is not the kind it takes.
     private static EvalException NotA(int argument, string name, string expected, SExprBase value, string? hint = null) =>
