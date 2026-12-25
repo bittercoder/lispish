@@ -21,13 +21,16 @@ public static class Highlighter
     /// <param name="names">
     /// Whether to tell apart the names that are not at the front of a list, such as variables, which are otherwise plain.
     /// </param>
-    public static Style[] Classify(string text, bool names = false)
+    public static Style[] Classify(string text, bool names = false) => Classify(text, names, Evaluator.CoreForms);
+
+    /// <summary>The same, for code that may use forms that a host has added.</summary>
+    internal static Style[] Classify(string text, bool names, FormRegistry forms)
     {
         var styles = new Style[text.Length];
         var depth = 0;
         var atHead = false; // whether the next atom is the first item of a list
         var namesNext = false; // whether a list coming next holds names being bound, rather than being a call
-        var macroNameNext = false; // whether a macro's name is next, with its parameters after it
+        var untilNames = 0; // how many atoms are still to come before a form's list of names
         var i = 0;
         while (i < text.Length)
         {
@@ -51,6 +54,7 @@ public static class Highlighter
             {
                 var literal = i > 0 && (text[i - 1] == '#' || i > 1 && text[i - 2] == '#' && text[i - 1] is 'C' or 'c'); // #(..) and #C(..)
                 styles[i] = Bracket(depth++);
+                untilNames = 0;
                 atHead = !namesNext && !literal && (i == 0 || text[i - 1] is not ('\'' or '`')); // quoted data is not a call
                 namesNext = false;
                 i++;
@@ -59,6 +63,7 @@ public static class Highlighter
             {
                 styles[i] = depth == 0 ? Style.Unmatched : Bracket(--depth);
                 atHead = namesNext = false;
+                untilNames = 0;
                 i++;
             }
             else if (c == '"')
@@ -86,8 +91,9 @@ public static class Highlighter
                 else if (IsNumber(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Number, start, i - start);
                 else if (c == ':' && i - start > 1) Array.Fill(styles, Style.Keyword, start, i - start);
                 else if (names && IsName(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Name, start, i - start);
-                namesNext = macroNameNext || atHead && text.AsSpan(start, i - start) is "let" or "using" or "lambda" or "async-lambda";
-                macroNameNext = atHead && text.AsSpan(start, i - start) is "defmacro";
+                var at = atHead && !character ? forms.Find(text[start..i])?.NamesAt ?? 0 : 0;
+                if (at > 0) (untilNames, namesNext) = (at - 1, at == 1);
+                else (untilNames, namesNext) = (Math.Max(untilNames - 1, 0), untilNames == 1);
                 atHead = false;
             }
         }
@@ -106,9 +112,11 @@ public static class Highlighter
         && atom is not ("nil" or "true" or "false");
 
     /// <summary>The text with colour codes, starting at <paramref name="from"/> but coloured as part of the whole.</summary>
-    public static string Render(string text, int from = 0)
+    public static string Render(string text, int from = 0) => Render(text, from, Evaluator.CoreForms);
+
+    internal static string Render(string text, int from, FormRegistry forms)
     {
-        var styles = Classify(text);
+        var styles = Classify(text, names: false, forms);
         var result = new StringBuilder();
         var current = Style.Plain;
         for (var i = from; i < text.Length; i++)

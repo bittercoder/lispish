@@ -10,7 +10,10 @@ namespace Lispish;
 public static class Formatter
 {
     /// <exception cref="ParseException">The text is not well formed.</exception>
-    public static string Format(string text, int? width = null)
+    public static string Format(string text, int? width = null) => Format(text, width, Evaluator.CoreForms);
+
+    /// <summary>The same, for code that may use forms that a host has added.</summary>
+    internal static string Format(string text, int? width, FormRegistry forms)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive");
         try
@@ -24,7 +27,7 @@ public static class Formatter
         }
 
         var nodes = SyntaxNode.Read(text);
-        var writer = new Writer(FormStyles.Of(nodes), width ?? int.MaxValue);
+        var writer = new Writer(FormStyles.Of(nodes, forms), width ?? int.MaxValue);
         writer.WriteAll(nodes);
         var result = writer.ToString();
         return text.Contains("\r\n") ? result.Replace("\r\n", "\n").Replace("\n", "\r\n") : result;
@@ -115,12 +118,12 @@ public static class Formatter
         }
 
         /// <param name="trailing">How many closing brackets follow the node on its line.</param>
-        private void Write(SyntaxNode node, Context context, int trailing)
+        private void Write(SyntaxNode node, Context context, int trailing, FormPart? part = null)
         {
             switch (node.Type)
             {
                 case SyntaxNode.Kind.List:
-                    WriteList(node, context, trailing);
+                    WriteList(node, context, trailing, part);
                     break;
                 case SyntaxNode.Kind.Prefix:
                     var start = _column;
@@ -159,11 +162,12 @@ public static class Formatter
             return true;
         }
 
-        private void WriteList(SyntaxNode list, Context context, int trailing)
+        private void WriteList(SyntaxNode list, Context context, int trailing, FormPart? part)
         {
             var open = _column;
             Append("(");
-            var style = styles.For(list, context);
+            var style = styles.For(list, context, part);
+            var parts = styles.PartsOf(list, style, part);
             var items = list.Children;
             int? firstArgument = null;
             var index = 0; // counts the items that are not comments
@@ -190,7 +194,9 @@ public static class Formatter
                 // Arguments line up under the first, if it is on the line of the head.
                 if (index == 1 && !isComment && !broken) firstArgument = _column;
 
-                Write(item, isComment ? Context.Code : style.ContextOf(index), i == items.Count - 1 ? trailing + 1 : 0);
+                var itsPart = isComment ? null : parts?[index];
+                Write(item, isComment ? Context.Code : style.ContextOf(index, itsPart), i == items.Count - 1 ? trailing + 1 : 0,
+                    itsPart);
                 if (!isComment) index++;
             }
 

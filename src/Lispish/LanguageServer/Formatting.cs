@@ -5,12 +5,12 @@ namespace Lispish.LanguageServer;
 internal static class Formatting
 {
     /// <summary>One edit that replaces the whole text, or none if it is already formatted or does not parse.</summary>
-    public static JsonArray Edits(string text)
+    public static JsonArray Edits(string text, FormRegistry forms)
     {
         string formatted;
         try
         {
-            formatted = Formatter.Format(text);
+            formatted = Formatter.Format(text, null, forms);
         }
         catch (ParseException)
         {
@@ -32,19 +32,19 @@ internal static class Formatting
     /// Edits that format the complete top-level forms that a range touches and nothing else. Each form is formatted on its
     /// own, as the formatter does for a whole document, and only the stretch that differs is replaced.
     /// </summary>
-    public static JsonArray RangeEdits(string text, int start, int end)
+    public static JsonArray RangeEdits(string text, int start, int end, FormRegistry forms)
     {
         var result = new JsonArray();
         var index = new TextIndex(text);
-        var forms = Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List && n.Closed
+        var touched = Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List && n.Closed
             && n.Start <= Math.Max(end, start) && n.End >= start && (n.End > start || start == end)).ToList();
-        if (forms.Count == 0) return result;
-        var (from, to) = (forms[0].Start, forms[^1].End);
+        if (touched.Count == 0) return result;
+        var (from, to) = (touched[0].Start, touched[^1].End);
         var old = text[from..to];
         string formatted;
         try
         {
-            formatted = Formatter.Format(old).TrimEnd('\n', '\r');
+            formatted = Formatter.Format(old, null, forms).TrimEnd('\n', '\r');
         }
         catch (ParseException)
         {
@@ -70,7 +70,7 @@ internal static class Formatting
     /// the form around the cursor is completed with a placeholder where the next thing goes, closed if it is still open, and
     /// formatted, and the placeholder's indentation is used. None inside a string or comment.
     /// </summary>
-    public static JsonArray IndentEdits(string text, int offset)
+    public static JsonArray IndentEdits(string text, int offset, FormRegistry forms)
     {
         var syntax = Syntax.Of(text);
         var lineStart = text.LastIndexOf('\n', Math.Max(offset - 1, 0)) + 1;
@@ -92,7 +92,7 @@ internal static class Formatting
             string formatted;
             try
             {
-                formatted = Formatter.Format(snippet);
+                formatted = Formatter.Format(snippet, null, forms);
             }
             catch (ParseException)
             {
@@ -117,9 +117,9 @@ internal static class Formatting
     }
 
     /// <summary>The edit that formats a top-level form whose closing bracket was just typed at the offset, else none.</summary>
-    public static JsonArray ClosingEdits(string text, int offset) =>
+    public static JsonArray ClosingEdits(string text, int offset, FormRegistry forms) =>
         offset > 0 && text[offset - 1] == ')' && Syntax.Of(text).Top.Any(n => n.Kind == NodeKind.List && n.Closed && n.End == offset)
-            ? RangeEdits(text, offset - 1, offset - 1)
+            ? RangeEdits(text, offset - 1, offset - 1, forms)
             : [];
 
     private static bool StringContains(List<Node> nodes, int offset) =>

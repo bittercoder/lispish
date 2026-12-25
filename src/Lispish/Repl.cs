@@ -126,7 +126,7 @@ public static class Repl
 
             if (command == "(fmt)" || command.StartsWith("(fmt ", StringComparison.Ordinal) && command.EndsWith(')'))
             {
-                ShowFormatted(output, color, command[4..^1].Trim(), last);
+                ShowFormatted(output, color, command[4..^1].Trim(), last, evaluator.Forms);
                 continue;
             }
 
@@ -255,7 +255,8 @@ public static class Repl
     }
 
     // (fmt), (fmt 60), (fmt "file.lsp") and (fmt "file.lsp" 60). Nothing is written to the file.
-    private static void ShowFormatted(TextWriter output, bool color, string arguments, string last)
+    private static void ShowFormatted(
+        TextWriter output, bool color, string arguments, string last, FormRegistry forms)
     {
         var width = 80;
         var space = arguments.LastIndexOf(' ');
@@ -274,7 +275,7 @@ public static class Repl
                 ['"', .. var path, '"'] => File.ReadAllText(file = path),
                 _ => throw new IOException("Expected (fmt), (fmt width), (fmt \"file\") or (fmt \"file\" width)")
             };
-            output.Write(Formatter.Format(source, width));
+            output.Write(Formatter.Format(source, width, forms));
         }
         catch (Exception e) when (e is ParseException or IOException or UnauthorizedAccessException)
         {

@@ -74,7 +74,7 @@ internal sealed partial class Server
     private List<Token> TokensOf(string uri, string text)
     {
         var tokens = new List<Token>();
-        var styles = Highlighter.Classify(text);
+        var styles = Highlighter.Classify(text, names: false, KnownForms);
         var resolver = SymbolResolver.TryCreate(text, KnownForms);
         var covered = new HashSet<int>();
         if (resolver is not null)
@@ -90,6 +90,13 @@ internal sealed partial class Server
                 else (type, modifiers) = KindOfGlobal(text, definitions, file, use.Name, isCall, modifiers);
                 tokens.Add(new Token(use.Range.Start, use.Range.End, type, modifiers));
                 covered.Add(use.Range.Start);
+            }
+
+            // The words that start the clauses of a host's forms.
+            foreach (var clause in resolver.ClauseWords)
+            {
+                tokens.Add(new Token(clause.Start, clause.End, "keyword", 0));
+                covered.Add(clause.Start);
             }
         }
 

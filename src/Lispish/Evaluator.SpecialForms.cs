@@ -74,6 +74,50 @@ public sealed partial class Evaluator
         private readonly string[] _words = [];
         private readonly int _firstWord;
 
+        /// <summary>
+        /// How many arguments are written before what is laid out as a body, or null where the form has none and its
+        /// arguments line up. Its parts say it, unless it is said here.
+        /// </summary>
+        internal int? Body => BodyFrom ?? BodyOf(SignatureParts ?? _parts);
+
+        internal int? BodyFrom { get; init; }
+
+        internal static int? BodyOf(IReadOnlyList<FormPart>? parts)
+        {
+            var before = 0;
+            foreach (var part in parts ?? [])
+            {
+                if (!part.Positional) continue;
+                if (part.IsBody) return before;
+                before++;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Which argument is the first list of names, such as parameters or bindings, counted from 1; 0 where there is
+        /// none. Such a list is not coloured as a call.
+        /// </summary>
+        internal int NamesAt
+        {
+            get
+            {
+                var at = 0;
+                foreach (var part in _parts ?? [])
+                {
+                    if (!part.Positional) continue;
+                    at++;
+                    if (part.IsNameList || part.PassesOnBinds) return at;
+                }
+
+                return 0;
+            }
+        }
+
+        /// <summary>How its arguments are broken over lines.</summary>
+        internal FormLayout Layout { get; init; }
+
         /// <summary>The parts of a form whose first is written as a list, where that is another way to write it.</summary>
         internal IReadOnlyList<FormPart>? SignatureParts { get; init; }
 
@@ -240,7 +284,7 @@ public sealed partial class Evaluator
         ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalReify)), Parts = [.. P.ReifyParts], Arity = Arity.Unchecked, Waiting = Waiting.Reify },
         ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalBase(form, context.KernelScope)), Parts = [FormPart.Data(".Method"), P.Argument("object"), P.Argument("[argument...]")] },
         ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalRaiseEvent(form, context.KernelScope)), Parts = [P.Value("object"), FormPart.Data("name of the event"), P.Argument("[argument...]")] },
-        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefgeneric)), Parts = [P.Definition("name"), FormPart.Data("list of parameters"), FormPart.Data("[doc]")] },
+        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefgeneric)), Parts = [P.Definition("name"), FormPart.Data("list of parameters"), FormPart.Data("[doc]")], BodyFrom = 2 },
         ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefmethod)), Redefinable = Redefinition.ByModuleMacro, Parts = [FormPart.Data("name"), P.NameList("list of parameters"), P.Deferred("body...")] },
         ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefprotocol)), Parts = [P.Definition("name"), FormPart.Data("[signature...]")] },
         ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalExtend)), Parts = [FormPart.Data("type"), P.Value("protocol"), P.Group("[method...]", FormPart.Data("name"), P.Parameters("list of parameters"), P.Deferred("[body...]"))] }

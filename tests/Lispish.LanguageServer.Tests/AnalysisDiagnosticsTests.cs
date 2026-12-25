@@ -159,6 +159,7 @@ public class AnalysisDiagnosticsTests
     [InlineData("(flow work (pipeline nope (ch/map inc)))")]
     [InlineData("(define (f) (match (nope) :else 0))")]
     [InlineData("(define-async (f) (receive x (nope x)))")]
+    [InlineData("(define (f) (using nope 1))")]
     public void AnUndefinedNameInTheBodyOfAFormIsAWarning(string text)
     {
         var found = Assert.Single(Of(text, "undefined-symbol"));

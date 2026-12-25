@@ -86,13 +86,13 @@ internal static class CoreFormParts
 
     /// <summary>The parts given, then the members of a type.</summary>
     public static FormPart[] WithMembers(string member, params FormPart[] first) =>
-        [.. first, .. MembersAnd(), Method with { Name = member, Optional = true }];
+        [.. first, .. MembersAnd(), Method with { Name = member, Optional = true, IsBody = true }];
 
     /// <summary>The parts of reify, which alone has arguments for the base class's constructor in a clause.</summary>
     public static FormPart[] ReifyParts =>
     [
         .. MembersAnd(AnyClause(":args", Argument("[argument...]"))),
-        Method with { Name = "clause", Optional = true }
+        Method with { Name = "clause", Optional = true, IsBody = true }
     ];
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>

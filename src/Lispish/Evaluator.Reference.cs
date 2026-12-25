@@ -77,7 +77,7 @@ public sealed partial class Evaluator
         .. CoreDefinitions.Value
             .Where(d => d.Value.Form is List { Count: > 0 } form && form.First() is Symbol { Name: "defexception" })
             .Select(d => new ReferenceEntry(d.Key, "exception", null, null, d.Value.Area,
-                Formatter.Format(d.Value.Form.ToSyntax()), null)),
+                Formatter.Format(d.Value.Form.ToSyntax(), null, _forms), null)),
         .. NamesIn(_replScope ?? _global)
             .OrderBy(n => n.Name, StringComparer.Ordinal)
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
@@ -88,7 +88,7 @@ public sealed partial class Evaluator
                 return new ReferenceEntry(
                     n.Name, n.Kind, SignatureOf(n.Name, n.Kind), DocOf(n.Name),
                     isCore ? core.Area : null,
-                    isCore ? WrapDoc(Formatter.Format(core.Form!.ToSyntax(), 88), DocOf(n.Name), 88) : null,
+                    isCore ? WrapDoc(Formatter.Format(core.Form!.ToSyntax(), 88, _forms), DocOf(n.Name), 88) : null,
                     n.Kind == "macro" ? ExpansionOf(n.Name) : null);
             })
     ];

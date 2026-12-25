@@ -78,6 +78,18 @@ public sealed record FormPart(string Name)
     internal PartSpecial Special { get; init; }
 
     /// <summary>
+    /// Whether it is the body of the form, which editors and the formatter indent under it, with what is written before
+    /// it further in. A part that repeats and is called body is one unless this says otherwise.
+    /// </summary>
+    public bool IsBody
+    {
+        get => _isBody ?? (Repeats && Name == "body");
+        init => _isBody = value;
+    }
+
+    private readonly bool? _isBody;
+
+    /// <summary>
     /// Whether the name written here is defined where the form is written, as what define names is, rather than only in
     /// what follows it in the form. Editors go by it. See <see cref="Defines"/>.
     /// </summary>

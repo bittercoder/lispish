@@ -25,7 +25,7 @@ internal sealed partial class Server
             var range = parameters!["range"]!;
             return Formatting.RangeEdits(text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
-                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!));
+                index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!), KnownForms);
         };
         _requests["textDocument/onTypeFormatting"] = parameters =>
         {
@@ -33,9 +33,9 @@ internal sealed partial class Server
             var offset = CursorOffset(new TextIndex(text), parameters);
             return (string?)parameters!["ch"] switch
             {
-                "\n" => Formatting.IndentEdits(text, offset),
+                "\n" => Formatting.IndentEdits(text, offset, KnownForms),
                 // Closing the outermost bracket of a top-level form formats that form.
-                ")" => Formatting.ClosingEdits(text, offset),
+                ")" => Formatting.ClosingEdits(text, offset, KnownForms),
                 _ => []
             };
         };
@@ -54,7 +54,7 @@ internal sealed partial class Server
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
         _requests["textDocument/foldingRange"] = FoldingRanges;
         _requests["textDocument/selectionRange"] = SelectionRanges;
-        _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters));
+        _requests["textDocument/formatting"] = parameters => Formatting.Edits(TextOf(parameters), KnownForms);
     }
 
     private JsonNode? Definition(JsonNode? parameters)

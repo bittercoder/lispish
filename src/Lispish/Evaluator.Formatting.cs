@@ -45,7 +45,7 @@ public partial class Evaluator
         };
         try
         {
-            return new StringValue(Formatter.Format(((StringValue)args[0]).Value, width));
+            return new StringValue(Formatter.Format(((StringValue)args[0]).Value, width, _forms));
         }
         catch (ParseException e)
         {

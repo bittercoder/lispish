@@ -60,13 +60,10 @@ internal sealed class SymbolResolver
     /// <summary>Whether the list starting at an offset is a pattern, or the after of a receive, rather than a call.</summary>
     public bool IsNotACall(int start) => _notCalls.Contains(start);
 
-    private readonly HashSet<int> _clauseWords = [];
+    private readonly List<TextRange> _clauseWords = [];
 
-    /// <summary>
-    /// Whether the name starting at an offset is the word that starts a clause of a form that is walked by its parts,
-    /// and so names nothing.
-    /// </summary>
-    public bool IsClauseWord(int start) => _clauseWords.Contains(start);
+    /// <summary>The words that start the clauses of a host's forms, which name nothing.</summary>
+    public IReadOnlyList<TextRange> ClauseWords => _clauseWords;
 
     private SymbolResolver()
     {
@@ -135,7 +132,7 @@ internal sealed class SymbolResolver
     }
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
-        HashSet<int> patternHeads, HashSet<int> notCalls, HashSet<int> clauseWords, FormRegistry forms,
+        HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, FormRegistry forms,
         HashSet<string> own)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
@@ -722,7 +719,7 @@ internal sealed class SymbolResolver
                 {
                     // The word of a host's clause names nothing. That of the language's is coloured as a call is.
                     if (!form.Native) Reference(inside[0], scope);
-                    else if (inside[0] is Symbol word && RangeOf(word) is { } range) clauseWords.Add(range.Start);
+                    else if (inside[0] is Symbol word && RangeOf(word) is { } range) clauseWords.Add(range);
                 }
 
                 var within = Items(inside, from, matcher, form, part.PassesOnBinds ? new Scope(scope) : scope);
@@ -732,6 +729,8 @@ internal sealed class SymbolResolver
             // Nothing in a host's data is a call, however it is written.
             if (form.Native && part.Role == PartRole.Data) NoCallsIn(item);
             if (part.IsType) Reference(item, scope);
+            // A word where the language's form has a list, as in (using x 1), is most likely a name that is not one.
+            else if (part.Parts is not null && !form.Native) Walk(item, scope, top: false);
             else if (part.Special == PartSpecial.Template) Unquoted(item, scope);
             else if (part.Role == PartRole.Code) Walk(item, scope, top: false);
             // A value is evaluated before the form is run, where it is written, but for those the language evaluates as

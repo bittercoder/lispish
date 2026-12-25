@@ -62,7 +62,7 @@ internal static class CodeActions
             }
         }
 
-        var format = Formatting.RangeEdits(text, start, end);
+        var format = Formatting.RangeEdits(text, start, end, forms);
         if (format.Count > 0)
         {
             var (from, to) = (index.Offset((int)format[0]!["range"]!["start"]!["line"]!, (int)format[0]!["range"]!["start"]!["character"]!),

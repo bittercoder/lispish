@@ -91,4 +91,26 @@ public class NativeFormTests
         Assert.Equal(1, (int)found["activeParameter"]!);
         Assert.Equal(ForRange.Form.Signature, (string?)found["signatures"]![0]!["label"]);
     }
+
+    [Fact]
+    public void FormattingIndentsAFormsBody()
+    {
+        var edits = Ask("textDocument/formatting", "(for-range (i 0 3)\n(print i))\n").AsArray();
+        Assert.Equal("(for-range (i 0 3)\n  (print i))\n", (string?)Assert.Single(edits)!["newText"]);
+    }
+
+    // The words of a form's clauses are keywords, and the name it binds is a variable rather than a call.
+    [Fact]
+    public void SemanticTokensTellTheClauseWordsAndTheNames()
+    {
+        const string source = "(for-range (i 0 3) (then i))\n";
+        var data = Ask("textDocument/semanticTokens/full", source)["data"]!.AsArray().Select(n => (int)n!).ToArray();
+        var (tokens, column) = (new List<(int Column, int Type)>(), 0);
+        for (var i = 0; i < data.Length; i += 5)
+            tokens.Add((column += data[i + 1], data[i + 3]));
+        // In the order of the legend: macro 1, variable 2, keyword 5.
+        Assert.Contains((source.IndexOf("for-range", StringComparison.Ordinal), 5), tokens);
+        Assert.Contains((source.IndexOf("(i", StringComparison.Ordinal) + 1, 2), tokens);
+        Assert.Contains((source.IndexOf("then", StringComparison.Ordinal), 5), tokens);
+    }
 }
