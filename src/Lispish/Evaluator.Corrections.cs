@@ -36,7 +36,7 @@ public sealed partial class Evaluator
     {
         var parts = form.Parts!;
         var given = list.Count - 1;
-        var fits = given >= form.Fewest && given <= form.Most;
+        var fits = form.Takes(given);
 
         // A part's word, where a value should be, is reported even if there are few enough parts.
         var rest = list.Rest;
@@ -72,7 +72,7 @@ public sealed partial class Evaluator
             {
                 var names = named.Select(s => s.Name).Distinct().ToList();
                 var kept = list.Where(item => !named.Any(n => ReferenceEquals(n, item))).ToList();
-                var fits = kept.Count > form.Fewest && kept.Count - 1 <= form.Most;
+                var fits = form.Takes(kept.Count - 1);
                 var are = names.Count == 1 ? "is the name of a part" : "are the names of parts";
                 var diagnostic = new Diagnostic($"The parts of {head} are given by position")
                 {

@@ -118,4 +118,22 @@ public class FormDescriptionTests
         using var evaluator = new Evaluator();
         Assert.NotNull(evaluator.ShapeError((List)Parser.Parse(source), []));
     }
+
+    [Theory]
+    [InlineData("(do expr 1)", "expr is the name of a part of do")]
+    [InlineData("(and expr 1)", "expr is the name of a part of and")]
+    [InlineData("(typeof Type System.Int32)", "Type is the name of a part of typeof")]
+    public void APartsNameWrittenBeforeItIsExplained(string source, string explanation)
+    {
+        using var evaluator = new Evaluator();
+        Assert.Contains(explanation, Shown(evaluator, source));
+    }
+
+    // The words that may be taken for a part's name are the descriptor's too.
+    [Theory]
+    [InlineData("do", "expr body")]
+    [InlineData("and", "expr")]
+    [InlineData("or", "expr")]
+    public void TheWordsForAPartAreTheDescriptors(string name, string words) =>
+        Assert.Equal(words, string.Join(" ", Evaluator.CoreForms.Find(name)!.WrittenParts!));
 }
