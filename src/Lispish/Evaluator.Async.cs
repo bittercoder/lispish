@@ -126,8 +126,7 @@ public sealed partial class Evaluator
                 CountStep();
                 Debugger?.Evaluating(list, env);
                 var head = list.First;
-                if (head is Symbol { Package: null } special && _forms.Find(special) is { } form
-                    && !IsRedefined(form, special, env))
+                if (ResolveForm(head, env) is { } form)
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
                     form.CheckNames?.Invoke(list);
@@ -435,8 +434,8 @@ public sealed partial class Evaluator
         if (argument is not List list || !Awaits(list, env)) return EvalArgument(argument, env);
 
         var code = ExpandWholeForAsync(argument, env);
-        return code is List { Count: 3 } cast && IsCast(cast)
-            ? Casts.Of(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
+        return code is List { Count: 3 } cast && ConversionOf(cast, env) is { } conversion
+            ? conversion.Convert(new EvalContext(this, env), (List)await Carry(ResolveOneAsync(cast, 2, env)))
             : await Carry(EvalAsync(code, env, tail: false));
     }
 
@@ -662,8 +661,8 @@ public sealed partial class Evaluator
     }
 
     internal bool IsSpecialForm(SExprBase head, Environment env) =>
-        head is Symbol { Package: null } symbol && _forms.Find(symbol) is { } form
-        && (form.Redefinable != Redefinition.ByProgram || !IsRedefined(form, symbol, env));
+        ResolveForm(head, env, out var named) is not null
+        || named is not null && named.Redefinable != Redefinition.ByProgram;
 
     private bool Awaits(List code, Environment env)
     {

@@ -2,15 +2,20 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    private static bool IsCast(SExprBase expression) =>
-        expression is List { IsEmpty: false, First: Symbol { Package: null, Name: "cast" or "as" } };
+    // The cast or as that the code is a form of, if it is one.
+    private ConversionForm? ConversionOf(SExprBase code, Environment env) =>
+        code is List { IsEmpty: false } list && ResolveForm(list.First, env)?.Form is ConversionForm conversion
+            ? conversion
+            : null;
 
     // An argument of a .NET member. A cast written there also says which type the member is given.
     internal SExprBase EvalArgument(SExprBase argument, Environment env)
     {
         // The cast may be what a macro writes.
         var code = TryExpandOnce(argument, env, out _) ? ExpandWhole(argument, env) : argument;
-        return IsCast(code) ? Casts.Of(new EvalContext(this, env), (List)code) : Eval(argument, env);
+        return ConversionOf(code, env) is { } conversion
+            ? conversion.Convert(new EvalContext(this, env), (List)code)
+            : Eval(argument, env);
     }
 
     // Names are read where the macro is called, which is where the aliases and the types that are meant are.

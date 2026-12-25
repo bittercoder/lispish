@@ -48,7 +48,7 @@ public sealed partial class Evaluator
     internal bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
     {
         if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
-            && (_forms.Find(head) is not { } special || IsRedefined(special, head, env))
+            && ResolveForm(head, env) is null
             && (head.Home ?? env).TryLookup(head.Name, out var value) && value is MacroValue macro)
         {
             expansion = Expand(macro, call, env);
@@ -81,7 +81,7 @@ public sealed partial class Evaluator
         if (code is not List { IsEmpty: false } list) return code;
 
         var items = list.ToArray();
-        if (list.First is Symbol { Package: null } head && _forms.Find(head) is { } form && !IsRedefined(form, head, env)
+        if (ResolveForm(list.First, env) is { } form
             && !(form.Redefinable == Redefinition.ByProgram && IsHidden(code, bound)))
             ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, bound, depth);
         else

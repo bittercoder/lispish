@@ -14,9 +14,8 @@ public sealed partial class Evaluator
         foreach (var name in defined) env.Bind(name, NilValue.Instance);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
-        var special = _forms.Find(head);
-        if (special is { Redefinable: not Redefinition.Never }
-            && (defined.Contains(head.Name) || IsRedefined(special, head, env)))
+        var called = ResolveForm(head, env, out var special);
+        if (special is { Redefinable: not Redefinition.Never } && (defined.Contains(head.Name) || called is null))
             return null;
 
         try

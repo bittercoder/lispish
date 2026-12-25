@@ -222,11 +222,9 @@ public sealed partial class Evaluator
                 // A form inside a form is evaluated by recursing, and running out of stack would end the process. Inside
                 // a function, EnterCall sees to that. A call by name is left to what follows, which can tell a macro
                 // that never stops from deep nesting.
-                var special = head as Symbol;
-                var form = special is { Package: null } ? _forms.Find(special) : null;
-                if (_depth == 0 && (head is List || form is not null)) CheckNesting(expanded, list.Position);
-                if (form is not null && special is not null
-                    && (form.Redefinable == Redefinition.Never || !IsRedefined(form, special, env)))
+                var form = ResolveForm(head, env, out var named);
+                if (_depth == 0 && (head is List || named is not null)) CheckNesting(expanded, list.Position);
+                if (form is not null)
                 {
                     var context = new EvalContext(this, env);
                     form.Check?.Invoke(context, list);
