@@ -132,6 +132,13 @@ public class NativeFormMistakeTests
         "the tuples pairs are written in one list, of parts that are each written every time",
         Refused(Mine("(mine (a [b]...))", FormPart.Tuples("pairs", FormPart.Binds("a"), FormPart.Value("[b]")))));
 
+    [Theory]
+    [InlineData("by")]
+    [InlineData(":")]
+    public void AnOptionThatIsNotAKeywordIsRefused(string keyword) => Assert.Equal(
+        $"an option is a keyword, written with its colon, not {keyword}",
+        Refused(Mine($"(mine [{keyword} value])", FormPart.Option(keyword, PartRole.Value))));
+
     private static NativeForm Mine(string signature, params FormPart[] parts) => new()
     {
         Signature = signature, Doc = "A test's form.", Example = signature, Parts = parts,

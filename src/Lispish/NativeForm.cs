@@ -316,6 +316,8 @@ internal static class NativeForms
         Require(!positional.SkipLast(1).Any(p => p.Repeats), "a part follows one that repeats, so would never be matched");
         foreach (var part in parts)
         {
+            if (part.Placement == PartPlacement.Option)
+                Require(part.Name is [':', _, ..], "an option is a keyword, written with its colon, not {0}", part.Name);
             if (part.Parts is not { } inside) continue;
             if (part.StartsAgain)
                 Require(!part.Repeats && inside.Count > 0
