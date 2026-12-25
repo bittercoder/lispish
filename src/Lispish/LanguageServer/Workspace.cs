@@ -42,6 +42,25 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
 
     private bool? _definesMacro;
 
+    private IReadOnlyDictionary<string, Deprecation>? _deprecations;
+
+    /// <summary>What the file marks with <c>deprecate</c>, by name.</summary>
+    public IReadOnlyDictionary<string, Deprecation> Deprecations
+    {
+        get
+        {
+            if (_deprecations is not null) return _deprecations;
+            try
+            {
+                return _deprecations = Deprecation.In(Parser.ParseAll(Text));
+            }
+            catch (ParseException)
+            {
+                return new Dictionary<string, Deprecation>();
+            }
+        }
+    }
+
     /// <summary>Whether the file defines a macro with <c>defmacro</c>.</summary>
     public bool DefinesMacro => _definesMacro ??= Definitions.Any(d => d.Form == "defmacro");
 }

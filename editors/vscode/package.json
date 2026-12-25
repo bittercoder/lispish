@@ -176,6 +176,18 @@
               ],
               "default": "warning",
               "description": "A call to an async function whose task is neither awaited nor kept."
+            },
+            "deprecated": {
+              "type": "string",
+              "enum": [
+                "error",
+                "warning",
+                "information",
+                "hint",
+                "off"
+              ],
+              "default": "warning",
+              "description": "A use of a name that is deprecated."
             }
           }
         },

@@ -9,7 +9,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private const int Warning = 2, Hint = 4, Unnecessary = 1;
+    private const int Warning = 2, Hint = 4, Unnecessary = 1, Deprecated = 2;
 
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =
@@ -74,7 +74,8 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
 
         var seen = new HashSet<(TextRange, string, string)>();
-        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
+        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null,
+            bool deprecated = false)
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
             severity = shown;
@@ -88,6 +89,7 @@ internal sealed partial class Server
                 ["message"] = message
             };
             if (unnecessary) diagnostic["tags"] = new JsonArray(Unnecessary);
+            if (deprecated) diagnostic["tags"] = new JsonArray(Deprecated);
             result.Add(new Finding(diagnostic, advice is null ? [] : [.. advice.Fixes(text, range)]));
         }
 
@@ -95,6 +97,7 @@ internal sealed partial class Server
         BadForms(uri, file, text, resolver, opaque, result, Add);
         UndefinedNames(file, text, syntax, resolver, uses, opaque, Add, expansion);
         DotNetNames(file, uses, resolver, opaque, Add);
+        DeprecatedNames(file, text, uses, opaque, Add);
         WrongArity(file, text, syntax, byStart, resolver, opaque, Add);
         foreach (var (range, name) in resolver.UnusedLocals().Where(u => !u.Name.StartsWith('_')))
             Add(range, $"'{name}' is never used", Hint, "unused", unnecessary: true);
@@ -115,7 +118,8 @@ internal sealed partial class Server
         var opaque = new List<TextRange>();
         FindOpaque(file, expansion.Text, syntax.Top, opaque);
 
-        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
+        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null,
+            bool deprecated = false)
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
@@ -128,6 +132,36 @@ internal sealed partial class Server
         UndefinedNames(file, expansion.Text, syntax, resolver, uses, opaque, Mapped, expansion);
         DotNetNames(file, uses, resolver, opaque, Mapped);
         WrongArity(file, expansion.Text, syntax, byStart, resolver, opaque, Mapped);
+    }
+
+    // A use of a name that is marked with deprecate, in the file that defines it or in the language's library. Its own
+    // definition may use it, and so may the deprecate form.
+    private void DeprecatedNames(FileInfo file, string text, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
+    {
+        // What is inside a form that is not looked into may mean anything, but the head of a form names what is called.
+        bool Hidden(TextRange use) => opaque.Any(o => o.Start <= use.Start && use.End <= o.End
+            && !text.AsSpan(o.Start + 1, use.Start - o.Start - 1).IsWhiteSpace());
+
+        foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
+        {
+            var origin = _crossFile.OriginOf(file, use.Name);
+            var deprecation = origin is not null
+                ? origin.File.Deprecations.GetValueOrDefault(origin.Name)
+                : file.Deprecations.GetValueOrDefault(use.Name)
+                  ?? (file.Definitions.Any(d => d.Name == use.Name) ? null : Deprecation.OfCore(use.Name));
+            if (deprecation is null || Hidden(use.Range)) continue;
+            if ((origin is null || origin.File.Uri == file.Uri) && file.Definitions.Any(d =>
+                    d.Name == deprecation.Name && d.Start <= use.Range.Start && use.Range.End <= d.End))
+                continue;
+
+            // A replacement is written as the old name was: with the alias, if it had one.
+            var slash = use.Name.IndexOf('/');
+            var qualifier = slash > 0 && use.Name.Length > 1 ? use.Name[..(slash + 1)] : "";
+            var replacement = deprecation.Replacement is { } name ? qualifier + name : null;
+            var said = deprecation with { Use = replacement is null ? deprecation.Use : new Symbol(replacement) };
+            add(use.Range, said.Message(use.Name), Warning, "deprecated", deprecated: true,
+                advice: replacement is null ? null : new Advice(null, Advice.Renames(use.Name, [replacement])));
+        }
     }
 
     // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is
@@ -176,7 +210,7 @@ internal sealed partial class Server
     }
 
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false,
-        Advice? advice = null);
+        Advice? advice = null, bool deprecated = false);
 
     private void FindOpaque(FileInfo file, string text, List<Node> nodes, List<TextRange> found)
     {
