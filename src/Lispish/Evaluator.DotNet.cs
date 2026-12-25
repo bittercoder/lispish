@@ -314,19 +314,24 @@ public sealed partial class Evaluator
     }
 
     // The type name written with any aliases in it, such as List<Day>, replaced by what they stand for.
-    // Names in "local" mean what they do where they are written, not what an alias says.
-    internal static string ExpandAliases(string written, Environment env, IReadOnlyCollection<string>? local = null)
+    // Names in "local" mean what they do where they are written, not what an alias says. A name that "env" has no alias
+    // for is looked for in "otherwise".
+    internal static string ExpandAliases(
+        string written, Environment env, IReadOnlyCollection<string>? local = null, Environment? otherwise = null)
     {
+        bool TryAlias(string name, out string type) =>
+            env.TryLookupAlias(name, out type) || otherwise?.TryLookupAlias(name, out type) == true;
+
         var open = written.IndexOf('<');
         if (local?.Contains(written) == true) return written;
-        if (open < 0) return env.TryLookupAlias(written, out var type) ? type : written;
+        if (open < 0) return TryAlias(written, out var type) ? type : written;
 
         var definition = written[..open];
-        if (env.TryLookupAlias(definition, out var aliased))
+        if (TryAlias(definition, out var aliased))
             definition = aliased.IndexOf('<') is >= 0 and var bracket ? aliased[..bracket] : aliased;
 
         return TypeNames.TrySplitGeneric(written, out _, out var arguments)
-            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local)))}>"
+            ? $"{definition}<{string.Join(",", arguments.Select(a => ExpandAliases(a, env, local, otherwise)))}>"
             : definition + written[open..];
     }
 

@@ -1,0 +1,7 @@
+error: Not a namespace
+  ┌─ net-import-type.lsp:1:9
+  │
+1 │ (import System.Math)
+  │         ^^^^^^^^^^^ this is a type
+
+To write a short name for the type, use :as, as in (import System.Math :as Math).

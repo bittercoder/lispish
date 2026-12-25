@@ -1,0 +1,7 @@
+error: Not a namespace (in expansion of load)
+  ┌─ net-import-template-alias.lsp:4:1
+  │
+4 │ (load)
+  │ ^^^^^^ this is a type
+
+To write a short name for the type, use :as, as in (import System.Math :as Math).

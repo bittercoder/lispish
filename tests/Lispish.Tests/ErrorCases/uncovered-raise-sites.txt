@@ -110,7 +110,6 @@ src/Lispish/DotNet.cs | throw new EvalException($"{symbol.ToSyntax()} is an even
 src/Lispish/DotNetForms.cs | throw context.BadForm("new expects (new Type argument...)", list)
 src/Lispish/DotNetForms.cs | throw context.BadForm("typeof expects (typeof Type)", form)
 src/Lispish/DotNetForms.cs | throw context.BadForm(Usage(), list)
-src/Lispish/DotNetForms.cs | throw new EvalException( DotNet.TryFindType(context.ExpandAliases(space.Name), out _) ? usage : $"Unknown .NET namespace: {space.Name}", list.Position)
 src/Lispish/DotNetForms.cs | throw new EvalException($"Unknown .NET namespace: {name}", list.Position)
 src/Lispish/DotNetForms.cs | throw new EvalException($"Unknown .NET namespace: {parent}", list.Position)
 src/Lispish/DotNetForms.cs | throw new EvalException($"Unknown .NET type: {full}", name.Position)

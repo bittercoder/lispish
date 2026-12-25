@@ -188,11 +188,7 @@ internal static class DotNetForms
 
         if (list.Count == 2 && list[1] is Symbol { Package: null } space)
         {
-            if (DotNet.Children(space.Name).Count == 0)
-                throw new EvalException(
-                    DotNet.TryFindType(context.ExpandAliases(space.Name), out _)
-                        ? usage
-                        : $"Unknown .NET namespace: {space.Name}", list.Position);
+            if (DotNet.Children(space.Name).Count == 0) throw NotANamespace(context, space, list, usage);
             context.ImportNamespace(space.Name);
             return space;
         }
@@ -202,10 +198,32 @@ internal static class DotNetForms
             || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
             throw new EvalException(usage, list.Position);
 
-        var name = context.ExpandAliases(type.Name, type);
+        var name = context.ExpandAliasesOrHere(type);
         DotNet.FindType(name, type.Position);
         context.DefineAlias(alias.Name, name);
         return alias;
+    }
+
+    // (import X), where X is not a namespace.
+    private static EvalException NotANamespace(EvalContext context, Symbol written, List form, string usage)
+    {
+        var full = context.ExpandAliasesOrHere(written);
+        var isType = DotNet.TryFindType(full, out _);
+        return new EvalException(isType ? usage : $"Unknown .NET namespace: {written.Name}", form.Position)
+        {
+            Explain = _ =>
+            {
+                var label = new Label(Placed(written, form), isType ? "this is a type" : "no namespace has this name");
+                var shortName = full.Split('<')[0].Split('.')[^1];
+                return new Diagnostic(isType ? "Not a namespace" : "Unknown namespace")
+                {
+                    Primary = label,
+                    Hint = isType
+                        ? $"To write a short name for the type, use :as, as in (import {full} :as {shortName})."
+                        : "Write the whole name of a namespace, such as (import System.Linq)."
+                };
+            }
+        };
     }
 
     // (import (Namespace Type...)) gives each type the name it has in the namespace, as Clojure's import does. A generic
@@ -218,7 +236,7 @@ internal static class DotNetForms
             if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
                 throw new EvalException(usage, item.Position);
 
-            var full = $"{context.ExpandAliases(space.Name, space)}.{name.Name}";
+            var full = $"{context.ExpandAliasesOrHere(space)}.{name.Name}";
             var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
                 .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);
@@ -242,7 +260,7 @@ internal static class DotNetForms
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
-        var type = context.FindType(name);
+        var type = DotNet.FindType(context.ExpandAliasesOrHere(name), name.Position);
         var record = context.LanguageType("dotnet-member");
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
             // Every type inherits Object's static Equals and ReferenceEquals, which would only be noise.

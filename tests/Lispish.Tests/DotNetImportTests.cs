@@ -121,3 +121,34 @@ public sealed class DotNetTemplateAliasTests : IDisposable
         Assert.Equal(0, code);
     }
 }
+
+// A name that a macro's expansion defines where it is used is found there, when the macro's scope has no such alias.
+public sealed class DotNetExpansionAliasTests : IDisposable
+{
+    private const string Import = "(import System.Text.StringBuilder :as SB)";
+    private const string Class = "(defclass ,'Thing (property A string))";
+    private readonly ScriptFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Theory]
+    [InlineData(Import, "(reflect SB :instance :match \"Capacity\")")]
+    [InlineData(Import, "(import SB :as Other)")]
+    [InlineData(Class, "(reflect Thing :instance)")]
+    [InlineData(Class, "(import Thing :as Other)")]
+    public void TheCallingScopeIsRead(string defines, string uses)
+    {
+        var macro = $"(defmacro m () `(do {defines} {uses}))";
+        _folder.Write("lib.lsp", $"(module lib (export m))\n{macro}");
+        _folder.Write("here.lsp", $"{macro}\n(define (f) (m))\n(f)");
+        _folder.Write("there.lsp", "(require \"lib.lsp\" :as l)\n(define (f) (l/m))\n(f)");
+
+        foreach (var file in new[] { "here.lsp", "there.lsp" })
+        {
+            var (code, _, errors) = _folder.Run(file);
+
+            Assert.Equal("", errors);
+            Assert.Equal(0, code);
+        }
+    }
+}

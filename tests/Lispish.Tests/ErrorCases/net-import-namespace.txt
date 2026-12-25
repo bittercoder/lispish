@@ -1,0 +1,7 @@
+error: Unknown namespace
+  ┌─ net-import-namespace.lsp:1:9
+  │
+1 │ (import System.Linqq)
+  │         ^^^^^^^^^^^^ no namespace has this name
+
+Write the whole name of a namespace, such as (import System.Linq).

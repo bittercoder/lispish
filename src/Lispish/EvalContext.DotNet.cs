@@ -27,6 +27,11 @@ public readonly partial struct EvalContext
     internal string ExpandAliases(string written, Symbol? at = null) =>
         Evaluator.ExpandAliases(written, at?.Home ?? _scope);
 
+    // As ExpandAliases, but a name from a template that the macro's scope has no alias for is looked for where the form
+    // is run, as the expansion itself may have defined it there, with import or defclass.
+    internal string ExpandAliasesOrHere(Symbol name) =>
+        Evaluator.ExpandAliases(name.Name, name.Home ?? _scope, otherwise: _scope);
+
     /// <summary>Lets a name be written for a type, in this scope.</summary>
     internal void DefineAlias(string alias, string type) => _scope.DefineAlias(alias, type);
 
