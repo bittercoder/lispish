@@ -61,6 +61,9 @@ lispish check app.lsp             # one file
 a project it also checks the version of Lispish and loads the packages. Loading packages restores them if you haven't
 run [`lispish restore`](projects.md#restoring).
 
+A file that you name is checked with what it requires and loads, and not with the other
+files beside it. Check a web program with `lispish-web check`, which knows the forms that `lispish-web` adds.
+
 None of your program runs. A mistake that only shows when the code runs, such as a wrong type, is for a test to find.
 
 The exit code is 1 if there is an error or a warning. A [deprecated name](deprecating.md) is shown and doesn't change
