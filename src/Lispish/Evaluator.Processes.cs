@@ -75,7 +75,7 @@ public sealed partial class Evaluator
     }
 
     // Every name written in a form, whether or not it is a variable there: enough to leave out what a function cannot use.
-    private static void NamesIn(SExprBase form, HashSet<string> names)
+    internal static void NamesIn(SExprBase form, HashSet<string> names)
     {
         switch (form)
         {

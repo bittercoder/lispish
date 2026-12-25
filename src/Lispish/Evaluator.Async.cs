@@ -203,8 +203,6 @@ public sealed partial class Evaluator
 
                     switch (form.Waiting)
                     {
-                        case Waiting.CheckOnError when list.Count == 5:
-                            return await Carry(CheckOnErrorAsync(list, env));
                         case Waiting.Dictionary:
                             return Eval(await Carry(ResolveDictAsync(list, env)), env);
                         case Waiting.HashSet:
@@ -432,20 +430,6 @@ public sealed partial class Evaluator
             && IsMemberUse(place[1], env))
             throw CopyOfStruct(member.Name, at);
         return Rebuild(items, place.Position);
-    }
-
-    // (check-on-error parameter test expected expression), where any of the three that are code may await.
-    private async ValueTask<SExprBase> CheckOnErrorAsync(List form, Environment env)
-    {
-        try
-        {
-            return await Carry(EvalAsync(form[4], env, tail: false));
-        }
-        catch (EvalException e) when (e.InnerException is null)
-        {
-            if (IsTruthy(await Carry(EvalAsync(form[2], env, tail: false)))) throw;
-            return BlameArgument(form, await Carry(EvalAsync(form[3], env, tail: false)), env);
-        }
     }
 
     // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.

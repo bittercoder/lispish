@@ -172,7 +172,7 @@ public sealed partial class Evaluator
         code is List { IsEmpty: false, First: Symbol { Home: null } head } && bound.Contains(head.Name);
 
     // The symbols in a parameter list or pattern.
-    private static IEnumerable<string> NamesIn(SExprBase parameters) => parameters switch
+    internal static IEnumerable<string> NamesIn(SExprBase parameters) => parameters switch
     {
         Symbol symbol => [symbol.Name],
         List list => list.SelectMany(NamesIn),
