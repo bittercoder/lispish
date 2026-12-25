@@ -17,6 +17,9 @@ public sealed partial class Evaluator
 
     private sealed record Awaiting(bool Value, int Generation);
 
+    // The await that a form cannot wait for, if it has one, which is remembered for the same reason.
+    private sealed record Refusing(SExprBase? Await, int Generation);
+
     /// <summary>
     /// What is told of an error in an async function given to a delegate that returns nothing, as there is no task for
     /// it to be in. It is written to standard error unless this is set.
@@ -130,6 +133,7 @@ public sealed partial class Evaluator
                     && !IsRedefined(form, special, env))
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
+                    form.CheckNames?.Invoke(list);
                     switch (form.Waiting)
                     {
                         case Waiting.Await:
@@ -341,33 +345,40 @@ public sealed partial class Evaluator
     {
         if (!descriptor.MayRefuseAwait) return;
 
-        var expanded = Expanded(form, env, orUsing: false);
-        if (expanded is List code
-            && PartsMentionAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)),
-                orUsing: false, exceptValues: true))
-            throw CannotAwaitThere(form);
+        var generation = Volatile.Read(ref _macroGeneration);
+        if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation)
+        {
+            var refused = Expanded(form, env, orUsing: false) is List code
+                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), orUsing: false, exceptValues: true)
+                : null;
+            known = new Refusing(refused, generation);
+            PerEvaluator<List, Refusing>.Set(form, this, known);
+        }
+
+        if (known.Await is { } found) throw CannotAwaitThere(form, found.Position);
     }
 
-    private static EvalException CannotAwaitThere(List form)
+    private static EvalException CannotAwaitThere(List form, SourcePosition refused)
     {
         var name = ((Symbol)form.First).Name;
         return new EvalException($"await is not supported inside {name} yet", form.Position)
         {
+            // One that a macro made is not underlined, as it is not written here.
             Explain = at => new Diagnostic("Cannot await here")
             {
-                Primary = new Label(FirstAwait(form) is { } written && written != at ? written : default,
+                Primary = new Label(refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default,
                     $"{name} cannot wait for this"),
                 Hint = $"Await it before the {name}, and use the name of the result: (let (result (await ...)) ...)."
             }
         };
 
-        static SourcePosition? FirstAwait(List code)
+        static bool IsWrittenIn(List code, SourcePosition at)
         {
-            if (code is { IsEmpty: false, First: Symbol { Name: "await" }, Position.IsKnown: true }) return code.Position;
+            if (code.Position == at) return true;
             foreach (var item in code)
-                if (item is List list && FirstAwait(list) is { } found)
-                    return found;
-            return null;
+                if (item is List list && IsWrittenIn(list, at))
+                    return true;
+            return false;
         }
     }
 
@@ -485,9 +496,11 @@ public sealed partial class Evaluator
     private async ValueTask<SExprBase> ReifyAsync(List form, SpecialForm descriptor, Environment env)
     {
         RefuseAwaits(form, descriptor, env);
+        // The class is made first, so that a reify that cannot be made waits for nothing.
+        var made = Reading(form, env, ReifiedClass);
         var given = new System.Collections.Generic.List<SExprBase>();
         foreach (var argument in ReifyArguments(form)) given.Add(await Carry(EvalArgumentAsync(argument, env)));
-        return Reading(form, env, (written, scope) => EvalReify(written, scope, given));
+        return Reading(form, env, (written, scope) => Instantiate(written, scope, made, given));
     }
 
     // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.
@@ -780,74 +793,85 @@ public sealed partial class Evaluator
     }
 
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
-    private bool MentionsAwait(SExprBase code, bool orUsing = true)
+    private bool MentionsAwait(SExprBase code, bool orUsing = true) => AwaitIn(code, orUsing) is not null;
+
+    // The first of them; with orUsing, what else may have to wait counts too.
+    private SExprBase? AwaitIn(SExprBase code, bool orUsing)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
         switch (code)
         {
-            case VectorValue vector: return vector.Items.Any(item => MentionsAwait(item, orUsing));
-            case SetValue set: return set.Items.Any(item => MentionsAwait(item, orUsing));
-            case MapValue map: return map.Items.Any(e => MentionsAwait(e.Key, orUsing) || MentionsAwait(e.Value, orUsing));
+            case VectorValue vector: return FirstAwaitIn(vector.Items, orUsing);
+            case SetValue set: return FirstAwaitIn(set.Items, orUsing);
+            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), orUsing);
         }
 
-        if (code is not List { IsEmpty: false } list) return false;
+        if (code is not List { IsEmpty: false } list) return null;
 
         if (list.First is Symbol head)
         {
             // load is a function, so has no descriptor to say that it may have to wait.
-            if (head.Name == "await" || orUsing && head.Name == "load") return true;
+            if (head.Name == "await" || orUsing && head.Name == "load") return list;
             if (_forms.Find(head) is { } form)
             {
-                if (orUsing && form.MayWait) return true;
+                if (orUsing && form.MayWait) return list;
                 // A program's own function of the name may be what is called, and takes each argument as a value.
                 if (form.Redefinable != Redefinition.ByAnyBinding)
-                    return PartsMentionAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)),
-                        orUsing, exceptValues: false);
+                    return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), orUsing, exceptValues: false);
             }
         }
 
-        foreach (var item in list)
-            if (MentionsAwait(item, orUsing))
-                return true;
-        return false;
+        return FirstAwaitIn(list, orUsing);
+    }
+
+    private SExprBase? FirstAwaitIn(IEnumerable<SExprBase> items, bool orUsing)
+    {
+        foreach (var item in items)
+            if (AwaitIn(item, orUsing) is { } found)
+                return found;
+        return null;
     }
 
     // The same for the parts of a form from the given one on. What is a value may be left out of the question.
-    private bool PartsMentionAwait(List code, int from, PartMatcher matcher, bool orUsing, bool exceptValues)
+    private SExprBase? PartsAwait(List code, int from, PartMatcher matcher, bool orUsing, bool exceptValues)
     {
         var index = 0;
         foreach (var item in code)
         {
             if (index++ < from) continue;
             var part = matcher.Next(item);
-            bool found;
+            SExprBase? found;
             if (part.Parts is not null && item is List { IsEmpty: false } group)
             {
                 var (inside, first) = PartMatcher.ForGroup(part);
-                found = PartsMentionAwait(group, first, inside, orUsing, exceptValues);
+                found = PartsAwait(group, first, inside, orUsing, exceptValues);
             }
             else
                 found = part.Special switch
                 {
-                    PartSpecial.Template => UnquotesAwait(item, orUsing),
-                    PartSpecial.NameOrValue => !exceptValues && item is List && MentionsAwait(item, orUsing),
+                    PartSpecial.Template => UnquotedAwait(item, orUsing),
+                    PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, orUsing) : null,
                     _ => part.Role switch
                     {
-                        PartRole.Data or PartRole.Binds or PartRole.Deferred => false,
-                        PartRole.Value or PartRole.Argument when exceptValues => false,
-                        _ => MentionsAwait(item, orUsing)
+                        PartRole.Data or PartRole.Binds or PartRole.Deferred => null,
+                        PartRole.Value or PartRole.Argument when exceptValues => null,
+                        _ => AwaitIn(item, orUsing)
                     }
                 };
-            if (found) return true;
+            if (found is not null) return found;
         }
 
-        return false;
+        return null;
     }
 
-    private bool UnquotesAwait(SExprBase template, bool orUsing) =>
-        template is List { IsEmpty: false } list
-        && (list.First is Symbol { Name: "unquote" or "unquote-splicing" }
-            ? list.Rest.Any(item => MentionsAwait(item, orUsing))
-            : list.Any(item => UnquotesAwait(item, orUsing)));
+    private SExprBase? UnquotedAwait(SExprBase template, bool orUsing)
+    {
+        if (template is not List { IsEmpty: false } list) return null;
+        if (list.First is Symbol { Name: "unquote" or "unquote-splicing" }) return FirstAwaitIn(list.Rest, orUsing);
+        foreach (var item in list)
+            if (UnquotedAwait(item, orUsing) is { } found)
+                return found;
+        return null;
+    }
 }

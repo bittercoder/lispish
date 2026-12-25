@@ -168,7 +168,7 @@ public sealed partial class Evaluator
         var i = 0;
         foreach (var item in original)
             if (!ReferenceEquals(item, items[i++]))
-                return new List(items);
+                return Rebuild(items, original.Position);
         return original;
     }
 

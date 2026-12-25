@@ -68,13 +68,23 @@ public sealed partial class Evaluator
     private sealed record Require(string File, string Written, Symbol? Alias,
         System.Collections.Generic.List<Symbol> Refer, Dictionary<string, Symbol> Rename, bool Reload);
 
+    private const string RequireUsage =
+        "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
+
+    // For an async function, which evaluates what follows an option before the form is run.
+    private static void CheckRequireNames(List form)
+    {
+        for (var i = 2; i < form.Count; i += 2)
+            if (form[i] is not KeywordValue { Name: "reload" or "as" or "refer" or "rename" })
+                throw Misshapen(RequireUsage, form, form[i], "require has no such option here");
+    }
+
     private Require ReadRequire(List form, Environment env)
     {
-        const string usage = "require expects (require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])";
         // A module's name stands for its file, so (require acme.strings) is acme/strings.lsp.
         var requested = form.Count < 2 ? null : form[1] is Symbol { Package: null } named ? new StringValue(named.Name.Replace('.', '/') + ".lsp") : Eval(form[1], env);
         if (requested is not StringValue path || form.Count % 2 != 0)
-            throw Misshapen(usage, form);
+            throw Misshapen(RequireUsage, form);
         var byName = form[1] is Symbol;
         var reload = false;
 
@@ -99,7 +109,7 @@ public sealed partial class Evaluator
                     foreach (List pair in pairs) rename[((Symbol)pair[0]).Name] = (Symbol)pair[1];
                     break;
                 default:
-                    throw Misshapen(usage, form, form[i], "require has no such option here");
+                    throw Misshapen(RequireUsage, form, form[i], "require has no such option here");
             }
         }
 

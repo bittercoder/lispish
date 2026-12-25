@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ require-async-unknown-option.lsp:2:22
+  │
+2 │   (require "lib.lsp" :refr (await (go (list (quote x))))))
+  │                      ^^^^^ require has no such option here
+
+require is written:
+
+    (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])
+
+For example: (require "shapes.lsp" :as shapes)

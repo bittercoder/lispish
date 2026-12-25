@@ -28,21 +28,13 @@ public sealed partial class Evaluator
         var read = new QueryOptions();
         while (!options.IsEmpty)
         {
-            var option = options.First;
-            options = options.Rest;
-            var keyword = (option as KeywordValue)?.Name;
-            if (keyword is not null && flags.Contains(keyword))
+            var (keyword, expression) = NextOption(ref options, form, flags);
+            if (expression is null)
             {
                 read.Flags.Add(keyword);
                 continue;
             }
 
-            if (keyword is not ("match" or "skip" or "limit"))
-                throw new EvalException($"{form}: unknown option {option.ToSyntax()}", option.Position);
-            if (options.IsEmpty) throw new EvalException($"{form}: :{keyword} needs a value", option.Position);
-
-            var expression = options.First;
-            options = options.Rest;
             var value = Eval(expression, env);
             if (keyword == "match")
             {
@@ -60,5 +52,29 @@ public sealed partial class Evaluator
         }
 
         return read;
+    }
+
+    // The next option, and the code that follows it where it is not a flag. A name that is not an option is refused
+    // here, before anything is evaluated.
+    private static (string Keyword, SExprBase? Value) NextOption(ref List options, string form, string[] flags)
+    {
+        var option = options.First;
+        options = options.Rest;
+        var keyword = (option as KeywordValue)?.Name;
+        if (keyword is not null && flags.Contains(keyword)) return (keyword, null);
+
+        if (keyword is not ("match" or "skip" or "limit"))
+            throw new EvalException($"{form}: unknown option {option.ToSyntax()}", option.Position);
+        if (options.IsEmpty) throw new EvalException($"{form}: :{keyword} needs a value", option.Position);
+
+        var value = options.First;
+        options = options.Rest;
+        return (keyword, value);
+    }
+
+    // For an async function, which evaluates the values before the form is run.
+    private static void CheckOptionNames(List options, string form, params string[] flags)
+    {
+        while (!options.IsEmpty) NextOption(ref options, form, flags);
     }
 }

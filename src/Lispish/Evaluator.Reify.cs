@@ -33,7 +33,7 @@ public sealed partial class Evaluator
         }
     }
 
-    private SExprBase EvalReify(List form, Environment env) => EvalReify(form, env, null);
+    private SExprBase EvalReify(List form, Environment env) => Instantiate(form, env, ReifiedClass(form, env), null);
 
     // What is written for the base class's constructor, in (:extends Type (:args argument...)).
     private static IEnumerable<SExprBase> ReifyArguments(List form) => form.Rest.OfType<List>()
@@ -42,8 +42,8 @@ public sealed partial class Evaluator
         .Where(c => c is { IsEmpty: false, First: KeywordValue { Name: "args" } })
         .SelectMany(c => c.Rest);
 
-    // The arguments are those given, if they have been evaluated already, as ones that await are.
-    private SExprBase EvalReify(List form, Environment env, IReadOnlyList<SExprBase>? given)
+    // The class that the form makes an object of.
+    private Reified ReifiedClass(List form, Environment env)
     {
         var reader = new TypeReader(this, env, "reify");
         var clauses = form.Rest.OfType<List>()
@@ -58,6 +58,12 @@ public sealed partial class Evaluator
             byForm[types] = made;
         }
 
+        return made;
+    }
+
+    // The arguments are those given, if they have been evaluated already, as ones that await are.
+    private SExprBase Instantiate(List form, Environment env, Reified made, IReadOnlyList<SExprBase>? given)
+    {
         var functions = EvalMethods(made.Functions, env, new ClassScope { Type = made.Type });
         object[] entries = made.Entries
             .Select(e => (object)e.Shape(new MethodEntry(this, functions[e.Function])))

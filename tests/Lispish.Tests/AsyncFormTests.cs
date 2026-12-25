@@ -54,4 +54,67 @@ public partial class AsyncTests
         Assert.StartsWith(expected, error.Detail);
         Assert.True(error.Position.IsKnown);
     }
+
+    // An option that the form does not have is refused before what follows it is evaluated.
+    [Theory]
+    [InlineData("(reflect System.String :limt (nope (await (later 1))))", "reflect: unknown option :limt")]
+    [InlineData("(names :limt (nope (await (later 1))))", "names: unknown option :limt")]
+    [InlineData("(namespaces System :limt (nope (await (later 1))))", "namespaces: unknown option :limt")]
+    [InlineData("(types System.Text :limt (nope (await (later 1))))", "types: unknown option :limt")]
+    [InlineData("(require \"x.lsp\" :refr (nope (await (later 1))))", "require expects")]
+    [InlineData("(defclass C (:extends System.Object (:args (nope (await (later 1))))))", "defclass: ")]
+    public async Task Await_AfterAMisspelledOption_IsNotEvaluated(string body, string expected) =>
+        Assert.StartsWith(expected, (await Fails($"{Logging}(define-async (f) {body}) (f)")).Detail);
+
+    // What is underlined is the await that cannot be waited for, not one that is data or is run later.
+    [Theory]
+    [InlineData("`(1 (await 2)\n,(await (later 3)))")]
+    [InlineData("`(1 (await 2)\n,(await (my-identity (later 3))))")]
+    [InlineData("(defclass C (M (this) (await 2))\n(:attributes (System.Obsolete (await (later \"x\")))))")]
+    public async Task Await_Refused_IsTheOneUnderlined(string body)
+    {
+        var error = await Fails($"{Logging}(defmacro my-identity (x) x)\n(define-async (f)\n{body}) (f)");
+        var first = $"{Logging}(defmacro my-identity (x) x)\n(define-async (f)\n".Count(c => c == '\n') + 2; // after the line that Eval puts first
+        Assert.Contains($"line {first + 1}, column", DiagnosticRenderer.Render(error));
+    }
+
+    // The type is looked at before anything for its constructor is evaluated.
+    [Theory]
+    [InlineData("(reify (:extends System.String (:args (await (later (note \"made\"))))))")]
+    [InlineData("(reify (:extends System.Exception (:args (await (later (note \"made\")))) (NoSuch (this) 1)))")]
+    public async Task Await_ForAReifyThatCannotBeMade_IsNotEvaluated(string reify) =>
+        Assert.Equal("()", await Eval(
+            $"{Logging}(define-async (f) (try {reify} (catch System.Exception e nil)) " + Logged + ") (f)"));
+
+    // A macro that fails is not remembered as expanded, so shows whether the methods are looked through each time.
+    [Fact]
+    public async Task Await_InAReifyMadeAgain_DoesNotLookThroughItsMethodsAgain() =>
+        Assert.Equal("true", await Eval($"{Logging}" + """
+            (define expansions 0)
+            (defmacro broken () (set! expansions (+ expansions 1)) (throw (new System.Exception "broken")))
+            (define-async (f)
+              (reify (:extends System.Exception (:args (await (later "m"))) (ToString (this) (broken)))))
+            (define-async (g)
+              (await (f))
+              (let (once expansions)
+                (await (f))
+                (await (f))
+                (= once expansions)))
+            (g)
+            """));
+
+    // A macro defined afterwards may change the answer, so it is asked again.
+    [Fact]
+    public async Task Await_RefusedOnceAMacroAddsIt_IsNoticed()
+    {
+        var error = await Fails($"{Logging}" + """
+            (defmacro wait () 1)
+            (define-async (f) (await (later 0)) `(,(wait)))
+            (define (run) (f))
+            (define before (await (run)))
+            (defmacro wait () '(await (later 2)))
+            (run)
+            """);
+        Assert.Equal("await is not supported inside quasiquote yet", error.Detail);
+    }
 }

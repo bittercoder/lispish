@@ -79,18 +79,25 @@ internal static class CoreFormParts
         Clause("field", Data("[rest...]"))
     ];
 
-    /// <summary>The members of a type, and the clauses that hold some of them.</summary>
-    public static readonly FormPart[] Members =
+    // The clauses that hold members, with what a clause that extends may hold besides, and the members written bare.
+    private static FormPart[] MembersAnd(params FormPart[] extending) =>
     [
         Attributes,
-        Clause(":extends", [Data("type"), Clause(":args", Argument("[argument...]")), .. Declared, Method]),
+        Clause(":extends", [Data("type"), .. extending, .. Declared, Method]),
         Clause(":implements", [Data("type"), .. Declared, Method]),
         .. Declared
     ];
 
     /// <summary>The parts given, then the members of a type.</summary>
     public static FormPart[] WithMembers(string member, params FormPart[] first) =>
-        [.. first, .. Members, Method with { Name = member, Optional = true }];
+        [.. first, .. MembersAnd(), Method with { Name = member, Optional = true }];
+
+    /// <summary>The parts of reify, which alone has arguments for the base class's constructor in a clause.</summary>
+    public static FormPart[] ReifyParts =>
+    [
+        .. MembersAnd(Clause(":args", Argument("[argument...]"))),
+        Method with { Name = "clause", Optional = true }
+    ];
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>
     public static readonly FormPart Catch = Clause("catch",
