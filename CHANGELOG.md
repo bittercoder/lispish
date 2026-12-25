@@ -6,6 +6,8 @@
 
 - `lispish check`, `publish` and the editor report undefined names, and other mistakes, in the body of an endpoint,
   a `service`, a `go` block, `defserver`, `receive`, `select`, `match`, a flow and other forms that have a body.
+- `lispish upgrade` says when the files in `tests/` have no `deftest`, so `lispish test` would find no tests. The
+  error that `lispish test` gives for this says how to write them.
 
 ## 0.2.0
 

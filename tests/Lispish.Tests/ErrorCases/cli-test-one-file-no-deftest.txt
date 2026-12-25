@@ -2,4 +2,4 @@ error: No tests
 
 test: there are no tests: no file has a deftest
 
-Write (require lispish.testing :refer (deftest is)) and then (deftest "name" (is ...)).
+A check that stands alone, as in a script, is not counted: main.lsp has no deftest. Require the tests module with (require lispish.testing :refer (deftest is)) and put each check in a test, as in (deftest "adds" (is (= 3 (+ 1 2)))).

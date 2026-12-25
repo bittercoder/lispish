@@ -9,6 +9,11 @@ internal static class Testing
 {
     public const string Folder = "tests";
 
+    /// <summary>How the checks of a script are made into tests.</summary>
+    public const string HowToWrite =
+        "Require the tests module with (require lispish.testing :refer (deftest is)) and put each check in a test, "
+        + "as in (deftest \"adds\" (is (= 3 (+ 1 2)))).";
+
     /// <summary>Returns the exit code: 0 only if there are tests and every one passes.</summary>
     /// <param name="make">What makes an evaluator, which a host that adds forms of its own gives.</param>
     public static int Run(
@@ -78,8 +83,11 @@ internal static class Testing
             }
 
             if (passed + failed + unloaded + unseen == 0)
+            {
+                var first = Path.GetRelativePath(folder, files[0]).Replace('\\', '/');
                 throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
-                    "Write (require lispish.testing :refer (deftest is)) and then (deftest \"name\" (is ...)).");
+                    $"A check that stands alone, as in a script, is not counted: {first} has no deftest. {HowToWrite}");
+            }
             output.WriteLine(Summary(passed, failed, unloaded)
                              + (unseen > 0 ? $" {Suggest.Plural(unseen, "failure")} in the background." : ""));
             return failed + unloaded + unseen == 0 ? 0 : 1;

@@ -50,6 +50,30 @@ public sealed class UpgradeTests : IDisposable
     }
 
     [Fact]
+    public void Says_when_lispish_test_will_find_no_tests()
+    {
+        Project();
+        _folder.Write("tests/app.lsp", "(require \"../app.lsp\")\n(unless (= 1 1) (throw \"no\"))");
+
+        var (code, output, _) = Upgrade();
+
+        Assert.Equal(0, code);
+        Assert.EndsWith(
+            "lispish test runs only what is in a deftest, and no file in tests/ has one. Require the tests module with "
+            + "(require lispish.testing :refer (deftest is)) and put each check in a test, as in "
+            + "(deftest \"adds\" (is (= 3 (+ 1 2)))).\nNext: lispish check, then lispish test.", output);
+    }
+
+    [Fact]
+    public void Says_nothing_of_tests_that_use_deftest()
+    {
+        Project();
+        _folder.Write("tests/app.lsp", "(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is true))");
+
+        Assert.DoesNotContain("deftest", Upgrade().Output);
+    }
+
+    [Fact]
     public void Keeps_line_endings_and_a_byte_order_mark()
     {
         var path = _folder.Write("project.lsp", "");
