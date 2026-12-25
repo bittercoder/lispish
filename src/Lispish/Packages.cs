@@ -37,21 +37,32 @@ internal static class Packages
 
     /// <summary>Loads a package and its dependencies.</summary>
     /// <param name="folder">Where nuget.config is looked for, from here upwards.</param>
-    public static void Add(string id, string version, string folder)
+    public static void Add(string id, string version, string folder) => Add([(id, version)], folder);
+
+    /// <summary>
+    /// Loads several packages and their dependencies, restored together so that their versions are chosen together.
+    /// </summary>
+    /// <param name="folder">Where nuget.config is looked for, from here upwards.</param>
+    public static void Add(IReadOnlyList<(string Id, string Version)> packages, string folder)
     {
         lock (Loading)
         {
-            if (References.TryGetValue(id, out var existing))
+            var wanted = new SortedDictionary<string, string>(References, StringComparer.OrdinalIgnoreCase);
+            var added = new List<(string Id, string Version)>();
+            foreach (var (id, version) in packages)
             {
-                if (Normalised(existing) == Normalised(version)) return;
-                throw new EvalException(
-                    $"package: {id} {existing} is already loaded, so {version} cannot be", default);
+                if (wanted.TryGetValue(id, out var existing))
+                {
+                    if (Normalised(existing) == Normalised(version)) continue;
+                    throw new EvalException(
+                        $"package: {id} {existing} is already loaded, so {version} cannot be", default);
+                }
+
+                wanted[id] = version;
+                added.Add((id, version));
             }
 
-            var wanted = new SortedDictionary<string, string>(References, StringComparer.OrdinalIgnoreCase)
-            {
-                [id] = version
-            };
+            if (added.Count == 0) return;
             try
             {
                 Load(Build(wanted, folder));
@@ -62,7 +73,7 @@ internal static class Packages
                 throw new EvalException($"package: {e.Message}", default, e);
             }
 
-            References[id] = version;
+            foreach (var (id, version) in added) References[id] = version;
         }
     }
 
