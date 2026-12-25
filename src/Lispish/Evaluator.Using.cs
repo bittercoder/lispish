@@ -6,7 +6,7 @@ public sealed partial class Evaluator
 {
     private static Dictionary<string, SpecialForm> UsingForms => new()
     {
-        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.") { Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]), Parts = [P.Bindings(P.Value("value")), FormPart.Code("body...")], Waiting = Waiting.Using, MayWait = true }
+        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalUsing(form, context.KernelScope)), Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]), Parts = [P.Bindings(P.Value("value")), FormPart.Code("body...")], Waiting = Waiting.Using, MayWait = true }
     };
 
     // (using (name value...) body...) is let for things that must be disposed of, which happens to each, last first,

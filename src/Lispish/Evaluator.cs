@@ -8,7 +8,7 @@ namespace Lispish;
 /// <summary>
 /// A deliberately small evaluator: atoms evaluate to themselves, symbols are looked up in the environment, a list that
 /// starts with the name of a special form is run by that form, and any other list is a function call. The forms are in
-/// a <see cref="FormRegistry"/>; one is run by the code its descriptor carries, or else by a case here. A qualified
+/// a <see cref="FormRegistry"/>, and each is run by the code its descriptor carries. A qualified
 /// symbol such as <c>System.Math:PI</c> is a static member of a .NET type, and a name such as <c>.Length</c> that has no
 /// definition is an instance member of its first argument, or an extension method. Calls in tail position don't nest,
 /// so a function can loop by calling itself indefinitely.
@@ -230,63 +230,10 @@ public sealed partial class Evaluator
                 {
                     var context = new EvalContext(this, env);
                     form.Check?.Invoke(context, list);
-                    if (form.Evaluate is { } evaluate)
-                    {
-                        var step = evaluate(context, list);
-                        if (step.Scope is null) return Result(step.Expression);
-                        (expr, env) = (step.Expression, step.Scope);
-                        continue;
-                    }
-
-                    // The forms whose descriptors do not run them yet.
-                    switch (special.Name)
-                    {
-                        case "defrecord": return Result(EvalDefrecord(list, env));
-                        case "defexception": return Result(Reading(list, env, EvalDefexception));
-                        case "defclass": return Result(Reading(list, env, EvalDefclass));
-                        case "definterface": return Result(Reading(list, env, EvalDefinterface));
-                        case "reify": return Result(Reading(list, env, EvalReify));
-                        case "base": return Result(EvalBase(list, env));
-                        case "raise-event": return Result(EvalRaiseEvent(list, env));
-                        case "defgeneric": return Result(Reading(list, env, EvalDefgeneric));
-                        case "defmethod": return Result(Reading(list, env, EvalDefmethod));
-                        case "defprotocol": return Result(Reading(list, env, EvalDefprotocol));
-                        case "extend": return Result(Reading(list, env, EvalExtend));
-                        case "macroexpand-1":
-                        case "macroexpand":
-                        case "macroexpand-all":
-                            return Result(EvalMacroexpand(list, env, special.Name));
-                        case "async-lambda": return Result(EvalAsyncLambda(list, env));
-                        case "reflect": return Result(EvalReflect(list, env));
-                        case "namespaces": return Result(EvalNamespaces(list, env));
-                        case "types": return Result(EvalTypes(list, env));
-                        case "names": return Result(EvalNames(list, env));
-                        case "modules": return Result(EvalModules(list));
-                        case "new": return Result(EvalNew(list, env));
-                        case "mutable-dict": return Result(EvalDict(list, env));
-                        case "mutable-set": return Result(EvalHashSet(list, env));
-                        case "add!": return Result(EvalEvent(list, env, add: true));
-                        case "remove!": return Result(EvalEvent(list, env, add: false));
-                        case "raise-error": return Result(EvalRaiseError(list, env));
-                        case "check-on-error": return Result(EvalCheckOnError(list, env));
-                        case "using": return Result(EvalUsing(list, env));
-                        case "cast":
-                        case "as":
-                            var typed = EvalCast(list, env);
-                            return Result(typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value));
-                        case "typeof": return Result(EvalTypeof(list, env));
-                        case "defunion-types": return Result(EvalDefunionTypes(list, env));
-                        case "cond":
-                            expr = SelectClause(list, env);
-                            continue;
-                        case "let":
-                            (expr, env) = EnterLet(list, env);
-                            continue;
-                        // Falling out of the switch would call whatever the program has bound to the name.
-                        default:
-                            NativeForms.Require(false, "the special form {0} has nothing to run it", special.Name);
-                            break;
-                    }
+                    var step = form.Evaluate(context, list);
+                    if (step.Scope is null) return Result(step.Expression);
+                    (expr, env) = (step.Expression, step.Scope);
+                    continue;
                 }
 
                 if (list.Position.IsKnown) calledAt = list.Position;
@@ -456,7 +403,7 @@ public sealed partial class Evaluator
 
     // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
     // evaluated in tail position. If none is true the answer is nil.
-    private SExprBase SelectClause(List form, Environment env)
+    internal SExprBase SelectClause(List form, Environment env)
     {
         CheckCond(form, env);
         for (var clause = form.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
@@ -471,7 +418,7 @@ public sealed partial class Evaluator
 
     // (let (name value...) body...) binds the names one after another, then evaluates the body. All but the last body
     // expression are evaluated here; the last is returned, with its scope, to be evaluated in tail position.
-    private (SExprBase Last, Environment Scope) EnterLet(List form, Environment env)
+    internal Step EnterLet(List form, Environment env)
     {
         var bindings = LetBindings(form, env);
         var scope = env;
@@ -485,7 +432,7 @@ public sealed partial class Evaluator
         }
 
         if (bindings.IsEmpty) scope = new Environment(env); // the body's definitions stay inside the let
-        return (EvalAllButLast(form.Rest.Rest, scope), scope);
+        return new Step(EvalAllButLast(form.Rest.Rest, scope), scope);
     }
 
     private static List LetBindings(List form, Environment env) => form.Count >= 2 && form[1] is List bindings

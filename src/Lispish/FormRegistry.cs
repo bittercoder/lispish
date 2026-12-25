@@ -20,6 +20,8 @@ internal sealed class FormRegistry
     {
         var named = new Dictionary<string, Evaluator.SpecialForm>(forms, StringComparer.Ordinal);
         Names = [.. named.Keys];
+        foreach (var name in Names)
+            NativeForms.Require(named[name].Evaluate is not null, "the special form {0} has nothing to run it", name);
         var ids = Names.Select(Number).ToArray();
         _byId = new Evaluator.SpecialForm?[ids.DefaultIfEmpty().Max() + 1];
         for (var i = 0; i < ids.Length; i++) _byId[ids[i]] = named[Names[i]];

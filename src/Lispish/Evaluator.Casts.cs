@@ -13,6 +13,12 @@ public sealed partial class Evaluator
         return IsCast(code) ? EvalCast((List)code, env) : Eval(argument, env);
     }
 
+    private SExprBase EvalCastValue(List form, Environment env)
+    {
+        var typed = EvalCast(form, env);
+        return typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value);
+    }
+
     // (cast Type value) converts the value, and fails if it can't be. (as Type value) gives nil if the value isn't
     // already one, or can't be passed as one unchanged.
     private TypedValue EvalCast(List form, Environment env)

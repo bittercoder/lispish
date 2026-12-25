@@ -7,8 +7,8 @@ public sealed partial class Evaluator
     private static Dictionary<string, SpecialForm> WritingForms => new()
     {
         ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] },
-        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
-        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] }
+        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalEvent(form, context.KernelScope, add: true)), WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] },
+        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalEvent(form, context.KernelScope, add: false)), WrittenParts = ["event", "handler"], Parts = [P.Place("event"), P.Value("handler")] }
     };
 
     private static Dictionary<string, SpecialForm> ImportForms => new()

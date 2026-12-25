@@ -121,7 +121,8 @@ public class FormDescriptionTests
                 CoreFormParts.Group("list of names and values", FormPart.Data("name"), FormPart.Code("value")),
                 CoreFormParts.AnyClause("also", FormPart.Code("code...")),
                 FormPart.Code("body...")
-            ]
+            ],
+            Evaluate = static (_, _) => Step.Value(NilValue.Instance)
         };
         using var evaluator = With(mine);
         evaluator.EvalAll("(defmacro mac (v & more) v) (defmacro also (v & more) :expanded)");
@@ -137,7 +138,8 @@ public class FormDescriptionTests
     {
         var mine = new Evaluator.SpecialForm("(mine (also code))", "A test's form.")
         {
-            Parts = [CoreFormParts.AnyClause("also", FormPart.Code("code"))]
+            Parts = [CoreFormParts.AnyClause("also", FormPart.Code("code"))],
+            Evaluate = static (_, _) => Step.Value(NilValue.Instance)
         };
         using var evaluator = With(mine);
         evaluator.EvalAll("(defmacro mac (v & more) v)");

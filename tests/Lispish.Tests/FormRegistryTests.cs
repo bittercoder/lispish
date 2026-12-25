@@ -105,7 +105,7 @@ public class FormRegistryTests
     public void ARegistryHoldsAnyNumberOfForms()
     {
         var registry = Enumerable.Range(0, 300).Aggregate(Evaluator.CoreForms, (forms, i) =>
-            forms.With($"many-{i}", new Evaluator.SpecialForm($"(many-{i})", "A test's form.")));
+            forms.With($"many-{i}", Mine()));
         Assert.Equal(Evaluator.CoreForms.Names.Count + 300, registry.Names.Count);
         Assert.NotNull(registry.Find("many-299"));
         Assert.Null(Evaluator.CoreForms.Find("many-299"));
@@ -114,7 +114,7 @@ public class FormRegistryTests
     [Fact]
     public void ARegistryTakesManyFormsAtOnce()
     {
-        var mine = new Evaluator.SpecialForm("(mine)", "A test's form.");
+        var mine = Mine();
         var registry = Evaluator.CoreForms.With(
             new Dictionary<string, Evaluator.SpecialForm> { ["one-of-mine"] = mine, ["two-of-mine"] = mine },
             new Dictionary<string, Evaluator.SpecialForm> { ["three-of-mine"] = mine });
@@ -125,7 +125,7 @@ public class FormRegistryTests
 
     [Fact]
     public void ANameCannotBeRegisteredTwice() => Assert.Throws<ArgumentException>(() =>
-        Evaluator.CoreForms.With("if", new Evaluator.SpecialForm("(if)", "A test's form.")));
+        Evaluator.CoreForms.With("if", Mine()));
 
     [Theory]
     [InlineData("(names :special-form :match \"mine\")", "(#<special-form mine>)")]
@@ -262,36 +262,12 @@ public class FormRegistryTests
         Assert.Null(evaluator.ShapeError(form, [name]));
     }
 
-    [Theory]
-    [InlineData("if")]
-    [InlineData("do")]
-    [InlineData("and")]
-    [InlineData("or")]
-    [InlineData("lazy-seq")]
-    [InlineData("quote")]
-    [InlineData("quasiquote")]
-    [InlineData("unquote")]
-    [InlineData("unquote-splicing")]
-    [InlineData("define")]
-    [InlineData("lambda")]
-    [InlineData("defmacro")]
-    [InlineData("set!")]
-    [InlineData("try")]
-    [InlineData("throw")]
-    [InlineData("await")]
-    [InlineData("import")]
-    [InlineData("require")]
-    [InlineData("module")]
-    [InlineData("needs")]
-    public void TheControlAndKernelFormsRunFromTheRegistry(string name) =>
-        Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
-
     [Fact]
-    public void AFormWithNothingToRunItIsNotTakenForAFunction()
+    public void AFormWithNothingToRunItIsRefused()
     {
-        using var evaluator = WithForm("mine", new Evaluator.SpecialForm("(mine x)", "A test's form."));
-        var error = Assert.Throws<InvalidOperationException>(() => evaluator.EvalAll("(define (mine x) x) (mine 1)"));
-        Assert.Contains("the special form mine has nothing to run it", error.ToString());
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            Evaluator.CoreForms.With("mine", new Evaluator.SpecialForm("(mine x)", "A test's form.")));
+        Assert.Equal("the special form mine has nothing to run it", error.Message);
     }
 
     // EvalContext's way to the evaluator is for the kernel: the forms that are never anyone's but the language's. A
@@ -302,7 +278,11 @@ public class FormRegistryTests
         string[] kernel =
         [
             "quote", "quasiquote", "unquote", "unquote-splicing", "module", "needs", "if", "do", "define", "set!",
-            "lambda", "defmacro", "try", "throw", "await", "require", "import"
+            "lambda", "defmacro", "try", "throw", "await", "require", "import", "macroexpand-1", "macroexpand",
+            "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify", "base",
+            "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "async-lambda", "names", "modules",
+            "mutable-dict", "mutable-set", "defunion-types", "reflect", "namespaces", "types", "new", "add!",
+            "remove!", "cast", "as", "typeof", "raise-error", "check-on-error", "using", "let", "cond"
         ];
         var uses = Directory.EnumerateFiles(SourceFolder(), "*.cs", SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) != "EvalContext.cs")
