@@ -1,0 +1,9 @@
+error: Tests not run
+  ┌─ testing-run-as-script.lsp:3:1
+  │
+3 │ (deftest "adds" (is (= 3 (total 1 2))))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this test was not run
+
+run: nothing was tested: testing-run-as-script.lsp has tests, which lispish test runs
+
+Run lispish test testing-run-as-script.lsp.

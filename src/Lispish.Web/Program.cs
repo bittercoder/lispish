@@ -46,7 +46,7 @@ void Run()
     if (command is Command.Run run)
     {
         var color = DiagnosticRenderer.ColorsStandardError;
-        exitCode = Script.Run(run.Path, run.Arguments, Console.Error, evaluator, color);
+        exitCode = Script.Run(run.Path, run.Arguments, Console.Error, evaluator, color, program: "lispish-web");
         return;
     }
 
@@ -59,7 +59,11 @@ void Run()
     try
     {
         // Evaluated as files, as lispish does, so that a path written in one is from the folder it is in.
-        foreach (var file in files) evaluator.EvalFile(Path.GetFullPath(file));
+        foreach (var file in files)
+        {
+            evaluator.EvalFile(Path.GetFullPath(file));
+            Testing.RefuseTestsAlone(evaluator, Path.GetFullPath(file), file, "lispish-web");
+        }
 
         evaluator.ReportUnseenFailures();
     }

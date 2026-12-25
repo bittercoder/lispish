@@ -10,7 +10,7 @@ public static class Script
     /// <param name="json">Whether errors are written as <see cref="DiagnosticJson"/>, one to a line.</param>
     public static int Run(
         string path, IReadOnlyList<string> args, TextWriter errors, Evaluator? evaluator = null, bool color = false,
-        bool json = false)
+        bool json = false, string program = "lispish")
     {
         evaluator ??= new Evaluator();
         if (json)
@@ -47,6 +47,7 @@ public static class Script
             var file = project is null ? Path.GetFullPath(path) : Project.Open(project).Main;
             evaluator.EvalFile(file);
             evaluator.ReportUnseenFailures();
+            Testing.RefuseTestsAlone(evaluator, file, path, program);
             return 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)

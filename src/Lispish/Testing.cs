@@ -99,6 +99,40 @@ internal static class Testing
         }
     }
 
+    /// <summary>
+    /// Refuses, after running it, a file that only defines things and tests: running it tests nothing, and would pass
+    /// for tests that had passed.
+    /// </summary>
+    /// <param name="named">The file as it was asked for.</param>
+    internal static void RefuseTestsAlone(Evaluator evaluator, string file, string named, string program)
+    {
+        var text = File.ReadAllText(file);
+        SourcePosition first = default;
+        foreach (var form in Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text)))
+        {
+            if (form is not List { IsEmpty: false } list) continue;
+            var head = (list.First as Symbol)?.ToSyntax() ?? "";
+            if (head == "deftest" || head.EndsWith("/deftest", StringComparison.Ordinal))
+                first = first.IsKnown ? first : list.Position;
+            else if (head is not ("require" or "import" or "module" or "load") && !head.StartsWith("def", StringComparison.Ordinal))
+                return;
+        }
+
+        if (first.IsKnown && Registered(evaluator).Count > 0)
+        {
+            var message = $"run: nothing was tested: {named} has tests, which {program} test runs";
+            throw new EvalException(message, first)
+            {
+                Explain = _ => new Diagnostic("Tests not run")
+                {
+                    Primary = new Label(default, "this test was not run"),
+                    Text = message,
+                    Hint = $"Run {program} test {named}."
+                }
+            };
+        }
+    }
+
     private static Exception Known(Exception e) => e is EvalException or ParseException or IOException or UnauthorizedAccessException
         ? e
         : Evaluator.Unexpected(e, null, default);

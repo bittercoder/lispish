@@ -49,6 +49,27 @@ public sealed class ScriptTests : IDisposable
     public void Evaluates_each_expression_in_turn() =>
         Assert.Equal((0, "ab", ""), Run("(say \"a\")\n(say \"b\")"));
 
+    [Theory]
+    [InlineData("(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is false))")]
+    [InlineData("(require lispish.testing :as t)\n(t/deftest \"a\" (t/is false))")]
+    public void A_file_of_tests_is_not_run_in_silence(string source)
+    {
+        _folder.Write("main.lsp", source);
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal(1, code);
+        Assert.Contains("nothing was tested", errors);
+        Assert.Contains("lispish test ", errors);
+    }
+
+    // A program may keep tests beside what they test, or run them itself.
+    [Theory]
+    [InlineData("(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is true))\n(say \"ran\")")]
+    [InlineData("(require lispish.testing :refer (deftest is registered-tests))\n(deftest \"a\" (is true))\n(say (str \"ra\" \"n\"))\n(registered-tests)")]
+    public void A_program_with_tests_in_it_runs(string source) =>
+        Assert.Equal((0, "ran", ""), Run(source));
+
     [Fact]
     public void Gives_the_arguments_as_args() =>
         Assert.Equal((0, "xy", ""), Run("(doseq (a *args*) (say a))", "x", "y"));

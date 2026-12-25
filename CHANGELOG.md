@@ -8,6 +8,8 @@
   a `service`, a `go` block, `defserver`, `receive`, `select`, `match`, a flow and other forms that have a body.
 - `lispish upgrade` says when the files in `tests/` have no `deftest`, so `lispish test` would find no tests. The
   error that `lispish test` gives for this says how to write them.
+- Running a file that only holds tests and definitions, as `lispish tests/app.lsp`, is now an error that names
+  `lispish test`. It exited 0 having tested nothing.
 
 ## 0.2.0
 
