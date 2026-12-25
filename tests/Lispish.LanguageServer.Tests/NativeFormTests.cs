@@ -64,4 +64,31 @@ public class NativeFormTests
         var found = Ask("textDocument/documentSymbol", "^(def-twice width 21)\n").AsArray();
         Assert.Equal("width", (string?)Assert.Single(found)!["name"]);
     }
+
+    [Fact]
+    public void HoverGivesHowAFormIsWrittenAndWhatItDoes()
+    {
+        var said = Ask("textDocument/hover", "(for-ran^ge (i 0 3) 1)\n").ToJsonString();
+        Assert.Contains("[:by step]", said);
+        Assert.Contains("Evaluates the body with name bound", said);
+    }
+
+    [Theory]
+    [InlineData("(for-r^\n", "for-range")]
+    [InlineData("(for-range (index 0 3) (print ind^))\n", "index")]
+    [InlineData("(for-range (i 0 3) (unt^))\n", "until")]
+    public void CompletionKnowsAFormAndWhatItBinds(string marked, string offered)
+    {
+        var found = Ask("textDocument/completion", marked);
+        var items = found as JsonArray ?? found["items"]!.AsArray();
+        Assert.Contains(offered, items.Select(i => (string?)i!["label"]));
+    }
+
+    [Fact]
+    public void SignatureHelpMarksThePartAtTheCursor()
+    {
+        var found = Ask("textDocument/signatureHelp", "(for-range (i 0 3) :by ^)\n");
+        Assert.Equal(1, (int)found["activeParameter"]!);
+        Assert.Equal(ForRange.Form.Signature, (string?)found["signatures"]![0]!["label"]);
+    }
 }

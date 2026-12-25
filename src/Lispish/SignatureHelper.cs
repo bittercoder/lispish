@@ -43,7 +43,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
-            var active = list.Children.Skip(1).Count(c => c.End < cursor);
+            var active = ActivePart(evaluator.FormOf(name), text, list, cursor)
+                ?? list.Children.Skip(1).Count(c => c.End < cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
             var label = "(" + string.Join(" ", new[] { written }.Concat(parameters)) + ")";
@@ -61,6 +62,38 @@ public sealed class SignatureHelper(Evaluator evaluator)
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The parameter that is at the cursor in a host's form, whose signature has one for each of its parts: the part that
+    /// the item there is for, or that the next one would be. Null where counting what is written is all there is.
+    /// </summary>
+    internal static int? ActivePart(Evaluator.SpecialForm? form, string text, Node call, int cursor)
+    {
+        if (form is not { Native: not null, Parts: { Count: > 0 } parts }) return null;
+        var matcher = PartMatcher.ForForm(parts);
+        var at = 0;
+        foreach (var item in call.Children.Skip(1))
+        {
+            var keyword = item.Kind == NodeKind.Atom && text[item.Start] == ':' ? text[item.Start..item.End] : null;
+            var head = item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] }
+                ? text[first.Start..first.End]
+                : null;
+            var part = matcher.Next(keyword, head);
+            at = IndexOf(parts, matcher.Option ?? part);
+            if (item.End >= cursor) return at;
+        }
+
+        return IndexOf(parts, matcher.Next(null, null));
+
+        // What is beyond the parts leaves the last one in use.
+        static int IndexOf(IReadOnlyList<FormPart> parts, FormPart part)
+        {
+            for (var i = 0; i < parts.Count; i++)
+                if (ReferenceEquals(parts[i], part))
+                    return i;
+            return parts.Count - 1;
+        }
     }
 
     /// <summary>

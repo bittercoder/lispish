@@ -39,7 +39,8 @@ internal sealed partial class Server
             // Of two ways of writing a form, the one that fits is the one whose first part is a list if the first argument is.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var chosen = Math.Max(0, written.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList));
-            var active = list.Children.Skip(1).Count(c => c.End < offset);
+            var active = SignatureHelper.ActivePart(KnownForms.Find(name), text, list, offset)
+                ?? list.Children.Skip(1).Count(c => c.End < offset);
             var signatures = new JsonArray();
             foreach (var (written_name, shown) in written)
             {
