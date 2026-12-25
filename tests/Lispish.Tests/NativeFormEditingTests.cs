@@ -14,8 +14,19 @@ public class NativeFormEditingTests
         evaluator.DefineForm(ForRange.Form);
         evaluator.DefineForm(OtherForms.WithAll);
         evaluator.DefineForm(OtherForms.DefTwice);
+        evaluator.DefineForm(Note);
         return evaluator;
     }
+
+    // What is written after note is never run.
+    private static readonly NativeForm Note = new()
+    {
+        Signature = "(note text...)",
+        Doc = "Keeps what is written, and gives nil.",
+        Example = "(note a b)",
+        Parts = [FormPart.Data("text...")],
+        Run = static (_, _) => Step.Value(NilValue.Instance)
+    };
 
     private static string Checked(string source)
     {
@@ -59,6 +70,10 @@ public class NativeFormEditingTests
     [Fact]
     public void CheckDoesNotTakeAListOfPartsForACall() =>
         Assert.Equal("Checked 1 file: no problems.\n", Checked("(for-range (first 0 3) (print first))\n"));
+
+    [Fact]
+    public void CheckFindsNothingWrongInWhatIsOnlyData() =>
+        Assert.Equal("Checked 1 file: no problems.\n", Checked("(note (if) (let x) (first 1 2) (nope))\n"));
 
     // A program's own definition of the name is what the name means, so its arguments are ordinary code.
     [Fact]

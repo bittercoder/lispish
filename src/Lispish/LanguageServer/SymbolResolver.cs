@@ -65,6 +65,11 @@ internal sealed class SymbolResolver
     /// <summary>The words that start the clauses of a host's forms, which name nothing.</summary>
     public IReadOnlyList<TextRange> ClauseWords => _clauseWords;
 
+    private readonly HashSet<int> _data = [];
+
+    /// <summary>Whether the list starting at an offset is data of a host's form, and so is never run.</summary>
+    public bool IsData(int start) => _data.Contains(start);
+
     private SymbolResolver()
     {
     }
@@ -88,7 +93,7 @@ internal sealed class SymbolResolver
         // What the program defines by a name is what the name means, not a host's form of it.
         var own = Definitions.Find(text).Select(d => d.Name).ToHashSet();
         new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls, resolver._clauseWords, registry, own)
+                resolver._notCalls, resolver._clauseWords, resolver._data, registry, own)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -132,7 +137,8 @@ internal sealed class SymbolResolver
     }
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
-        HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, FormRegistry forms,
+        HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
+        FormRegistry forms,
         HashSet<string> own)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
@@ -727,7 +733,11 @@ internal sealed class SymbolResolver
             }
 
             // Nothing in a host's data is a call, however it is written.
-            if (form.Native && part.Role == PartRole.Data) NoCallsIn(item);
+            if (form.Native && part.Role == PartRole.Data)
+            {
+                NoCallsIn(item);
+                if (item is List && item.Position.IsKnown) onlyData.Add(index.Offset(item.Position));
+            }
             if (part.IsType) Reference(item, scope);
             // A word where the language's form has a list, as in (using x 1), is most likely a name that is not one.
             else if (part.Parts is not null && !form.Native) Walk(item, scope, top: false);
