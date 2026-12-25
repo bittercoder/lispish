@@ -59,6 +59,14 @@ public class EvaluatorBenchmarks
         _lazy = Parser.Parse("(first (drop 2000 (filter big? (map (lambda (n) (+ n 1)) (numbers-from 0)))))");
         _generic = Parser.Parse("(areas 20000 0)");
         _macros = Parser.Parse("(count-small 100000 0)");
+
+        Expect.Result(Fib22(), "17711");
+        Expect.Result(TailLoopIntegers(), "5000050000");
+        Expect.Result(TailLoopDoubles(), "50000.0");
+        Expect.Result(LazyPipeline(), "2101");
+        Expect.Result(GenericDispatch(), "480000");
+        Expect.Result(MacroLoop(), "4");
+        Expect.Result(NewMacroCall(), "1");
     }
 
     [Benchmark] public SExprBase Fib22() => _evaluator.Eval(_fib);
