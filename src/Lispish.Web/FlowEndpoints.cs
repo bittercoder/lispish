@@ -50,12 +50,20 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
         if (options.AllowRemote) return;
         foreach (var url in urls.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var host = new Uri(url.Replace("*", "0.0.0.0").Replace("+", "0.0.0.0")).Host;
-            if (host != "localhost" && !(IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address)))
-                throw new InvalidOperationException(
-                    $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote (:flows-remote true) to serve them there.");
+            if (IsOpen(url)) throw new InvalidOperationException(OnLoopbackOnly(url));
         }
     }
+
+    /// <summary>Whether other machines can reach what listens on a URL.</summary>
+    internal static bool IsOpen(string url)
+    {
+        var address = BindingAddress.Parse(url);
+        return !address.IsUnixPipe && !address.IsNamedPipe && address.Host != "localhost"
+            && !(IPAddress.TryParse(address.Host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip));
+    }
+
+    internal static string OnLoopbackOnly(string url) =>
+        $"The flow endpoints expose the inside of the program, so they are only served on loopback, not on {url}. Set AllowRemote (:flows-remote true) to serve them there.";
 
     private static bool IsLoopbackHost(string host) =>
         host == "localhost" || host.EndsWith(".localhost", StringComparison.Ordinal) || (IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address));
@@ -111,6 +119,9 @@ public sealed class FlowEndpoints(Evaluator evaluator, FlowEndpointOptions optio
     private async ValueTask<object?> Authorise(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var request = context.HttpContext.Request;
+        // Whatever the server listens on, which its configuration can change while it runs.
+        if (!options.AllowRemote && context.HttpContext.Connection.RemoteIpAddress is { } remote && !IPAddress.IsLoopback(remote))
+            return Results.Json(new { error = "the connection is not from loopback" }, statusCode: 403);
         // A page in a browser can reach loopback by rebinding its name or by posting across origins.
         if (!options.AllowRemote && !IsLoopbackHost(request.Host.Host))
             return Results.Json(new { error = "the Host is not loopback" }, statusCode: 403);

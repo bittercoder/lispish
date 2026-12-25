@@ -43,7 +43,9 @@ curl -X POST -H "Authorization: Bearer s3cret" -H "Content-Type: application/jso
 
 ## Security
 
-- **Loopback only.** `serve` throws for another address unless you give `:flows-remote true` (`AllowRemote`).
+- **Loopback only.** `serve` throws for another address unless you give `:flows-remote true` (`AllowRemote`). That
+  includes an address from ASP.NET Core's configuration, as in the [container image](installing.md). A connection from
+  another machine gets a 403.
 - **Token.** With `:flows-token` set, every request needs `Authorization: Bearer token`, or it gets a 401. Set one if
   you allow remote access. An empty token is an error.
 - **Control** is a separate switch, `:flows-control true` (`AllowControl`). Without it a control request gets a 403.

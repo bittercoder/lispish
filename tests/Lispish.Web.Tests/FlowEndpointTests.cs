@@ -48,13 +48,13 @@ public class FlowEndpointTests
 
     // lispish-web reports an EvalException against the source, and anything else crashes it with a stack trace.
     [Theory]
-    [InlineData("(serve :urls \"http://0.0.0.0:0\" :flows true)", ":flows-remote true")]
-    [InlineData("(serve :urls \"http://127.0.0.1:0\" :flows true :flows-token \"\")", "token is empty")]
+    [InlineData("(serve :urls \"http://0.0.0.0:0\" :flows true)", "serve: the flow endpoints are only served on loopback, not on http://0.0.0.0:0")]
+    [InlineData("(serve :urls \"http://127.0.0.1:0\" :flows true :flows-token \"\")", "serve: the :flows-token is empty, which would leave the flow endpoints open")]
     public void Serve_reports_refused_flow_options_as_a_Lispish_error(string source, string message)
     {
         using var evaluator = LispishWeb.NewEvaluator();
         var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
-        Assert.Contains(message, error.Message);
+        Assert.Equal(message, error.Detail);
     }
 
     [Fact]

@@ -18,12 +18,9 @@ jobs:
     outputs:
       version: ${{ steps.release.outputs.version }}
       prerelease: ${{ steps.release.outputs.prerelease }}
-      image-tags: ${{ steps.release.outputs.image-tags }}
     steps:
-      # Every tag is fetched, to know whether this release is the highest of its major and minor versions.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -76,15 +73,26 @@ jobs:
   images:
     needs: [version, test, pack]
     runs-on: ubuntu-latest
+    # One release's images at a time, in turn, with none cancelled: each sees the tags there are when it pushes, so an
+    # older one that is slow, or run again, leaves 1 and 1.2 on a newer one.
+    concurrency:
+      group: release-images
+      queue: max
     permissions:
       contents: read
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      # Every tag is fetched, to know whether this release is the highest of its major and minor versions.
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
       - uses: actions/download-artifact@v8
         with:
           name: packages
@@ -100,9 +108,13 @@ jobs:
           scripts/smoke-release.sh "$VERSION" images try
       - name: Push them to ghcr.io
         env:
-          IMAGE_TAGS: ${{ needs.version.outputs.image-tags }}
+          TAG: ${{ github.ref_name }}
           TOKEN: ${{ github.token }}
         run: |
+          # Worked out here, when this job has its turn, rather than when the release started.
+          released=$(node scripts/release-tags.mjs "$TAG")
+          echo "$released"
+          IMAGE_TAGS=${released##*image-tags=}
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # Nothing is run in the images' own stages, so the other processor needs no emulation.
           for image in lispish lispish-web; do
