@@ -9,7 +9,6 @@ internal sealed class NativeShape(NativeForm form)
         var found = parts.ToDictionary(p => p.Name, _ => new List<NativeNode>());
         var matcher = PartMatcher.ForForm(parts);
         FormPart? option = null; // the option whose keyword has just been met
-        var keyword = default(SExprBase);
 
         for (var rest = items; !rest.IsEmpty; rest = rest.Rest)
         {
@@ -20,7 +19,7 @@ internal sealed class NativeShape(NativeForm form)
             {
                 if (item is KeywordValue written1 && parts.FirstOrDefault(p => Spells(p, written1)) is { } named)
                 {
-                    (option, keyword) = (named, item);
+                    option = named;
                     if (rest.Rest.IsEmpty)
                         throw Wrong(written, item, "Missing part", $"{named.Name} has no value after it",
                             "nothing is written after this");

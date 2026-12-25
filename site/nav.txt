@@ -113,6 +113,7 @@ dotnet.md
 dotnet-types.md
 delegates.md
 embedding.md
+native-forms.md
 embedding-errors.md
 embedding-lifetime.md
 [Classes and interfaces]

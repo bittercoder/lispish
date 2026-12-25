@@ -158,6 +158,8 @@ public class NativeFormMistakeTests
         var thrown = Assert.Throws<EvalException>(() => evaluator.EvalAll("\n  (faulty :throws)"));
         Assert.Equal("faulty: the disk is full (line 2, column 3)", thrown.Message);
         Assert.IsType<InvalidOperationException>(thrown.InnerException);
+        Assert.Equal("1", evaluator.EvalAll(
+            "(try (faulty :throws) (catch System.InvalidOperationException e 1))").ToSyntax());
         var misused = Assert.Throws<EvalException>(() => evaluator.EvalAll("(faulty :asks)"));
         Assert.Equal("faulty: how is not a value: evaluate it with the context", misused.Detail);
     }

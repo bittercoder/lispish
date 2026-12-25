@@ -1,7 +1,7 @@
 # Embedding Lispish
 
 A .NET program can run Lispish: give it source, add functions written in C#, and call functions that the source
-defines. See also [errors in a host program](embedding-errors.md),
+defines. See also [errors in a host program](embedding-errors.md), [native forms](native-forms.md),
 [async code, processes and disposal](embedding-lifetime.md) and [serving HTTP](web-services.md#serving-from-c). The C# on
 these pages doesn't run in the browser.
 
