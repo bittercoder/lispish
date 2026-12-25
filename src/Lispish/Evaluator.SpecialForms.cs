@@ -95,6 +95,12 @@ public sealed partial class Evaluator
     /// <summary>How few and how many parts there are, and what a missing one of the first of them is called.</summary>
     internal sealed record Arity(int Fewest, int Most, params string[] Names);
 
+    // The form checked against its parts before it is run: that there are as many as it takes, and that no part's word
+    // is written where its value goes. The check is a delegate like any other, which the runtime can then inline, and
+    // holds the descriptor, which would otherwise have to be found each time.
+    internal static SpecialForm CheckedByParts(SpecialForm form) =>
+        form with { Check = (context, written) => context.CheckParts(written, form) };
+
     // Parts written as in a signature: "name...", any number of them; "[name]", one that may be left out.
     private static FormPart[] PartsAs(params string[] written) => [.. written.Select(w =>
     {
@@ -138,7 +144,7 @@ public sealed partial class Evaluator
         ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { UndescribedArity = new(1, int.MaxValue, "namespace") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = PartsAs() },
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Check = static (context, form) => context.CheckParts(form), Parts = PartsAs("body...") },
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Parts = PartsAs("body...") },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Parts = PartsAs("type", "[argument...]"), Example = "(new System.Text.StringBuilder \"a\")", WrittenParts = ["Type", "type"], Fits = static f => f.Length >= 2 && f[1] is Symbol },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
@@ -158,7 +164,7 @@ public sealed partial class Evaluator
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { UndescribedArity = new(1, int.MaxValue, "path"), Example = "(require \"shapes.lsp\" :as shapes)" },
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { UndescribedArity = new(1, int.MaxValue, "name") },
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [new("test"), new("value for when it is true") { Word = "then" }, new("value for when it is not") { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
+        ["if"] = CheckedByParts(new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Parts = [new("test"), new("value for when it is true") { Word = "then" }, new("value for when it is not") { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" }),
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("list of names and values", "body..."), Example = "(let (x 1 y 2) (+ x y))", WrittenParts = ["name", "value", "body"], Fits = static f => f.Length >= 3 && IsBindings(f[1]) },
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro, UndescribedArity = new(0, int.MaxValue), Example = "(cond (> x 0) :more true :none)" },
         ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), Parts = PartsAs("[expr...]"), WrittenParts = ["expr"] },

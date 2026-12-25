@@ -47,10 +47,8 @@ internal readonly struct EvalContext
     private readonly Evaluator _evaluator;
     private readonly Environment _scope;
 
-    private readonly Evaluator.SpecialForm _form; // the descriptor of the form that this is the context of
-
-    internal EvalContext(Evaluator evaluator, Environment scope, Evaluator.SpecialForm form) =>
-        (_evaluator, _scope, _form) = (evaluator, scope, form);
+    // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
+    internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
     public SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 
@@ -64,7 +62,7 @@ internal readonly struct EvalContext
     public SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
 
     /// <summary>A new scope inside this one.</summary>
-    public EvalContext Child() => new(_evaluator, new Environment(_scope), _form);
+    public EvalContext Child() => new(_evaluator, new Environment(_scope));
 
     /// <summary>Binds a name in this scope.</summary>
     public void Bind(Symbol name, SExprBase value)
@@ -73,15 +71,17 @@ internal readonly struct EvalContext
         _scope.Define(name.Name, value);
     }
 
-    /// <summary>
-    /// Raises the error for a form with more or fewer parts than its descriptor says, or with a part's word written
-    /// where its value goes.
-    /// </summary>
-    public void CheckParts(List form) => Evaluator.CheckParts(form, _form, _scope);
-
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
     public EvalException Misshapen(string message, List form) =>
-        Evaluator.Misshapen(message, form, descriptor: _form);
+        Evaluator.Misshapen(message, form,
+            descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head) : null);
+
+    /// <summary>
+    /// Raises the error for a form with more or fewer parts than the descriptor says, or with a part's word written
+    /// where its value goes.
+    /// </summary>
+    public void CheckParts(List form, Evaluator.SpecialForm descriptor) =>
+        Evaluator.CheckParts(form, descriptor, _scope);
 
     /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
     public SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);

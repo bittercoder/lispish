@@ -61,6 +61,8 @@ public sealed partial class Evaluator
     /// <summary>The special form this evaluator has by a name; null if it has none.</summary>
     internal SpecialForm? FormOf(string name) => _forms.Find(name);
 
+    internal SpecialForm? FormOf(Symbol head) => _forms.Find(head);
+
     /// <summary>What a name at the top level is, and for a function its parameters; null if it is not bound.</summary>
     internal (string Kind, string? Signature)? Describe(string name)
     {

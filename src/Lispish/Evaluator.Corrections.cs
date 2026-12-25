@@ -44,9 +44,17 @@ public sealed partial class Evaluator
         var rest = list.Rest;
         for (var i = 0; i < form.FirstWord && !rest.IsEmpty; i++) rest = rest.Rest;
         for (; !rest.IsEmpty; rest = rest.Rest)
-            if (rest.First is Symbol { Package: null } written && Array.IndexOf(form.Words, written.Name) >= 0
+            if (rest.First is Symbol { Package: null } written && Among(form.Words, written.Name)
                 && !env.TryLookup(written, out _))
                 return true;
+        return false;
+    }
+
+    // Array.IndexOf compares through a comparer, which is felt here.
+    private static bool Among(string[] words, string name)
+    {
+        foreach (var word in words)
+            if (word == name) return true;
         return false;
     }
 

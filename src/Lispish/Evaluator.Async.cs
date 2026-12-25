@@ -129,7 +129,7 @@ public sealed partial class Evaluator
                 if (head is Symbol { Package: null } special && _forms.Find(special) is { } form
                     && !IsRedefined(form, special, env))
                 {
-                    form.Check?.Invoke(new EvalContext(this, env, form), list);
+                    form.Check?.Invoke(new EvalContext(this, env), list);
                     switch (special.Name)
                     {
                         case "await":

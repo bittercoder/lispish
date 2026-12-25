@@ -225,7 +225,7 @@ public sealed partial class Evaluator
                 if (form is not null && special is not null
                     && (form.Redefinable == Redefinition.Never || !IsRedefined(form, special, env)))
                 {
-                    var context = new EvalContext(this, env, form);
+                    var context = new EvalContext(this, env);
                     form.Check?.Invoke(context, list);
                     if (form.Evaluate is { } evaluate)
                     {

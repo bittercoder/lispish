@@ -21,7 +21,7 @@ public sealed partial class Evaluator
 
         try
         {
-            if (special?.Check is { } check) check(new EvalContext(this, env, special), form);
+            special?.Check?.Invoke(new EvalContext(this, env), form);
             switch (head.Name)
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
@@ -29,6 +29,7 @@ public sealed partial class Evaluator
                     throw Misshapen("receive: needs a pattern to wait for, or an after", form,
                         label: "there is nothing to wait for",
                         hint: "Give a pattern and its result, as in (receive (list :done x) x).");
+                case "lazy-seq": LazyForms.RequireBody(form); break;
                 case "select" when form.Count == 1: throw NothingToWaitFor("select", "select needs at least one operation");
                 case "cond": CheckCond(form, env); break;
                 case "let":

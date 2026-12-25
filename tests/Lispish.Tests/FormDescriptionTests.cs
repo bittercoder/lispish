@@ -11,12 +11,12 @@ public class FormDescriptionTests
     private static Evaluator With(Evaluator.SpecialForm form) =>
         new(Core.Definitions, Evaluator.CoreForms.With("mine", form));
 
-    private static Evaluator.SpecialForm Mine() => new("(mine thing [other])", "A test's form.")
+    private static Evaluator.SpecialForm Mine() => Evaluator.CheckedByParts(new("(mine thing [other])", "A test's form.")
     {
         Parts = [new FormPart("thing"), new FormPart("other one") { Optional = true }],
         Example = "(mine 1)",
-        Check = static (context, form) => context.CheckParts(form)
-    };
+        Evaluate = static (_, _) => Step.Value(NilValue.Instance)
+    });
 
     private static string Shown(Evaluator evaluator, string source) =>
         DiagnosticRenderer.Render(Assert.Throws<EvalException>(() => evaluator.EvalAll(source))) + "\n";
@@ -104,7 +104,7 @@ public class FormDescriptionTests
         Assert.Empty(Evaluator.OtherShapeNames.Intersect(Evaluator.SpecialForms));
     }
 
-    private static Evaluator.SpecialForm Positional() => new("(mine first then [else])", "A test's form.")
+    private static Evaluator.SpecialForm Positional() => Evaluator.CheckedByParts(new("(mine first then [else])", "A test's form.")
     {
         Parts =
         [
@@ -112,9 +112,8 @@ public class FormDescriptionTests
             new FormPart("second") { Word = "then" },
             new FormPart("third") { Word = "else", Optional = true }
         ],
-        Check = static (context, form) => context.CheckParts(form),
         Evaluate = static (_, _) => Step.Value(new StringValue("ran"))
-    };
+    });
 
     [Theory]
     [InlineData("(mine)", "mine needs a first thing")]
