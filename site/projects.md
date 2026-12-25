@@ -41,9 +41,38 @@ The name comes straight after `project`. `:lispish` and `:main` are required, an
 `:main` is a path from the folder that holds `project.lsp`. It can't be a full path. Paths inside your program work as
 they do in any file: [`load` and `require`](loading.md) read them from the file they're written in.
 
-`:packages` lists each package as an id and a version, the same two strings that the
-[`package` form](dotnet.md) takes. They're restored together, so NuGet chooses their dependencies once for all of them.
-This needs the .NET SDK, and `nuget.config` files are read from the project's folder upwards.
+`:packages` lists each package as an id and a version, the same two strings that the `(package "id" "version")` form
+takes. They're restored together, so NuGet chooses their dependencies once for all of them. `nuget.config` files are read
+from the project's folder upwards.
+
+Restoring needs the .NET SDK. If you haven't run `lispish restore`, running the project restores into a cache in your
+user folder.
+
+## Restoring
+
+`lispish restore` downloads a project's packages into the project, so that it can run with no .NET SDK and no network:
+
+```sh
+lispish restore                  # the project in the current folder
+lispish restore path/to/todo
+```
+
+It writes two things beside `project.lsp`:
+
+| Path | Holds | Commit it |
+| --- | --- | --- |
+| `lispish.lock.json` | the version of every package, with those that others depend on | Yes |
+| `.lispish/packages` | the assemblies, with native libraries for each platform that the packages support | No |
+
+Later restores keep to the versions in the lock file, even for a version such as `"1.*"`. Changing `:packages` updates
+it. `lispish restore --locked` fails instead, which suits a build server.
+
+`lispish` and `lispish-web` use the folder while it matches `:packages` and the lock file. When it doesn't, they restore
+again if there's an SDK, using the lock file's versions. Without an SDK they stop with an error that says to run
+`lispish restore`. A `(package ...)` form in your program also works without an SDK if `lispish restore` fetched that
+version.
+
+The folder is for one version of .NET. Restore with the same release that runs the project.
 
 ## Versions
 
@@ -80,4 +109,5 @@ The [`lispish` image](installing.md#container-images) starts in `/app`. Mount a 
 docker run --rm -v "$PWD:/app" ghcr.io/bittercoder/lispish:0.1
 ```
 
-The `lispish-web` image has no .NET SDK. A project that lists `:packages` can't run in it.
+The `lispish-web` image has no .NET SDK. A project that lists `:packages` has to be
+[restored first](installing.md#a-web-program-in-a-container).

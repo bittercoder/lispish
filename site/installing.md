@@ -48,17 +48,22 @@ own tag, and there's no `latest` tag.
 
 ## A web program in a container
 
-Copy your program into `/app` and name the file to run:
+Make your program a [project](projects.md), restore it in the `lispish` image and copy it into `lispish-web`:
 
 ```dockerfile
 FROM ghcr.io/bittercoder/lispish:0.1 AS build
 COPY . .
-RUN lispish fmt --check .
+RUN lispish restore --locked
 
 FROM ghcr.io/bittercoder/lispish-web:0.1
 COPY --from=build /app .
-CMD ["server.lsp"]
 ```
+
+[`lispish restore`](projects.md#restoring) puts the project's NuGet packages in the folder, so the second image needs no
+SDK. Run `lispish restore` once yourself and commit `lispish.lock.json`, as `--locked` fails without it.
+
+The two images can be for different processors. The folder holds the native libraries that your packages have for each
+platform, such as x64 and Arm Linux.
 
 The image sets `ASPNETCORE_HTTP_PORTS` to 8080, so `(serve)` listens on that port on every address:
 
@@ -77,5 +82,5 @@ docker build -t hello .
 docker run --rm -p 8080:8080 hello
 ```
 
-The program runs as a user that can't write to `/app`. The `lispish-web` image has no .NET SDK, so a program that uses
-the `package` form can't run in it.
+The program runs as a user that can't write to `/app`. To run a file that isn't a project, name it with
+`CMD ["server.lsp"]`. A `package` form in such a file can't work, as there's no SDK to restore with.
