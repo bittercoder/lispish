@@ -61,6 +61,7 @@ internal static class CommandLine
                lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
+               lispish help [command]                      show this, or what one command takes
         """;
 
     private const string WebUsage = """
@@ -75,6 +76,7 @@ internal static class CommandLine
                lispish-web test [folder|project.lsp|file.lsp]
                                                            run tests, with the web forms
                lispish-web repl                            start the REPL
+               lispish-web help [command]                  show this, or what one command takes
         """;
 
     /// <param name="folder">The current folder.</param>
@@ -149,12 +151,54 @@ internal static class CommandLine
                 : made(given is [var path] ? path : ".");
         }
 
+        string[] commands = web
+            ? ["publish", "check", "test", "repl", "help"]
+            : ["new", "restore", "upgrade", "publish", "check", "test", "fmt", "repl", "help"];
+
+        // The lines of the usage that are about one command.
+        Command HelpFor(string command)
+        {
+            if (!commands.Contains(command)) return Wrong($"there is no {command} command");
+            var lines = usage.ReplaceLineEndings("\n").Split('\n');
+            var said = new List<string>();
+            var about = false;
+            foreach (var line in lines)
+            {
+                var text = line.StartsWith("usage: ", StringComparison.Ordinal) ? line[7..] : line.TrimStart();
+                if (text.StartsWith(name + " ", StringComparison.Ordinal))
+                    about = text[(name.Length + 1)..].Split(' ') is [var word, ..] && word == command;
+                if (about) said.Add(line);
+            }
+
+            said[0] = "usage: " + said[0].TrimStart();
+            return new Command.Say(string.Join('\n', said), 0);
+        }
+
+        // Whether a word names nothing: it is not written as a file, and there is none of that name.
+        bool Nothing(string word) =>
+            word.IndexOfAny(['.', '/', '\\']) < 0 && !Path.Exists(Path.Combine(folder, word));
+
+        Command Unknown(string word)
+        {
+            var near = Suggest.DidYouMean(Suggest.Similar(word, commands));
+            return Wrong($"there is no {word} command, and no file or folder of that name"
+                         + (near is null ? "" : $". {near}"));
+        }
+
+        if (args is [var asked, .. var after] && commands.Contains(asked) && asked != "help"
+            && after.Any(a => a is "--help" or "-h"))
+            return HelpFor(asked);
+
         Command command = args switch
         {
+            ["help"] => new Command.Say(usage, 0),
+            ["help", var about] => HelpFor(about),
+            ["help", ..] => Wrong("help takes one command"),
             ["upgrade", .. var given] => Upgrade(given),
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
+            ["fmt", ..] => Wrong("fmt is a command of lispish: run lispish fmt"),
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
             ["publish", .. var given] => Publish(given),
@@ -164,6 +208,7 @@ internal static class CommandLine
             ["--help" or "-h", ..] => new Command.Say(usage, 0),
             ["--version", ..] => new Command.Say($"{name} {LispishVersion.Current}", 0),
             [var first, ..] when first.StartsWith('-') => Wrong($"there is no {first} option"),
+            [var first, ..] when Nothing(first) => Unknown(first),
             [var first, .. var rest] when !web || Directory.Exists(first) || Project.Find(first) is not null =>
                 new Command.Run(first, rest),
             _ => new Command.RunFiles(args)

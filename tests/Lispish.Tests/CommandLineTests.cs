@@ -32,6 +32,45 @@ public sealed class CommandLineTests
         Assert.DoesNotContain("fmt", said.Text);
     }
 
+    [Fact]
+    public void Help_is_a_command_too()
+    {
+        Assert.Equal(Lispish("--help"), Lispish("help"));
+        Assert.Equal(Web("--help"), Web("help"));
+        Assert.Equal(Lispish("upgrade", "--help"), Lispish("help", "upgrade"));
+    }
+
+    [Theory]
+    [InlineData("upgrade", "usage: lispish upgrade [--to version] [folder|project.lsp]")]
+    [InlineData("check", "usage: lispish check [folder|project.lsp|file.lsp]")]
+    [InlineData("fmt", "usage: lispish fmt [--width columns] [--check] [file or folder ...]")]
+    public void A_command_says_what_it_takes(string command, string first)
+    {
+        foreach (var option in new[] { "--help", "-h" })
+        {
+            var said = Assert.IsType<Command.Say>(Lispish(command, option));
+            Assert.Equal(0, said.Status);
+            Assert.StartsWith(first, said.Text);
+            Assert.DoesNotContain("lispish new", said.Text);
+        }
+    }
+
+    [Fact]
+    public void A_program_is_given_its_own_help_option() =>
+        Assert.Equal(["--help"], Assert.IsType<Command.Run>(Lispish("app.lsp", "--help")).Arguments);
+
+    [Fact]
+    public void A_word_that_is_neither_a_command_nor_a_file_is_named()
+    {
+        Refused(Lispish("chek"), "lispish", "there is no chek command, and no file or folder of that name. Did you mean check?");
+        Refused(Web("serve"), "lispish-web", "there is no serve command, and no file or folder of that name");
+        Refused(Web("fmt", "."), "lispish-web", "fmt is a command of lispish: run lispish fmt");
+        Refused(Lispish("help", "nothing"), "lispish", "there is no nothing command");
+        // What is written as a file is one, there or not.
+        Assert.IsType<Command.Run>(Lispish("missing.lsp"));
+        Assert.IsType<Command.Run>(Lispish("./missing"));
+    }
+
     // Every project is given one version, so what these tests were built as is what lispish was.
     private static string Built => typeof(CommandLineTests).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];

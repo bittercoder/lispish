@@ -10,3 +10,4 @@ usage: lispish-web                                 run the project here, or star
        lispish-web test [folder|project.lsp|file.lsp]
                                                    run tests, with the web forms
        lispish-web repl                            start the REPL
+       lispish-web help [command]                  show this, or what one command takes

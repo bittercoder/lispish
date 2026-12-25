@@ -16,3 +16,4 @@ usage: lispish                                     run the project here, or star
        lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
        lispish fmt [--width columns] [--check] [file or folder ...]
                                                    format files, or standard input
+       lispish help [command]                      show this, or what one command takes

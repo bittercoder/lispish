@@ -10,6 +10,8 @@
   error that `lispish test` gives for this says how to write them.
 - Running a file that only holds tests and definitions, as `lispish tests/app.lsp`, is now an error that names
   `lispish test`. It exited 0 having tested nothing.
+- `lispish help` and `lispish help upgrade` work, as does `--help` after a command. A word that is neither a command
+  nor a file is reported as such, rather than as a file that can't be found.
 
 ## 0.2.0
 
