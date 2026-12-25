@@ -60,17 +60,27 @@ internal sealed class SymbolResolver
     /// <summary>Whether the list starting at an offset is a pattern, or the after of a receive, rather than a call.</summary>
     public bool IsNotACall(int start) => _notCalls.Contains(start);
 
+    private readonly HashSet<int> _clauseWords = [];
+
+    /// <summary>
+    /// Whether the name starting at an offset is the word that starts a clause of a form that is walked by its parts,
+    /// and so names nothing.
+    /// </summary>
+    public bool IsClauseWord(int start) => _clauseWords.Contains(start);
+
     private SymbolResolver()
     {
     }
 
     /// <summary>A resolver for a document, or null if the text does not parse.</summary>
-    public static SymbolResolver? TryCreate(string text)
+    /// <param name="forms">The forms there are, where a host has added to the language's.</param>
+    public static SymbolResolver? TryCreate(string text, FormRegistry? forms = null)
     {
-        IReadOnlyList<SExprBase> forms;
+        var registry = forms ?? Evaluator.CoreForms;
+        IReadOnlyList<SExprBase> parsed;
         try
         {
-            forms = Parser.ParseAll(text);
+            parsed = Parser.ParseAll(text);
         }
         catch (ParseException)
         {
@@ -78,9 +88,11 @@ internal sealed class SymbolResolver
         }
 
         var resolver = new SymbolResolver();
+        // What the program defines by a name is what the name means, not a host's form of it.
+        var own = Definitions.Find(text).Select(d => d.Name).ToHashSet();
         new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls)
-            .WalkTopLevel(forms);
+                resolver._notCalls, resolver._clauseWords, registry, own)
+            .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
@@ -123,7 +135,8 @@ internal sealed class SymbolResolver
     }
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
-        HashSet<int> patternHeads, HashSet<int> notCalls)
+        HashSet<int> patternHeads, HashSet<int> notCalls, HashSet<int> clauseWords, FormRegistry forms,
+        HashSet<string> own)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -208,6 +221,13 @@ internal sealed class SymbolResolver
             if (list.Position.IsKnown) notCalls.Add(index.Offset(list.Position));
         }
 
+        private void NoCallsIn(SExprBase data)
+        {
+            if (data is not List { IsEmpty: false } list) return;
+            NotACall(list);
+            foreach (var item in list) NoCallsIn(item);
+        }
+
         private void Declare(SExprBase node, Scope scope, bool parameter = false)
         {
             if (node is not Symbol symbol || RangeOf(symbol) is not { } range) return;
@@ -279,9 +299,26 @@ internal sealed class SymbolResolver
                 case Symbol: Reference(node, scope); return;
                 case List { IsEmpty: false } list:
                     var items = list.ToArray();
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null
-                        && Special(head.Name, items, scope, top))
-                        return;
+                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
+                    {
+                        var form = forms.Find(head);
+                        // A host's form of a name is never one of those below, whatever it is called.
+                        if (form is { Native: not null })
+                        {
+                            if (!own.Contains(head.Name))
+                            {
+                                ByParts(form, list, items, scope, top);
+                                return;
+                            }
+                        }
+                        else if (Special(head.Name, items, scope, top)) return;
+                        else if (form is { Scopes: true })
+                        {
+                            ByParts(form, list, items, scope, top);
+                            return;
+                        }
+                    }
+
                     WalkAll(items, scope);
                     return;
             }
@@ -293,17 +330,6 @@ internal sealed class SymbolResolver
             var count = items.Length;
             switch (head)
             {
-                case "quote":
-                    Reference(items[0], scope);
-                    return true;
-                case "quasiquote":
-                    Reference(items[0], scope);
-                    foreach (var item in items.Skip(1)) Unquoted(item, scope);
-                    return true;
-                case "lambda" or "async-lambda" when count >= 2:
-                    Reference(items[0], scope);
-                    Function(items[1], items, 2, scope);
-                    return true;
                 case "=>" when count >= 2:
                     Reference(items[0], scope);
                     Function(items[1], items, 2, scope);
@@ -312,7 +338,7 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     Define(items, scope, top);
                     return true;
-                case "defmacro" or "defpattern" when count >= 3:
+                case "defpattern" when count >= 3:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     Function(items[2], items, 3, scope);
@@ -328,10 +354,6 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     InterfaceMembers(items.Skip(2), scope);
-                    return true;
-                case "defgeneric" or "defrecord" or "defexception" or "defprotocol" when count >= 2:
-                    Reference(items[0], scope);
-                    DeclareGlobal(items[1], declaration: top);
                     return true;
                 case "defunion" when count >= 2:
                     // The union and each of its cases are defined for the whole document; their fields are data.
@@ -397,11 +419,6 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     Members(items.Skip(1), scope);
                     return true;
-                case "let" or "using" when count >= 2 && items[1] is List bindings:
-                    Reference(items[0], scope);
-                    var body = Pairs(bindings, scope, selfCalling: head == "let");
-                    WalkBody(items, 2, body);
-                    return true;
                 case "if-let" or "when-let" when count >= 2 && items[1] is List { Count: 2 } pair:
                     Reference(items[0], scope);
                     Walk(pair.ElementAt(1), scope, top: false);
@@ -439,10 +456,6 @@ internal sealed class SymbolResolver
                     Walk(items[1], scope, top: false);
                     Reference(items[2], scope, UseKind.Member);
                     WalkAll(items.Skip(3), scope);
-                    return true;
-                case "try":
-                    Reference(items[0], scope);
-                    foreach (var item in items.Skip(1)) Clause(item, scope);
                     return true;
                 case "extend" when count >= 3:
                     Reference(items[0], scope);
@@ -623,45 +636,6 @@ internal sealed class SymbolResolver
             else WalkAll(items.Skip(2), scope);
         }
 
-        // (name value ...), each name bound for what follows. A function sees its own name, to call itself.
-        private Scope Pairs(List bindings, Scope scope, bool selfCalling)
-        {
-            var items = bindings.ToArray();
-            for (var i = 0; i + 1 < items.Length; i += 2)
-            {
-                var isFunction = selfCalling && items[i + 1] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" } };
-                var next = new Scope(scope);
-                if (isFunction)
-                {
-                    Declare(items[i], next);
-                    Walk(items[i + 1], next, top: false);
-                }
-                else
-                {
-                    Walk(items[i + 1], scope, top: false);
-                    Declare(items[i], next);
-                }
-
-                scope = next;
-            }
-
-            return items.Length == 0 ? new Scope(scope) : scope;
-        }
-
-        private void Clause(SExprBase item, Scope scope)
-        {
-            if (item is List { Count: >= 3, First: Symbol { Name: "catch", Package: null } } clause && scope.Find("catch") is null)
-            {
-                var parts = clause.ToArray();
-                Reference(parts[0], scope);
-                Walk(parts[1], scope, top: false);
-                var inner = new Scope(scope);
-                Declare(parts[2], inner);
-                WalkBody(parts, 3, inner);
-            }
-            else Walk(item, scope, top: false);
-        }
-
         // Inside a quasiquote only what is unquoted is code.
         private void Unquoted(SExprBase template, Scope scope)
         {
@@ -671,6 +645,130 @@ internal sealed class SymbolResolver
             else
                 foreach (var item in list) Unquoted(item, scope);
         }
+
+        // ---- forms that are walked by their parts
+
+        private void ByParts(Evaluator.SpecialForm form, List list, SExprBase[] items, Scope scope, bool top)
+        {
+            var parts = form.PartsOf(list);
+            Reference(items[0], scope);
+            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.Native is not null), scope);
+        }
+
+        // Where the form is written, which a value is evaluated in, and what of the form matters to all its parts.
+        private readonly record struct Walked(Scope Around, bool Top, bool Native);
+
+        // The items of a list from one on, matched against parts. It gives the scope with what they bind.
+        private Scope Items(SExprBase[] items, int from, PartMatcher matcher, Walked form, Scope scope)
+        {
+            SExprBase? waiting = null; // a name that the next item does not see, unless it makes a function
+            for (var i = from; i < items.Length; i++)
+            {
+                var item = items[i];
+                var part = matcher.Next(item);
+                if (part == PartMatcher.Beyond) continue;
+                if (part.BoundAfterNext)
+                {
+                    waiting = item;
+                    continue;
+                }
+
+                var name = waiting;
+                waiting = null;
+                if (name is not null && MakesFunction(item)) (scope, name) = (Bound(name, scope), null);
+
+                // Consecutive items of a part that repeats are a body, in which a define can be used from anywhere.
+                if (part is { Repeats: true, Role: PartRole.Code, Parts: null, Special: PartSpecial.None })
+                {
+                    var body = new List<SExprBase> { item };
+                    var following = matcher;
+                    while (i + 1 < items.Length && following.Next(items[i + 1]) == part)
+                    {
+                        matcher = following;
+                        body.Add(items[++i]);
+                    }
+
+                    // A scope of its own only where the form made one, as a define in the body of a try is seen after it.
+                    var within = part.IsDeferred || scope != form.Around ? new Scope(scope) : scope;
+                    WalkBody([.. body], 0, within);
+                }
+                else scope = Item(item, part, form, scope);
+
+                if (name is not null) scope = Bound(name, scope);
+            }
+
+            if (waiting is not null) scope = Bound(waiting, scope);
+            return scope;
+        }
+
+        private Scope Item(SExprBase item, FormPart part, Walked form, Scope scope)
+        {
+            if (part.IsDefinition)
+            {
+                // What a host's form defines in a body is local to it, as what define names there is.
+                if (form.Native && !form.Top) Declare(item, form.Around);
+                else DeclareGlobal(item, declaration: form.Top);
+                return scope;
+            }
+
+            if (part.IsNameList) return Names(item, part, scope);
+            if (part.Role == PartRole.Binds) return Bound(item, scope);
+            if (part.Parts is not null && item is List { IsEmpty: false } list)
+            {
+                var (matcher, from) = PartMatcher.ForGroup(part);
+                var inside = list.ToArray();
+                NotACall(list);
+                if (from == 1)
+                {
+                    // The word of a host's clause names nothing. That of the language's is coloured as a call is.
+                    if (!form.Native) Reference(inside[0], scope);
+                    else if (inside[0] is Symbol word && RangeOf(word) is { } range) clauseWords.Add(range.Start);
+                }
+
+                var within = Items(inside, from, matcher, form, part.PassesOnBinds ? new Scope(scope) : scope);
+                return part.PassesOnBinds ? within : scope;
+            }
+
+            // Nothing in a host's data is a call, however it is written.
+            if (form.Native && part.Role == PartRole.Data) NoCallsIn(item);
+            if (part.IsType) Reference(item, scope);
+            else if (part.Special == PartSpecial.Template) Unquoted(item, scope);
+            else if (part.Role == PartRole.Code) Walk(item, scope, top: false);
+            // A value is evaluated before the form is run, where it is written, but for those the language evaluates as
+            // it comes to them.
+            else if (part.Role == PartRole.Value) Walk(item, part.ByForm ? scope : form.Around, top: false);
+            return scope;
+        }
+
+        // The scope with the name written here, or unchanged if no name is.
+        private Scope Bound(SExprBase name, Scope scope)
+        {
+            var inner = new Scope(scope);
+            Declare(name, inner);
+            return inner;
+        }
+
+        // A list of names, where (name default) may be written among parameters and then the default is code.
+        private Scope Names(SExprBase names, FormPart part, Scope scope)
+        {
+            var inner = new Scope(scope);
+            if (part.Parts is null || names is not List list) DeclareAll(names, inner);
+            else
+                foreach (var each in list)
+                {
+                    if (each is List { IsEmpty: false } pair)
+                    {
+                        DeclareAll(pair.First, inner);
+                        WalkAll(pair.Rest, inner);
+                    }
+                    else DeclareAll(each, inner);
+                }
+
+            return inner;
+        }
+
+        private bool MakesFunction(SExprBase value) =>
+            value is List { IsEmpty: false, First: Symbol { Package: null } head } && forms.Find(head) is { MakesFunction: true };
 
         // ---- the members of a class or reify
 

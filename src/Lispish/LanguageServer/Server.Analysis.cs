@@ -61,7 +61,7 @@ internal sealed partial class Server
         var result = Diagnostics.Of(text);
         if (result.Count > 0) return result;
         AddFlowProblems(result, text);
-        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver)
+        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text, KnownForms) is not { } resolver)
             return result;
 
         var index = new TextIndex(text);
@@ -98,7 +98,7 @@ internal sealed partial class Server
     // The checks again on the document with its macros expanded, reporting only what lies inside an argument as written.
     private void AnalyseExpansion(Expansion expansion, Report add)
     {
-        if (SymbolResolver.TryCreate(expansion.Text) is not { } resolver) return;
+        if (SymbolResolver.TryCreate(expansion.Text, KnownForms) is not { } resolver) return;
         var file = expansion.File;
         var syntax = Syntax.Of(expansion.Text);
         var uses = resolver.Uses.ToList();
@@ -525,7 +525,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var result = new JsonArray();
-        if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver) return result;
+        if (!_inlayHintsEnabled || _workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text, KnownForms) is not { } resolver) return result;
         var index = new TextIndex(text);
         var range = parameters["range"]!;
         var from = index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!);

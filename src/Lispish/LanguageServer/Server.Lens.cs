@@ -21,7 +21,7 @@ internal sealed partial class Server
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var index = new TextIndex(text);
         var result = new JsonArray();
-        foreach (var d in Definitions.Find(text).Where(d => d.SymbolKind != 6))
+        foreach (var d in Definitions.Find(text, KnownForms).Where(d => d.SymbolKind != 6))
             result.Add(new JsonObject
             {
                 ["range"] = index.Range(d.NameStart, d.NameEnd),
@@ -107,7 +107,7 @@ internal sealed partial class Server
         var uri = (string)parameters!["textDocument"]!["uri"]!;
         var text = TextOf(parameters);
         if (_workspace.Find(uri) is not { } file
-            || SymbolResolver.TryCreate(text)?.Resolve(CursorOffset(new TextIndex(text), parameters)) is not { IsLocal: false } resolution
+            || SymbolResolver.TryCreate(text, KnownForms)?.Resolve(CursorOffset(new TextIndex(text), parameters)) is not { IsLocal: false } resolution
             || _crossFile.OriginOf(file, resolution.Name) is not { File.IsBuiltIn: false } origin
             || FunctionNamed(origin.File, origin.Name) is not { } definition)
             return null;
@@ -143,7 +143,7 @@ internal sealed partial class Server
     private JsonNode? OutgoingCalls(JsonNode? parameters)
     {
         var result = new JsonArray();
-        if (ItemTarget(parameters) is not var (file, definition) || SymbolResolver.TryCreate(file.Text) is not { } resolver) return result;
+        if (ItemTarget(parameters) is not var (file, definition) || SymbolResolver.TryCreate(file.Text, KnownForms) is not { } resolver) return result;
         var index = new TextIndex(file.Text);
         var callees = new List<(FileInfo File, Definition Callee, JsonArray Ranges)>();
         foreach (var use in resolver.Uses.Where(u => !u.IsLocal && !u.IsDeclaration && definition.Start <= u.Range.Start && u.Range.End <= definition.End

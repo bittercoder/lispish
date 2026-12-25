@@ -11,7 +11,7 @@ internal sealed partial class Server
         var text = TextOf(parameters);
         var index = new TextIndex(text);
         var offset = CursorOffset(index, parameters);
-        var resolution = SymbolResolver.TryCreate(text)?.Resolve(offset)
+        var resolution = SymbolResolver.TryCreate(text, KnownForms)?.Resolve(offset)
             ?? throw new RpcException(RpcException.RequestFailed, "There is no name here to rename");
         var at = resolution.Occurrences.First(o => o.Range.Start <= offset && offset <= o.Range.End);
         // A name that other files write is renamed in all of them, so its writing is just the name after any alias.
@@ -114,7 +114,7 @@ internal sealed partial class Server
 
     // Renames in a copy and reads it again: every place must still mean exactly one thing together, which is not so if the
     // new name is already in use in the scope, would capture a use of another binding, or would be captured by one.
-    private static void CheckMeaning(string text, List<TextRange> places, string oldName, string newName)
+    private void CheckMeaning(string text, List<TextRange> places, string oldName, string newName)
     {
         var delta = newName.Length - oldName.Length;
         var renamed = text;
@@ -122,7 +122,7 @@ internal sealed partial class Server
             renamed = renamed[..place.Start] + newName + renamed[place.End..];
         var shifted = places.Select((p, i) => new TextRange(p.Start + delta * i, p.Start + delta * i + newName.Length)).ToList();
 
-        var again = SymbolResolver.TryCreate(renamed)?.Resolve(shifted[0].Start);
+        var again = SymbolResolver.TryCreate(renamed, KnownForms)?.Resolve(shifted[0].Start);
         if (again is not null && again.Occurrences.Select(o => o.Range).SequenceEqual(shifted)) return;
 
         var clash = again is not null && again.Occurrences.Count > shifted.Count

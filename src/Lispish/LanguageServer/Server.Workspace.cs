@@ -18,7 +18,7 @@ internal sealed partial class Server
     // Where the global name at an offset of an open document comes from, if it is defined in or imported from a file of the workspace.
     private Origin? OriginAt(string uri, int offset)
     {
-        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is not { IsLocal: false } resolution)
+        if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(file.Text, KnownForms)?.Resolve(offset) is not { IsLocal: false } resolution)
             return null;
         return _crossFile.OriginOf(file, resolution.Name, offset);
     }
@@ -26,7 +26,7 @@ internal sealed partial class Server
     // As OriginAt, but a name imported under :rename is its own origin in the file that renamed it.
     private Origin? NameOriginAt(string uri, int offset)
     {
-        if (_workspace.Find(uri) is { } file && SymbolResolver.TryCreate(file.Text)?.Resolve(offset) is { IsLocal: false } resolution
+        if (_workspace.Find(uri) is { } file && SymbolResolver.TryCreate(file.Text, KnownForms)?.Resolve(offset) is { IsLocal: false } resolution
             && _crossFile.LocalNameOf(file, resolution.Name) is { } local)
             return local;
         // A built-in module's names are not followed into it.

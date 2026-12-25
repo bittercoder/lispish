@@ -48,7 +48,7 @@ internal sealed partial class Server
             return CodeActions.For(uri, text,
                 index.Offset((int)range["start"]!["line"]!, (int)range["start"]!["character"]!),
                 index.Offset((int)range["end"]!["line"]!, (int)range["end"]!["character"]!),
-                FindingsOf(uri, text));
+                FindingsOf(uri, text), KnownForms);
         };
         _requests["textDocument/semanticTokens/full"] = parameters => SemanticTokens(parameters, range: false);
         _requests["textDocument/semanticTokens/range"] = parameters => SemanticTokens(parameters, range: true);
@@ -67,9 +67,9 @@ internal sealed partial class Server
         if (index.TokenAt(offset) is not var (start, end)) return null;
         var name = text[start..end];
         // A local name goes to its binding, which a global of the same name does not hide from the walk.
-        var (from, to) = SymbolResolver.TryCreate(text)?.Resolve(offset) is { Declaration: { } declaration }
+        var (from, to) = SymbolResolver.TryCreate(text, KnownForms)?.Resolve(offset) is { Declaration: { } declaration }
             ? (declaration.Range.Start, declaration.Range.End)
-            : Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
+            : Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition
                 ? (definition.NameStart, definition.NameEnd)
                 : (-1, -1);
         var uri = (string)parameters["textDocument"]!["uri"]!;
@@ -85,7 +85,7 @@ internal sealed partial class Server
     {
         var text = TextOf(parameters);
         var index = new TextIndex(text);
-        return SymbolResolver.TryCreate(text)?.Resolve(CursorOffset(index, parameters)) is { } resolution
+        return SymbolResolver.TryCreate(text, KnownForms)?.Resolve(CursorOffset(index, parameters)) is { } resolution
             ? (resolution, index)
             : null;
     }
@@ -127,8 +127,17 @@ internal sealed partial class Server
 
     // The language's own names are known to an evaluator, which is made when first needed as it takes a moment.
     private Evaluator? _evaluator;
-    private Func<Evaluator> _make = () => new Evaluator();
-    private Evaluator Evaluator => _evaluator ??= _make();
+    private Func<Evaluator>? _make;
+
+    /// <summary>What makes the evaluator that is asked what names and forms there are, which a host may add to.</summary>
+    internal Func<Evaluator> Make
+    {
+        init => _make = value;
+    }
+    private Evaluator Evaluator => _evaluator ??= _make?.Invoke() ?? new Evaluator();
+
+    // Only a host adds forms, so without one the language's are all there are, and no evaluator need be made for them.
+    private FormRegistry KnownForms => _make is null ? Evaluator.CoreForms : Evaluator.Forms;
 
     private JsonNode? Hover(JsonNode? parameters)
     {
@@ -152,7 +161,7 @@ internal sealed partial class Server
     // What a name means, as a one-line detail and markdown: a definition in the text, one imported from the workspace, or a built-in.
     private (string Detail, string Markdown)? Describe(string text, Origin? origin, string name)
     {
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
+        if (Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind != 6) is { } definition)
         {
             var signature = definition.Signature(text);
             return (signature, $"```lispish\n{signature}\n```\n{definition.Form}");

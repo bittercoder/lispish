@@ -58,6 +58,9 @@ public sealed partial class Evaluator
         .Where(n => n.Kind is "record-type" or "type-alias")
         .Select(n => (n.Name, n.Kind == "type-alias" ? "class" : n.Kind));
 
+    /// <summary>The forms this evaluator has, which editing help goes by.</summary>
+    internal FormRegistry Forms => _forms;
+
     /// <summary>The special form this evaluator has by a name; null if it has none.</summary>
     internal SpecialForm? FormOf(string name) => _forms.Find(name);
 

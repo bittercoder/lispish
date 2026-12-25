@@ -87,7 +87,7 @@ internal sealed class CrossFile(Workspace workspace)
             foreach (var (file, require) in workspace.Importers(exporter))
             {
                 if (require.IsLoad && exporter.ModuleName is not null) continue;
-                if (SymbolResolver.TryCreate(file.Text) is not { } resolver) continue;
+                if (SymbolResolver.TryCreate(file.Text, workspace.Forms()) is not { } resolver) continue;
                 foreach (var referred in require.Refer.Where(r => r.Name == name))
                 {
                     // Under a :rename the original name is only written in the require; elsewhere the name means something else.
@@ -111,7 +111,7 @@ internal sealed class CrossFile(Workspace workspace)
             }
         }
 
-        if (SymbolResolver.TryCreate(origin.File.Text) is { } own)
+        if (SymbolResolver.TryCreate(origin.File.Text, workspace.Forms()) is { } own)
             foreach (var o in own.Globals(origin.Name)) Add(origin.File, o.Range, o.IsDeclaration, true);
         Visit(origin.File, origin.Name, true);
         return sites;

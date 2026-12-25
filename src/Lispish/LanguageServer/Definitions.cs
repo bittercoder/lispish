@@ -20,10 +20,10 @@ internal static class Definitions
     private const int Class = 5, Method = 6, Interface = 11, Function = 12, Variable = 13, Struct = 23;
 
     /// <summary>The definitions in the order written; none if the text does not parse.</summary>
-    public static IReadOnlyList<Definition> Find(string text) => TryFind(text) ?? [];
+    public static IReadOnlyList<Definition> Find(string text, FormRegistry? forms = null) => TryFind(text, forms) ?? [];
 
     /// <summary>The definitions in the order written, or null if the text does not parse.</summary>
-    public static IReadOnlyList<Definition>? TryFind(string text)
+    public static IReadOnlyList<Definition>? TryFind(string text, FormRegistry? known = null)
     {
         IReadOnlyList<SExprBase> forms;
         try
@@ -45,18 +45,30 @@ internal static class Definitions
                 continue;
             }
 
-            if (form is not List { Count: >= 2 } list || list.First is not Symbol { Package: null } head
-                || KindOf(head.Name, list) is not { } kind
-                || NameOf(list.ElementAt(1)) is not Symbol { } name || !name.Position.IsKnown)
+            if (form is not List { Count: >= 2 } list || list.First is not Symbol { Package: null } head)
                 continue;
+            var (kind, written) = known?.Find(head) is { Native: not null } native
+                ? ((int?)Variable, Defined(native.PartsOf(list), list))
+                : (KindOf(head.Name, list), NameOf(list.ElementAt(1)));
+            if (kind is not { } || written is not Symbol name || !name.Position.IsKnown) continue;
 
             var start = index.Offset(list.Position);
             var nameStart = index.Offset(name.Position);
             if (Parser.EndOfExpression(text, start) is not { } end) continue;
-            found.Add(new Definition(name.Name, head.Name, kind, nameStart, nameStart + name.Name.Length, start, end));
+            found.Add(new Definition(name.Name, head.Name, kind.Value, nameStart, nameStart + name.Name.Length, start, end));
         }
 
         return found;
+    }
+
+    // The name that a host's form defines, by the part that says so.
+    private static SExprBase? Defined(IReadOnlyList<FormPart>? parts, List form)
+    {
+        var matcher = PartMatcher.ForForm(parts);
+        foreach (var item in form.Rest)
+            if (matcher.Next(item).IsDefinition)
+                return item;
+        return null;
     }
 
     // A union is a name, and each case a record of its own, so that their accessors and tests are known.
@@ -78,11 +90,11 @@ internal static class Definitions
         }
     }
 
-    public static JsonArray Symbols(string text)
+    public static JsonArray Symbols(string text, FormRegistry? forms = null)
     {
         var index = new TextIndex(text);
         var result = new JsonArray();
-        foreach (var d in Find(text))
+        foreach (var d in Find(text, forms))
             result.Add(new JsonObject
             {
                 ["name"] = d.Name,

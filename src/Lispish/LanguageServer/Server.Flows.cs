@@ -170,9 +170,9 @@ internal sealed partial class Server
 
     // ---- outline
 
-    private static JsonArray WithFlowSymbols(string text)
+    private JsonArray WithFlowSymbols(string text)
     {
-        var symbols = Definitions.Symbols(text);
+        var symbols = Definitions.Symbols(text, KnownForms);
         var index = new TextIndex(text);
         foreach (var form in Flows.Find(text))
         {

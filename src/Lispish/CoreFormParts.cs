@@ -28,7 +28,7 @@ internal static class CoreFormParts
 
     /// <summary>The bindings of let and using, whose names are bound after them.</summary>
     public static FormPart Bindings(FormPart value) =>
-        Group("list of names and values", Binds("name") with { BoundAfterNext = true }, value) with { PassesOnBinds = true };
+        Group("list of names and values", Binds("name") with { BoundAfterNext = true, BoundAs = "let name" }, value) with { PassesOnBinds = true };
 
     /// <summary>A list that starts with the word, of which there may be any number, wherever they are written.</summary>
     public static FormPart AnyClause(string head, params FormPart[] after) =>
@@ -37,8 +37,14 @@ internal static class CoreFormParts
     /// <summary>An option, which is what is written after the keyword, and is taken as it is written.</summary>
     public static FormPart Option(string keyword) => FormPart.Option(keyword, PartRole.Data);
 
+    /// <summary>The name of what the form defines, which is taken as it is written.</summary>
+    public static FormPart Definition(string written) => Data(written) with { IsDefinition = true };
+
+    /// <summary>A list of names that are bound in what follows it, as the parameters of a macro are.</summary>
+    public static FormPart NameList(string written) => Binds(written) with { IsNameList = true };
+
     // The parameters of a function, where (name default) may be written after &optional and &key.
-    public static FormPart Parameters(string written) => Binds(written) with
+    public static FormPart Parameters(string written) => NameList(written) with
     {
         Parts = [Group("[parameter...]", Data("name"), Deferred("default"))]
     };
@@ -91,8 +97,8 @@ internal static class CoreFormParts
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>
     public static readonly FormPart Catch = AnyClause("catch",
-        Group("pattern", Data("type"), Code("[property and value...]")),
-        Binds("name"), Code("[body...]"));
+        Group("pattern", Data("type") with { IsType = true }, Code("[property and value...]")) with { IsType = true },
+        Binds("name") with { BoundAs = "caught error" }, Code("[body...]"));
 
     public static readonly FormPart Finally = AnyClause("finally", Code("[body...]"));
 }

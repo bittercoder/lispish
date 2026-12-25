@@ -17,10 +17,13 @@ internal sealed class TestClient : IDisposable
     private readonly Thread _server;
     private int _nextId;
 
-    public TestClient()
+    /// <param name="make">What makes the server's evaluator, which a host that adds forms of its own gives.</param>
+    public TestClient(Func<Evaluator>? make = null)
     {
         _client = new JsonRpc(_fromServer, _toServer);
-        var server = Server = new Server(new JsonRpc(_toServer, _fromServer));
+        var server = Server = make is null
+            ? new Server(new JsonRpc(_toServer, _fromServer))
+            : new Server(new JsonRpc(_toServer, _fromServer)) { Make = make };
         _server = new Thread(() => ExitCode = server.Run()) { IsBackground = true };
         _server.Start();
         new Thread(() =>

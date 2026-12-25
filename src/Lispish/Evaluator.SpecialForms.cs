@@ -33,6 +33,7 @@ public sealed partial class Evaluator
                 _words = value is null ? [] : [.. value.Select(p => p.Word).OfType<string>()];
                 _firstWord = value?.TakeWhile(p => p.Word is null).Count() ?? 0;
                 _mayRefuse = value is null || value.Any(RefusesAwait);
+                _scopes = value?.Any(SaysOfNames) == true;
                 (_shape, _valuesAt) = ShapeOfValues(value);
                 Recount();
             }
@@ -65,6 +66,7 @@ public sealed partial class Evaluator
         private readonly IReadOnlyList<FormPart>? _parts;
         private readonly Arity? _arity;
         private readonly bool _mayRefuse = true;
+        private readonly bool _scopes;
         private readonly ValueShape _shape;
         private readonly int _valuesAt;
         private int _fewest;
@@ -95,6 +97,16 @@ public sealed partial class Evaluator
 
         /// <summary>Whether it makes a function, which may call itself by the name it is bound to.</summary>
         internal bool MakesFunction { get; init; }
+
+        /// <summary>
+        /// Whether its parts say something of names: that it binds or defines some, or that some of what is written in
+        /// it is not code. Editing help walks such a form by its parts.
+        /// </summary>
+        internal bool Scopes => _scopes || Native is not null;
+
+        private static bool SaysOfNames(FormPart part) =>
+            part.Role == PartRole.Binds || part.IsDefinition || part.IsQuoted || part.Special == PartSpecial.Template
+            || part.Parts?.Any(SaysOfNames) == true;
 
         /// <summary>Whether it has a part that an await may be written in and yet not be waited for before the form.</summary>
         internal bool MayRefuseAwait => _mayRefuse;
@@ -221,16 +233,16 @@ public sealed partial class Evaluator
 
     private static Dictionary<string, SpecialForm> TypeForms => new()
     {
-        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefrecord(form, context.KernelScope)), Example = "(defrecord book (title author))", WrittenParts = ["name", "field", "fields"], Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Data("name"), FormPart.Data("list of fields")] },
-        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefexception)), Parts = [FormPart.Data("name"), FormPart.Data("[rest...]")], Arity = new(2, 4, "name", "list of fields") },
+        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefrecord(form, context.KernelScope)), Example = "(defrecord book (title author))", WrittenParts = ["name", "field", "fields"], Fits = static f => f.Length == 3 && f[1] is Symbol && f[2] is List, Parts = [P.Definition("name"), FormPart.Data("list of fields")] },
+        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefexception)), Parts = [P.Definition("name"), FormPart.Data("[rest...]")], Arity = new(2, 4, "name", "list of fields") },
         ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefclass)), Redefinable = Redefinition.ByModuleMacro, Parts = [.. P.WithMembers("more", FormPart.Data("name"))] },
         ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalDefinterface)), Parts = [.. P.WithMembers("member", FormPart.Data("name"))] },
         ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalReify)), Parts = [.. P.ReifyParts], Arity = Arity.Unchecked, Waiting = Waiting.Reify },
         ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalBase(form, context.KernelScope)), Parts = [FormPart.Data(".Method"), P.Argument("object"), P.Argument("[argument...]")] },
         ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalRaiseEvent(form, context.KernelScope)), Parts = [P.Value("object"), FormPart.Data("name of the event"), P.Argument("[argument...]")] },
-        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefgeneric)), Parts = [FormPart.Data("name"), FormPart.Data("list of parameters"), FormPart.Data("[doc]")] },
-        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefmethod)), Redefinable = Redefinition.ByModuleMacro, Parts = [FormPart.Data("name"), FormPart.Binds("list of parameters"), P.Deferred("body...")] },
-        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefprotocol)), Parts = [FormPart.Data("name"), FormPart.Data("[signature...]")] },
+        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefgeneric)), Parts = [P.Definition("name"), FormPart.Data("list of parameters"), FormPart.Data("[doc]")] },
+        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefmethod)), Redefinable = Redefinition.ByModuleMacro, Parts = [FormPart.Data("name"), P.NameList("list of parameters"), P.Deferred("body...")] },
+        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, EvalDefprotocol)), Parts = [P.Definition("name"), FormPart.Data("[signature...]")] },
         ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Evaluate = static (context, form) => Step.Value(Reading(form, context.KernelScope, context.KernelEvaluator.EvalExtend)), Parts = [FormPart.Data("type"), P.Value("protocol"), P.Group("[method...]", FormPart.Data("name"), P.Parameters("list of parameters"), P.Deferred("[body...]"))] }
     };
 

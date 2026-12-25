@@ -77,6 +77,26 @@ public sealed record FormPart(string Name)
 
     internal PartSpecial Special { get; init; }
 
+    /// <summary>
+    /// Whether the name written here is defined where the form is written, as what define names is, rather than only in
+    /// what follows it in the form. Editors go by it. See <see cref="Defines"/>.
+    /// </summary>
+    public bool IsDefinition { get; init; }
+
+    // The rest of what only editing help asks of a part: nothing that runs code reads it.
+
+    // What completion calls a name that the part binds, where that is more than a name or a parameter.
+    internal string? BoundAs { get; init; }
+
+    // For a list of names, such as parameters, rather than one name.
+    internal bool IsNameList { get; init; }
+
+    // For Data that names a type.
+    internal bool IsType { get; init; }
+
+    // For Data in which nothing is a name in scope.
+    internal bool IsQuoted { get; init; }
+
     // For a Value of a form of the language, which evaluates it itself when it comes to it, and so may let it see what
     // was bound before it, as do and using do. It is only an async function that evaluates it first.
     internal bool ByForm { get; init; }
@@ -123,6 +143,9 @@ public sealed record FormPart(string Name)
 
     /// <summary>A name that the form binds. See <see cref="PartRole.Binds"/>.</summary>
     public static FormPart Binds(string written) => Written(PartRole.Binds, written);
+
+    /// <summary>A name that the form defines where it is written. See <see cref="IsDefinition"/>.</summary>
+    public static FormPart Defines(string written) => Binds(written) with { IsDefinition = true };
 
     /// <summary>
     /// A list made of the parts given, each written once, as the (name from to) of a loop. What a <see cref="Binds"/>

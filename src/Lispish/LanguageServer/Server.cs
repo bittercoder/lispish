@@ -32,6 +32,7 @@ internal sealed partial class Server
             return null;
         };
         _notifications["exit"] = _ => _exit = true;
+        _workspace.Forms = () => KnownForms;
         RegisterDocumentHandlers();
         RegisterFeatures();
         RegisterWorkspaceHandlers();

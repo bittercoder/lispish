@@ -53,6 +53,37 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
                     return parts[i];
         }
 
+        return NextByPlace();
+    }
+
+    /// <summary>
+    /// The same, for what is read from text that may not parse: an atom as it is written, or else the word that a list
+    /// starts with, or neither.
+    /// </summary>
+    public FormPart Next(string? atom, string? head)
+    {
+        if (parts is null) return Undescribed;
+        if (_option is { } option)
+        {
+            _option = null;
+            return option;
+        }
+
+        foreach (var part in parts)
+            if (part.Placement == PartPlacement.Option && part.Name == atom)
+            {
+                _option = part;
+                return Beyond;
+            }
+            else if (part.Placement == PartPlacement.Clause && part.Name == head)
+                return part;
+
+        return NextByPlace();
+    }
+
+    private FormPart NextByPlace()
+    {
+        if (parts is null) return Undescribed;
         while (_next < parts.Count && !parts[_next].Positional) _next++;
         if (_next == parts.Count)
         {

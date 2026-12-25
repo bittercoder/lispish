@@ -21,6 +21,21 @@ public static class OtherForms
         }
     };
 
+    /// <summary><c>(def-twice name value)</c> defines the name, where the form is written, as twice the value.</summary>
+    public static NativeForm DefTwice { get; } = new()
+    {
+        Signature = "(def-twice name value)",
+        Doc = "Defines the name as twice the value.",
+        Example = "(def-twice width 21)",
+        Parts = [FormPart.Defines("name"), FormPart.Value("value")],
+        Run = static (context, call) =>
+        {
+            var twice = new IntValue(2 * call["value"].As<IntValue>("Give a whole number.").Value);
+            context.Bind(call["name"], twice);
+            return Step.Value(twice);
+        }
+    };
+
     /// <summary><c>(twice-over function x)</c> calls the function with x, and then with what that gave.</summary>
     public static NativeForm TwiceOver { get; } = new()
     {

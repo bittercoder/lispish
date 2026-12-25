@@ -5,7 +5,8 @@ namespace Lispish.LanguageServer;
 /// <summary>The quick fixes and small refactors offered for a range of a document.</summary>
 internal static class CodeActions
 {
-    public static JsonArray For(string uri, string text, int start, int end, IReadOnlyList<Finding> findings)
+    public static JsonArray For(
+        string uri, string text, int start, int end, IReadOnlyList<Finding> findings, FormRegistry forms)
     {
         var index = new TextIndex(text);
         var actions = new JsonArray();
@@ -53,7 +54,7 @@ internal static class CodeActions
             && text[head.Start..head.End] == "module" && exports.Children.Count > 0)
         {
             var exported = exports.Children.Skip(1).Select(c => text[c.Start..c.End]).ToHashSet();
-            foreach (var definition in Definitions.Find(text).Where(d => d.SymbolKind != 6 && Touches(d.Start, d.End)))
+            foreach (var definition in Definitions.Find(text, forms).Where(d => d.SymbolKind != 6 && Touches(d.Start, d.End)))
             {
                 if (exported.Contains(definition.Name)) continue;
                 var at = exports.Children[^1].End;

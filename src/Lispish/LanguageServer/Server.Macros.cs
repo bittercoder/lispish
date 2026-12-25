@@ -76,7 +76,7 @@ internal sealed partial class Server
             current = builder.ToString();
             map = [.. next];
             changed = true;
-            if (SymbolResolver.TryCreate(current) is not { } created) { failed = true; break; }
+            if (SymbolResolver.TryCreate(current, KnownForms) is not { } created) { failed = true; break; }
             resolver = created;
             syntax = Syntax.Of(current);
         }
@@ -87,7 +87,7 @@ internal sealed partial class Server
         var unanalysable = failed || resolver.Uses.Any(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code
             && heads2.ContainsKey(u.Range.Start) && IsUserMacro(file, u.Name));
         if (!changed && !unanalysable) return null;
-        var expanded = file with { Text = current, Definitions = Definitions.Find(current) };
+        var expanded = file with { Text = current, Definitions = Definitions.Find(current, KnownForms) };
         var known = new HashSet<string>(expanded.Definitions.Select(d => d.Name));
         known.UnionWith(ImportedNames(current, syntax.Top));
         known.UnionWith(ProtocolFunctions(current, syntax.Top).Keys);

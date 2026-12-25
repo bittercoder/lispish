@@ -88,10 +88,10 @@ internal sealed partial class Server
     // The name and parameters of what is called: a local or imported definition, else a built-in.
     private (string Name, List<string> Parameters)? ParametersOf(string uri, string text, Node head, string name)
     {
-        var resolution = SymbolResolver.TryCreate(text)?.Resolve(head.Start);
+        var resolution = SymbolResolver.TryCreate(text, KnownForms)?.Resolve(head.Start);
         if (resolution is { IsLocal: true }) return null;
         var bare = name;
-        if (Definitions.Find(text).FirstOrDefault(d => d.Name == name && d.SymbolKind is 12) is { } own)
+        if (Definitions.Find(text, KnownForms).FirstOrDefault(d => d.Name == name && d.SymbolKind is 12) is { } own)
             return ParametersOfDefinition(text, own);
         if (OriginAt(uri, head.Start) is { } origin)
         {

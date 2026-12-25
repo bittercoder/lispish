@@ -82,6 +82,9 @@ internal sealed class Workspace
 
     public IReadOnlyList<string> Roots => _roots;
 
+    /// <summary>The forms there are, by which what a file defines is found.</summary>
+    public Func<FormRegistry> Forms { get; set; } = () => Evaluator.CoreForms;
+
     /// <summary>The form of a URI that files are known by, so that two writings of one place are the same.</summary>
     public static string Canonical(string uri)
     {
@@ -234,7 +237,7 @@ internal sealed class Workspace
 
     private void Set(string key, string text, bool open)
     {
-        var info = Index(key, text, open);
+        var info = Index(key, text, open, Forms());
         // Text being typed often does not parse; what the file last defined is kept for an open document, and nothing for one on disk.
         if (info is null)
         {
@@ -245,7 +248,7 @@ internal sealed class Workspace
         _files[key] = info;
     }
 
-    private static FileInfo? Index(string uri, string text, bool open)
+    private static FileInfo? Index(string uri, string text, bool open, FormRegistry? known = null)
     {
         IReadOnlyList<SExprBase> forms;
         try
@@ -273,7 +276,7 @@ internal sealed class Workspace
         }
 
         var loads = requires.Count(r => r.IsLoad);
-        return new FileInfo(uri, text, open, module, Definitions.Find(text), requires)
+        return new FileInfo(uri, text, open, module, Definitions.Find(text, known), requires)
         {
             ExportList = exports,
             Deprecations = Deprecation.In(forms),

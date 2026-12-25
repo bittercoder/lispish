@@ -75,11 +75,11 @@ internal sealed partial class Server
     {
         var tokens = new List<Token>();
         var styles = Highlighter.Classify(text);
-        var resolver = SymbolResolver.TryCreate(text);
+        var resolver = SymbolResolver.TryCreate(text, KnownForms);
         var covered = new HashSet<int>();
         if (resolver is not null)
         {
-            var definitions = Definitions.Find(text);
+            var definitions = Definitions.Find(text, KnownForms);
             var file = _workspace.Find(uri);
             foreach (var use in resolver.Uses)
             {
