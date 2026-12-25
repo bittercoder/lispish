@@ -10,7 +10,10 @@ internal sealed record StaticMember(Symbol Member) : MemberPlace;
 internal sealed record ObjectMember(string Member, SExprBase[] Arguments) : MemberPlace;
 
 // A ?. met a nil, so there is nothing to do.
-internal sealed record NilMember : MemberPlace;
+internal sealed record NilMember : MemberPlace
+{
+    public static NilMember Instance { get; } = new();
+}
 
 // What the .NET forms need besides what every form is given. Each is one thing a form asks of the program around it,
 // and is what an extension outside this assembly would have to be offered.
@@ -30,9 +33,20 @@ public readonly partial struct EvalContext
     /// <summary>Lets the extension methods of a namespace be called, in this scope.</summary>
     internal void ImportNamespace(string space) => _scope.Import(space);
 
-    /// <summary>The error for a type that is not known, worded for a pattern where the name is in one.</summary>
-    internal EvalException InPattern(EvalException error, Symbol name) =>
-        _evaluator.InPattern(error, name, name.Home ?? _scope);
+    // The type that a name stands for where it is written, as ExpandAliases reads it. "forPattern" words the error for a
+    // name that is not a type as a pattern's, where the name is in one.
+    internal Type FindType(Symbol name, bool forPattern = false)
+    {
+        try
+        {
+            return DotNet.FindType(ExpandAliases(name.Name, name), name.Position);
+        }
+        catch (EvalException e) when (forPattern)
+        {
+            e = _evaluator.InPattern(e, name, name.Home ?? _scope);
+            throw e;
+        }
+    }
 
     /// <summary>What an event's place names; null if it is not a place a member is in.</summary>
     internal MemberPlace? ReadMemberPlace(SExprBase written, SourcePosition at) =>
@@ -44,10 +58,6 @@ public readonly partial struct EvalContext
     /// </summary>
     internal EvalException BadForm(string message, List form, SExprBase? wrong = null, string? label = null) =>
         Evaluator.BadForm(message, form, _scope, wrong, label);
-
-    /// <summary>The same as <see cref="Misshapen(string, List)"/>, with the part at fault and what to do about it.</summary>
-    internal EvalException Misshapen(string message, List form, SExprBase? wrong, string? label = null, string? hint = null) =>
-        Evaluator.Misshapen(message, form, wrong, label, hint);
 
     /// <summary>The options of a query, such as <c>:recursive</c> and <c>:match "x"</c>, their values evaluated.</summary>
     internal Evaluator.QueryOptions ReadOptions(List options, string form, params string[] flags) =>

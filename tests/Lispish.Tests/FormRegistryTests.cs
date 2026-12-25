@@ -291,7 +291,9 @@ public class FormRegistryTests
             .ToList();
 
         Assert.NotEmpty(uses);
-        Assert.DoesNotContain(uses, u => !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
+        // And what the three macroexpand forms share.
+        Assert.DoesNotContain(uses, u => !u.Line.StartsWith("private static FormEvaluation Macroexpand ", StringComparison.Ordinal)
+            && !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
     }
 
     // The .NET forms are written as an extension would be, outside the evaluator: of it they use only the descriptor

@@ -130,9 +130,10 @@ public readonly partial struct EvalContext
     internal bool Means(Symbol name) =>
         (name.Home ?? _scope).TryLookup(name, out _) || _evaluator.FormOf(name) is not null;
 
-    /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
-    internal EvalException Misshapen(string message, List form) =>
-        Evaluator.Misshapen(message, form,
+    /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined, and a hint says what to do.</summary>
+    internal EvalException Misshapen(
+        string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null) =>
+        Evaluator.Misshapen(message, form, wrong, label, hint,
             descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head) : null);
 
     /// <summary>

@@ -283,7 +283,7 @@ public sealed partial class Evaluator
             case Symbol dotted when MayBeChain(dotted) && DotChain(dotted, env) is { } chain:
                 return PlaceOwner(chain, at, env) is { } owner
                     ? new ObjectMember("." + chain.Links[^1].Name, [owner])
-                    : new NilMember();
+                    : NilMember.Instance;
             case Symbol { Package: not null } member:
                 return new StaticMember(ExpandAliases(member, member.Home ?? env));
             case List { IsEmpty: false, First: Symbol { Package: null } head } place when DotNet.IsMemberName(head.Name):

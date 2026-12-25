@@ -26,12 +26,15 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
 
 public sealed partial class Evaluator
 {
+    // A property, as the order in which the fields of different files are made is not defined.
+    private static FormEvaluation Macroexpand => static (context, form) => Step.Value(context.KernelEvaluator.EvalMacroexpand(form, context.KernelScope, ((Symbol)form.First).Name));
+
     private static Dictionary<string, SpecialForm> MacroForms => new()
     {
         ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefmacro(form, context.KernelScope)), Example = "(defmacro twice (x) `(do ,x ,x))", WrittenParts = ["name", "parameter", "parameters", "body"], Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Data("name"), FormPart.Binds("list of parameters"), P.Deferred("body...")], MayWait = true },
-        ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalMacroexpand(form, context.KernelScope, "macroexpand-1")), Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalMacroexpand(form, context.KernelScope, "macroexpand")), Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalMacroexpand(form, context.KernelScope, "macroexpand-all")), Parts = [P.Value("code")], Arity = Arity.Unchecked }
+        ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked },
+        ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked },
+        ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked }
     };
 
     // How many macros may be expanded in place of one another without a function being called.

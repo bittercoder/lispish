@@ -30,8 +30,8 @@ internal static class DotNetForms
 
     public static Dictionary<string, Evaluator.SpecialForm> Casts => new()
     {
-        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type") { Evaluate = static (context, form) => Step.Value(Given(Cast(context, form))), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), CoreFormParts.Value("value")] },
-        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type") { Evaluate = static (context, form) => Step.Value(Given(Cast(context, form))), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), CoreFormParts.Value("value")] },
+        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type") { Evaluate = static (context, form) => Step.Value(DotNet.ToLispish(Cast(context, form).Value)), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), CoreFormParts.Value("value")] },
+        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type") { Evaluate = static (context, form) => Step.Value(DotNet.ToLispish(Cast(context, form).Value)), WrittenParts = ["Type", "type", "value"], Parts = [FormPart.Data("type"), CoreFormParts.Value("value")] },
         ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type") { Evaluate = static (context, form) => Step.Value(TypeOf(context, form)), WrittenParts = ["Type", "type"], Parts = [FormPart.Data("type")] }
     };
 
@@ -50,10 +50,9 @@ internal static class DotNetForms
                     ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
                     : null);
 
-        var written = context.ExpandAliases(name.Name, name);
-        if (name.Name is "Type" or "type" && !DotNet.TryFindType(written, out _))
+        if (name.Name is "Type" or "type" && !DotNet.TryFindType(context.ExpandAliases(name.Name, name), out _))
             throw context.BadForm("new expects (new Type argument...)", list);
-        var type = DotNet.FindType(written, name.Position);
+        var type = context.FindType(name);
         // A loop, as a delegate made of a method of the context is felt where objects are made often.
         var args = new SExprBase[list.Count - 2];
         var next = 0;
@@ -78,7 +77,7 @@ internal static class DotNetForms
             throw context.BadForm($"{how} expects ({how} Type value)", form,
                 form.Count == 3 ? form[1] : null, form.Count == 3 ? "this is not a type" : null);
 
-        var type = FindWritten(context, name);
+        var type = context.FindType(name, forPattern: true);
         var value = context.Eval(form[2]);
         try
         {
@@ -101,38 +100,20 @@ internal static class DotNetForms
             : type);
     }
 
-    // What a cast comes to where it is not given to a member.
-    private static SExprBase Given(TypedValue typed) =>
-        typed.Value is null ? NilValue.Instance : DotNet.ToLispish(typed.Value);
-
     // (typeof Type) is the System.Type that the name stands for in the current scope.
     private static SExprBase TypeOf(EvalContext context, List form)
     {
         if (form.Count != 2 || form[1] is not Symbol { Package: null } name)
             throw context.BadForm("typeof expects (typeof Type)", form);
-        return new DotNetObject(FindWritten(context, name));
-    }
-
-    // The type that a name written in a form stands for.
-    private static Type FindWritten(EvalContext context, Symbol name)
-    {
-        try
-        {
-            return DotNet.FindType(context.ExpandAliases(name.Name, name), name.Position);
-        }
-        catch (EvalException e)
-        {
-            e = context.InPattern(e, name);
-            throw e;
-        }
+        return new DotNetObject(context.FindType(name, forPattern: true));
     }
 
     // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
     private static SExprBase ChangeEvent(EvalContext context, List list, bool add)
     {
         var form = add ? "add!" : "remove!";
-        var usage = $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
-        if (list.Count != 3) throw context.BadForm(usage, list);
+        string Usage() => $"{form} expects ({form} event handler), where an event is Type:Event or (.Event object)";
+        if (list.Count != 3) throw context.BadForm(Usage(), list);
 
         try
         {
@@ -147,7 +128,7 @@ internal static class DotNetForms
                 case NilMember:
                     break;
                 default:
-                    throw context.Misshapen(usage, list, list[1], "this is not an event",
+                    throw context.Misshapen(Usage(), list, list[1], "this is not an event",
                         add ? "add! subscribes to a .NET event, as in (add! button.Click handler). To add to a set or a map, use conj."
                             : "remove! takes a handler off a .NET event. To remove from a set, use disj.");
             }
@@ -216,7 +197,7 @@ internal static class DotNetForms
     {
         const string usage = "reflect expects (reflect type option...)";
         if (list.Count < 2 || list[1] is not Symbol { Package: null } name)
-            throw context.Misshapen(usage, list, null);
+            throw context.Misshapen(usage, list);
 
         var options = context.ReadOptions(list.Rest.Rest, "reflect", "static", "instance", "all");
         var flags = BindingFlags.Public;
@@ -224,6 +205,7 @@ internal static class DotNetForms
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
+        // Read where the form is run, even for a name from a macro's template, unlike new, cast and typeof.
         var type = DotNet.FindType(context.ExpandAliases(name.Name), name.Position);
         var record = context.LanguageType("dotnet-member");
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
@@ -329,7 +311,7 @@ internal static class DotNetForms
     private static List Types(EvalContext context, List list)
     {
         const string usage = "types expects (types namespace option...)";
-        if (list.Count < 2) throw context.Misshapen(usage, list, null);
+        if (list.Count < 2) throw context.Misshapen(usage, list);
 
         var name = NamespaceArgument(context, list[1], usage);
         var options = context.ReadOptions(list.Rest.Rest, "types", "recursive");
