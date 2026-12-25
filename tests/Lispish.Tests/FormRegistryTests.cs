@@ -82,6 +82,32 @@ public class FormRegistryTests
         Assert.Equal("1", with.Eval(shared).ToSyntax());
     }
 
+    [Fact]
+    public void AFormRegisteredAfterTheCodeHasRunIsStillFound()
+    {
+        using var without = new Evaluator();
+        var code = Parser.Parse("(registered-later)");
+        Assert.Throws<EvalException>(() => without.Eval(code));
+
+        using var with = With("registered-later", (_, _) => Step.Value(NilValue.Instance));
+        Assert.Equal("nil", with.Eval(code).ToSyntax());
+        Assert.Throws<EvalException>(() => without.Eval(code));
+    }
+
+    [Fact]
+    public void ARegistryHoldsAnyNumberOfForms()
+    {
+        var registry = Enumerable.Range(0, 300).Aggregate(Evaluator.CoreForms, (forms, i) =>
+            forms.With($"many-{i}", new Evaluator.SpecialForm($"(many-{i})", "A test's form.")));
+        Assert.Equal(Evaluator.CoreForms.Names.Count + 300, registry.Names.Count);
+        Assert.NotNull(registry.Find("many-299"));
+        Assert.Null(Evaluator.CoreForms.Find("many-299"));
+    }
+
+    [Fact]
+    public void ANameCannotBeRegisteredTwice() => Assert.Throws<ArgumentException>(() =>
+        Evaluator.CoreForms.With("if", new Evaluator.SpecialForm("(if)", "A test's form.")));
+
     [Theory]
     [InlineData("if")]
     [InlineData("do")]

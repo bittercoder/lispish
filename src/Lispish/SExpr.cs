@@ -137,9 +137,9 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
     // not part of the symbol's value, so is left out of equality.
     private object? _link;
 
-    // Where the shared form registry has this name, once it has headed a list. It is a byte so that it fits beside
-    // IsInternal, and is not part of the symbol's value either.
-    internal byte FormSlot;
+    // What FormRegistry knows this name by, once it has headed a list. It fits beside IsInternal, and is not part of
+    // the symbol's value either. A copy made by "with" may have another name, so starts without it.
+    internal int FormId;
 
     private sealed class TemplateLink(Environment home)
     {
@@ -172,6 +172,7 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
     {
         var copy = this with { };
         copy._link = new TemplateLink(home);
+        copy.FormId = FormId;
         return copy;
     }
 

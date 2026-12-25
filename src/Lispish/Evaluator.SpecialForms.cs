@@ -75,7 +75,7 @@ public sealed partial class Evaluator
     };
 
     // It is after the table, which it is made from.
-    internal static FormRegistry CoreForms { get; } = FormRegistry.Shared(SpecialFormTable);
+    internal static FormRegistry CoreForms { get; } = new(SpecialFormTable);
 
     /// <summary>How a special form is written and what it does; null if the name is not one.</summary>
     public static SpecialForm? SpecialFormOf(string name) => CoreForms.Find(name);

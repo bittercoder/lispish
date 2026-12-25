@@ -1,4 +1,4 @@
-using System.Collections.Frozen;
+using System.Collections.Concurrent;
 
 namespace Lispish;
 
@@ -8,51 +8,61 @@ namespace Lispish;
 /// </summary>
 internal sealed class FormRegistry
 {
-    private readonly KeyValuePair<string, Evaluator.SpecialForm>[] _given;
-    private readonly FrozenDictionary<string, byte> _slots;
+    // Looking a name up at every evaluation of a list is felt, so every name that some registry has a form for is given
+    // a number, which a symbol remembers and each registry indexes its forms by. Only the names of forms are numbered,
+    // so that the table does not grow with every name that is ever called.
+    private static readonly ConcurrentDictionary<string, int> Ids = new(StringComparer.Ordinal);
+    private static int _numbered;
 
-    // The forms by their slots. The first two slots are for a symbol that has not been asked about, and for one whose
-    // name is not a form's.
-    private readonly Evaluator.SpecialForm?[] _forms;
+    private readonly Evaluator.SpecialForm?[] _byId;
 
-    // Looking a name up at every evaluation of a list is felt, so a symbol remembers the slot its name has. Only the
-    // registry that evaluators share writes there, as a slot means nothing to another.
-    private readonly bool _shared;
-
-    private const byte Unasked = 0, NotAForm = 1;
-
-    private FormRegistry(IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>> forms, bool shared)
+    public FormRegistry(IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>> forms)
     {
-        _given = [.. forms];
-        _forms = [null, null, .. _given.Select(f => f.Value)];
-        _slots = _given.Select((f, i) => KeyValuePair.Create(f.Key, checked((byte)(i + 2))))
-            .ToFrozenDictionary(StringComparer.Ordinal);
-        _shared = shared;
-        Names = [.. _given.Select(f => f.Key)];
+        var named = new Dictionary<string, Evaluator.SpecialForm>(forms, StringComparer.Ordinal);
+        Names = [.. named.Keys];
+        var ids = Names.Select(Number).ToArray();
+        _byId = new Evaluator.SpecialForm?[ids.DefaultIfEmpty().Max() + 1];
+        for (var i = 0; i < ids.Length; i++) _byId[ids[i]] = named[Names[i]];
     }
-
-    /// <summary>The registry that evaluators have unless they are given another. There is to be one in a process.</summary>
-    public static FormRegistry Shared(IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>> forms) => new(forms, true);
 
     /// <summary>The names of the forms, in the order they were given.</summary>
     public IReadOnlyList<string> Names { get; }
 
-    public Evaluator.SpecialForm? Find(string name) => _forms[Slot(name)];
+    public Evaluator.SpecialForm? Find(string name) => Ids.TryGetValue(name, out var id) ? At(id) : null;
 
     /// <summary>The form that the head of a list names.</summary>
     public Evaluator.SpecialForm? Find(Symbol head)
     {
-        if (!_shared) return Find(head.Name);
-
-        var slot = head.FormSlot;
-        if (slot == Unasked) head.FormSlot = slot = Slot(head.Name);
-        return _forms[slot];
+        // Above 0 is the name's number. Below, it had none when there were that many, so is asked again once there are
+        // more, as one of them may be it.
+        var id = head.FormId;
+        if (id <= 0 && (id == 0 || id != -Volatile.Read(ref _numbered))) head.FormId = id = Look(head.Name);
+        return At(id);
     }
 
-    public bool Contains(string name) => _slots.ContainsKey(name);
+    public bool Contains(string name) => Find(name) is not null;
 
     /// <summary>These forms and one more. It fails if there is a form of the name already.</summary>
-    public FormRegistry With(string name, Evaluator.SpecialForm form) => new([.. _given, new(name, form)], false);
+    public FormRegistry With(string name, Evaluator.SpecialForm form) =>
+        new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), KeyValuePair.Create(name, form)]);
 
-    private byte Slot(string name) => _slots.TryGetValue(name, out var slot) ? slot : NotAForm;
+    private Evaluator.SpecialForm? At(int id) => (uint)id < (uint)_byId.Length ? _byId[id] : null;
+
+    private static int Look(string name)
+    {
+        var numbered = Volatile.Read(ref _numbered); // before looking, so that a number given meanwhile is not missed
+        return Ids.TryGetValue(name, out var id) ? id : -numbered;
+    }
+
+    // The count is raised only once the number can be found.
+    private static int Number(string name)
+    {
+        lock (Ids)
+        {
+            if (Ids.TryGetValue(name, out var id)) return id;
+            Ids[name] = id = _numbered + 1;
+            Volatile.Write(ref _numbered, id);
+            return id;
+        }
+    }
 }
