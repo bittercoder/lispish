@@ -54,7 +54,10 @@ internal static class DotNetForms
         if (name.Name is "Type" or "type" && !DotNet.TryFindType(written, out _))
             throw context.BadForm("new expects (new Type argument...)", list);
         var type = DotNet.FindType(written, name.Position);
-        var args = list.Rest.Rest.Select(context.EvalArgument).ToArray();
+        // A loop, as a delegate made of a method of the context is felt where objects are made often.
+        var args = new SExprBase[list.Count - 2];
+        var next = 0;
+        foreach (var argument in list.Rest.Rest) args[next++] = context.EvalArgument(argument);
         try
         {
             return DotNet.Construct(type, args);
