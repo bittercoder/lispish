@@ -26,8 +26,9 @@ public sealed partial class Evaluator
     [ThreadStatic] private static int _nestedExpansions;
     private const int RunawayExpansions = 100;
     private ProtocolValue _sequenceProtocol = null!;
-    // Replaced rather than changed by DefineForm.
-    private volatile FormRegistry _forms;
+    // Replaced rather than changed by DefineForm, which is called before the code that uses the form is evaluated. It is
+    // not volatile, as it is read at every evaluation of a list.
+    private FormRegistry _forms;
 
     /// <summary>
     /// How deeply function calls may nest before evaluation fails with an error instead of overflowing the stack.
