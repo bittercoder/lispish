@@ -1,8 +1,8 @@
-error: Not inside a quasiquote
+error: Nothing to splice into
   ┌─ unquote-splicing-outside.lsp:2:9
   │
 2 │ (list 1 ,@parts)
-  │         ^^^^^^^ there is no ` template around this
+  │         ^^^^^^^ this is in code that is run, not in a ` template
 
 unquote-splicing (,@) can only be used inside a quasiquote (`).
 

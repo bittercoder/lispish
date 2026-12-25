@@ -1,4 +1,4 @@
-error: Needs not first
+error: Only for the core library
   ┌─ needs-not-first.lsp:2:1
   │
 2 │ (needs sequences)

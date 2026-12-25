@@ -1,0 +1,9 @@
+error: Module out of place
+  ┌─ module-nested.lsp:1:5
+  │
+1 │ (do (module shapes (export area)))
+  │     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not the first form of a file
+
+module must be the first form of a file.
+
+Write (module ...) as the first form of its file, outside any other form, and load the file with require.

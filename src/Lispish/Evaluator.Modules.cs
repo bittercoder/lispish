@@ -59,22 +59,23 @@ public sealed partial class Evaluator
         return new Module(header.Name, path, scope, exports, types);
     }
 
-    // A file's own module and needs are read as it is loaded, so one that is run is written further down.
+    // A file's own module and needs are read as it is loaded, so one that is run is anywhere else: further down, inside
+    // another form, typed, or evaluated from a string. What is said has to hold for each.
     private static EvalException ModuleNotFirst(List form) =>
         new("module must be the first form of a file", form.Position)
         {
-            Details = new Diagnostic("Module not first")
+            Details = new Diagnostic("Module out of place")
             {
-                Primary = new Label(default, "another form is written before this one"),
+                Primary = new Label(default, "this is not the first form of a file"),
                 Text = "module must be the first form of a file.",
-                Hint = "Move (module ...) to the top of the file, above every other form."
+                Hint = "Write (module ...) as the first form of its file, outside any other form, and load the file with require."
             }
         };
 
     private static EvalException NeedsNotFirst(List form) =>
         new("needs must be the first form of a file of the core library", form.Position)
         {
-            Details = new Diagnostic("Needs not first")
+            Details = new Diagnostic("Only for the core library")
             {
                 Primary = new Label(default, "only the core library's own files are loaded by what they need"),
                 Text = "needs must be the first form of a file of the core library.",

@@ -46,12 +46,13 @@ public sealed partial class Evaluator
     private static EvalException UnquoteOutside(List form) =>
         new("unquote (,) can only be used inside a quasiquote (`)", form.Position);
 
+    // It is run where no template takes it: with none around it, or in the code of a , or ,@ within one.
     private static EvalException SpliceOutside(List form) =>
         new("unquote-splicing (,@) can only be used inside a quasiquote (`)", form.Position)
         {
-            Details = new Diagnostic("Not inside a quasiquote")
+            Details = new Diagnostic("Nothing to splice into")
             {
-                Primary = new Label(default, "there is no ` template around this"),
+                Primary = new Label(default, "this is in code that is run, not in a ` template"),
                 Text = "unquote-splicing (,@) can only be used inside a quasiquote (`).",
                 Hint = "Write ` before the list that it splices into, as in `(1 ,@parts)."
             }

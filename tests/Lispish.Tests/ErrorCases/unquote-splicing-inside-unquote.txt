@@ -1,0 +1,9 @@
+error: Nothing to splice into
+  ┌─ unquote-splicing-inside-unquote.lsp:2:16
+  │
+2 │ `(sum ,(list 1 ,@parts))
+  │                ^^^^^^^ this is in code that is run, not in a ` template
+
+unquote-splicing (,@) can only be used inside a quasiquote (`).
+
+Write ` before the list that it splices into, as in `(1 ,@parts).
