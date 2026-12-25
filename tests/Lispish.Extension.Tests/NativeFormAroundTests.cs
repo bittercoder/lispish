@@ -102,3 +102,23 @@ public class NativeFormAwaitedValueTests
         + "(define-async (k) (delay-async 1) (set! (.Item seen \"n\") (+ (get seen \"n\") 1)) (get seen \"n\"))\n"
         + "(define-async (f) (pick (await (k)) (await (k)) :or (await (k))))\n(await (f))"));
 }
+
+public class NativeFormRepeatingOptionTests
+{
+    [Fact]
+    public void AnOptionThatRepeatsMayBeGivenAgain()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(new NativeForm
+        {
+            Signature = "(tags [:tag value...])",
+            Doc = "Lists its tags.",
+            Example = "(tags :tag 1 :tag 2)",
+            Parts = [FormPart.Option(":tag", PartRole.Value) with { Repeats = true }],
+            Run = static (_, call) => Step.Value(new StringValue(
+                string.Join(' ', call.All(":tag").Select(t => t.Value.ToSyntax()))))
+        });
+
+        Assert.Equal("\"1 2\"", evaluator.EvalAll("(tags :tag 1 :tag 2)").ToSyntax());
+    }
+}

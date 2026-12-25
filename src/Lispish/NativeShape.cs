@@ -41,7 +41,7 @@ internal sealed class NativeShape(NativeForm form)
                     if (rest.Rest.IsEmpty)
                         throw Wrong(written, item, "Missing part", $"{named.Name} has no value after it",
                             "nothing is written after this");
-                    if (found[named.Name].Nodes.Count > 0)
+                    if (!named.Repeats && found[named.Name].Nodes.Count > 0)
                         throw Wrong(written, item, "Too many parts", $"{named.Name} is given twice",
                             $"{named.Name} is already given");
                     continue;
