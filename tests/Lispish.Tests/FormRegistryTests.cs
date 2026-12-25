@@ -66,6 +66,12 @@ public class FormRegistryTests
         Assert.Throws<EvalException>(() => without.EvalAll("(mine)"));
     }
 
+    [Theory]
+    [InlineData("if")]
+    [InlineData("do")]
+    public void TheControlFormsRunFromTheRegistry(string name) =>
+        Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
+
     [Fact]
     public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()
     {

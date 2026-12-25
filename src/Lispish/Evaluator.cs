@@ -289,9 +289,6 @@ public sealed partial class Evaluator
                         case "typeof": return Result(EvalTypeof(list, env));
                         case "defunion-types": return Result(EvalDefunionTypes(list, env));
                         case "lazy-seq": return Result(EvalLazySeq(list, env));
-                        case "if":
-                            expr = SelectBranch(list, env);
-                            continue;
                         case "cond" when !IsRedefined(special, env):
                             expr = SelectClause(list, env);
                             continue;
@@ -300,9 +297,6 @@ public sealed partial class Evaluator
                             var (deciding, decided) = EvalAndOr(list, env, stopWhen: special.Name == "or");
                             if (decided) return Result(deciding);
                             expr = deciding;
-                            continue;
-                        case "do":
-                            expr = EvalAllButLast(list.Rest, env);
                             continue;
                         case "let" when !IsRedefined(special, env):
                             (expr, env) = EnterLet(list, env);
@@ -478,24 +472,11 @@ public sealed partial class Evaluator
         ? list[1]
         : throw Misshapen("quote takes exactly one argument", list);
 
-    // (if test then [else]) evaluates the test and returns the branch to take. A missing else gives nil.
-    private SExprBase SelectBranch(List list, Environment env)
-    {
-        CheckIf(list, env);
-        return Branch(list, Eval(list[1], env));
-    }
-
     internal static void CheckIf(List list, Environment env)
     {
         // The names of the parts, where the parts should be, are reported even if there are few enough of them.
         if (list.Count is not (3 or 4) || IsPartName(list[2], env) || list.Count == 4 && IsPartName(list[3], env))
             throw BadIf(list, env);
-    }
-
-    private static SExprBase Branch(List list, SExprBase test)
-    {
-        if (IsTruthy(test)) return list[2];
-        return list.Count == 4 ? list[3] : NilValue.Instance;
     }
 
     // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be

@@ -67,14 +67,15 @@ public class NamesTests
     public void IncludesNamesLocalToWhereItIsCalled() => Assert.Equal(
         ["#<value local-thing>"], Items("(define f (lambda (local-thing) (names :match \"local-thing\"))) (f 1)"));
 
-    // The switch that handles the special forms can't be enumerated, so it is read from the source.
+    // A form runs from its descriptor or from a case of the switch, which can't be enumerated, so is read from the source.
     [Fact]
     public void ListsEverySpecialFormTheEvaluatorHandles()
     {
-        var handled = Regex.Matches(File.ReadAllText(EvaluatorSource()), "case \"([^\"]+)\"(?: when [^:\n]+)?:")
-            .Select(m => m.Groups[1].Value)
-            .Order(StringComparer.Ordinal);
-        Assert.Equal(handled, Evaluator.SpecialForms.Order(StringComparer.Ordinal));
+        var cases = Regex.Matches(File.ReadAllText(EvaluatorSource()), "case \"([^\"]+)\"(?: when [^:\n]+)?:")
+            .Select(m => m.Groups[1].Value);
+        var registered = Evaluator.CoreForms.Names.Where(n => Evaluator.CoreForms.Find(n)!.Evaluate is not null);
+        Assert.Equal(cases.Concat(registered).Order(StringComparer.Ordinal),
+            Evaluator.SpecialForms.Order(StringComparer.Ordinal));
     }
 
     private static string EvaluatorSource([CallerFilePath] string here = "") =>

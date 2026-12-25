@@ -275,6 +275,13 @@ public sealed partial class Evaluator
         }
     }
 
+    // The branch of an if to take, as ControlForms.If chooses it.
+    private static SExprBase Branch(List list, SExprBase test)
+    {
+        if (IsTruthy(test)) return list[2];
+        return list.Count == 4 ? list[3] : NilValue.Instance;
+    }
+
     // Evaluates all but the last of a body, and returns the last, as EvalAllButLast does.
     private async ValueTask<SExprBase> EvalAllButLastAsync(IEnumerable<SExprBase> body, Environment env)
     {

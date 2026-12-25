@@ -66,12 +66,12 @@ public sealed partial class Evaluator
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish."),
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else."),
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = ControlForms.If },
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order."),
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is."),
         ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one."),
         ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one."),
-        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.")
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = ControlForms.Do }
     };
 
     // It is after the table, which it is made from.
