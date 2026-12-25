@@ -1,0 +1,7 @@
+error: Needs not first
+  ┌─ needs-not-first.lsp:2:1
+  │
+2 │ (needs sequences)
+  │ ^^^^^^^^^^^^^^^^^ only the core library's own files are loaded by what they need
+
+To use another file, write (require "file.lsp") instead.

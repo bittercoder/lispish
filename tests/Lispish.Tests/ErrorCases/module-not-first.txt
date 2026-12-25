@@ -1,0 +1,7 @@
+error: Module not first
+  ┌─ module-not-first.lsp:2:1
+  │
+2 │ (module shapes (export area))
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ another form is written before this one
+
+Move (module ...) to the top of the file, above every other form.

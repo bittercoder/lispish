@@ -250,6 +250,10 @@ public class FormRegistryTests
     [InlineData("try")]
     [InlineData("throw")]
     [InlineData("await")]
+    [InlineData("import")]
+    [InlineData("require")]
+    [InlineData("module")]
+    [InlineData("needs")]
     public void TheKernelFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 

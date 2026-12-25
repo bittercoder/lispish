@@ -50,6 +50,27 @@ public sealed partial class Evaluator
         return new Module(header.Name, path, scope, exports, types);
     }
 
+    // A file's own module and needs are read as it is loaded, so one that is run is written further down.
+    private static EvalException ModuleNotFirst(List form) =>
+        new("module must be the first form of a file", form.Position)
+        {
+            Details = new Diagnostic("Module not first")
+            {
+                Primary = new Label(default, "another form is written before this one"),
+                Hint = "Move (module ...) to the top of the file, above every other form."
+            }
+        };
+
+    private static EvalException NeedsNotFirst(List form) =>
+        new("needs must be the first form of a file of the core library", form.Position)
+        {
+            Details = new Diagnostic("Needs not first")
+            {
+                Primary = new Label(default, "only the core library's own files are loaded by what they need"),
+                Hint = "To use another file, write (require \"file.lsp\") instead."
+            }
+        };
+
     // (require "path" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)]) evaluates a file the first time it
     // is asked for. A name may be written for the file, and lispish.x is the library x (see Libraries). If the file is a module, :as lets alias/name be written for each name it exports, and :refer
     // lets the names themselves be written.
