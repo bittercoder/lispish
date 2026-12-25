@@ -223,7 +223,7 @@ public sealed partial class Evaluator
                     CheckNesting(expanded, list.Position);
                 if (head is Symbol { Package: null } special)
                 {
-                    if (_forms.Find(special.Name) is { Evaluate: { } evaluate })
+                    if (_forms.Find(special) is { Evaluate: { } evaluate })
                     {
                         var step = evaluate(new EvalContext(this, env), list);
                         if (step.Scope is null) return Result(step.Expression);

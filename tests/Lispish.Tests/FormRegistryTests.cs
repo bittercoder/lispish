@@ -66,6 +66,22 @@ public class FormRegistryTests
         Assert.Throws<EvalException>(() => without.EvalAll("(mine)"));
     }
 
+    // A symbol remembers which form it named, and code is run by more than one evaluator.
+    [Fact]
+    public void TheSameCodeIsReadByEachEvaluatorsOwnForms()
+    {
+        using var with = With("mine", (_, _) => Step.Value(NilValue.Instance));
+        using var without = new Evaluator();
+        var code = Parser.Parse("(mine)");
+        var shared = Parser.Parse("(do 1)");
+
+        Assert.Throws<EvalException>(() => without.Eval(code));
+        Assert.Equal("nil", with.Eval(code).ToSyntax());
+        Assert.Throws<EvalException>(() => without.Eval(code));
+        Assert.Equal("1", without.Eval(shared).ToSyntax());
+        Assert.Equal("1", with.Eval(shared).ToSyntax());
+    }
+
     [Theory]
     [InlineData("if")]
     [InlineData("do")]

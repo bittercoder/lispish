@@ -137,6 +137,10 @@ public record Symbol(string Name, string? Package = null, bool IsInternal = fals
     // not part of the symbol's value, so is left out of equality.
     private object? _link;
 
+    // Where the shared form registry has this name, once it has headed a list. It is a byte so that it fits beside
+    // IsInternal, and is not part of the symbol's value either.
+    internal byte FormSlot;
+
     private sealed class TemplateLink(Environment home)
     {
         public readonly Environment Home = home;
