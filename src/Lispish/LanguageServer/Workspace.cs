@@ -43,6 +43,15 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
     public bool RequiresWebHost =>
         Requires.Any(r => r.Target == "web.lsp" || r.Target.EndsWith("/web.lsp", StringComparison.Ordinal));
 
+    private bool? _declaresWebHost;
+
+    /// <summary>
+    /// Whether the file says that the program is a web one: it requires or loads web.lsp, or has a defendpoints. web.lsp
+    /// itself does, which defines the host's forms rather than calling them.
+    /// </summary>
+    public bool DeclaresWebHost =>
+        _declaresWebHost ??= RequiresWebHost || Text.Contains("(defendpoints", StringComparison.Ordinal);
+
     /// <summary>
     /// Whether the file uses the lispish-web host: it requires or loads web.lsp, or calls a form of the host that is not
     /// among the names that the program defines.

@@ -280,8 +280,7 @@ internal sealed partial class Server
         // (serve), is easily a name of a program's own, so it speaks only for the file it is in.
         var defined = Workspace.Defined(_workspace.Files.Concat(
             file.Requires.Select(r => _workspace.Resolve(file, r)).OfType<FileInfo>()));
-        var usesWebHost = file.UsesWebHost(defined) || _workspace.Files.Any(f =>
-            f.RequiresWebHost || f.HostCalls.Contains("defendpoints") && !defined.Contains("defendpoints"));
+        var usesWebHost = file.UsesWebHost(defined) || _workspace.Files.Any(f => f.DeclaresWebHost);
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
