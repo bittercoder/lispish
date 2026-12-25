@@ -304,6 +304,9 @@ public sealed partial class Evaluator
         ["defunion-types"] = new DefunionTypesForm().Descriptor
     };
 
+    private static Dictionary<string, SpecialForm> Group(params Form[] forms) =>
+        forms.ToDictionary(form => form.Name, form => form.Descriptor);
+
     // The order is what completions and listings show.
     internal static FormRegistry CoreForms { get; } = new FormRegistry([]).With(
         QuotingForms,
@@ -311,7 +314,7 @@ public sealed partial class Evaluator
         MacroForms,
         TypeForms,
         LambdaForms,
-        AwaitForms,
+        Group(new AwaitForm()),
         DotNetForms.Reflection,
         ReflectionForms,
         LazyForms.Forms,

@@ -11,11 +11,6 @@ namespace Lispish;
 // by EvalAsync, which can be suspended. Everything else is evaluated by Eval as anywhere else, so it costs no more here.
 public sealed partial class Evaluator
 {
-    private static Dictionary<string, SpecialForm> AwaitForms => new()
-    {
-        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result.") { Evaluate = static (_, form) => throw AwaitOutsideAsync(form), Parts = [P.Value("task")], Waiting = Waiting.Await }
-    };
-
     // Whether a list has an await in it, which means expanding its macros to find out, so is remembered. A macro that
     // is defined later may change the answer.
     private int _macroGeneration;
@@ -208,36 +203,6 @@ public sealed partial class Evaluator
 
                     switch (form.Waiting)
                     {
-                        case Waiting.Await:
-                            if (list.Count != 2) throw Misshapen("await expects (await task)", list);
-                            calledAt = list.Position;
-                            // Each await is a reduction of a process, and when its turn is used up it gives way.
-                            if (ProcessSystem.Current is { } turn)
-                            {
-                                turn.CheckDoom();
-                                if (turn.Reduce()) await Carry(YieldTurn());
-                                turn.CheckDoom();
-                            }
-                            var operand = ForAsync(true, () => ExpandWhole(list[1], env));
-
-                            // A call of an async function needs no task: its body can be run here.
-                            if (tail && operand is List { IsEmpty: false } call && !IsSpecialForm(call.First, env))
-                            {
-                                var function = await Carry(EvalAsync(call.First, env, tail: false));
-                                var (callee, args, written) = await Carry(Arguments(function, call, env));
-                                if (callee is BuiltinFunction { Async: { } next } deferred)
-                                {
-                                    deferred.Deprecated.Value?.Invoke(call.Position);
-                                    (expr, env) = await Carry(EnterAsync(next, args, call.Position, written));
-                                    expanded = null;
-                                    expansions = 0;
-                                    continue;
-                                }
-
-                                return await Carry(AwaitValue(Apply(callee, args, call.Position, written), list));
-                            }
-
-                            return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
                         case Waiting.Using:
                             return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
                         case Waiting.CheckOnError when list.Count == 5:
@@ -720,7 +685,7 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
-    private bool IsSpecialForm(SExprBase head, Environment env) =>
+    internal bool IsSpecialForm(SExprBase head, Environment env) =>
         head is Symbol { Package: null } symbol && _forms.Find(symbol) is { } form
         && (form.Redefinable != Redefinition.ByProgram || !IsRedefined(form, symbol, env));
 
@@ -735,7 +700,7 @@ public sealed partial class Evaluator
     }
 
     // Expands macros for code that is, or is not, evaluated by EvalAsync.
-    private static T ForAsync<T>(bool forAsync, Func<T> expand)
+    internal static T ForAsync<T>(bool forAsync, Func<T> expand)
     {
         var outer = _expandForAsync;
         _expandForAsync = forAsync;

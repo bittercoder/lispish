@@ -39,7 +39,7 @@ public sealed partial class Evaluator
     }
 
     // Says it of what was written: await, or <! or >!, which are macros that await.
-    private static EvalException AwaitOutsideAsync(List form)
+    internal static EvalException AwaitOutsideAsync(List form)
     {
         return new EvalException(
             "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it",
