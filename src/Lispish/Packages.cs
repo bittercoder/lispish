@@ -31,7 +31,18 @@ internal static class Packages
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
     // The version of every package that has put something into the process, asked for or depended on.
     private static readonly Dictionary<string, string> Loaded = new(StringComparer.OrdinalIgnoreCase);
+    // The version of every package in the restored sets that have been loaded, those listed and those they depend on.
+    private static readonly Dictionary<string, string> Chosen = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<AssemblyDependencyResolver> Resolvers = [];
+
+    /// <summary>The dotnet that a test has run in place of the real one.</summary>
+    public static readonly AsyncLocal<string?> TestHost = new();
+
+    /// <summary>The assembly whose dependencies are the packages.</summary>
+    public const string MainAssembly = "Packages.dll";
+
+    /// <summary>What packages are restored for: the .NET that is running.</summary>
+    public static string Framework => $"net{System.Environment.Version.Major}.{System.Environment.Version.Minor}";
 
     static Packages()
     {
@@ -55,7 +66,8 @@ internal static class Packages
     /// Loads several packages and their dependencies, restored together so that their versions are chosen together.
     /// </summary>
     /// <param name="folder">Where nuget.config is looked for, from here upwards.</param>
-    public static void Add(IReadOnlyList<(string Id, string Version)> packages, string folder)
+    /// <param name="lockFile">A lock file whose versions are kept to. It is not written to.</param>
+    public static void Add(IReadOnlyList<(string Id, string Version)> packages, string folder, string? lockFile = null)
     {
         lock (Loading)
         {
@@ -63,31 +75,55 @@ internal static class Packages
             var added = new List<(string Id, string Version)>();
             foreach (var (id, version) in packages)
             {
-                if (wanted.TryGetValue(id, out var existing))
-                {
-                    if (Normalised(existing) == Normalised(version)) continue;
-                    throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
-                    {
-                        Hint = $"A program can load one version of a package. Ask for {id} {existing} instead."
-                    };
-                }
-
+                if (IsLoaded(id, version)) continue;
                 wanted[id] = version;
                 added.Add((id, version));
             }
 
             if (added.Count == 0) return;
-            try
-            {
-                Load(Build(wanted, folder));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
-                                          or BadImageFormatException or JsonException)
-            {
-                throw new PackageException(e.Message, e);
-            }
-
+            Reporting(() => Load(Build(wanted, folder, lockFile)));
             foreach (var (id, version) in added) References[id] = version;
+        }
+    }
+
+    /// <summary>Loads what <see cref="Restore"/> put in a project's folder.</summary>
+    /// <param name="chosen">The version of every package that is there.</param>
+    public static void AddRestored(
+        string main, IReadOnlyList<(string Id, string Version)> listed, IReadOnlyDictionary<string, string> chosen)
+    {
+        lock (Loading)
+        {
+            var added = listed.Where(p => !IsLoaded(p.Id, p.Version)).ToArray();
+            Reporting(() => Load(main));
+            foreach (var (id, version) in added) References[id] = version;
+            foreach (var (id, version) in chosen) Chosen[id] = version;
+        }
+    }
+
+    // Whether this version is loaded: one that was asked for, or that a restored set holds. Another one cannot be.
+    private static bool IsLoaded(string id, string version)
+    {
+        var chosen = Chosen.GetValueOrDefault(id);
+        if (chosen is not null && Normalised(chosen) == Normalised(version)) return true;
+        var existing = References.GetValueOrDefault(id) ?? chosen;
+        if (existing is null) return false;
+        if (Normalised(existing) == Normalised(version)) return true;
+        throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
+        {
+            Hint = $"A program can load one version of a package. Ask for {id} {existing} instead."
+        };
+    }
+
+    private static void Reporting(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+                                      or BadImageFormatException or JsonException)
+        {
+            throw new PackageException(e.Message, e);
         }
     }
 
@@ -102,41 +138,91 @@ internal static class Packages
             : plain;
     }
 
-    // Builds a project that refers to the packages, and gives the assembly it makes.
-    private static string Build(SortedDictionary<string, string> references, string folder)
+    /// <summary>
+    /// Restores packages against a lock file, which NuGet writes, builds them for every platform and gives the folder
+    /// that they are in to <paramref name="take"/>.
+    /// </summary>
+    /// <param name="locked">Whether to fail where the lock file would have to change.</param>
+    public static void Publish(
+        IReadOnlyList<(string Id, string Version)> packages, string folder, string lockFile, bool locked,
+        Action<string> take) => Reporting(() =>
     {
-        var framework = $"net{System.Environment.Version.Major}.{System.Environment.Version.Minor}";
-        var key = string.Join('\n', references.Select(r => $"{r.Key}={r.Value}")
-            .Prepend(Configuration(folder)).Prepend(folder).Prepend(framework));
+        var references = new SortedDictionary<string, string>(
+            packages.ToDictionary(p => p.Id, p => p.Version), StringComparer.OrdinalIgnoreCase);
+        var directory = Directory.CreateDirectory(Path.Combine(Cache(), Key("restore", folder, Configuration(folder))))
+            .FullName;
+        using var held = Hold(Path.Combine(directory, "lock"));
+        var project = WriteProject(directory, references, folder, lockFile);
+
+        var output = Path.Combine(directory, "out");
+        if (Directory.Exists(output)) Directory.Delete(output, recursive: true);
+        // --force, so that a lock file that has been deleted is written again. What it pins is still kept to.
+        string[] restore = ["restore", project, "--force", "-nologo"];
+        if (references.Values.Any(v => v.Contains('*'))) restore = [.. restore, "--no-http-cache"];
+        if (locked) restore = [.. restore, "--locked-mode"];
+        Dotnet(restore, directory);
+        Dotnet(["build", project, "--no-restore", "-o", output, "-nologo"], directory);
+        take(output);
+    });
+
+    private static string Cache()
+    {
         var chosenOrDefault = System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
             ? chosen
             : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData,
                 System.Environment.SpecialFolderOption.Create), "lispish", "packages");
         // dotnet is run from inside it, so a relative path would be followed twice.
-        var cache = Path.GetFullPath(chosenOrDefault);
-        var directory = Path.Combine(cache, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..24]);
-        var assembly = Path.Combine(directory, "out", "Packages.dll");
+        return Path.GetFullPath(chosenOrDefault);
+    }
+
+    private static string Key(params IEnumerable<string> parts) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', parts.Prepend(Framework)))))[..24];
+
+    // A project that refers to the packages.
+    private static string WriteProject(
+        string directory, SortedDictionary<string, string> references, string folder, string? lockFile)
+    {
+        var project = Path.Combine(directory, "Packages.csproj");
+        new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
+            new XElement("PropertyGroup",
+                new XElement("TargetFramework", Framework),
+                new XElement("EnableDynamicLoading", true),
+                new XElement("RestoreRootConfigDirectory", folder),
+                lockFile is null ? null : new[]
+                {
+                    new XElement("RestorePackagesWithLockFile", true), new XElement("NuGetLockFilePath", lockFile)
+                }),
+            new XElement("ItemGroup", references.Select(r => new XElement("PackageReference",
+                new XAttribute("Include", r.Key), new XAttribute("Version", r.Value))))).Save(project);
+        // Empty files, so that those in the folders above don't apply to this project.
+        foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+            File.WriteAllText(Path.Combine(directory, name), "<Project />");
+        return project;
+    }
+
+    // Builds a project that refers to the packages, and gives the assembly it makes.
+    private static string Build(SortedDictionary<string, string> references, string folder, string? lockFile)
+    {
+        var pinned = lockFile is null ? null : File.ReadAllText(lockFile);
+        var key = Key(references.Select(r => $"{r.Key}={r.Value}")
+            .Prepend(pinned ?? "").Prepend(Configuration(folder)).Prepend(folder));
+        var directory = Path.Combine(Cache(), key);
+        var assembly = Path.Combine(directory, "out", MainAssembly);
         var built = Path.Combine(directory, "built");
 
         Directory.CreateDirectory(directory);
         // Other processes share the cache, and only one at a time may build here.
         using var held = Hold(Path.Combine(directory, "lock"));
 
-        // A floating version, such as 1.*, can stand for something newer each time, so it is restored again.
-        var floating = references.Values.Any(v => v.Contains('*'));
+        // A floating version, such as 1.*, can stand for something newer each time, so it is restored again. A lock file
+        // says which it stands for.
+        var floating = pinned is null && references.Values.Any(v => v.Contains('*'));
         if (File.Exists(built) && !floating) return assembly;
 
-        var project = Path.Combine(directory, "Packages.csproj");
-        new XElement("Project", new XAttribute("Sdk", "Microsoft.NET.Sdk"),
-            new XElement("PropertyGroup",
-                new XElement("TargetFramework", framework),
-                new XElement("EnableDynamicLoading", true),
-                new XElement("RestoreRootConfigDirectory", folder)),
-            new XElement("ItemGroup", references.Select(r => new XElement("PackageReference",
-                new XAttribute("Include", r.Key), new XAttribute("Version", r.Value))))).Save(project);
-        // Empty files, so that those in the folders above don't apply to this project.
-        foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
-            File.WriteAllText(Path.Combine(directory, name), "<Project />");
+        // A copy, as NuGet writes to it where it no longer matches, and only lispish restore writes to the project's.
+        var copy = pinned is null ? null : Path.Combine(directory, "packages.lock.json");
+        if (copy is not null) File.WriteAllText(copy, pinned);
+        var project = WriteProject(directory, references, folder, copy);
 
         File.Delete(built);
         // NuGet would otherwise keep what it chose last time, as the project has not changed.
@@ -205,7 +291,10 @@ internal static class Packages
 
     private static void Dotnet(string[] arguments, string directory)
     {
-        var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
+        var host = TestHost.Value
+            ?? (System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet");
+        // Asked first: where only a runtime is installed, dotnet says of a build whatever it likes, and at length.
+        if (!HasSdk(host)) throw NoSdk();
         var start = new ProcessStartInfo(host, arguments)
         {
             WorkingDirectory = directory,
@@ -214,20 +303,7 @@ internal static class Packages
             RedirectStandardInput = true // what is typed is for the program
         };
 
-        Process process;
-        try
-        {
-            process = Process.Start(start)!;
-        }
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            throw new PackageException($"the .NET SDK is needed, and {host} could not be run: {e.Message}")
-            {
-                Hint = "Install the .NET SDK, or make sure that dotnet is on the PATH."
-            };
-        }
-
-        using (process)
+        using (var process = Process.Start(start)!)
         {
             process.StandardInput.Close();
             var errors = process.StandardError.ReadToEndAsync();
@@ -263,6 +339,40 @@ internal static class Packages
                 Hint = CheckHint
             };
         }
+    }
+
+    private static PackageException NoSdk() =>
+        new("restoring packages needs the .NET SDK, and there is none here")
+        {
+            NeedsSdk = true,
+            Hint = "List the package in :packages of a project.lsp, run lispish restore where the .NET SDK is, and run "
+                + "the project here. Or install the .NET SDK here, with dotnet on the PATH."
+        };
+
+    private static bool HasSdk(string host)
+    {
+        var start = new ProcessStartInfo(host, ["--list-sdks"])
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true // what is typed is for the program
+        };
+        Process started;
+        try
+        {
+            started = Process.Start(start)!;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+
+        using var process = started;
+        process.StandardInput.Close();
+        _ = process.StandardError.ReadToEndAsync();
+        var listed = process.StandardOutput.ReadToEndAsync();
+        if (!process.WaitForExit(Timeout())) process.Kill(entireProcessTree: true);
+        return !process.HasExited || process.ExitCode != 0 || !string.IsNullOrWhiteSpace(listed.Result);
     }
 
     // Loads every assembly in the output folder, taking the one for this machine where there are several.
@@ -352,4 +462,7 @@ internal sealed class PackageException : EvalException
 
     public string Reason { get; }
     public string? Hint { get; init; }
+
+    /// <summary>Whether it is that there is no SDK to restore with.</summary>
+    public bool NeedsSdk { get; init; }
 }

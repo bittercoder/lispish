@@ -16,6 +16,9 @@ internal abstract record Command
     /// <summary>Files to run one after another, as lispish-web does.</summary>
     public sealed record RunFiles(string[] Paths) : Command;
 
+    /// <summary>The project of a folder or a project.lsp, to restore the packages of.</summary>
+    public sealed record Restore(string Path, bool Locked) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -32,6 +35,8 @@ internal static class CommandLine
                lispish [--errors=json|text] folder|project.lsp [argument ...]
                                                            run the project that the folder's project.lsp describes
                lispish repl                                start the REPL
+               lispish restore [--locked] [folder|project.lsp]
+                                                           restore a project's packages, to run it with no .NET SDK
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
         """;
@@ -52,13 +57,23 @@ internal static class CommandLine
         Command Wrong(string reason) => new Command.Say($"{name}: {reason}\n{usage}", 2);
 
         if (!web && args is ["fmt", ..]) return new Command.Format(args[1..]);
+        if (args is ["restore", .. var given])
+        {
+            if (web) return Wrong("restore is a command of lispish, which is run where the .NET SDK is");
+            if (given.FirstOrDefault(a => a.StartsWith('-') && a != "--locked") is { } unknown)
+                return Wrong($"restore has no {unknown} option");
+            string[] paths = [.. given.Where(a => a != "--locked")];
+            return paths.Length > 1
+                ? Wrong("restore takes one folder or project.lsp")
+                : new Command.Restore(paths is [var path] ? path : ".", given.Contains("--locked"));
+        }
 
         var json = false;
         if (!web && args is [var option, ..] && option.StartsWith("--errors", StringComparison.Ordinal))
         {
             var (format, rest) = Script.ErrorsOption(args);
             // --errors is for running a program, not for the REPL.
-            var program = rest is not ["repl", ..] && (rest.Length > 0 || Project.Find(folder) is not null);
+            var program = rest is not ["repl" or "restore", ..] && (rest.Length > 0 || Project.Find(folder) is not null);
             if (format is null || format.Value && !program)
                 return Wrong("--errors is json or text, and comes before a file or project to run");
             (json, args) = (format.Value, rest);

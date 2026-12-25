@@ -13,6 +13,10 @@ var main = new Thread(() =>
             var color = DiagnosticRenderer.ColorsStandardError;
             status = Script.Run(run.Path, run.Arguments, Console.Error, color: color, json: run.Json);
             break;
+        case Command.Restore restore:
+            status = Restore.Run(restore.Path, restore.Locked, Console.Out, Console.Error,
+                DiagnosticRenderer.ColorsStandardError);
+            break;
         case Command.Format format:
             status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error);
             break;

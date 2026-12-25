@@ -1,0 +1,7 @@
+error: No lock file
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ there is no lispish.lock.json to keep to
+
+Run lispish restore without --locked, and commit the file that it writes.

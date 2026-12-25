@@ -6,7 +6,11 @@ using System.Text.RegularExpressions;
 
 namespace Lispish.Tests;
 
-/// <summary>A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp.</summary>
+/// <summary>
+/// A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp or a project.lsp. The folder of a name
+/// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
+/// with no-sdk in it is run as where there is no .NET SDK.
+/// </summary>
 public sealed record ErrorCase(string Name)
 {
     // Lispish.Duck.Tests compiles this file too, and keeps cases of its own.
@@ -111,6 +115,9 @@ public static partial class ErrorCaseRunner
         {
             var names = @case.Files.Select(f => Path.GetFileName(f)!).ToList();
             foreach (var file in @case.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+            // A lock file that the case starts with.
+            var locked = Path.Combine(ErrorCase.Folder, @case.Name, Restore.LockName);
+            if (File.Exists(locked)) File.Copy(locked, Path.Combine(folder, Restore.LockName));
             foreach (var (name, text) in changed ?? new Dictionary<string, string>())
                 File.WriteAllText(Path.Combine(folder, name), text);
             var source = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(folder, n))));
@@ -163,8 +170,11 @@ public static partial class ErrorCaseRunner
             AppDomain.CurrentDomain.FirstChanceException += FirstChance;
             try
             {
+                Packages.TestHost.Value = @case.Name.Contains("no-sdk") ? Path.Combine(folder, "no-dotnet") : null;
                 var run = Task.Factory.StartNew(
-                    () => Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
+                    () => @case.Name.StartsWith("restore-", StringComparison.Ordinal)
+                        ? Restore.Run(folder, @case.Name.Contains("locked"), new Writer(Say), new Writer(Say))
+                        : Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
                 if (!run.Wait(TimeSpan.FromSeconds(30))) Say("(the program did not finish)");
             }
@@ -206,6 +216,7 @@ public static partial class ErrorCaseRunner
         finally
         {
             AppDomain.CurrentDomain.FirstChanceException -= FirstChance;
+            Packages.TestHost.Value = null;
             Directory.Delete(folder, recursive: true);
         }
     }

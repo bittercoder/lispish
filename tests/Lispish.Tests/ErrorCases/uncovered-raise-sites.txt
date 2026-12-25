@@ -381,7 +381,6 @@ src/Lispish/MapsAndSets.cs | throw new EvalException($"conj: a map takes entries
 src/Lispish/MapsAndSets.cs | throw new EvalException($"disj: expected a set, got {args[0].ToSyntax()}", default)
 src/Lispish/Packages.cs | throw new PackageException( $"dotnet {arguments[0]} timed out after {Timeout().TotalSeconds:0} seconds; " + "LISPISH_PACKAGE_TIMEOUT sets how many seconds it ma
 src/Lispish/Packages.cs | throw new PackageException( $"{id} {existing} is already loaded, and {version} is needed; " + $"ask for {id} {version} first")
-src/Lispish/Packages.cs | throw new PackageException($"the .NET SDK is needed, and {host} could not be run: {e.Message}")
 src/Lispish/Packages.cs | throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
 src/Lispish/Packages.cs | throw new PackageException($"{name.Name} cannot be loaded: {e.Message}", e)
 src/Lispish/Packages.cs | throw new PackageException(e.Message, e)

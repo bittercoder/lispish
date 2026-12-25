@@ -1,0 +1,7 @@
+error: Package could not be loaded
+  ┌─ no-sdk-package-form.lsp:1:1
+  │
+1 │ (package "Acme.Lispish" "1.0.0")
+  │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ restoring packages needs the .NET SDK, and there is none here
+
+List the package in :packages of a project.lsp, run lispish restore where the .NET SDK is, and run the project here. Or install the .NET SDK here, with dotnet on the PATH.

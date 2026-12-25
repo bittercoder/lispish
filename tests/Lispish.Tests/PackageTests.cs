@@ -135,10 +135,24 @@ public sealed class Feed : IDisposable
         return Command(folder, folder, environment);
     }
 
-    private static Process Command(string folder, string run, (string Name, string Value)[] environment)
+    /// <summary>Runs lispish with these arguments in a folder inside this one, in a process of its own.</summary>
+    public (int Code, string Output, string Errors) Lispish(
+        string inside, string[] arguments, params (string Name, string Value)[] environment)
+    {
+        var folder = System.IO.Path.Combine(Path, inside);
+        Directory.CreateDirectory(folder);
+        return Finish(Command(folder, arguments, environment));
+    }
+
+    public string Write(string name, string text) => _folder.Write(name, text);
+
+    private static Process Command(string folder, string run, (string Name, string Value)[] environment) =>
+        Command(folder, [run], environment);
+
+    private static Process Command(string folder, string[] arguments, (string Name, string Value)[] environment)
     {
         var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), run])
+        var start = new ProcessStartInfo(host, [System.IO.Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), .. arguments])
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -270,8 +284,8 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
             ("LISPISH_PACKAGE_CACHE", Path.Combine(feed.Path, "no-sdk-cache"))));
 
         Assert.Equal(1, code);
-        Assert.Contains("the .NET SDK is needed", errors);
-        Assert.Contains("Install the .NET SDK", errors);
+        Assert.Contains("there is no .NET SDK here", errors);
+        Assert.Contains("Run lispish restore where the .NET SDK is installed", errors);
         Assert.DoesNotContain("Check each id and version", errors);
         Assert.DoesNotContain("package: ", errors);
     }
@@ -285,8 +299,8 @@ public class PackageTests(Feed feed) : IClassFixture<Feed>
 
         Assert.Equal(1, code);
         Assert.Contains("error: Package could not be loaded", errors);
-        Assert.Contains("the .NET SDK is needed", errors);
-        Assert.Contains("Install the .NET SDK, or make sure that dotnet is on the PATH.", errors);
+        Assert.Contains("needs the .NET SDK", errors);
+        Assert.Contains("run lispish restore where the .NET SDK is", errors);
     }
 
     private string SayHello => $"(package \"{feed.Words}\" \"1.0.0\")\n(System.Console:WriteLine {feed.Id}.Words:Hello)";

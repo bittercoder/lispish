@@ -87,7 +87,7 @@ internal sealed record Project(
     public static Project Open(string file)
     {
         var project = Read(file);
-        RequireRuntime(project.Requires, project.RequiresWritten);
+        project.RequireRuntime();
         project.LoadPackages();
         return project;
     }
@@ -133,6 +133,9 @@ internal sealed record Project(
         if (project is null) RequireRuntime(requires, written);
         return project!;
     }
+
+    /// <summary>Refuses a project that this Lispish is not the right version for.</summary>
+    public void RequireRuntime() => RequireRuntime(Requires, RequiresWritten);
 
     // Everything but whether this Lispish meets what is asked for.
     private static Project Judge(
@@ -303,15 +306,24 @@ internal sealed record Project(
                 at, $"\"{n}\"", confidence: near.Count == 1 ? Confidence.Likely : Confidence.Suggestion)).OfType<Fix>()]);
     }
 
-    /// <summary>Loads the listed packages together.</summary>
+    /// <summary>
+    /// Loads the listed packages together: those that lispish restore put in the project's folder, where they are still
+    /// what the project asks for, and otherwise restored now.
+    /// </summary>
     public void LoadPackages()
     {
         if (Packages.Count == 0) return;
         PackageException failed;
+        string? stale = null;
         try
         {
-            Lispish.Packages.Add(
-                [.. Packages.Select(p => (p.Id.Value, p.Version.Value))], Path.GetDirectoryName(File)!);
+            var lockFile = Lispish.Restore.LockFile(this);
+            (var main, stale) = Lispish.Restore.Find(this);
+            if (main is not null)
+                Lispish.Packages.AddRestored(main, Lispish.Restore.Listed(this), Lispish.Restore.Resolved(lockFile));
+            else
+                Lispish.Packages.Add(Lispish.Restore.Listed(this), Path.GetDirectoryName(File)!,
+                    System.IO.File.Exists(lockFile) ? lockFile : null);
             return;
         }
         catch (PackageException e)
@@ -319,8 +331,44 @@ internal sealed record Project(
             failed = e;
         }
 
+        var (reason, hint) = failed.NeedsSdk
+            ? ($"{stale}, and there is no .NET SDK here to restore them",
+                "Run lispish restore where the .NET SDK is installed, and copy the project folder here with "
+                + $"{Lispish.Restore.LockName} and .lispish.")
+            : (failed.Reason, failed.Hint);
         // Thrown outside the catch, so that this is where it is seen to be raised from.
-        throw Refuse(PackagesClause!, failed.Message, "Packages could not be loaded", failed.Reason, failed.Hint,
+        throw Refuse(PackagesClause!, failed.NeedsSdk ? $"package: {reason}" : failed.Message,
+            "Packages could not be loaded", reason, hint, cause: failed);
+    }
+
+    /// <summary>
+    /// Restores the listed packages into the project's folder and writes its lock file. Returns how many the lock file
+    /// holds.
+    /// </summary>
+    /// <param name="locked">Whether to fail where the lock file would have to change.</param>
+    public int Restore(bool locked)
+    {
+        if (locked && Packages.Count > 0 && !System.IO.File.Exists(Lispish.Restore.LockFile(this)))
+            throw Refuse(PackagesClause!, $"restore: there is no {Lispish.Restore.LockName} to keep to", "No lock file",
+                $"there is no {Lispish.Restore.LockName} to keep to",
+                "Run lispish restore without --locked, and commit the file that it writes.");
+        PackageException failed;
+        try
+        {
+            return Lispish.Restore.Write(this, locked);
+        }
+        catch (PackageException e)
+        {
+            failed = e;
+        }
+
+        // NU1004 is what NuGet says where locked mode would have to change the lock file.
+        if (locked && failed.Reason.Contains("NU1004", StringComparison.Ordinal))
+            throw Refuse(PackagesClause!, $"restore: {Lispish.Restore.LockName} no longer matches :packages",
+                "Lock file out of date", $"{Lispish.Restore.LockName} no longer matches :packages",
+                "Run lispish restore without --locked to update it, and commit it.", cause: failed);
+        throw Refuse(PackagesClause!, failed.Message, "Packages could not be restored", failed.Reason,
+            failed.NeedsSdk ? "Install the .NET SDK, or make sure that dotnet is on the PATH." : failed.Hint,
             cause: failed);
     }
 

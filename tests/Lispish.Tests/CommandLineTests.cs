@@ -163,4 +163,31 @@ public sealed class CommandLineTests
     [Fact]
     public void Input_that_ends_between_entries_is_not_an_error() =>
         Assert.DoesNotContain("error", Piped("(+ 1 2)\n"));
+
+    [Fact]
+    public void Restore_takes_a_project_and_locked()
+    {
+        Assert.Equal(new Command.Restore(".", Locked: false), Lispish("restore"));
+        Assert.Equal(new Command.Restore("app", Locked: true), Lispish("restore", "--locked", "app"));
+        Assert.Equal(new Command.Restore("app", Locked: true), Lispish("restore", "app", "--locked"));
+    }
+
+    [Theory]
+    [InlineData("lispish: restore takes one folder or project.lsp", "restore", "a", "b")]
+    [InlineData("lispish: restore has no --lock option", "restore", "--lock")]
+    [InlineData("lispish: restore has no --errors=json option", "restore", "--errors=json")]
+    [InlineData("lispish: --errors is json or text", "--errors=json", "restore")]
+    public void Restore_refuses_what_it_does_not_take(string reason, params string[] args)
+    {
+        var said = Assert.IsType<Command.Say>(Lispish(args));
+        Assert.Equal(2, said.Status);
+        Assert.StartsWith(reason, said.Text);
+    }
+
+    [Fact]
+    public void Lispish_web_leaves_restoring_to_lispish()
+    {
+        var said = Assert.IsType<Command.Say>(Web("restore"));
+        Assert.StartsWith("lispish-web: restore is a command of lispish", said.Text);
+    }
 }

@@ -1,0 +1,7 @@
+error: Packages could not be restored
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ restoring packages needs the .NET SDK, and there is none here
+
+Install the .NET SDK, or make sure that dotnet is on the PATH.
