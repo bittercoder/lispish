@@ -2,13 +2,21 @@ namespace Lispish;
 
 public sealed partial class Evaluator
 {
-    /// <summary>A name the evaluator handles itself: how it is written, and what it does. Neither may be left out.</summary>
     /// <summary>
     /// How a special form is written, and what it does. <paramref name="Types"/> names the parameters of the signature that
     /// are written as a type, so that only types are offered there.
     /// </summary>
     public sealed record SpecialForm(string Signature, string Doc, params string[] Types)
     {
+        /// <summary>
+        /// The parts the form has, which say how few and how many it takes and what a missing one is called; null where
+        /// that is not described.
+        /// </summary>
+        public IReadOnlyList<FormPart>? Parts { get; init; }
+
+        /// <summary>What to write, shown when the form is written wrongly.</summary>
+        public string? Example { get; init; }
+
         /// <summary>Runs the form; null while it is still a case of <see cref="Eval(SExprBase, Environment)"/>.</summary>
         internal FormEvaluation? Evaluate { get; init; }
 
@@ -22,66 +30,77 @@ public sealed partial class Evaluator
         internal Redefinition Redefinable { get; init; }
     }
 
+    private static FormPart Evaluated(string name) => new(name) { Role = PartRole.Evaluated };
+
+    // Parts written as in a signature: "name...", any number of them; "[name]", one that may be left out.
+    private static FormPart[] PartsAs(params string[] written) => [.. written.Select(w =>
+    {
+        var optional = w.StartsWith('[');
+        var name = optional ? w[1..^1] : w;
+        var repeats = name.EndsWith("...", StringComparison.Ordinal);
+        return new FormPart(repeats ? name[..^3] : name) { Optional = optional, Repeats = repeats };
+    })];
+
     // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
     // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
     // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
     // Evaluate is given a lambda rather than a method, as a delegate of a static method is slower to call.
     private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
     {
-        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it."),
-        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it."),
-        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote."),
+        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Parts = PartsAs("form") },
+        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Parts = PartsAs("template") },
+        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Parts = PartsAs("form") },
         ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote."),
-        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc."),
-        ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc."),
+        ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.") { Parts = PartsAs("name", "value"), Example = "(define total 0) or (define (add a b) (+ a b))" },
+        ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Parts = PartsAs("name", "list of parameters", "body..."), Example = "(defmacro twice (x) `(do ,x ,x))" },
         ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once."),
         ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro."),
         ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too."),
-        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field)."),
-        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type"),
-        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Redefinable = Redefinition.ByModuleMacro },
-        ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope."),
+        ["defrecord"] = new("(defrecord name (field...))", "Binds a constructor (name), a predicate (name?) and an accessor for each field (name-field).") { Parts = PartsAs("name", "list of fields"), Example = "(defrecord book (title author))" },
+        ["defexception"] = new("(defexception Name [:base Type] (field...))", "Makes a .NET exception class, which Name stands for. A field is a name, or (name Type).", "Type") { Parts = PartsAs("name", "list of fields", "[more]", "[more]") },
+        ["defclass"] = new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("name", "[more...]") },
+        ["definterface"] = new("(definterface Name member...)", "Makes a public .NET interface, which Name stands for in the current scope.") { Parts = PartsAs("name", "[member...]") },
         ["reify"] = new("(reify clause...)", "Makes one object of a class that has no name, whose methods see the variables around it."),
-        ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method."),
-        ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object."),
-        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope."),
-        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Redefinable = Redefinition.ByModuleMacro },
-        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature."),
-        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type"),
-        ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc."),
-        ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called."),
-        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result."),
-        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type"),
+        ["base"] = new("(base .Method object argument...)", "In a method of a class made by defclass, calls the base class's method.") { Parts = PartsAs(".Method", "object", "[argument...]") },
+        ["raise-event"] = new("(raise-event object Name argument...)", "In a method of a class made by defclass, raises the event Name of object.") { Parts = PartsAs("object", "name of the event", "[argument...]") },
+        ["defgeneric"] = new("(defgeneric name (parameter...))", "Binds a generic function with no methods in the current scope.") { Parts = PartsAs("name", "list of parameters", "[doc]") },
+        ["defmethod"] = new("(defmethod name (parameter...) body...)", "Adds a method to a generic function. A parameter is a name, or (name type) to specialise it.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("name", "list of parameters", "body...") },
+        ["defprotocol"] = new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.") { Parts = PartsAs("name", "[signature...]") },
+        ["extend"] = new("(extend type protocol (function (parameter...) body...)...)", "Adds methods of a protocol's functions, specialised on the first parameter, for a type.", "type") { Parts = PartsAs("type", "protocol", "[method...]") },
+        ["lambda"] = new("(lambda (parameter...) [doc] body...)", "Makes a function over the current scope. A string before more body forms is its doc.") { Parts = PartsAs("list of parameters", "body..."), Example = "(lambda (x) (+ x 1))" },
+        ["async-lambda"] = new("(async-lambda (parameter...) body...)", "Makes a function that can await, and gives a task when called.") { Parts = PartsAs("list of parameters", "body..."), Example = "(async-lambda (ms) (delay-async ms))" },
+        ["await"] = new("(await task)", "In an async function, waits for a task and gives its result.") { Parts = PartsAs("task") },
+        ["reflect"] = new("(reflect type [:static|:instance|:all] [option...])", "Lists the public properties, fields, events and methods of a .NET type.", "type") { Parts = PartsAs("type", "[option...]") },
         ["namespaces"] = new("(namespaces [namespace] [:recursive] [option...])", "Lists the .NET namespaces directly inside one, or the top level ones."),
-        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types."),
+        ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { Parts = PartsAs("namespace", "[option...]") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
-        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded."),
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form) },
-        ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type"),
+        ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = PartsAs() },
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Parts = [Evaluated("body") with { Repeats = true }] },
+        ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Parts = PartsAs("type", "[argument...]"), Example = "(new System.Text.StringBuilder \"a\")" },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
-        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object)."),
-        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object)."),
-        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object)."),
-        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type"),
-        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type"),
-        ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type"),
+        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Parts = PartsAs("place", "value") },
+        ["add!"] = new("(add! event handler)", "Adds a handler to a .NET event, written as Type:Event or (.Event object).") { Parts = PartsAs("event", "handler") },
+        ["remove!"] = new("(remove! event handler)", "Removes a handler from a .NET event, written as Type:Event or (.Event object).") { Parts = PartsAs("event", "handler") },
+        ["cast"] = new("(cast Type value)", "Converts the value to the .NET type, and fails if it can't be.", "Type") { Parts = PartsAs("type", "value") },
+        ["as"] = new("(as Type value)", "Gives the value if it is already the .NET type, or can be passed as one unchanged, and otherwise nil.", "Type") { Parts = PartsAs("type", "value") },
+        ["typeof"] = new("(typeof Type)", "Gives the .NET type, to be passed to a function such as instance?.", "Type") { Parts = PartsAs("type") },
         ["defunion-types"] = new("(defunion-types Name Type...)", "Makes a union of .NET types, which needs .NET 11 or later.", "Type"),
-        ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left."),
-        ["throw"] = new("(throw exception)", "Throws an exception."),
-        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it."),
-        ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead."),
-        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left."),
-        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type"),
-        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish."),
-        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
+        ["try"] = new("(try body... (catch pattern name [:when test] body...)... (finally body...))", "Evaluates the body, and if it throws, the body of the first catch whose pattern fits. A finally is evaluated however the body is left.") { Example = "(try (risky) (catch System.Exception e (.Message e)))" },
+        ["throw"] = new("(throw exception)", "Throws an exception.") { Parts = PartsAs("exception"), Example = "(throw (new System.InvalidOperationException \"no stock\"))" },
+        ["raise-error"] = new("(raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] [:confidence level])", "Raises an error with the parts of a diagnostic. One that blames a parameter is shown at what the caller wrote for it.") { Parts = PartsAs("message", "[option...]") },
+        ["check-on-error"] = new("(check-on-error parameter test expected expression)", "Gives the value of the expression. If that fails and the test is false, the argument is blamed instead.") { Parts = PartsAs("parameter", "test", "expected text", "expression") },
+        ["using"] = new("(using (name value...) body...)", "Like let for things that must be disposed of, which happens to each, last first, however the body is left.") { Parts = PartsAs("list of names and values", "body..."), Example = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))" },
+        ["import"] = new("(import Type :as Name), (import Namespace) or (import (Namespace Type...))", "Lets Name be written for a .NET type, or the extension methods of a namespace be called, or each type of a list be written by its name.", "Type") { Parts = PartsAs("type or namespace", "[more...]") },
+        ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { Parts = PartsAs("path", "[option...]"), Example = "(require \"shapes.lsp\" :as shapes)" },
+        ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { Parts = PartsAs("name", "[exports...]") },
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => Evaluator.CheckIf(form, context.Scope) },
-        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro },
-        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro },
-        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form) },
-        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form) },
-        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form) }
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => Evaluator.CheckIf(form, context.Scope), Parts = [Evaluated("test"), Evaluated("value for when it is true") with { Word = "then" }, Evaluated("value for when it is not") with { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
+        ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("list of names and values", "body..."), Example = "(let (x 1 y 2) (+ x y))" },
+        ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("[test...]", "[result...]"), Example = "(cond (> x 0) :more true :none)" },
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }] },
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }] },
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }] }
     };
 
     // It is after the table, which it is made from.

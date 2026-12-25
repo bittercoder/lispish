@@ -70,6 +70,9 @@ internal readonly struct EvalContext
         _scope.Define(name.Name, value);
     }
 
+    /// <summary>The error for a form that is not written as it should be, which its signature words.</summary>
+    public EvalException Misshapen(List form) => Evaluator.Misshapen(form, _evaluator.FormOf(((Symbol)form.First).Name)!);
+
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
     public EvalException Misshapen(string message, List form) => Evaluator.Misshapen(message, form,
         descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head.Name) : null);

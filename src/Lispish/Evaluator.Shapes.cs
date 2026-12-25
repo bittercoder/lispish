@@ -4,71 +4,22 @@ namespace Lispish;
 // an example. All of it is worked out only when the error is shown.
 public sealed partial class Evaluator
 {
-    // The parts a form has, how few and how many of them, and the ways it is written where no table already says.
+    // How few and how many parts there are of what is not a special form, and the names of the first of them.
     private sealed record Shape(string[] Parts, int Min, int Max, string? Written = null);
 
     private const int Any = int.MaxValue;
 
-    // The special forms. How each is written is in the table of special forms, unless it is given here.
+    // A special form is described by its descriptor, so only what is not one is here.
     private static readonly Dictionary<string, Shape> Shapes = new()
     {
-        ["quote"] = new(["form"], 1, 1),
-        ["quasiquote"] = new(["template"], 1, 1),
-        ["unquote"] = new(["form"], 1, 1),
-        ["define"] = new(["name", "value"], 2, 2),
-        ["defmacro"] = new(["name", "list of parameters", "body"], 3, Any),
-        ["lambda"] = new(["list of parameters", "body"], 2, Any),
-        ["async-lambda"] = new(["list of parameters", "body"], 2, Any),
-        ["let"] = new(["list of names and values", "body"], 2, Any),
-        ["using"] = new(["list of names and values", "body"], 2, Any),
-        ["new"] = new(["type"], 1, Any),
-        ["set!"] = new(["place", "value"], 2, 2),
-        ["add!"] = new(["event", "handler"], 2, 2),
-        ["remove!"] = new(["event", "handler"], 2, 2),
-        ["cast"] = new(["type", "value"], 2, 2),
-        ["as"] = new(["type", "value"], 2, 2),
-        ["typeof"] = new(["type"], 1, 1),
-        ["throw"] = new(["exception"], 1, 1),
-        ["defrecord"] = new(["name", "list of fields"], 2, 2),
-        ["await"] = new(["task"], 1, 1),
-        ["if"] = new(["test", "value for when it is true", "value for when it is not"], 2, 3),
-        ["cond"] = new(["test", "result"], 0, Any),
         ["catch"] = new(["type", "name", "body"], 3, Any, "(catch type name body...)"),
-        ["require"] = new(["path"], 1, Any),
         ["load"] = new(["path"], 1, 1, "(load \"path\")"),
         ["package"] = new(["id", "version"], 2, 2, "(package \"id\" \"version\")"),
-        ["import"] = new(["type or namespace"], 1, Any),
-        ["lazy-seq"] = new(["body"], 1, Any),
-        ["modules"] = new([], 0, 0),
-        ["defgeneric"] = new(["name", "list of parameters"], 2, 3),
-        ["defmethod"] = new(["name", "list of parameters", "body"], 3, Any),
-        ["defclass"] = new(["name"], 1, Any),
-        ["defexception"] = new(["name", "list of fields"], 2, 4),
-        ["definterface"] = new(["name"], 1, Any),
-        ["defprotocol"] = new(["name"], 1, Any),
-        ["extend"] = new(["type", "protocol"], 2, Any),
-        ["reflect"] = new(["type"], 1, Any),
-        ["types"] = new(["namespace"], 1, Any),
-        ["module"] = new(["name"], 1, Any),
-        ["base"] = new([".Method", "object"], 2, Any),
-        ["raise-event"] = new(["object", "name of the event"], 2, Any),
-        ["check-on-error"] = new(["parameter", "test", "expected text", "expression"], 4, 4),
-        ["raise-error"] = new(["message"], 1, Any),
     };
 
-    // What to write, for the forms that are easiest to get wrong.
+    // What to write, for those of them and of the built-ins that are easiest to get wrong.
     private static readonly Dictionary<string, string> Examples = new()
     {
-        ["define"] = "(define total 0) or (define (add a b) (+ a b))",
-        ["defmacro"] = "(defmacro twice (x) `(do ,x ,x))",
-        ["lambda"] = "(lambda (x) (+ x 1))",
-        ["async-lambda"] = "(async-lambda (ms) (delay-async ms))",
-        ["let"] = "(let (x 1 y 2) (+ x y))",
-        ["using"] = "(using (reader (new System.IO.StringReader \"a\")) (.ReadLine reader))",
-        ["if"] = "(if (> x 0) \"more\" \"none\")",
-        ["cond"] = "(cond (> x 0) :more true :none)",
-        ["new"] = "(new System.Text.StringBuilder \"a\")",
-        ["defrecord"] = "(defrecord book (title author))",
         ["send"] = "(send worker :go)",
         ["spawn"] = "(spawn worker 5), where worker is a function",
         ["spawn-link"] = "(spawn-link worker 5), where worker is a function",
@@ -77,11 +28,14 @@ public sealed partial class Evaluator
         ["exit"] = "(exit :normal), or (exit worker :shutdown)",
         ["timeout"] = "(timeout 200)",
         ["map"] = "(map inc (list 1 2 3))",
-        ["try"] = "(try (risky) (catch System.Exception e (.Message e)))",
         ["catch"] = "(catch System.Exception e (.Message e))",
-        ["require"] = "(require \"shapes.lsp\" :as shapes)",
-        ["throw"] = "(throw (new System.InvalidOperationException \"no stock\"))",
     };
+
+    internal static IEnumerable<string> OtherShapeNames => Shapes.Keys.Concat(Examples.Keys);
+
+    private static Shape? ShapeOf(IReadOnlyList<FormPart>? parts) => parts is null ? null : new(
+        [.. parts.Select(p => p.Name)], parts.Count(p => !p.Optional),
+        parts.Any(p => p.Repeats) ? Any : parts.Count);
 
     // An error about a special form. The wrong part, if there is one, is underlined.
     // A form that an evaluator has been given is not among those of the language, so is passed in by what knows it.
@@ -89,9 +43,11 @@ public sealed partial class Evaluator
         List form, SourcePosition at, SExprBase? wrong, string? label, SpecialForm? descriptor = null)
     {
         var name = form.First is Symbol head ? head.Name : "this";
-        var shape = Shapes.GetValueOrDefault(name);
-        var written = shape?.Written ?? (descriptor ?? SpecialFormOf(name))?.Signature ?? $"({name} ...)";
-        return ExplainShape(form, at, name, written, shape, "Missing part", "Too many parts", wrong, label);
+        descriptor ??= SpecialFormOf(name);
+        var shape = descriptor is null ? Shapes.GetValueOrDefault(name) : ShapeOf(descriptor.Parts);
+        var written = shape?.Written ?? descriptor?.Signature ?? $"({name} ...)";
+        var example = descriptor?.Example ?? Examples.GetValueOrDefault(name);
+        return ExplainShape(form, at, name, written, shape, example, "Missing part", "Too many parts", wrong, label);
     }
 
     // An error about the number of arguments of a built-in, whose signature says how many it takes.
@@ -106,8 +62,17 @@ public sealed partial class Evaluator
         // Keys and values come in pairs, so with one over it is the last key that lacks its value.
         var unpaired = call is not null && signature.EndsWith("keys-and-values", StringComparison.Ordinal)
             && call.Count - 1 > shape.Min && (call.Count - 1 - shape.Min) % 2 == 1;
-        return ExplainShape(call, at, name, written, shape, count, count,
+        return ExplainShape(call, at, name, written, shape, Examples.GetValueOrDefault(name), count, count,
             unpaired ? call![call.Count - 1] : null, unpaired ? "this key has no value" : null);
+    }
+
+    // "(if test then [else])" is "(if test then) or (if test then else)" in a message.
+    private static string WaysToWrite(string signature)
+    {
+        var at = signature.IndexOf(" [", StringComparison.Ordinal);
+        return at < 0 || !signature.EndsWith("])", StringComparison.Ordinal) || signature.IndexOf('[', at + 2) >= 0
+            ? signature
+            : $"{signature[..at]}) or {signature[..at]} {signature[(at + 2)..^2]})";
     }
 
     // "f coll & colls", "[mode]" or "key &optional default" as the parts and how many there are of them.
@@ -136,7 +101,7 @@ public sealed partial class Evaluator
     }
 
     private static Diagnostic ExplainShape(List? call, SourcePosition at, string name, string written, Shape? shape,
-        string missing, string toMany, SExprBase? wrong, string? label)
+        string? example, string missing, string toMany, SExprBase? wrong, string? label)
     {
         var given = call is null ? (int?)null : call.Count - 1;
         var title = "Wrong part";
@@ -178,7 +143,7 @@ public sealed partial class Evaluator
             Primary = new Label(mark == at ? default : mark, text),
             ExpectedIntro = $"{name} is written:",
             Expected = written,
-            Hint = advice ?? (Examples.TryGetValue(name, out var example) ? $"For example: {example}" : null)
+            Hint = advice ?? (example is null ? null : $"For example: {example}")
         };
 
         // "a message", "an event"; a name such as .Method is left as it is.
@@ -200,6 +165,10 @@ public sealed partial class Evaluator
                 ? diagnostic with { Hint = hint }
                 : diagnostic
         };
+
+    // The same for a form whose message is only how it is written.
+    internal static EvalException Misshapen(List form, SpecialForm descriptor) => Misshapen(
+        $"{((Symbol)form.First).Name} expects {WaysToWrite(descriptor.Signature)}", form, descriptor: descriptor);
 
     // A built-in's argument that is not the kind it takes.
     private static EvalException NotA(int argument, string name, string expected, SExprBase value, string? hint = null) =>
