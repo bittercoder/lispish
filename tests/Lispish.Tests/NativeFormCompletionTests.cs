@@ -1,0 +1,42 @@
+using Lispish.Extension.Tests;
+
+namespace Lispish.Tests;
+
+/// <summary>What completion offers inside forms that it does not know by name, going by their parts.</summary>
+public class NativeFormCompletionTests
+{
+    private static Completions Complete(string marked)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(ForRange.Form);
+        evaluator.DefineForm(OtherForms.WithAll);
+        evaluator.DefineForm(OtherForms.DefTwice);
+        var cursor = marked.IndexOf('|');
+        return new Completer(evaluator).Complete(marked.Remove(cursor, 1), cursor);
+    }
+
+    [Theory]
+    [InlineData("(for-range (index 0 3) (print ind|")]
+    [InlineData("(for-range (index 0 3) :by 1 (until (= ind|")]
+    [InlineData("(for-range (index 0 3) (then ind|")]
+    [InlineData("(with-all (index 1 other 2) ind|")]
+    [InlineData("(def-twice index 1)\n(print ind|")]
+    public void OffersTheNamesThatAFormBinds(string marked) => Assert.Contains("index", Complete(marked).Items);
+
+    [Theory]
+    // A value does not see the names, nor does what comes after the form.
+    [InlineData("(for-range (index 0 ind|")]
+    [InlineData("(with-all (index 1 other ind|")]
+    [InlineData("(for-range (index 0 3) 1)\n(print ind|")]
+    public void OffersNoNameThatIsNotSeen(string marked) => Assert.DoesNotContain("index", Complete(marked).Items);
+
+    [Theory]
+    [InlineData("(for-range (i 0 3) (unt|", "until")]
+    [InlineData("(for-range (i 0 3) (th|", "then")]
+    [InlineData("(try (f) (cat|", "catch")]
+    public void OffersTheWordsOfAFormsClauses(string marked, string clause) =>
+        Assert.Contains(clause, Complete(marked).Items);
+
+    [Fact]
+    public void OffersTheOptionsOfAForm() => Assert.Contains(":by", Complete("(for-range (i 0 3) :|").Items);
+}

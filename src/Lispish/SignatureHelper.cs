@@ -19,7 +19,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (syntax.InsideCommentOrString(cursor)) return null;
         var typing = cursor;
         while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
-        var locals = CompletionScope.Locals(text, cursor, typing).Select(l => l.Name).ToHashSet();
+        var locals = CompletionScope.Locals(text, cursor, typing, evaluator.Forms).Select(l => l.Name).ToHashSet();
 
         // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
         for (var list = syntax.ListAround(cursor); list is not null; list = list.Parent)

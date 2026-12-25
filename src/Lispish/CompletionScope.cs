@@ -7,13 +7,13 @@ namespace Lispish;
 internal static class CompletionScope
 {
     /// <summary>
-    /// The special forms and macros that name what the forms inside them can see, which <see cref="Locals"/> looks for. A test
-    /// asks of each special form that it is here, or is said to bind nothing, so that a new one has to be thought about.
+    /// The macros, and the special forms whose names are not all said by their parts, that <see cref="Locals"/> looks for by
+    /// name. Any other form that binds names is walked by its parts.
     /// </summary>
     public static readonly IReadOnlySet<string> BindingForms = new HashSet<string>
     {
-        "lambda", "async-lambda", "=>", "define", "define-async", "defmacro", "defpattern", "defmethod", "let", "using",
-        "if-let", "when-let", "doseq", "dotimes", "try", "defclass", "definterface", "reify", "extend",
+        "=>", "define", "define-async", "defpattern", "defmethod", "if-let", "when-let", "doseq", "dotimes", "defclass",
+        "definterface", "reify", "extend",
     };
 
     /// <summary>The lists that the cursor is inside, outermost first.</summary>
@@ -30,8 +30,16 @@ internal static class CompletionScope
         return chain;
     }
 
+    /// <summary>Whether the text defines a name at its top level, which is then what the name means.</summary>
+    public static bool DefinedInText(string text, string name) =>
+        Syntax.Of(text).Top.Any(n => n is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, { } second, ..] }
+            && text[head.Start..head.End] is "define" or "define-async" or "defmacro"
+            && (second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second) is { Kind: NodeKind.Atom } defined
+            && text[defined.Start..defined.End] == name);
+
     /// <summary>The names that can be seen at the cursor from the forms around it, innermost first, each with how it came to be bound.</summary>
-    public static IReadOnlyList<(string Name, string Detail)> Locals(string text, int cursor, int typing)
+    public static IReadOnlyList<(string Name, string Detail)> Locals(
+        string text, int cursor, int typing, FormRegistry forms)
     {
         var chain = Around(Syntax.Of(text), cursor);
         var found = new List<(string, string)>();
@@ -59,6 +67,104 @@ internal static class CompletionScope
                 else Add(parameter, detail);
         }
 
+        // What a form walked by its parts has bound by the time it comes to what is at the cursor.
+        void ByParts(Node form, Evaluator.SpecialForm special)
+        {
+            var bound = new List<(Node Name, string Detail)>();
+            var parts = form.Children.Count > 1 && form.Children[1].Kind == NodeKind.List && special.SignatureParts is { } signature
+                ? signature
+                : special.Parts;
+            Items(form, 1, PartMatcher.ForForm(parts), bound);
+        }
+
+        // Matches the items of a list, gathering what they bind, up to the one the cursor is in or before. That one sees
+        // what has been gathered, unless it is a value, which is evaluated before the form.
+        void Items(Node list, int from, PartMatcher matcher, List<(Node Name, string Detail)> bound)
+        {
+            Node? waiting = null; // a name that the next item does not see
+            var waitingAs = "";
+            foreach (var item in list.Children.Skip(from))
+            {
+                if (item.Start >= cursor) break;
+                var atCursor = item.Kind == NodeKind.List
+                    ? cursor < item.End || !item.Closed && cursor <= item.End
+                    : item.Start == typing && cursor <= item.End;
+                var part = Next(ref matcher, item);
+                if (atCursor)
+                {
+                    Within(item, part, matcher, bound);
+                    return;
+                }
+
+                if (part.BoundAfterNext)
+                {
+                    (waiting, waitingAs) = (item, part.BoundAs ?? "bound name");
+                    continue;
+                }
+
+                Bound(item, part, bound);
+                if (waiting is not null) AddBound(bound, waiting, waitingAs);
+                waiting = null;
+            }
+
+            // The cursor is between items, where the next one would be written.
+            Within(null, matcher.Next(null, null), matcher, bound);
+        }
+
+        void Within(Node? item, FormPart part, PartMatcher matcher, List<(Node Name, string Detail)> bound)
+        {
+            // Nothing is seen while the names themselves are being written.
+            if (part.IsNameList) return;
+            if (part.Parts is not null && item is { Kind: NodeKind.List })
+            {
+                var (inner, from) = PartMatcher.ForGroup(part);
+                Items(item, from, inner, bound);
+            }
+            else if (part.Role != PartRole.Value || part.ByForm)
+                foreach (var (name, detail) in bound) Add(name, detail);
+        }
+
+        // What an item that is before the cursor binds for what follows it.
+        void Bound(Node item, FormPart part, List<(Node Name, string Detail)> bound)
+        {
+            if (part.IsNameList)
+            {
+                if (item.Kind != NodeKind.List) AddBound(bound, item, "parameter");
+                else
+                    foreach (var each in item.Children)
+                        AddBound(bound, each.Kind == NodeKind.List && each.Children.Count > 0 ? each.Children[0] : each, "parameter");
+            }
+            else if (part.Role == PartRole.Binds) AddBound(bound, item, part.BoundAs ?? "bound name");
+            else if (part.PassesOnBinds && item.Kind == NodeKind.List)
+            {
+                var (matcher, from) = PartMatcher.ForGroup(part);
+                Node? waiting = null;
+                var waitingAs = "";
+                foreach (var each in item.Children.Skip(from))
+                {
+                    var inner = Next(ref matcher, each);
+                    if (inner.BoundAfterNext)
+                    {
+                        (waiting, waitingAs) = (each, inner.BoundAs ?? "bound name");
+                        continue;
+                    }
+
+                    Bound(each, inner, bound);
+                    if (waiting is not null) AddBound(bound, waiting, waitingAs);
+                    waiting = null;
+                }
+            }
+        }
+
+        static void AddBound(List<(Node, string)> bound, Node name, string detail) => bound.Add((name, detail));
+
+        FormPart Next(ref PartMatcher matcher, Node item)
+        {
+            var keyword = item.Kind == NodeKind.Atom && text[item.Start] == ':' ? Word(item) : null;
+            var head = item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] } ? Word(first) : null;
+            return matcher.Next(keyword, head);
+        }
+
         for (var depth = chain.Count - 1; depth >= 0; depth--)
         {
             var form = chain[depth];
@@ -84,27 +190,33 @@ internal static class CompletionScope
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
 
+            // A host's form of a name is never one of those below, whatever it is called.
+            var special = forms.Find(head);
+            if (special is { Native: not null })
+            {
+                if (!DefinedInText(text, head)) ByParts(form, special);
+                continue;
+            }
+
             switch (head)
             {
-                case "lambda" or "async-lambda" or "=>":
+                case "=>":
                     Parameters(at(1), "parameter");
                     break;
                 case "define" or "define-async" when at(1) is { Kind: NodeKind.List } signature:
                     Parameters(signature, "parameter", skip: 1);
                     break;
-                case "defmacro" or "defpattern" or "defmethod":
+                case "defpattern" or "defmethod":
                     Parameters(at(2), "parameter");
-                    break;
-                case "let" or "using" when at(1) is { Kind: NodeKind.List } bindings:
-                    for (var i = 0; i + 1 < bindings.Children.Count; i += 2)
-                        if (bindings.Children[i + 1].End <= cursor && (bindings.Children[i + 1].Closed || bindings.Children[i + 1].Kind != NodeKind.List))
-                            AddAll(bindings.Children[i], "let name");
                     break;
                 case "if-let" or "when-let" or "doseq" or "dotimes" when at(1) is { Kind: NodeKind.List, Children: [var name, var value, ..] } pair:
                     if (value.End <= cursor && (value.Closed || value.Kind != NodeKind.List)) AddAll(name, head is "doseq" or "dotimes" ? "loop variable" : "bound name");
                     break;
-                case "catch" when at(2) is { } caught:
-                    Add(caught, "caught error");
+                // The members of these are told by the forms above.
+                case "defclass" or "definterface" or "reify" or "extend":
+                    break;
+                default:
+                    if (special is { Scopes: true }) ByParts(form, special);
                     break;
             }
         }
