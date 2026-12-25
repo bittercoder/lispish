@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lispish;
 
 namespace Lispish.Tests;
@@ -69,6 +70,28 @@ public sealed class ScriptTests : IDisposable
     [InlineData("(require lispish.testing :refer (deftest is registered-tests))\n(deftest \"a\" (is true))\n(say (str \"ra\" \"n\"))\n(registered-tests)")]
     public void A_program_with_tests_in_it_runs(string source) =>
         Assert.Equal((0, "ran", ""), Run(source));
+
+    // lispish test of a project runs its tests folder, so the file has to be named.
+    [Theory]
+    [InlineData(".")]
+    [InlineData("project.lsp")]
+    public void The_command_offered_for_a_projects_main_file_runs_its_tests(string named)
+    {
+        _folder.Write("project.lsp",
+            $"(project app (:lispish \"{VersionRequirement.ForNewProject(LispishVersion.Current)}\") (:main \"src/app.lsp\"))");
+        var main = _folder.Write("src/app.lsp",
+            "(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is true))");
+
+        var (code, _, errors) = _folder.Run(named);
+
+        Assert.Equal(1, code);
+        var offered = Regex.Match(errors, @"Run lispish test (.+)\.\s*$").Groups[1].Value;
+        Assert.True(Path.GetFileName(offered) == "app.lsp", errors);
+        var said = new StringWriter();
+        Assert.Equal(0, Testing.Run(Path.GetFullPath(offered, _folder.Path), said, said));
+        Assert.Contains("1 test passed", said.ToString());
+        Assert.True(File.Exists(main));
+    }
 
     [Fact]
     public void Gives_the_arguments_as_args() =>

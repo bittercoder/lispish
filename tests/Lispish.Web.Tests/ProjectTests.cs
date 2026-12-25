@@ -47,6 +47,34 @@ public sealed class ProjectTests : IDisposable
         return (process.ExitCode, output.Trim(), errors.Result.Trim());
     }
 
+    private const string Lib = """
+        (require lispish.testing :refer (deftest is))
+        (define (greeting) "ran")
+        (deftest "greets" (is (= "ran" (greeting))))
+        """;
+
+    // The files are one program, so a library that keeps tests beside its functions is run with what calls them.
+    [Fact]
+    public void A_file_of_definitions_and_tests_is_run_with_the_files_that_use_it()
+    {
+        File.WriteAllText(Path.Combine(_folder, "lib.lsp"), Lib);
+        File.WriteAllText(Path.Combine(_folder, "main.lsp"), "(System.Console:WriteLine (greeting))");
+
+        Assert.Equal((0, "ran", ""), Run("", "lib.lsp", "main.lsp"));
+    }
+
+    [Fact]
+    public void Files_that_only_define_and_test_are_refused()
+    {
+        File.WriteAllText(Path.Combine(_folder, "lib.lsp"), Lib);
+        File.WriteAllText(Path.Combine(_folder, "more.lsp"), "(define x 1)");
+
+        var (code, _, errors) = Run("", "more.lsp", "lib.lsp");
+
+        Assert.Equal(1, code);
+        Assert.Contains("Run lispish-web test lib.lsp.", errors);
+    }
+
     [Fact]
     public void With_no_arguments_the_project_here_is_run()
     {

@@ -59,11 +59,8 @@ void Run()
     try
     {
         // Evaluated as files, as lispish does, so that a path written in one is from the folder it is in.
-        foreach (var file in files)
-        {
-            evaluator.EvalFile(Path.GetFullPath(file));
-            Testing.RefuseTestsAlone(evaluator, Path.GetFullPath(file), file, "lispish-web");
-        }
+        foreach (var file in files) evaluator.EvalFile(Path.GetFullPath(file));
+        Testing.RefuseTestsAlone(evaluator, [.. files.Select(f => (Path.GetFullPath(f), f))], "lispish-web");
 
         evaluator.ReportUnseenFailures();
     }

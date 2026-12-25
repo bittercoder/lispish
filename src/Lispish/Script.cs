@@ -47,7 +47,13 @@ public static class Script
             var file = project is null ? Path.GetFullPath(path) : Project.Open(project).Main;
             evaluator.EvalFile(file);
             evaluator.ReportUnseenFailures();
-            Testing.RefuseTestsAlone(evaluator, file, path, program);
+            // A file that was asked for by name is called that. The main file of a project has to be named, as test
+            // given the project runs its tests folder.
+            var named = path;
+            if (project is not null)
+                named = Path.GetRelativePath(Directory.GetCurrentDirectory(), file) is var near
+                        && !near.StartsWith("..", StringComparison.Ordinal) ? near : file;
+            Testing.RefuseTestsAlone(evaluator, [(file, named)], program);
             return 0;
         }
         catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)

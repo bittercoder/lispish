@@ -100,38 +100,47 @@ internal static class Testing
     }
 
     /// <summary>
-    /// Refuses, after running it, a file that only defines things and tests: running it tests nothing, and would pass
-    /// for tests that had passed.
+    /// Refuses, after running them, files that only define things and tests: running them tests nothing, and would pass
+    /// for tests that had passed. A file that does anything else makes them a program, which may keep tests.
     /// </summary>
-    /// <param name="named">The file as it was asked for.</param>
-    internal static void RefuseTestsAlone(Evaluator evaluator, string file, string named, string program)
+    /// <param name="files">Each file that was run, and the name to give it in a command.</param>
+    internal static void RefuseTestsAlone(
+        Evaluator evaluator, IReadOnlyList<(string File, string Named)> files, string program)
     {
-        var text = File.ReadAllText(file);
-        SourcePosition first = default;
-        foreach (var form in Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text)))
+        (SourcePosition At, string Named) first = default;
+        foreach (var (file, named) in files)
         {
-            if (form is not List { IsEmpty: false } list) continue;
-            var head = (list.First as Symbol)?.ToSyntax() ?? "";
-            if (head == "deftest" || head.EndsWith("/deftest", StringComparison.Ordinal))
-                first = first.IsKnown ? first : list.Position;
-            else if (head is not ("require" or "import" or "module" or "load") && !head.StartsWith("def", StringComparison.Ordinal))
-                return;
+            var text = File.ReadAllText(file);
+            foreach (var form in Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text)))
+            {
+                if (form is not List { IsEmpty: false } list) continue;
+                var head = (list.First as Symbol)?.ToSyntax() ?? "";
+                if (IsDeftest(head))
+                {
+                    if (!first.At.IsKnown) first = (list.Position, named);
+                }
+                else if (head is not ("require" or "import" or "module" or "load") && !head.StartsWith("def", StringComparison.Ordinal))
+                    return;
+            }
         }
 
-        if (first.IsKnown && Registered(evaluator).Count > 0)
+        if (!first.At.IsKnown || Registered(evaluator).Count == 0) return;
+        var written = first.Named!.Contains(' ') ? $"\"{first.Named}\"" : first.Named;
+        var message = $"run: nothing was tested: {first.Named} has tests, which {program} test runs";
+        throw new EvalException(message, first.At)
         {
-            var message = $"run: nothing was tested: {named} has tests, which {program} test runs";
-            throw new EvalException(message, first)
+            Explain = _ => new Diagnostic("Tests not run")
             {
-                Explain = _ => new Diagnostic("Tests not run")
-                {
-                    Primary = new Label(default, "this test was not run"),
-                    Text = message,
-                    Hint = $"Run {program} test {named}."
-                }
-            };
-        }
+                Primary = new Label(default, "this test was not run"),
+                Text = message,
+                Hint = $"Run {program} test {written}."
+            }
+        };
     }
+
+    /// <summary>Whether a form that starts with this makes a test, under whatever alias its module has.</summary>
+    private static bool IsDeftest(string head) =>
+        head == "deftest" || head.EndsWith("/deftest", StringComparison.Ordinal);
 
     private static Exception Known(Exception e) => e is EvalException or ParseException or IOException or UnauthorizedAccessException
         ? e
