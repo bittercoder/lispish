@@ -247,6 +247,9 @@ public class FormRegistryTests
     [InlineData("lambda")]
     [InlineData("defmacro")]
     [InlineData("set!")]
+    [InlineData("try")]
+    [InlineData("throw")]
+    [InlineData("await")]
     public void TheKernelFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 

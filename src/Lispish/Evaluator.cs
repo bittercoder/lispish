@@ -260,7 +260,6 @@ public sealed partial class Evaluator
                         case "macroexpand-all":
                             return Result(EvalMacroexpand(list, env, special.Name));
                         case "async-lambda": return Result(EvalAsyncLambda(list, env));
-                        case "await": throw AwaitOutsideAsync(list);
                         case "reflect": return Result(EvalReflect(list, env));
                         case "namespaces": return Result(EvalNamespaces(list, env));
                         case "types": return Result(EvalTypes(list, env));
@@ -271,8 +270,6 @@ public sealed partial class Evaluator
                         case "mutable-set": return Result(EvalHashSet(list, env));
                         case "add!": return Result(EvalEvent(list, env, add: true));
                         case "remove!": return Result(EvalEvent(list, env, add: false));
-                        case "try": return Result(EvalTry(list, env));
-                        case "throw": return Result(EvalThrow(list, env));
                         case "raise-error": return Result(EvalRaiseError(list, env));
                         case "check-on-error": return Result(EvalCheckOnError(list, env));
                         case "using": return Result(EvalUsing(list, env));
