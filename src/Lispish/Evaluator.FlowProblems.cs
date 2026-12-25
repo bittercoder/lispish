@@ -12,20 +12,14 @@ public sealed partial class Evaluator
                 ? Fix.Replace(at, $"({function} {source.Text[start..end]})", $"Wrap it in ({function} ...)")
                 : null;
 
-    private static IEnumerable<SExprBase> Items(SExprBase seq)
-    {
-        for (var rest = seq as ISequence; rest is not null && rest.TryUncons(out var first, out var next); rest = next)
-            yield return first;
-    }
-
     private void DefineFlowProblems() =>
         DefineBuiltin("%flow-raise", args =>
         {
             var (message, exception, places) = ((StringValue)args[0], args[1], args[2]);
 
-            var marks = Items(places).Select(place =>
+            var marks = Sequences.Items(places).Select(place =>
             {
-                var parts = Items(place).ToList();
+                var parts = Sequences.Items(place).ToList();
                 return (At: parts[0] is NilValue ? default : parts[0].Position, Label: ((StringValue)parts[1]).Value,
                     Hint: (parts[2] as StringValue)?.Value, Written: (parts[3] as StringValue)?.Value,
                     Meant: (parts[4] as StringValue)?.Value);

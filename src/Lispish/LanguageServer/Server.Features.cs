@@ -127,7 +127,8 @@ internal sealed partial class Server
 
     // The language's own names are known to an evaluator, which is made when first needed as it takes a moment.
     private Evaluator? _evaluator;
-    private Evaluator Evaluator => _evaluator ??= new Evaluator();
+    private Func<Evaluator> _make = () => new Evaluator();
+    private Evaluator Evaluator => _evaluator ??= _make();
 
     private JsonNode? Hover(JsonNode? parameters)
     {

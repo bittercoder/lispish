@@ -52,14 +52,9 @@ internal static class Restore
     }
 
     private static EvalException NoProject(string path) =>
-        new($"restore: there is no {Project.FileName} at {path}", default)
-        {
-            Explain = _ => new Diagnostic("No project to restore")
-            {
-                Text = $"Looked for {Project.FileName} at: {path}",
-                Hint = "Run lispish restore in the folder of a project, or name that folder."
-            }
-        };
+        EvalException.CommandLine($"restore: there is no {Project.FileName} at {path}", "No project to restore",
+            "Run lispish restore in the folder of a project, or name that folder.",
+            said: $"Looked for {Project.FileName} at: {path}");
 
     /// <summary>
     /// Restores a project's packages into its folder, and returns how many the lock file holds, with those that others

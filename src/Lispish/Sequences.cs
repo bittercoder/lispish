@@ -109,6 +109,13 @@ public sealed record LazySeq : SExprBase, ISequence
 
 internal static class Sequences
 {
+    /// <summary>The items of a sequence; nothing for what is not one.</summary>
+    public static IEnumerable<SExprBase> Items(SExprBase value)
+    {
+        for (var rest = value as ISequence; rest is not null && rest.TryUncons(out var first, out var next); rest = next)
+            yield return first;
+    }
+
     // A sequence that isn't a List may be endless, along its length or in what it contains, so printing is limited.
     private const int MaxPrintedItems = 100;
     private const int MaxPrintedNesting = 10;

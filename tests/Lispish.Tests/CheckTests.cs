@@ -59,6 +59,21 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void A_file_checked_by_itself_takes_in_only_what_it_requires()
+    {
+        _folder.Write("app/main.lsp", "(require shapes :as s)\n(s/area 2)\n(ok 1)");
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+        // Were the folder taken in, this would say that the web host is in use, and ok would be one of its names.
+        _folder.Write("app/web.lsp.example/api.lsp", "(defendpoints Api)");
+        _folder.Write("app/api.lsp", "(defendpoints Api)");
+
+        var (code, output, problems) = Check("app/main.lsp");
+
+        Assert.Equal((1, "Checked 1 file: 1 warning."), (code, output));
+        Assert.Contains("'ok' is not defined", problems);
+    }
+
+    [Fact]
     public void Deprecated_names_are_shown_but_do_not_fail_the_check()
     {
         Project("(define (old) 1)\n(deprecate old :since \"0.2\")\n(old)");

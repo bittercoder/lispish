@@ -195,7 +195,7 @@ public sealed partial class Evaluator
     // What lispish-web adds, which plain lispish does not have. Only a call of one, as service and serve are words that a
     // program may well use for something of its own.
     private string? WebHint(string name, SourcePosition at) =>
-        name is "defendpoints" or "service" or "serve" or "configure-services" or "configure-app"
+        WebHost.Forms.Contains(name)
         && EnclosingForms(at) is [var form, ..] && form.First is Symbol head && head.Name == name
             ? $"{name} is a form of lispish-web, which runs programs that serve HTTP. Run this program with lispish-web "
               + "in place of lispish. Install it with dotnet tool install --global lispish-web."

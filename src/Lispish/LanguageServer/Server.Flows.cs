@@ -76,16 +76,15 @@ internal sealed partial class Server
 
     private void AddFlowProblems(List<Finding> result, string text)
     {
-        var index = new TextIndex(text);
         foreach (var form in Flows.Find(text))
             foreach (var p in form.Problems)
             {
                 if (SeverityOf("flow", p.IsWarning ? WarningSeverity : ErrorSeverity) is not (> 0 and var severity)) continue;
-                result.Add(new Finding(new JsonObject
+                var range = new TextRange(p.Start, p.End);
+                result.Add(new Finding(range, severity, "flow-" + p.Code, $"flow {form.Name}: {p.Message}")
                 {
-                    ["range"] = index.Range(p.Start, p.End), ["severity"] = severity, ["source"] = "lispish",
-                    ["code"] = "flow-" + p.Code, ["message"] = $"flow {form.Name}: {p.Message}"
-                }, p.Meant is var (written, meant) ? [.. Advice.Renames(written, [meant])(text, new TextRange(p.Start, p.End))] : []));
+                    Fixes = p.Meant is var (written, meant) ? [.. Advice.Renames(written, [meant])(text, range)] : []
+                });
             }
     }
 

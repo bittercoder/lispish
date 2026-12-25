@@ -65,7 +65,7 @@ internal static class Testing
             }
 
             if (passed + failed + unloaded == 0)
-                throw Nothing("test: there are no tests: no file has a deftest", "No tests",
+                throw EvalException.CommandLine("test: there are no tests: no file has a deftest", "No tests",
                     "Write (require lispish.testing :refer (deftest is)) and then (deftest \"name\" (is ...)).");
             output.WriteLine(Summary(passed, failed, unloaded));
             return failed + unloaded == 0 ? 0 : 1;
@@ -84,17 +84,11 @@ internal static class Testing
     private static List<(string, SExprBase)> Registered(Evaluator evaluator)
     {
         evaluator.Eval(Parser.Parse("(require lispish.testing :as %testing)"));
-        return [.. Items(evaluator.Eval(Parser.Parse("(%testing/registered-tests)"))).Select(test =>
+        return [.. Sequences.Items(evaluator.Eval(Parser.Parse("(%testing/registered-tests)"))).Select(test =>
         {
-            var parts = Items(test).ToArray();
+            var parts = Sequences.Items(test).ToArray();
             return (((StringValue)parts[0]).Value, parts[1]);
         })];
-    }
-
-    private static IEnumerable<SExprBase> Items(SExprBase value)
-    {
-        for (var rest = value as ISequence; rest is not null && rest.TryUncons(out var first, out var next); rest = next)
-            yield return first;
     }
 
     private static string Summary(int passed, int failed, int unloaded)
@@ -111,39 +105,27 @@ internal static class Testing
     {
         if (Project.Find(path) is { } file)
         {
-            var project = Open(file);
+            var project = Project.Open(file);
             var tests = Path.Combine(project.Folder, Folder);
             IReadOnlyList<string> found = Directory.Exists(tests) ? Check.Sources(tests) : [];
             return found.Count > 0
                 ? (project.Folder, found)
-                : throw Nothing($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
+                : throw EvalException.CommandLine($"test: there are no tests: no .lsp file in {Folder}/", "No tests",
                     $"Put test files in a folder named {Folder}, beside {Project.FileName}.");
         }
 
         var full = Path.GetFullPath(path);
         if (File.Exists(full))
         {
-            for (var above = Path.GetDirectoryName(full); above is not null; above = Path.GetDirectoryName(above))
-                if (File.Exists(Path.Combine(above, Project.FileName)))
-                    return (Open(Path.Combine(above, Project.FileName)).Folder, [full]);
+            if (Project.FindAbove(Path.GetDirectoryName(full)!) is { } owner)
+                return (Project.Open(owner).Folder, [full]);
             return (Path.GetDirectoryName(full)!, [full]);
         }
 
         throw Directory.Exists(full)
-            ? Nothing($"test: there is no {Project.FileName} in {path}", "No project",
+            ? EvalException.CommandLine($"test: there is no {Project.FileName} in {path}", "No project",
                 "Name a test file, or the folder of a project.")
-            : Nothing($"test: there is no file or folder {path}", "Nothing to test",
+            : EvalException.CommandLine($"test: there is no file or folder {path}", "Nothing to test",
                 "Name a test file, or the folder of a project.");
     }
-
-    private static Project Open(string file)
-    {
-        var project = Project.Read(file);
-        project.RequireRuntime();
-        project.LoadPackages();
-        return project;
-    }
-
-    private static EvalException Nothing(string message, string title, string hint) =>
-        new(message, default) { Explain = _ => new Diagnostic(title) { Text = message, Hint = hint } };
 }

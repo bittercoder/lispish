@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Lispish.LanguageServer;
 
 namespace Lispish;
 
@@ -16,7 +17,7 @@ internal static partial class Upgrade
         try
         {
             if (Project.Find(path) is not { } file)
-                throw Refused($"upgrade: there is no {Project.FileName} at {path}", "No project to upgrade",
+                throw EvalException.CommandLine($"upgrade: there is no {Project.FileName} at {path}", "No project to upgrade",
                     "Run lispish upgrade in the folder of a project, or name that folder.");
             var target = Target(to);
 
@@ -67,11 +68,11 @@ internal static partial class Upgrade
         var running = LispishVersion.Current;
         if (to is null) return VersionRequirement.ForNewProject(running);
         if (VersionRequirement.Parse(to) is not { } asked)
-            throw Refused($"upgrade: {to} is not a version of Lispish", "Not a version",
+            throw EvalException.CommandLine($"upgrade: {to} is not a version of Lispish", "Not a version",
                 $"Give a version such as --to {VersionRequirement.ForNewProject(running)}.");
         return asked.IsMetBy(running)
             ? to
-            : throw Refused($"upgrade: this is Lispish {running}, which cannot run a project for Lispish {to}",
+            : throw EvalException.CommandLine($"upgrade: this is Lispish {running}, which cannot run a project for Lispish {to}",
                 "Version cannot be run here",
                 $"Install Lispish {to} and run lispish upgrade with it. dotnet tool update --global lispish gets the latest release.");
     }
@@ -83,20 +84,15 @@ internal static partial class Upgrade
         var text = File.ReadAllText(file);
         var id = SourcePosition.Intern(file, text);
         var written = Evaluator.ParseFile(file, text, id) is [List project, ..]
-            ? project.OfType<List>()
-                .Where(c => c is { Count: 2, First: KeywordValue { Name: "lispish" } })
-                .Select(c => c[1]).OfType<StringValue>().FirstOrDefault()
+                      && Project.VersionClause(project) is { Count: 2 } asked
+            ? asked[1] as StringValue
             : null;
         // Without one it is not a project, which reading it says.
         return (text, written ?? Project.Read(file, needsMain: false).RequiresWritten);
     }
 
-    private static string Changed(string text, StringValue written, string target)
-    {
-        var from = Fix.OffsetOf(text, written.Position)!.Value;
-        var to = Parser.EndOfExpression(text, from)!.Value;
-        return text[..from] + $"\"{target}\"" + text[to..];
-    }
+    private static string Changed(string text, StringValue written, string target) =>
+        Fix.Apply(text, Fix.Replace(written.Position, $"\"{target}\"")!.Edits);
 
     // Each image of Lispish that a Dockerfile, a compose file or a workflow in the project's folder names with a tag
     // that is not the new version's.
@@ -117,20 +113,13 @@ internal static partial class Upgrade
         }
     }
 
+    // The workflows are kept in .github, though a folder whose name starts with a dot mostly holds no source.
     private static IEnumerable<string> Containers(string folder) =>
-        Directory.GetFiles(folder)
+        Workspace.Scan(folder, name => name == ".github" || Workspace.IsSource(name), "*")
             .Where(f => Path.GetFileName(f) is var name
                         && (name.Contains("Dockerfile", StringComparison.OrdinalIgnoreCase)
                             || name.EndsWith(".yml", StringComparison.Ordinal) || name.EndsWith(".yaml", StringComparison.Ordinal)))
-            .Order(StringComparer.Ordinal)
-            .Concat(Directory.GetDirectories(folder)
-                .Where(d => Path.GetFileName(d) is var name
-                            && (name == ".github" || !name.StartsWith('.') && name is not ("bin" or "obj" or "node_modules")))
-                .Order(StringComparer.Ordinal)
-                .SelectMany(Containers));
-
-    private static EvalException Refused(string message, string title, string hint) =>
-        new(message, default) { Explain = _ => new Diagnostic(title) { Text = message, Hint = hint } };
+            .Order(StringComparer.Ordinal);
 
     [GeneratedRegex(@"(?<image>ghcr\.io/bittercoder/lispish(-web)?):(?<tag>[0-9][0-9A-Za-z.\-]*)")]
     private static partial Regex Image();

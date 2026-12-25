@@ -5,15 +5,51 @@ namespace Lispish.LanguageServer;
 /// <summary>A way to put right what a diagnostic reports, as changes between offsets of the document.</summary>
 internal sealed record DocumentFix(string Title, Confidence Confidence, IReadOnlyList<(int Start, int End, string Text)> Edits);
 
-/// <summary>A diagnostic as it is published, with the fixes that are offered for it.</summary>
-internal sealed record Finding(JsonObject Diagnostic, IReadOnlyList<DocumentFix> Fixes);
+/// <summary>
+/// Something found in a document: where, how much it matters, what is wrong and what to do about it. It is made into
+/// JSON only when it is published.
+/// </summary>
+internal sealed record Finding(TextRange Range, int Severity, string? Code, string Message)
+{
+    public string? Hint { get; init; }
+
+    public IReadOnlyList<DocumentFix> Fixes { get; init; } = [];
+
+    /// <summary>Other places that say something of it.</summary>
+    public IReadOnlyList<(TextRange Range, string Message)> Related { get; init; } = [];
+
+    /// <summary>What the parser raised, if the document does not parse.</summary>
+    public ParseException? Parse { get; init; }
+
+    public JsonObject ToJson(string uri, TextIndex index)
+    {
+        var published = new JsonObject
+        {
+            ["range"] = index.Range(Range.Start, Range.End),
+            ["severity"] = Severity,
+            ["source"] = "lispish",
+            ["message"] = Hint is { Length: > 0 } hint ? Message + "\n" + hint : Message
+        };
+        if (Code is not null) published["code"] = Code;
+        // The tags of the protocol: unnecessary and deprecated.
+        if (Code == "unused") published["tags"] = new JsonArray(1);
+        if (Code == "deprecated") published["tags"] = new JsonArray(2);
+        if (Related.Count > 0)
+            published["relatedInformation"] = new JsonArray([.. Related.Select(r => (JsonNode)new JsonObject
+            {
+                ["location"] = new JsonObject { ["uri"] = uri, ["range"] = index.Range(r.Range.Start, r.Range.End) },
+                ["message"] = r.Message
+            })]);
+        return published;
+    }
+}
 
 /// <summary>Turns what the parser finds wrong with a document, and what a runtime diagnostic says, into LSP diagnostics.</summary>
 internal static class Diagnostics
 {
     private const int Error = 1;
 
-    public static List<Finding> Of(string uri, string text)
+    public static List<Finding> Of(string text)
     {
         var result = new List<Finding>();
         try
@@ -24,7 +60,7 @@ internal static class Diagnostics
         {
             e.Code = new SourceText(null, text);
             var at = new SourcePosition(e.Line, e.Column);
-            result.Add(From(uri, text, e.Diagnostic, at, e.Detail, Error, null));
+            result.Add(From(text, e.Diagnostic, at, e.Detail, Error, null) with { Parse = e });
         }
 
         return result;
@@ -34,36 +70,23 @@ internal static class Diagnostics
     /// A diagnostic made of a runtime one, whose places are in this text. The label is what is shown where the editor
     /// underlines, so the hint follows it, and other places are related information.
     /// </summary>
-    public static Finding From(string uri, string text, Diagnostic diagnostic, SourcePosition at, string detail,
+    public static Finding From(string text, Diagnostic diagnostic, SourcePosition at, string detail,
         int severity, string? code)
     {
         var index = new TextIndex(text);
         var label = diagnostic.Primary is { At.IsKnown: true } primary ? primary : new Label(at, diagnostic.Primary?.Text);
         var (start, end) = Span(index, text, label);
-        var message = label.Text ?? detail;
-        if (HintOf(diagnostic) is { Length: > 0 } hint) message += "\n" + hint;
-
-        var published = new JsonObject
+        return new Finding(new TextRange(start, end), severity, code, label.Text ?? detail)
         {
-            ["range"] = index.Range(start, end),
-            ["severity"] = severity,
-            ["source"] = "lispish",
-            ["message"] = message
-        };
-        if (code is not null) published["code"] = code;
-        var related = diagnostic.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
-        {
-            var (from, to) = Span(index, text, l);
-            return (JsonNode)new JsonObject
+            Hint = HintOf(diagnostic),
+            Related = [.. diagnostic.Secondary.Where(l => l.At.IsKnown && l.Text is not null).Select(l =>
             {
-                ["location"] = new JsonObject { ["uri"] = uri, ["range"] = index.Range(from, to) },
-                ["message"] = l.Text
-            };
-        }).ToArray();
-        if (related.Length > 0) published["relatedInformation"] = new JsonArray(related);
-
-        return new Finding(published, [.. diagnostic.Fixes.Select(f => new DocumentFix(f.Title, f.Confidence,
-            [.. f.Edits.Select(e => (index.Offset(e.At), index.Offset(e.At) + e.Length, e.Text))]))]);
+                var (from, to) = Span(index, text, l);
+                return (new TextRange(from, to), l.Text!);
+            })],
+            Fixes = [.. diagnostic.Fixes.Select(f => new DocumentFix(f.Title, f.Confidence,
+                [.. f.Edits.Select(e => (index.Offset(e.At), index.Offset(e.At) + e.Length, e.Text))]))]
+        };
     }
 
     private static (int Start, int End) Span(TextIndex index, string text, Label label)

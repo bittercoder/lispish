@@ -68,7 +68,7 @@ internal sealed class LispJson : JsonConverterFactory
 
                 writer.WriteEndObject();
                 break;
-            case ISequence sequence: WriteAll(writer, Items(sequence), options); break;
+            case ISequence sequence: WriteAll(writer, Sequences.Items(value), options); break;
             default: writer.WriteStringValue(value.ToSyntax()); break;
         }
     }
@@ -79,15 +79,6 @@ internal sealed class LispJson : JsonConverterFactory
         writer.WriteStartArray();
         foreach (var item in items) WriteValue(writer, item, options);
         writer.WriteEndArray();
-    }
-
-    private static IEnumerable<SExprBase> Items(ISequence sequence)
-    {
-        while (sequence.TryUncons(out var first, out var rest))
-        {
-            yield return first;
-            sequence = rest;
-        }
     }
 
     private static string Name(SExprBase value) => value switch

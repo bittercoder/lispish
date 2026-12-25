@@ -42,24 +42,9 @@ internal sealed record FileInfo(string Uri, string Text, bool IsOpen, string? Mo
 
     private bool? _definesMacro;
 
-    private IReadOnlyDictionary<string, Deprecation>? _deprecations;
-
     /// <summary>What the file marks with <c>deprecate</c>, by name.</summary>
-    public IReadOnlyDictionary<string, Deprecation> Deprecations
-    {
-        get
-        {
-            if (_deprecations is not null) return _deprecations;
-            try
-            {
-                return _deprecations = Deprecation.In(Parser.ParseAll(Text));
-            }
-            catch (ParseException)
-            {
-                return new Dictionary<string, Deprecation>();
-            }
-        }
-    }
+    public IReadOnlyDictionary<string, Deprecation> Deprecations { get; init; } =
+        System.Collections.Frozen.FrozenDictionary<string, Deprecation>.Empty;
 
     /// <summary>Whether the file defines a macro with <c>defmacro</c>.</summary>
     public bool DefinesMacro => _definesMacro ??= Definitions.Any(d => d.Form == "defmacro");
@@ -97,13 +82,14 @@ internal sealed class Workspace
 
     // ---- keeping the index
 
-    public void AddFolder(string uri)
+    /// <param name="enter">Which folders inside it to look in, by name; <see cref="Scan"/> says which by default.</param>
+    public void AddFolder(string uri, Func<string, bool>? enter = null)
     {
         var root = Canonical(uri).TrimEnd('/');
         if (_roots.Contains(root)) return;
         _roots.Add(root);
         if (!Uri.TryCreate(root, UriKind.Absolute, out var parsed) || !parsed.IsFile || !Directory.Exists(parsed.LocalPath)) return;
-        foreach (var path in Scan(parsed.LocalPath)) LoadFromDisk(new Uri(path).AbsoluteUri);
+        foreach (var path in Scan(parsed.LocalPath, enter)) LoadFromDisk(new Uri(path).AbsoluteUri);
     }
 
     public void RemoveFolder(string uri)
@@ -115,12 +101,18 @@ internal sealed class Workspace
                 _files.Remove(file.Uri);
     }
 
-    private static IEnumerable<string> Scan(string folder)
+    /// <summary>Whether a folder of this name is one that a program's own source may be in.</summary>
+    internal static bool IsSource(string folder) => !folder.StartsWith('.') && !Skipped.Contains(folder);
+
+    /// <summary>The files under a folder, passing over what cannot be read.</summary>
+    /// <param name="enter">Which folders inside it to look in, by name. By default, all but those of builds and of git.</param>
+    internal static IEnumerable<string> Scan(string folder, Func<string, bool>? enter = null, string pattern = "*.lsp")
     {
+        enter ??= name => !Skipped.Contains(name);
         IEnumerable<string> files, folders;
         try
         {
-            files = Directory.GetFiles(folder, "*.lsp");
+            files = Directory.GetFiles(folder, pattern);
             folders = Directory.GetDirectories(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -129,9 +121,28 @@ internal sealed class Workspace
         }
 
         foreach (var file in files) yield return file;
-        foreach (var sub in folders.Where(f => !Skipped.Contains(System.IO.Path.GetFileName(f), StringComparer.Ordinal)))
-            foreach (var file in Scan(sub))
+        foreach (var sub in folders.Where(f => enter(System.IO.Path.GetFileName(f))))
+            foreach (var file in Scan(sub, enter, pattern))
                 yield return file;
+    }
+
+    /// <summary>
+    /// Indexes a file and what it requires and loads, and what those do, looking where running it would. It is for a
+    /// file on its own, whose folder may hold anything.
+    /// </summary>
+    public void Reach(string path)
+    {
+        var waiting = new Queue<string>([System.IO.Path.GetFullPath(path)]);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (waiting.TryDequeue(out var next))
+        {
+            var key = new Uri(next).AbsoluteUri;
+            if (!seen.Add(key) || !LoadFromDisk(key)) continue;
+            var folder = System.IO.Path.GetDirectoryName(next)!;
+            foreach (var require in _files[key].Requires)
+                if (Evaluator.FindFile(require.Target, require.ByName, folder) is { } found)
+                    waiting.Enqueue(found);
+        }
     }
 
     public void SetOpen(string uri, string text) => Set(Canonical(uri), text, open: true);
@@ -214,6 +225,7 @@ internal sealed class Workspace
         return new FileInfo(uri, text, open, module, Definitions.Find(text), requires)
         {
             ExportList = exports,
+            Deprecations = Deprecation.In(forms),
             UnfollowedLoad = forms.Sum(CountLoads) > loads
         };
     }

@@ -1,0 +1,6 @@
+warning: require: there is no module file app/missing.lsp
+  ┌─ main.lsp:1:10
+  │
+1 │ (require app.missing)
+  │          ^^^^^^^^^^^
+Checked 1 file: 1 warning.

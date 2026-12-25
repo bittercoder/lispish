@@ -8,6 +8,10 @@ public class EvalException(string message, SourcePosition position, Exception? c
 {
     public SourcePosition Position { get; } = position;
 
+    /// <summary>What is wrong with what a command was asked to do, which no source shows.</summary>
+    internal static EvalException CommandLine(string message, string title, string hint, string? said = null) =>
+        new(message, default) { Explain = _ => new Diagnostic(title) { Text = said ?? message, Hint = hint } };
+
     private static string Where(SourcePosition at)
     {
         var place = $"line {at.Line}, column {at.Column}";

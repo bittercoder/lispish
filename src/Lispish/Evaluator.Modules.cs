@@ -116,15 +116,23 @@ public sealed partial class Evaluator
 
     private static string FileToRequire(string path, bool byName, SourcePosition at)
     {
-        var full = Path.GetFullPath(path, FolderOf(at));
-        // By name, the file is looked for beside the file that asks, then in each folder above it, then in the folder the program was started in.
-        if (byName && !File.Exists(full)) full = FindInFolders(path, FolderOf(at)) ?? full;
-        if (File.Exists(full)) return full;
+        if (FindFile(path, byName, FolderOf(at)) is { } found) return found;
 
+        var full = Path.GetFullPath(path, FolderOf(at));
         var missing = byName ? $"no module file {path} (looked in {Path.GetDirectoryName(full)})" : $"file not found: {full}";
         if (Libraries.MeantBy(path) is { } meant)
             throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
         return byName ? throw new EvalException($"require: {missing}", at) : full;
+    }
+
+    /// <summary>
+    /// The file that require or load asks for, from a file in a folder, or null if there is none. A require by name looks
+    /// beside the file that asks, then in each folder above it, then in the folder the program was started in.
+    /// </summary>
+    internal static string? FindFile(string path, bool byName, string folder)
+    {
+        var full = Path.GetFullPath(path, folder);
+        return File.Exists(full) ? full : byName ? FindInFolders(path, folder) : null;
     }
 
     // Gives the names that were asked for, from the module that was required.

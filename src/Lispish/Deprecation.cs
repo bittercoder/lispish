@@ -14,6 +14,9 @@ internal sealed record Deprecation(string Name, string Since, SExprBase? Use, bo
     private static readonly Lazy<IReadOnlyDictionary<string, Deprecation>> Core =
         new(() => In(Lispish.Core.Definitions, builtIn: true));
 
+    /// <summary>Whether the language's own library deprecates any name.</summary>
+    public static bool AnyOfCore => Pretended.Value is not null || Core.Value.Count > 0;
+
     /// <summary>What the language's own library deprecates, if it is this name.</summary>
     public static Deprecation? OfCore(string name) =>
         Pretended.Value is { } pretended && pretended.Name == name ? pretended : Core.Value.GetValueOrDefault(name);

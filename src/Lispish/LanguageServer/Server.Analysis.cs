@@ -9,7 +9,7 @@ namespace Lispish.LanguageServer;
 /// </summary>
 internal sealed partial class Server
 {
-    private const int Warning = 2, Hint = 4, Unnecessary = 1, Deprecated = 2;
+    private const int Warning = 2, Hint = 4;
 
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =
@@ -27,23 +27,9 @@ internal sealed partial class Server
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
 
-    // What the lispish-web host adds (web.lsp and LispishWeb.cs). The language server does not run that host, so it knows
-    // the names here, but only where the host is in use (a file of the workspace has a defendpoints form or requires or
-    // loads web.lsp), as several are common words; a test keeps the list complete. The macros among them are not looked into.
-    private static readonly string[] WebHostNames =
-    [
-        "append-two", "append-all", "%endpoint-result", "endpoint-verb-attribute", "endpoint-member", "defendpoints", "service", "ok", "created",
-        "%endpoint-verbs", "%endpoint-options", "%lifetimes", "%endpoint-shape", "%endpoint-fail", "%one-of?",
-        "%endpoint-title", "%check-endpoint", "%check-endpoint-rest", "%check-endpoint-body",
-        "%check-routes", "%check-endpoint-await",
-        "no-content", "not-found", "bad-request", "status", "text", "configure-services", "configure-app", "endpoint-name", "serve"
-    ];
-
     private HashSet<string>? _globalNames;
 
     private HashSet<string> GlobalNames => _globalNames ??= [.. Evaluator.GlobalNames()];
-
-    private static readonly HashSet<string> WebHostNameSet = [.. WebHostNames];
 
     // What was last found in each document, with the text it was found in, for the quick fixes to be offered from.
     private readonly Dictionary<string, (string Text, List<Finding> Findings)> _findings = [];
@@ -52,7 +38,8 @@ internal sealed partial class Server
     {
         var findings = Examine(uri, text);
         _findings[uri] = (text, findings);
-        return new JsonArray([.. findings.Select(f => f.Diagnostic.DeepClone())]);
+        var index = new TextIndex(text);
+        return new JsonArray([.. findings.Select(f => f.ToJson(uri, index))]);
     }
 
     private IReadOnlyList<Finding> FindingsOf(string uri, string text) =>
@@ -60,7 +47,7 @@ internal sealed partial class Server
 
     private List<Finding> Examine(string uri, string text)
     {
-        var result = Diagnostics.Of(uri, text);
+        var result = Diagnostics.Of(text);
         if (result.Count > 0) return result;
         AddFlowProblems(result, text);
         if (_workspace.Find(uri) is not { } file || SymbolResolver.TryCreate(text) is not { } resolver)
@@ -74,23 +61,13 @@ internal sealed partial class Server
         FindOpaque(file, text, syntax.Top, opaque);
 
         var seen = new HashSet<(TextRange, string, string)>();
-        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null,
-            bool deprecated = false)
+        void Add(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
         {
             if (!seen.Add((range, message, code)) || SeverityOf(code, severity) is not (> 0 and var shown)) return;
-            severity = shown;
-            if (advice?.Hint is { } hint) message += "\n" + hint;
-            var diagnostic = new JsonObject
+            result.Add(new Finding(range, shown, code, message)
             {
-                ["range"] = index.Range(range.Start, range.End),
-                ["severity"] = severity,
-                ["source"] = "lispish",
-                ["code"] = code,
-                ["message"] = message
-            };
-            if (unnecessary) diagnostic["tags"] = new JsonArray(Unnecessary);
-            if (deprecated) diagnostic["tags"] = new JsonArray(Deprecated);
-            result.Add(new Finding(diagnostic, advice is null ? [] : [.. advice.Fixes(text, range)]));
+                Hint = advice?.Hint, Fixes = advice is null ? [] : [.. advice.Fixes(text, range)]
+            });
         }
 
         var expansion = ExpandMacros(file, text, syntax, resolver);
@@ -118,8 +95,7 @@ internal sealed partial class Server
         var opaque = new List<TextRange>();
         FindOpaque(file, expansion.Text, syntax.Top, opaque);
 
-        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null,
-            bool deprecated = false)
+        void Mapped(TextRange range, string message, int severity, string code, bool unnecessary = false, Advice? advice = null)
         {
             if (unnecessary || range.End <= range.Start || range.End > expansion.Map.Length) return;
             var start = expansion.Map[range.Start];
@@ -138,19 +114,31 @@ internal sealed partial class Server
     // definition may use it, and so may the deprecate form.
     private void DeprecatedNames(FileInfo file, string text, List<SymbolResolver.Use> uses, List<TextRange> opaque, Report add)
     {
+        // Most often nothing that can be seen from here is deprecated, and then no use need be looked into.
+        if (!Deprecation.AnyOfCore && file.Deprecations.Count == 0 && _workspace.Files.All(f => f.Deprecations.Count == 0)
+            && file.Requires.All(r => _workspace.Resolve(file, r) is not { Deprecations.Count: > 0 }))
+            return;
+
         // What is inside a form that is not looked into may mean anything, but the head of a form names what is called.
         bool Hidden(TextRange use) => opaque.Any(o => o.Start <= use.Start && use.End <= o.End
             && !text.AsSpan(o.Start + 1, use.Start - o.Start - 1).IsWhiteSpace());
 
+        var looked = new Dictionary<string, (Deprecation? Deprecation, bool Here)>(StringComparer.Ordinal);
+        (Deprecation?, bool Here) LookUp(string written)
+        {
+            if (looked.TryGetValue(written, out var found)) return found;
+            found = _crossFile.OriginOf(file, written) is { } origin
+                ? (origin.File.Deprecations.GetValueOrDefault(origin.Name), origin.File.Uri == file.Uri)
+                : (file.Deprecations.GetValueOrDefault(written)
+                   ?? (file.Definitions.Any(d => d.Name == written) ? null : Deprecation.OfCore(written)), true);
+            return looked[written] = found;
+        }
+
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
-            var origin = _crossFile.OriginOf(file, use.Name);
-            var deprecation = origin is not null
-                ? origin.File.Deprecations.GetValueOrDefault(origin.Name)
-                : file.Deprecations.GetValueOrDefault(use.Name)
-                  ?? (file.Definitions.Any(d => d.Name == use.Name) ? null : Deprecation.OfCore(use.Name));
+            var (deprecation, here) = LookUp(use.Name);
             if (deprecation is null || Hidden(use.Range)) continue;
-            if ((origin is null || origin.File.Uri == file.Uri) && file.Definitions.Any(d =>
+            if (here && file.Definitions.Any(d =>
                     d.Name == deprecation.Name && d.Start <= use.Range.Start && use.Range.End <= d.End))
                 continue;
 
@@ -159,7 +147,7 @@ internal sealed partial class Server
             var qualifier = slash > 0 && use.Name.Length > 1 ? use.Name[..(slash + 1)] : "";
             var replacement = deprecation.Replacement is { } name ? qualifier + name : null;
             var said = deprecation with { Use = replacement is null ? deprecation.Use : new Symbol(replacement) };
-            add(use.Range, said.Message(use.Name), Warning, "deprecated", deprecated: true,
+            add(use.Range, said.Message(use.Name), Warning, "deprecated",
                 advice: replacement is null ? null : new Advice(null, Advice.Renames(use.Name, [replacement])));
         }
     }
@@ -210,7 +198,7 @@ internal sealed partial class Server
     }
 
     private delegate void Report(TextRange range, string message, int severity, string code, bool unnecessary = false,
-        Advice? advice = null, bool deprecated = false);
+        Advice? advice = null);
 
     private void FindOpaque(FileInfo file, string text, List<Node> nodes, List<TextRange> found)
     {
@@ -274,7 +262,7 @@ internal sealed partial class Server
         foreach (var use in uses.Where(u => !u.IsLocal && !u.IsDeclaration && u.Kind == UseKind.Code))
         {
             var name = use.Name;
-            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || usesWebHost && WebHostNameSet.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
+            if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(name, use.Range, syntax, resolver, known));

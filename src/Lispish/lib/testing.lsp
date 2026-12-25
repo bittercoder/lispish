@@ -1,18 +1,20 @@
 ; Tests, which lispish test runs: (deftest "name" body...) keeps one, and (is test) fails it.
 (module lispish.testing (export deftest is throws? registered-tests))
 
-; Each test as its name and what runs it, in the order they were written.
+; The tests, the last first, so that keeping one takes no longer however many there are, and their names.
 (define *tests* (atom ()))
+(define *names* (atom #{}))
 
 (define (%register name body)
-  (swap! *tests* (lambda (tests) (append tests (list (list name body))))))
+  (swap! *names* (lambda (names) (conj names name)))
+  (swap! *tests* (lambda (tests) (cons (list name body) tests))))
 
 (define (registered-tests)
-  "The tests that have been kept, each as its name and a function that runs it."
-  (deref *tests*))
+  "The tests that have been kept, each as its name and a function that runs it, in the order they were written."
+  (reverse (deref *tests*)))
 
 (define (%named? name)
-  (some (lambda (test) (= (first test) name)) (deref *tests*)))
+  (has? (deref *names*) name))
 
 (defmacro deftest (name & body)
   "Keeps a test for lispish test to run: (deftest \"adds numbers\" (is (= 3 (add 1 2)))). The body may await."

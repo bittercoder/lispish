@@ -53,8 +53,11 @@ public static partial class ErrorCriteria
             if (line.Contains("this is a value")) Broken("clr-name", line);
         }
 
+        // What lispish check warns of is shown as an editor has it: what is wrong is the first line, and there is no
+        // label, nor always anything to do about it. Only where it is has to be shown.
+        var checking = lines.Any(l => l.StartsWith("warning: ")) && !lines.Any(l => l.StartsWith("error: "));
         var titles = lines.Where(l => l.StartsWith("error: ")).Select(l => l["error: ".Length..]).ToList();
-        if (titles.Count == 0) Broken("title", "no line starts with error:");
+        if (titles.Count == 0 && !checking) Broken("title", "no line starts with error:");
         if (titles.Count > 1) Broken("one-error", string.Join(" | ", titles));
         foreach (var title in titles)
         {
@@ -68,8 +71,8 @@ public static partial class ErrorCriteria
         if (!lines.Any(l => files.Any(file => Regex.IsMatch(l, $@"┌─ {Regex.Escape(file)}:\d+:\d+"))))
             Broken("location", "no line of the program is shown");
         if (!lines.Any(l => Caret().IsMatch(l))) Broken("caret", "nothing is underlined with ^");
-        else if (!lines.Any(l => Labelled().IsMatch(l))) Broken("label", "nothing is written under the ^");
-        if (!hasNextStep) Broken("next-step", "no hint, and nothing said to be expected");
+        else if (!checking && !lines.Any(l => Labelled().IsMatch(l))) Broken("label", "nothing is written under the ^");
+        if (!checking && !hasNextStep) Broken("next-step", "no hint, and nothing said to be expected");
         return found;
     }
 

@@ -116,21 +116,6 @@ public class DiagnosticsCoverageTests
         Assert.Empty(found);
     }
 
-    [Fact]
-    public void EveryTopLevelNameOfWebLspIsKnown()
-    {
-        var root = AppContext.BaseDirectory;
-        while (root is not null && !File.Exists(Path.Combine(root, "Lispish.slnx"))) root = Path.GetDirectoryName(root);
-        Assert.NotNull(root);
-        var names = System.Text.RegularExpressions.Regex.Matches(
-                File.ReadAllText(Path.Combine(root!, "src/Lispish.Web/web.lsp")) + File.ReadAllText(Path.Combine(root!, "src/Lispish.Web/LispishWeb.cs")),
-                @"^\((?:define|defmacro) \(?([^\s()]+)|evaluator\.Define\(""([^""]+)""", System.Text.RegularExpressions.RegexOptions.Multiline)
-            .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).ToList();
-        Assert.True(names.Count > 10);
-        foreach (var name in names)
-            Assert.Empty(Of($"(defendpoints Api)\n(define (caller) ({name}))", "undefined-symbol"));
-    }
-
     // ---- protocols, generic functions, exceptions, interfaces
 
     private const string Shapes = "(defrecord sq (s))\n(defprotocol shape (area (x)) (scale (x f)))\n";

@@ -1,0 +1,6 @@
+warning: load: there is no file missing.lsp
+  ┌─ main.lsp:1:7
+  │
+1 │ (load "missing.lsp")
+  │       ^^^^^^^^^^^^^
+Checked 1 file: 1 warning.

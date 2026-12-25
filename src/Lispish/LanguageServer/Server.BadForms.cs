@@ -86,7 +86,7 @@ internal sealed partial class Server
                 if (!defined.Contains(name) && SeverityOf("bad-form", Warning) is > 0 and var severity
                     && Evaluator.ShapeError(list, defined) is { } error)
                 {
-                    findings.Add(Diagnostics.From(uri, text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
+                    findings.Add(Diagnostics.From(text, error.Diagnostic, error.Position, error.Detail, severity, "bad-form"));
                     opaque.Add(RangeOf(list));
                     return;
                 }
@@ -108,25 +108,24 @@ internal sealed partial class Server
             var whole = RangeOf(list);
             opaque.Add(whole);
             var use = RangeOf(list.First);
-            var message = $"'{word}' is not defined";
+            string hint;
             var fixes = new List<DocumentFix>();
             if (list.Count >= 3 && list[1] is Symbol function && ParameterText(RangeOf(list[1]).End) is var (parameters, end))
             {
                 var written = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
-                message += $"\nWrite (define ({written}) ...).";
+                hint = $"Write (define ({written}) ...).";
                 fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({written})")]));
             }
             else
             {
-                message += "\nWrite (define (name parameter...) body...).";
+                hint = "Write (define (name parameter...) body...).";
             }
 
             if (SeverityOf("undefined-symbol", Warning) is > 0 and var severity)
-                findings.Add(new Finding(new System.Text.Json.Nodes.JsonObject
+                findings.Add(new Finding(use, severity, "undefined-symbol", $"'{word}' is not defined")
                 {
-                    ["range"] = index.Range(use.Start, use.End), ["severity"] = severity, ["source"] = "lispish",
-                    ["code"] = "undefined-symbol", ["message"] = message
-                }, fixes));
+                    Hint = hint, Fixes = fixes
+                });
         }
 
         // What is between the brackets after a function's name, and where they end.

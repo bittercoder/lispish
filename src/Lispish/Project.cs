@@ -42,6 +42,14 @@ internal sealed record Project(
         return System.IO.File.Exists(path) ? Path.GetFullPath(path) : null;
     }
 
+    /// <summary>The project.lsp in a folder, or else in the nearest folder above it that has one; null if none has.</summary>
+    public static string? FindAbove(string folder)
+    {
+        for (var above = folder; above is not null; above = Path.GetDirectoryName(above))
+            if (Find(above) is { } found) return found;
+        return null;
+    }
+
     /// <summary>
     /// The project file of which a file is the main file, looking at the nearest project.lsp in its folder or above.
     /// Null if there is none, or that one runs another file.
@@ -51,22 +59,16 @@ internal sealed record Project(
     {
         unreadable = null;
         file = OnDisk(Path.GetFullPath(file));
-        for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
+        if (FindAbove(Path.GetDirectoryName(file)!) is not { } project) return null;
+        try
         {
-            var project = Path.Combine(folder, FileName);
-            if (!System.IO.File.Exists(project)) continue;
-            try
-            {
-                return OnDisk(Read(project).Main) == file ? project : null;
-            }
-            catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
-            {
-                unreadable = e;
-                return null;
-            }
+            return OnDisk(Read(project).Main) == file ? project : null;
         }
-
-        return null;
+        catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+        {
+            unreadable = e;
+            return null;
+        }
     }
 
     // A path with each name in it as the disk has it. Where the disk does not tell names apart by case, a file can be
@@ -126,8 +128,7 @@ internal sealed record Project(
                 forms.Count > 0 ? "a project file starts with (project name ...)" : "the file has no (project ...)",
                 $"Write {Shape}. To run a program, give it another file name.", length: forms.Count > 0 ? 0 : 1);
 
-        var asked = form.Rest.OfType<List>()
-            .FirstOrDefault(c => c is { IsEmpty: false, First: KeywordValue { Name: "lispish" } });
+        var asked = VersionClause(form);
         if (asked is null) return Judge(file, forms, form, null, met: true, needsMain);
 
         var (requires, written) = Version(asked);
@@ -146,6 +147,10 @@ internal sealed record Project(
         if (project is null) RequireRuntime(requires, written);
         return project!;
     }
+
+    /// <summary>The (:lispish ...) clause of a (project ...), if it has one.</summary>
+    internal static List? VersionClause(List project) => project.Rest.OfType<List>()
+        .FirstOrDefault(c => c is { IsEmpty: false, First: KeywordValue { Name: "lispish" } });
 
     /// <summary>Refuses a project that this Lispish is not the right version for.</summary>
     public void RequireRuntime() => RequireRuntime(Requires, RequiresWritten);

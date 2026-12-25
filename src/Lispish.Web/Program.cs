@@ -23,7 +23,8 @@ void Run()
 
     if (command is Command.Check check)
     {
-        exitCode = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+        exitCode = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError,
+            LispishWeb.NewEvaluator);
         return;
     }
 

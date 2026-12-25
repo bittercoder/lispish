@@ -30,13 +30,12 @@ internal static class CodeActions
         foreach (var finding in findings)
         foreach (var fix in finding.Fixes)
         {
-            var (from, to) = (index.Offset((int)finding.Diagnostic["range"]!["start"]!["line"]!, (int)finding.Diagnostic["range"]!["start"]!["character"]!),
-                index.Offset((int)finding.Diagnostic["range"]!["end"]!["line"]!, (int)finding.Diagnostic["range"]!["end"]!["character"]!));
+            var (from, to) = finding.Range;
             // Offered where the diagnostic is, and where the change would be made.
             if (!Touches(from, to) && !fix.Edits.Any(e => Touches(e.Start, e.End))) continue;
             Add(fix.Title, "quickfix", [.. fix.Edits]);
             var action = actions[^1]!;
-            action["diagnostics"] = new JsonArray(finding.Diagnostic.DeepClone());
+            action["diagnostics"] = new JsonArray(finding.ToJson(uri, index));
             if (fix.Confidence == Confidence.Certain) action["isPreferred"] = true;
         }
 
