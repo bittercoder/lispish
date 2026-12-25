@@ -156,11 +156,11 @@ public class EvalLoopBenchmarks
             "(define (run n) (cond (= n 0) 0 :else (let (m (- n 1)) (do (and true (or false (run m)))))))", "0"),
         ["while"] = ("(define (run n) (let (i 0) (while (< i n) (set! i (+ i 1))) i))", "10000"),
         ["dotimes"] = ("(define (run n) (let (s 0) (dotimes (i n) (set! s (+ s 1))) s))", "10000"),
-        // Not a tail call, so each turn nests: a thousand deep, again and again until there have been n turns.
+        // Not a tail call, so each turn nests: two hundred deep, again and again until there have been n turns.
         ["deep-recursion"] = ("""
             (define (down k) (if (= k 0) 0 (+ 1 (down (- k 1)))))
-            (define (run n) (let (depth 0) (dotimes (i (/ n 1000)) (set! depth (down 1000))) depth))
-            """, "1000")
+            (define (run n) (let (depth 0) (dotimes (i (/ n 200)) (set! depth (down 200))) depth))
+            """, "200")
     };
 
     private Evaluator _evaluator = null!;
