@@ -108,8 +108,10 @@ public readonly partial struct EvalContext
         _scope.Define(name.Name, value);
     }
 
-    // Whether a name stands for something here: a binding, or a form.
-    internal bool Means(Symbol name) => _scope.TryLookup(name, out _) || _evaluator.FormOf(name) is not null;
+    // Whether a name stands for something where it is written, which for one from a macro's template is the macro's
+    // scope: a binding, or a form.
+    internal bool Means(Symbol name) =>
+        (name.Home ?? _scope).TryLookup(name, out _) || _evaluator.FormOf(name) is not null;
 
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
     internal EvalException Misshapen(string message, List form) =>

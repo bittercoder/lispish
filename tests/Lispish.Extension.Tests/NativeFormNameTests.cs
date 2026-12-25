@@ -44,3 +44,20 @@ public sealed class NativeFormNameTests : IDisposable
     public void AnAsyncFunctionThatCallsItsOwnParameterStillUsesNoStack() => Assert.Equal(":done", Run(
         "(define-async (loop step n) (if (= n 0) :done (await (step step (- n 1))))) (await (loop loop 100000))"));
 }
+
+public sealed class NativeFormTemplateTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("lispish-forms-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void ATemplateMayCallAPrivateHelperWhoseNameIsNearAClause()
+    {
+        var module = Path.Combine(_folder, "m.lsp");
+        File.WriteAllText(module, "(module acme.m (export run))\n(define (thne x) x)\n(defmacro run () `(for-range (i# 0 1) (thne i#)))\n");
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(ForRange.Form);
+        Assert.Equal("nil", evaluator.EvalAll($"(require \"{module.Replace("\\", "/")}\" :as m) (m/run)").ToSyntax());
+    }
+}
