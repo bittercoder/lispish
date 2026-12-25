@@ -1,0 +1,67 @@
+# Testing and checking
+
+`lispish test` runs a program's tests. `lispish check` reports mistakes without running the program.
+
+## Writing a test
+
+A test is a `deftest` from the `lispish.testing` module: a name in quotes, then what to check. `is` fails the test
+unless what you give it is true.
+
+```lisp
+(require lispish.testing :refer (deftest is throws?))
+
+(define (total prices) (reduce + 0 prices))
+
+(deftest "adds the prices"
+  (is (= 6 (total (list 1 2 3)))))
+
+(deftest "refuses text"
+  (is (throws? (total (list "one")))))
+```
+
+`(is (= expected actual))` shows both values when they differ. `(throws? expression)` returns `true` if evaluating the
+expression throws. A test body may `await`.
+
+Running the file with `lispish` only defines the tests. `lispish test` runs them.
+
+## Running tests
+
+Put test files in a folder named `tests`, beside [`project.lsp`](projects.md):
+
+```text
+shop/
+  project.lsp
+  app.lsp
+  prices.lsp
+  tests/
+    prices.lsp
+```
+
+```sh
+lispish test                      # every .lsp file under tests/
+lispish test tests/prices.lsp     # one file
+lispish test path/to/shop         # another project
+```
+
+The project's `:packages` are loaded first. Its `:main` file isn't run, so a test uses
+[`require`](modules.md) for what it tests, as in `(require "../prices.lsp")`. Each file has its own interpreter, so
+files don't share definitions.
+
+The exit code is 1 if a test fails, a file can't be loaded or there are no tests. Use `lispish-web test` for tests that
+need the [web forms](web.md).
+
+## Checking
+
+```sh
+lispish check                     # every .lsp file of the project here
+lispish check app.lsp             # one file
+```
+
+`check` shows the same [warnings and errors as your editor](editor-warnings.md), except hints such as unused names. For
+a project it also checks the version of Lispish and loads the packages. Loading packages restores them if you haven't
+run [`lispish restore`](projects.md#restoring).
+
+None of your program runs. A mistake that only shows when the code runs, such as a wrong type, is for a test to find.
+
+The exit code is 1 if there is an error or a warning. A [deprecated name](deprecating.md) is shown and doesn't change
+the exit code.

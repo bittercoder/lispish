@@ -18,6 +18,8 @@ Needs the .NET 11 SDK, Node 22 or later, and pnpm. There is nothing to install. 
 | Command | Does |
 | --- | --- |
 | `pnpm repl` | terminal REPL |
+| `dotnet run --project src/Lispish -- check path` | report mistakes without running (see [site/testing.md](site/testing.md)) |
+| `dotnet run --project src/Lispish -- test path` | run a project's tests |
 | `dotnet run --project src/Lispish -- fmt src` | format `.lsp` files (see [site/formatter.md](site/formatter.md)) |
 | `dotnet run --project src/Lispish.LanguageServer` | start the language server (see [site/editor-setup.md](site/editor-setup.md)) |
 | `pnpm site` | build the documentation site, serve it at <http://127.0.0.1:8080/lispish/> and open it in Chrome |

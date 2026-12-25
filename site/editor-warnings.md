@@ -19,6 +19,7 @@ It's cautious, so a file with no warnings can still use a name that isn't define
 | `bad-form` | A [form that would fail](#forms-and-modules) when it runs | warning |
 | `module` | A `require` of something that isn't there | warning |
 | `unawaited-task` | A call to an async function whose task is dropped | warning |
+| `deprecated` | A use of a [deprecated name](deprecating.md) | warning |
 | `flow` | A problem in a [flow or pipeline](flows.md#in-the-editor)'s wiring | error |
 | `unused` | An unused local or private definition | hint |
 
@@ -68,7 +69,7 @@ The server reports these because each one is an error when the code runs:
 
 - an `if`, `cond`, `let`, `lambda` or `define` of the wrong shape, including a repeated parameter
 - `await` inside a `lambda` or a plain function
-- a `require` of a file or built-in module that doesn't exist
+- a `require` or `load` of a file or module that doesn't exist
 - a name that a module doesn't export
 
 ```lisp no-run

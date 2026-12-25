@@ -32,6 +32,9 @@ packages.
 The [debugger](debugging.md) does treat a project's `:main` file as the project. It looks for the nearest
 `project.lsp` in the file's folder and above.
 
+[`lispish check`](testing.md#checking), [`lispish test`](testing.md) and [`lispish upgrade`](upgrading.md) work on a
+project too.
+
 [`lispish-web`](web.md) reads the same file and takes the same forms, including `lispish-web repl`.
 
 ## The parts of the file
@@ -65,7 +68,7 @@ It writes two things beside `project.lsp`:
 | `.lispish/packages` | the assemblies, with native libraries for each platform that the packages support | No |
 
 Later restores keep to the versions in the lock file, even for a version such as `"1.*"`. Changing `:packages` updates
-it. `lispish restore --locked` fails instead, which suits a build server.
+it. `lispish restore --locked` never writes the lock file and fails if it would have to, which suits a build server.
 
 `lispish` and `lispish-web` use the folder while it matches `:packages` and the lock file. When it doesn't, they restore
 again if there's an SDK, using the lock file's versions. Without an SDK they stop with an error that says to run

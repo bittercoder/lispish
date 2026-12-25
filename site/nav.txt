@@ -3,6 +3,8 @@ index.md
 getting-started.md
 installing.md
 projects.md
+testing.md
+upgrading.md
 [Tools]
 formatter.md
 parinfer.md
@@ -119,6 +121,7 @@ class-members.md
 [Modules]
 modules.md
 loading.md
+deprecating.md
 [Async]
 async.md
 async-dotnet.md
