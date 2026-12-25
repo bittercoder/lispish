@@ -29,7 +29,8 @@ internal readonly struct Wait
         Task
     }
 
-    private Wait(Kind next, object subject, Environment? scope) => (Next, Subject, Scope) = (next, subject, scope);
+    private Wait(Kind next, object subject, Environment? scope, List? call = null) =>
+        (Next, Subject, Scope, Call) = (next, subject, scope, call);
 
     public Kind Next { get; }
 
@@ -41,6 +42,9 @@ internal readonly struct Wait
 
     public Environment? Scope { get; }
 
+    /// <summary>For <see cref="Kind.AwaitCall"/>, the list that is the call.</summary>
+    public List? Call { get; }
+
     /// <summary>The form comes to this value.</summary>
     public static Wait Value(SExprBase value) => new(Kind.Value, value, null);
 
@@ -51,10 +55,11 @@ internal readonly struct Wait
     public static Wait Await(SExprBase task) => new(Kind.Await, task, null);
 
     /// <summary>
-    /// The form awaits a call, whose function this is and whose list is in <see cref="Progress.State"/>. The body of an
-    /// async function is carried on with in place of the form.
+    /// The form awaits a call, whose function and list these are. The body of an async function is carried on with in
+    /// place of the form.
     /// </summary>
-    public static Wait AwaitCall(SExprBase function, Environment scope) => new(Kind.AwaitCall, function, scope);
+    public static Wait AwaitCall(SExprBase function, List call, Environment scope) =>
+        new(Kind.AwaitCall, function, scope, call);
 
     /// <summary>The value of the expression.</summary>
     public static Wait For(SExprBase expression, Environment scope) => new(Kind.For, expression, scope);

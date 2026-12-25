@@ -45,8 +45,8 @@ internal sealed class AwaitForm() : WaitingForm("await")
             case Yielded yielded:
                 yielded.Turn.CheckDoom();
                 return Operand(evaluator, form, yielded.Tail, env, ref progress);
-            case List:
-                return Wait.AwaitCall(value, env);
+            case List call:
+                return Wait.AwaitCall(value, call, env);
             default:
                 return Wait.Await(value);
         }

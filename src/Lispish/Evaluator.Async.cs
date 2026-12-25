@@ -185,7 +185,7 @@ public sealed partial class Evaluator
                             case Wait.Kind.Await:
                                 return await Carry(AwaitValue(wait.Expression, list));
                             default:
-                                var call = (List)progress.State!;
+                                var call = wait.Call!;
                                 var (callee, args, written) = await Carry(Arguments(wait.Expression, call, wait.Scope!));
                                 if (callee is BuiltinFunction { Async: { } next } deferred)
                                 {
