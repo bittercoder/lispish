@@ -222,7 +222,8 @@ public sealed partial class Evaluator
                 var special = head as Symbol;
                 var form = special is { Package: null } ? _forms.Find(special) : null;
                 if (_depth == 0 && (head is List || form is not null)) CheckNesting(expanded, list.Position);
-                if (form is not null && special is not null && !IsRedefined(form, special, env))
+                if (form is not null && special is not null
+                    && (form.Redefinable == Redefinition.Never || !IsRedefined(form, special, env)))
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
                     if (form.Evaluate is { } evaluate)

@@ -25,6 +25,7 @@ public sealed partial class Evaluator
     // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
     // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
     // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
+    // Evaluate is given a lambda rather than a method, as a delegate of a static method is slower to call.
     private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
     {
         ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it."),
@@ -55,7 +56,7 @@ public sealed partial class Evaluator
         ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types."),
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded."),
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = LazyForms.LazySeq },
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form) },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type"),
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
@@ -75,12 +76,12 @@ public sealed partial class Evaluator
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish."),
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file."),
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = ControlForms.If, Check = static (context, form) => Evaluator.CheckIf(form, context.Scope) },
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => Evaluator.CheckIf(form, context.Scope) },
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro },
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro },
-        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = ControlForms.And },
-        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = ControlForms.Or },
-        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = ControlForms.Do }
+        ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form) },
+        ["or"] = new("(or expr...)", "Evaluates each expression in order, and gives the first value that is true, or else the last one.") { Evaluate = static (context, form) => ControlForms.Or(context, form) },
+        ["do"] = new("(do expr...)", "Evaluates each expression in order, and gives the last.") { Evaluate = static (context, form) => ControlForms.Do(context, form) }
     };
 
     // It is after the table, which it is made from.
