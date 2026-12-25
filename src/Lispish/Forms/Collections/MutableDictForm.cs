@@ -97,5 +97,5 @@ internal sealed class MutableDictForm() : WaitingForm("mutable-dict")
         written is List { Count: 2 } entry
             ? entry
             : throw new EvalException($"mutable-dict entries are (key value), got {written.ToSyntax()}",
-                written.Position.IsKnown ? written.Position : form.Position);
+                FormErrors.PartOrForm(written, form));
 }

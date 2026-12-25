@@ -20,11 +20,12 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
     {
         var (evaluator, env) = Reach(context);
         if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
-            {
+        {
             var (wrong, label) = form.Count < 4 ? (null, null)
                 : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
             throw Evaluator.BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
         }
+
         // A module may make its own of some forms, for a program to ask for; see IsRedefined.
         var special = evaluator.Forms.Find(name.Name);
         var redefines = special?.Redefinable == Redefinition.ByModuleMacro && env.ModuleName is not null;

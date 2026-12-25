@@ -3,8 +3,7 @@ using System.Reflection.Emit;
 
 namespace Lispish;
 
-// (reify clause...) makes one object of a class without a name, whose methods see the variables around it.
-// Also (base .Method object argument...) and (raise-event object Name argument...), for use in the class's own methods.
+// The classes that reify forms make objects of: one is made for a form once, and shared where forms are alike.
 public sealed partial class Evaluator
 {
     // A class made for a form, and what each object of it needs: the functions, and how each method calls its own.

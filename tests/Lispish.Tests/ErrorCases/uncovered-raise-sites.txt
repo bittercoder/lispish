@@ -255,10 +255,6 @@ src/Lispish/Evaluator.Protocols.cs | throw new EvalException( $"extend: {name.Na
 src/Lispish/Evaluator.Protocols.cs | throw new EvalException( $"extend: {type.Name} is missing {string.Join(", ", missing)} from protocol {protocol.Name}", form.Position)
 src/Lispish/Evaluator.Protocols.cs | throw new EvalException($"defprotocol: duplicate function: {function.Name}", function.Position)
 src/Lispish/Evaluator.Protocols.cs | throw new EvalException($"extend: duplicate function: {name.Name}", name.Position)
-src/Lispish/Evaluator.Quasiquote.cs | throw new EvalException( $"Cannot bind {name.Name}, which is written in a template: " + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.
-src/Lispish/Evaluator.Quasiquote.cs | throw new EvalException( $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default)
-src/Lispish/Evaluator.Quasiquote.cs | throw new EvalException("symbol: a name cannot be empty", default)
-src/Lispish/Evaluator.Quasiquote.cs | throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default)
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :match expects a string", expression.Position)
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :{keyword} expects a count of zero or more", expression.Position)
 src/Lispish/Evaluator.QueryOptions.cs | throw new EvalException($"{form}: :{keyword} needs a value", option.Position)
@@ -270,6 +266,10 @@ src/Lispish/Evaluator.Records.cs | throw new EvalException($"defrecord: {name.Na
 src/Lispish/Evaluator.SequenceProtocol.cs | throw new EvalException( $"rest: a method must return a sequence or nil, got {value.ToSyntax()}", method)
 src/Lispish/Evaluator.ShapeCheck.cs | throw Misshapen("receive: needs a pattern to wait for, or an after", form, label: "there is nothing to wait for", hint: "Give a pattern and its result, as in (r
 src/Lispish/Evaluator.ShapeCheck.cs | throw NothingToWaitFor("select", "select needs at least one operation")
+src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"Cannot bind {name.Name}, which is written in a template: " + $"use {name.Name}# for a fresh name, or ,'{name.Name} to mean it", name.
+src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default)
+src/Lispish/Evaluator.Symbols.cs | throw new EvalException("symbol: a name cannot be empty", default)
+src/Lispish/Evaluator.Symbols.cs | throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default)
 src/Lispish/Evaluator.TopLevel.cs | throw new EvalException( "await: cannot wait here, as this file was loaded by a function; load or require it at the top level", list.Position)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail( $"{DotNet.NameOf(type)} is {(type.IsInterface ? "an interface" : "sealed")}, " + "so it cannot be extended", clause[1])
 src/Lispish/Evaluator.TypeReader.cs | throw Fail("a class extends one class", clause)
@@ -316,7 +316,7 @@ src/Lispish/Evaluator.cs | throw new EvalException($"byte: {n} is out of range (
 src/Lispish/Evaluator.cs | throw new StepLimitExceeded()
 src/Lispish/Formatter.cs | throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive")
 src/Lispish/Forms/Collections/MutableDictForm.cs | throw Evaluator.PlaceOn(e, written, list.Position)
-src/Lispish/Forms/Collections/MutableDictForm.cs | throw new EvalException($"mutable-dict entries are (key value), got {written.ToSyntax()}", written.Position.IsKnown ? written.Position : form.Position)
+src/Lispish/Forms/Collections/MutableDictForm.cs | throw new EvalException($"mutable-dict entries are (key value), got {written.ToSyntax()}", FormErrors.PartOrForm(written, form))
 src/Lispish/Forms/Collections/MutableSetForm.cs | throw Evaluator.PlaceOn(e, e.Blame is { Argument: var index } ? written[index] : null, list.Position)
 src/Lispish/Forms/Definitions/SetForm.cs | throw Evaluator.BadForm(usage, list, env)
 src/Lispish/Forms/Definitions/SetForm.cs | throw Evaluator.CopyOfStruct(head.Name, default)
