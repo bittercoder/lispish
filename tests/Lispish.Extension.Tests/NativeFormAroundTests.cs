@@ -122,3 +122,27 @@ public class NativeFormRepeatingOptionTests
         Assert.Equal("\"1 2\"", evaluator.EvalAll("(tags :tag 1 :tag 2)").ToSyntax());
     }
 }
+
+public class NativeFormNestedGroupTests
+{
+    [Fact]
+    public void WhatAGroupInsideAGroupBindsIsBoundInTheBody()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(new NativeForm
+        {
+            Signature = "(nest ((name) x) body...)",
+            Doc = "Binds the name in the body.",
+            Example = "(nest ((n) 1) n)",
+            Parts =
+            [
+                FormPart.Group("outer", FormPart.Group("inner", FormPart.Binds("name")), FormPart.Value("x")),
+                FormPart.Code("body...")
+            ],
+            Run = static (_, _) => Step.Value(NilValue.Instance)
+        });
+
+        Assert.Equal("(nest ((m) 1) (m 2))", evaluator.EvalAll(
+            "(defmacro m (x) :expanded)\n(macroexpand-all '(nest ((m) 1) (m 2)))").ToSyntax());
+    }
+}

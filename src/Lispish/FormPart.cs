@@ -129,7 +129,7 @@ public sealed record FormPart(string Name)
     /// part in it names is bound in what follows the list.
     /// </summary>
     public static FormPart Group(string name, params FormPart[] parts) =>
-        Data(name) with { Parts = parts, PassesOnBinds = parts.Any(p => p.Role == PartRole.Binds) };
+        Data(name) with { Parts = parts, PassesOnBinds = parts.Any(p => p.Role == PartRole.Binds || p.PassesOnBinds) };
 
     /// <summary>
     /// One list in which the parts given are written over and over, as in (name value name value). Each time round is
