@@ -137,3 +137,7 @@ cli-publish-web: location: the fault is in the command line or the program as a 
 cli-publish-web: caret: the fault is in the command line or the program as a whole, so there is no line to show
 cli-publish-to-inside-file: location: the fault is in the command line or the program as a whole, so there is no line to show
 cli-publish-to-inside-file: caret: the fault is in the command line or the program as a whole, so there is no line to show
+cli-upgrade-no-deftest: title: the upgrade succeeds, and this records the notice it prints, which is no error
+cli-upgrade-no-deftest: location: the upgrade succeeds, and this records the notice it prints, which is no error
+cli-upgrade-no-deftest: caret: the upgrade succeeds, and this records the notice it prints, which is no error
+cli-upgrade-no-deftest: next-step: the upgrade succeeds, and this records the notice it prints, which is no error

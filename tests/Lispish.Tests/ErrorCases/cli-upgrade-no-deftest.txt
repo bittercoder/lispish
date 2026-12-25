@@ -1,0 +1,3 @@
+project.lsp: (:lispish "0.0") is now (:lispish "0.1").
+lispish test runs only what is in a deftest, and no file in tests/ has one. Require the tests module with (require lispish.testing :refer (deftest is)) and put each check in a test, as in (deftest "adds" (is (= 3 (+ 1 2)))).
+Next: lispish check, then lispish test.

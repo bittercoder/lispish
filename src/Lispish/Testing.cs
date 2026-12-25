@@ -138,6 +138,26 @@ internal static class Testing
         };
     }
 
+    /// <summary>
+    /// Whether a file has a deftest among its code. One that does not read might, and lispish check says what is wrong.
+    /// </summary>
+    internal static bool HasTest(string file)
+    {
+        static bool Within(SExprBase code) => code is List { IsEmpty: false } list
+            && (list.First as Symbol)?.ToSyntax() is var head && head != "quote"
+            && (head is not null && IsDeftest(head) || list.Any(Within));
+
+        var text = File.ReadAllText(file);
+        try
+        {
+            return Evaluator.ParseFile(file, text, SourcePosition.Intern(file, text)).Any(Within);
+        }
+        catch (ParseException)
+        {
+            return true;
+        }
+    }
+
     /// <summary>Whether a form that starts with this makes a test, under whatever alias its module has.</summary>
     private static bool IsDeftest(string head) =>
         head == "deftest" || head.EndsWith("/deftest", StringComparison.Ordinal);

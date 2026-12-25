@@ -292,7 +292,8 @@ public static partial class ErrorCaseRunner
     {
         foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
         {
-            if (file.EndsWith(".lsp", StringComparison.Ordinal)) continue;
+            // The .lsp files at the top are the case's own, which are copied, and changed by fixes, as such.
+            if (file.EndsWith(".lsp", StringComparison.Ordinal) && Path.GetDirectoryName(file) == from) continue;
             var copy = Path.Combine(to, Path.GetRelativePath(from, file));
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
             File.WriteAllText(copy, File.ReadAllText(file).Replace("$framework", Packages.Framework));

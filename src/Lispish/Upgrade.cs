@@ -56,7 +56,7 @@ internal static partial class Upgrade
             // Version 0.1 had no lispish test, so what a project from then keeps in tests/ is often a script.
             var tests = Path.Combine(Path.GetDirectoryName(file)!, Testing.Folder);
             if (Directory.Exists(tests) && Check.Sources(tests) is { Count: > 0 } sources
-                && !sources.Any(source => File.ReadAllText(source).Contains("deftest", StringComparison.Ordinal)))
+                && !sources.Any(Testing.HasTest))
                 output.WriteLine($"lispish test runs only what is in a deftest, and no file in {Testing.Folder}/ has one. "
                                  + Testing.HowToWrite);
             output.WriteLine("Next: lispish check, then lispish test.");

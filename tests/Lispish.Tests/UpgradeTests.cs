@@ -64,6 +64,30 @@ public sealed class UpgradeTests : IDisposable
             + "(deftest \"adds\" (is (= 3 (+ 1 2)))).\nNext: lispish check, then lispish test.", output);
     }
 
+    // The word alone is not a test.
+    [Theory]
+    [InlineData("; TODO: make these (deftest ...)\n(define x 1)")]
+    [InlineData("(define s \"(deftest\")")]
+    [InlineData("(define form '(deftest \"a\" 1))")]
+    public void A_mention_of_deftest_is_not_a_test(string script)
+    {
+        Project();
+        _folder.Write("tests/app.lsp", script);
+
+        Assert.Contains("no file in tests/ has one", Upgrade().Output);
+    }
+
+    [Theory]
+    [InlineData("(require lispish.testing :as t)\n(t/deftest \"a\" (t/is true))")]
+    [InlineData("(require lispish.testing :refer (deftest is))\n(when true (deftest \"a\" (is true)))")]
+    public void A_deftest_however_it_is_reached_is_a_test(string script)
+    {
+        Project();
+        _folder.Write("tests/app.lsp", script);
+
+        Assert.DoesNotContain("no file in tests/", Upgrade().Output);
+    }
+
     [Fact]
     public void Says_nothing_of_tests_that_use_deftest()
     {
