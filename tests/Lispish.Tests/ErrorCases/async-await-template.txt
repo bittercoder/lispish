@@ -1,0 +1,7 @@
+error: Cannot await here
+  ┌─ async-await-template.lsp:2:12
+  │
+2 │   `(total ,(await (go 2))))
+  │            ^^^^^^^^^^^^^^ quasiquote cannot wait for this
+
+Await it before the quasiquote, and use the name of the result: (let (result (await ...)) ...).

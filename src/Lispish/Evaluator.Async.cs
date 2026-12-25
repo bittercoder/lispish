@@ -130,9 +130,9 @@ public sealed partial class Evaluator
                     && !IsRedefined(form, special, env))
                 {
                     form.Check?.Invoke(new EvalContext(this, env), list);
-                    switch (special.Name)
+                    switch (form.Waiting)
                     {
-                        case "await":
+                        case Waiting.Await:
                             if (list.Count != 2) throw Misshapen("await expects (await task)", list);
                             calledAt = list.Position;
                             // Each await is a reduction of a process, and when its turn is used up it gives way.
@@ -162,10 +162,10 @@ public sealed partial class Evaluator
                             }
 
                             return await Carry(AwaitValue(await Carry(EvalAsync(operand, env, tail: false)), list));
-                        case "if":
+                        case Waiting.If:
                             expr = ControlForms.Branch(list, await Carry(EvalAsync(list[1], env, tail: false)));
                             continue;
-                        case "cond":
+                        case Waiting.Cond:
                             CheckCond(list, env);
                             expr = NilValue.Instance;
                             for (var clause = list.Rest; !clause.IsEmpty; clause = clause.Rest.Rest)
@@ -176,9 +176,9 @@ public sealed partial class Evaluator
                             }
 
                             continue;
-                        case "and":
-                        case "or":
-                            var stopWhen = special.Name == "or";
+                        case Waiting.And:
+                        case Waiting.Or:
+                            var stopWhen = form.Waiting == Waiting.Or;
                             var rest = list.Rest;
                             if (rest.IsEmpty) return stopWhen ? NilValue.Instance : Boolean(true);
                             for (; !rest.Rest.IsEmpty; rest = rest.Rest)
@@ -189,10 +189,10 @@ public sealed partial class Evaluator
 
                             expr = rest.First;
                             continue;
-                        case "do":
+                        case Waiting.Do:
                             expr = await Carry(EvalAllButLastAsync(list.Rest, env));
                             continue;
-                        case "let":
+                        case Waiting.Let:
                             var bindings = LetBindings(list, env);
                             var scope = env;
                             for (var pair = bindings; !pair.IsEmpty; pair = pair.Rest.Rest)
@@ -206,34 +206,23 @@ public sealed partial class Evaluator
                             env = bindings.IsEmpty ? new Environment(env) : scope;
                             expr = await Carry(EvalAllButLastAsync(list.Rest.Rest, env));
                             continue;
-                        case "try":
+                        case Waiting.Try:
                             return await Carry(EvalTryAsync(list, env));
-                        case "using":
+                        case Waiting.Using:
                             return await Carry(UsingAsync(UsingBindings(list, env), list.Rest.Rest, env));
-                        // These evaluate some of what they hold, once each and in order, so that can be done first.
-                        case "throw" when list.Count == 2:
-                        case "cast" or "as" when list.Count == 3:
-                            return Eval(await Carry(ResolveAsync(list, list.Count - 1, env)), env);
-                        case "mutable-dict":
+                        case Waiting.CheckOnError when list.Count == 5:
+                            return await Carry(CheckOnErrorAsync(list, env));
+                        case Waiting.Dictionary:
                             return Eval(await Carry(ResolveDictAsync(list, env)), env);
-                        case "mutable-set":
+                        case Waiting.HashSet:
                             return Eval(await Carry(ResolveHashSetAsync(list, env)), env);
-                        case "new" when list.Count >= 2:
-                        case "base" when list.Count >= 3:
-                            return Eval(await Carry(ResolveArgumentsAsync(list, 2, env)), env);
-                        case "set!" or "add!" or "remove!" when list.Count == 3:
-                            return Eval(await Carry(ResolvePlaceAsync(list, env)), env);
-                        case "define" when list.Count == 3 && list[1] is Symbol { Package: null } defined:
-                            RequireBindable(defined);
-                            env.Define(defined.Name,
-                                Named(await Carry(EvalAsync(list[2], env, tail: false)), defined.Name));
-                            return defined;
-                        case "require":
-                            return await Carry(RequireAsync(list, env));
+                        case Waiting.Require:
+                            return await Carry(RequireAsync(await Carry(ResolveValuesAsync(list, form.PartsOf(list), env)), env));
+                        case Waiting.Reify:
+                            return await Carry(ReifyAsync(list, form, env));
                         default:
-                            // It may only be here for what it loads, which it can do without waiting.
-                            if (!MentionsAwaitExpanded(list, env, orUsing: false)) return Eval(list, env);
-                            throw new EvalException($"await is not supported inside {special.Name} yet", list.Position);
+                            RefuseAwaits(list, form, env);
+                            return Eval(await Carry(ResolveValuesAsync(list, form.PartsOf(list), env)), env);
                     }
                 }
 
@@ -332,40 +321,131 @@ public sealed partial class Evaluator
         }
     }
 
-    // The form with one of its items evaluated, so that Eval can do the rest.
-    private async ValueTask<List> ResolveAsync(List form, int index, Environment env)
+    // Refuses an await written where the form would not have it waited for, before anything is evaluated.
+    private void RefuseAwaits(List form, SpecialForm descriptor, Environment env)
     {
-        var items = form.ToArray();
-        items[index] = Literal(await Carry(EvalAsync(items[index], env, tail: false)));
-        return Rebuild(items, form.Position);
+        if (!descriptor.MayRefuseAwait) return;
+
+        var expanded = Expanded(form, env, orUsing: false);
+        if (expanded is List code
+            && PartsMentionAwait(code, 1, new PartMatcher(descriptor.PartsOf(code), startsAgain: false),
+                orUsing: false, exceptValues: true))
+            throw CannotAwaitThere(form);
     }
 
-    // The same for the arguments of a .NET member, from the given item on.
-    private async ValueTask<List> ResolveArgumentsAsync(List form, int from, Environment env)
+    private static EvalException CannotAwaitThere(List form)
     {
-        var items = form.ToArray();
-        for (var i = from; i < items.Length; i++) items[i] = Literal(await Carry(EvalArgumentAsync(items[i], env)));
-        return Rebuild(items, form.Position);
-    }
-
-    // For (set! place value), add! and remove!, where the place may have arguments of its own, which come first.
-    private async ValueTask<List> ResolvePlaceAsync(List form, Environment env)
-    {
-        var items = form.ToArray();
-        if (items[1] is List { IsEmpty: false, First: Symbol { Package: null } head } place
-            && DotNet.IsMemberName(head.Name))
+        var name = ((Symbol)form.First).Name;
+        return new EvalException($"await is not supported inside {name} yet", form.Position)
         {
-            var resolved = await Carry(ResolveArgumentsAsync(place, 1, env));
-            // Eval can no longer see that the struct was read from a member.
-            if (form.First is Symbol { Name: "set!" }
-                && resolved.Count > 1 && resolved[1] is DotNetObject { Value: ValueType and not Enum }
-                    or TypedValue { Value: ValueType and not Enum } && IsMemberUse(place[1], env))
-                throw CopyOfStruct(head.Name, form.Position);
-            items[1] = resolved;
+            Explain = at => new Diagnostic("Cannot await here")
+            {
+                Primary = new Label(FirstAwait(form) is { } written && written != at ? written : default,
+                    $"{name} cannot wait for this"),
+                Hint = $"Await it before the {name}, and use the name of the result: (let (result (await ...)) ...)."
+            }
+        };
+
+        static SourcePosition? FirstAwait(List code)
+        {
+            if (code is { IsEmpty: false, First: Symbol { Name: "await" }, Position.IsKnown: true }) return code.Position;
+            foreach (var item in code)
+                if (item is List list && FirstAwait(list) is { } found)
+                    return found;
+            return null;
+        }
+    }
+
+    // The form with its values evaluated, once each and in the order written, so that Eval can do the rest.
+    private async ValueTask<List> ResolveValuesAsync(List form, IReadOnlyList<FormPart>? parts, Environment env)
+    {
+        var items = form.ToArray();
+        var changed = await Carry(ResolveItemsAsync(items, 1, new PartMatcher(parts, startsAgain: false), form.Position, env));
+        return changed ? Rebuild(items, form.Position) : form;
+    }
+
+    // Whether anything was put in place of what was written.
+    private async ValueTask<bool> ResolveItemsAsync(
+        SExprBase[] items, int from, PartMatcher matcher, SourcePosition at, Environment env)
+    {
+        var changed = false;
+        for (var i = from; i < items.Length; i++)
+        {
+            var item = items[i];
+            var part = matcher.Next(item);
+            if (part.Parts is not null && item is List { IsEmpty: false } group)
+            {
+                var members = group.ToArray();
+                if (!await Carry(ResolveItemsAsync(members, 0, new PartMatcher(part.Parts, startsAgain: true), at, env)))
+                    continue;
+                (items[i], changed) = (Rebuild(members, group.Position), true);
+                continue;
+            }
+
+            // What evaluates to itself is left, as a keyword that says what follows it must be.
+            if (item is not (Symbol or List) && !IsLiteral(item)) continue;
+            switch (part.Role)
+            {
+                case PartRole.Value:
+                case PartRole.NameOrValue when item is List:
+                    items[i] = Resolved(await Carry(EvalAsync(item, env, tail: false)), item);
+                    break;
+                case PartRole.Argument:
+                    items[i] = Resolved(await Carry(EvalArgumentAsync(item, env)), item);
+                    break;
+                case PartRole.Place:
+                    items[i] = await Carry(ResolvePlaceAsync(item, part, at, env));
+                    break;
+            }
+
+            changed |= !ReferenceEquals(items[i], item);
         }
 
-        items[2] = Literal(await Carry(EvalAsync(items[2], env, tail: false)));
-        return Rebuild(items, form.Position);
+        return changed;
+    }
+
+    // For the place of set!, add! and remove!, which may have an object and arguments of its own, which come first.
+    private async ValueTask<SExprBase> ResolvePlaceAsync(
+        SExprBase written, FormPart part, SourcePosition at, Environment env)
+    {
+        if (written is not List { IsEmpty: false, First: Symbol { Package: null } member } place
+            || !DotNet.IsMemberName(member.Name))
+            return written;
+
+        var items = place.ToArray();
+        for (var i = 1; i < items.Length; i++)
+            items[i] = Resolved(await Carry(EvalArgumentAsync(items[i], env)), items[i]);
+
+        // Eval can no longer see that the struct was read from a member.
+        if (part.MemberIsWritten && items.Length > 1
+            && items[1] is DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }
+            && IsMemberUse(place[1], env))
+            throw CopyOfStruct(member.Name, at);
+        return Rebuild(items, place.Position);
+    }
+
+    // (check-on-error parameter test expected expression), where any of the three that are code may await.
+    private async ValueTask<SExprBase> CheckOnErrorAsync(List form, Environment env)
+    {
+        try
+        {
+            return await Carry(EvalAsync(form[4], env, tail: false));
+        }
+        catch (EvalException e) when (e.InnerException is null)
+        {
+            if (IsTruthy(await Carry(EvalAsync(form[2], env, tail: false)))) throw;
+            var expected = await Carry(EvalAsync(form[3], env, tail: false)) is StringValue text ? text.Value : null;
+            throw Observed(form, Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position));
+        }
+    }
+
+    // A reify is given what its base class's constructor is, waited for here, as the form is what its class is made for.
+    private async ValueTask<SExprBase> ReifyAsync(List form, SpecialForm descriptor, Environment env)
+    {
+        RefuseAwaits(form, descriptor, env);
+        var given = new System.Collections.Generic.List<SExprBase>();
+        foreach (var argument in ReifyArguments(form)) given.Add(await Carry(EvalArgumentAsync(argument, env)));
+        return Reading(form, env, (written, scope) => EvalReify(written, scope, given));
     }
 
     // An argument of a .NET member, as EvalArgument gives it: a cast also says which type the member is given.
@@ -375,16 +455,15 @@ public sealed partial class Evaluator
 
         var code = ForAsync(true, () => ExpandWhole(argument, env));
         return code is List { Count: 3 } cast && IsCast(cast)
-            ? EvalCast(await Carry(ResolveAsync(cast, 2, env)), env)
+            ? EvalCast(await Carry(ResolveValuesAsync(cast, _forms.Find((Symbol)cast.First)!.PartsOf(cast), env)), env)
             : await Carry(EvalAsync(code, env, tail: false));
     }
 
-    // Code that evaluates to the value.
-    private static SExprBase Literal(SExprBase value) => value is Symbol or List { IsEmpty: false }
-        ? new List(new Symbol("quote"), value)
-        : value;
+    // Code that evaluates to the value, placed where what gave it was written.
+    private static SExprBase Resolved(SExprBase value, SExprBase written) =>
+        value is Symbol or List { IsEmpty: false } || IsLiteral(value) ? LiteralAt(value, written) : value;
 
-    // The same, placed where the expression it came from was, for an error that blames it.
+    // Code that evaluates to the value, placed where the expression it came from was, for an error that blames it.
     private static List LiteralAt(SExprBase value, SExprBase written) =>
         List.Cons(new Symbol("quote"), new List(value), written.Position);
 
@@ -638,23 +717,25 @@ public sealed partial class Evaluator
         return Boolean(found);
     }
 
-    private bool MentionsAwaitExpanded(SExprBase code, Environment env, bool orUsing)
+    private bool MentionsAwaitExpanded(SExprBase code, Environment env, bool orUsing) =>
+        MentionsAwait(Expanded(code, env, orUsing), orUsing);
+
+    private SExprBase Expanded(SExprBase code, Environment env, bool orUsing)
     {
         try
         {
-            return MentionsAwait(
-                ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0)), orUsing);
+            return ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0));
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {
         }
 
         // Not in the catch, which runs on top of the stack that may have run out.
-        return MentionsAwait(code, orUsing);
+        return code;
     }
 
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
-    private static bool MentionsAwait(SExprBase code, bool orUsing = true)
+    private bool MentionsAwait(SExprBase code, bool orUsing = true)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
@@ -667,23 +748,51 @@ public sealed partial class Evaluator
 
         if (code is not List { IsEmpty: false } list) return false;
 
-        return (list.First as Symbol)?.Name switch
+        if (list.First is Symbol head)
         {
-            "await" => true,
-            // What a using holds may have to be awaited to be disposed of, and a file that is loaded may await.
-            "using" or "require" or "load" when orUsing => true,
-            // What a macro defined here makes can only be seen once it has been.
-            "defmacro" when orUsing => true,
-            "quote" or "lambda" or "async-lambda" or "lazy-seq" or "defmacro" or "defrecord" or "defexception"
-                or "defclass" or "definterface" or "reify" or "defgeneric" or "defmethod" or "defprotocol"
-                or "extend" => false,
-            "define" when list.Count >= 2 && list[1] is List => false,
-            "quasiquote" => list.Rest.Any(item => UnquotesAwait(item, orUsing)),
-            _ => list.Any(item => MentionsAwait(item, orUsing))
-        };
+            // load is a function, so has no descriptor to say that it may have to wait.
+            if (head.Name == "await" || orUsing && head.Name == "load") return true;
+            if (_forms.Find(head) is { } form)
+            {
+                if (orUsing && form.MayWait) return true;
+                // A program's own function of the name may be what is called, and takes each argument as a value.
+                if (form.Redefinable != Redefinition.ByAnyBinding)
+                    return PartsMentionAwait(list, 1, new PartMatcher(form.PartsOf(list), startsAgain: false),
+                        orUsing, exceptValues: false);
+            }
+        }
+
+        foreach (var item in list)
+            if (MentionsAwait(item, orUsing))
+                return true;
+        return false;
     }
 
-    private static bool UnquotesAwait(SExprBase template, bool orUsing) =>
+    // The same for the parts of a form from the given one on. What is a value may be left out of the question.
+    private bool PartsMentionAwait(List code, int from, PartMatcher matcher, bool orUsing, bool exceptValues)
+    {
+        var index = 0;
+        foreach (var item in code)
+        {
+            if (index++ < from) continue;
+            var part = matcher.Next(item);
+            var found = part.Parts is not null && item is List { IsEmpty: false } group
+                ? PartsMentionAwait(group, 0, new PartMatcher(part.Parts, startsAgain: true), orUsing, exceptValues)
+                : part.Role switch
+                {
+                    PartRole.Data or PartRole.Binds or PartRole.Deferred => false,
+                    PartRole.Template => UnquotesAwait(item, orUsing),
+                    PartRole.Value or PartRole.Argument or PartRole.Place when exceptValues => false,
+                    PartRole.NameOrValue => !exceptValues && item is List && MentionsAwait(item, orUsing),
+                    _ => MentionsAwait(item, orUsing)
+                };
+            if (found) return true;
+        }
+
+        return false;
+    }
+
+    private bool UnquotesAwait(SExprBase template, bool orUsing) =>
         template is List { IsEmpty: false } list
         && (list.First is Symbol { Name: "unquote" or "unquote-splicing" }
             ? list.Rest.Any(item => MentionsAwait(item, orUsing))

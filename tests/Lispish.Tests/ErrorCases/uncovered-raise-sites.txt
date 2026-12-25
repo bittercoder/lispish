@@ -113,7 +113,6 @@ src/Lispish/Evaluator.Arithmetic.cs | throw new EvalException($"{name} needs at 
 src/Lispish/Evaluator.Arithmetic.cs | throw new EvalException($"{name}: cannot use {a.ToSyntax()} with {b.ToSyntax()}", default)
 src/Lispish/Evaluator.Arithmetic.cs | throw new InvalidOperationException()
 src/Lispish/Evaluator.Arithmetic.cs | throw new InvalidOperationException() #2
-src/Lispish/Evaluator.Async.cs | throw CopyOfStruct(head.Name, form.Position)
 src/Lispish/Evaluator.Async.cs | throw NotAFunction(call, callee)
 src/Lispish/Evaluator.Async.cs | throw PlaceIn(error, written, call.Position)
 src/Lispish/Evaluator.Async.cs | throw Unexpected(e, null, expr.Position)
@@ -121,7 +120,6 @@ src/Lispish/Evaluator.Async.cs | throw WithTargetType(e, call, count, args[0], e
 src/Lispish/Evaluator.Async.cs | throw new EvalException("The code is nested too deeply", code.Position)
 src/Lispish/Evaluator.Async.cs | throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position)
 src/Lispish/Evaluator.Async.cs | throw new EvalException($"Macro expansion of {macro.Name} does not end", list.Position)
-src/Lispish/Evaluator.Async.cs | throw new EvalException($"await is not supported inside {special.Name} yet", list.Position)
 src/Lispish/Evaluator.Async.cs | throw new EvalException($"await: {e.Message}", at, e)
 src/Lispish/Evaluator.Calls.cs | throw DividedByZero(e, [left, right], call, at)
 src/Lispish/Evaluator.Calls.cs | throw DividedByZero(e, args, call, at)

@@ -126,6 +126,50 @@ public partial class FormPositionTests
     private static string Written(string template, string wrapper) =>
         Marked().Replace(template, m => string.Format(wrapper, m.Groups[1].Value));
 
+    private static async Task<string> Outcome(string source)
+    {
+        using var evaluator = new Evaluator();
+        try
+        {
+            SExprBase result = NilValue.Instance;
+            foreach (var expression in Parser.ParseAll(Setup + source)) result = evaluator.Eval(expression);
+            var value = Assert.IsAssignableFrom<Task>(Assert.IsType<DotNetObject>(result).Value);
+            await value;
+            return Evaluator.ResultOf(value).ToSyntax();
+        }
+        catch (EvalException e)
+        {
+            return $"error: {e.Detail}";
+        }
+    }
+
+    private static Task<string> InAsync(string body) => Outcome($"(define-async (f x) {body}) (f 1)");
+
+    [Theory]
+    [MemberData(nameof(Awaitable))]
+    public async Task AnAwaitThereGivesWhatTheValueWould(string template)
+    {
+        var folder = Directory.CreateTempSubdirectory("lispish-positions").FullName;
+        var file = Path.Combine(folder, "m.lsp");
+        File.WriteAllText(file, "(module m (export one))\n(define one 1)\n");
+        try
+        {
+            template = template.Replace("{file}", file.Replace("\\", "/"));
+            var plain = await InAsync(Written(template, "{0}"));
+            var awaited = await InAsync(Written(template, "(await (A:Later {0}))"));
+            Assert.Equal(plain, awaited);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(NotAwaitable))]
+    public async Task AnAwaitThereIsRefused(string template, string message) =>
+        Assert.StartsWith($"error: {message}", await InAsync(Written(template, "(await (A:Later {0}))")));
+
     [Theory]
     [MemberData(nameof(Awaitable))]
     [MemberData(nameof(OtherCode))]

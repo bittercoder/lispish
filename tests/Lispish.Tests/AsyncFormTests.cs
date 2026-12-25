@@ -47,7 +47,7 @@ public partial class AsyncTests
     [InlineData("(new (await (later 1)))", "new expects (new Type argument...)")]
     [InlineData("(set! 5 (await (later 1)))", "set! expects (set! place value)")]
     [InlineData("`(1 ,(await (later 1)))", "await is not supported inside quasiquote")]
-    [InlineData("(reflect (await (later 1)))", "await is not supported inside reflect")]
+    [InlineData("(reflect (await (later 1)))", "reflect expects (reflect type option...)")]
     public async Task Await_InFormsThatCannotTakeIt_SaysWhy(string body, string expected)
     {
         var error = await Fails($"{Logging}(define h (new Lispish.Tests.Holder)) (define-async (f) {body}) (f)");

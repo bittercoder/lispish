@@ -93,8 +93,8 @@ that nothing awaits.
 
 You can use `await` at the top level, in `define-async` and `async-lambda`, and in a
 [method that returns a task](class-members.md#async-methods). It works inside `if`, `cond`, `and`, `or`, `do`, `let`,
-`define`, `try` (including `catch` and `finally`), `using`, `dotimes`, `doseq`, calls, and macros that expand to
-these. The same goes for forms that await for you, such as [`<!` and `select`](channels.md).
+`define`, `try` (including `catch` and `finally`), `using`, `raise-error`, `check-on-error`, `dotimes`, `doseq`, calls,
+and macros that expand to these. The same goes for forms that await for you, such as [`<!` and `select`](channels.md).
 
 You can't use it in a `lambda` or `lazy-seq`, even one written inside an async function. To await something for each
 item of a list, use `doseq`.

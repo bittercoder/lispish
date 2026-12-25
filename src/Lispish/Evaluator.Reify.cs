@@ -33,7 +33,17 @@ public sealed partial class Evaluator
         }
     }
 
-    private SExprBase EvalReify(List form, Environment env)
+    private SExprBase EvalReify(List form, Environment env) => EvalReify(form, env, null);
+
+    // What is written for the base class's constructor, in (:extends Type (:args argument...)).
+    private static IEnumerable<SExprBase> ReifyArguments(List form) => form.Rest.OfType<List>()
+        .Where(c => c is { Count: >= 2, First: KeywordValue { Name: "extends" } })
+        .SelectMany(c => c.Rest.Rest.OfType<List>())
+        .Where(c => c is { IsEmpty: false, First: KeywordValue { Name: "args" } })
+        .SelectMany(c => c.Rest);
+
+    // The arguments are those given, if they have been evaluated already, as ones that await are.
+    private SExprBase EvalReify(List form, Environment env, IReadOnlyList<SExprBase>? given)
     {
         var reader = new TypeReader(this, env, "reify");
         var clauses = form.Rest.OfType<List>()
@@ -52,12 +62,7 @@ public sealed partial class Evaluator
         object[] entries = made.Entries
             .Select(e => (object)e.Shape(new MethodEntry(this, functions[e.Function])))
             .ToArray();
-        var arguments = clauses
-            .Where(c => c.First is KeywordValue { Name: "extends" })
-            .SelectMany(c => c.Rest.Rest.OfType<List>())
-            .Where(c => c is { IsEmpty: false, First: KeywordValue { Name: "args" } })
-            .SelectMany(c => c.Rest)
-            .Select(a => EvalArgument(a, env))
+        var arguments = (given ?? ReifyArguments(form).Select(a => EvalArgument(a, env)))
             .Prepend(new DotNetObject(entries))
             .ToArray();
         try

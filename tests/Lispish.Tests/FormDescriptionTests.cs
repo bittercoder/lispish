@@ -70,6 +70,28 @@ public class FormDescriptionTests
             p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + ":" + p.Role)));
     }
 
+    // A part is what it is to macro expansion and to await, so a form that is added needs nothing else done for it.
+    [Fact]
+    public async Task AnAddedFormIsWalkedAsItsPartsSay()
+    {
+        var mine = new Evaluator.SpecialForm("(mine thing name)", "A test's form.")
+        {
+            Parts =
+            [
+                new FormPart("thing") { Role = PartRole.Value },
+                new FormPart("name") { Role = PartRole.Data }
+            ],
+            Evaluate = static (context, form) => Step.Value(context.Eval(form[1]))
+        };
+        using var evaluator = With(mine);
+        evaluator.EvalAll("(defmacro mac (v & more) v)");
+
+        Assert.Equal("(mine 1 (mac 2))", evaluator.EvalAll("(macroexpand-all '(mine (mac 1) (mac 2)))").ToSyntax());
+        var task = (Task<object>)((DotNetObject)evaluator.EvalAll(
+            "(define-async (f) (mine (await (System.Threading.Tasks.Task:FromResult 3)) other)) (f)")).Value;
+        Assert.Equal(3L, await task);
+    }
+
     // Parts may be grouped, as a list of pairs is, and a clause found by the word it starts with.
     [Fact]
     public void AnAddedFormCanGroupItsParts()

@@ -282,8 +282,15 @@ public sealed partial class Evaluator
         }
     }
 
-    private static EvalException CopyOfStruct(string member, SourcePosition at) => new(
-        $"{member} cannot be set on a copy of a struct; give the copy a name, change it, and set it back", at);
+    private static EvalException CopyOfStruct(string member, SourcePosition at) =>
+        new($"{member} cannot be set on a copy of a struct; give the copy a name, change it, and set it back", at)
+        {
+            Explain = _ => new Diagnostic("A copy of a struct")
+            {
+                Primary = new Label(default, $"{member} would be set on a copy, which is then thrown away"),
+                Hint = "Give the copy a name, set the member on it, and set it back where it was read from."
+            }
+        };
 
     // (add! event handler) and (remove! event handler), where the event is written as Type:Event or (.Event object).
     private SExprBase EvalEvent(List list, Environment env, bool add)

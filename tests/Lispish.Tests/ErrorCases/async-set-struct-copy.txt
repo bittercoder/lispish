@@ -1,0 +1,7 @@
+error: A copy of a struct
+  ┌─ async-set-struct-copy.lsp:2:3
+  │
+2 │   (set! (.X (.Location box)) (await (go 5))))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ .X would be set on a copy, which is then thrown away
+
+Give the copy a name, set the member on it, and set it back where it was read from.

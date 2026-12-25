@@ -171,7 +171,7 @@ public partial class AsyncTests
     [Theory]
     [InlineData("(define-async (f) (await 1)) (f)", "await expects a Task or ValueTask, got 1")]
     [InlineData("(define-async (f) (await)) (f)", "await expects (await task)")]
-    [InlineData("(define-async (f) (names (await (A:Done)))) (f)", "await is not supported inside names yet")]
+    [InlineData("(define-async (f) `(1 ,(await (A:Done)))) (f)", "await is not supported inside quasiquote yet")]
     public async Task Await_WhereItIsNotSupported_SaysSo(string source, string message)
     {
         var error = await Fails(source);
