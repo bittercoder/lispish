@@ -16,6 +16,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
     private Evaluator? _evaluator;
     private Debugger? _debugger;
     private string _program = "";
+    // The project.lsp to run, where what was launched is a project or its main file.
+    private string? _project;
     private string[] _arguments = [];
     private bool _stopOnEntry, _entered;
     private Thread? _thread;
@@ -127,7 +129,16 @@ internal sealed partial class Adapter(JsonRpc rpc)
     {
         _program = Path.GetFullPath(a["program"]?.GetValue<string>()
             ?? throw new ArgumentException("launch needs a program: the path of the file to run"));
-        if (!File.Exists(_program)) throw new IOException($"There is no file {_program}");
+        _project = Project.Find(_program);
+        if (_project is null)
+        {
+            if (Directory.Exists(_program)) throw new IOException($"{_program} is a folder with no {Project.FileName}");
+            if (!File.Exists(_program)) throw new IOException($"There is no file {_program}");
+            _project = Project.RunBy(_program, out var unreadable);
+            if (unreadable is not null)
+                Output("console",
+                    $"A {Project.FileName} could not be read, so {Path.GetFileName(_program)} is run on its own: {unreadable.Message}\n");
+        }
         _arguments = a["args"] is JsonArray args ? [..args.Select(x => x!.GetValue<string>())] : [];
         _stopOnEntry = a["stopOnEntry"]?.GetValue<bool>() ?? false;
         if (a["cwd"]?.GetValue<string>() is { } cwd) Directory.SetCurrentDirectory(cwd);
@@ -182,7 +193,8 @@ internal sealed partial class Adapter(JsonRpc rpc)
         try
         {
             _evaluator!.DefineArguments(_arguments);
-            _evaluator.EvalFile(_program);
+            // A project's version is checked and its packages loaded before any of the program is read.
+            _evaluator.EvalFile(_project is null ? _program : Project.Open(_project).Main);
             _evaluator.ReportUnseenFailures();
         }
         catch (Exception e) // or the adapter would end with the program, and the editor lose the session

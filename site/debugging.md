@@ -43,7 +43,7 @@ breakpoint and press F5. Without a `launch.json`, the open file runs. To choose 
 
 | Setting | What it does |
 | --- | --- |
-| `program` | The file to run. Required. |
+| `program` | The file to run, or a [project](projects.md): its folder or its `project.lsp`. Required. |
 | `args` | The program's arguments, which it reads as `*args*` |
 | `cwd` | The folder to run in |
 | `stopOnEntry` | Stops at the first line |

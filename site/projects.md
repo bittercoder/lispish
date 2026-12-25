@@ -29,6 +29,9 @@ one, `lispish` runs the project even when you pipe input to it.
 Only the current folder is searched. `lispish src/app.lsp` runs that file on its own, without the version check or the
 packages.
 
+The [debugger](debugging.md) does treat a project's `:main` file as the project. It looks for the nearest
+`project.lsp` in the file's folder and above.
+
 [`lispish-web`](web.md) reads the same file and takes the same forms, including `lispish-web repl`.
 
 ## The parts of the file

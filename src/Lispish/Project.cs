@@ -34,6 +34,33 @@ internal sealed record Project(
     }
 
     /// <summary>
+    /// The project file of which a file is the main file, looking at the nearest project.lsp in its folder or above.
+    /// Null if there is none, or that one runs another file.
+    /// </summary>
+    /// <param name="unreadable">What is wrong with the nearest project.lsp, if it could not be read to tell.</param>
+    public static string? RunBy(string file, out Exception? unreadable)
+    {
+        unreadable = null;
+        file = Path.GetFullPath(file);
+        for (var folder = Path.GetDirectoryName(file); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            var project = Path.Combine(folder, FileName);
+            if (!System.IO.File.Exists(project)) continue;
+            try
+            {
+                return Read(project).Main == file ? project : null;
+            }
+            catch (Exception e) when (e is EvalException or IOException or UnauthorizedAccessException)
+            {
+                unreadable = e;
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Reads a project, checks that this Lispish can run it and loads its packages, ready for its main file to be run.
     /// </summary>
     public static Project Open(string file)

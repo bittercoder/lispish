@@ -261,7 +261,7 @@
             "properties": {
               "program": {
                 "type": "string",
-                "description": "The .lsp file to run.",
+                "description": "The .lsp file to run, or a project: its folder or its project.lsp.",
                 "default": "${file}"
               },
               "args": {
