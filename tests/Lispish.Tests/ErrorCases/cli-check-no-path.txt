@@ -1,0 +1,5 @@
+error: Nothing to check
+
+check: there is no file or folder missing.lsp
+
+Name a .lsp file, or the folder of a project.

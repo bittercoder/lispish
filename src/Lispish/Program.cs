@@ -17,6 +17,9 @@ var main = new Thread(() =>
             status = Restore.Run(restore.Path, restore.Locked, Console.Out, Console.Error,
                 DiagnosticRenderer.ColorsStandardError);
             break;
+        case Command.Check check:
+            status = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+            break;
         case Command.Format format:
             status = FormatCommand.Run(format.Arguments, Console.In, Console.Out, Console.Error);
             break;

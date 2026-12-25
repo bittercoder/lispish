@@ -1,0 +1,5 @@
+error: Nothing to check
+
+check: there is no .lsp file in empty
+
+Name a folder that holds .lsp files, or a .lsp file.

@@ -19,6 +19,9 @@ internal abstract record Command
     /// <summary>The project of a folder or a project.lsp, to restore the packages of.</summary>
     public sealed record Restore(string Path, bool Locked) : Command;
 
+    /// <summary>A project or a file to report the problems of, without running it.</summary>
+    public sealed record Check(string Path) : Command;
+
     public sealed record Format(string[] Arguments) : Command;
 
     /// <summary>Something to say instead of running anything: to standard error if the status is not 0.</summary>
@@ -37,6 +40,7 @@ internal static class CommandLine
                lispish repl                                start the REPL
                lispish restore [--locked] [folder|project.lsp]
                                                            restore a project's packages, to run it with no .NET SDK
+               lispish check [folder|project.lsp|file.lsp] report problems without running the program
                lispish fmt [--width columns] [--check] [file or folder ...]
                                                            format files, or standard input
         """;
@@ -46,6 +50,8 @@ internal static class CommandLine
                lispish-web file.lsp ...                    run files one after another, with the web forms
                lispish-web folder|project.lsp [argument ...]
                                                            run the project that the folder's project.lsp describes
+               lispish-web check [folder|project.lsp|file.lsp]
+                                                           report problems without running the program
                lispish-web repl                            start the REPL
         """;
 
@@ -76,8 +82,19 @@ internal static class CommandLine
                 : new Command.Restore(paths is [var path] ? path : ".", given.Contains("--locked"));
         }
 
+        // The one path a command is for, which is the current folder if none is given.
+        Command OnePath(string command, string[] given, Func<string, Command> made)
+        {
+            if (given.FirstOrDefault(a => a.StartsWith('-')) is { } unknown)
+                return Wrong($"{command} has no {unknown} option");
+            return given.Length > 1
+                ? Wrong($"{command} takes one folder or file")
+                : made(given is [var path] ? path : ".");
+        }
+
         Command command = args switch
         {
+            ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
             ["restore", .. var given] => Restore(given),
             ["repl"] => new Command.Repl(),

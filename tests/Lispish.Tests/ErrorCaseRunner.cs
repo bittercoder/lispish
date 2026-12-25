@@ -9,7 +9,9 @@ namespace Lispish.Tests;
 /// <summary>
 /// A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp or a project.lsp. The folder of a name
 /// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
-/// with no-sdk in it is run as where there is no .NET SDK. A case folder's other files, such as a lock file, are there
+/// with no-sdk in it is run as where there is no .NET SDK. A folder whose name starts with cli-check- is
+/// given to lispish check: one with no-path in its name is asked for a file that is not there, and one with no-files a
+/// folder that holds nothing. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
 /// </summary>
 public sealed record ErrorCase(string Name)
@@ -182,7 +184,9 @@ public static partial class ErrorCaseRunner
                 var run = Task.Factory.StartNew(
                     () => @case.Name.StartsWith("restore-", StringComparison.Ordinal)
                         ? Restore.Run(folder, @case.Name.Contains("locked"), new Writer(Say), new Writer(Say))
-                        : Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
+                        : @case.Name.StartsWith("cli-check-", StringComparison.Ordinal)
+                            ? Check.Run(Asked(@case.Name, folder), new Writer(Say), new Writer(Say))
+                            : Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
                 if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 30))) Say("(the program did not finish)");
             }
@@ -228,6 +232,12 @@ public static partial class ErrorCaseRunner
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    // The path that the command of a case is given.
+    private static string Asked(string name, string folder) =>
+        name.Contains("no-path") ? Path.Combine(folder, "missing.lsp")
+        : name.Contains("no-files") ? Directory.CreateDirectory(Path.Combine(folder, "empty")).FullName
+        : folder;
 
     private static void CopyOthers(string from, string to)
     {

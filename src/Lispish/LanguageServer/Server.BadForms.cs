@@ -171,10 +171,32 @@ internal sealed partial class Server
                 && (byName ? r.Target == target.Replace('.', '/') + ".lsp" : r.Target == target));
             if (require is null) continue;
             if (_workspace.Resolve(file, require) is { } found) Referred(list, found, found.ModuleName, rangeOf, add);
-            else if (!byName && Uri.TryCreate(file.Uri, UriKind.Absolute, out var uri) && uri.IsFile
-                     && !File.Exists(Path.Combine(Path.GetDirectoryName(uri.LocalPath)!, target)))
-                add(rangeOf(list[1]), $"require: there is no file {target}", Warning, "module");
+            else if (Missing(file, byName ? target.Replace('.', '/') + ".lsp" : target, byName))
+                add(rangeOf(list[1]), byName
+                    ? $"require: there is no module file {target.Replace('.', '/')}.lsp"
+                    : $"require: there is no file {target}", Warning, "module");
         }
+
+        foreach (var form in forms)
+        {
+            if (form is List { Count: 2 } load && load.First is Symbol { Package: null, Name: "load" }
+                && load[1] is StringValue path && Missing(file, path.Value, byName: false))
+                add(rangeOf(load[1]), $"load: there is no file {path.Value}", Warning, "module");
+        }
+    }
+
+    // Whether there is no such file on disk. A module's name is looked for beside the file, then in each folder above it,
+    // as it is when the program runs.
+    private static bool Missing(FileInfo from, string path, bool byName)
+    {
+        if (!Uri.TryCreate(from.Uri, UriKind.Absolute, out var uri) || !uri.IsFile) return false;
+        for (var folder = Path.GetDirectoryName(uri.LocalPath); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            if (File.Exists(Path.Combine(folder, path))) return false;
+            if (!byName) break;
+        }
+
+        return true;
     }
 
     // The names given to :refer that the module does not export. A file that is not a module exports everything it has.

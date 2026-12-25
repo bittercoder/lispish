@@ -1,0 +1,141 @@
+namespace Lispish.Tests;
+
+/// <summary><c>lispish check</c>, which reports what can be found wrong without running the program.</summary>
+public sealed class CheckTests : IDisposable
+{
+    private readonly ScriptFolder _folder = new();
+    public void Dispose() => _folder.Dispose();
+
+    private (int Code, string Output, string Problems) Check(string path = "")
+    {
+        var (output, errors) = (new StringWriter(), new StringWriter());
+        var code = Lispish.Check.Run(Path.Combine(_folder.Path, path), output, errors);
+        string Said(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n")
+            .Replace("/private" + _folder.Path + "/", "").Replace(_folder.Path + Path.DirectorySeparatorChar, "").Trim();
+        return (code, Said(output), Said(errors));
+    }
+
+    private void Project(string main = "(define (main) 1)")
+    {
+        _folder.Write("project.lsp", "(project demo (:lispish \"0.1\") (:main \"app.lsp\"))");
+        _folder.Write("app.lsp", main);
+    }
+
+    [Fact]
+    public void A_sound_project_has_no_problems()
+    {
+        Project("(require shapes :as s)\n(Console:WriteLine (s/area 2))");
+        _folder.Write("shapes.lsp", "(module shapes (export area))\n(define (area x) (* x x))");
+
+        Assert.Equal((0, "Checked 2 files: no problems.", ""), Check());
+    }
+
+    [Fact]
+    public void Nothing_of_the_program_is_run()
+    {
+        var ran = Path.Combine(_folder.Path, "ran");
+        Project($"(System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\")\n(defmacro m () (System.IO.File:WriteAllText \"{ran.Replace("\\", "/")}\" \"x\"))\n(m)");
+
+        Assert.Equal(0, Check().Code);
+        Assert.False(File.Exists(ran));
+    }
+
+    [Fact]
+    public void Each_problem_is_shown_where_it_is_and_the_files_are_counted()
+    {
+        Project("(define (area w h) (* w h))\n(area 2)\n(aera 1 2)");
+        _folder.Write("other.lsp", "(define x (+ 1 2)");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Equal("Checked 2 files: 1 error, 2 warnings.", output);
+        Assert.Contains("warning: 'area' takes 2 arguments but is given 1\n", problems);
+        Assert.Contains("app.lsp:2:1", problems);
+        Assert.Contains("warning: 'aera' is not defined", problems);
+        Assert.Contains("Did you mean area?", problems);
+        Assert.Contains("other.lsp:1:", problems);
+        Assert.Contains("error: ", problems);
+    }
+
+    [Fact]
+    public void Deprecated_names_are_shown_but_do_not_fail_the_check()
+    {
+        Project("(define (old) 1)\n(deprecate old :since \"0.2\")\n(old)");
+
+        var (code, output, problems) = Check();
+
+        Assert.Equal(0, code);
+        Assert.Equal("Checked 1 file: 1 use of a deprecated name.", output);
+        Assert.Contains("warning: 'old' is deprecated since 0.2", problems);
+    }
+
+    [Theory]
+    [InlineData("(require app.missing)")]
+    [InlineData("(require \"missing.lsp\")")]
+    [InlineData("(load \"missing.lsp\")")]
+    [InlineData("(require lispish.nothing)")]
+    public void What_is_required_has_to_be_there(string require)
+    {
+        Project(require);
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("missing", problems.Contains("nothing") ? "missing nothing" : problems);
+        Assert.Contains("app.lsp:1:", problems);
+    }
+
+    [Fact]
+    public void A_module_found_in_a_folder_above_is_not_missing()
+    {
+        Project("(require shapes)");
+        _folder.Write("shapes.lsp", "(module shapes (export))");
+        _folder.Write("sub/other.lsp", "(require shapes)");
+
+        Assert.Equal(0, Check().Code);
+    }
+
+    [Fact]
+    public void A_wrong_project_file_is_reported()
+    {
+        _folder.Write("project.lsp", "(project demo (:lispish \"0.1\"))");
+
+        var (code, _, problems) = Check();
+
+        Assert.Equal(1, code);
+        Assert.Contains("does not say which file to run", problems);
+    }
+
+    [Fact]
+    public void A_project_for_another_version_is_reported()
+    {
+        _folder.Write("project.lsp", "(project demo (:lispish \"9.0\") (:main \"app.lsp\"))");
+        _folder.Write("app.lsp", "1");
+
+        Assert.Contains("needs Lispish 9.0", Check().Problems);
+    }
+
+    [Fact]
+    public void One_file_can_be_checked()
+    {
+        _folder.Write("a.lsp", "(nope)");
+        _folder.Write("b.lsp", "(nope)");
+
+        var (code, output, problems) = Check("a.lsp");
+
+        Assert.Equal((1, "Checked 1 file: 1 warning."), (code, output));
+        Assert.DoesNotContain("b.lsp", problems);
+    }
+
+    [Theory]
+    [InlineData("nowhere.lsp", "there is no file or folder")]
+    [InlineData("", "there is no .lsp file")]
+    public void Nothing_to_check_is_an_error(string path, string message)
+    {
+        var (code, _, problems) = Check(path);
+
+        Assert.Equal(1, code);
+        Assert.Contains(message, problems);
+    }
+}

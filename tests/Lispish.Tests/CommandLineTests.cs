@@ -69,6 +69,15 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void Check_takes_a_path_or_is_of_the_current_folder()
+    {
+        Assert.Equal(new Command.Check("."), Lispish("check"));
+        Assert.Equal(new Command.Check("app"), Web("check", "app"));
+        Refused(Lispish("check", "a", "b"), "lispish", "check takes one folder or file");
+        Refused(Lispish("check", "--fix"), "lispish", "check has no --fix option");
+    }
+
+    [Fact]
     public void The_repl_takes_no_arguments()
     {
         Refused(Lispish("repl", "main.lsp"), "lispish", "repl takes no arguments");

@@ -41,7 +41,7 @@ public static class DiagnosticRenderer
     public static StyledText Style(Diagnostic diagnostic)
     {
         var page = new Page();
-        page.Line(new("error", "label"), new($": {diagnostic.Title}", "title"));
+        page.Line(new(diagnostic.IsWarning ? "warning" : "error", "label"), new($": {diagnostic.Title}", "title"));
 
         var labels = new List<(Label Label, bool Primary)>();
         if (diagnostic.Primary is { At.IsKnown: true } primary) labels.Add((primary, true));

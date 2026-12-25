@@ -21,6 +21,12 @@ void Run()
         return;
     }
 
+    if (command is Command.Check check)
+    {
+        exitCode = Check.Run(check.Path, Console.Out, Console.Error, DiagnosticRenderer.ColorsStandardError);
+        return;
+    }
+
     var evaluator = LispishWeb.NewEvaluator();
     if (command is Command.Run run)
     {

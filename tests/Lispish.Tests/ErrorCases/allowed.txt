@@ -98,3 +98,7 @@ shape-instance-type: clr-name: the hint is code that names a .NET type with type
 shape-using: clr-name: the hint is code that calls .NET, which is what using is for
 restore-no-project: location: there is no file to point into: the folder holds no project.lsp
 restore-no-project: caret: there is no file to underline: the folder holds no project.lsp
+cli-check-no-files: location: the fault is in the command line, so there is no source to show
+cli-check-no-files: caret: the fault is in the command line, so there is no source to show
+cli-check-no-path: location: the fault is in the command line, so there is no source to show
+cli-check-no-path: caret: the fault is in the command line, so there is no source to show

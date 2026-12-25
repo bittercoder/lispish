@@ -13,6 +13,9 @@ public sealed record Label(SourcePosition At, string? Text = null)
 /// </summary>
 public sealed record Diagnostic(string Title)
 {
+    /// <summary>Whether it is something that may be wrong, as <c>lispish check</c> reports, rather than an error.</summary>
+    public bool IsWarning { get; init; }
+
     /// <summary>Where the error is. Its position is the error's if it has none of its own.</summary>
     public Label? Primary { get; init; }
 
