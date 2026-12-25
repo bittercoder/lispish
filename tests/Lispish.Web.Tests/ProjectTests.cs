@@ -20,7 +20,9 @@ public sealed class ProjectTests : IDisposable
 
     private static string Today => VersionRequirement.ForNewProject(LispishVersion.Current);
 
-    private Process Start(params string[] args)
+    private Process Start(params string[] args) => Start(null, args);
+
+    private Process Start(string? urls, string[] args)
     {
         var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
         var start = new ProcessStartInfo(host, [Path.Combine(AppContext.BaseDirectory, "lispish-web.dll"), .. args])
@@ -30,6 +32,7 @@ public sealed class ProjectTests : IDisposable
             RedirectStandardError = true,
             WorkingDirectory = _folder
         };
+        if (urls is not null) start.Environment["ASPNETCORE_URLS"] = urls;
         return Process.Start(start)!;
     }
 
@@ -156,26 +159,13 @@ public sealed class ProjectTests : IDisposable
         Assert.Equal((0, "1 test passed.", ""), Run("", "test", "site"));
 
         // Port 0 is any free one, and the program says which it got.
-        System.Environment.SetEnvironmentVariable("ASPNETCORE_URLS", "http://127.0.0.1:0");
-        Process process;
-        try
-        {
-            process = Start("site");
-        }
-        finally
-        {
-            System.Environment.SetEnvironmentVariable("ASPNETCORE_URLS", null);
-        }
-
-        using (process)
-        {
-            var cancel = TestContext.Current.CancellationToken;
-            var listening = await process.StandardOutput.ReadLineAsync(cancel);
-            using var client = new HttpClient();
-            var address = listening!.Split(' ')[2].TrimEnd('.');
-            var said = await client.GetStringAsync(address + "/hello/Ada", cancel);
-            process.Kill();
-            Assert.Equal("Hello, Ada!", said);
-        }
+        using var process = Start("http://127.0.0.1:0", ["site"]);
+        var cancel = TestContext.Current.CancellationToken;
+        var listening = await process.StandardOutput.ReadLineAsync(cancel);
+        using var client = new HttpClient();
+        var address = listening!.Split(' ')[2].TrimEnd('.');
+        var said = await client.GetStringAsync(address + "/hello/Ada", cancel);
+        process.Kill();
+        Assert.Equal("Hello, Ada!", said);
     }
 }

@@ -55,25 +55,20 @@ public sealed class NewTests : IDisposable
         Assert.Equal($"Checked 3 files: no problems.\n1 test passed.\n", output.ToString().ReplaceLineEndings("\n"));
     }
 
+    // In a process of its own, as what it writes goes to the console, which every test shares.
     [Fact]
     public void A_new_console_project_runs()
     {
         New("console", "shop");
-        var errors = new StringWriter();
-        var said = new StringWriter();
-        var was = Console.Out;
-        Console.SetOut(said);
-        try
+        var host = System.Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
+        var start = new System.Diagnostics.ProcessStartInfo(
+            host, [Path.Combine(AppContext.BaseDirectory, "Lispish.dll"), At("shop"), "Ada"])
         {
-            Assert.Equal(0, Script.Run(At("shop"), ["Ada"], errors));
-        }
-        finally
-        {
-            Console.SetOut(was);
-        }
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
 
-        Assert.Equal("", errors.ToString());
-        Assert.Contains("Hello, Ada!", said.ToString());
+        Assert.Equal((0, "Hello, Ada!", ""), Feed.Finish(System.Diagnostics.Process.Start(start)!));
     }
 
     [Fact]
