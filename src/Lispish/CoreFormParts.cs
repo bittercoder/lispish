@@ -37,11 +37,8 @@ internal static class CoreFormParts
     /// <summary>An option, which is what is written after the keyword, and is taken as it is written.</summary>
     public static FormPart Option(string keyword) => FormPart.Option(keyword, PartRole.Data);
 
-    /// <summary>The name of what the form defines, which is taken as it is written.</summary>
-    public static FormPart Definition(string written) => Data(written) with { IsDefinition = true };
-
     /// <summary>A list of names that are bound in what follows it, as the parameters of a macro are.</summary>
-    public static FormPart NameList(string written) => Binds(written) with { IsNameList = true };
+    public static FormPart NameList(string written) => Binds(written) with { Special = PartSpecial.NameList };
 
     // The parameters of a function, where (name default) may be written after &optional and &key.
     public static FormPart Parameters(string written) => NameList(written) with
@@ -97,7 +94,7 @@ internal static class CoreFormParts
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>
     public static readonly FormPart Catch = AnyClause("catch",
-        Group("pattern", Data("type") with { IsType = true }, Code("[property and value...]")) with { IsType = true },
+        Group("pattern", Data("type") with { Special = PartSpecial.TypeName }, Code("[property and value...]")) with { Special = PartSpecial.TypeName },
         Binds("name") with { BoundAs = "caught error" }, Code("[body...]"));
 
     public static readonly FormPart Finally = AnyClause("finally", Code("[body...]"));

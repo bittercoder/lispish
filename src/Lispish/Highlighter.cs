@@ -91,7 +91,7 @@ public static class Highlighter
                 else if (IsNumber(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Number, start, i - start);
                 else if (c == ':' && i - start > 1) Array.Fill(styles, Style.Keyword, start, i - start);
                 else if (names && IsName(text.AsSpan(start, i - start))) Array.Fill(styles, Style.Name, start, i - start);
-                var at = atHead && !character ? forms.Find(text[start..i])?.NamesAt ?? 0 : 0;
+                var at = atHead && !character ? forms.Find(text.AsSpan(start, i - start))?.Described?.NamesAt ?? 0 : 0;
                 if (at > 0) (untilNames, namesNext) = (at - 1, at == 1);
                 else (untilNames, namesNext) = (Math.Max(untilNames - 1, 0), untilNames == 1);
                 atHead = false;

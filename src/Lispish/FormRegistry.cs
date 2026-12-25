@@ -32,6 +32,10 @@ internal sealed class FormRegistry
 
     public Evaluator.SpecialForm? Find(string name) => Ids.TryGetValue(name, out var id) ? At(id) : null;
 
+    /// <summary>The same, for a name that is part of a longer text.</summary>
+    public Evaluator.SpecialForm? Find(ReadOnlySpan<char> name) =>
+        Ids.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var id) ? At(id) : null;
+
     /// <summary>The form that the head of a list names.</summary>
     public Evaluator.SpecialForm? Find(Symbol head)
     {

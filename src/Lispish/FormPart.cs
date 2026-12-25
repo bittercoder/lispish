@@ -25,6 +25,23 @@ public enum PartRole
     Binds
 }
 
+/// <summary>What kind of thing a form defines by name, which editors show it as. See <see cref="FormPart.Defines"/>.</summary>
+public enum DefinitionKind
+{
+    Value,
+    Function,
+    Macro,
+
+    /// <summary>A function or pattern that more is added to later.</summary>
+    Generic,
+
+    /// <summary>What is added to a generic function.</summary>
+    Method,
+    Record,
+    Class,
+    Interface
+}
+
 // What a part of a core form is besides its role, which a form that is added has no need of yet.
 internal enum PartSpecial
 {
@@ -37,7 +54,18 @@ internal enum PartSpecial
     Template,
 
     /// What is written to: a name, or (.Member object), whose object and arguments are evaluated first.
-    Place
+    Place,
+
+    // The rest only editing help asks about: nothing that runs code tells them apart.
+
+    /// A list of names, such as parameters, rather than one name.
+    NameList,
+
+    /// Data that names a type.
+    TypeName,
+
+    /// Data in which nothing is a name in scope.
+    Quoted
 }
 
 // How a part is found among what is written.
@@ -83,31 +111,19 @@ public sealed record FormPart(string Name)
     /// </summary>
     public bool IsBody
     {
-        get => _isBody ?? (Repeats && Name == "body");
+        internal get => _isBody ?? (Repeats && Name == "body");
         init => _isBody = value;
     }
 
     private readonly bool? _isBody;
 
-    /// <summary>
-    /// Whether the name written here is defined where the form is written, as what define names is, rather than only in
-    /// what follows it in the form. Editors go by it. See <see cref="Defines"/>.
-    /// </summary>
-    public bool IsDefinition { get; init; }
+    // What the form defines by the name written here, where it is written; null for any other part. See Defines.
+    internal DefinitionKind? Defined { get; init; }
 
     // The rest of what only editing help asks of a part: nothing that runs code reads it.
 
     // What completion calls a name that the part binds, where that is more than a name or a parameter.
     internal string? BoundAs { get; init; }
-
-    // For a list of names, such as parameters, rather than one name.
-    internal bool IsNameList { get; init; }
-
-    // For Data that names a type.
-    internal bool IsType { get; init; }
-
-    // For Data in which nothing is a name in scope.
-    internal bool IsQuoted { get; init; }
 
     // For a Value of a form of the language, which evaluates it itself when it comes to it, and so may let it see what
     // was bound before it, as do and using do. It is only an async function that evaluates it first.
@@ -156,8 +172,12 @@ public sealed record FormPart(string Name)
     /// <summary>A name that the form binds. See <see cref="PartRole.Binds"/>.</summary>
     public static FormPart Binds(string written) => Written(PartRole.Binds, written);
 
-    /// <summary>A name that the form defines where it is written. See <see cref="IsDefinition"/>.</summary>
-    public static FormPart Defines(string written) => Binds(written) with { IsDefinition = true };
+    /// <summary>
+    /// A name that the form defines where it is written, as define does, rather than only in what follows it in the
+    /// form. It is bound as a <see cref="Binds"/> part is, and editors list it as the kind of thing given.
+    /// </summary>
+    public static FormPart Defines(string written, DefinitionKind kind = DefinitionKind.Value) =>
+        Binds(written) with { Defined = kind };
 
     /// <summary>
     /// A list made of the parts given, each written once, as the (name from to) of a loop. What a <see cref="Binds"/>

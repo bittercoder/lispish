@@ -24,11 +24,11 @@ internal static class PrettyPrinter
         }
 
         // How many arguments stay on the first line, with the head. The rest are the body.
-        var form = forms.Find(head);
-        var kept = form?.Body ?? (head.Name is "define-async" or "when" or "unless" ? 1 : 0);
+        var shape = forms.Find(head)?.Described;
+        var kept = shape?.Body ?? FormStyles.BodyOfNamed(head.Name) ?? 0;
 
         // A let reads badly on one line, however short.
-        if (form?.Layout != FormLayout.Block && indent + flat.Length <= Width || head.Name is "quote" or "quasiquote" or "unquote")
+        if (shape?.Layout != FormLayout.Block && indent + flat.Length <= Width || head.Name is "quote" or "quasiquote" or "unquote")
         {
             text.Append(flat);
             return;

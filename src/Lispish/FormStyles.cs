@@ -26,8 +26,11 @@ internal enum FormLayout
 /// <param name="Body">
 /// For a form with a body, how many arguments come before it. Null for a call, whose arguments line up.
 /// </param>
-internal readonly record struct FormStyle(string? Head, int? Body, Context Context, FormLayout Layout = FormLayout.Call)
+/// <param name="Shape">What the head says of its own parts, where it is a special form.</param>
+internal readonly record struct FormStyle(string? Head, int? Body, Context Context, FormShape? Shape = null)
 {
+    public FormLayout Layout => Shape?.Layout ?? FormLayout.Call;
+
     public bool IsData => Context is Context.Binding or Context.Pairs or Context.Quoted || Head is null;
 
     /// <summary>Whether a line that is too long may be broken before the item at an index.</summary>
@@ -51,7 +54,7 @@ internal readonly record struct FormStyle(string? Head, int? Body, Context Conte
         if (Context == Context.Quoted) return Context.Quoted;
         if (Context is Context.Binding or Context.Pairs) return Context.Code;
         // A list of names, or of names and values, is told by the part.
-        if (part is { IsNameList: true }) return Context.Binding;
+        if (part is { Special: PartSpecial.NameList }) return Context.Binding;
         if (part is { PassesOnBinds: true }) return part.StartsAgain ? Context.Pairs : Context.Binding;
         return Head switch
         {
@@ -74,26 +77,33 @@ internal sealed class FormStyles
     // say it of themselves.
     private static readonly Dictionary<string, int> Bodies = new()
     {
-        ["define-async"] = 1, ["defmethod"] = 2, ["=>"] = 1, ["if-let"] = 1, ["when-let"] = 1, ["when"] = 1,
+        ["define-async"] = 1, ["=>"] = 1, ["if-let"] = 1, ["when-let"] = 1, ["when"] = 1,
         ["unless"] = 1, ["doseq"] = 1, ["dotimes"] = 1, ["case"] = 1, ["match"] = 1, ["defunion"] = 1,
         ["defserver"] = 1, ["flow"] = 1, ["pipeline"] = 1, ["method"] = 3, ["static"] = 3, ["constructor"] = 1,
         ["extend-type"] = 1, ["defendpoints"] = 1, ["receive"] = 0, ["after"] = 1, [":implements"] = 1,
         [":extends"] = 1,
     };
 
+    /// <summary>How many arguments come before the body of a macro or member that is known by name, or null.</summary>
+    public static int? BodyOfNamed(string head) => Bodies.TryGetValue(head, out var known) ? known : null;
+
     // The arguments of the file's own macros that have a body.
     private readonly Dictionary<string, int> _macros = [];
 
-    // What the file defines by a name, which is then what the name means.
-    private readonly HashSet<string> _defined = [];
+    // What the file defines by a name, which is then what the name means. Asked only where a host's form is met.
+    private readonly Lazy<HashSet<string>> _defined;
 
-    private FormStyles(FormRegistry forms) => _forms = forms;
+    private FormStyles(FormRegistry forms, string text)
+    {
+        _forms = forms;
+        _defined = new Lazy<HashSet<string>>(() => Defining.Names(text, Syntax.Of(text), forms));
+    }
 
     private readonly FormRegistry _forms;
 
-    public static FormStyles Of(List<SyntaxNode> nodes, FormRegistry forms)
+    public static FormStyles Of(List<SyntaxNode> nodes, FormRegistry forms, string text)
     {
-        var styles = new FormStyles(forms);
+        var styles = new FormStyles(forms, text);
         foreach (var node in nodes) styles.Learn(node);
         return styles;
     }
@@ -103,12 +113,6 @@ internal sealed class FormStyles
     {
         if (node.Type != SyntaxNode.Kind.List) return;
         var items = Code(node);
-        if (items is [{ Text: "define" or "define-async" or "defmacro" }, var second, ..])
-        {
-            var defined = second.Type == SyntaxNode.Kind.List ? Code(second).FirstOrDefault() : second;
-            if (defined is { Type: SyntaxNode.Kind.Atom }) _defined.Add(defined.Text);
-        }
-
         if (items is [{ Text: "defmacro" }, { Type: SyntaxNode.Kind.Atom } name, { Type: SyntaxNode.Kind.List } parameters, ..])
         {
             var names = Code(parameters);
@@ -118,12 +122,14 @@ internal sealed class FormStyles
         foreach (var item in items) Learn(item);
     }
 
-    private static List<SyntaxNode> Code(SyntaxNode list) =>
-        list.Children.Where(n => n.Type is not (SyntaxNode.Kind.LineComment or SyntaxNode.Kind.BlockComment)).ToList();
+    private static bool IsCode(SyntaxNode node) =>
+        node.Type is not (SyntaxNode.Kind.LineComment or SyntaxNode.Kind.BlockComment);
+
+    private static List<SyntaxNode> Code(SyntaxNode list) => list.Children.Where(IsCode).ToList();
 
     /// <summary>The special form that a head names here, unless the file defines the name as its own.</summary>
     private Evaluator.SpecialForm? FormOf(string? head) =>
-        head is not null && _forms.Find(head) is { } form && !(form.Native is not null && _defined.Contains(head))
+        head is not null && _forms.Find(head) is { } form && !(form.FromHost && _defined.Value.Contains(head))
             ? form
             : null;
 
@@ -138,11 +144,8 @@ internal sealed class FormStyles
         PartMatcher matcher;
         int from;
         if (within?.Parts is not null) (matcher, from) = PartMatcher.ForGroup(within);
-        else if (style.Context == Context.Code && FormOf(style.Head) is { Parts: { } parts } form)
-        {
-            var listFirst = items.Count > 1 && items[1].Type == SyntaxNode.Kind.List;
-            (matcher, from) = (PartMatcher.ForForm(listFirst && form.SignatureParts is { } signature ? signature : parts), 1);
-        }
+        else if (style is { Context: Context.Code, Shape: { } shape })
+            (matcher, from) = (PartMatcher.ForForm(shape.PartsFor(items.Count > 1 && items[1].Type == SyntaxNode.Kind.List)), 1);
         else return null;
 
         var found = new FormPart?[items.Count];
@@ -150,7 +153,7 @@ internal sealed class FormStyles
         {
             var item = items[i];
             var keyword = item.Type == SyntaxNode.Kind.Atom && item.Text.StartsWith(':') ? item.Text : null;
-            var head = item.Type == SyntaxNode.Kind.List && Code(item) is [{ Type: SyntaxNode.Kind.Atom } first, ..]
+            var head = item.Type == SyntaxNode.Kind.List && item.Children.FirstOrDefault(IsCode) is { Type: SyntaxNode.Kind.Atom } first
                 ? first.Text
                 : null;
             found[i] = matcher.Next(keyword, head);
@@ -161,8 +164,7 @@ internal sealed class FormStyles
 
     public FormStyle For(SyntaxNode list, Context context, FormPart? part = null)
     {
-        var first = list.Children.FirstOrDefault(
-            n => n.Type is not (SyntaxNode.Kind.LineComment or SyntaxNode.Kind.BlockComment));
+        var first = list.Children.FirstOrDefault(IsCode);
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
         if (head is null || context is Context.Binding or Context.Pairs or Context.Quoted) return new FormStyle(head, null, context);
 
@@ -171,6 +173,7 @@ internal sealed class FormStyles
                 && c.Children.FirstOrDefault() is { Text: ":lispish" }))
             return new FormStyle(head, 1, context);
 
+        var shape = FormOf(head)?.Described;
         int? body = context switch
         {
             Context.Member when !head.StartsWith(':') => head switch
@@ -182,14 +185,14 @@ internal sealed class FormStyles
             Context.Endpoint when !head.StartsWith(':') => 3,
             // A clause of a form has the body that its own parts say, where they do.
             _ when part is { Placement: PartPlacement.Clause }
-                && Evaluator.SpecialForm.BodyOf(part.Parts) is { } ofClause => ofClause,
+                && FormShape.BodyOf(part.Parts) is { } ofClause => ofClause,
             _ => _macros.TryGetValue(head, out var own) ? own
-                : FormOf(head)?.Body is { } said ? said
-                : FormOf(head) is null && Bodies.TryGetValue(head, out var known) ? known
+                : shape?.Body is { } said ? said
+                : shape is null && BodyOfNamed(head) is { } known ? known
                 : head.StartsWith("def", StringComparison.Ordinal) || head.StartsWith("with-", StringComparison.Ordinal) ? 1
                 : null
         };
-        return new FormStyle(head, body, context, FormOf(head)?.Layout ?? FormLayout.Call);
+        return new FormStyle(head, body, context, shape);
     }
 
     private static bool IsName(string token) =>

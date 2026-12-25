@@ -39,4 +39,27 @@ public class NativeFormCompletionTests
 
     [Fact]
     public void OffersTheOptionsOfAForm() => Assert.Contains(":by", Complete("(for-range (i 0 3) :|").Items);
+
+    // What a host's form defines is offered as the kind of thing its part says it is.
+    [Theory]
+    [InlineData(DefinitionKind.Value, "value")]
+    [InlineData(DefinitionKind.Function, "function")]
+    [InlineData(DefinitionKind.Class, "class")]
+    public void OffersWhatAFormDefinesAsItsKind(DefinitionKind kind, string offered)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(new NativeForm
+        {
+            Signature = "(def-thing name)",
+            Doc = "Defines a thing.",
+            Example = "(def-thing widget)",
+            Parts = [FormPart.Defines("name", kind)],
+            Run = static (context, _) => Step.Value(NilValue.Instance)
+        });
+        const string text = "(def-thing widget)\n(print wid";
+
+        var completions = new Completer(evaluator).Complete(text, text.Length);
+
+        Assert.Equal(offered, completions.Kind(completions.Items.ToList().IndexOf("widget")));
+    }
 }

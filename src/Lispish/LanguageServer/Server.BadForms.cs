@@ -68,7 +68,7 @@ internal sealed partial class Server
         void Walk(SExprBase code, bool cannotWait)
         {
             if (code is not List { IsEmpty: false } list || !list.Position.IsKnown
-                || resolver.IsData(index.Offset(list.Position)))
+                || resolver.HasData && resolver.IsData(index.Offset(list.Position)))
                 return;
             var name = list.First is Symbol { Package: null } head ? head.Name : null;
             if (name is not null)

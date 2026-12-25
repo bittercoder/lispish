@@ -24,6 +24,15 @@ public sealed partial class Completer(Evaluator evaluator)
 {
     private static readonly string[] ReplCommands = ["clear", "exit", "in-module", "more", "quit"];
 
+    // The tree of the text last asked about, which most of what follows reads.
+    private (string Text, Syntax Syntax)? _read;
+
+    private Syntax Read(string text)
+    {
+        if (_read is not var (was, syntax) || !ReferenceEquals(was, text)) _read = (text, syntax = Syntax.Of(text));
+        return syntax;
+    }
+
     /// <param name="all">Whether to offer every name when none has been started, as for a key that asks for them.</param>
     public Completions Complete(string text, int cursor, bool all = false)
     {
@@ -42,12 +51,12 @@ public sealed partial class Completer(Evaluator evaluator)
             return Types(text, start, cursor, typeKind) with { Exclusive = true };
 
         // Where a member of a class could be written, its forms are what is offered.
-        if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, start, cursor) is { Count: > 0 } members)
+        if (!text[start..cursor].Contains('/') && !text[start..cursor].Contains(':') && MemberFormsAt(text, Read(text), start, cursor) is { Count: > 0 } members)
             return Matching(start, text[start..cursor], members.Select(m => m.Head).Where(h => !h.StartsWith(':')).Concat(start == cursor ? members.Select(m => m.Head).Where(h => h.StartsWith(':')) : []),
                 name => members.First(m => m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Where a member of a class could be written, with no bracket typed yet, each form is offered with its bracket.
-        if (start == cursor && cursor > 0 && char.IsWhiteSpace(text[cursor - 1]) && BodyAround(text, cursor) is { Count: > 0 } body)
+        if (start == cursor && cursor > 0 && char.IsWhiteSpace(text[cursor - 1]) && BodyAround(text, Read(text), cursor) is { Count: > 0 } body)
             return Matching(start, "", body.Select(m => "(" + m.Head), name => body.First(m => "(" + m.Head == name).Signature, _ => "member-form") with { Exclusive = true };
 
         // Numbers and characters are not names.
@@ -81,9 +90,9 @@ public sealed partial class Completer(Evaluator evaluator)
         }
 
         // A REPL command is only recognised when it is the whole line.
-        var written = Written(text, start, evaluator.Forms);
+        var written = Written(text, Read(text), start, evaluator.Forms);
         // What the forms around the cursor bind hides a name of the same spelling that is defined.
-        foreach (var (local, how) in CompletionScope.Locals(text, cursor, start, evaluator.Forms)) written[local] = (how, "local");
+        foreach (var (local, how) in CompletionScope.Locals(text, Read(text), cursor, start, evaluator.Forms)) written[local] = (how, "local");
         // Where a clause of the form around could be started, its word is offered.
         foreach (var (word, clause) in ClauseWordsAt(text, start)) written[word] = (clause, "member-form");
         var names = text[..start].Trim() == "("
@@ -107,7 +116,7 @@ public sealed partial class Completer(Evaluator evaluator)
     // The keywords that could be meant: those the forms around the cursor take, and those written elsewhere in the text.
     private Completions Keywords(string text, int start, int cursor)
     {
-        var syntax = Syntax.Of(text);
+        var syntax = Read(text);
         var offered = new Dictionary<string, string?>();
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
@@ -136,9 +145,8 @@ public sealed partial class Completer(Evaluator evaluator)
     }
 
     // The forms that can be written where a list's first word is being typed, if that list is in a class body.
-    private static IReadOnlyList<FormHelp.Member>? MemberFormsAt(string text, int start, int cursor)
+    private static IReadOnlyList<FormHelp.Member>? MemberFormsAt(string text, Syntax syntax, int start, int cursor)
     {
-        var syntax = Syntax.Of(text);
         var chain = CompletionScope.Around(syntax, cursor);
         if (chain.Count < 2) return null;
         var form = chain[^1];
@@ -150,9 +158,9 @@ public sealed partial class Completer(Evaluator evaluator)
     private IEnumerable<(string Word, string Written)> ClauseWordsAt(string text, int start)
     {
         if (start == 0 || text[start - 1] != '(') return [];
-        var chain = CompletionScope.Around(Syntax.Of(text), start);
+        var chain = CompletionScope.Around(Read(text), start);
         if (chain.Count < 2 || chain[^2].Children is not [{ Kind: NodeKind.Atom } head, ..]
-            || evaluator.FormOf(text[head.Start..head.End])?.Parts is not { } parts)
+            || evaluator.FormOf(text[head.Start..head.End])?.Described is not { Parts: var parts })
             return [];
         return parts.Where(p => p.Placement == PartPlacement.Clause)
             .Select(p => (p.Name, NativeSignature.Render(p with { Optional = false, Repeats = false })));
@@ -162,7 +170,7 @@ public sealed partial class Completer(Evaluator evaluator)
     // of a parameter of a method or an exception, which is written after its name.
     private FormHelp.TypeKind? IsTypePlace(string text, int start)
     {
-        var chain = CompletionScope.Around(Syntax.Of(text), start == 0 ? 0 : start);
+        var chain = CompletionScope.Around(Read(text), start == 0 ? 0 : start);
         if (chain.Count == 0) return null;
         var form = chain[^1];
         if (form.Children.Count == 0 || form.Children[0].Kind != NodeKind.Atom) return null;
@@ -214,7 +222,7 @@ public sealed partial class Completer(Evaluator evaluator)
     // The types that could be written: those the text defines, those the session has, the C# names, and the namespaces that hold the rest.
     private Completions Types(string text, int start, int cursor, FormHelp.TypeKind kind = FormHelp.TypeKind.Any)
     {
-        var written = Written(text, start, evaluator.Forms).Where(w => kind switch
+        var written = Written(text, Read(text), start, evaluator.Forms).Where(w => kind switch
             {
                 FormHelp.TypeKind.Class => w.Value.Kind is "class" or "record-type",
                 FormHelp.TypeKind.Interface => w.Value.Kind is "protocol",
@@ -231,53 +239,36 @@ public sealed partial class Completer(Evaluator evaluator)
     }
 
     // The forms that could be written next, if the cursor is between the parts of a class body, past its name.
-    private static IReadOnlyList<FormHelp.Member>? BodyAround(string text, int cursor)
+    private static IReadOnlyList<FormHelp.Member>? BodyAround(string text, Syntax syntax, int cursor)
     {
-        var chain = CompletionScope.Around(Syntax.Of(text), cursor);
+        var chain = CompletionScope.Around(syntax, cursor);
         if (chain.Count == 0 || chain[^1] is not { Children: [{ Kind: NodeKind.Atom } head, ..] } body) return null;
         var members = FormHelp.MembersOf(text, body);
         var named = text[head.Start..head.End] is "defclass" or "definterface";
         return members.Count > 0 && body.Children.Count(c => c.End <= cursor) >= (named ? 2 : 1) ? members : null;
     }
 
-    private static readonly HashSet<string> Definers =
-        ["define", "defmacro", "defpattern", "defgeneric", "defmethod", "defrecord", "defclass", "defexception", "definterface", "defprotocol", "defunion"];
-
     // What the text itself defines at its top level, by name, with the first line of each form. This holds even where the
     // text does not parse, and the name being typed is not counted. Later forms win over earlier ones.
-    private static Dictionary<string, (string Detail, string Kind)> Written(string text, int typing, FormRegistry forms)
+    private static Dictionary<string, (string Detail, string Kind)> Written(string text, Syntax syntax, int typing, FormRegistry forms)
     {
         var found = new Dictionary<string, (string, string)>();
-        foreach (var form in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List))
-        {
-            if (form.Children is not [{ Kind: NodeKind.Atom } head, var second, ..]) continue;
-            if (!Definers.Contains(text[head.Start..head.End]))
-            {
-                if (forms.Find(text[head.Start..head.End]) is { Native: not null } native && DefinedBy(text, form, native.Parts!) is { } made
-                    && made.Start != typing)
-                    found[text[made.Start..made.End]] = (FirstLineOf(text, form), "value");
-                continue;
-            }
-
-            var name = second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second;
-            if (name is not { Kind: NodeKind.Atom } || name.Start == typing) continue;
-            var word = text[head.Start..head.End];
-            var kind = word switch
-            {
-                "define" => second.Kind == NodeKind.List || form.Children is [_, _, { Kind: NodeKind.List } body, ..]
-                    && body.Children is [{ } first, ..] && text[first.Start..first.End] is "lambda" or "fn" ? "function" : "value",
-                "defmacro" => "macro",
-                "defpattern" or "defgeneric" or "defmethod" => "generic",
-                "defrecord" => "record-type",
-                "defclass" or "defexception" => "class",
-                "definterface" or "defprotocol" => "protocol",
-                _ => "record-type"
-            };
-            found[text[name.Start..name.End]] = (FirstLineOf(text, form), kind);
-        }
-
+        foreach (var form in syntax.Top)
+            if (Defining.In(text, form, forms) is var (name, kind) && name.Start != typing)
+                found[text[name.Start..name.End]] = (FirstLineOf(text, form), KindName(kind));
         return found;
     }
+
+    private static string KindName(DefinitionKind kind) => kind switch
+    {
+        DefinitionKind.Function => "function",
+        DefinitionKind.Macro => "macro",
+        DefinitionKind.Generic or DefinitionKind.Method => "generic",
+        DefinitionKind.Record => "record-type",
+        DefinitionKind.Class => "class",
+        DefinitionKind.Interface => "protocol",
+        _ => "value"
+    };
 
     private static string FirstLineOf(string text, Node form)
     {
@@ -286,26 +277,13 @@ public sealed partial class Completer(Evaluator evaluator)
         return (newline < 0 ? line : line[..newline]).TrimEnd();
     }
 
-    // The name that a host's form defines, by the part that says so.
-    private static Node? DefinedBy(string text, Node form, IReadOnlyList<FormPart> parts)
-    {
-        var matcher = PartMatcher.ForForm(parts);
-        foreach (var item in form.Children.Skip(1))
-        {
-            var keyword = item.Kind == NodeKind.Atom && text[item.Start] == ':' ? text[item.Start..item.End] : null;
-            if (matcher.Next(keyword, null).IsDefinition && item.Kind == NodeKind.Atom) return item;
-        }
-
-        return null;
-    }
-
     /// <summary>
     /// All there is to say of a name: how it is written, what kind it is and then its doc. The text may define it, in which
     /// case its first line is given. Null if nothing is known of the name.
     /// </summary>
     public string? Documentation(string name, string? text = null)
     {
-        if (text is not null && Written(text, -1, evaluator.Forms).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
+        if (text is not null && Written(text, Read(text), -1, evaluator.Forms).TryGetValue(name, out var defined)) return $"{defined.Detail}\n{defined.Kind}";
         if (evaluator.Describe(name) is not var (kind, _) || evaluator.Brief(name) is not { } brief) return null;
         return $"{brief}\n{kind}" + (evaluator.DocOf(name) is { } doc ? $"\n\n{doc}" : "");
     }
@@ -327,13 +305,13 @@ public sealed partial class Completer(Evaluator evaluator)
         if (typed.Contains(':') || !isName) return Completions.None;
         return DotNet.TryFindType(evaluator.ExpandGlobalAliases(typeName), out var type)
             ? Matching(start, typed, DotNet.StaticMemberNames(type), kind: _ => "member")
-            : Matching(start, typed, StaticsWritten(text, typeName), kind: _ => "member");
+            : Matching(start, typed, StaticsWritten(text, Read(text), typeName), kind: _ => "member");
     }
 
     // The static members of a class that the text defines.
-    private static IEnumerable<string> StaticsWritten(string text, string className)
+    private static IEnumerable<string> StaticsWritten(string text, Syntax syntax, string className)
     {
-        foreach (var form in Syntax.Of(text).Top.Where(n => n.Kind == NodeKind.List))
+        foreach (var form in syntax.Top.Where(n => n.Kind == NodeKind.List))
         {
             if (form.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.Atom } name, ..]
                 || text[head.Start..head.End] != "defclass" || text[name.Start..name.End] != className)

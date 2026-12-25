@@ -45,30 +45,16 @@ internal static class Definitions
                 continue;
             }
 
-            if (form is not List { Count: >= 2 } list || list.First is not Symbol { Package: null } head)
-                continue;
-            var (kind, written) = known?.Find(head) is { Native: not null } native
-                ? ((int?)Variable, Defined(native.PartsOf(list), list))
-                : (KindOf(head.Name, list), NameOf(list.ElementAt(1)));
-            if (kind is not { } || written is not Symbol name || !name.Position.IsKnown) continue;
+            if (form is not List list || Defining.In(list, known ?? Evaluator.CoreForms) is not var (written, kind)) continue;
+            if (written is not Symbol name || !name.Position.IsKnown) continue;
 
             var start = index.Offset(list.Position);
             var nameStart = index.Offset(name.Position);
             if (Parser.EndOfExpression(text, start) is not { } end) continue;
-            found.Add(new Definition(name.Name, head.Name, kind.Value, nameStart, nameStart + name.Name.Length, start, end));
+            found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end));
         }
 
         return found;
-    }
-
-    // The name that a host's form defines, by the part that says so.
-    private static SExprBase? Defined(IReadOnlyList<FormPart>? parts, List form)
-    {
-        var matcher = PartMatcher.ForForm(parts);
-        foreach (var item in form.Rest)
-            if (matcher.Next(item).IsDefinition)
-                return item;
-        return null;
     }
 
     // A union is a name, and each case a record of its own, so that their accessors and tests are known.
@@ -106,20 +92,13 @@ internal static class Definitions
         return result;
     }
 
-    // What a definition form of a name makes, or null if the form defines nothing.
-    private static int? KindOf(string head, List form) => head switch
+    private static int SymbolKindOf(DefinitionKind kind) => kind switch
     {
-        "define" => form.ElementAt(1) is List || form.Count > 2 && form.ElementAt(2) is List { First: Symbol { Name: "lambda" } }
-            ? Function
-            : Variable,
-        "defmacro" or "defpattern" or "defgeneric" => Function,
-        "defmethod" => Method,
-        "defrecord" => Struct,
-        "defclass" or "defexception" => Class,
-        "definterface" or "defprotocol" => Interface,
-        _ => null
+        DefinitionKind.Function or DefinitionKind.Macro or DefinitionKind.Generic => Function,
+        DefinitionKind.Method => Method,
+        DefinitionKind.Record => Struct,
+        DefinitionKind.Class => Class,
+        DefinitionKind.Interface => Interface,
+        _ => Variable
     };
-
-    // The name in a form's second place, which is the first of a list when the form also gives the parameters.
-    private static SExprBase? NameOf(SExprBase second) => second is List { Count: > 0 } list ? list.First : second;
 }

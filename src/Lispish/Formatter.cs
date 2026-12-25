@@ -27,7 +27,7 @@ public static class Formatter
         }
 
         var nodes = SyntaxNode.Read(text);
-        var writer = new Writer(FormStyles.Of(nodes, forms), width ?? int.MaxValue);
+        var writer = new Writer(FormStyles.Of(nodes, forms, text), width ?? int.MaxValue);
         writer.WriteAll(nodes);
         var result = writer.ToString();
         return text.Contains("\r\n") ? result.Replace("\r\n", "\n").Replace("\n", "\r\n") : result;

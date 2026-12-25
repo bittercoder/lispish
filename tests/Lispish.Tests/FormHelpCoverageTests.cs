@@ -9,16 +9,6 @@ namespace Lispish.Tests;
 /// </summary>
 public class FormHelpCoverageTests
 {
-    // Completion finds what a special form binds from its parts, so a new one needs no word of it here or in
-    // CompletionScope. These are the few it goes to by name, which must still be forms that say they bind.
-    [Fact]
-    public void EverySpecialFormThatCompletionKnowsByNameSaysWhatItBinds()
-    {
-        var byName = CompletionScope.BindingForms.Intersect(Evaluator.SpecialForms)
-            .Where(name => !Evaluator.SpecialFormOf(name)!.Scopes).Order().ToList();
-        Assert.Empty(byName);
-    }
-
     [Fact]
     public void EverySpecialFormsSignatureReadsAsTheFormItIs()
     {

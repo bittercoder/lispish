@@ -70,6 +70,9 @@ internal sealed class SymbolResolver
     /// <summary>Whether the list starting at an offset is data of a host's form, and so is never run.</summary>
     public bool IsData(int start) => _data.Contains(start);
 
+    /// <summary>Whether there is any such list.</summary>
+    public bool HasData => _data.Count > 0;
+
     private SymbolResolver()
     {
     }
@@ -91,13 +94,24 @@ internal sealed class SymbolResolver
 
         var resolver = new SymbolResolver();
         // What the program defines by a name is what the name means, not a host's form of it.
-        var own = Definitions.Find(text).Select(d => d.Name).ToHashSet();
-        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads,
+        var index = new TextIndex(text);
+        var own = new Lazy<HashSet<string>>(() => Names(parsed));
+        new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
                 resolver._notCalls, resolver._clauseWords, resolver._data, registry, own)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
+    }
+
+    // What the program defines at its top level by the language's forms.
+    private static HashSet<string> Names(IReadOnlyList<SExprBase> parsed)
+    {
+        var names = new HashSet<string>();
+        foreach (var form in parsed)
+            if (form is List list && Defining.In(list, Evaluator.CoreForms) is (Symbol name, _))
+                names.Add(name.Name);
+        return names;
     }
 
     /// <summary>What the name at an offset (or ending there) means, or null if there is no name.</summary>
@@ -139,7 +153,7 @@ internal sealed class SymbolResolver
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         FormRegistry forms,
-        HashSet<string> own)
+        Lazy<HashSet<string>> own)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -306,9 +320,9 @@ internal sealed class SymbolResolver
                     {
                         var form = forms.Find(head);
                         // A host's form of a name is never one of those below, whatever it is called.
-                        if (form is { Native: not null })
+                        if (form is { FromHost: true })
                         {
-                            if (!own.Contains(head.Name))
+                            if (!own.Value.Contains(head.Name))
                             {
                                 ByParts(form, list, items, scope, top);
                                 return;
@@ -655,11 +669,11 @@ internal sealed class SymbolResolver
         {
             var parts = form.PartsOf(list);
             Reference(items[0], scope);
-            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.Native is not null), scope);
+            Items(items, 1, PartMatcher.ForForm(parts), new Walked(scope, top, form.FromHost), scope);
         }
 
         // Where the form is written, which a value is evaluated in, and what of the form matters to all its parts.
-        private readonly record struct Walked(Scope Around, bool Top, bool Native);
+        private readonly record struct Walked(Scope Around, bool Top, bool FromHost);
 
         // The items of a list from one on, matched against parts. It gives the scope with what they bind.
         private Scope Items(SExprBase[] items, int from, PartMatcher matcher, Walked form, Scope scope)
@@ -706,15 +720,15 @@ internal sealed class SymbolResolver
 
         private Scope Item(SExprBase item, FormPart part, Walked form, Scope scope)
         {
-            if (part.IsDefinition)
+            if (part.Defined is not null)
             {
                 // What a host's form defines in a body is local to it, as what define names there is.
-                if (form.Native && !form.Top) Declare(item, form.Around);
+                if (form.FromHost && !form.Top) Declare(item, form.Around);
                 else DeclareGlobal(item, declaration: form.Top);
                 return scope;
             }
 
-            if (part.IsNameList) return Names(item, part, scope);
+            if (part.Special == PartSpecial.NameList) return Names(item, part, scope);
             if (part.Role == PartRole.Binds) return Bound(item, scope);
             if (part.Parts is not null && item is List { IsEmpty: false } list)
             {
@@ -724,7 +738,7 @@ internal sealed class SymbolResolver
                 if (from == 1)
                 {
                     // The word of a host's clause names nothing. That of the language's is coloured as a call is.
-                    if (!form.Native) Reference(inside[0], scope);
+                    if (!form.FromHost) Reference(inside[0], scope);
                     else if (inside[0] is Symbol word && RangeOf(word) is { } range) clauseWords.Add(range);
                 }
 
@@ -733,14 +747,14 @@ internal sealed class SymbolResolver
             }
 
             // Nothing in a host's data is a call, however it is written.
-            if (form.Native && part.Role == PartRole.Data)
+            if (form.FromHost && part.Role == PartRole.Data)
             {
                 NoCallsIn(item);
                 if (item is List && item.Position.IsKnown) onlyData.Add(index.Offset(item.Position));
             }
-            if (part.IsType) Reference(item, scope);
+            if (part.Special == PartSpecial.TypeName) Reference(item, scope);
             // A word where the language's form has a list, as in (using x 1), is most likely a name that is not one.
-            else if (part.Parts is not null && !form.Native) Walk(item, scope, top: false);
+            else if (part.Parts is not null && !form.FromHost) Walk(item, scope, top: false);
             else if (part.Special == PartSpecial.Template) Unquoted(item, scope);
             else if (part.Role == PartRole.Code) Walk(item, scope, top: false);
             // A value is evaluated before the form is run, where it is written, but for those the language evaluates as

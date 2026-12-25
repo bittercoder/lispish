@@ -19,7 +19,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
         if (syntax.InsideCommentOrString(cursor)) return null;
         var typing = cursor;
         while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
-        var locals = CompletionScope.Locals(text, cursor, typing, evaluator.Forms).Select(l => l.Name).ToHashSet();
+        var locals = CompletionScope.Locals(text, syntax, cursor, typing, evaluator.Forms).Select(l => l.Name).ToHashSet();
 
         // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
         for (var list = syntax.ListAround(cursor); list is not null; list = list.Parent)
@@ -43,7 +43,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
-            var active = ActivePart(evaluator.FormOf(name), text, list, cursor)
+            var active = ActivePart(evaluator.FormOf(name)?.Described, text, list, cursor)
                 ?? list.Children.Skip(1).Count(c => c.End < cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
@@ -65,21 +65,17 @@ public sealed class SignatureHelper(Evaluator evaluator)
     }
 
     /// <summary>
-    /// The parameter that is at the cursor in a host's form, whose signature has one for each of its parts: the part that
-    /// the item there is for, or that the next one would be. Null where counting what is written is all there is.
+    /// The parameter that is at the cursor in a form whose signature has one for each of its parts: the part that the
+    /// item there is for, or that the next one would be. Null where counting what is written is all there is.
     /// </summary>
-    internal static int? ActivePart(Evaluator.SpecialForm? form, string text, Node call, int cursor)
+    internal static int? ActivePart(FormShape? shape, string text, Node call, int cursor)
     {
-        if (form is not { Native: not null, Parts: { Count: > 0 } parts }) return null;
+        if (shape is not { OneParameterPerPart: true, Parts: { Count: > 0 } parts }) return null;
         var matcher = PartMatcher.ForForm(parts);
         var at = 0;
         foreach (var item in call.Children.Skip(1))
         {
-            var keyword = item.Kind == NodeKind.Atom && text[item.Start] == ':' ? text[item.Start..item.End] : null;
-            var head = item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] }
-                ? text[first.Start..first.End]
-                : null;
-            var part = matcher.Next(keyword, head);
+            var part = matcher.NextOf(text, item);
             at = IndexOf(parts, matcher.Option ?? part);
             if (item.End >= cursor) return at;
         }

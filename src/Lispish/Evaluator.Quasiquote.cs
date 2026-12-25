@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 {
     private static Dictionary<string, SpecialForm> QuotingForms => new()
     {
-        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Evaluate = static (_, form) => Step.Value(EvalQuote(form)), Parts = [FormPart.Data("form") with { IsQuoted = true }] },
+        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Evaluate = static (_, form) => Step.Value(EvalQuote(form)), Parts = [FormPart.Data("form") with { Special = PartSpecial.Quoted }] },
         ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalQuasiquote(form, context.KernelScope)), Parts = [P.Template("template")] },
         ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw UnquoteOutside(form), Parts = [FormPart.Code("form")] },
         ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw SpliceOutside(form), Parts = [FormPart.Code("list")], Arity = Arity.Unchecked }

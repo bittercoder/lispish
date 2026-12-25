@@ -47,7 +47,7 @@ for one that may be left out. `Signature` has to agree with the parts, or `Defin
 | `FormPart.Value` | evaluated once, before `Run` |
 | `FormPart.Code` | code that `Run` evaluates when it chooses |
 | `FormPart.Binds` | a name that the form binds |
-| `FormPart.Defines` | a name that the form defines where the form is written, as `define` does |
+| `FormPart.Defines` | a name that the form defines where the form is written, as `define` does. Editors list it as the `DefinitionKind` you give, which is a value unless you say otherwise |
 | `FormPart.Data` | taken as written |
 | `FormPart.Group` | a list made of other parts |
 | `FormPart.Tuples` | a list that repeats other parts, such as `(a 1 b 2)` |
