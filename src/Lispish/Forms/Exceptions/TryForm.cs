@@ -19,164 +19,165 @@ internal sealed class TryForm() : WaitingForm("try")
 
     private sealed record Catch(SExprBase Pattern, Symbol Name, SExprBase? When, List Body);
 
-        public override Step Evaluate(EvalContext context, List form)
+    public override Step Evaluate(EvalContext context, List form)
+    {
+        var (evaluator, env) = Reach(context);
+        var (body, catches, final) = Evaluator.Reading(form, env, ReadTry);
+        try
         {
-            var (evaluator, env) = Reach(context);
-            var (body, catches, final) = Evaluator.Reading(form, env, ReadTry);
-            try
-            {
-                return Step.Value(evaluator.EvalBody(body, env));
-            }
-            catch (Exception error) when (MayCatch(catches, error, env))
-            {
-                var exception = Thrown(error);
-                foreach (var clause in catches)
-                {
-                    if (!Matches(evaluator, clause.Pattern, exception, env)) continue;
-                    var scope = CatchScope(clause, exception, env);
-                    if (clause.When is not null && !Evaluator.IsTruthy(evaluator.Eval(clause.When, scope))) continue;
-                    try
-                    {
-                        return Step.Value(evaluator.EvalBody(clause.Body, scope));
-                    }
-                    catch (EvalException again) when (again.LeavingCatch(exception))
-                    {
-                        throw; // not reached
-                    }
-                }
-
-                ExceptionDispatchInfo.Throw(error);
-                throw; // not reached
-            }
-            finally
-            {
-                evaluator.EvalBody(final, env);
-            }
+            return Step.Value(evaluator.EvalBody(body, env));
         }
-
-        // Where one that waits has got to.
-        private enum Phase
+        catch (Exception error) when (MayCatch(catches, error, env))
         {
-            Body,
-            When,
-            Clause,
-            Finally
-        }
-
-        private sealed class Trying(List body, IReadOnlyList<Catch> catches, List final)
-        {
-            public readonly IReadOnlyList<Catch> Catches = catches;
-            public readonly List Final = final;
-            public Phase Phase;
-            public List Left = body; // of the body, clause or finally that is running, from what is waited for
-            public SExprBase Result = NilValue.Instance;
-            public ExceptionDispatchInfo? Failed; // to be thrown once the finally has run
-
-            // What the body raised, while the clauses are tried against it.
-            public Exception? Error;
-            public int Clause;
-            public Environment? Scope;
-        }
-
-        public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
-        {
-            var (body, catches, final) = Evaluator.Reading(form, env, ReadTry);
-            // Patterns are matched without waiting.
+            var exception = Thrown(error);
             foreach (var clause in catches)
-                if (evaluator.MentionsAwait(clause.Pattern))
-                    throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position);
-
-            var trying = new Trying(body, catches, final);
-            progress.State = trying;
-            return body.IsEmpty ? Leave(trying, env) : Wait.For(body.First, env);
-        }
-
-        public override Wait Resume(
-            Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
-        {
-            var trying = (Trying)progress.State!;
-            if (trying.Phase == Phase.When)
             {
-                if (Evaluator.IsTruthy(value)) return Run(trying, trying.Catches[trying.Clause].Body, env);
-                return Match(evaluator, trying, trying.Clause + 1, env);
+                if (!Matches(evaluator, clause.Pattern, exception, env)) continue;
+                var scope = CatchScope(clause, exception, env);
+                if (clause.When is not null && !Evaluator.IsTruthy(evaluator.Eval(clause.When, scope))) continue;
+                try
+                {
+                    return Step.Value(evaluator.EvalBody(clause.Body, scope));
+                }
+                catch (EvalException again) when (again.LeavingCatch(exception))
+                {
+                    throw; // not reached
+                }
             }
 
-            trying.Left = trying.Left.Rest;
-            if (!trying.Left.IsEmpty)
-                return Wait.For(trying.Left.First, trying.Phase == Phase.Clause ? trying.Scope! : env);
-            if (trying.Phase == Phase.Finally) return End(trying);
+            ExceptionDispatchInfo.Throw(error);
+            throw; // not reached
+        }
+        finally
+        {
+            evaluator.EvalBody(final, env);
+        }
+    }
 
-            trying.Result = value;
-            return Leave(trying, env);
+    // Where one that waits has got to.
+    private enum Phase
+    {
+        Body,
+        When,
+        Clause,
+        Finally
+    }
+
+    private sealed class Trying(List body, IReadOnlyList<Catch> catches, List final, Environment scope)
+    {
+        public readonly IReadOnlyList<Catch> Catches = catches;
+        public readonly List Final = final;
+        public Phase Phase;
+        public List Left = body; // of the body, clause or finally that is running, from what is waited for
+        public SExprBase Result = NilValue.Instance;
+        public ExceptionDispatchInfo? Failed; // to be thrown once the finally has run
+
+        // What the body raised, while the clauses are tried against it.
+        public Exception? Error;
+        public int Clause;
+
+        public Environment Scope = scope; // where what is running is evaluated: the try's, or a clause's own
+    }
+
+    public override Wait Begin(Evaluator evaluator, List form, bool tail, ref Environment env, ref Progress progress)
+    {
+        var (body, catches, final) = Evaluator.Reading(form, env, ReadTry);
+        // Patterns are matched without waiting.
+        foreach (var clause in catches)
+            if (evaluator.MentionsAwait(clause.Pattern))
+                throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position);
+
+        var trying = new Trying(body, catches, final, env);
+        progress.State = trying;
+        return body.IsEmpty ? Leave(trying, env) : Wait.For(body.First, env);
+    }
+
+    public override Wait Resume(
+        Evaluator evaluator, List form, SExprBase value, ref Environment env, ref Progress progress)
+    {
+        var trying = (Trying)progress.State!;
+        if (trying.Phase == Phase.When)
+        {
+            if (Evaluator.IsTruthy(value)) return Run(trying, trying.Catches[trying.Clause].Body, env);
+            return Match(evaluator, trying, trying.Clause + 1, env);
         }
 
-        // What a finally raises takes the place of whatever was on its way out.
-        public override bool Handles(in Progress progress) => ((Trying)progress.State!).Phase != Phase.Finally;
+        trying.Left = trying.Left.Rest;
+        if (!trying.Left.IsEmpty)
+            return Wait.For(trying.Left.First, trying.Scope);
+        if (trying.Phase == Phase.Finally) return End(trying);
 
-        public override Wait Caught(
-            Evaluator evaluator, List form, Exception error, ref Environment env, ref Progress progress)
+        trying.Result = value;
+        return Leave(trying, env);
+    }
+
+    // What a finally raises takes the place of whatever was on its way out.
+    public override bool Handles(in Progress progress) => ((Trying)progress.State!).Phase != Phase.Finally;
+
+    public override Wait Caught(
+        Evaluator evaluator, List form, Exception error, ref Environment env, ref Progress progress)
+    {
+        var trying = (Trying)progress.State!;
+        if (trying.Phase == Phase.Body && MayCatch(trying.Catches, error, env))
         {
-            var trying = (Trying)progress.State!;
-            if (trying.Phase == Phase.Body && MayCatch(trying.Catches, error, env))
-            {
-                trying.Error = error;
-                return Match(evaluator, trying, 0, env);
-            }
+            trying.Error = error;
+            return Match(evaluator, trying, 0, env);
+        }
 
-            if (trying.Phase == Phase.Clause && error is EvalException again) again.LeavingCatch(Thrown(trying.Error!));
+        if (trying.Phase == Phase.Clause && error is EvalException again) again.LeavingCatch(Thrown(trying.Error!));
+        return Fail(trying, error, env);
+    }
+
+    // Carries on with the first clause from the given one that is for what was thrown, which leaves its "when" to be
+    // asked. What goes wrong in trying them is an error of the try's, and the finally still runs.
+    private static Wait Match(Evaluator evaluator, Trying trying, int from, Environment env)
+    {
+        try
+        {
+            var exception = Thrown(trying.Error!);
+            for (var i = from; i < trying.Catches.Count; i++)
+            {
+                var clause = trying.Catches[i];
+                if (!Matches(evaluator, clause.Pattern, exception, env)) continue;
+                trying.Scope = CatchScope(clause, exception, env);
+                if (clause.When is null) return Run(trying, clause.Body, env);
+
+                (trying.Phase, trying.Clause) = (Phase.When, i);
+                return Wait.For(clause.When, trying.Scope);
+            }
+        }
+        catch (Exception error)
+        {
             return Fail(trying, error, env);
         }
 
-        // Carries on with the first clause from the given one that is for what was thrown, which leaves its "when" to be
-        // asked. What goes wrong in trying them is an error of the try's, and the finally still runs.
-        private static Wait Match(Evaluator evaluator, Trying trying, int from, Environment env)
-        {
-            try
-            {
-                var exception = Thrown(trying.Error!);
-                for (var i = from; i < trying.Catches.Count; i++)
-                {
-                    var clause = trying.Catches[i];
-                    if (!Matches(evaluator, clause.Pattern, exception, env)) continue;
-                    trying.Scope = CatchScope(clause, exception, env);
-                    if (clause.When is null) return Run(trying, clause.Body, env);
+        return Fail(trying, trying.Error!, env);
+    }
 
-                    (trying.Phase, trying.Clause) = (Phase.When, i);
-                    return Wait.For(clause.When, trying.Scope);
-                }
-            }
-            catch (Exception error)
-            {
-                return Fail(trying, error, env);
-            }
+    // Runs the body of the clause that is for what was thrown.
+    private static Wait Run(Trying trying, List body, Environment env)
+    {
+        (trying.Phase, trying.Left) = (Phase.Clause, body);
+        return body.IsEmpty ? Leave(trying, env) : Wait.For(body.First, trying.Scope);
+    }
 
-            return Fail(trying, trying.Error!, env);
-        }
+    private static Wait Fail(Trying trying, Exception error, Environment env)
+    {
+        trying.Failed = ExceptionDispatchInfo.Capture(error);
+        return Leave(trying, env);
+    }
 
-        // Runs the body of the clause that is for what was thrown.
-        private static Wait Run(Trying trying, List body, Environment env)
-        {
-            (trying.Phase, trying.Left) = (Phase.Clause, body);
-            return body.IsEmpty ? Leave(trying, env) : Wait.For(body.First, trying.Scope!);
-        }
+    private static Wait Leave(Trying trying, Environment env)
+    {
+        (trying.Phase, trying.Left, trying.Scope) = (Phase.Finally, trying.Final, env);
+        return trying.Final.IsEmpty ? End(trying) : Wait.For(trying.Final.First, trying.Scope);
+    }
 
-        private static Wait Fail(Trying trying, Exception error, Environment env)
-        {
-            trying.Failed = ExceptionDispatchInfo.Capture(error);
-            return Leave(trying, env);
-        }
-
-        private static Wait Leave(Trying trying, Environment env)
-        {
-            (trying.Phase, trying.Left) = (Phase.Finally, trying.Final);
-            return trying.Final.IsEmpty ? End(trying) : Wait.For(trying.Final.First, env);
-        }
-
-        private static Wait End(Trying trying)
-        {
-            trying.Failed?.Throw();
-            return Wait.Value(trying.Result);
-        }
+    private static Wait End(Trying trying)
+    {
+        trying.Failed?.Throw();
+        return Wait.Value(trying.Result);
+    }
 
     // Whether any clause is for the type of what was thrown. An error that none is for is left to go on by itself: to
     // catch and throw it again in every try it passes makes .NET walk the stack each time, which is quadratic in deep
