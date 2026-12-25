@@ -51,7 +51,7 @@ internal sealed class NativeShape(NativeForm form)
         foreach (var part in parts)
             if (!part.Optional && found[part.Name].Count == 0)
                 throw Wrong(written, items.IsEmpty ? written : null, "Missing part",
-                    $"{what} has no {Shown(part)}", $"{what} needs {part.Name}");
+                    $"{Shown(part)} is missing from {what}", $"{Shown(part)} is missing from {what}");
 
         return new NativeMatch(written, found);
     }
@@ -62,7 +62,7 @@ internal sealed class NativeShape(NativeForm form)
         {
             if (item is not List list)
                 throw Wrong(written, item, "Wrong part", $"{part.Name} is a list, not {item.ToSyntax()}",
-                    $"this is not a list, as ({string.Join(' ', inside.Where(p => p.Positional).Select(p => p.Name))}) is");
+                    $"this is not a list, as {Written(inside)} is");
             var clause = part.Placement == PartPlacement.Clause;
             return new NativeNode(part, item,
                 Match(list, clause ? list.Rest : list, inside, clause ? part.Name : $"the {part.Name}", values), -1);
@@ -88,13 +88,17 @@ internal sealed class NativeShape(NativeForm form)
     private static bool HasOptions(IReadOnlyList<FormPart> parts) =>
         parts.Any(p => p.Placement == PartPlacement.Option);
 
+    // A group has a name for errors to call it by, and is written as its parts.
     private static string Shown(FormPart part) =>
         part.Placement switch
         {
-            PartPlacement.Clause => $"{part.Name} clause",
-            PartPlacement.Option => $"{part.Name} option",
-            _ => part.Name
+            PartPlacement.Clause => $"the {part.Name} clause",
+            PartPlacement.Option => $"the {part.Name} option",
+            _ => part.Parts is { } inside ? Written(inside) : part.Name
         };
+
+    private static string Written(IReadOnlyList<FormPart> parts) =>
+        $"({string.Join(' ', parts.Where(p => p.Positional).Select(p => p.Name))})";
 
     private EvalException UnknownOption(List written, KeywordValue unknown, IReadOnlyList<FormPart> parts)
     {
