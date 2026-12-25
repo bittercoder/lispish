@@ -3,30 +3,32 @@
 A release of Lispish is two .NET tools and two container images. `lispish` is the REPL, script runner and formatter.
 `lispish-web` runs programs that [serve HTTP](web.md).
 
+To install the tools, you need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). The packages aren't
+on NuGet.org, because publishing there isn't set up yet. Install them from the files on the
+[GitHub release](https://github.com/bittercoder/lispish/releases), or use the [container images](#container-images).
+
+## Installing the tools
+
+Download both packages into a folder named `packages`, then install from that folder:
+
 ```sh
-dotnet tool install --global lispish
-dotnet tool install --global lispish-web
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.0/lispish.0.1.0.nupkg
+curl -fLO --create-dirs --output-dir packages https://github.com/bittercoder/lispish/releases/download/v0.1.0/lispish-web.0.1.0.nupkg
+dotnet tool install --global lispish --source ./packages
+dotnet tool install --global lispish-web --source ./packages
 ```
 
-Installing them needs the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). To run Lispish without a
-release, [run it from its source](getting-started.md#installing).
+Without `--source`, the install fails with `lispish is not found in NuGet feeds`. With the .NET 10 SDK, it fails with
+`Settings file 'DotnetToolSettings.xml' was not found in the package`. For a prerelease, such as `0.1.0-rc.1`, add
+`--prerelease` to the install command.
 
 ## The tools
 
 `lispish hello.lsp Ada` runs a file, and `lispish repl` starts the REPL. `lispish-web server.lsp` runs a program that
-serves HTTP. In a folder with a [`project.lsp`](projects.md), either command with no arguments runs the project. `lispish --version` prints the version you have.
+serves HTTP. In a folder with a [`project.lsp`](projects.md), either command with no arguments runs the project.
+`lispish --version` prints the version you have.
 
-The commands above get the tools from NuGet.org. A release is only pushed there if the project had a NuGet key when it
-was made.
-
-Each [GitHub release](https://github.com/bittercoder/lispish/releases) also has both packages attached. Download them
-into a folder and install from it:
-
-```sh
-dotnet tool install --global lispish --source ./packages
-```
-
-For a prerelease, such as `0.2.0-rc.1`, add `--prerelease` to either command.
+To run Lispish without a release, [run it from its source](getting-started.md#installing).
 
 ## Container images
 
