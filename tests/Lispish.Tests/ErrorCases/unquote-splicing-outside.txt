@@ -1,0 +1,7 @@
+error: Not inside a quasiquote
+  ┌─ unquote-splicing-outside.lsp:2:9
+  │
+2 │ (list 1 ,@parts)
+  │         ^^^^^^^ there is no ` template around this
+
+Write ` before the list that it splices into, as in `(1 ,@parts).

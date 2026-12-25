@@ -237,6 +237,15 @@ public class FormRegistryTests
     public void TheControlFormsRunFromTheRegistry(string name) =>
         Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
 
+    // The kernel is what is never left to the evaluator's switch, and is reserved later.
+    [Theory]
+    [InlineData("quote")]
+    [InlineData("quasiquote")]
+    [InlineData("unquote")]
+    [InlineData("unquote-splicing")]
+    public void TheKernelFormsRunFromTheRegistry(string name) =>
+        Assert.NotNull(Evaluator.CoreForms.Find(name)?.Evaluate);
+
     [Fact]
     public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()
     {

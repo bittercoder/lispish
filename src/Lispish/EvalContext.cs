@@ -83,6 +83,12 @@ public readonly partial struct EvalContext
     // Two references and no more: a third has every form given a copy of its context in memory, which is felt.
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
+    // For the language's own forms that bind in the scope or read what the evaluator keeps, which a form given by .NET
+    // code has no way to.
+    internal Evaluator Evaluator => _evaluator;
+
+    internal Environment Scope => _scope;
+
     /// <summary>The value of an expression in this scope.</summary>
     internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 

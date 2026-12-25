@@ -244,13 +244,6 @@ public sealed partial class Evaluator
                     // The forms whose descriptors do not run them yet.
                     switch (special.Name)
                     {
-                        case "quote": return Result(EvalQuote(list));
-                        case "quasiquote": return Result(EvalQuasiquote(list, env));
-                        case "unquote":
-                            throw new EvalException("unquote (,) can only be used inside a quasiquote (`)", list.Position);
-                        case "unquote-splicing":
-                            throw new EvalException(
-                                "unquote-splicing (,@) can only be used inside a quasiquote (`)", list.Position);
                         case "define": return Result(EvalDefine(list, env));
                         case "defrecord": return Result(EvalDefrecord(list, env));
                         case "defexception": return Result(Reading(list, env, EvalDefexception));
@@ -472,10 +465,6 @@ public sealed partial class Evaluator
             throw WithTargetType(e, call, count, args[0], env);
         }
     }
-
-    private static SExprBase EvalQuote(List list) => list.Count == 2
-        ? list[1]
-        : throw Misshapen("quote takes exactly one argument", list);
 
     // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
     // evaluated in tail position. If none is true the answer is nil.

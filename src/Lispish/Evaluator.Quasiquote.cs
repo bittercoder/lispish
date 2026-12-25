@@ -30,6 +30,23 @@ public sealed partial class Evaluator
     // A name that no one has written, as far as can be arranged.
     private Symbol Gensym(string prefix) => new($"{prefix}__{Interlocked.Increment(ref _gensyms)}");
 
+    private static SExprBase EvalQuote(List list) => list.Count == 2
+        ? list[1]
+        : throw Misshapen("quote takes exactly one argument", list);
+
+    private static EvalException UnquoteOutside(List form) =>
+        new("unquote (,) can only be used inside a quasiquote (`)", form.Position);
+
+    private static EvalException SpliceOutside(List form) =>
+        new("unquote-splicing (,@) can only be used inside a quasiquote (`)", form.Position)
+        {
+            Details = new Diagnostic("Not inside a quasiquote")
+            {
+                Primary = new Label(default, "there is no ` template around this"),
+                Hint = "Write ` before the list that it splices into, as in `(1 ,@parts)."
+            }
+        };
+
     // `x is x as written, except that ,y is replaced by the value of y, ,@y has the items of y spliced in, and each
     // name ending in # is replaced by a fresh one.
     private SExprBase EvalQuasiquote(List form, Environment env)

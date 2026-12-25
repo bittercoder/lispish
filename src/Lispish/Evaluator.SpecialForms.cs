@@ -206,16 +206,19 @@ public sealed partial class Evaluator
         return form with { Check = (context, written) => context.CheckParts(written, form) };
     }
 
+    // What a form that has its value comes to. Step here is the method that counts steps, so Step.Value is not written.
+    private static Lispish.Step Gives(SExprBase value) => Lispish.Step.Value(value);
+
     // Every special form is here with its doc, and the registry is made from it, so none can be added without one. The editor
     // reads each signature (see FormHelp): a parameter written as Type, or type, offers only types, and a word written as
     // :keyword in brackets is offered as a keyword. Write them that way and completion and signature help follow.
     // Evaluate is given a lambda rather than a method, as a delegate of a static method is slower to call.
     private static readonly Dictionary<string, SpecialForm> SpecialFormTable = new()
     {
-        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Parts = [FormPart.Data("form")] },
-        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Parts = [P.Template("template")] },
-        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Parts = [FormPart.Code("form")] },
-        ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote.") { Parts = [FormPart.Code("list")], Arity = Arity.Unchecked },
+        ["quote"] = new("(quote x)", "Gives x as it is written, without evaluating it. 'x is short for it.") { Evaluate = static (_, form) => Gives(EvalQuote(form)), Parts = [FormPart.Data("form")] },
+        ["quasiquote"] = new("(quasiquote template)", "Like quote, but evaluates what is marked by unquote (,x) and splices what is marked by unquote-splicing (,@x). `template is short for it.") { Evaluate = static (context, form) => Gives(context.Evaluator.EvalQuasiquote(form, context.Scope)), Parts = [P.Template("template")] },
+        ["unquote"] = new("(unquote x)", "Marks x, inside a quasiquote, to be evaluated and put in its place. ,x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw UnquoteOutside(form), Parts = [FormPart.Code("form")] },
+        ["unquote-splicing"] = new("(unquote-splicing list)", "Marks a list, inside a quasiquote, to have its items put in its place. ,@x is short for it. It is an error outside a quasiquote.") { Evaluate = static (_, form) => throw SpliceOutside(form), Parts = [FormPart.Code("list")], Arity = Arity.Unchecked },
         ["define"] = new("(define name expr) or (define (name parameter...) [doc] body...)", "Binds name in the current scope, to the value of expr or to a function. A string before more body forms is the function's doc.") { Example = "(define total 0) or (define (add a b) (+ a b))", WrittenParts = ["name", "expr", "parameter", "body"], Fits = static f => f.Length == 3 && f[1] is Symbol || f.Length >= 3 && IsSymbolList(f[1]), Parts = [FormPart.Binds("name"), P.Value("value")], Arity = new(2, 2, "name", "value"), SignatureParts = [P.Parameters("signature"), P.Deferred("body...")], Waiting = Waiting.Define },
         ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Example = "(defmacro twice (x) `(do ,x ,x))", WrittenParts = ["name", "parameter", "parameters", "body"], Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Data("name"), FormPart.Binds("list of parameters"), P.Deferred("body...")], MayWait = true },
         ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once.") { Parts = [P.Value("code")], Arity = Arity.Unchecked },
