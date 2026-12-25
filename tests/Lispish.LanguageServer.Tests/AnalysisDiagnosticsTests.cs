@@ -159,11 +159,23 @@ public class AnalysisDiagnosticsTests
     [InlineData("(flow work (pipeline nope (ch/map inc)))")]
     [InlineData("(define (f) (match (nope) :else 0))")]
     [InlineData("(define-async (f) (receive x (nope x)))")]
-    [InlineData("(define (f) (using nope 1))")]
     public void AnUndefinedNameInTheBodyOfAFormIsAWarning(string text)
     {
         var found = Assert.Single(Of(text, "undefined-symbol"));
         Assert.Contains("'nope'", (string?)found["message"]);
+    }
+
+    // What running a using would refuse of how it is written is reported without running it, once.
+    [Theory]
+    [InlineData("(using x 1)", "this is not a list of names and values")]
+    [InlineData("(define (f) (using x 1))", "this is not a list of names and values")]
+    [InlineData("(define (f) (using) 1)", "using needs a list of names and values")]
+    [InlineData("(define (f) (using (a) 1))", "using: a has no value")]
+    [InlineData("(define (f) (using (1 2) 3))", "using: expected a name to bind, got 1")]
+    public void AUsingThatIsWrittenWronglyIsReported(string text, string message)
+    {
+        var found = Assert.Single(Of(text, "bad-form").Concat(Of(text, "undefined-symbol")));
+        Assert.StartsWith(message, (string?)found["message"]);
     }
 
     // The words and names that those forms are written with are not reported, as calls or otherwise.
