@@ -27,7 +27,7 @@ internal sealed class ReflectForm() : Form("reflect")
         if (options.Flags.Count == 0 || options.Flags.Contains("static") || options.Flags.Contains("all"))
             flags |= BindingFlags.Static;
 
-        var type = DotNet.FindType(context.ExpandAliasesOrHere(name), name.Position);
+        var type = context.FindType(name);
         var record = context.LanguageType("dotnet-member");
         var members = type.GetMembers(flags | BindingFlags.FlattenHierarchy)
             // Every type inherits Object's static Equals and ReferenceEquals, which would only be noise.

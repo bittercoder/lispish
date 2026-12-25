@@ -24,7 +24,7 @@ internal sealed class NewForm() : Form("new")
                     ? $"Write a generic type with angle brackets: {generic.ToSyntax()}<{string.Join(", ", genericForm.Rest.Select(t => t.ToSyntax()))}>."
                     : null);
 
-        if (name.Name is "Type" or "type" && !DotNet.TryFindType(context.ExpandAliases(name.Name, name), out _))
+        if (name.Name is "Type" or "type" && !DotNet.TryFindType(context.ExpandAliases(name), out _))
             throw context.BadForm("new expects (new Type argument...)", list);
         var type = context.FindType(name);
         // A loop, as a delegate made of a method of the context is felt where objects are made often.

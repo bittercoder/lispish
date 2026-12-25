@@ -23,13 +23,9 @@ public readonly partial struct EvalContext
     internal SExprBase EvalArgument(SExprBase argument) => _evaluator.EvalArgument(argument, _scope);
 
     // A type's name with the aliases in it expanded, as it means where it is written: that of a symbol from a macro's
-    // template is the macro's scope.
-    internal string ExpandAliases(string written, Symbol? at = null) =>
-        Evaluator.ExpandAliases(written, at?.Home ?? _scope);
-
-    // As ExpandAliases, but a name from a template that the macro's scope has no alias for is looked for where the form
-    // is run, as the expansion itself may have defined it there, with import or defclass.
-    internal string ExpandAliasesOrHere(Symbol name) =>
+    // template is the macro's scope. A name that the macro's scope has no alias for is looked for where the form is run,
+    // as the expansion itself may have defined it there, with import or defclass.
+    internal string ExpandAliases(Symbol name) =>
         Evaluator.ExpandAliases(name.Name, name.Home ?? _scope, otherwise: _scope);
 
     /// <summary>Lets a name be written for a type, in this scope.</summary>
@@ -38,13 +34,13 @@ public readonly partial struct EvalContext
     /// <summary>Lets the extension methods of a namespace be called, in this scope.</summary>
     internal void ImportNamespace(string space) => _scope.Import(space);
 
-    // The type that a name stands for where it is written, as ExpandAliases reads it. "forPattern" words the error for a
+    // The type that a name stands for, as ExpandAliases reads it. "forPattern" words the error for a
     // name that is not a type as a pattern's, where the name is in one.
     internal Type FindType(Symbol name, bool forPattern = false)
     {
         try
         {
-            return DotNet.FindType(ExpandAliases(name.Name, name), name.Position);
+            return DotNet.FindType(ExpandAliases(name), name.Position);
         }
         catch (EvalException e) when (forPattern)
         {

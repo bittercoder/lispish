@@ -151,4 +151,95 @@ public sealed class DotNetExpansionAliasTests : IDisposable
             Assert.Equal(0, code);
         }
     }
+
+    private const string Lower = "(import System.Text.StringBuilder :as builder)";
+
+    [Theory]
+    [InlineData(Import, "(.ToString (new SB \"a\"))")]
+    [InlineData(Import, "(cast SB (new System.Text.StringBuilder))")]
+    [InlineData(Import, "(as SB 1)")]
+    [InlineData(Import, "(typeof SB)")]
+    [InlineData(Import, "(System.String:Concat (cast SB (new SB \"z\")) \"!\")")]
+    [InlineData(Lower, "(new builder)")]
+    [InlineData(Class, "(.A (new Thing \"a\"))")]
+    [InlineData(Class, "(.A (cast Thing (new ,'Thing \"a\")))")]
+    [InlineData(Class, "(as Thing 1)")]
+    [InlineData(Class, "(typeof Thing)")]
+    [InlineData(Class, "(System.Object:ReferenceEquals (cast Thing nil) nil)")]
+    public void ATypeTheExpansionDefinesCanBeMade(string defines, string uses)
+    {
+        var sync = $"(defmacro m () `(do {defines} {uses}))";
+        // Awaiting first, so that what follows is run by the async evaluator, the argument of a member among it.
+        var waits = $"(defmacro m () `(do {defines} (await (System.Threading.Tasks.Task:FromResult 0)) {uses}))";
+        _folder.Write("lib.lsp", $"(module lib (export m))\n{sync}");
+        _folder.Write("here.lsp", $"{sync}\n(define (f) (m))\n(f)");
+        _folder.Write("there.lsp", "(require \"lib.lsp\" :as l)\n(define (f) (l/m))\n(f)");
+        _folder.Write("async.lsp", $"{waits}\n(define-async (f) (m))\n(.Result (f))");
+
+        foreach (var file in new[] { "here.lsp", "there.lsp", "async.lsp" })
+        {
+            var (code, _, errors) = _folder.Run(file);
+
+            Assert.Equal("", errors);
+            Assert.Equal(0, code);
+        }
+    }
+
+    [Fact]
+    public void ACastThatAwaitsItsValueIsReadTheSameWayAsAnArgument()
+    {
+        _folder.Write("main.lsp",
+            $"(defmacro m () `(do {Import} (System.String:Concat (cast SB (await (System.Threading.Tasks.Task:FromResult "
+            + "(new SB \"w\")))) \"!\")))\n(define-async (f) (m))\n(.Result (f))");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
+
+    // A column expression is made into a function, which looks the name up as any code does.
+    [Theory]
+    [InlineData(Import, "(.Length (new SB \"c\"))")]
+    [InlineData(Class, "(.A (new Thing \"c\"))")]
+    public void AColumnExpressionFindsATypeTheExpansionDefines(string defines, string column)
+    {
+        _folder.Write("main.lsp", $"(require lispish.frames :as f)\n"
+            + $"(defmacro m () `(do {defines} (f/column (f/with (f/columns :n (list 1)) :x {column}) :x)))\n"
+            + "(define (g) (m))\n(g)");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
+
+    [Theory]
+    [InlineData("(new Nope)")]
+    [InlineData("(cast Nope 1)")]
+    [InlineData("(as Nope 1)")]
+    [InlineData("(typeof Nope)")]
+    public void ANameThatIsNoTypeInEitherScopeIsStillUnknown(string uses)
+    {
+        _folder.Write("main.lsp", $"(defmacro m () `(do {Import} {uses}))\n(define (f) (m))\n(f)");
+
+        var (_, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Contains("Unknown .NET type", errors);
+        Assert.Contains("Nope", errors);
+    }
+
+    [Fact]
+    public void TheAliasWhereTheTemplateIsWrittenComesFirst()
+    {
+        _folder.Write("lib.lsp", "(module lib (export m))\n(import System.Text.StringBuilder :as Made)\n"
+            + "(defmacro m () `(do (import System.Version :as Made) (.Name (typeof Made))))");
+        _folder.Write("main.lsp", "(require \"lib.lsp\" :as l)\n(define (f) (l/m))\n"
+            + "(if (not= (f) \"StringBuilder\") (raise-error (f)))");
+
+        var (code, _, errors) = _folder.Run("main.lsp");
+
+        Assert.Equal("", errors);
+        Assert.Equal(0, code);
+    }
 }

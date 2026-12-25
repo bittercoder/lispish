@@ -6,6 +6,8 @@
 
 - `reflect` and `import`, when a macro's template writes them, read a type alias where the macro is defined, as `new`,
   `cast` and `typeof` do.
+- `new`, `cast`, `as` and `typeof` in a macro's template now find a type alias or a class that the macro's expansion
+  defines where it is used, as `reflect` and `import` do, inside a function as well. It was "Unknown .NET type".
 - `as` with a ref struct, such as `System.Span<System.Int32>`, or with `System.Void`, and a value that doesn't fit, is
   now a Lispish error that points at your code. It showed .NET's message about `Nullable`.
 - The error for `(import X)`, where `X` is not a namespace, points at `X` and says what to write.

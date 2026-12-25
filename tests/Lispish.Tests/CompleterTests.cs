@@ -16,6 +16,15 @@ public class CompleterTests
         return (source[found.Start..cursor], found.Items);
     }
 
+    // As for an import written at the top level: once the call has run, the alias is there to complete after. One that a
+    // call inside a function defines is only the call's.
+    [Fact]
+    public void TheMembersOfAnAliasThatAMacroDefinedAtTheTopLevelAreCompleted()
+    {
+        const string setup = "(defmacro m () `(import System.Math :as sums)) (m)";
+        Assert.Contains("Max", Complete("(sums:Ma", setup).Items);
+    }
+
     [Theory]
     [InlineData("(my/")]
     [InlineData("(my/th")]

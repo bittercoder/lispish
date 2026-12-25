@@ -29,7 +29,7 @@ internal sealed class ImportForm() : Form("import")
             || list[3] is not Symbol { Package: null } alias || alias.Name.AsSpan().ContainsAny('.', '<'))
             throw new EvalException(usage, list.Position);
 
-        var name = context.ExpandAliasesOrHere(type);
+        var name = context.ExpandAliases(type);
         DotNet.FindType(name, type.Position);
         context.DefineAlias(alias.Name, name);
         return Step.Value(alias);
@@ -38,7 +38,7 @@ internal sealed class ImportForm() : Form("import")
     // (import X), where X is not a namespace.
     private static EvalException NotANamespace(EvalContext context, Symbol written, List form, string usage)
     {
-        var full = context.ExpandAliasesOrHere(written);
+        var full = context.ExpandAliases(written);
         var isType = DotNet.TryFindType(full, out _);
         return new EvalException(isType ? usage : $"Unknown .NET namespace: {written.Name}", form.Position)
         {
@@ -67,7 +67,7 @@ internal sealed class ImportForm() : Form("import")
             if (item is not Symbol { Package: null } name || name.Name.AsSpan().ContainsAny('.', '<'))
                 throw new EvalException(usage, item.Position);
 
-            var full = $"{context.ExpandAliasesOrHere(space)}.{name.Name}";
+            var full = $"{context.ExpandAliases(space)}.{name.Name}";
             var found = new[] { "", "<>", "<,>", "<,,>", "<,,,>" }.Select(suffix => full + suffix)
                 .FirstOrDefault(candidate => DotNet.TryFindType(candidate, out _));
             if (found is null) throw new EvalException($"Unknown .NET type: {full}", name.Position);

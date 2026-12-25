@@ -68,6 +68,25 @@ public class AnalysisDiagnosticsTests
         Assert.True(found.Count == 0, string.Join(", ", found.Select(f => (string?)f["message"])));
     }
 
+    // A type that a macro's expansion defines inside a function is not one that a tool can know of without running the
+    // code, so nothing is said of the names used for it, while a name that is nothing is still flagged.
+    [Fact]
+    public void ATypeThatAMacroDefinesAndUsesInAFunctionIsNotFlagged()
+    {
+        var found = Of("(defmacro m () `(do (import System.Text.StringBuilder :as builder) (defclass ,'thing) "
+            + "(list (new builder) (typeof builder) (cast builder nil) (as thing 1) (new thing))))\n"
+            + "(define (f) (m))\n(f)\n(nope-here 1)", "undefined-symbol");
+        Assert.Contains("nope-here", (string?)Assert.Single(found)["message"]);
+    }
+
+    [Fact]
+    public void AnUnknownSystemTypeIsStillFlaggedBesideAliasesThatAMacroDefines()
+    {
+        var found = Of("(defmacro m () `(do (import System.Text.StringBuilder :as builder) (new builder)))\n"
+            + "(define (f) (m))\n(new System.Nope)", "unknown-type");
+        Assert.Contains("System.Nope", (string?)Assert.Single(found)["message"]);
+    }
+
     [Fact]
     public void NamesImportedByReferAndAliasAreKnown()
     {
