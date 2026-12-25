@@ -14,15 +14,26 @@ internal sealed partial class Server
     // Forms whose insides are not ordinary code: their names are members, fields, clauses or data.
     private static readonly HashSet<string> OpaqueHeads =
     [
-        "defendpoints", "service", "$", "fstr", "check-arg", "import", "load", "reflect", "require", "module", "needs"
+        "$", "fstr", "import", "load", "reflect", "require", "module", "needs"
     ];
 
     // Macros that the resolver understands, so what is inside them is ordinary code.
+    // A macro with a body belongs here, or nothing wrong in the body is reported. SymbolResolver says what it binds.
     private static readonly HashSet<string> UnderstoodMacros =
-        ["when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq"];
+    [
+        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq",
+        "while", "go", "<!", ">!", "delay-async", "doseq-chan", "select", "receive", "defserver", "match", "defpattern",
+        "check-arg", "flow", "pipeline", "defstage",
+        // The web host's, which are described as macros once it has been used.
+        "defendpoints", "service"
+    ];
 
     // Forms whose list arguments are clauses or steps, not calls as written.
-    private static readonly HashSet<string> ClauseHeads = ["cond", "condp", "extend", "match", "->", "->>", "doto", "try", "catch"];
+    private static readonly HashSet<string> ClauseHeads =
+    [
+        "cond", "condp", "extend", "match", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "receive",
+        "select", "flow", "pipeline"
+    ];
 
     // Words that mark a part of a form rather than naming anything.
     private static readonly HashSet<string> ClauseWords = ["catch", "finally", "else", "this", "base"];
@@ -286,6 +297,8 @@ internal sealed partial class Server
             var name = use.Name;
             if (known.Contains(name) || ClauseWords.Contains(name) || GlobalNames.Contains(name) || usesWebHost && WebHost.Names.Contains(name) || IsNotPlain(name) || typeNames.Any(name.Contains)) continue;
             if (opaque.Any(o => o.Start <= use.Range.Start && use.Range.End <= o.End)) continue;
+            // A pattern may be named by a type, or by a defpattern of any file, so what starts one is not judged.
+            if (resolver.IsPatternHead(use.Range.Start)) continue;
             add(use.Range, $"'{name}' is not defined", Warning, "undefined-symbol",
                 advice: AdviseName(name, use.Range, syntax, resolver, known));
         }

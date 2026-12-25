@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `lispish check`, `publish` and the editor report undefined names, and other mistakes, in the body of an endpoint,
+  a `service`, a `go` block, `defserver`, `receive`, `select`, `match`, a flow and other forms that have a body.
+
 ## 0.2.0
 
 ### Upgrading from 0.1

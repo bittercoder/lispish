@@ -117,6 +117,60 @@ public class AnalysisDiagnosticsTests
         Assert.Empty(Of("(require nowhere)\n(something-from-nowhere 1)", "undefined-symbol"));
     }
 
+    // A form with a body must not hide it: each of these has one name, nope, that nothing defines.
+    [Theory]
+    [InlineData("(defendpoints E (get \"/a\" () string (nope 1)))")]
+    [InlineData("(defendpoints E (:prefix \"/p\") (post \"/a/{id}\" ((id int)) (:attributes (Authorize)) (nope id)))")]
+    [InlineData("(service System.Object :scoped (lambda (provider) (nope provider)))")]
+    [InlineData("(go (nope 1))")]
+    [InlineData("(define (f) (while true (nope)))")]
+    [InlineData("(define (f c) (<! (nope c)))")]
+    [InlineData("(define (f c) (>! c (nope 1)))")]
+    [InlineData("(define-async (f) (delay-async (nope)))")]
+    [InlineData("(define (f c) (doseq-chan (x c) (nope x)))")]
+    [InlineData("(define (f c) (select ((<! c) x (nope x))))")]
+    [InlineData("(define (f c) (select :priority ((>! c 1) (sent ch) (list sent ch)) (:default (nope))))")]
+    [InlineData("(define (f c) (select ((nope c) x x)))")]
+    [InlineData("(define-async (f) (receive (list :a x) (nope x)))")]
+    [InlineData("(define-async (f) (receive x :when (nope x) x (after 10 1)))")]
+    [InlineData("(define-async (f) (receive x x (after 10 (nope))))")]
+    [InlineData("(defserver s (init (n) (nope n)))")]
+    [InlineData("(defserver s (init () 1) (call (list :a k) state (reply (nope k) state)))")]
+    [InlineData("(defserver s (init () 1) (tell k state :when (nope k) (noreply state)))")]
+    [InlineData("(defserver s (init () 1) (info k state (noreply (nope k state))))")]
+    [InlineData("(defserver s (init () 1) (terminate reason state (nope reason state)))")]
+    [InlineData("(define (f v) (match v (list a b) (nope a b) :else 0))")]
+    [InlineData("(define (f v) (match v x :when (nope x) x :else 0))")]
+    [InlineData("(defpattern positive (n) (list '? (nope) n))")]
+    [InlineData("(define (f x) (check-arg x (nope x) \"a number\"))")]
+    [InlineData("(flow work (a (flow/source (nope))))")]
+    [InlineData("(flow work \"doc\" (a (flow/source (list 1))) (b \"doc\" (flow/map (lambda (x) (nope x))) :in a))")]
+    [InlineData("(pipeline work (list 1) (ch/map (lambda (x) (nope x))))")]
+    [InlineData("(defstage twice :kind :stage :op :twice :run (lambda (x) (nope x)))")]
+    [InlineData("(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is (= 1 (nope))))")]
+    [InlineData("(require lispish.testing :refer (deftest is throws?))\n(deftest \"a\" (is (throws? (nope))))")]
+    public void AnUndefinedNameInTheBodyOfAFormIsAWarning(string text)
+    {
+        var found = Assert.Single(Of(text, "undefined-symbol"));
+        Assert.Contains("'nope'", (string?)found["message"]);
+    }
+
+    // The words and names that those forms are written with are not reported, as calls or otherwise.
+    [Theory]
+    [InlineData("(define (get a) a)\n(defendpoints E (get \"/a\" () string (ok \"x\")) (delete \"/a/{id}\" ((id int)) (no-content)))")]
+    [InlineData("(define (call a) a)\n(define (init) 1)\n(defserver s (init () 1) (call :n state (reply 1 state)) (tell :x state (noreply state)))")]
+    [InlineData("(defserver s (init () 1))\n(define-async (f) (await (call (spawn s) :n)))")]
+    [InlineData("(define-async (f c) (select ((<! c) (value ch) (list value ch)) ((>! c 1) sent sent) (:default nil)))")]
+    [InlineData("(define-async (f) (receive (list :a x) x (after 10 :no)))")]
+    [InlineData("(define (f v) (match v (and x (? number?)) x (or 1 2) 2 (not nil) 3 _ 4))")]
+    [InlineData("(defpattern positive (n) (list 'and (list '? 'pos?) n))\n(define (f v) (match v (positive n) n :else 0))")]
+    [InlineData("(flow work (defaults :buffer 2) (a (flow/source (list 1))) (b (flow/map inc) :in a) (on-error b :retry 2))")]
+    public void TheWordsOfAFormWithABodyAreNotUndefined(string text)
+    {
+        Assert.Empty(Of(text, "undefined-symbol"));
+        Assert.Empty(Of(text, "wrong-arity"));
+    }
+
     [Fact]
     public void TheRepositorysOwnSourcesHaveNoFalsePositives()
     {

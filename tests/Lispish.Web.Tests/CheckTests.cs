@@ -29,6 +29,29 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void An_undefined_name_in_an_endpoint_is_reported()
+    {
+        const string source = "(defendpoints E (get \"/a\" () string (no-such-thing 1)))";
+        foreach (var make in new Func<Evaluator>?[] { LispishWeb.NewEvaluator, null })
+            Assert.Equal((1, "Checked 1 file: 1 warning."), Check(source, make));
+    }
+
+    [Fact]
+    public void The_endpoint_helpers_are_known_in_an_endpoint()
+    {
+        const string source = """
+            (service System.Object :scoped (lambda (provider) (new System.Object)))
+            (defendpoints E
+              (:prefix "/api")
+              (get "/a/{id}" ((id int)) (:attributes (Authorize)) (if (> id 0) (ok (Results:Text "x")) (not-found)))
+              (post "/a" ((http HttpContext)) (created "/a" (bad-request (status 400))))
+              (delete "/a" () (no-content)))
+            """;
+        foreach (var make in new Func<Evaluator>?[] { LispishWeb.NewEvaluator, null })
+            Assert.Equal((0, "Checked 1 file: no problems."), Check(source, make));
+    }
+
+    [Fact]
     public void Every_name_that_the_host_adds_is_in_the_table_that_is_used_without_it()
     {
         using var plain = new Evaluator();

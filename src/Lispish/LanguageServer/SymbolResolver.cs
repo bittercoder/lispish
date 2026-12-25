@@ -50,6 +50,11 @@ internal sealed class SymbolResolver
     /// <summary>Every <c>Type:Member</c> written as code, in the order written.</summary>
     public IReadOnlyList<Qualified> QualifiedNames => _qualified;
 
+    private readonly HashSet<int> _patternHeads = [];
+
+    /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
+    public bool IsPatternHead(int start) => _patternHeads.Contains(start);
+
     private SymbolResolver()
     {
     }
@@ -68,7 +73,8 @@ internal sealed class SymbolResolver
         }
 
         var resolver = new SymbolResolver();
-        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified).WalkTopLevel(forms);
+        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads)
+            .WalkTopLevel(forms);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
@@ -110,7 +116,8 @@ internal sealed class SymbolResolver
         public Binding? Find(string name) => _names.TryGetValue(name, out var found) ? found : parent?.Find(name);
     }
 
-    private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified)
+    private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
+        HashSet<int> patternHeads)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -180,6 +187,8 @@ internal sealed class SymbolResolver
 
                     break;
                 case List { IsEmpty: false } list:
+                    if (list.First is Symbol { Package: null } pattern && RangeOf(pattern) is { } range)
+                        patternHeads.Add(range.Start);
                     Reference(list.First, scope);
                     foreach (var part in list.Rest) Pattern(part, scope, clause);
                     break;
@@ -327,20 +336,43 @@ internal sealed class SymbolResolver
 
                     return true;
                 case "match" when count >= 2:
-                    // Each clause's pattern names a case or a type, and binds names for the guard and the result.
                     Reference(items[0], scope);
                     Walk(items[1], scope, top: false);
-                    for (var i = 2; i < count;)
+                    PatternClauses(items, 2, count, scope);
+                    return true;
+                case "receive":
+                    Reference(items[0], scope);
+                    Receive(items, scope);
+                    return true;
+                case "select":
+                    Reference(items[0], scope);
+                    foreach (var item in items.Skip(1)) SelectClause(item, scope);
+                    return true;
+                case "defserver" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    foreach (var item in items.Skip(2)) ServerClause(item, scope);
+                    return true;
+                case "flow" or "pipeline" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    foreach (var item in items.Skip(2))
                     {
-                        var clause = new Scope(scope);
-                        Pattern(items[i], scope, clause);
-                        var guarded = i + 3 < count && items[i + 1] is KeywordValue { Name: "when" };
-                        if (guarded) Walk(items[i + 2], clause, top: false);
-                        var result = guarded ? i + 3 : i + 1;
-                        if (result < count) Walk(items[result], clause, top: false);
-                        i = result + 1;
+                        if (head == "flow") FlowClause(item, scope);
+                        else if (item is List) Walk(item, scope, top: false);
                     }
 
+                    return true;
+                case "defstage" when count >= 2:
+                    // Only what :run is given is run; the rest of the entry is data.
+                    Reference(items[0], scope);
+                    for (var i = 2; i + 1 < count; i += 2)
+                        if (items[i] is KeywordValue { Name: "run" }) Walk(items[i + 1], scope, top: false);
+                    return true;
+                case "defendpoints" when count >= 2:
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    foreach (var item in items.Skip(2)) Endpoint(item, scope);
                     return true;
                 case "defclass" when count >= 2:
                     Reference(items[0], scope);
@@ -369,7 +401,7 @@ internal sealed class SymbolResolver
                     }
 
                     return true;
-                case "doseq" or "dotimes" when count >= 2 && items[1] is List { Count: 2 } loop:
+                case "doseq" or "dotimes" or "doseq-chan" when count >= 2 && items[1] is List { Count: 2 } loop:
                     Reference(items[0], scope);
                     Walk(loop.ElementAt(1), scope, top: false);
                     var each = new Scope(scope);
@@ -411,6 +443,108 @@ internal sealed class SymbolResolver
                 default:
                     return false;
             }
+        }
+
+        // Pattern, an optional :when guard, and a result, over and over.
+        private void PatternClauses(SExprBase[] items, int from, int to, Scope scope)
+        {
+            for (var i = from; i < to;)
+            {
+                var clause = new Scope(scope);
+                Pattern(items[i], scope, clause);
+                var guarded = i + 3 < to && items[i + 1] is KeywordValue { Name: "when" };
+                if (guarded) Walk(items[i + 2], clause, top: false);
+                var result = guarded ? i + 3 : i + 1;
+                if (result < to) Walk(items[result], clause, top: false);
+                i = result + 1;
+            }
+        }
+
+        // The clauses of match, and then perhaps (after milliseconds body...).
+        private void Receive(SExprBase[] items, Scope scope)
+        {
+            var end = items.Length;
+            if ((end - 1) % 2 == 1 && items[end - 1] is List { IsEmpty: false, First: Symbol { Name: "after" } } after)
+            {
+                WalkAll(after.Rest, scope);
+                end--;
+            }
+
+            PatternClauses(items, 1, end, scope);
+        }
+
+        // (test binding body...) or (:default body...). What has another shape is walked as any code is.
+        private void SelectClause(SExprBase item, Scope scope)
+        {
+            var parts = item is List list ? list.ToArray() : [];
+            if (parts is [KeywordValue { Name: "default" }, ..]) WalkBody(parts, 1, new Scope(scope));
+            else if (parts.Length >= 2 && (parts[1] is Symbol || parts[1] is List names && names.All(n => n is Symbol)))
+            {
+                Walk(parts[0], scope, top: false);
+                var inner = new Scope(scope);
+                DeclareAll(parts[1], inner);
+                WalkBody(parts, 2, inner);
+            }
+            else Walk(item, scope, top: false);
+        }
+
+        // The word that starts a clause of a server names nothing.
+        private void ServerClause(SExprBase item, Scope scope)
+        {
+            if (item is not List { Count: >= 2 } list || list.First is not Symbol { Name: var kind }) return;
+            var parts = list.ToArray();
+            var inner = new Scope(scope);
+            switch (kind)
+            {
+                case "init":
+                    DeclareAll(parts[1], inner);
+                    WalkBody(parts, 2, inner);
+                    break;
+                case "call" or "tell" or "info" when parts.Length >= 3:
+                    Pattern(parts[1], scope, inner);
+                    // The state is declared as a parameter is, as a clause need not look at it.
+                    DeclareAll(parts[2], inner);
+                    WalkBody(parts, 3, inner);
+                    break;
+                case "terminate" when parts.Length >= 3:
+                    DeclareAll(parts[1], inner);
+                    DeclareAll(parts[2], inner);
+                    WalkBody(parts, 3, inner);
+                    break;
+            }
+        }
+
+        // The nodes and pipelines of a flow hold code; node ids, and the defaults and tunings, are data.
+        private void FlowClause(SExprBase item, Scope scope)
+        {
+            if (item is not List { Count: >= 2, First: Symbol { Name: var head } } list
+                || head is "defaults" or "on-error")
+                return;
+            var parts = list.ToArray();
+            if (head == "pipeline")
+            {
+                foreach (var part in parts.Skip(1).Where(p => p is List)) Walk(part, scope, top: false);
+                return;
+            }
+
+            // (id descriptor :in ref...), with a docstring before the descriptor perhaps.
+            var descriptor = parts[1] is StringValue ? 2 : 1;
+            if (descriptor < parts.Length) Walk(parts[descriptor], scope, top: false);
+        }
+
+        // (verb route (parameter...) [ReturnType] [(:attributes ...)] body...); an option starts with a keyword.
+        private void Endpoint(SExprBase item, Scope scope)
+        {
+            if (item is not List { Count: >= 3, First: Symbol } list) return;
+            var parts = list.ToArray();
+            var inner = new Scope(scope);
+            DeclareTyped(parts[2], inner, scope);
+            var body = 3;
+            // A lone symbol is what the endpoint gives, not its type.
+            if (parts.Length > 4 && parts[3] is Symbol) Reference(parts[body++], scope, UseKind.Type);
+            if (body < parts.Length && parts[body] is List { IsEmpty: false, First: KeywordValue { Name: "attributes" } })
+                body++;
+            WalkBody(parts, body, inner);
         }
 
         private void Function(SExprBase parameters, SExprBase[] items, int body, Scope scope)
