@@ -31,17 +31,40 @@ public sealed partial class Evaluator
         return diagnostic with { Hint = $"{intro}\n\n    {code}" };
     }
 
-    // then or else, written as if it said what follows it. It may be the name of a variable, which is fine.
-    private static bool IsPartName(SExprBase code, Environment env) =>
-        code is Symbol { Package: null, Name: "then" or "else" } name && !env.TryLookup(name, out _);
-
-    private static EvalException BadIf(List list, Environment env)
+    // A form whose parts are given by position, checked against what its descriptor says of them.
+    internal static void CheckParts(List list, SpecialForm form, Environment env)
     {
-        const string message = "if expects (if test then) or (if test then else)";
+        var parts = form.Parts!;
+        var given = list.Count - 1;
+        var fits = given >= form.Fewest && given <= form.Most;
+
+        // A part's word, where a value should be, is reported even if there are few enough parts.
+        var rest = list.Rest;
+        for (var i = 0; fits && i < given; i++, rest = rest.Rest)
+            if (rest.First is Symbol { Package: null } written && IsWordOfAPart(written, parts) && !env.TryLookup(written, out _))
+                fits = false;
+
+        if (!fits) throw WronglyPositioned(list, form, env);
+    }
+
+    private static bool IsWordOfAPart(Symbol written, IReadOnlyList<FormPart> parts)
+    {
+        for (var i = 0; i < parts.Count; i++)
+            if (parts[i].Word == written.Name) return true;
+        return false;
+    }
+
+    private static EvalException WronglyPositioned(List list, SpecialForm form, Environment env)
+    {
+        var head = ((Symbol)list.First).Name;
+        var message = $"{head} expects {WaysToWrite(form.Signature)}";
+        var words = form.Parts!.Select(p => p.Word ?? p.Name).ToArray();
         var named = list.Rest.OfType<Symbol>()
-            .Where(s => s is { Package: null, Name: "test" or "then" or "else" } && !env.TryLookup(s, out _))
+            .Where(s => s.Package is null && words.Contains(s.Name) && !env.TryLookup(s, out _))
             .ToList();
-        if (!named.Any(s => s.Name != "test")) return Misshapen(message, list);
+        // The first part's name alone, such as test, is as likely to be a variable's.
+        if (!named.Any(s => form.Parts!.Any(p => p.Word == s.Name)))
+            return Misshapen(message, list, descriptor: form);
 
         return new EvalException(message, list.Position)
         {
@@ -49,12 +72,12 @@ public sealed partial class Evaluator
             {
                 var names = named.Select(s => s.Name).Distinct().ToList();
                 var kept = list.Where(item => !named.Any(n => ReferenceEquals(n, item))).ToList();
-                var fits = kept.Count is 3 or 4;
+                var fits = kept.Count > form.Fewest && kept.Count - 1 <= form.Most;
                 var are = names.Count == 1 ? "is the name of a part" : "are the names of parts";
-                var diagnostic = new Diagnostic("The parts of if are given by position")
+                var diagnostic = new Diagnostic($"The parts of {head} are given by position")
                 {
                     Primary = new Label(named[0].Position, $"{named[0].Name} is not a word to write"),
-                    Text = $"{Suggest.Join(names)} {are} of if, not words to write. The parts are given by position."
+                    Text = $"{Suggest.Join(names)} {are} of {head}, not words to write. The parts are given by position."
                         + (fits && kept.Any(item => Unwrapped(item) != item)
                             ? " Parentheses mean a call, so a value such as 5 is written without them."
                             : "")

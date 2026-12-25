@@ -6,8 +6,6 @@ internal static class LazyForms
     // (lazy-seq body...) evaluates the body when the sequence is first read, not now.
     public static Step LazySeq(EvalContext context, List form)
     {
-        if (form.Count < 2) throw context.Misshapen("lazy-seq expects (lazy-seq body...)", form);
-
         return Step.Value(context.Defer(() =>
         {
             var result = context.Child().EvalBody(form.Rest);

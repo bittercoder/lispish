@@ -12,7 +12,24 @@ public sealed partial class Evaluator
         /// The parts the form has, which say how few and how many it takes and what a missing one is called; null where
         /// that is not described.
         /// </summary>
-        public IReadOnlyList<FormPart>? Parts { get; init; }
+        public IReadOnlyList<FormPart>? Parts
+        {
+            get => _parts;
+            init
+            {
+                _parts = value;
+                _fewest = value?.Count(p => !p.Optional) ?? 0;
+                _most = value is null || value.Any(p => p.Repeats) ? int.MaxValue : value.Count;
+            }
+        }
+
+        // Kept so that checking a form, which is done each time it is run, does not work them out again.
+        private readonly int _fewest, _most;
+        private readonly IReadOnlyList<FormPart>? _parts;
+
+        internal int Fewest => _fewest;
+
+        internal int Most => _most;
 
         /// <summary>What to write, shown when the form is written wrongly.</summary>
         public string? Example { get; init; }
@@ -75,7 +92,7 @@ public sealed partial class Evaluator
         ["types"] = new("(types namespace [:recursive] [option...])", "Lists the public types in a .NET namespace, leaving out those nested in other types.") { Parts = PartsAs("namespace", "[option...]") },
         ["names"] = new("(names [:kind...] [option...])", "Lists what can be named where it is called, each as a name and its kind."),
         ["modules"] = new("(modules)", "Lists, in order, the names of the modules that have been loaded.") { Parts = PartsAs() },
-        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Parts = [Evaluated("body") with { Repeats = true }] },
+        ["lazy-seq"] = new("(lazy-seq body...)", "Makes a sequence whose body is evaluated when it is first read, not now.") { Evaluate = static (context, form) => LazyForms.LazySeq(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [Evaluated("body") with { Repeats = true }] },
         ["new"] = new("(new Type argument...)", "Makes a .NET object.", "Type") { Parts = PartsAs("type", "[argument...]"), Example = "(new System.Text.StringBuilder \"a\")" },
         ["mutable-dict"] = new("(mutable-dict [(KeyType ValueType)] (key value)...)", "Makes a .NET Dictionary. With no types written, they are those the keys and values share, or else object.", "KeyType", "ValueType") { Redefinable = Redefinition.ByAnyBinding },
         ["mutable-set"] = new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type") { Redefinable = Redefinition.ByAnyBinding },
@@ -95,7 +112,7 @@ public sealed partial class Evaluator
         ["require"] = new("(require \"path\" [:as alias] [:refer (name...)] [:reload true] [:rename ((name other)...)])", "Evaluates a file the first time it is asked for. For a module, :as lets alias/name be written for each export, and :refer lets the names themselves be written. A name that starts lispish., such as lispish.frames, is a module that ships with Lispish.") { Parts = PartsAs("path", "[option...]"), Example = "(require \"shapes.lsp\" :as shapes)" },
         ["module"] = new("(module name (export name...))", "The first form of a file that is a module. What it exports is what it has defined by the end of the file.") { Parts = PartsAs("name", "[exports...]") },
         ["needs"] = new("(needs name...)", "The first form of a file of the core library: the files it uses, which are loaded before it."),
-        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => Evaluator.CheckIf(form, context.Scope), Parts = [Evaluated("test"), Evaluated("value for when it is true") with { Word = "then" }, Evaluated("value for when it is not") with { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
+        ["if"] = new("(if test then [else])", "Evaluates then if test is true, and otherwise else.") { Evaluate = static (context, form) => ControlForms.If(context, form), Check = static (context, form) => context.CheckParts(form), Parts = [Evaluated("test"), Evaluated("value for when it is true") with { Word = "then" }, Evaluated("value for when it is not") with { Word = "else", Optional = true }], Example = "(if (> x 0) \"more\" \"none\")" },
         ["let"] = new("(let (name value...) body...)", "Evaluates the body with each name bound to its value, in order.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("list of names and values", "body..."), Example = "(let (x 1 y 2) (+ x y))" },
         ["cond"] = new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.") { Redefinable = Redefinition.ByModuleMacro, Parts = PartsAs("[test...]", "[result...]"), Example = "(cond (> x 0) :more true :none)" },
         ["and"] = new("(and expr...)", "Evaluates each expression in order, and gives the first value that is false, or else the last one.") { Evaluate = static (context, form) => ControlForms.And(context, form), Parts = [Evaluated("expr") with { Optional = true, Repeats = true }] },

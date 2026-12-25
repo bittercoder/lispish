@@ -77,4 +77,45 @@ public class FormDescriptionTests
     {
         Assert.Empty(Evaluator.OtherShapeNames.Intersect(Evaluator.SpecialForms));
     }
+
+    private static Evaluator.SpecialForm Positional() => new("(mine first then [else])", "A test's form.")
+    {
+        Parts =
+        [
+            new FormPart("first thing"),
+            new FormPart("second") { Word = "then" },
+            new FormPart("third") { Word = "else", Optional = true }
+        ],
+        Check = static (context, form) => context.CheckParts(form),
+        Evaluate = static (_, _) => Step.Value(new StringValue("ran"))
+    };
+
+    [Theory]
+    [InlineData("(mine)", "mine needs a first thing")]
+    [InlineData("(mine 1)", "mine needs a second too")]
+    [InlineData("(mine 1 2 3 4)", "this is one more than mine takes")]
+    [InlineData("(mine 1 then 2)", "then is not a word to write")]
+    public void AFormCanBeCheckedByItsPartsAlone(string source, string label)
+    {
+        using var evaluator = With(Positional());
+        Assert.Contains(label, Shown(evaluator, source));
+    }
+
+    [Theory]
+    [InlineData("(mine 1 2)")]
+    [InlineData("(let (then 2) (mine 1 then))")]
+    public void AFormThatIsWrittenAsItsPartsSayIsRun(string source)
+    {
+        using var evaluator = With(Positional());
+        Assert.Equal("\"ran\"", evaluator.EvalAll(source).ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(lazy-seq)")]
+    [InlineData("(if true)")]
+    public void AnEditorIsToldOfAMissingPart(string source)
+    {
+        using var evaluator = new Evaluator();
+        Assert.NotNull(evaluator.ShapeError((List)Parser.Parse(source), []));
+    }
 }

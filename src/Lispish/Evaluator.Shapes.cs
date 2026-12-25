@@ -33,9 +33,9 @@ public sealed partial class Evaluator
 
     internal static IEnumerable<string> OtherShapeNames => Shapes.Keys.Concat(Examples.Keys);
 
-    private static Shape? ShapeOf(IReadOnlyList<FormPart>? parts) => parts is null ? null : new(
-        [.. parts.Select(p => p.Name)], parts.Count(p => !p.Optional),
-        parts.Any(p => p.Repeats) ? Any : parts.Count);
+    private static Shape? ShapeOf(SpecialForm form) => form.Parts is { } parts
+        ? new([.. parts.Select(p => p.Name)], form.Fewest, form.Most)
+        : null;
 
     // An error about a special form. The wrong part, if there is one, is underlined.
     // A form that an evaluator has been given is not among those of the language, so is passed in by what knows it.
@@ -44,7 +44,7 @@ public sealed partial class Evaluator
     {
         var name = form.First is Symbol head ? head.Name : "this";
         descriptor ??= SpecialFormOf(name);
-        var shape = descriptor is null ? Shapes.GetValueOrDefault(name) : ShapeOf(descriptor.Parts);
+        var shape = descriptor is null ? Shapes.GetValueOrDefault(name) : ShapeOf(descriptor);
         var written = shape?.Written ?? descriptor?.Signature ?? $"({name} ...)";
         var example = descriptor?.Example ?? Examples.GetValueOrDefault(name);
         return ExplainShape(form, at, name, written, shape, example, "Missing part", "Too many parts", wrong, label);

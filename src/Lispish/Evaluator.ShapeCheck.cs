@@ -21,7 +21,7 @@ public sealed partial class Evaluator
 
         try
         {
-            special?.Check?.Invoke(new EvalContext(this, env), form);
+            if (special?.Check is { } check) check(new EvalContext(this, env, special), form);
             switch (head.Name)
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.

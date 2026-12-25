@@ -47,7 +47,10 @@ internal readonly struct EvalContext
     private readonly Evaluator _evaluator;
     private readonly Environment _scope;
 
-    internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
+    private readonly Evaluator.SpecialForm _form; // the descriptor of the form that this is the context of
+
+    internal EvalContext(Evaluator evaluator, Environment scope, Evaluator.SpecialForm form) =>
+        (_evaluator, _scope, _form) = (evaluator, scope, form);
 
     public SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 
@@ -61,7 +64,7 @@ internal readonly struct EvalContext
     public SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
 
     /// <summary>A new scope inside this one.</summary>
-    public EvalContext Child() => new(_evaluator, new Environment(_scope));
+    public EvalContext Child() => new(_evaluator, new Environment(_scope), _form);
 
     /// <summary>Binds a name in this scope.</summary>
     public void Bind(Symbol name, SExprBase value)
@@ -71,16 +74,18 @@ internal readonly struct EvalContext
     }
 
     /// <summary>The error for a form that is not written as it should be, which its signature words.</summary>
-    public EvalException Misshapen(List form) => Evaluator.Misshapen(form, _evaluator.FormOf(((Symbol)form.First).Name)!);
+    public EvalException Misshapen(List form) => Evaluator.Misshapen(form, _form);
+
+    /// <summary>
+    /// Raises the error for a form with more or fewer parts than its descriptor says, or with a part's word written
+    /// where its value goes.
+    /// </summary>
+    public void CheckParts(List form) => Evaluator.CheckParts(form, _form, _scope);
 
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
-    public EvalException Misshapen(string message, List form) => Evaluator.Misshapen(message, form,
-        descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head.Name) : null);
+    public EvalException Misshapen(string message, List form) =>
+        Evaluator.Misshapen(message, form, descriptor: _form);
 
     /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
     public SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);
-
-    // For the checks of the language's own forms, which ask what a name is bound to, until how a form is written is
-    // described well enough to check it from that.
-    internal Environment Scope => _scope;
 }

@@ -225,10 +225,10 @@ public sealed partial class Evaluator
                 if (form is not null && special is not null
                     && (form.Redefinable == Redefinition.Never || !IsRedefined(form, special, env)))
                 {
-                    form.Check?.Invoke(new EvalContext(this, env), list);
+                    form.Check?.Invoke(new EvalContext(this, env, form), list);
                     if (form.Evaluate is { } evaluate)
                     {
-                        var step = evaluate(new EvalContext(this, env), list);
+                        var step = evaluate(new EvalContext(this, env, form), list);
                         if (step.Scope is null) return Result(step.Expression);
                         (expr, env) = (step.Expression, step.Scope);
                         continue;
@@ -468,13 +468,6 @@ public sealed partial class Evaluator
     private static SExprBase EvalQuote(List list) => list.Count == 2
         ? list[1]
         : throw Misshapen("quote takes exactly one argument", list);
-
-    internal static void CheckIf(List list, Environment env)
-    {
-        // The names of the parts, where the parts should be, are reported even if there are few enough of them.
-        if (list.Count is not (3 or 4) || IsPartName(list[2], env) || list.Count == 4 && IsPartName(list[3], env))
-            throw BadIf(list, env);
-    }
 
     // (cond test result...) evaluates the tests in turn and returns the result paired with the first true one, to be
     // evaluated in tail position. If none is true the answer is nil.
