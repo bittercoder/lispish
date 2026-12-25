@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Lispish;
@@ -15,8 +16,9 @@ public delegate Step NativeFormBody(EvalContext context, FormCall call);
 public sealed record NativeForm
 {
     /// <summary>
-    /// How it is written, such as <c>(for-range (name from to) [:by step] body...)</c>. The first word is the form's
-    /// name. Editors and errors show it.
+    /// How it is written, such as <c>(for-range (name from to) [:by step] [body...])</c>. The first word is the form's
+    /// name. The rest has to agree with the <see cref="Parts"/>: <c>[ ]</c> around what may be left out, and
+    /// <c>...</c> after what repeats. Editors and errors show it.
     /// </summary>
     public required string Signature { get; init; }
 
@@ -35,8 +37,7 @@ public sealed record NativeForm
     /// </summary>
     public required NativeFormBody Run { get; init; }
 
-    /// <summary>The first word of the <see cref="Signature"/>.</summary>
-    public string Name => Signature is ['(', .. var rest] ? rest.Split(' ', ')')[0] : "";
+    internal string Name => Signature is ['(', .. var rest] ? rest.Split(' ', ')')[0] : "";
 }
 
 /// <summary>
@@ -55,18 +56,19 @@ public sealed class FormCall
     /// <summary>What was written for a part that may be left out; null if it was.</summary>
     public FormArgument? Find(string part)
     {
-        var found = All(part);
-        NativeForms.Require(found.Count < 2, $"the part {part} repeats, so ask for All of it");
-        return found.Count == 0 ? null : found[0];
+        var found = Found(part, inside: false);
+        NativeForms.Require(!found.Part.Repeats, "the part {0} repeats, so ask for All of it", part);
+        return found.Nodes.Count == 0 ? null : new FormArgument(_call, found.Nodes[0]);
     }
 
     /// <summary>What was written for a part that repeats, in the order written.</summary>
-    public IReadOnlyList<FormArgument> All(string part) =>
-        [.. Nodes(part).Select(node =>
-        {
-            NativeForms.Require(node.Inside is null, $"{part} is a group or a clause, so ask for what is Inside it");
-            return new FormArgument(_call, node);
-        })];
+    public IReadOnlyList<FormArgument> All(string part)
+    {
+        var nodes = Found(part, inside: false).Nodes;
+        var all = new FormArgument[nodes.Count];
+        for (var i = 0; i < all.Length; i++) all[i] = new FormArgument(_call, nodes[i]);
+        return all;
+    }
 
     /// <summary>The group or clause of a name that is written once.</summary>
     public FormCall Inside(string part) => FindInside(part) ?? throw Absent(part, "FindInside, or EachInside");
@@ -74,30 +76,32 @@ public sealed class FormCall
     /// <summary>The group or clause of a name that may be left out; null if it was.</summary>
     public FormCall? FindInside(string part)
     {
-        var found = EachInside(part);
-        NativeForms.Require(found.Count < 2, $"the part {part} repeats, so ask for EachInside of it");
-        return found.Count == 0 ? null : found[0];
+        var found = Found(part, inside: true);
+        NativeForms.Require(!found.Part.Repeats && !found.Part.StartsAgain,
+            "the part {0} repeats, so ask for EachInside of it", part);
+        return found.Nodes.Count == 0 ? null : new FormCall(_call, found.Nodes[0].Inside!);
     }
 
-    /// <summary>Each group or clause of a name that repeats, in the order written.</summary>
-    public IReadOnlyList<FormCall> EachInside(string part) =>
-        [.. Nodes(part).Select(node =>
-        {
-            NativeForms.Require(node.Inside is not null, $"{part} is not a group or a clause, so ask for it itself");
-            return new FormCall(_call, node.Inside!);
-        })];
-
     /// <summary>
-    /// An error about the whole of this form, group or clause. Say what is wrong, what to write under it, and what to
-    /// do about it.
+    /// Each group or clause of a name that repeats, or each time round of <see cref="FormPart.Tuples"/>, in the order
+    /// written.
     /// </summary>
-    public EvalException Error(string message, string label, string hint, string title = "Bad form") =>
-        _call.Error(_match.Written.Position, message, label, hint, title);
-
-    private List<NativeNode> Nodes(string part)
+    public IReadOnlyList<FormCall> EachInside(string part)
     {
-        NativeForms.Require(_match.Parts.ContainsKey(part), $"there is no part named {part} here");
-        return _match.Parts[part];
+        var nodes = Found(part, inside: true).Nodes;
+        var all = new FormCall[nodes.Count];
+        for (var i = 0; i < all.Length; i++) all[i] = new FormCall(_call, nodes[i].Inside!);
+        return all;
+    }
+
+    private PartFound Found(string part, bool inside)
+    {
+        var known = _match.Parts.TryGetValue(part, out var found);
+        NativeForms.Require(known, "there is no part named {0} here", part);
+        NativeForms.Require(found!.Part.Parts is not null == inside,
+            inside ? "{0} is not a group or a clause, so ask for it itself"
+                : "{0} is a group or a clause, so ask for what is Inside it", part);
+        return found;
     }
 
     private static InvalidOperationException Absent(string part, string instead) =>
@@ -112,11 +116,11 @@ public sealed class FormArgument
 
     internal FormArgument(NativeCall call, NativeNode node) => (_call, _node) = (call, node);
 
-    /// <summary>What kind of part it is.</summary>
-    public PartRole Role => _node.Part.Role;
+    internal PartRole Role => _node.Part.Role;
 
-    /// <summary>Where it was written.</summary>
-    public SourcePosition Position => _node.Code.Position.IsKnown ? _node.Code.Position : _call.Written.Position;
+    internal bool IsValue => _node.Slot >= 0;
+
+    private SourcePosition Position => _node.Code.Position.IsKnown ? _node.Code.Position : _call.Written.Position;
 
     /// <summary>
     /// The code as written, for a part that is not a value: code to evaluate, data or a name.
@@ -125,54 +129,69 @@ public sealed class FormArgument
     {
         get
         {
-            NativeForms.Require(_node.Slot < 0, $"{_node.Part.Name} is a value, which has been evaluated: use Value");
+            NativeForms.Require(!IsValue, "{0} is a value, which has been evaluated: use Value", _node.Part.Name);
             return _node.Code;
         }
     }
 
-    /// <summary>What a <see cref="PartRole.Value"/> or <see cref="PartRole.Argument"/> part came to.</summary>
+    /// <summary>What a <see cref="PartRole.Value"/> part came to.</summary>
     public SExprBase Value
     {
         get
         {
-            NativeForms.Require(_node.Slot >= 0, $"{_node.Part.Name} is not a value: evaluate it with the context");
+            NativeForms.Require(IsValue, "{0} is not a value: evaluate it with the context", _node.Part.Name);
             return _call.Values[_node.Slot];
         }
     }
 
     /// <summary>
-    /// The error for a value that is not of the type the form takes, which underlines what was written for it.
+    /// The <see cref="Value"/> as the type the form takes, such as <c>As&lt;IntValue&gt;</c>. One of another type is an
+    /// error that underlines what was written for it and names the type expected.
     /// </summary>
-    /// <param name="expected">The type, as Lispish names it, such as Integer or String.</param>
     /// <param name="hint">What to do about it.</param>
-    public EvalException Mismatch(string expected, string hint) => Mismatch(Value, expected, hint);
+    public T As<T>(string hint) where T : SExprBase => Value as T ?? throw Mismatch(typeof(T), hint);
 
-    /// <summary>The same for what the form got by evaluating a part of code.</summary>
-    public EvalException Mismatch(SExprBase actual, string expected, string hint)
+    private EvalException Mismatch(Type type, string hint)
     {
-        var (name, part) = (_call.Name, _node.Part.Name);
-        var blame = new Blame(0, name, expected, actual) { Sort = "form", Hint = hint };
-        return new EvalException($"{name}: expected {expected} for {part}, got {actual.ToSyntax()}", Position)
+        var (name, part, actual) = (_call.Name, _node.Part.Name, Value);
+        var expected = NativeForms.NameOf(type);
+        // A big integer is an Integer too, so saying that one is expected would say nothing.
+        var tooBig = type == typeof(IntValue) && actual is BigIntValue;
+        var blame = new Blame(0, name, expected, actual)
         {
-            Explain = _ => blame.Explain(mapped: true)
+            Sort = "form",
+            Hint = hint,
+            Fault = tooBig
+                ? ("Number out of range",
+                    $"this is too {(((BigIntValue)actual).Value > BigInteger.Zero ? "large" : "small")}: "
+                    + $"{name} takes an Integer from {long.MinValue} to {long.MaxValue}")
+                : null
         };
+        var message = tooBig
+            ? $"{name}: {part} is out of range, got {actual.ToSyntax()}"
+            : $"{name}: expected {expected} for {part}, got {actual.ToSyntax()}";
+        return new EvalException(message, Position) { Explain = _ => blame.Explain(mapped: true) };
     }
 
     /// <summary>
     /// An error about what was written here, which is underlined. Say what is wrong, what to write under it, and what
     /// to do about it.
     /// </summary>
-    public EvalException Error(string message, string label, string hint, string title = "Bad argument") =>
-        _call.Error(Position, message, label, hint, title);
+    public EvalException Error(string message, string label, string hint) =>
+        new($"{_call.Name}: {message}", Position)
+        {
+            Explain = _ => new Diagnostic("Bad argument") { Primary = new Label(default, label), Hint = hint }
+        };
 }
 
 public readonly partial struct EvalContext
 {
-    /// <summary>The value of a part of code. A part that is a value has been evaluated already.</summary>
-    public SExprBase Eval(FormArgument argument) => Eval(Runnable(argument));
+    /// <summary>The value of a part: what a value came to, or else what the code of the part gives in this scope.</summary>
+    public SExprBase Eval(FormArgument argument) => argument.IsValue ? argument.Value : Eval(Runnable(argument));
 
-    /// <summary>Has a part of code evaluated in this scope, in place of the form.</summary>
-    public Step Tail(FormArgument argument) => Tail(Runnable(argument));
+    /// <summary>The same, with code evaluated in place of the form.</summary>
+    public Step Tail(FormArgument argument) =>
+        argument.IsValue ? Step.Value(argument.Value) : Tail(Runnable(argument));
 
     /// <summary>Evaluates parts in order, and gives the value of the last. None give nil.</summary>
     public SExprBase EvalBody(IReadOnlyList<FormArgument> body)
@@ -198,10 +217,14 @@ public readonly partial struct EvalContext
         Bind((Symbol)name.Code, value);
     }
 
+    /// <summary>Calls a function, such as one that was given to the form as a value, and gives what it returns.</summary>
+    public SExprBase Call(SExprBase function, params SExprBase[] arguments) =>
+        _evaluator.CallForForm(function, arguments);
+
     private static SExprBase Runnable(FormArgument argument)
     {
-        NativeForms.Require(argument.Role is PartRole.Code or PartRole.Deferred,
-            "only a part of code is evaluated: a value has been already, and data and names are not code");
+        NativeForms.Require(argument.Role == PartRole.Code,
+            "only a part of code is evaluated: data and names are not code");
         return argument.Code;
     }
 }
@@ -212,46 +235,76 @@ public sealed partial class Evaluator
     /// Gives this evaluator a form written in .NET. It is a form wherever it is written, so its name must not be one
     /// that means something already. Define it before evaluating code that uses it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The name is taken, or the parts cannot be matched.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The name is taken, the parts cannot be matched, or the signature does not agree with them.
+    /// </exception>
     public void DefineForm(NativeForm form)
     {
         ArgumentNullException.ThrowIfNull(form);
         var name = form.Name;
-        NativeForms.Require(name.Length > 0, $"a form's signature starts with ( and its name, not {form.Signature}");
-        NativeForms.Require(!_forms.Contains(name), $"there is a form named {name} already");
-        NativeForms.Require(!_global.TryLookup(name, out _), $"{name} is defined already, and a form would hide it");
+        NativeForms.Require(name.Length > 0, "a form's signature starts with ( and its name, not {0}", form.Signature);
+        NativeForms.Require(!_forms.Contains(name), "there is a form named {0} already", name);
+        NativeForms.Require(!_global.TryLookup(name, out _), "{0} is defined already, and a form would hide it", name);
         NativeForms.RequireMatchable(form.Parts);
+        NativeSignature.RequireAgreement(form);
         _forms = _forms.With(name, NativeForms.Descriptor(form));
     }
+
+    // What a native form calls. It does not know where the form is written, which the form's own catch adds.
+    internal SExprBase CallForForm(SExprBase function, SExprBase[] arguments) => IsFunction(function)
+        ? CallFromDotNet(function, arguments)
+        : throw new NotCallable(function);
+}
+
+// A value that a native form tried to call and cannot be, until the form says where it was written.
+internal sealed class NotCallable(SExprBase value) : Exception($"cannot call {value.ToSyntax()}")
+{
+    public SExprBase Value { get; } = value;
 }
 
 // What was written, matched against the parts. It depends only on the list, so is made once for each.
-internal sealed record NativeMatch(List Written, Dictionary<string, List<NativeNode>> Parts);
+internal sealed record NativeMatch(Dictionary<string, PartFound> Parts);
+
+// One part, and the items that matched it.
+internal sealed record PartFound(FormPart Part, List<NativeNode> Nodes);
 
 // One item: what matched it, what is inside it if it is a group or clause, and where its value is kept if it has one.
 internal sealed record NativeNode(FormPart Part, SExprBase Code, NativeMatch? Inside, int Slot);
 
+// The whole of a form as written: its parts, its values in the order written, and what may be a misspelled clause.
+internal sealed record NativeWriting(NativeMatch Match, List<NativeNode> Values, List<(Symbol Head, string Meant)> Suspects);
+
 // One run of a form: what was written, and what its values came to.
-internal sealed record NativeCall(string Name, List Written, SExprBase[] Values)
-{
-    public EvalException Error(SourcePosition at, string message, string label, string hint, string title)
-    {
-        var said = $"{Name}: {message}";
-        return new EvalException(said, at)
-        {
-            Explain = _ => new Diagnostic(title) { Primary = new Label(default, label), Hint = hint }
-        };
-    }
-}
+internal sealed record NativeCall(string Name, List Written, SExprBase[] Values);
 
 // Makes the descriptor that the evaluator runs a native form by.
 internal static class NativeForms
 {
     // Everything that whoever writes a form in .NET can get wrong is refused here. One that is met while the form is
-    // run is reported as a fault of the form's, at the form.
-    public static void Require([DoesNotReturnIf(false)] bool right, string otherwise)
+    // run is reported as a fault of the form's, at the form. The message is only made up when something is wrong.
+    public static void Require([DoesNotReturnIf(false)] bool right, string otherwise, object? of = null)
     {
-        if (!right) throw new InvalidOperationException(otherwise);
+        if (!right) throw new InvalidOperationException(of is null ? otherwise : string.Format(otherwise, of));
+    }
+
+    // What Lispish calls the types that a value can be asked to be.
+    public static string NameOf(Type type)
+    {
+        var name = type == typeof(IntValue) ? "Integer"
+            : type == typeof(DoubleValue) ? "Double"
+            : type == typeof(DecimalValue) ? "Decimal"
+            : type == typeof(StringValue) ? "String"
+            : type == typeof(CharacterValue) ? "Character"
+            : type == typeof(BooleanValue) ? "Boolean"
+            : type == typeof(KeywordValue) ? "Keyword"
+            : type == typeof(Symbol) ? "Symbol"
+            : type == typeof(List) ? "List"
+            : type == typeof(VectorValue) ? "Vector"
+            : type == typeof(MapValue) ? "Map"
+            : type == typeof(SetValue) ? "Set"
+            : null;
+        Require(name is not null, "As cannot ask for a {0}, which Lispish has no one name for", type.Name);
+        return name;
     }
 
     public static void RequireMatchable(IReadOnlyList<FormPart> parts)
@@ -261,21 +314,26 @@ internal static class NativeForms
         Require(!positional.SkipWhile(p => !p.Optional).Any(p => !p.Optional), "a required part follows an optional one");
         Require(!positional.SkipLast(1).Any(p => p.Repeats), "a part follows one that repeats, so would never be matched");
         foreach (var part in parts)
-            if (part.Parts is { } inside)
-                RequireMatchable(inside);
+        {
+            if (part.Parts is not { } inside) continue;
+            if (part.StartsAgain)
+                Require(!part.Repeats && inside.Count > 0
+                    && inside.All(p => p is { Positional: true, Optional: false, Repeats: false }),
+                    "the tuples {0} are written in one list, of parts that are each written every time", part.Name);
+            RequireMatchable(inside);
+        }
     }
 
     public static Evaluator.SpecialForm Descriptor(NativeForm form)
     {
         var name = form.Name;
-        var matched = new ConditionalWeakTable<List, Tuple<NativeMatch, List<NativeNode>>>();
+        var matched = new ConditionalWeakTable<List, NativeWriting>();
         var shape = new NativeShape(form);
 
-        Tuple<NativeMatch, List<NativeNode>> Match(List written)
+        NativeWriting Match(List written)
         {
             if (matched.TryGetValue(written, out var known)) return known;
-            var values = new List<NativeNode>();
-            var found = Tuple.Create(shape.Match(written, written.Rest, form.Parts, name, values), values);
+            var found = shape.Match(written);
             matched.AddOrUpdate(written, found);
             return found;
         }
@@ -284,21 +342,30 @@ internal static class NativeForms
         {
             Parts = form.Parts,
             Example = form.Example,
-            Check = (_, written) => Match(written),
+            IsNative = true,
+            Check = (context, written) =>
+            {
+                foreach (var (head, meant) in Match(written).Suspects)
+                    if (!context.Means(head))
+                        throw shape.UnknownClause(head, meant);
+            },
             Evaluate = (context, written) =>
             {
-                var (match, valued) = Match(written);
+                var writing = Match(written);
+                var valued = writing.Values;
+                var values = valued.Count == 0 ? [] : new SExprBase[valued.Count];
                 Exception fault;
                 try
                 {
-                    var values = valued.Count == 0 ? [] : new SExprBase[valued.Count];
-                    for (var i = 0; i < values.Length; i++)
-                        values[i] = valued[i].Part.Role == PartRole.Argument
-                            ? context.EvalArgument(valued[i].Code)
-                            : context.Eval(valued[i].Code);
-                    var step = form.Run(context, new FormCall(new NativeCall(name, written, values), match));
+                    for (var i = 0; i < values.Length; i++) values[i] = context.Eval(valued[i].Code);
+                    var step = form.Run(context, new FormCall(new NativeCall(name, written, values), writing.Match));
                     Require(step.Expression is not null, "its Run gave no Step: give Step.Value or a tail");
                     return step;
+                }
+                // What Call raised has no place of its own, as it was not written anywhere.
+                catch (EvalException e) when (!e.Position.IsKnown && written.Position.IsKnown)
+                {
+                    throw e.At(written.Position);
                 }
                 catch (Exception e) when (Evaluator.IsUnexpected(e))
                 {
@@ -306,7 +373,25 @@ internal static class NativeForms
                 }
 
                 // Out of the catch, so that the stack says where it was raised.
+                if (fault is NotCallable not) throw Uncallable(name, not, written, valued, values);
                 throw Fault(name, fault, written.Position);
+            }
+        };
+    }
+
+    // Underlines what was written for the value, where the value that cannot be called is one of the form's.
+    private static EvalException Uncallable(
+        string name, NotCallable not, List written, List<NativeNode> valued, SExprBase[] values)
+    {
+        var index = Array.FindIndex(values, v => ReferenceEquals(v, not.Value));
+        var at = index >= 0 && valued[index].Code.Position.IsKnown ? valued[index].Code.Position : written.Position;
+        var described = Blame.Describe(not.Value);
+        return new EvalException($"{name}: {not.Message}, which is not a function", at)
+        {
+            Explain = _ => new Diagnostic("Not a function")
+            {
+                Primary = new Label(default, index >= 0 ? $"this is {described}" : $"{name} tried to call {described}"),
+                Hint = $"Give {name} a function, such as (lambda (x) x)."
             }
         };
     }

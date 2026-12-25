@@ -4,8 +4,6 @@ error: Unknown option
 1 │ (faulty :throws :nte)
   │                 ^^^^ faulty has no :nte option
 
-faulty is written:
-
-    (faulty how [:note text] (with x))
-
 Did you mean :note?
+
+    (faulty :throws :note)

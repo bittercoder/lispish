@@ -4,6 +4,20 @@ namespace Lispish;
 // is written, or at the macro's call if it was made by another macro.
 public sealed partial class Evaluator
 {
+    // An option of a name that is not one of those there are, underlined where it is written if that is known.
+    internal static Diagnostic UnknownOption(
+        string who, string word, IReadOnlyList<string> known, SourcePosition written)
+    {
+        var similar = Suggest.Similar(word, known);
+        return new Diagnostic("Unknown option")
+        {
+            Primary = new Label(written, $"{who} has no {word} option"),
+            Hint = Suggest.DidYouMean(similar)
+                ?? (known.Count == 1 ? $"Its only option is {known[0]}." : $"Its options are {Suggest.Join(known)}."),
+            Fixes = written.IsKnown ? FixEdits.Renames(written, word, similar) : []
+        };
+    }
+
     private void DefineSyntaxErrors()
     {
         // (%syntax-error part title message label hint [other other-label])
@@ -63,18 +77,7 @@ public sealed partial class Evaluator
             var cause = (args[3] as DotNetObject)?.Value as Exception;
             throw new EvalException($"{who}: unknown option {word}", default, cause)
             {
-                Explain = call =>
-                {
-                    var written = WordIn(call, word);
-                    var similar = Suggest.Similar(word, known);
-                    return new Diagnostic("Unknown option")
-                    {
-                        Primary = new Label(written, $"{who} has no {word} option"),
-                        Hint = Suggest.DidYouMean(similar)
-                            ?? (known.Count == 1 ? $"Its only option is {known[0]}." : $"Its options are {Suggest.Join(known)}."),
-                        Fixes = written.IsKnown ? FixEdits.Renames(written, word, similar) : []
-                    };
-                }
+                Explain = call => UnknownOption(who, word, known, WordIn(call, word))
             };
         });
 

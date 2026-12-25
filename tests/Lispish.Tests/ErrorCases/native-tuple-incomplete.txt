@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ native-tuple-incomplete.lsp:1:16
+  │
+1 │ (with-all (x 1 y)
+  │                ^ value is missing after this
+
+with-all is written:
+
+    (with-all (name value...) body...)
+
+For example: (with-all (x 1 y 2) (+ x y))

@@ -1,3 +1,5 @@
+using static Lispish.FormPart;
+
 namespace Lispish;
 
 /// <summary>
@@ -6,15 +8,10 @@ namespace Lispish;
 /// </summary>
 internal static class CoreFormParts
 {
-    public static FormPart Code(string written) => FormPart.Code(written);
+    // A form of the language evaluates its values itself, so they are marked as that.
+    public static FormPart Value(string written) => FormPart.Value(written) with { ByForm = true };
 
-    public static FormPart Value(string written) => FormPart.Value(written);
-
-    public static FormPart Argument(string written) => FormPart.Argument(written);
-
-    public static FormPart Data(string written) => FormPart.Data(written);
-
-    public static FormPart Binds(string written) => FormPart.Binds(written);
+    public static FormPart Argument(string written) => Value(written) with { GivenToMember = true };
 
     public static FormPart NameOrValue(string written) => Value(written) with { Special = PartSpecial.NameOrValue };
 
@@ -22,17 +19,19 @@ internal static class CoreFormParts
 
     public static FormPart Place(string written) => Value(written) with { Special = PartSpecial.Place };
 
-    public static FormPart Deferred(string written) => FormPart.Deferred(written);
+    public static FormPart Deferred(string written) => Code(written) with { IsDeferred = true };
 
     /// <summary>A part that is a list made of the parts given.</summary>
-    public static FormPart Group(string written, params FormPart[] parts) => Data(written) with { Parts = parts };
+    // Where there are more items than parts, the parts start again, as the names and values of let do.
+    public static FormPart Group(string written, params FormPart[] parts) =>
+        Data(written) with { Parts = parts, StartsAgain = true };
 
     /// <summary>The bindings of let and using, whose names are bound after them.</summary>
     public static FormPart Bindings(FormPart value) =>
         Group("list of names and values", Binds("name") with { BoundAfterNext = true }, value) with { PassesOnBinds = true };
 
     /// <summary>A list that starts with the word, of which there may be any number, wherever they are written.</summary>
-    public static FormPart Clause(string head, params FormPart[] after) =>
+    public static FormPart AnyClause(string head, params FormPart[] after) =>
         FormPart.Clause(head, after) with { Repeats = true };
 
     /// <summary>An option, which is what is written after the keyword, and is taken as it is written.</summary>
@@ -46,7 +45,7 @@ internal static class CoreFormParts
 
     // ---- the members of defclass, definterface, reify and defunion-types
 
-    private static readonly FormPart Attributes = Clause(":attributes",
+    private static readonly FormPart Attributes = AnyClause(":attributes",
         Group("[attribute...]", Data("type"), Code("[argument...]")));
 
     private static readonly FormPart MemberParameters = Binds("list of parameters") with
@@ -58,24 +57,24 @@ internal static class CoreFormParts
     public static readonly FormPart Method = Group("[member...]",
         Data("name"), MemberParameters, Attributes, Deferred("[body...]"));
 
-    private static FormPart Accessor(string kind) => Clause(kind, MemberParameters, Deferred("[body...]"));
+    private static FormPart Accessor(string kind) => AnyClause(kind, MemberParameters, Deferred("[body...]"));
 
     private static readonly FormPart[] Declared =
     [
-        Clause("method", Data("name"), MemberParameters, Data("returns"), Attributes, Deferred("[body...]")),
-        Clause("static", Data("name"), MemberParameters, Data("returns"), Attributes, Deferred("[body...]")),
-        Clause("constructor", MemberParameters, Attributes, Clause(":base", Code("[argument...]")), Deferred("[body...]")),
-        Clause("property", Data("name"), Attributes, Accessor("get"), Accessor("set"), Accessor("init"), Data("[type...]")),
-        Clause("event", Data("name"), Attributes, Accessor("add"), Accessor("remove"), Data("[type...]")),
-        Clause("field", Data("[rest...]"))
+        AnyClause("method", Data("name"), MemberParameters, Data("returns"), Attributes, Deferred("[body...]")),
+        AnyClause("static", Data("name"), MemberParameters, Data("returns"), Attributes, Deferred("[body...]")),
+        AnyClause("constructor", MemberParameters, Attributes, AnyClause(":base", Code("[argument...]")), Deferred("[body...]")),
+        AnyClause("property", Data("name"), Attributes, Accessor("get"), Accessor("set"), Accessor("init"), Data("[type...]")),
+        AnyClause("event", Data("name"), Attributes, Accessor("add"), Accessor("remove"), Data("[type...]")),
+        AnyClause("field", Data("[rest...]"))
     ];
 
     // The clauses that hold members, with what a clause that extends may hold besides, and the members written bare.
     private static FormPart[] MembersAnd(params FormPart[] extending) =>
     [
         Attributes,
-        Clause(":extends", [Data("type"), .. extending, .. Declared, Method]),
-        Clause(":implements", [Data("type"), .. Declared, Method]),
+        AnyClause(":extends", [Data("type"), .. extending, .. Declared, Method]),
+        AnyClause(":implements", [Data("type"), .. Declared, Method]),
         .. Declared
     ];
 
@@ -86,14 +85,14 @@ internal static class CoreFormParts
     /// <summary>The parts of reify, which alone has arguments for the base class's constructor in a clause.</summary>
     public static FormPart[] ReifyParts =>
     [
-        .. MembersAnd(Clause(":args", Argument("[argument...]"))),
+        .. MembersAnd(AnyClause(":args", Argument("[argument...]"))),
         Method with { Name = "clause", Optional = true }
     ];
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>
-    public static readonly FormPart Catch = Clause("catch",
+    public static readonly FormPart Catch = AnyClause("catch",
         Group("pattern", Data("type"), Code("[property and value...]")),
         Binds("name"), Code("[body...]"));
 
-    public static readonly FormPart Finally = Clause("finally", Code("[body...]"));
+    public static readonly FormPart Finally = AnyClause("finally", Code("[body...]"));
 }

@@ -8,27 +8,21 @@ public enum PartRole
 {
     /// <summary>
     /// Code that the form evaluates when and if it chooses, as often as it likes, or in a scope of its own. An await
-    /// there is refused, unless the form has a way of its own to wait.
+    /// there is refused.
     /// </summary>
     Code,
 
     /// <summary>
-    /// Evaluated once, in the order written, before the form does anything that depends on it. An await can be written
-    /// there, and is waited for before the form is run.
+    /// Evaluated once, before the form is run, in the order written and where the form is written, so it does not see
+    /// the names the form binds. An await can be written there.
     /// </summary>
     Value,
-
-    /// <summary>A <see cref="Value"/> given to a .NET member, where a cast also says which type the member is given.</summary>
-    Argument,
 
     /// <summary>Taken as written, such as a name, a type or quoted data.</summary>
     Data,
 
     /// <summary>A name, or a list of parameters or patterns, whose names are bound in what follows it.</summary>
-    Binds,
-
-    /// <summary>Code of a function that the form makes, which is run later.</summary>
-    Deferred
+    Binds
 }
 
 // What a part of a core form is besides its role, which a form that is added has no need of yet.
@@ -70,7 +64,7 @@ public sealed record FormPart(string Name)
     // the number of parts is right. Those are only looked for once something has failed, and include other names for a
     // part, such as expr, which are too likely to be a variable's to refuse.
     /// <summary>The word for it in the signature, where writing that word before the part is a mistake to point out.</summary>
-    public string? Word { get; init; }
+    internal string? Word { get; init; }
 
     /// <summary>Whether it may be left out. No part that must be written may follow one that may be left out.</summary>
     public bool Optional { get; init; }
@@ -83,12 +77,24 @@ public sealed record FormPart(string Name)
 
     internal PartSpecial Special { get; init; }
 
+    // For a Value of a form of the language, which evaluates it itself when it comes to it, and so may let it see what
+    // was bound before it, as do and using do. It is only an async function that evaluates it first.
+    internal bool ByForm { get; init; }
+
+    // For a Value given to a .NET member, where a cast also says which type the member is given.
+    internal bool GivenToMember { get; init; }
+
+    // For Code of a function that the form makes, which is run later.
+    internal bool IsDeferred { get; init; }
+
+    // For a group whose parts are written over and over in one list, as (name value name value).
+    internal bool StartsAgain { get; init; }
+
     // A clause and an option are named as they are written, as in catch, :extends and :blame.
     internal PartPlacement Placement { get; init; }
 
-    // What a list written here is made of. For a clause, it is what follows the word it starts with. For another group,
-    // where there are more items than parts and none repeats, they start again, as in (name value name value). What is
-    // written here other than as a list has the role.
+    // What a list written here is made of. For a clause, it is what follows the word it starts with. What is written
+    // here other than as a list has the role.
     internal IReadOnlyList<FormPart>? Parts { get; init; }
 
     // For a group whose names are bound in what follows it, as the bindings of let are.
@@ -112,17 +118,11 @@ public sealed record FormPart(string Name)
     /// <summary>Evaluated once, before the form is run. See <see cref="PartRole.Value"/>.</summary>
     public static FormPart Value(string written) => Written(PartRole.Value, written);
 
-    /// <summary>A value given to a .NET member. See <see cref="PartRole.Argument"/>.</summary>
-    public static FormPart Argument(string written) => Written(PartRole.Argument, written);
-
     /// <summary>Taken as it is written. See <see cref="PartRole.Data"/>.</summary>
     public static FormPart Data(string written) => Written(PartRole.Data, written);
 
     /// <summary>A name that the form binds. See <see cref="PartRole.Binds"/>.</summary>
     public static FormPart Binds(string written) => Written(PartRole.Binds, written);
-
-    /// <summary>Code that is run later, by a function the form makes. See <see cref="PartRole.Deferred"/>.</summary>
-    public static FormPart Deferred(string written) => Written(PartRole.Deferred, written);
 
     /// <summary>
     /// A list made of the parts given, each written once, as the (name from to) of a loop. What a <see cref="Binds"/>
@@ -130,6 +130,13 @@ public sealed record FormPart(string Name)
     /// </summary>
     public static FormPart Group(string name, params FormPart[] parts) =>
         Data(name) with { Parts = parts, PassesOnBinds = parts.Any(p => p.Role == PartRole.Binds) };
+
+    /// <summary>
+    /// One list in which the parts given are written over and over, as in (name value name value). Each time round is
+    /// one <see cref="FormCall"/> of <see cref="FormCall.EachInside"/>. Every one of the parts is written each time.
+    /// </summary>
+    public static FormPart Tuples(string name, params FormPart[] parts) =>
+        Group(name, parts) with { StartsAgain = true };
 
     /// <summary>
     /// A list that starts with the word, wherever it is written, such as (then result). It may be left out, and be

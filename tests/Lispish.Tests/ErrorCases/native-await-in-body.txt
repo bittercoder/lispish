@@ -4,4 +4,4 @@ error: Cannot await here
 5 │     (await (pause))))
   │     ^^^^^^^^^^^^^^^ for-range cannot wait for this
 
-Await it before the for-range, and use the name of the result: (let (result (await ...)) ...).
+for-range decides when this runs, and how often, so it cannot wait here. If the result is the same each time, await it before the for-range and use its name. If not, write the loop or the choice as a define-async function of your own.

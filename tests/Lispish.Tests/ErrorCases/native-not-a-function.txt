@@ -1,0 +1,7 @@
+error: Not a function
+  ┌─ native-not-a-function.lsp:1:13
+  │
+1 │ (twice-over 5 1)
+  │             ^ this is an Integer
+
+Give twice-over a function, such as (lambda (x) x).

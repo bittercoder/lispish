@@ -4,7 +4,7 @@ namespace Lispish.Extension.Tests;
 public class NativeFormErrorTests
 {
     private const string Written = "for-range is written:\n\n    " +
-        "(for-range (name from to) [:by step] body... (until test) (then result...))\n\n" +
+        "(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])\n\n" +
         "For example: (for-range (i 0 10) (print i))";
 
     private static EvalException Failing(string source)
@@ -51,6 +51,7 @@ public class NativeFormErrorTests
     {
         var error = Failing("(for-range (i 0 3) :byy 2 i)");
         Assert.Equal((":byy", "for-range has no :byy option"), Marked(error));
+        Assert.Single(error.Diagnostic.Fixes);
         Assert.Equal("for-range: unknown option :byy (line 1, column 20)", error.Message);
         Assert.Equal("Did you mean :by?", error.Diagnostic.Hint);
     }
@@ -113,6 +114,23 @@ public class NativeFormMistakeTests
         evaluator.EvalAll(before);
         return Assert.Throws<InvalidOperationException>(() => evaluator.DefineForm(form)).Message;
     }
+
+    [Fact]
+    public void ASignatureThatDoesNotAgreeWithThePartsIsRefused()
+    {
+        const string written = "the signature does not agree with the parts, which are written ";
+        Assert.Equal(written + "(mine [body...])",
+            Refused(Mine("(mine body...)", FormPart.Code("[body...]"))));
+        Assert.Equal(written + "(mine x [:by value] [(then y)])", Refused(Mine("(mine x (then y) [:by n])",
+            FormPart.Value("x"), FormPart.Option(":by", PartRole.Value), FormPart.Clause("then", FormPart.Code("y")))));
+        Assert.Equal(written + "(mine (a b...) [c...])", Refused(Mine("(mine (a b) c...)",
+            FormPart.Tuples("pairs", FormPart.Binds("a"), FormPart.Value("b")), FormPart.Code("[c...]"))));
+    }
+
+    [Fact]
+    public void TuplesOfPartsThatMayBeLeftOutAreRefused() => Assert.Equal(
+        "the tuples pairs are written in one list, of parts that are each written every time",
+        Refused(Mine("(mine (a [b]...))", FormPart.Tuples("pairs", FormPart.Binds("a"), FormPart.Value("[b]")))));
 
     private static NativeForm Mine(string signature, params FormPart[] parts) => new()
     {

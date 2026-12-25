@@ -17,19 +17,10 @@ public class NativeFormEditingTests
 
     private static string Checked(string source)
     {
-        var folder = Directory.CreateTempSubdirectory("lispish-native-").FullName;
-        try
-        {
-            var file = Path.Combine(folder, "main.lsp");
-            File.WriteAllText(file, source);
-            var said = new StringWriter();
-            Check.Run(file, said, said, make: Make);
-            return said.ToString().ReplaceLineEndings("\n");
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        using var folder = new ScriptFolder();
+        var said = new StringWriter();
+        Check.Run(folder.Write("main.lsp", source), said, said, make: Make);
+        return said.ToString().ReplaceLineEndings("\n");
     }
 
     [Fact]

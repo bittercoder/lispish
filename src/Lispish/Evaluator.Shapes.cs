@@ -138,14 +138,9 @@ public sealed partial class Evaluator
         else
             text = call is null ? $"{name} was not given what it takes" : $"this is not how {name} is written";
 
-        return new Diagnostic(title)
-        {
-            // A position of its own is only needed where it is not the whole form's.
-            Primary = new Label(mark == at ? default : mark, text),
-            ExpectedIntro = $"{name} is written:",
-            Expected = written,
-            Hint = advice ?? (example is null ? null : $"For example: {example}")
-        };
+        // A position of its own is only needed where it is not the whole form's.
+        return WrittenAs(title, name, written, new Label(mark == at ? default : mark, text),
+            advice ?? (example is null ? null : $"For example: {example}"));
 
         // "a message", "an event"; a name such as .Method is left as it is.
         static string Article(string part) =>
@@ -155,6 +150,10 @@ public sealed partial class Evaluator
             : part.EndsWith('s') && !part.Contains(' ') ? $"its {part}"
             : $"{("aeiou".Contains(part[0]) ? "an" : "a")} {part}";
     }
+
+    // What every form that is not written as it should be shows: what is wrong, and how it is written.
+    internal static Diagnostic WrittenAs(string title, string name, string written, Label primary, string? hint) =>
+        new(title) { Primary = primary, ExpectedIntro = $"{name} is written:", Expected = written, Hint = hint };
 
     // An error about the shape of a special form, or of one of its parts, which is underlined with the label.
     internal static EvalException Misshapen(

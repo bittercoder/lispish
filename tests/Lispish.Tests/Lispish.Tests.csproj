@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="..\Lispish.Extension.Tests\ForRange.cs" Link="ForRange.cs" />
     <Compile Include="..\Lispish.Extension.Tests\FaultyForm.cs" Link="FaultyForm.cs" />
+    <Compile Include="..\Lispish.Extension.Tests\OtherForms.cs" Link="OtherForms.cs" />
   </ItemGroup>
 
   <ItemGroup>

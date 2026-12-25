@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ native-tuples-not-a-list.lsp:1:11
+  │
+1 │ (with-all x
+  │           ^ this is not a list, as (name value...) is
+
+with-all is written:
+
+    (with-all (name value...) body...)
+
+For example: (with-all (x 1 y 2) (+ x y))

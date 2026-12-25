@@ -6,6 +6,6 @@ error: Too many parts
 
 for-range is written:
 
-    (for-range (name from to) [:by step] body... (until test) (then result...))
+    (for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])
 
 For example: (for-range (i 0 10) (print i))

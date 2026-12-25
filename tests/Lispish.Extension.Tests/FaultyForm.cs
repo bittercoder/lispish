@@ -8,7 +8,7 @@ public static class FaultyForm
 {
     public static NativeForm Form { get; } = new()
     {
-        Signature = "(faulty how [:note text] (with x))",
+        Signature = "(faulty how [:note text] [(with x)])",
         Doc = "Goes wrong in the way asked.",
         Example = "(faulty :throws)",
         Parts =

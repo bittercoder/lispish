@@ -6,7 +6,7 @@ public sealed partial class Evaluator
         expression is List { IsEmpty: false, First: Symbol { Package: null, Name: "cast" or "as" } };
 
     // An argument of a .NET member. A cast written there also says which type the member is given.
-    internal SExprBase EvalArgument(SExprBase argument, Environment env)
+    private SExprBase EvalArgument(SExprBase argument, Environment env)
     {
         // The cast may be what a macro writes.
         var code = TryExpandOnce(argument, env, out _) ? ExpandWhole(argument, env) : argument;

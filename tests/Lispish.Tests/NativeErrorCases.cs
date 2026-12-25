@@ -8,5 +8,7 @@ public static partial class ErrorCaseRunner
     {
         evaluator.DefineForm(ForRange.Form);
         evaluator.DefineForm(FaultyForm.Form);
+        evaluator.DefineForm(OtherForms.WithAll);
+        evaluator.DefineForm(OtherForms.TwiceOver);
     }
 }

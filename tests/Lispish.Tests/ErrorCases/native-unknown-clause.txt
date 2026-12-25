@@ -1,0 +1,10 @@
+error: Unknown clause
+  ┌─ native-unknown-clause.lsp:2:4
+  │
+2 │   (thne (print i)))
+  │    ^^^^ for-range has no thne clause
+
+Did you mean then?
+
+    (for-range (i 0 3)
+      (then (print i)))

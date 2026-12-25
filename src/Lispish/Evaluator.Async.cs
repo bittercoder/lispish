@@ -355,10 +355,10 @@ public sealed partial class Evaluator
             PerEvaluator<List, Refusing>.Set(form, this, known);
         }
 
-        if (known.Await is { } found) throw CannotAwaitThere(form, found.Position);
+        if (known.Await is { } found) throw CannotAwaitThere(form, descriptor, found.Position);
     }
 
-    private static EvalException CannotAwaitThere(List form, SourcePosition refused)
+    private static EvalException CannotAwaitThere(List form, SpecialForm descriptor, SourcePosition refused)
     {
         var name = ((Symbol)form.First).Name;
         return new EvalException($"await is not supported inside {name} yet", form.Position)
@@ -368,7 +368,12 @@ public sealed partial class Evaluator
             {
                 Primary = new Label(refused.IsKnown && refused != at && IsWrittenIn(form, refused) ? refused : default,
                     $"{name} cannot wait for this"),
-                Hint = $"Await it before the {name}, and use the name of the result: (let (result (await ...)) ...)."
+                // What a native form runs itself it may run many times, or not at all.
+                Hint = descriptor.IsNative
+                    ? $"{name} decides when this runs, and how often, so it cannot wait here. If the result is the same "
+                      + $"each time, await it before the {name} and use its name. If not, write the loop or the choice "
+                      + "as a define-async function of your own."
+                    : $"Await it before the {name}, and use the name of the result: (let (result (await ...)) ...)."
             }
         };
 
@@ -442,7 +447,7 @@ public sealed partial class Evaluator
             {
                 PartSpecial.NameOrValue => item is List,
                 PartSpecial.Place => IsMemberPlace(item),
-                _ => part.Role is PartRole.Value or PartRole.Argument
+                _ => part.Role == PartRole.Value
             });
 
     // (.Member object), where it is what is written to.
@@ -459,7 +464,7 @@ public sealed partial class Evaluator
         }
 
         if (part.Special == PartSpecial.Place) return ResolvePlaceAsync((List)item, part, at, env);
-        return part.Role == PartRole.Argument ? EvalArgumentAsync(item, env) : EvalAsync(item, env, tail: false);
+        return part.GivenToMember ? EvalArgumentAsync(item, env) : EvalAsync(item, env, tail: false);
     }
 
     // For the place of set!, add! and remove!, which may have an object and arguments of its own, which come first.
@@ -854,8 +859,9 @@ public sealed partial class Evaluator
                     PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, orUsing) : null,
                     _ => part.Role switch
                     {
-                        PartRole.Data or PartRole.Binds or PartRole.Deferred => null,
-                        PartRole.Value or PartRole.Argument when exceptValues => null,
+                        PartRole.Data or PartRole.Binds => null,
+                        PartRole.Code when part.IsDeferred => null,
+                        PartRole.Value when exceptValues => null,
                         _ => AwaitIn(item, orUsing)
                     }
                 };

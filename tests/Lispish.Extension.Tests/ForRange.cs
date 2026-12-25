@@ -2,7 +2,7 @@ namespace Lispish.Extension.Tests;
 
 /// <summary>
 /// An awkward native form, written with the public surface alone:
-/// <c>(for-range (name from to) [:by step] body... (until test) (then result...))</c>. It binds a name over a body
+/// <c>(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])</c>. It binds a name over a body
 /// that it evaluates as often as it likes, has an option and two clauses, carries on with its last clause in tail
 /// position, and refuses what it is given in its own words.
 /// </summary>
@@ -10,7 +10,7 @@ public static class ForRange
 {
     public static NativeForm Form { get; } = new()
     {
-        Signature = "(for-range (name from to) [:by step] body... (until test) (then result...))",
+        Signature = "(for-range (name from to) [:by step] [body...] [(until test)] [(then result...)])",
         Doc = "Evaluates the body with name bound to each whole number from from up to, not including, to. "
             + "It stops early once the test of until is true, and gives the last result of then, or nil.",
         Example = "(for-range (i 0 10) (print i))",
@@ -56,7 +56,5 @@ public static class ForRange
     }
 
     private static long Whole(FormArgument argument) =>
-        argument.Value is IntValue whole
-            ? whole.Value
-            : throw argument.Mismatch("Integer", "A range counts in whole numbers, as in (for-range (i 0 10) ...).");
+        argument.As<IntValue>("A range counts in whole numbers, as in (for-range (i 0 10) ...).").Value;
 }

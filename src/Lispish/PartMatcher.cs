@@ -19,10 +19,13 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
     public static (PartMatcher Matcher, int From) ForGroup(FormPart group) =>
         group.Placement == PartPlacement.Clause
             ? (new PartMatcher(group.Parts, startsAgain: false), 1)
-            : (new PartMatcher(group.Parts, startsAgain: true), 0);
+            : (new PartMatcher(group.Parts, group.StartsAgain), 0);
 
     private int _next; // the next positional part
     private FormPart? _option; // what the keyword just met says follows it
+
+    /// <summary>The option whose keyword was the item just matched, so that what comes next is for it.</summary>
+    public FormPart? Option => _option;
 
     public FormPart Next(SExprBase item)
     {

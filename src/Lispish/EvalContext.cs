@@ -78,16 +78,16 @@ public readonly partial struct EvalContext
     internal EvalContext(Evaluator evaluator, Environment scope) => (_evaluator, _scope) = (evaluator, scope);
 
     /// <summary>The value of an expression in this scope.</summary>
-    public SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
+    internal SExprBase Eval(SExprBase expression) => _evaluator.Eval(expression, _scope);
 
     /// <summary>Has an expression evaluated in this scope, in place of the form.</summary>
-    public Step Tail(SExprBase expression) => new(expression, _scope);
+    internal Step Tail(SExprBase expression) => new(expression, _scope);
 
     /// <summary>Evaluates a body, the last of it in place of the form. An empty one gives nil.</summary>
-    public Step TailBody(List body) => Tail(_evaluator.EvalAllButLast(body, _scope));
+    internal Step TailBody(List body) => Tail(_evaluator.EvalAllButLast(body, _scope));
 
     /// <summary>Evaluates a body and gives the value of the last of it. An empty one gives nil.</summary>
-    public SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
+    internal SExprBase EvalBody(List body) => Eval(_evaluator.EvalAllButLast(body, _scope));
 
     /// <summary>A new scope inside this one, which sees its names. What is bound in it is not seen outside.</summary>
     public EvalContext Child() => new(_evaluator, new Environment(_scope));
@@ -96,14 +96,14 @@ public readonly partial struct EvalContext
     /// Binds a name in this scope, as define does. For a name that only the form's own parts see, bind it in a
     /// <see cref="Child"/>.
     /// </summary>
-    public void Bind(Symbol name, SExprBase value)
+    internal void Bind(Symbol name, SExprBase value)
     {
         Evaluator.RequireBindable(name);
         _scope.Define(name.Name, value);
     }
 
-    // A value that is given to a .NET member, where a cast also says which type the member is given.
-    internal SExprBase EvalArgument(SExprBase argument) => _evaluator.EvalArgument(argument, _scope);
+    // Whether a name stands for something here: a binding, or a form.
+    internal bool Means(Symbol name) => _scope.TryLookup(name, out _) || _evaluator.FormOf(name) is not null;
 
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
     internal EvalException Misshapen(string message, List form) =>

@@ -118,9 +118,9 @@ public class FormDescriptionTests
         {
             Parts =
             [
-                CoreFormParts.Group("list of names and values", CoreFormParts.Data("name"), CoreFormParts.Code("value")),
-                CoreFormParts.Clause("also", CoreFormParts.Code("code...")),
-                CoreFormParts.Code("body...")
+                CoreFormParts.Group("list of names and values", FormPart.Data("name"), FormPart.Code("value")),
+                CoreFormParts.AnyClause("also", FormPart.Code("code...")),
+                FormPart.Code("body...")
             ]
         };
         using var evaluator = With(mine);
@@ -137,7 +137,7 @@ public class FormDescriptionTests
     {
         var mine = new Evaluator.SpecialForm("(mine (also code))", "A test's form.")
         {
-            Parts = [CoreFormParts.Clause("also", CoreFormParts.Code("code"))]
+            Parts = [CoreFormParts.AnyClause("also", FormPart.Code("code"))]
         };
         using var evaluator = With(mine);
         evaluator.EvalAll("(defmacro mac (v & more) v)");
@@ -154,7 +154,7 @@ public class FormDescriptionTests
     {
         using var evaluator = With(Evaluator.CheckedByParts(new("(mine thing [:with other] (also code)...)", "A test's form.")
         {
-            Parts = [CoreFormParts.Value("thing"), CoreFormParts.Option(":with"), CoreFormParts.Clause("also", CoreFormParts.Code("code"))],
+            Parts = [CoreFormParts.Value("thing"), CoreFormParts.Option(":with"), CoreFormParts.AnyClause("also", FormPart.Code("code"))],
             Evaluate = static (_, _) => Step.Value(new StringValue("ran"))
         }));
         Assert.Equal("\"ran\"", evaluator.EvalAll(source).ToSyntax());
