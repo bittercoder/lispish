@@ -49,7 +49,7 @@ case $2 in
         restored() {
             cat > "$work/Dockerfile" <<EOF
 FROM $prefix/lispish AS build
-COPY project.lsp ./
+COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore
 COPY . .
 

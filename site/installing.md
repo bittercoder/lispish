@@ -52,7 +52,7 @@ Make your program a [project](projects.md), restore it in the `lispish` image an
 
 ```dockerfile
 FROM ghcr.io/bittercoder/lispish:0.1 AS build
-COPY project.lsp lispish.lock.json ./
+COPY project.lsp lispish.lock.jso[n] ./
 RUN lispish restore --locked
 COPY . .
 
@@ -61,8 +61,11 @@ COPY --from=build /app .
 ```
 
 [`lispish restore`](projects.md#restoring) puts the project's NuGet packages in the folder, so the second image needs no
-SDK. Run `lispish restore` once yourself and commit `lispish.lock.json`, as the build copies it and `--locked` fails
-without it.
+SDK. Run `lispish restore` once yourself and commit `lispish.lock.json`. With `--locked`, the build fails if that file is
+missing or out of date.
+
+A project with no `:packages` has no lock file, and builds with the same Dockerfile. `lispish.lock.jso[n]` is a pattern,
+so `COPY` doesn't fail when nothing matches it.
 
 Restoring comes before the rest of the program is copied, so Docker only restores again when one of those two files
 changes. If you have a `nuget.config`, copy it with them. Keep a folder you restored on your own machine out of the
