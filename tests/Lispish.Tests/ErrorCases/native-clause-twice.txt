@@ -1,0 +1,11 @@
+error: Too many parts
+  ┌─ native-clause-twice.lsp:3:3
+  │
+3 │   (then (* i 2)))
+  │   ^^^^^^^^^^^^^^ for-range takes one then clause
+
+for-range is written:
+
+    (for-range (name from to) [:by step] body... (until test) (then result...))
+
+For example: (for-range (i 0 10) (print i))

@@ -1,0 +1,11 @@
+error: Unknown option
+  ┌─ native-unknown-keyword.lsp:1:17
+  │
+1 │ (faulty :throws :nte)
+  │                 ^^^^ faulty has no :nte option
+
+faulty is written:
+
+    (faulty how [:note text] (with x))
+
+Did you mean :note?

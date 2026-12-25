@@ -1,0 +1,9 @@
+error: Fault in a form
+  ┌─ native-absent-part.lsp:1:1
+  │
+1 │ (faulty :takes-note)
+  │ ^^^^^^^^^^^^^^^^^^^^ the code of faulty failed here
+
+nothing was written for :note, which may be left out or repeat: use Find, or All
+
+This is a fault in the .NET code that defines faulty, not in yours, so report it to whoever wrote the form.

@@ -1,0 +1,7 @@
+error: Cannot await here
+  ┌─ native-await-in-body.lsp:3:5
+  │
+3 │     (await (delay-async 1))))
+  │     ^^^^^^^^^^^^^^^^^^^^^^^ for-range cannot wait for this
+
+Await it before the for-range, and use the name of the result: (let (result (await ...)) ...).

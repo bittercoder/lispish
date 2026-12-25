@@ -103,3 +103,62 @@ public class NativeFormErrorTests
             "(try (for-range (i 0 3) :by 0 i) (catch System.Exception e (.Detail e)))").ToSyntax());
     }
 }
+
+/// <summary>What whoever writes a form is told when it is written wrongly.</summary>
+public class NativeFormMistakeTests
+{
+    private static string Refused(NativeForm form, string before = "")
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(before);
+        return Assert.Throws<InvalidOperationException>(() => evaluator.DefineForm(form)).Message;
+    }
+
+    private static NativeForm Mine(string signature, params FormPart[] parts) => new()
+    {
+        Signature = signature, Doc = "A test's form.", Example = signature, Parts = parts,
+        Run = static (_, _) => Step.Value(NilValue.Instance)
+    };
+
+    [Fact]
+    public void ANameThatIsTakenIsRefused()
+    {
+        Assert.Equal("there is a form named if already", Refused(Mine("(if x)", FormPart.Value("x"))));
+        Assert.Equal("map is defined already, and a form would hide it", Refused(Mine("(map x)", FormPart.Value("x"))));
+        Assert.Equal("mine is defined already, and a form would hide it",
+            Refused(Mine("(mine x)", FormPart.Value("x")), before: "(define mine 1)"));
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(ForRange.Form);
+        Assert.Equal("there is a form named for-range already",
+            Assert.Throws<InvalidOperationException>(() => evaluator.DefineForm(ForRange.Form)).Message);
+    }
+
+    [Fact]
+    public void ASignatureWithNoNameIsRefused() => Assert.Equal(
+        "a form's signature starts with ( and its name, not mine x", Refused(Mine("mine x", FormPart.Value("x"))));
+
+    [Fact]
+    public void PartsThatCannotBeMatchedAreRefused()
+    {
+        Assert.Equal("two parts of a list have one name",
+            Refused(Mine("(mine x x)", FormPart.Value("x"), FormPart.Code("x"))));
+        Assert.Equal("a required part follows an optional one",
+            Refused(Mine("(mine [x] y)", FormPart.Value("[x]"), FormPart.Code("y"))));
+        Assert.Equal("a part follows one that repeats, so would never be matched",
+            Refused(Mine("(mine x... y)", FormPart.Value("x..."), FormPart.Code("y"))));
+        Assert.Equal("a required part follows an optional one", Refused(
+            Mine("(mine (x y))", FormPart.Group("pair", FormPart.Value("[x]"), FormPart.Code("y")))));
+    }
+
+    [Fact]
+    public void AFaultInTheCodeOfAFormIsReportedAtTheForm()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(FaultyForm.Form);
+        var thrown = Assert.Throws<EvalException>(() => evaluator.EvalAll("\n  (faulty :throws)"));
+        Assert.Equal("faulty: the disk is full (line 2, column 3)", thrown.Message);
+        Assert.IsType<InvalidOperationException>(thrown.InnerException);
+        var misused = Assert.Throws<EvalException>(() => evaluator.EvalAll("(faulty :asks)"));
+        Assert.Equal("faulty: how is not a value: evaluate it with the context", misused.Detail);
+    }
+}

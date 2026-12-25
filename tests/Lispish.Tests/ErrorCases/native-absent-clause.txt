@@ -1,0 +1,9 @@
+error: Fault in a form
+  ┌─ native-absent-clause.lsp:1:1
+  │
+1 │ (faulty :takes-with)
+  │ ^^^^^^^^^^^^^^^^^^^^ the code of faulty failed here
+
+nothing was written for with, which may be left out or repeat: use FindInside, or EachInside
+
+This is a fault in the .NET code that defines faulty, not in yours, so report it to whoever wrote the form.

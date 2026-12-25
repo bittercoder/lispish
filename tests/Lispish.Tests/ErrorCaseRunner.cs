@@ -14,7 +14,8 @@ namespace Lispish.Tests;
 /// to-later or to-word, cli-publish- to lispish publish, writing out unless the name says
 /// to-project, to-file, to-inside-file or to-mine, and cli-new- to lispish new, with the words that its main.lsp has in a comment): one with one-file in its name is asked for its main.lsp, one with no-path in its name is asked for a file that is not there, and one with no-files a
 /// folder that holds nothing. The main.lsp of a name that starts with cli-line- is a command line in a comment, which is
-/// read as the programs read theirs, and what is said of it is shown. A case folder's other files, such as a lock file, are there
+/// read as the programs read theirs, and what is said of it is shown. A name that starts with native- is run with the forms
+/// of Lispish.Extension.Tests. A case folder's other files, such as a lock file, are there
 /// too, with $framework in them for the .NET that is running, which the output calls net11.0.
 /// </summary>
 public sealed record ErrorCase(string Name)
@@ -155,6 +156,8 @@ public static partial class ErrorCaseRunner
 
             Exception? escaped = null;
             using var evaluator = new Evaluator();
+            // The forms that an extension has given, written with the public surface alone.
+            if (@case.Name.StartsWith("native-", StringComparison.Ordinal)) NativeFormsOf(evaluator);
             // A function that a host has given, which throws what .NET might.
             evaluator.Define("host-fails", _ => throw new InvalidOperationException("the number is taken"));
             // As the defaults write them to standard error.
@@ -231,6 +234,9 @@ public static partial class ErrorCaseRunner
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    // Lispish.Duck.Tests compiles this file too, and has no native forms.
+    static partial void NativeFormsOf(Evaluator evaluator);
 
     // What a case is run with, by its name. It is chosen here rather than in what is run, so that a program has the
     // same stack to run in whatever commands there are: how deep one gets before it runs out decides what it says.

@@ -288,6 +288,7 @@ internal static class NativeForms
             Evaluate = (context, written) =>
             {
                 var (match, valued) = Match(written);
+                Exception fault;
                 try
                 {
                     var values = valued.Count == 0 ? [] : new SExprBase[valued.Count];
@@ -301,8 +302,11 @@ internal static class NativeForms
                 }
                 catch (Exception e) when (Evaluator.IsUnexpected(e))
                 {
-                    throw Fault(name, e, written.Position);
+                    fault = e;
                 }
+
+                // Out of the catch, so that the stack says where it was raised.
+                throw Fault(name, fault, written.Position);
             }
         };
     }
@@ -317,7 +321,7 @@ internal static class NativeForms
             {
                 Primary = new Label(default, $"the code of {name} failed here"),
                 Text = said,
-                Hint = $"This is a fault in the .NET code that defines {name} ({e.GetType().Name}), "
+                Hint = $"This is a fault in the .NET code that defines {name}, not in yours, "
                     + "so report it to whoever wrote the form."
             }
         };

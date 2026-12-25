@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ native-not-a-name.lsp:1:13
+  │
+1 │ (for-range (0 10) (print 0))
+  │             ^ this is not a name
+
+for-range is written:
+
+    (for-range (name from to) [:by step] body... (until test) (then result...))
+
+For example: (for-range (i 0 10) (print i))

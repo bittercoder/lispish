@@ -1,0 +1,11 @@
+error: Too many parts
+  ┌─ native-option-twice.lsp:1:27
+  │
+1 │ (for-range (i 0 10) :by 2 :by 3 (print i))
+  │                           ^^^ :by is already given
+
+for-range is written:
+
+    (for-range (name from to) [:by step] body... (until test) (then result...))
+
+For example: (for-range (i 0 10) (print i))

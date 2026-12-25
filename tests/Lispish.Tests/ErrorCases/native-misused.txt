@@ -1,0 +1,9 @@
+error: Fault in a form
+  ┌─ native-misused.lsp:1:1
+  │
+1 │ (faulty :asks)
+  │ ^^^^^^^^^^^^^^ the code of faulty failed here
+
+how is not a value: evaluate it with the context
+
+This is a fault in the .NET code that defines faulty, not in yours, so report it to whoever wrote the form.

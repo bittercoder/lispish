@@ -1,0 +1,11 @@
+error: Unknown option
+  ┌─ native-unknown-option.lsp:1:21
+  │
+1 │ (for-range (i 0 10) :byy 2
+  │                     ^^^^ for-range has no :byy option
+
+for-range is written:
+
+    (for-range (name from to) [:by step] body... (until test) (then result...))
+
+Did you mean :by?

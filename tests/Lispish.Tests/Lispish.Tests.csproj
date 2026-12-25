@@ -16,6 +16,12 @@
     <Content Include="..\parinfer-cases.json" Link="parinfer-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The native forms of the tests of the public surface, for the error cases to go wrong in. -->
+  <ItemGroup>
+    <Compile Include="..\Lispish.Extension.Tests\ForRange.cs" Link="ForRange.cs" />
+    <Compile Include="..\Lispish.Extension.Tests\FaultyForm.cs" Link="FaultyForm.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

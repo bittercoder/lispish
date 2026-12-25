@@ -1,0 +1,7 @@
+error: Bad argument
+  ┌─ native-zero-step.lsp:1:25
+  │
+1 │ (for-range (i 0 10) :by 0
+  │                         ^ this is 0
+
+Give :by a step that moves toward the end, such as 1 or -1.
