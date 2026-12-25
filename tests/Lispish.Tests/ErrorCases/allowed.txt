@@ -96,3 +96,5 @@ server-unknown-msg: one-error: the server's crash is reported, and its caller is
 try-bad: clr-name: the hint is code that names the .NET type to catch, which is how Lispish does this
 shape-instance-type: clr-name: the hint is code that names a .NET type with typeof, which is what instance? takes
 shape-using: clr-name: the hint is code that calls .NET, which is what using is for
+restore-no-project: location: there is no file to point into: the folder holds no project.lsp
+restore-no-project: caret: there is no file to underline: the folder holds no project.lsp

@@ -1,0 +1,7 @@
+error: Lock file out of date
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lispish.lock.json was not made for net11.0, which this Lispish runs on
+
+Run lispish restore without --locked with the same release of Lispish that restores here, and commit the lock file.

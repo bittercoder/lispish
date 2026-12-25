@@ -4,4 +4,6 @@ error: Lock file out of date
 3 │   (:packages ("Acme.Lispish" "2.0.0"))
   │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lispish.lock.json no longer matches :packages
 
+The package reference Acme.Lispish version has changed from [1.0.0, ) to [2.0.0, ).
+
 Run lispish restore without --locked to update it, and commit it.

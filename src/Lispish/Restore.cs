@@ -28,15 +28,9 @@ internal static class Restore
     /// <summary>Runs <c>lispish restore</c> and returns the exit code.</summary>
     public static int Run(string path, bool locked, TextWriter output, TextWriter errors, bool color = false)
     {
-        if (Project.Find(path) is not { } file)
-        {
-            errors.WriteLine($"error: There is no {Project.FileName} at {path}. "
-                + "Run lispish restore in the folder of a project, or name that folder.");
-            return 1;
-        }
-
         try
         {
+            if (Project.Find(path) is not { } file) throw NoProject(path);
             var project = Project.Read(file, needsMain: false);
             project.RequireRuntime();
             var count = project.Restore(locked);
@@ -52,6 +46,16 @@ internal static class Restore
             return 1;
         }
     }
+
+    private static EvalException NoProject(string path) =>
+        new($"restore: there is no {Project.FileName} at {path}", default)
+        {
+            Explain = _ => new Diagnostic("No project to restore")
+            {
+                Text = $"Looked for {Project.FileName} at: {path}",
+                Hint = "Run lispish restore in the folder of a project, or name that folder."
+            }
+        };
 
     /// <summary>
     /// Restores a project's packages into its folder, and returns how many the lock file holds, with those that others
@@ -78,11 +82,27 @@ internal static class Restore
             Copy(built, made);
             File.WriteAllText(Path.Combine(made, Note), JsonSerializer.Serialize(
                 new Made(Packages.Framework, project.Listed.ToDictionary(p => p.Id, p => p.Version), Hash(lockFile))));
+            Replace(folder, made, old);
+        });
+        return Count(lockFile);
+    }
+
+    private static void Replace(string folder, string made, string old)
+    {
+        try
+        {
             if (Directory.Exists(folder)) Directory.Move(folder, old);
             Directory.Move(made, folder);
             if (Directory.Exists(old)) Directory.Delete(old, recursive: true);
-        });
-        return Count(lockFile);
+        }
+        // Windows refuses to move a folder whose assemblies are loaded, and says only that access is denied.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new PackageException($"{FolderName} could not be replaced: {e.Message}", e)
+            {
+                Hint = "Stop any program that is running from it, and run lispish restore again."
+            };
+        }
     }
 
     /// <summary>
@@ -115,6 +135,13 @@ internal static class Restore
         var lockFile = LockFile(project);
         if (!File.Exists(lockFile)) return (null, $"{LockName} is missing");
         return Hash(lockFile) == made.Lock ? (main, null) : (null, $"{LockName} has changed since they were restored");
+    }
+
+    /// <summary>The frameworks that a lock file was made for.</summary>
+    public static IReadOnlyList<string> LockedFor(string lockFile)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(lockFile));
+        return [.. document.RootElement.GetProperty("dependencies").EnumerateObject().Select(target => target.Name)];
     }
 
     // How many packages a lock file holds, those listed and those they depend on.

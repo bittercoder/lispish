@@ -28,6 +28,9 @@ internal sealed record Project(
     /// <summary>The id and version of each package.</summary>
     public IReadOnlyList<(string Id, string Version)> Listed => [.. Packages.Select(p => (p.Id.Value, p.Version.Value))];
 
+    // Where the project starts, for what is missing from it.
+    private SExprBase Form { get; init; } = null!;
+
     // Where the :packages clause is, for an error in loading them.
     private SExprBase? PackagesClause { get; init; }
 
@@ -204,7 +207,7 @@ internal sealed record Project(
         var packages = found.GetValueOrDefault("packages");
         return new Project(name, requires, packages is null ? [] : ReadPackages(packages), MainFile(main, file, needsMain))
         {
-            File = file, RequiresWritten = written, PackagesClause = packages
+            File = file, RequiresWritten = written, PackagesClause = packages, Form = form.First
         };
     }
 
@@ -358,10 +361,15 @@ internal sealed record Project(
     /// <param name="locked">Whether to fail where the lock file would have to change.</param>
     public int Restore(bool locked)
     {
-        if (locked && Packages.Count > 0 && !System.IO.File.Exists(Lispish.Restore.LockFile(this)))
+        var lockFile = Lispish.Restore.LockFile(this);
+        if (locked && Packages.Count > 0 && !System.IO.File.Exists(lockFile))
             throw Refuse(PackagesClause!, $"restore: there is no {Lispish.Restore.LockName} to keep to", "No lock file",
                 $"there is no {Lispish.Restore.LockName} to keep to",
                 "Run lispish restore without --locked, and commit the file that it writes.");
+        // With nothing listed, restoring would remove the lock file.
+        if (locked && Packages.Count == 0 && System.IO.File.Exists(lockFile))
+            throw OutOfDate($"the project lists no packages, and {Lispish.Restore.LockName} no longer matches :packages",
+                "Run lispish restore without --locked to remove it, and commit that.");
         PackageException failed;
         try
         {
@@ -374,13 +382,26 @@ internal sealed record Project(
 
         // NU1004 is what NuGet says where locked mode would have to change the lock file.
         if (locked && failed.Reason.Contains("NU1004", StringComparison.Ordinal))
-            throw Refuse(PackagesClause!, $"restore: {Lispish.Restore.LockName} no longer matches :packages",
-                "Lock file out of date", $"{Lispish.Restore.LockName} no longer matches :packages",
-                "Run lispish restore without --locked to update it, and commit it.", cause: failed);
+        {
+            const string Update = "Run lispish restore without --locked to update it, and commit it.";
+            var framework = Lispish.Packages.Framework;
+            if (!Lispish.Restore.LockedFor(lockFile).Contains(framework))
+                throw OutOfDate($"{Lispish.Restore.LockName} was not made for {framework}, which this Lispish runs on",
+                    "Run lispish restore without --locked with the same release of Lispish that restores here, "
+                    + "and commit the lock file.", cause: failed);
+            // The first sentence of what NuGet says; the rest is about MSBuild's properties.
+            var said = failed.Reason.Split("NU1004: ")[^1].Split("The packages lock file")[0].Trim();
+            throw OutOfDate($"{Lispish.Restore.LockName} no longer matches :packages", Update, said, failed);
+        }
+
         throw Refuse(PackagesClause!, failed.Message, "Packages could not be restored", failed.Reason,
             failed.NeedsSdk ? "Install the .NET SDK, or make sure that dotnet is on the PATH." : failed.Hint,
             cause: failed);
     }
+
+    private EvalException OutOfDate(string reason, string hint, string? said = null, Exception? cause = null) =>
+        Refuse(PackagesClause ?? Form, $"restore: {reason}", "Lock file out of date", reason, hint, cause: cause,
+            text: said);
 
     private static EvalException Refuse(
         SExprBase at, string message, string title, string label, string? hint,

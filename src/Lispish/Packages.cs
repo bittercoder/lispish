@@ -30,7 +30,8 @@ internal static class Packages
     private static readonly Lock Loading = new();
     // What has been asked for, as it was written, such as 1.*.
     private static readonly Dictionary<string, string> References = new(StringComparer.OrdinalIgnoreCase);
-    // The version of every package that has been loaded, asked for or depended on. Whatever is restored later keeps to it.
+    // The version of every package that has put something into the process, asked for or depended on. Whatever is
+    // restored later keeps to it.
     private static readonly Dictionary<string, string> Loaded = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<AssemblyDependencyResolver> Resolvers = [];
 
@@ -89,12 +90,13 @@ internal static class Packages
         }
     }
 
-    // Whether this version is loaded: as it was asked for, or as it was chosen. Another one cannot be.
+    // Whether what is loaded will do: it was asked for so, or the version that was chosen is one that this allows.
     private static bool IsLoaded(string id, string version)
     {
         var asked = References.GetValueOrDefault(id);
         var chosen = Loaded.GetValueOrDefault(id);
-        if (new[] { asked, chosen }.Any(v => v is not null && Normalised(v) == Normalised(version))) return true;
+        if (asked is not null && PackageVersions.Normalised(asked) == PackageVersions.Normalised(version)) return true;
+        if (chosen is not null && PackageVersions.Allows(version, chosen)) return true;
         var existing = asked ?? chosen;
         if (existing is null) return false;
         throw new PackageException($"{id} {existing} is already loaded, so {version} cannot be")
@@ -149,17 +151,6 @@ internal static class Packages
         {
             throw new PackageException(e.Message, e);
         }
-    }
-
-    // 1.0, 1.0.0 and 1.0.0.0 are one version to NuGet, as are two that differ only after a +.
-    private static string Normalised(string version)
-    {
-        var plain = version.Split('+')[0].ToLowerInvariant();
-        var dash = plain.IndexOf('-');
-        var (numbers, label) = dash < 0 ? (plain, "") : (plain[..dash], plain[dash..]);
-        return System.Version.TryParse(numbers.Contains('.') ? numbers : numbers + ".0", out var parsed)
-            ? $"{parsed.Major}.{parsed.Minor}.{Math.Max(parsed.Build, 0)}.{Math.Max(parsed.Revision, 0)}{label}"
-            : plain;
     }
 
     /// <summary>
@@ -239,8 +230,8 @@ internal static class Packages
         using var held = Hold(Path.Combine(directory, "lock"));
 
         // A floating version, such as 1.*, can stand for something newer each time, so it is restored again. A lock file
-        // says which it stands for.
-        var floating = pinned is null && references.Values.Any(v => v.Contains('*'));
+        // says which it stands for, where it was made for all that is asked for.
+        var floating = references.Values.Any(v => v.Contains('*')) && !(pinned is not null && Covers(pinned, references));
         if (File.Exists(built) && !floating) return assembly;
 
         // A copy, as NuGet writes to it where it no longer matches, and only lispish restore writes to the project's.
@@ -261,6 +252,18 @@ internal static class Packages
         if (floating) File.Copy(restored, copied, overwrite: true);
         File.WriteAllText(built, "");
         return assembly;
+    }
+
+    // Whether a lock file was made for these references, so that NuGet keeps to it.
+    private static bool Covers(string lockFile, SortedDictionary<string, string> references)
+    {
+        using var document = JsonDocument.Parse(lockFile);
+        if (!document.RootElement.GetProperty("dependencies").TryGetProperty(Framework, out var locked)) return false;
+        var direct = locked.EnumerateObject()
+            .Where(p => p.Value.GetProperty("type").GetString() == "Direct")
+            .ToDictionary(p => p.Name, p => p.Value.GetProperty("requested").GetString(), StringComparer.OrdinalIgnoreCase);
+        return references.All(r => direct.TryGetValue(r.Key, out var requested)
+            && (!r.Value.Contains('*') || requested == $"[{r.Value}, )"));
     }
 
     // What the nuget.config files that apply say, as NuGet looks for them: in the folder and each one above it, then the
@@ -325,7 +328,7 @@ internal static class Packages
         var said = result.Value.Output + result.Value.Errors;
         var reasons = said.Split('\n')
             .Where(line => line.Contains(": error ", StringComparison.Ordinal))
-            .Select(line => line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Split(" [")[0].Trim())
+            .Select(line => WithoutProject(line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Trim()))
             // What NuGet leaves MSBuild to say of a reference that it could not read.
             .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
                 ? "NuGet could not read an id or a version, and did not say which"
@@ -334,6 +337,12 @@ internal static class Packages
             .ToArray();
         throw new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
     }
+
+    // MSBuild ends a line with the project it was building, in brackets. A version range has brackets too.
+    private static string WithoutProject(string reason) =>
+        reason.EndsWith(']') && reason.LastIndexOf(" [", StringComparison.Ordinal) is var at and >= 0
+            ? reason[..at].Trim()
+            : reason;
 
     private static bool HasSdk(string host, string directory) =>
         Run(host, ["--list-sdks"], directory) is { } listed
@@ -442,7 +451,7 @@ internal static class Packages
             throw;
         }
 
-        foreach (var (id, version, _) in resolved) Loaded[id] = version;
+        foreach (var (id, version, _) in resolved.Where(p => p.HasAssets)) Loaded[id] = version;
     }
 
     // Every package that was chosen, and whether it has an assembly or a native library to load.

@@ -9,7 +9,8 @@ namespace Lispish.Tests;
 /// <summary>
 /// A program in ErrorCases that goes wrong: one file, or a folder with a main.lsp or a project.lsp. The folder of a name
 /// that starts with restore- is given to lispish restore, with --locked if the name says locked, rather than run. A name
-/// with no-sdk in it is run as where there is no .NET SDK.
+/// with no-sdk in it is run as where there is no .NET SDK. A case folder's other files, such as a lock file, are there
+/// too, with $framework in them for the .NET that is running, which the output calls net11.0.
 /// </summary>
 public sealed record ErrorCase(string Name)
 {
@@ -115,12 +116,16 @@ public static partial class ErrorCaseRunner
         {
             var names = @case.Files.Select(f => Path.GetFileName(f)!).ToList();
             foreach (var file in @case.Files) File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
-            // A lock file that the case starts with.
-            var locked = Path.Combine(ErrorCase.Folder, @case.Name, Restore.LockName);
-            if (File.Exists(locked)) File.Copy(locked, Path.Combine(folder, Restore.LockName));
+            if (@case.IsFolder) CopyOthers(Path.Combine(ErrorCase.Folder, @case.Name), folder);
             foreach (var (name, text) in changed ?? new Dictionary<string, string>())
                 File.WriteAllText(Path.Combine(folder, name), text);
             var source = string.Join('\n', names.Select(n => File.ReadAllText(Path.Combine(folder, n))));
+            // A case that may run dotnet is given no package source, so that nothing waits on a network, and as long as
+            // dotnet may take on a busy machine.
+            var restores = @case.Name.StartsWith("restore-", StringComparison.Ordinal) || Restoring().IsMatch(source);
+            if (restores)
+                File.WriteAllText(Path.Combine(folder, "nuget.config"),
+                    "<configuration><packageSources><clear /></packageSources></configuration>");
 
             var shown = new StringWriter();
             var background = new ConcurrentQueue<Exception>();
@@ -135,7 +140,9 @@ public static partial class ErrorCaseRunner
                 lock (shown) text = shown.ToString();
                 text = text.ReplaceLineEndings("\n").TrimEnd('\n')
                     .Replace("/private" + folder + Path.DirectorySeparatorChar, "")
-                    .Replace(folder + Path.DirectorySeparatorChar, "");
+                    .Replace(folder + Path.DirectorySeparatorChar, "")
+                    .Replace(folder, ".")
+                    .Replace(Packages.Framework, "net11.0");
                 // How deep the stack goes depends on the machine that runs it.
             text = Times().Replace(Depth().Replace(text, "after N nested calls"), "(N times)");
             return Redefined().Replace(Pid().Replace(text, "#<pid N>"), "$1");
@@ -176,7 +183,7 @@ public static partial class ErrorCaseRunner
                         ? Restore.Run(folder, @case.Name.Contains("locked"), new Writer(Say), new Writer(Say))
                         : Script.Run(Path.Combine(folder, names[0]), [], new Writer(Say), evaluator),
                     TaskCreationOptions.LongRunning);
-                if (!run.Wait(TimeSpan.FromSeconds(30))) Say("(the program did not finish)");
+                if (!run.Wait(TimeSpan.FromSeconds(restores ? 300 : 30))) Say("(the program did not finish)");
             }
             catch (AggregateException e)
             {
@@ -221,6 +228,20 @@ public static partial class ErrorCaseRunner
         }
     }
 
+    private static void CopyOthers(string from, string to)
+    {
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            if (file.EndsWith(".lsp", StringComparison.Ordinal)) continue;
+            var copy = Path.Combine(to, Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.WriteAllText(copy, File.ReadAllText(file).Replace("$framework", Packages.Framework));
+            // What is beside the note of a restored folder, which is looked for and, in these cases, never loaded.
+            if (Path.GetFileName(file) == "restored.json")
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(copy)!, Packages.MainAssembly), "");
+        }
+    }
+
     private static IEnumerable<Exception> Chain(Exception? e)
     {
         for (; e is not null; e = e.InnerException) yield return e;
@@ -249,6 +270,7 @@ public static partial class ErrorCaseRunner
 
     // A type that is made again in the same process is numbered.
     [GeneratedRegex(@"(LispishDefined\.\w+?)_v\d+")] private static partial Regex Redefined();
+    [GeneratedRegex(@"\(package\b|:packages")] private static partial Regex Restoring();
     [GeneratedRegex(@"#<pid \d+>")] private static partial Regex Pid();
     [GeneratedRegex(@"after \d+ nested calls")] private static partial Regex Depth();
     [GeneratedRegex(@"\(\d{3,} times\)")] private static partial Regex Times();

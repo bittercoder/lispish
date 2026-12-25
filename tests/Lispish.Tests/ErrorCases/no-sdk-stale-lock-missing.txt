@@ -1,0 +1,7 @@
+error: Packages could not be loaded
+  ┌─ project.lsp:3:3
+  │
+3 │   (:packages ("Acme.Lispish" "1.0.0"))
+  │   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ lispish.lock.json is missing, and there is no .NET SDK here to restore them
+
+Run lispish restore where the .NET SDK is installed, and copy the project folder here with lispish.lock.json and .lispish.

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dependencies": {
+    "$framework": {
+      "Acme.Lispish": {
+        "type": "Direct",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "aGFzaA=="
+      }
+    }
+  }
+}

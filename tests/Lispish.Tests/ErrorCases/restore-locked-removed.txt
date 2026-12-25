@@ -1,0 +1,7 @@
+error: Lock file out of date
+  ┌─ project.lsp:1:2
+  │
+1 │ (project todo
+  │  ^^^^^^^ the project lists no packages, and lispish.lock.json no longer matches :packages
+
+Run lispish restore without --locked to remove it, and commit that.

@@ -201,6 +201,8 @@ public class RestoreTests(Feed feed) : IClassFixture<Feed>
         Assert.Contains("restoring packages needs the .NET SDK, and there is none here", errors);
     }
 
+    private static string Refers(string id, string version) => $"<PackageReference Include=\"{id}\" Version=\"{version}\" />";
+
     private string Versioned(string name, string version) =>
         $$"""namespace {{feed.Id}}; public static class {{name}} { public static string Version => "{{version}}"; }""";
 
@@ -266,5 +268,79 @@ public class RestoreTests(Feed feed) : IClassFixture<Feed>
         Assert.Equal((0, ""), (code, errors));
         feed.Write("layers/app.lsp", Greet);
         Assert.Equal((0, "hello Ada", ""), Run("layers", NoSdk("layers-cache")));
+    }
+
+    [PackageFact]
+    public void A_floating_version_or_a_range_that_the_loaded_dependency_satisfies_is_let_through()
+    {
+        feed.Write("satisfied/app.lsp", $"""
+            (package "{feed.Greeter}" "1.0.0")
+            (package "{feed.Words}" "1.*")
+            (package "{feed.Words}" "[1.0.0]")
+            (package "{feed.Words}" "[1.0,2.0)")
+            (package "{feed.Words}" "*")
+            (System.Console:WriteLine "through")
+            (package "{feed.Words}" "2.*")
+            """);
+        var (code, output, errors) = feed.Lispish("satisfied", ["app.lsp"]);
+        Assert.Equal((1, "through"), (code, output));
+        Assert.Contains($"{feed.Words} 1.0.0 is already loaded", errors);
+        Assert.Contains("app.lsp:7:1", errors);
+    }
+
+    [PackageFact]
+    public void A_dependency_with_nothing_to_load_does_not_hold_back_another_version()
+    {
+        var meta = $"{feed.Id}.Meta";
+        var whole = $"{feed.Id}.Whole";
+        feed.Pack(meta, "1.0.0", "", Refers(feed.Words, "1.0.0"), "<IncludeBuildOutput>false</IncludeBuildOutput>");
+        feed.Pack(meta, "2.0.0", "", Refers(feed.Words, "1.0.0"), "<IncludeBuildOutput>false</IncludeBuildOutput>");
+        feed.Pack(whole, "1.0.0", Versioned("Whole", "1.0.0"),
+            Refers(meta, "1.0.0"));
+        feed.Write("meta/app.lsp", $"""
+            (package "{whole}" "1.0.0")
+            (package "{meta}" "2.0.0")
+            (System.Console:WriteLine {feed.Id}.Whole:Version)
+            """);
+        Assert.Equal((0, "1.0.0", ""), feed.Lispish("meta", ["app.lsp"]));
+    }
+
+    [PackageFact]
+    public void A_floating_version_that_the_lock_file_does_not_hold_is_looked_for_each_time()
+    {
+        var id = $"{feed.Id}.Unlocked";
+        feed.Pack(id, "1.0.0", Versioned("Unlocked", "1.0.0"));
+        Make("uncovered", $"(System.Console:WriteLine {feed.Id}.Unlocked:Version)", (feed.Words, "1.0.0"));
+        Assert.Equal(0, Restore("uncovered").Code);
+        // Added to the project since it was restored.
+        feed.Write("uncovered/project.lsp", Project((feed.Words, "1.0.0"), (id, "1.*")));
+        Assert.Equal((0, "1.0.0", ""), Run("uncovered"));
+        feed.Pack(id, "1.1.0", Versioned("Unlocked", "1.1.0"));
+        Assert.Equal((0, "1.1.0", ""), Run("uncovered"));
+    }
+
+    [PackageFact]
+    public void Locked_keeps_the_lock_file_of_a_project_that_lists_nothing_now()
+    {
+        var folder = Make("emptied", "", (feed.Words, "1.0.0"));
+        Assert.Equal(0, Restore("emptied").Code);
+        feed.Write("emptied/project.lsp", $"(project app (:lispish \"{LispishVersion.Current}\") (:main \"app.lsp\"))");
+
+        var (code, _, errors) = Restore("emptied", "--locked");
+        Assert.Equal(1, code);
+        Assert.Contains("lispish.lock.json no longer matches :packages", errors);
+        Assert.True(File.Exists(Path.Combine(folder, Lock)));
+    }
+
+    [PackageFact]
+    public void A_folder_that_cannot_be_replaced_says_to_stop_what_uses_it()
+    {
+        var folder = Make("held", "", (feed.Words, "1.0.0"));
+        // A file where the folder goes, which cannot be moved over, as a folder in use cannot be on Windows.
+        feed.Write("held/.lispish/packages", "");
+        var (code, _, errors) = Restore("held");
+        Assert.Equal(1, code);
+        Assert.Contains(".lispish/packages could not be replaced", errors);
+        Assert.Contains("Stop any program that is running from it", errors);
     }
 }

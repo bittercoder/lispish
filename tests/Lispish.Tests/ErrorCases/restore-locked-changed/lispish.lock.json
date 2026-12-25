@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "net11.0": {
+    "$framework": {
       "Acme.Lispish": {
         "type": "Direct",
         "requested": "[1.0.0, )",

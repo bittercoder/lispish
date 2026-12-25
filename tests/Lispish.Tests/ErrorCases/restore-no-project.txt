@@ -1,0 +1,5 @@
+error: No project to restore
+
+Looked for project.lsp at: .
+
+Run lispish restore in the folder of a project, or name that folder.
