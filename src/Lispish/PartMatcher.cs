@@ -1,0 +1,63 @@
+namespace Lispish;
+
+/// <summary>
+/// Says which part of a form each item written in it is, taking them one after another. Macro expansion and what makes
+/// await work both go by this, so they agree on what is code.
+/// </summary>
+internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
+{
+    // A form that says nothing of its parts is taken to be code all through, as is one it has not been told of.
+    private static readonly FormPart Undescribed = new("part") { Repeats = true };
+
+    // What is written beyond the parts, and a keyword that an option is written after.
+    private static readonly FormPart Data = new("data") { Role = PartRole.Data };
+
+    private int _next; // the next positional part
+    private FormPart? _option; // what the keyword just met says follows it
+
+    public FormPart Next(SExprBase item)
+    {
+        if (parts is null) return Undescribed;
+        if (_option is { } option)
+        {
+            _option = null;
+            return option;
+        }
+
+        if (item is KeywordValue keyword)
+        {
+            foreach (var part in parts)
+                if (part.Keyword == keyword.Name)
+                {
+                    _option = part;
+                    return Data;
+                }
+        }
+        else if (item is List { IsEmpty: false } list && list.First is Symbol or KeywordValue)
+        {
+            foreach (var part in parts)
+                if (part.Head is { } head && Starts(list.First, head))
+                    return part;
+        }
+
+        while (_next < parts.Count && !parts[_next].Positional) _next++;
+        if (_next == parts.Count)
+        {
+            if (!startsAgain) return Data;
+            _next = 0;
+            while (_next < parts.Count && !parts[_next].Positional) _next++;
+            if (_next == parts.Count) return Data;
+        }
+
+        var found = parts[_next];
+        if (!found.Repeats) _next++;
+        return found;
+    }
+
+    private static bool Starts(SExprBase first, string head) => first switch
+    {
+        Symbol symbol => symbol.Name == head,
+        KeywordValue keyword => head.Length == keyword.Name.Length + 1 && head[0] == ':' && head.EndsWith(keyword.Name, StringComparison.Ordinal),
+        _ => false
+    };
+}

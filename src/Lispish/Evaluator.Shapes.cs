@@ -34,7 +34,7 @@ public sealed partial class Evaluator
     internal static IEnumerable<string> OtherShapeNames => Shapes.Keys.Concat(Examples.Keys);
 
     private static Shape? ShapeOf(SpecialForm form) =>
-        (form.UndescribedArity?.Names ?? form.Parts?.Select(p => p.Name).ToArray()) is { } names
+        (form.Arity?.Names ?? form.Parts?.Where(p => p.Positional).Select(p => p.Name).ToArray()) is { } names
             ? new(names, form.Fewest, form.Most)
             : null;
 

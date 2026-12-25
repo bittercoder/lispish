@@ -23,6 +23,29 @@ internal enum Redefinition
 }
 
 /// <summary>
+/// How a special form is run in an async function when there is something to wait for. Most are given no way of their
+/// own: what their parts say is a value is waited for first, and the form is then run as it is anywhere else.
+/// </summary>
+internal enum Waiting
+{
+    ForValues,
+    Await,
+    If,
+    Cond,
+    And,
+    Or,
+    Do,
+    Let,
+    Try,
+    Using,
+    CheckOnError,
+    Require,
+    Dictionary,
+    HashSet,
+    Reify
+}
+
+/// <summary>
 /// What a special form's evaluation comes to: its value, or an expression to be evaluated in its place. The expression
 /// is in tail position if the form was, so a form loops without recursing. An <see cref="EvalContext"/> makes the latter.
 /// </summary>

@@ -52,22 +52,22 @@ public class FormDescriptionTests
         Assert.Equal(parts, string.Join(" ", Evaluator.CoreForms.Find(name)!.Parts!.Select(p =>
             p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + (p.Optional ? "?" : ""))));
 
-    // Forms that a flat list of parts would not tell the truth of say only how many there are.
+    // Forms that the names and number of parts would not tell the truth of say how many there are besides.
     [Theory]
-    [InlineData("define")]
-    [InlineData("cond")]
-    [InlineData("defexception")]
-    [InlineData("import")]
-    [InlineData("require")]
-    [InlineData("module")]
-    [InlineData("raise-error")]
-    [InlineData("reflect")]
-    [InlineData("types")]
-    public void AFormThatPartsCannotDescribeHasNone(string name)
+    [InlineData("define", "name:Binds value:Value")]
+    [InlineData("cond", "test-and-result*:Code")]
+    [InlineData("defexception", "name:Data rest*:Data")]
+    [InlineData("import", "type-or-namespace*:Data")]
+    [InlineData("require", "path:NameOrValue as:Data refer:Data rename:Data option*:Value")]
+    [InlineData("module", "name*:Data")]
+    [InlineData("raise-error", "message:Value blame:Data option*:Value")]
+    [InlineData("reflect", "type:Data option*:Value")]
+    [InlineData("types", "namespace:NameOrValue option*:Value")]
+    public void AFormSaysWhichOfItsPartsAreEvaluated(string name, string parts)
     {
         var form = Evaluator.CoreForms.Find(name)!;
-        Assert.Null(form.Parts);
-        Assert.NotNull(form.UndescribedArity);
+        Assert.Equal(parts, string.Join(" ", form.Parts!.Select(p =>
+            p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + ":" + p.Role)));
     }
 
     [Fact]
