@@ -55,6 +55,11 @@ internal sealed class SymbolResolver
     /// <summary>Whether the name starting at an offset is the head of a pattern, such as long or a defpattern.</summary>
     public bool IsPatternHead(int start) => _patternHeads.Contains(start);
 
+    private readonly HashSet<int> _notCalls = [];
+
+    /// <summary>Whether the list starting at an offset is a pattern, or the after of a receive, rather than a call.</summary>
+    public bool IsNotACall(int start) => _notCalls.Contains(start);
+
     private SymbolResolver()
     {
     }
@@ -73,7 +78,8 @@ internal sealed class SymbolResolver
         }
 
         var resolver = new SymbolResolver();
-        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads)
+        new Walker(text, new TextIndex(text), resolver._written, resolver._qualified, resolver._patternHeads,
+                resolver._notCalls)
             .WalkTopLevel(forms);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
@@ -117,7 +123,7 @@ internal sealed class SymbolResolver
     }
 
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
-        HashSet<int> patternHeads)
+        HashSet<int> patternHeads, HashSet<int> notCalls)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -162,6 +168,7 @@ internal sealed class SymbolResolver
         // (== value) and (dict key pattern...) hold expressions that are evaluated where the match is, not patterns.
         private void Pattern(SExprBase node, Scope scope, Scope clause)
         {
+            if (node is List { IsEmpty: false }) NotACall(node);
             switch (node)
             {
                 case Symbol { Name: "&" }: break;
@@ -194,6 +201,11 @@ internal sealed class SymbolResolver
                     break;
                 default: Walk(node, scope, top: false); break;
             }
+        }
+
+        private void NotACall(SExprBase list)
+        {
+            if (list.Position.IsKnown) notCalls.Add(index.Offset(list.Position));
         }
 
         private void Declare(SExprBase node, Scope scope, bool parameter = false)
@@ -356,18 +368,20 @@ internal sealed class SymbolResolver
                 case "flow" or "pipeline" when count >= 2:
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
-                    foreach (var item in items.Skip(2))
+                    if (head == "pipeline") Pipeline(items, 2, scope);
+                    else
                     {
-                        if (head == "flow") FlowClause(item, scope);
-                        else if (item is List) Walk(item, scope, top: false);
+                        var ids = NodeIds(items);
+                        foreach (var item in items.Skip(2)) FlowClause(item, ids, scope);
                     }
 
                     return true;
                 case "defstage" when count >= 2:
-                    // Only what :run is given is run; the rest of the entry is data.
+                    // What :args, :fn-arg and :opts are given is data; the rest of the entry is evaluated.
                     Reference(items[0], scope);
                     for (var i = 2; i + 1 < count; i += 2)
-                        if (items[i] is KeywordValue { Name: "run" }) Walk(items[i + 1], scope, top: false);
+                        if (items[i] is not KeywordValue { Name: "args" or "fn-arg" or "opts" })
+                            Walk(items[i + 1], scope, top: false);
                     return true;
                 case "defendpoints" when count >= 2:
                     Reference(items[0], scope);
@@ -466,6 +480,7 @@ internal sealed class SymbolResolver
             var end = items.Length;
             if ((end - 1) % 2 == 1 && items[end - 1] is List { IsEmpty: false, First: Symbol { Name: "after" } } after)
             {
+                NotACall(after);
                 WalkAll(after.Rest, scope);
                 end--;
             }
@@ -514,22 +529,60 @@ internal sealed class SymbolResolver
             }
         }
 
-        // The nodes and pipelines of a flow hold code; node ids, and the defaults and tunings, are data.
-        private void FlowClause(SExprBase item, Scope scope)
+        // The ids of a flow's nodes, those written and those given to a step of a pipeline with :id.
+        private static HashSet<string> NodeIds(SExprBase[] items)
         {
-            if (item is not List { Count: >= 2, First: Symbol { Name: var head } } list
-                || head is "defaults" or "on-error")
-                return;
-            var parts = list.ToArray();
-            if (head == "pipeline")
+            var ids = new HashSet<string>();
+            foreach (var clause in items.Skip(2).OfType<List>().Where(c => !c.IsEmpty))
             {
-                foreach (var part in parts.Skip(1).Where(p => p is List)) Walk(part, scope, top: false);
-                return;
+                if (clause.First is not Symbol { Name: var head }) continue;
+                if (head != "pipeline") ids.Add(head);
+                else
+                    foreach (var step in clause.Rest.OfType<List>())
+                    {
+                        var parts = step.ToArray();
+                        for (var i = 0; i + 1 < parts.Length; i++)
+                            if (parts[i] is KeywordValue { Name: "id" } && parts[i + 1] is Symbol id) ids.Add(id.Name);
+                    }
             }
 
-            // (id descriptor :in ref...), with a docstring before the descriptor perhaps.
-            var descriptor = parts[1] is StringValue ? 2 : 1;
-            if (descriptor < parts.Length) Walk(parts[descriptor], scope, top: false);
+            return ids;
+        }
+
+        // The source and the steps of a pipeline, all evaluated, but for the node that :in names.
+        private void Pipeline(SExprBase[] items, int from, Scope scope)
+        {
+            if (from < items.Length && items[from] is KeywordValue { Name: "in" }) from += 2;
+            WalkAll(items.Skip(from), scope);
+        }
+
+        // Node ids and the words that start clauses name nothing; what they are given is evaluated.
+        private void FlowClause(SExprBase item, HashSet<string> ids, Scope scope)
+        {
+            if (item is not List { Count: >= 2, First: Symbol { Name: var head } } list) return;
+            var parts = list.ToArray();
+            switch (head)
+            {
+                case "pipeline":
+                    Pipeline(parts, 1, scope);
+                    break;
+                case "defaults" or "on-error":
+                    for (var i = head == "defaults" ? 1 : 2; i + 1 < parts.Length; i += 2)
+                    {
+                        // The node that dead letters go to may be named bare.
+                        if (parts[i] is KeywordValue { Name: "dead-letter" } && parts[i + 1] is Symbol to
+                            && ids.Contains(to.Name))
+                            continue;
+                        Walk(parts[i + 1], scope, top: false);
+                    }
+
+                    break;
+                default:
+                    // (id descriptor :in ref...), with a docstring before the descriptor perhaps.
+                    var descriptor = parts[1] is StringValue ? 2 : 1;
+                    if (descriptor < parts.Length) Walk(parts[descriptor], scope, top: false);
+                    break;
+            }
         }
 
         // (verb route (parameter...) [ReturnType] [(:attributes ...)] body...); an option starts with a keyword.

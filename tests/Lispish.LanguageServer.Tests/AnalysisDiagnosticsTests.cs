@@ -149,6 +149,16 @@ public class AnalysisDiagnosticsTests
     [InlineData("(defstage twice :kind :stage :op :twice :run (lambda (x) (nope x)))")]
     [InlineData("(require lispish.testing :refer (deftest is))\n(deftest \"a\" (is (= 1 (nope))))")]
     [InlineData("(require lispish.testing :refer (deftest is throws?))\n(deftest \"a\" (is (throws? (nope))))")]
+    [InlineData("(flow work (defaults :buffer (nope)) (a (flow/source (list 1))))")]
+    [InlineData("(flow work (a (flow/source (list 1))) (on-error a :retry (nope)))")]
+    [InlineData("(defstage s :kind (nope) :op :s)")]
+    [InlineData("(defstage s :kind :stage :op (nope))")]
+    [InlineData("(defstage s :kind :stage :op :s :output (nope))")]
+    [InlineData("(defstage s :kind :stage :op :s :doc (nope))")]
+    [InlineData("(pipeline work nope (ch/map inc))")]
+    [InlineData("(flow work (pipeline nope (ch/map inc)))")]
+    [InlineData("(define (f) (match (nope) :else 0))")]
+    [InlineData("(define-async (f) (receive x (nope x)))")]
     public void AnUndefinedNameInTheBodyOfAFormIsAWarning(string text)
     {
         var found = Assert.Single(Of(text, "undefined-symbol"));
@@ -165,6 +175,8 @@ public class AnalysisDiagnosticsTests
     [InlineData("(define (f v) (match v (and x (? number?)) x (or 1 2) 2 (not nil) 3 _ 4))")]
     [InlineData("(defpattern positive (n) (list 'and (list '? 'pos?) n))\n(define (f v) (match v (positive n) n :else 0))")]
     [InlineData("(flow work (defaults :buffer 2) (a (flow/source (list 1))) (b (flow/map inc) :in a) (on-error b :retry 2))")]
+    [InlineData("(flow work (defaults :dead-letter errors) (a (flow/source (list 1))) (errors (flow/sink print) :in a))")]
+    [InlineData("(define items (list 1))\n(flow work (pipeline :in a (ch/map inc)) (a (flow/source items)))")]
     public void TheWordsOfAFormWithABodyAreNotUndefined(string text)
     {
         Assert.Empty(Of(text, "undefined-symbol"));
@@ -237,6 +249,31 @@ public class AnalysisDiagnosticsTests
         Assert.True(found.Count > 0, client.ToString());
         Assert.Equal([1, 2], found.Select(d => (int)d["range"]!["start"]!["line"]!).Order());
     }
+
+    // A pattern is no call, but what a match looks at and what its clauses give are.
+    [Theory]
+    [InlineData("(define (one a) a)\n(define (f) (match (one) :else 0))")]
+    [InlineData("(define (one a) a)\n(define (f v) (match v x (one)))")]
+    [InlineData("(define (one a) a)\n(define (f v) (match v x :when (one) x))")]
+    [InlineData("(define (one a) a)\n(define-async (f) (receive x (one)))")]
+    [InlineData("(define (one a) a)\n(define-async (f) (receive x x (after 10 (one))))")]
+    [InlineData("(define (f v) (match (first v v) :else 0))")]
+    [InlineData("(define (f v) (match v x (first x x)))")]
+    public void WhatAMatchLooksAtAndGivesIsCheckedForArity(string text) => Assert.Single(Of(text, "wrong-arity"));
+
+    [Theory]
+    [InlineData("(defrecord Point (x y))\n(define (f v) (match v (Point x) x (list (Point a) b) a :else 0))")]
+    [InlineData("(define (after a) a)\n(define-async (f) (receive (list :a x) x (after 10 1)))")]
+    public void APatternIsNotACall(string text) => Assert.Empty(Of(text, "wrong-arity"));
+
+    // What is evaluated in a form is a use of what it names.
+    [Theory]
+    [InlineData("(define (f) (let (n 2) (flow work (defaults :buffer n) (a (flow/source (list 1))))))")]
+    [InlineData("(define (f) (let (n 2) (flow work (a (flow/source (list 1))) (on-error a :retry n))))")]
+    [InlineData("(define (f) (let (k :stage) (defstage s :kind k :op :s)))")]
+    [InlineData("(define (f items) (pipeline work items (ch/map inc)))")]
+    [InlineData("(define (f) (let (items (list 1)) (flow work (pipeline items (ch/map inc)))))")]
+    public void AUseInAFlowIsSeen(string text) => Assert.Empty(Of(text, "unused"));
 
     // ---- unused
 

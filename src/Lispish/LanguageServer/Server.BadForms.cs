@@ -8,7 +8,7 @@ internal sealed partial class Server
     private static readonly HashSet<string> NotCalls =
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
-        "extend", "reify", "match", "receive", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
+        "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
         "quasiquote", "lambda", "async-lambda"
     ];
 

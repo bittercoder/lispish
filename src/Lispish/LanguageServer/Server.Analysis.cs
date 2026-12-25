@@ -31,8 +31,8 @@ internal sealed partial class Server
     // Forms whose list arguments are clauses or steps, not calls as written.
     private static readonly HashSet<string> ClauseHeads =
     [
-        "cond", "condp", "extend", "match", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "receive",
-        "select", "flow", "pipeline"
+        "cond", "condp", "extend", "->", "->>", "doto", "try", "catch", "defendpoints", "defserver", "select", "flow",
+        "pipeline"
     ];
 
     // Words that mark a part of a form rather than naming anything.
@@ -350,7 +350,7 @@ internal sealed partial class Server
     // Every call to a name that is written as one, leaving out lists that are clauses, and what is in opaque forms.
     // A call of a macro that the file defines or imports is yielded too, though what is inside it is not.
     private IEnumerable<(Node Call, SymbolResolver.Use Use)> CallSites(FileInfo file, string text, Syntax syntax,
-        Dictionary<int, SymbolResolver.Use> byStart, List<TextRange> opaque)
+        Dictionary<int, SymbolResolver.Use> byStart, SymbolResolver resolver, List<TextRange> opaque)
     {
         IEnumerable<(Node, SymbolResolver.Use)> Visit(List<Node> nodes, string? parentHead)
         {
@@ -368,7 +368,8 @@ internal sealed partial class Server
 
 
                 if (head is not null && (parentHead is null || !ClauseHeads.Contains(parentHead))
-                    && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && !HasSplice(text, node))
+                    && byStart.TryGetValue(head.Start, out var use) && !use.IsDeclaration && !HasSplice(text, node)
+                    && !resolver.IsNotACall(node.Start))
                     yield return (node, use);
                 foreach (var inner in Visit(node.Children, head is null ? null : text[head.Start..head.End])) yield return inner;
             }
@@ -381,7 +382,7 @@ internal sealed partial class Server
         SymbolResolver resolver, List<TextRange> opaque, Report add)
     {
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
-        foreach (var (call, use) in CallSites(file, text, syntax, byStart, opaque))
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
         {
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: false) is not { } signatures) continue;
             var given = call.Children.Count - 1;
@@ -395,7 +396,7 @@ internal sealed partial class Server
 
         // The functions of the core library.
         var skipped = opaque.Concat(Forms(text, syntax.Top, NotCalls.Contains)).ToList();
-        foreach (var (call, use) in CallSites(file, text, syntax, byStart, skipped))
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, skipped))
         {
             if (use.IsLocal || skipped.Any(o => o.Start <= call.Start && call.End <= o.End)
                 || file.Definitions.Any(d => d.Name == use.Name) || _crossFile.OriginOf(file, use.Name) is not null
@@ -536,7 +537,7 @@ internal sealed partial class Server
         var syntaxOf = new Dictionary<string, Syntax> { [file.Uri] = syntax };
 
         var calls = new List<(List<Node> Arguments, List<List<string>> Signatures)>();
-        foreach (var (call, use) in CallSites(file, text, syntax, byStart, opaque))
+        foreach (var (call, use) in CallSites(file, text, syntax, byStart, resolver, opaque))
             if (SignaturesOfCallee(file, text, use, resolver, syntaxOf, builtIns: true) is { } found)
                 calls.Add(([.. call.Children.Skip(1)], found));
         foreach (var member in MemberCalls(file, text, syntax, opaque, syntaxOf)) calls.Add((member.Arguments, member.Signatures));
