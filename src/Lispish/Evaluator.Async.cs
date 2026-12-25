@@ -674,34 +674,32 @@ public sealed partial class Evaluator
         return found;
     }
 
-    // ForAsync of ExpandWhole, which an await does each time, and so without a closure to allocate.
+    // Says, until disposed of, whether the macros being expanded are for code that EvalAsync runs.
+    private readonly ref struct Expanding
+    {
+        private readonly bool _outer;
+
+        public Expanding(bool forAsync)
+        {
+            _outer = _expandForAsync;
+            _expandForAsync = forAsync;
+        }
+
+        public void Dispose() => _expandForAsync = _outer;
+    }
+
+    // ExpandWhole for such code, which an await does each time, and so without a closure to allocate.
     internal SExprBase ExpandWholeForAsync(SExprBase code, Environment env)
     {
-        var outer = _expandForAsync;
-        _expandForAsync = true;
-        try
-        {
-            return ExpandWhole(code, env);
-        }
-        finally
-        {
-            _expandForAsync = outer;
-        }
+        using var expanding = new Expanding(true);
+        return ExpandWhole(code, env);
     }
 
     // Expands macros for code that is, or is not, evaluated by EvalAsync.
-    internal static T ForAsync<T>(bool forAsync, Func<T> expand)
+    private static T ForAsync<T>(bool forAsync, Func<T> expand)
     {
-        var outer = _expandForAsync;
-        _expandForAsync = forAsync;
-        try
-        {
-            return expand();
-        }
-        finally
-        {
-            _expandForAsync = outer;
-        }
+        using var expanding = new Expanding(forAsync);
+        return expand();
     }
 
     // (awaits? code) says whether there is an await in the code once its macros are expanded. A macro uses it to choose
