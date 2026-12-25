@@ -8,6 +8,7 @@ public class OtherFormTests
         evaluator.DefineForm(OtherForms.WithAll);
         evaluator.DefineForm(OtherForms.TwiceOver);
         evaluator.DefineForm(ForRange.Form);
+        evaluator.DefineForm(OtherForms.DefTwice);
         return evaluator;
     }
 
@@ -29,7 +30,24 @@ public class OtherFormTests
     [InlineData("(define x 10) (with-all (x 1 y x) y)", "10")]
     [InlineData("(twice-over (lambda (n) (* n n)) 3)", "81")]
     [InlineData("(twice-over inc 1)", "3")]
+    [InlineData("(def-twice width 21) (+ width 1)", "43")]
     public void TheyEvaluate(string source, string result) => Assert.Equal(result, Run(source));
+
+    // What the docs say of editing help, through the public surface alone.
+    [Fact]
+    public void TheEvaluatorsOwnFormatterIndentsTheBody() => Assert.Equal(
+        "\"(for-range (i 0 3)\\n  (print i))\\n\"",
+        Run("(format-code \"(for-range (i 0 3)\\n(print i))\")"));
+
+    [Fact]
+    public void CompletionAndSignatureHelpReadTheParts()
+    {
+        using var evaluator = Make();
+        const string source = "(for-range (index 0 3) (print ind";
+        Assert.Contains("index", new Completer(evaluator).Complete(source, source.Length).Items);
+        var line = new SignatureHelper(evaluator).At("(for-range (i 0 3) ", 19)!;
+        Assert.Equal(2, line.Active);
+    }
 
     [Fact]
     public void AValueIsExpandedWhereTheNamesAreNotYetBound() => Assert.Equal(

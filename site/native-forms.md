@@ -47,6 +47,7 @@ for one that may be left out. `Signature` has to agree with the parts, or `Defin
 | `FormPart.Value` | evaluated once, before `Run` |
 | `FormPart.Code` | code that `Run` evaluates when it chooses |
 | `FormPart.Binds` | a name that the form binds |
+| `FormPart.Defines` | a name that the form defines where the form is written, as `define` does |
 | `FormPart.Data` | taken as written |
 | `FormPart.Group` | a list made of other parts |
 | `FormPart.Tuples` | a list that repeats other parts, such as `(a 1 b 2)` |
@@ -58,6 +59,10 @@ A `Value` is evaluated where the form is written. It doesn't see the names that 
 In `Run`, `call["name"]` returns a part that was written once. `Find` returns `null` for one that was left out, and
 `All` returns one that repeats. `Inside`, `FindInside` and `EachInside` do the same for groups and clauses. For tuples,
 `EachInside` returns one item each time round.
+
+Editing help reads the parts too. `Completer` and `SignatureHelper`, given your evaluator, offer the form's names and
+clause words and mark the part at the cursor. `format-code` on your evaluator indents a part that repeats and is called
+`body`. Set `IsBody` on a part to change that.
 
 ## Running code
 
@@ -85,4 +90,4 @@ An exception your C# doesn't expect is reported at the form. A program can catch
 - An `await` works in a `Value` part. In a `Code` part it's an error, even in an async function.
 - A form's name has to be new to the evaluator. A program can still use it for a parameter, a local or a definition
   of its own. The name then means the program's binding.
-- Editors and `lispish check` don't load native forms yet.
+- The `lispish` command, including `lispish check`, and its editor support don't load native forms yet.
