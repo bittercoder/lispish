@@ -4,7 +4,7 @@ namespace Lispish;
 // code that catches one.
 public sealed partial class Evaluator
 {
-    private EvalException Unbound(Symbol symbol, Environment env, SourcePosition at) =>
+    internal EvalException Unbound(Symbol symbol, Environment env, SourcePosition at) =>
         new(UnboundMessage(symbol, env), at) { Explain = where => ExplainUnbound(symbol.Name, env, where) };
 
     // The .Method that was being called, what it was to be called on as written, and the type that turned out to be.

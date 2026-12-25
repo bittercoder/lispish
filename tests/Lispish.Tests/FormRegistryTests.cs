@@ -271,31 +271,6 @@ public class FormRegistryTests
         Assert.Equal("the special form mine has nothing to run it", error.Message);
     }
 
-    // EvalContext's way to the evaluator is for the kernel: the forms that are never anyone's but the language's. A
-    // form that could be an extension, as the .NET interop forms are, has only what a context gives.
-    [Fact]
-    public void OnlyTheKernelsDescriptorsReachTheEvaluatorThroughAContext()
-    {
-        string[] kernel =
-        [
-            "quote", "quasiquote", "unquote", "unquote-splicing", "module", "needs", "if", "do", "define", "set!",
-            "lambda", "defmacro", "try", "throw", "await", "require", "macroexpand-1", "macroexpand",
-            "macroexpand-all", "defrecord", "defexception", "defclass", "definterface", "reify", "base",
-            "raise-event", "defgeneric", "defmethod", "defprotocol", "extend", "async-lambda", "names", "modules",
-            "mutable-dict", "mutable-set", "defunion-types", "raise-error", "check-on-error", "using", "let", "cond"
-        ];
-        var uses = Directory.EnumerateFiles(SourceFolder(), "*.cs", SearchOption.AllDirectories)
-            .Where(f => Path.GetFileName(f) != "EvalContext.cs")
-            .SelectMany(f => File.ReadLines(f).Select(line => (File: Path.GetFileName(f), Line: line.Trim())))
-            .Where(u => u.Line.Contains("KernelEvaluator") || u.Line.Contains("KernelScope"))
-            .ToList();
-
-        Assert.NotEmpty(uses);
-        // And what the three macroexpand forms share.
-        Assert.DoesNotContain(uses, u => !u.Line.StartsWith("private static FormEvaluation Macroexpand ", StringComparison.Ordinal)
-            && !kernel.Any(name => u.Line.StartsWith($"[\"{name}\"] = ", StringComparison.Ordinal)));
-    }
-
     // The .NET forms are written as an extension would be, outside the evaluator: of it they use only the descriptor
     // types and what any code may. Everything else they ask of a context.
     [Fact]

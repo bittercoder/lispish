@@ -6,13 +6,13 @@ public sealed partial class Evaluator
 {
     private static Dictionary<string, SpecialForm> WritingForms => new()
     {
-        ["set!"] = new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalSet(form, context.KernelScope)), WrittenParts = ["place", "value"], Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")] }
+        ["set!"] = new SetForm().Descriptor
     };
 
     // A name written with dots that nothing is bound to, read as the chain of members it stands for.
-    private sealed record Link(string Name, bool NullSafe);
+    internal sealed record Link(string Name, bool NullSafe);
 
-    private sealed record Chain(string Written, Symbol Root, Link[] Links, bool StaticRoot);
+    internal sealed record Chain(string Written, Symbol Root, Link[] Links, bool StaticRoot);
 
     // Type.Member, as a .NET developer would write it, is Type:Member, and what follows is read with .Member, one after
     // another: System.Environment.CurrentDirectory.Length is (.Length System.Environment:CurrentDirectory). The root is a
@@ -22,7 +22,7 @@ public sealed partial class Evaluator
     //
     // A ? after a part, as in a?.B, gives nil if what is before it is nil, ending the chain, and a ? before the name
     // does so at every part.
-    private static Chain? DotChain(Symbol symbol, Environment env)
+    internal static Chain? DotChain(Symbol symbol, Environment env)
     {
         if (symbol.Package is { } package) return QualifiedChain(symbol, package);
 
@@ -71,7 +71,7 @@ public sealed partial class Evaluator
     }
 
     // Whether a symbol could be a chain, which is quick to tell, as most symbols are not.
-    private static bool MayBeChain(Symbol symbol) => symbol.Package is { Length: > 0 } package
+    internal static bool MayBeChain(Symbol symbol) => symbol.Package is { Length: > 0 } package
         ? package[0] == '?' || symbol.Name.Contains('.')
         : symbol.Name.Contains('.');
 
@@ -101,7 +101,7 @@ public sealed partial class Evaluator
     }
 
     // A place or an expression written Type.Member, as the Type:Member it stands for; anything else as it was.
-    private static SExprBase WithColon(SExprBase written, Environment env) =>
+    internal static SExprBase WithColon(SExprBase written, Environment env) =>
         written is Symbol symbol && MayBeChain(symbol) && DotChain(symbol, env) is { Links.Length: 0 } chain ? chain.Root : written;
 
     private static List Quoted(SExprBase value) => new(new Symbol("quote"), value);
@@ -201,7 +201,7 @@ public sealed partial class Evaluator
     private SExprBase EvalChainCall(Chain chain, List call, Environment env) => Eval(ChainCall(chain, call, env), env);
 
     // The object that the last part of a place such as a.B.C is set on, or null where a ?. stopped the chain.
-    private SExprBase? PlaceOwner(Chain chain, SourcePosition at, Environment env)
+    internal SExprBase? PlaceOwner(Chain chain, SourcePosition at, Environment env)
     {
         var owner = WalkChain(chain, chain.Links.Length - 1, env, at);
         var last = chain.Links[^1];
@@ -214,57 +214,7 @@ public sealed partial class Evaluator
         return owner;
     }
 
-    // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
-    private SExprBase EvalSet(List list, Environment env)
-    {
-        const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
-        if (list.Count != 3) throw BadForm(usage, list, env);
-
-        try
-        {
-            switch (WithColon(list[1], env))
-            {
-                case Symbol written when MayBeChain(written) && DotChain(written, env) is { } chain:
-                {
-                    if (PlaceOwner(chain, list.Position, env) is not { } owner) return NilValue.Instance;
-                    var value = Eval(list[2], env);
-                    DotNet.WriteMember("." + chain.Links[^1].Name, [owner], value);
-                    return value;
-                }
-                case Symbol { Package: null } variable:
-                {
-                    var value = Eval(list[2], env);
-                    if (!env.Assign(variable.Name, value)) throw Unbound(variable, env, variable.Position.IsKnown ? variable.Position : list.Position);
-                    return value;
-                }
-                case Symbol { Package: not null } member:
-                {
-                    var value = Eval(list[2], env);
-                    DotNet.WriteStatic(ExpandAliases(member, member.Home ?? env), value);
-                    return value;
-                }
-                case List { IsEmpty: false, First: Symbol { Package: null } head } place
-                    when DotNet.IsMemberName(head.Name):
-                {
-                    var args = place.Rest.Select(a => EvalArgument(a, env)).ToArray();
-                    // Reading a struct from a member gives a copy, so changing it would change nothing else.
-                    if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && IsMemberUse(place[1], env))
-                        throw CopyOfStruct(head.Name, default);
-                    var value = Eval(list[2], env);
-                    DotNet.WriteMember(head.Name, args, value);
-                    return value;
-                }
-                default:
-                    throw Misshapen(usage, list, list[1], "this is not a place that can be set");
-            }
-        }
-        catch (EvalException e) when (!e.Position.IsKnown)
-        {
-            throw e.At(list.Position);
-        }
-    }
-
-    private static EvalException CopyOfStruct(string member, SourcePosition at) =>
+    internal static EvalException CopyOfStruct(string member, SourcePosition at) =>
         new($"{member} cannot be set on a copy of a struct; give the copy a name, change it, and set it back", at)
         {
             Explain = _ => new Diagnostic("A copy of a struct")
@@ -294,7 +244,7 @@ public sealed partial class Evaluator
     }
 
     // Whether an expression reads or calls a .NET member.
-    private static bool IsMemberUse(SExprBase expression, Environment env) => expression is Symbol { Package: not null }
+    internal static bool IsMemberUse(SExprBase expression, Environment env) => expression is Symbol { Package: not null }
         or List { IsEmpty: false, First: Symbol { Package: not null } }
         || expression is Symbol plain && MayBeChain(plain) && DotChain(plain, env) is not null
         || expression is List { IsEmpty: false, First: Symbol head } && (DotNet.IsMemberName(head.Name) || DotChain(head, env) is not null);
@@ -336,7 +286,7 @@ public sealed partial class Evaluator
     }
 
     // A Type:Member symbol, or a .Member<Type> name, with the aliases in it expanded.
-    private static Symbol ExpandAliases(Symbol member, Environment env)
+    internal static Symbol ExpandAliases(Symbol member, Environment env)
     {
         var type = ExpandAliases(member.Package!, env);
         var name = ExpandTypeArguments(member.Name, env);

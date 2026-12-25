@@ -1,0 +1,66 @@
+using P = Lispish.CoreFormParts;
+
+namespace Lispish;
+
+/// <summary>
+/// (set! place value) sets a variable, property, field or indexer, where the place is written as it would be to read it.
+/// </summary>
+internal sealed class SetForm() : KernelForm("set!")
+{
+    protected override Evaluator.SpecialForm Describe() => new("(set! place value)", "Sets a property, field or indexer, where the place is a variable, Type:Member or (.Member object).")
+    {
+        WrittenParts = ["place", "value"],
+        Parts = [P.Place("place") with { MemberIsWritten = true }, P.Value("value")]
+    };
+
+    // (set! place value) sets a property, field or indexer, where the place is written as it would be to read it.
+    public override Step Evaluate(EvalContext context, List list)
+    {
+        var (evaluator, env) = Reach(context);
+        const string usage = "set! expects (set! place value), where a place is a variable, Type:Member or (.Member object)";
+        if (list.Count != 3) throw Evaluator.BadForm(usage, list, env);
+
+        try
+        {
+            switch (Evaluator.WithColon(list[1], env))
+            {
+                case Symbol written when Evaluator.MayBeChain(written) && Evaluator.DotChain(written, env) is { } chain:
+                {
+                    if (evaluator.PlaceOwner(chain, list.Position, env) is not { } owner) return Step.Value(NilValue.Instance);
+                    var value = context.Eval(list[2]);
+                    DotNet.WriteMember("." + chain.Links[^1].Name, [owner], value);
+                    return Step.Value(value);
+                }
+                case Symbol { Package: null } variable:
+                {
+                    var value = context.Eval(list[2]);
+                    if (!env.Assign(variable.Name, value)) throw evaluator.Unbound(variable, env, variable.Position.IsKnown ? variable.Position : list.Position);
+                    return Step.Value(value);
+                }
+                case Symbol { Package: not null } member:
+                {
+                    var value = context.Eval(list[2]);
+                    DotNet.WriteStatic(Evaluator.ExpandAliases(member, member.Home ?? env), value);
+                    return Step.Value(value);
+                }
+                case List { IsEmpty: false, First: Symbol { Package: null } head } place
+                    when DotNet.IsMemberName(head.Name):
+                {
+                    var args = place.Rest.Select(a => context.EvalArgument(a)).ToArray();
+                    // Reading a struct from a member gives a copy, so changing it would change nothing else.
+                    if (args is [DotNetObject { Value: ValueType and not Enum } or TypedValue { Value: ValueType and not Enum }, ..] && Evaluator.IsMemberUse(place[1], env))
+                        throw Evaluator.CopyOfStruct(head.Name, default);
+                    var value = context.Eval(list[2]);
+                    DotNet.WriteMember(head.Name, args, value);
+                    return Step.Value(value);
+                }
+                default:
+                    throw Evaluator.Misshapen(usage, list, list[1], "this is not a place that can be set");
+            }
+        }
+        catch (EvalException e) when (!e.Position.IsKnown)
+        {
+            throw e.At(list.Position);
+        }
+    }
+}
