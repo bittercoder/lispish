@@ -1,7 +1,7 @@
 error: Expression too deep
   ┌─ frames-where-too-deep.lsp:3:63
   │
-3 │ (macroexpand-1 (list 'f/where 't (reduce (lambda (a _) (list '- a)) :units (range 100000))))
+3 │ (macroexpand-1 (list 'f/where 't (reduce (lambda (a _) (list '- a)) :units (range 5000))))
   │                                                               ^ too many levels here
 
 The expression is nested too deeply
