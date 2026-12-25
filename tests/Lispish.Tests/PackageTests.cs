@@ -29,6 +29,10 @@ public sealed class Feed : IDisposable
     public string Words => $"{Id}.Words";
     public string Path => _folder.Path;
 
+    // Each feed has a cache of its own, given to what uses it and never set for this process: other classes' feeds are
+    // in use at the same time, and one that is disposed takes its folder with it, under any build still running there.
+    private string Cache => System.IO.Path.Combine(Path, "cache");
+
     /// <summary>
     /// Whether the SDK in use carries the reference pack for the running framework. The feed has no other source, so
     /// where it doesn't, as with the net10.0 tests run by SDK 11, the packages can't be made.
@@ -51,7 +55,6 @@ public sealed class Feed : IDisposable
     public Feed()
     {
         if (!Supported) return;
-        System.Environment.SetEnvironmentVariable("LISPISH_PACKAGE_CACHE", System.IO.Path.Combine(Path, "cache"));
         _folder.Write("nuget.config", """
             <configuration>
               <config><add key="globalPackagesFolder" value="packages" /></config>
@@ -112,7 +115,15 @@ public sealed class Feed : IDisposable
     {
         var name = $"{Guid.NewGuid():N}.lsp";
         _folder.Write(name, "(define (say x) (.Append log x))\n" + source);
-        return _folder.Run(System.IO.Path.Combine(Path, name));
+        Packages.TestCache.Value = Cache;
+        try
+        {
+            return _folder.Run(System.IO.Path.Combine(Path, name));
+        }
+        finally
+        {
+            Packages.TestCache.Value = null;
+        }
     }
 
     /// <summary>Runs a script in a process of its own, as the command line does.</summary>
@@ -122,7 +133,7 @@ public sealed class Feed : IDisposable
     public Process Start(string inside, string source, params (string Name, string Value)[] environment)
     {
         var script = _folder.Write(System.IO.Path.Combine(inside, $"{Guid.NewGuid():N}.lsp"), source);
-        return Command(System.IO.Path.GetDirectoryName(script)!, script, environment);
+        return Command(System.IO.Path.GetDirectoryName(script)!, [script], Cached(environment));
     }
 
     /// <summary>Writes a project in a folder inside this one and runs it, in a process of its own.</summary>
@@ -132,7 +143,7 @@ public sealed class Feed : IDisposable
         _folder.Write(System.IO.Path.Combine(inside, "project.lsp"), project);
         _folder.Write(System.IO.Path.Combine(inside, "app.lsp"), main);
         var folder = System.IO.Path.Combine(Path, inside);
-        return Command(folder, folder, environment);
+        return Command(folder, [folder], Cached(environment));
     }
 
     /// <summary>Runs lispish with these arguments in a folder inside this one, in a process of its own.</summary>
@@ -141,7 +152,7 @@ public sealed class Feed : IDisposable
     {
         var folder = System.IO.Path.Combine(Path, inside);
         Directory.CreateDirectory(folder);
-        return Finish(Command(folder, arguments, environment));
+        return Finish(Command(folder, arguments, Cached(environment)));
     }
 
     public string Write(string name, string text) => _folder.Write(name, text);
@@ -150,8 +161,9 @@ public sealed class Feed : IDisposable
     public static (int Code, string Output, string Errors) LispishIn(string folder, params string[] arguments) =>
         Finish(Command(folder, arguments, []));
 
-    private static Process Command(string folder, string run, (string Name, string Value)[] environment) =>
-        Command(folder, [run], environment);
+    // Those given come later, so a test may name another cache.
+    private (string Name, string Value)[] Cached((string Name, string Value)[] environment) =>
+        [("LISPISH_PACKAGE_CACHE", Cache), .. environment];
 
     private static Process Command(string folder, string[] arguments, (string Name, string Value)[] environment)
     {
@@ -183,6 +195,16 @@ public sealed class Feed : IDisposable
 
 public class PackageTests(Feed feed) : IClassFixture<Feed>
 {
+    [PackageFact]
+    public void Another_feed_does_not_take_over_the_cache_of_this_one()
+    {
+        using var other = new Feed();
+        Assert.Equal((0, "", ""), feed.Run($"(package \"{feed.Words}\" \"1.0.0\")"));
+        Assert.Equal((0, "", ""), Feed.Finish(feed.Start("own-cache", $"(package \"{feed.Words}\" \"2.0.0\")")));
+        Assert.True(Directory.Exists(Path.Combine(feed.Path, "cache")));
+        Assert.False(Directory.Exists(Path.Combine(other.Path, "cache")));
+    }
+
     [PackageFact]
     public void Loads_a_package_and_those_it_depends_on()
     {

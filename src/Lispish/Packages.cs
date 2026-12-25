@@ -38,6 +38,12 @@ internal static class Packages
     /// <summary>The dotnet that a test has run in place of the real one.</summary>
     public static readonly AsyncLocal<string?> TestHost = new();
 
+    /// <summary>
+    /// The cache for a test that restores in its own process, as LISPISH_PACKAGE_CACHE is shared by every test that is
+    /// running.
+    /// </summary>
+    public static readonly AsyncLocal<string?> TestCache = new();
+
     /// <summary>The assembly whose dependencies are the packages.</summary>
     public const string MainAssembly = "Packages.dll";
 
@@ -182,10 +188,11 @@ internal static class Packages
 
     private static string Cache()
     {
-        var chosenOrDefault = System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
+        var chosenOrDefault = TestCache.Value
+            ?? (System.Environment.GetEnvironmentVariable("LISPISH_PACKAGE_CACHE") is { Length: > 0 } chosen
             ? chosen
             : Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData,
-                System.Environment.SpecialFolderOption.Create), "lispish", "packages");
+                System.Environment.SpecialFolderOption.Create), "lispish", "packages"));
         // dotnet is run from inside it, so a relative path would be followed twice.
         return Path.GetFullPath(chosenOrDefault);
     }
