@@ -71,6 +71,24 @@ public sealed class CommandLineTests
         Assert.IsType<Command.Run>(Lispish("./missing"));
     }
 
+    [Fact]
+    public void A_word_that_names_nothing_is_reported_as_json_when_that_is_asked_for()
+    {
+        var said = Assert.IsType<Command.Say>(Lispish("--errors=json", "chek"));
+
+        Assert.Equal(2, said.Status);
+        var error = System.Text.Json.JsonDocument.Parse(said.Text).RootElement;
+        Assert.Contains("there is no chek command", error.GetProperty("message").GetString());
+    }
+
+    [Theory]
+    [InlineData("upgrade")]
+    [InlineData("new")]
+    [InlineData("restore")]
+    [InlineData("fmt")]
+    public void Help_in_lispish_web_for_a_command_of_lispish_says_so(string command) =>
+        Assert.Equal(Web(command), Web("help", command));
+
     // Every project is given one version, so what these tests were built as is what lispish was.
     private static string Built => typeof(CommandLineTests).Assembly
         .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];

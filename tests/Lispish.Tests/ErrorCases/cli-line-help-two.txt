@@ -1,0 +1,19 @@
+lispish: help takes one command
+usage: lispish                                     run the project here, or start the REPL if there is none
+       lispish [--errors=json|text] file.lsp [argument ...]
+                                                   run a file, with the arguments as *args*
+       lispish [--errors=json|text] folder|project.lsp [argument ...]
+                                                   run the project that the folder's project.lsp describes
+       lispish repl                                start the REPL
+       lispish new console|web name                make a new project in a folder of that name
+       lispish restore [--locked] [folder|project.lsp]
+                                                   restore a project's packages, to run it with no .NET SDK
+       lispish upgrade [--to version] [folder|project.lsp]
+                                                   move a project to this version of Lispish
+       lispish publish [-o folder] [folder|project.lsp]
+                                                   make a folder that runs with no .NET SDK
+       lispish check [folder|project.lsp|file.lsp] report problems without running the program
+       lispish test [folder|project.lsp|file.lsp]  run the tests in a project's tests folder, or a file's
+       lispish fmt [--width columns] [--check] [file or folder ...]
+                                                   format files, or standard input
+       lispish help [command]                      show this, or what one command takes

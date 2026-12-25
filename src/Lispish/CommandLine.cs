@@ -97,7 +97,7 @@ internal static class CommandLine
 
         Command Restore(string[] given)
         {
-            if (web) return Wrong("restore is a command of lispish, which is run where the .NET SDK is");
+            if (web) return OnlyLispish("restore");
             if (given.FirstOrDefault(a => a.StartsWith('-') && a != "--locked") is { } unknown)
                 return Wrong($"restore has no {unknown} option");
             string[] paths = [.. given.Where(a => a != "--locked")];
@@ -108,7 +108,7 @@ internal static class CommandLine
 
         Command Upgrade(string[] given)
         {
-            if (web) return Wrong("upgrade is a command of lispish, which is run where the .NET SDK is");
+            if (web) return OnlyLispish("upgrade");
             return TakeValue("--to", given, out var to, out var rest)
                 ? OnePath("upgrade", rest, path => new Command.Upgrade(path, to))
                 : Wrong("--to takes a version, as in --to 0.2");
@@ -116,7 +116,7 @@ internal static class CommandLine
 
         Command New(string[] given)
         {
-            if (web) return Wrong("new is a command of lispish, which is run where the .NET SDK is");
+            if (web) return OnlyLispish("new");
             if (given.FirstOrDefault(a => a.StartsWith('-')) is { } unknown) return Wrong($"new has no {unknown} option");
             return given is [var kind, var path]
                 ? new Command.New(kind, path)
@@ -158,6 +158,8 @@ internal static class CommandLine
         // The lines of the usage that are about one command.
         Command HelpFor(string command)
         {
+            // What lispish-web says of a command that only lispish has, when it is run.
+            if (web && command is "restore" or "upgrade" or "new" or "fmt") return OnlyLispish(command);
             if (!commands.Contains(command)) return Wrong($"there is no {command} command");
             var lines = usage.ReplaceLineEndings("\n").Split('\n');
             var said = new List<string>();
@@ -181,9 +183,17 @@ internal static class CommandLine
         Command Unknown(string word)
         {
             var near = Suggest.DidYouMean(Suggest.Similar(word, commands));
-            return Wrong($"there is no {word} command, and no file or folder of that name"
-                         + (near is null ? "" : $". {near}"));
+            var message = $"there is no {word} command, and no file or folder of that name";
+            // What reads errors as json was most likely running a file, and is answered in kind.
+            return json
+                ? new Command.Say(DiagnosticJson.Render(EvalException.CommandLine(message, "Unknown command",
+                    near ?? $"Run {name} help for the commands.")), 2)
+                : Wrong(message + (near is null ? "" : $". {near}"));
         }
+
+        Command OnlyLispish(string command) => command == "fmt"
+            ? Wrong("fmt is a command of lispish: run lispish fmt")
+            : Wrong($"{command} is a command of lispish, which is run where the .NET SDK is");
 
         if (args is [var asked, .. var after] && commands.Contains(asked) && asked != "help"
             && after.Any(a => a is "--help" or "-h"))
@@ -198,7 +208,7 @@ internal static class CommandLine
             ["check", .. var given] => OnePath("check", given, path => new Command.Check(path)),
             ["test", .. var given] => OnePath("test", given, path => new Command.Test(path)),
             ["fmt", .. var given] when !web => new Command.Format(given),
-            ["fmt", ..] => Wrong("fmt is a command of lispish: run lispish fmt"),
+            ["fmt", ..] => OnlyLispish("fmt"),
             ["restore", .. var given] => Restore(given),
             ["new", .. var given] => New(given),
             ["publish", .. var given] => Publish(given),
