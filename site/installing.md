@@ -13,8 +13,8 @@ release, [run it from its source](getting-started.md#installing).
 
 ## The tools
 
-`lispish hello.lsp Ada` runs a file, and `lispish` with no arguments starts the REPL. `lispish-web server.lsp` runs a
-program that serves HTTP. `lispish --version` prints the version you have.
+`lispish hello.lsp Ada` runs a file, and `lispish repl` starts the REPL. `lispish-web server.lsp` runs a program that
+serves HTTP. In a folder with a [`project.lsp`](projects.md), either command with no arguments runs the project. `lispish --version` prints the version you have.
 
 The commands above get the tools from NuGet.org. A release is only pushed there if the project had a NuGet key when it
 was made.

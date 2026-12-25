@@ -2,6 +2,7 @@
 index.md
 getting-started.md
 installing.md
+projects.md
 [Tools]
 formatter.md
 parinfer.md

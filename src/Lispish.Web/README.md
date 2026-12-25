@@ -6,6 +6,7 @@ the .NET 11 SDK to install.
 ```sh
 dotnet tool install --global lispish-web
 lispish-web server.lsp
+lispish-web          # run the project.lsp here
 ```
 
 [Serving HTTP](https://bittercoder.github.io/lispish/web.html) shows how to write `server.lsp`.

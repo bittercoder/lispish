@@ -5,8 +5,9 @@ Lispish is a Lisp on .NET. This package is the `lispish` command: a REPL, a scri
 
 ```sh
 dotnet tool install --global lispish
-lispish              # the REPL
+lispish repl         # the REPL
 lispish hello.lsp    # run a file
+lispish              # run the project.lsp here, or the REPL if there is none
 ```
 
 The [documentation](https://bittercoder.github.io/lispish/) has the language and its libraries. To serve HTTP, install

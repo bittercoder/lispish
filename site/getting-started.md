@@ -59,7 +59,7 @@ cd lispish
 dotnet run --project src/Lispish
 ```
 
-That starts a REPL:
+That starts a REPL. In a folder with a [`project.lsp`](projects.md), add `-- repl`.
 
 ```repl
 lispish> (define (square x) (* x x))
