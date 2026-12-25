@@ -89,4 +89,29 @@ public sealed class ProjectTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "b.lsp"), "(System.Console:WriteLine x)");
         Assert.Equal((0, "from a", ""), Run("", "a.lsp", "b.lsp"));
     }
+
+    // As with lispish, a path in a file is from the folder the file is in, not the one the command was run in.
+    [Theory]
+    [InlineData("""(require "../src/m.lsp" :as m) (System.Console:WriteLine m/greeting)""")]
+    [InlineData("""(load "sib.lsp") (System.Console:WriteLine greeting)""")]
+    public void A_file_in_another_folder_finds_files_from_its_own(string program)
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "src"));
+        Directory.CreateDirectory(Path.Combine(_folder, "tests"));
+        File.WriteAllText(Path.Combine(_folder, "src", "m.lsp"), "(module m (export greeting)) (define greeting \"found\")");
+        File.WriteAllText(Path.Combine(_folder, "tests", "sib.lsp"), "(define greeting \"found\")");
+        File.WriteAllText(Path.Combine(_folder, "tests", "run.lsp"), program);
+        Assert.Equal((0, "found", ""), Run("", "tests/run.lsp"));
+    }
+
+    [Fact]
+    public void An_error_in_a_file_names_it_as_it_was_given()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "tests"));
+        File.WriteAllText(Path.Combine(_folder, "tests", "run.lsp"), "(+ 1 nothing)");
+        var (code, _, errors) = Run("", "tests/run.lsp");
+        Assert.Equal(1, code);
+        Assert.Contains("┌─ tests/run.lsp:1:6", errors);
+    }
+
 }

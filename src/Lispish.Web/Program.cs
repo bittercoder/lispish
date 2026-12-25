@@ -37,10 +37,8 @@ void Run()
 
     try
     {
-        foreach (var file in files)
-        {
-            foreach (var expression in SourceStore.Parse(File.ReadAllText(file), file)) evaluator.Eval(expression);
-        }
+        // Evaluated as files, as lispish does, so that a path written in one is from the folder it is in.
+        foreach (var file in files) evaluator.EvalFile(Path.GetFullPath(file));
 
         evaluator.ReportUnseenFailures();
     }
