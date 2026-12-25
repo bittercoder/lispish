@@ -26,16 +26,16 @@ public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SEx
 
 public sealed partial class Evaluator
 {
-    // A property, as the order in which the fields of different files are made is not defined.
-    private static FormEvaluation Macroexpand => static (context, form) => Step.Value(context.KernelEvaluator.EvalMacroexpand(form, context.KernelScope, ((Symbol)form.First).Name));
-
     private static Dictionary<string, SpecialForm> MacroForms => new()
     {
-        ["defmacro"] = new("(defmacro name (parameter...) [doc] body...)", "Binds a macro: it is given the unevaluated arguments of a call, and gives the code to evaluate in its place. A string before more body forms is its doc.") { Evaluate = static (context, form) => Step.Value(context.KernelEvaluator.EvalDefmacro(form, context.KernelScope)), Example = "(defmacro twice (x) `(do ,x ,x))", WrittenParts = ["name", "parameter", "parameters", "body"], Fits = static f => f.Length >= 4 && f[1] is Symbol && f[2] is List, Parts = [FormPart.Defines("name", DefinitionKind.Macro), P.NameList("list of parameters"), P.Deferred("body...")], MayWait = true },
-        ["macroexpand-1"] = new("(macroexpand-1 code)", "Evaluates code, which is a list that may call a macro, and expands the call once.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand"] = new("(macroexpand code)", "Evaluates code, and expands it until it is not a call of a macro.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked },
-        ["macroexpand-all"] = new("(macroexpand-all code)", "Evaluates code, and expands the calls of macros inside it too.") { Evaluate = Macroexpand, Parts = [P.Value("code")], Arity = Arity.Unchecked }
+        ["defmacro"] = new DefmacroForm().Descriptor,
+        ["macroexpand-1"] = new MacroexpandOnceForm().Descriptor,
+        ["macroexpand"] = new MacroexpandForm().Descriptor,
+        ["macroexpand-all"] = new MacroexpandAllForm().Descriptor
     };
+
+    // What a macro asked of the code around it may be answered differently once there is another.
+    internal void MacrosChanged() => Interlocked.Increment(ref _macroGeneration);
 
     // How many macros may be expanded in place of one another without a function being called.
     private const int MaxExpansions = 10_000;
@@ -54,84 +54,7 @@ public sealed partial class Evaluator
     // Whether what is being expanded is for EvalAsync, which can wait for more than an await: a using or a load may too.
     [ThreadStatic] private static bool _expandForAsync, _expandingForAsync;
 
-    // (defmacro name (parameter...) body...) binds a macro in the current scope.
-    private Symbol EvalDefmacro(List form, Environment env)
-    {
-        if (form.Count < 4 || form[1] is not Symbol { Package: null } name || form[2] is not List parameters)
-            {
-            var (wrong, label) = form.Count < 4 ? (null, null)
-                : form[1] is not Symbol ? (form[1], "this is not a name") : (form[2], "this is not a list of parameters");
-            throw BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
-        }
-        // A module may make its own of some forms, for a program to ask for; see IsRedefined.
-        var special = _forms.Find(name.Name);
-        var redefines = special?.Redefinable == Redefinition.ByModuleMacro && env.ModuleName is not null;
-        if (special is not null && !redefines)
-            throw new EvalException($"defmacro: {name.Name} is a special form", name.Position);
-        if (redefines) _specialFormsRedefined = true;
-
-        RequireBindable(name);
-        CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
-        var body = form.Rest.Rest.Rest;
-        var doc = TakeDoc(ref body);
-        env.Define(name.Name,
-            new MacroValue(name.Name, parameters, [..body], env) { DefinedAt = parameters.Position, Doc = doc });
-        Interlocked.Increment(ref _macroGeneration);
-        return name;
-    }
-
-    private static void CheckPattern(List pattern, HashSet<string> names)
-    {
-        var index = -1;
-        var marked = false;
-        foreach (var parameter in pattern)
-        {
-            index++;
-            if (IsRestMarker(parameter))
-            {
-                if (marked || index != pattern.Count - 2) throw BadRestMarker(parameter.Position);
-                marked = true;
-            }
-            else if (parameter is Symbol { Package: null, Name: ['&', ..] } unknown)
-            {
-                throw UnknownMarker(unknown);
-            }
-            else if (parameter is List nested)
-            {
-                CheckPattern(nested, names);
-            }
-            else if (parameter is not Symbol { Package: null } symbol)
-            {
-                throw new EvalException(
-                    $"Parameters must be symbols or lists, got {parameter.ToSyntax()}", parameter.Position);
-            }
-            else if (!names.Add(symbol.Name))
-            {
-                throw DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, pattern);
-            }
-            else
-            {
-                RequireBindable(symbol);
-            }
-        }
-    }
-
-    // (macroexpand-1 expr) expands expr once if it is a call of a macro, (macroexpand expr) until it is not, and
-    // (macroexpand-all expr) also expands the calls inside it.
-    private SExprBase EvalMacroexpand(List form, Environment env, string name)
-    {
-        if (form.Count != 2) throw Misshapen($"{name} takes exactly one argument", form);
-
-        var code = Eval(form[1], env);
-        return name switch
-        {
-            "macroexpand-1" => TryExpandOnce(code, env, out var once) ? once : code,
-            "macroexpand" => ExpandWhole(code, env),
-            _ => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0)
-        };
-    }
-
-    private bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
+    internal bool TryExpandOnce(SExprBase code, Environment env, out SExprBase expansion)
     {
         if (code is List { IsEmpty: false } call && call.First is Symbol { Package: null } head
             && (_forms.Find(head) is not { } special || IsRedefined(special, head, env))
@@ -145,7 +68,7 @@ public sealed partial class Evaluator
         return false;
     }
 
-    private SExprBase ExpandWhole(SExprBase code, Environment env)
+    internal SExprBase ExpandWhole(SExprBase code, Environment env)
     {
         for (var count = 0; TryExpandOnce(code, env, out var expansion); code = expansion)
             if (++count > MaxExpansions)
@@ -155,7 +78,7 @@ public sealed partial class Evaluator
 
     // What a form's descriptor says is not code is left as it is, such as quoted data and the names that it binds. A
     // name bound around a call hides a macro of the same name, so those are collected on the way in.
-    private SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
+    internal SExprBase ExpandAll(SExprBase code, Environment env, ImmutableHashSet<string> bound, int depth)
     {
         if (depth > MaxExpansions || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("Macro expansion does not end", code.Position);

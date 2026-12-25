@@ -172,7 +172,7 @@ public sealed partial class Evaluator
     }
 
     // parameter, written before each name in a list of parameters, is what makes it appear twice.
-    private static EvalException DuplicateParameter(string message, Symbol symbol, List parameters) =>
+    internal static EvalException DuplicateParameter(string message, Symbol symbol, List parameters) =>
         new(message, symbol.Position)
         {
             Explain = symbol.Name != "parameter" ? null : _ =>

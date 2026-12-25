@@ -11,14 +11,14 @@ public sealed partial class Evaluator
     {
         Redefinition.ByAnyBinding => (head.Home ?? env).TryLookup(head.Name, out _),
         Redefinition.ByProgram => head.Position.InLibrary || (head.Home ?? env).TryLookup(head.Name, out _),
-        Redefinition.ByModuleMacro => _specialFormsRedefined && head.Home is null
+        Redefinition.ByModuleMacro => SpecialFormsRedefined && head.Home is null
             && (head.Position.IsKnown || head.Position.InLibrary)
             && env.TryLookup(head.Name, out var bound) && bound is MacroValue,
         _ => false
     };
 
     // Set once a module has defined a macro of a form's name, so that until then no name is looked up for it.
-    private static volatile bool _specialFormsRedefined;
+    internal static volatile bool SpecialFormsRedefined;
 
     private SExprBase EvalDict(List list, Environment env)
     {

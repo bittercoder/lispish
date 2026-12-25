@@ -104,15 +104,15 @@ public sealed partial class Evaluator
     private enum Section { Required, Optional, Key, Rest }
 
     // (a & more): "&" says that the parameter after it takes any remaining arguments.
-    private static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
+    internal static bool IsRestMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: "&" or "&body" };
 
     // Any word that starts with "&" is a marker, so that a mistaken one is not taken for a parameter name.
     private static bool IsMarker(SExprBase parameter) => parameter is Symbol { Package: null, Name: ['&', ..] };
 
-    private static EvalException UnknownMarker(Symbol marker) =>
+    internal static EvalException UnknownMarker(Symbol marker) =>
         new($"Unknown parameter marker: {marker.Name}", marker.Position);
 
-    private static EvalException BadRestMarker(SourcePosition at) =>
+    internal static EvalException BadRestMarker(SourcePosition at) =>
         new("& must be followed by exactly one parameter name", at);
 
     // A new scope, inside the one the function was created in, with the parameters bound to the arguments.
