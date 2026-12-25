@@ -81,7 +81,7 @@ internal sealed partial class Server
     // How a member of a class body or a special form is written, in each way that its signature gives.
     private List<(string Name, List<string> Parameters)> FormSignatures(string text, Node list, string name)
     {
-        var signature = FormHelp.MemberForm(text, list)?.Signature ?? Evaluator.SpecialFormOf(name)?.Signature;
+        var signature = FormHelp.MemberForm(text, list)?.Signature ?? Evaluator.FormOf(name)?.Signature;
         return signature is null ? [] : [.. FormHelp.Alternatives(signature).Select(FormHelp.Parse)];
     }
 

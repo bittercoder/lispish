@@ -71,7 +71,8 @@ internal readonly struct EvalContext
     }
 
     /// <summary>The error for a form that is not written as it should be. The wrong part, if given, is underlined.</summary>
-    public EvalException Misshapen(string message, List form) => Evaluator.Misshapen(message, form);
+    public EvalException Misshapen(string message, List form) => Evaluator.Misshapen(message, form,
+        descriptor: form is { IsEmpty: false, First: Symbol head } ? _evaluator.FormOf(head.Name) : null);
 
     /// <summary>A sequence that is produced when it is first read, counting towards the call depth.</summary>
     public SExprBase Defer(Func<ISequence> produce, SourcePosition at) => _evaluator.Defer(produce, at);

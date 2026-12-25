@@ -167,7 +167,7 @@ internal sealed partial class Server
 
         if (Evaluator.Describe(name) is var (kind, builtIn))
         {
-            var signature = builtIn ?? Evaluator.SpecialFormOf(name)?.Signature ?? name;
+            var signature = builtIn ?? Evaluator.FormOf(name)?.Signature ?? name;
             var doc = Evaluator.DocOf(name);
             return (signature, $"```lispish\n{signature}\n```\n{kind}" + (doc is null ? "" : $"\n\n{doc}"));
         }

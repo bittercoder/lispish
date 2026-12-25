@@ -195,6 +195,39 @@ public class FormRegistryTests
         Assert.Equal(6, Evaluator.CoreForms.Names.Count(n => Evaluator.CoreForms.Find(n)!.Redefinable != Redefinition.Never));
     }
 
+    [Fact]
+    public void AShapeErrorShowsHowAnAddedFormIsWritten()
+    {
+        using var evaluator = WithForm("mine", Mine((context, form) => throw context.Misshapen("mine expects (mine x)", form)));
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll("(mine)"));
+        Assert.Contains("mine is written:\n\n    (mine x)\n", DiagnosticRenderer.Render(error) + "\n");
+    }
+
+    [Theory]
+    [InlineData("", "mine")]
+    [InlineData("(define (mine) 1)", "")]
+    public void AnEditorIsToldNothingOfAProgramsOwnFunction(string run, string defined)
+    {
+        using var evaluator = WithForm("mine", Mine() with
+        {
+            Redefinable = Redefinition.ByAnyBinding,
+            Check = (context, form) => throw context.Misshapen("mine is not to be run", form)
+        });
+        evaluator.EvalAll(run);
+        Assert.Null(evaluator.ShapeError((List)Parser.Parse("(mine)"), defined.Split(' ')));
+    }
+
+    [Theory]
+    [InlineData("(cond true)", "cond")]
+    [InlineData("(let 1)", "let")]
+    public void AnEditorIsToldNothingOfARedefinedFormOfTheLanguage(string source, string name)
+    {
+        using var evaluator = new Evaluator();
+        var form = (List)Parser.Parse(source);
+        Assert.NotNull(evaluator.ShapeError(form, []));
+        Assert.Null(evaluator.ShapeError(form, [name]));
+    }
+
     [Theory]
     [InlineData("if")]
     [InlineData("do")]

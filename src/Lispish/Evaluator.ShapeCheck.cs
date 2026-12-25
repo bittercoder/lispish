@@ -12,9 +12,16 @@ public sealed partial class Evaluator
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
         var env = new Environment(_global);
         foreach (var name in defined) env.Bind(name, NilValue.Instance);
+
+        // What the program may call instead of the form is left alone, as it may be written in another way.
+        var special = _forms.Find(head);
+        if (special is { Redefinable: not Redefinition.Never }
+            && (defined.Contains(head.Name) || IsRedefined(special, head, env)))
+            return null;
+
         try
         {
-            _forms.Find(head)?.Check?.Invoke(new EvalContext(this, env), form);
+            special?.Check?.Invoke(new EvalContext(this, env), form);
             switch (head.Name)
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.

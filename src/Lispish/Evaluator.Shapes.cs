@@ -84,11 +84,13 @@ public sealed partial class Evaluator
     };
 
     // An error about a special form. The wrong part, if there is one, is underlined.
-    private static Diagnostic ExplainShape(List form, SourcePosition at, SExprBase? wrong, string? label)
+    // A form that an evaluator has been given is not among those of the language, so is passed in by what knows it.
+    private static Diagnostic ExplainShape(
+        List form, SourcePosition at, SExprBase? wrong, string? label, SpecialForm? descriptor = null)
     {
         var name = form.First is Symbol head ? head.Name : "this";
         var shape = Shapes.GetValueOrDefault(name);
-        var written = shape?.Written ?? SpecialFormOf(name)?.Signature ?? $"({name} ...)";
+        var written = shape?.Written ?? (descriptor ?? SpecialFormOf(name))?.Signature ?? $"({name} ...)";
         return ExplainShape(form, at, name, written, shape, "Missing part", "Too many parts", wrong, label);
     }
 
@@ -190,10 +192,11 @@ public sealed partial class Evaluator
 
     // An error about the shape of a special form, or of one of its parts, which is underlined with the label.
     internal static EvalException Misshapen(
-        string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null) =>
+        string message, List form, SExprBase? wrong = null, string? label = null, string? hint = null,
+        SpecialForm? descriptor = null) =>
         new(message, form.Position)
         {
-            Explain = at => ExplainShape(form, at, wrong, label) is var diagnostic && hint is not null
+            Explain = at => ExplainShape(form, at, wrong, label, descriptor) is var diagnostic && hint is not null
                 ? diagnostic with { Hint = hint }
                 : diagnostic
         };
