@@ -37,6 +37,10 @@ internal enum Redefinition
 /// <summary>
 /// How a special form is run in an async function when there is something to wait for. Most are given no way of their
 /// own: what their parts say is a value is waited for first, and the form is then run as it is anywhere else.
+///
+/// It is a name the descriptor gives rather than a delegate it carries, so that the forms are part of the one async
+/// method that evaluates them. A method of their own, as a delegate has, is another state machine kept by every process
+/// that waits inside the form, await first among them: some 800 bytes more each when it was tried.
 /// </summary>
 internal enum Waiting
 {

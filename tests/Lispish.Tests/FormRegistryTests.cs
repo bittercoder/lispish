@@ -112,6 +112,18 @@ public class FormRegistryTests
     }
 
     [Fact]
+    public void ARegistryTakesManyFormsAtOnce()
+    {
+        var mine = new Evaluator.SpecialForm("(mine)", "A test's form.");
+        var registry = Evaluator.CoreForms.With(
+            new Dictionary<string, Evaluator.SpecialForm> { ["one-of-mine"] = mine, ["two-of-mine"] = mine },
+            new Dictionary<string, Evaluator.SpecialForm> { ["three-of-mine"] = mine });
+        Assert.Equal(["one-of-mine", "two-of-mine", "three-of-mine"], registry.Names.TakeLast(3));
+        Assert.Throws<ArgumentException>(() => Evaluator.CoreForms.With(
+            new Dictionary<string, Evaluator.SpecialForm> { ["if"] = mine }));
+    }
+
+    [Fact]
     public void ANameCannotBeRegisteredTwice() => Assert.Throws<ArgumentException>(() =>
         Evaluator.CoreForms.With("if", new Evaluator.SpecialForm("(if)", "A test's form.")));
 
@@ -309,6 +321,14 @@ public class FormRegistryTests
     public void TheRegistryListsTheFormsInTheOrderTheyWereGiven()
     {
         Assert.Equal(Evaluator.SpecialForms, Evaluator.CoreForms.Names);
-        Assert.Equal("quote", Evaluator.CoreForms.Names[0]);
+        // The groups it is made of are put together in one order, which completions and listings show.
+        const string order =
+            "quote quasiquote unquote unquote-splicing define defmacro macroexpand-1 macroexpand " +
+            "macroexpand-all defrecord defexception defclass definterface reify base raise-event " +
+            "defgeneric defmethod defprotocol extend lambda async-lambda await reflect namespaces types " +
+            "names modules lazy-seq new mutable-dict mutable-set set! add! remove! cast as typeof " +
+            "defunion-types try throw raise-error check-on-error using import require module needs if " +
+            "let cond and or do";
+        Assert.Equal(order.Split(' '), Evaluator.CoreForms.Names);
     }
 }

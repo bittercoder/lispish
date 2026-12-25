@@ -44,7 +44,11 @@ internal sealed class FormRegistry
 
     /// <summary>These forms and one more. It fails if there is a form of the name already.</summary>
     public FormRegistry With(string name, Evaluator.SpecialForm form) =>
-        new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), KeyValuePair.Create(name, form)]);
+        With([KeyValuePair.Create(name, form)]);
+
+    /// <summary>These forms and those of each group, after them and in the order given. No name may be twice.</summary>
+    public FormRegistry With(params IEnumerable<KeyValuePair<string, Evaluator.SpecialForm>>[] groups) =>
+        new([.. Names.Select(n => KeyValuePair.Create(n, Find(n)!)), .. groups.SelectMany(group => group)]);
 
     private Evaluator.SpecialForm? At(int id) => (uint)id < (uint)_byId.Length ? _byId[id] : null;
 
