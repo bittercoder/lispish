@@ -30,7 +30,8 @@
 ; What is raised is raised by functions, so that the error is shown at the (is ...) that called one.
 (define (%not-equal expected actual)
   (raise-error (str "expected " (pr-str expected) ", but got " (pr-str actual)) :title "Test failed"
-               :label "these are not equal" :expected (pr-str expected) :actual actual))
+               ; The message is for catch: what is shown has the two values below already.
+               :explanation nil :label "these are not equal" :expected (pr-str expected) :actual actual))
 
 (define (%not-true written)
   (raise-error (str "not true: " written) :title "Test failed" :label "this is not true"

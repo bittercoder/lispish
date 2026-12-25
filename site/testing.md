@@ -22,7 +22,7 @@ unless what you give it is true.
 `(is (= expected actual))` shows both values when they differ. `(throws? expression)` returns `true` if evaluating the
 expression throws. A test body may `await`.
 
-Running the file with `lispish` only defines the tests. `lispish test` runs them.
+Running a file that only holds tests and definitions with `lispish` is an error. `lispish test` runs the tests.
 
 ## Running tests
 

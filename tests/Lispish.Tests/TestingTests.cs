@@ -25,6 +25,19 @@ public sealed class TestingTests : IDisposable
     }
 
     [Fact]
+    public void A_failed_is_shows_each_value_once()
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() =>
+            evaluator.EvalAll("(require lispish.testing :refer (is))\n(is (= \"left\" (str \"ri\" \"ght\")))"));
+        var shown = DiagnosticRenderer.Render(error);
+
+        Assert.Equal(2, shown.Split("left").Length - 1); // in the line of code, and as expected
+        Assert.Equal(1, shown.Split("\"right\"").Length - 1);
+        Assert.Equal("expected \"left\", but got \"right\"", error.Detail);
+    }
+
+    [Fact]
     public void Runs_the_tests_of_each_file_in_tests()
     {
         Project();

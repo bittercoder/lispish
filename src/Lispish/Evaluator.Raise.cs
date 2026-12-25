@@ -7,7 +7,7 @@ public sealed partial class Evaluator
 {
     private const string RaiseUsage =
         "raise-error expects (raise-error message [:title text] [:blame parameter] [:expected text] [:actual value] " +
-        "[:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] " +
+        "[:explanation text] [:label text] [:hint text] [:exception exception] [:fix code] [:fixes codes] [:fix-title text] " +
         "[:confidence level] [:item index])";
 
     /// <summary>
@@ -42,6 +42,7 @@ public sealed partial class Evaluator
                 "title" => raised with { Title = TextOf(value) },
                 "expected" => raised with { Expected = TextOf(value) },
                 "actual" => raised with { Actual = value },
+                "explanation" => raised with { Explanation = value },
                 "label" => raised with { Label = TextOf(value) },
                 "hint" => raised with { Hint = TextOf(value) },
                 "exception" => value is DotNetObject { Value: Exception exception }
@@ -172,6 +173,9 @@ internal sealed record Raised
     public string? Expected { get; init; }
     public SExprBase? Actual { get; init; }
     public string? Label { get; init; }
+
+    /// <summary>The paragraph to show in place of the message, or nil for none.</summary>
+    public SExprBase? Explanation { get; init; }
     public string? Hint { get; init; }
     public Exception? Exception { get; init; }
 
@@ -226,7 +230,13 @@ internal sealed record Raised
             Explain = _ => new Diagnostic(title)
             {
                 Primary = new Label(default, Label ?? (mapped ? $"this is {Blame.Describe(value!)}" : null)),
-                Text = said is not null && said != title ? said : null,
+                Text = Explanation switch
+                {
+                    null => said is not null && said != title ? said : null,
+                    NilValue => null,
+                    StringValue text => text.Value,
+                    var other => other.ToSyntax()
+                },
                 Expected = Expected,
                 ExpectedIntro = !blames ? "Expected:"
                     : $"{(function is null ? "This" : $"The {function}")} {sort} expects this argument to be:",

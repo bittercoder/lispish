@@ -4,8 +4,6 @@ error: Test failed
 3 │ (is (= 3 (total 1 2)))
   │ ^^^^^^^^^^^^^^^^^^^^^^ these are not equal
 
-expected 3, but got -1
-
 Expected:
 
     3

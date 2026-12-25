@@ -75,6 +75,7 @@ over it and takes the same options. The message can be `nil`, to have one made f
 | `:item index` | which argument of a blamed rest parameter is underlined, counting from 0 |
 | `:expected text` | what was expected |
 | `:actual value` | what was found instead. The default is the blamed parameter's value |
+| `:explanation text` | the paragraph under the first line. The default is the message. `nil` leaves it out |
 | `:label text` | the text under the underline, such as `this is a String` |
 | `:hint text` | a paragraph at the end |
 | `:exception exception` | a .NET exception to throw, so that `catch` can match its type |

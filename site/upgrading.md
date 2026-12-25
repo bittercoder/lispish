@@ -27,6 +27,9 @@ Change these too:
 Next: lispish check, then lispish test.
 ```
 
+Version 0.1 had no `lispish test`. If no file in `tests/` has a `deftest`, upgrade says so. Put each check in a
+[test](testing.md) before you run `lispish test`.
+
 `lispish upgrade --to 0.2.3` asks for a version you choose. The Lispish you run it with must be able to run that
 version.
 

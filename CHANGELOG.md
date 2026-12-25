@@ -12,6 +12,8 @@
   `lispish test`. It exited 0 having tested nothing.
 - `lispish help` and `lispish help upgrade` work, as does `--help` after a command. A word that is neither a command
   nor a file is reported as such, rather than as a file that can't be found.
+- A failed `is` shows the expected and actual values once. `raise-error` has an `:explanation` option, which sets the
+  paragraph shown in place of the message.
 
 ## 0.2.0
 
