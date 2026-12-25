@@ -25,7 +25,7 @@ internal static class CompletionScope
         string text, Syntax syntax, int cursor, int typing, FormRegistry forms)
     {
         var chain = Around(syntax, cursor);
-        HashSet<string>? defined = null; // by the text, asked only where a host's form is met
+        var seen = FormsInText.Of(text, forms, syntax);
         var found = new List<(string, string)>();
         string Word(Node node) => text[node.Start..Math.Min(node.End, text.Length)];
 
@@ -159,8 +159,7 @@ internal static class CompletionScope
             var special = forms.Find(head);
             if (special is { FromHost: true })
             {
-                defined ??= Defining.Names(text, syntax, forms);
-                if (!defined.Contains(head) && special.Described is { } hosted) ByParts(form, hosted);
+                if (seen.Find(head)?.Described is { } hosted) ByParts(form, hosted);
                 continue;
             }
 

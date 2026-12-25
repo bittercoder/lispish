@@ -95,23 +95,13 @@ internal sealed class SymbolResolver
         var resolver = new SymbolResolver();
         // What the program defines by a name is what the name means, not a host's form of it.
         var index = new TextIndex(text);
-        var own = new Lazy<HashSet<string>>(() => Names(parsed));
+        var seen = new FormsInText(registry, () => Defining.Names(parsed));
         new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
-                resolver._notCalls, resolver._clauseWords, resolver._data, registry, own)
+                resolver._notCalls, resolver._clauseWords, resolver._data, registry, seen)
             .WalkTopLevel(parsed);
         resolver._qualified.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         resolver._written.Sort((a, b) => a.Range.Start.CompareTo(b.Range.Start));
         return resolver;
-    }
-
-    // What the program defines at its top level by the language's forms.
-    private static HashSet<string> Names(IReadOnlyList<SExprBase> parsed)
-    {
-        var names = new HashSet<string>();
-        foreach (var form in parsed)
-            if (form is List list && Defining.In(list, Evaluator.CoreForms) is (Symbol name, _))
-                names.Add(name.Name);
-        return names;
     }
 
     /// <summary>What the name at an offset (or ending there) means, or null if there is no name.</summary>
@@ -153,7 +143,7 @@ internal sealed class SymbolResolver
     private sealed class Walker(string text, TextIndex index, List<Written> written, List<Qualified> qualified,
         HashSet<int> patternHeads, HashSet<int> notCalls, List<TextRange> clauseWords, HashSet<int> onlyData,
         FormRegistry forms,
-        Lazy<HashSet<string>> own)
+        FormsInText seen)
     {
         // Definitions made in a body ahead of where they are written, so that the body can use them earlier.
         private readonly HashSet<int> _hoisted = [];
@@ -322,7 +312,7 @@ internal sealed class SymbolResolver
                         // A host's form of a name is never one of those below, whatever it is called.
                         if (form is { FromHost: true })
                         {
-                            if (!own.Value.Contains(head.Name))
+                            if (seen.Find(head.Name) is not null)
                             {
                                 ByParts(form, list, items, scope, top);
                                 return;
@@ -383,6 +373,18 @@ internal sealed class SymbolResolver
                             Members(members.Skip(1), scope);
                         else if (item is List { IsEmpty: false } union)
                             DeclareGlobal(union.First, declaration: top);
+                    }
+
+                    return true;
+                case "defunion-types" when count >= 2:
+                    // The union is a name for the document; what it is made of are types, and its members are code.
+                    Reference(items[0], scope);
+                    DeclareGlobal(items[1], declaration: top);
+                    foreach (var item in items.Skip(2))
+                    {
+                        if (item is List { IsEmpty: false, First: KeywordValue { Name: "members" } } members)
+                            Members(members.Skip(1), scope);
+                        else Walk(item, scope, top: false);
                     }
 
                     return true;
@@ -752,7 +754,7 @@ internal sealed class SymbolResolver
                 NoCallsIn(item);
                 if (item is List && item.Position.IsKnown) onlyData.Add(index.Offset(item.Position));
             }
-            if (part.Special == PartSpecial.TypeName) Reference(item, scope);
+            if (part.Special == PartSpecial.TypeName) Walk(item, scope, top: false);
             // A word where the language's form has a list, as in (using x 1), is most likely a name that is not one.
             else if (part.Parts is not null && !form.FromHost) Walk(item, scope, top: false);
             else if (part.Special == PartSpecial.Template) Unquoted(item, scope);

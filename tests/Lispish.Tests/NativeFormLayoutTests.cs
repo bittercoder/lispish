@@ -49,4 +49,31 @@ public class NativeFormLayoutTests
         Assert.Equal(Style.Plain, styles[source.IndexOf('i', 11)]);
         Assert.Equal(Style.Head, styles[source.IndexOf("print", StringComparison.Ordinal)]);
     }
+
+    // A line of a list in which parts are written over and over starts a new time round.
+    [Theory]
+    [InlineData(PartRole.Binds)]
+    [InlineData(PartRole.Value)]
+    public void BreaksTuplesBetweenOneTimeRoundAndTheNext(PartRole first)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(new NativeForm
+        {
+            Signature = "(rows (name from to...) body...)",
+            Doc = "Rows of three.",
+            Example = "(rows (a 1 2) a)",
+            Parts =
+            [
+                FormPart.Tuples("rows", first == PartRole.Binds ? FormPart.Binds("name") : FormPart.Value("name"),
+                    FormPart.Value("from"), FormPart.Value("to")),
+                FormPart.Code("body...")
+            ],
+            Run = static (context, _) => Step.Value(NilValue.Instance)
+        });
+
+        var formatted = Formatter.Format("(rows (alpha 1111 2222 bravo 3333 4444 charlie 5555 6666)\n  0)\n", 30,
+            evaluator.Forms);
+
+        Assert.Equal("(rows (alpha 1111 2222\n       bravo 3333 4444\n       charlie 5555 6666)\n  0)\n", formatted);
+    }
 }

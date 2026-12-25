@@ -27,7 +27,8 @@ internal enum FormLayout
 /// For a form with a body, how many arguments come before it. Null for a call, whose arguments line up.
 /// </param>
 /// <param name="Shape">What the head says of its own parts, where it is a special form.</param>
-internal readonly record struct FormStyle(string? Head, int? Body, Context Context, FormShape? Shape = null)
+/// <param name="Every">In <see cref="Context.Pairs"/>, how many items are written each time round.</param>
+internal readonly record struct FormStyle(string? Head, int? Body, Context Context, FormShape? Shape = null, int Every = 2)
 {
     public FormLayout Layout => Shape?.Layout ?? FormLayout.Call;
 
@@ -37,7 +38,7 @@ internal readonly record struct FormStyle(string? Head, int? Body, Context Conte
     public bool CanBreakBefore(int index)
     {
         if (index == 0) return false;
-        if (Context == Context.Pairs) return index % 2 == 0;
+        if (Context == Context.Pairs) return index % Every == 0;
         if (IsData) return true;
         if (Body is { } body) return index > body;
         return Layout == FormLayout.Pairs ? index > 1 && index % 2 == 1 : index > 1;
@@ -90,16 +91,13 @@ internal sealed class FormStyles
     // The arguments of the file's own macros that have a body.
     private readonly Dictionary<string, int> _macros = [];
 
-    // What the file defines by a name, which is then what the name means. Asked only where a host's form is met.
-    private readonly Lazy<HashSet<string>> _defined;
+    // The forms as the file sees them.
+    private readonly FormsInText _forms;
 
     private FormStyles(FormRegistry forms, string text)
     {
-        _forms = forms;
-        _defined = new Lazy<HashSet<string>>(() => Defining.Names(text, Syntax.Of(text), forms));
+        _forms = FormsInText.Of(text, forms);
     }
-
-    private readonly FormRegistry _forms;
 
     public static FormStyles Of(List<SyntaxNode> nodes, FormRegistry forms, string text)
     {
@@ -128,10 +126,7 @@ internal sealed class FormStyles
     private static List<SyntaxNode> Code(SyntaxNode list) => list.Children.Where(IsCode).ToList();
 
     /// <summary>The special form that a head names here, unless the file defines the name as its own.</summary>
-    private Evaluator.SpecialForm? FormOf(string? head) =>
-        head is not null && _forms.Find(head) is { } form && !(form.FromHost && _defined.Value.Contains(head))
-            ? form
-            : null;
+    private Evaluator.SpecialForm? FormOf(string? head) => head is null ? null : _forms.Find(head);
 
     /// <summary>
     /// The part of a form that each item of a list is, comments aside, where the list is a special form or a group or
@@ -166,6 +161,11 @@ internal sealed class FormStyles
     {
         var first = list.Children.FirstOrDefault(IsCode);
         var head = first is { Type: SyntaxNode.Kind.Atom } && IsName(first.Text) ? first.Text : null;
+        // A list in which the same parts are written over and over breaks between one time round and the next.
+        if (context != Context.Quoted && part is { StartsAgain: true, Repeats: false, Parts: { Count: > 1 } each }
+            && each.All(p => p is { Positional: true, Optional: false, Repeats: false }))
+            return new FormStyle(head, null, Context.Pairs, Every: each.Count);
+
         if (head is null || context is Context.Binding or Context.Pairs or Context.Quoted) return new FormStyle(head, null, context);
 
         // The form of project.lsp, told from a function of that name by the clause that each project has.

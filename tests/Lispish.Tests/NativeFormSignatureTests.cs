@@ -23,4 +23,17 @@ public class NativeFormSignatureTests
         var (start, end) = line.Parameters[line.Active];
         Assert.Equal(parameter, line.Label[start..end]);
     }
+
+    [Fact]
+    public void AProgramsOwnDefinitionOfTheNameIsCountedAsACall()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.DefineForm(ForRange.Form);
+        const string text = "(define (for-range a b c) a)\n(for-range 1 :by ";
+
+        var line = new SignatureHelper(evaluator).At(text, text.Length)!;
+
+        Assert.Equal("(for-range a b c)", line.Label);
+        Assert.Equal(2, line.Active);
+    }
 }

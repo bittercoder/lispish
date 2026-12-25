@@ -16,26 +16,39 @@ internal static class Defining
 
     private static bool IsLambda(string head) => head is "lambda" or "fn" or "async-lambda";
 
-    /// <summary>What a parsed form defines, or null. The name may be something else, where the form is written wrongly.</summary>
-    public static (SExprBase Name, DefinitionKind Kind)? In(List form, FormRegistry forms)
+    /// <summary>What a parsed form defines. A name may be something else, where the form is written wrongly.</summary>
+    public static IReadOnlyList<(SExprBase Name, DefinitionKind Kind)> In(List form, FormsInText forms)
     {
-        if (form is not { Count: >= 2, First: Symbol { Package: null } head }) return null;
+        if (form is not { Count: >= 2, First: Symbol { Package: null } head }) return [];
         var second = form.ElementAt(1);
         var makesFunction = second is List
             || form.Count > 2 && form.ElementAt(2) is List { IsEmpty: false, First: Symbol lambda } && IsLambda(lambda.Name);
-        if (ByHead(head.Name, makesFunction) is { } kind) return (second is List { Count: > 0 } list ? list.First : second, kind);
-        if (forms.Find(head)?.Described is not { } shape) return null;
-        var matcher = PartMatcher.ForForm(shape.PartsFor(second is List));
-        foreach (var item in form.Rest)
-            if (matcher.Next(item).Defined is { } defined)
-                return (item, defined);
-        return null;
+        if (ByHead(head.Name, makesFunction) is { } kind)
+            return [(second is List { Count: > 0 } list ? list.First : second, kind)];
+        if (forms.Find(head.Name)?.Described is not { } shape) return [];
+        var found = new List<(SExprBase, DefinitionKind)>();
+        Gather(form.Rest, PartMatcher.ForForm(shape.PartsFor(second is List)), found);
+        return found;
     }
 
-    /// <summary>The same, for a form of text that may not parse. The name is always an atom.</summary>
-    public static (Node Name, DefinitionKind Kind)? In(string text, Node form, FormRegistry forms)
+    private static void Gather(IEnumerable<SExprBase> items, PartMatcher matcher, List<(SExprBase, DefinitionKind)> found)
     {
-        if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, var second, ..] }) return null;
+        foreach (var item in items)
+        {
+            var part = matcher.Next(item);
+            if (part.Defined is { } defined) found.Add((item, defined));
+            else if (part.Parts is not null && item is List list)
+            {
+                var (inner, from) = PartMatcher.ForGroup(part);
+                Gather(list.Skip(from), inner, found);
+            }
+        }
+    }
+
+    /// <summary>The same, for a form of text that may not parse. Each name is an atom.</summary>
+    public static IReadOnlyList<(Node Name, DefinitionKind Kind)> In(string text, Node form, FormsInText forms)
+    {
+        if (form is not { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } head, var second, ..] }) return [];
         string Word(Node node) => text[node.Start..node.End];
         var makesFunction = second.Kind == NodeKind.List
             || form.Children is [_, _, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } lambda, ..] }, ..]
@@ -43,24 +56,56 @@ internal static class Defining
         if (ByHead(Word(head), makesFunction) is { } kind)
         {
             var named = second.Kind == NodeKind.List ? second.Children.FirstOrDefault() : second;
-            return named is { Kind: NodeKind.Atom } ? (named, kind) : null;
+            return named is { Kind: NodeKind.Atom } ? [(named, kind)] : [];
         }
 
-        if (forms.Find(Word(head))?.Described is not { } shape) return null;
-        var matcher = PartMatcher.ForForm(shape.PartsFor(second.Kind == NodeKind.List));
-        foreach (var item in form.Children.Skip(1))
-            if (matcher.NextOf(text, item).Defined is { } defined)
-                return item.Kind == NodeKind.Atom ? (item, defined) : null;
-        return null;
+        if (forms.Find(Word(head))?.Described is not { } shape) return [];
+        var found = new List<(Node, DefinitionKind)>();
+        Gather(text, form.Children.Skip(1), PartMatcher.ForForm(shape.PartsFor(second.Kind == NodeKind.List)), found);
+        return found;
     }
 
-    /// <summary>The names that a text defines at its top level.</summary>
-    public static HashSet<string> Names(string text, Syntax syntax, FormRegistry forms)
+    private static void Gather(string text, IEnumerable<Node> items, PartMatcher matcher, List<(Node, DefinitionKind)> found)
     {
+        foreach (var item in items)
+        {
+            var part = matcher.NextOf(text, item);
+            if (part.Defined is { } defined)
+            {
+                if (item.Kind == NodeKind.Atom) found.Add((item, defined));
+            }
+            else if (part.Parts is not null && item.Kind == NodeKind.List)
+            {
+                var (inner, from) = PartMatcher.ForGroup(part);
+                Gather(text, item.Children.Skip(from), inner, found);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The names that a text defines at its top level with the language's forms, which is what says that a name is the
+    /// program's own.
+    /// </summary>
+    public static HashSet<string> Names(string text, Syntax syntax)
+    {
+        var forms = new FormsInText(Evaluator.CoreForms, static () => []);
         var names = new HashSet<string>();
         foreach (var form in syntax.Top)
-            if (In(text, form, forms) is var (name, _))
-                names.Add(text[name.Start..name.End]);
+        foreach (var (name, _) in In(text, form, forms))
+            names.Add(text[name.Start..name.End]);
+        return names;
+    }
+
+    /// <summary>The same, of a text that has been parsed.</summary>
+    public static HashSet<string> Names(IReadOnlyList<SExprBase> parsed)
+    {
+        var forms = new FormsInText(Evaluator.CoreForms, static () => []);
+        var names = new HashSet<string>();
+        foreach (var form in parsed)
+            if (form is List list)
+                foreach (var (written, _) in In(list, forms))
+                    if (written is Symbol name)
+                        names.Add(name.Name);
         return names;
     }
 }

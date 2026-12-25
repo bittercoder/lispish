@@ -62,4 +62,21 @@ public class NativeFormCompletionTests
 
         Assert.Equal(offered, completions.Kind(completions.Items.ToList().IndexOf("widget")));
     }
+
+    [Fact]
+    public void OffersNoClauseWordWhereTheProgramHasItsOwnDefinitionOfTheName() =>
+        Assert.DoesNotContain("until", Complete("(define (for-range x) x)\n(for-range (unt|").Items);
+
+    [Theory]
+    [InlineData("(define total (+ 1 |")]
+    [InlineData("(define total |")]
+    public void TheNameBeingDefinedIsNotALocalOfItsValue(string marked)
+    {
+        var cursor = marked.IndexOf('|');
+        var text = marked.Remove(cursor, 1);
+
+        var locals = CompletionScope.Locals(text, Syntax.Of(text), cursor, cursor, Evaluator.CoreForms);
+
+        Assert.DoesNotContain("total", locals.Select(l => l.Name));
+    }
 }

@@ -37,6 +37,7 @@ internal static class Definitions
 
         var index = new TextIndex(text);
         var found = new List<Definition>();
+        var seen = new FormsInText(known ?? Evaluator.CoreForms, () => Defining.Names(forms));
         foreach (var form in forms)
         {
             if (form is List { Count: >= 2 } union && union.First is Symbol { Package: null, Name: "defunion" } unionHead)
@@ -45,13 +46,16 @@ internal static class Definitions
                 continue;
             }
 
-            if (form is not List list || Defining.In(list, known ?? Evaluator.CoreForms) is not var (written, kind)) continue;
-            if (written is not Symbol name || !name.Position.IsKnown) continue;
+            if (form is not List list) continue;
+            foreach (var (written, kind) in Defining.In(list, seen))
+            {
+                if (written is not Symbol name || !name.Position.IsKnown) continue;
 
-            var start = index.Offset(list.Position);
-            var nameStart = index.Offset(name.Position);
-            if (Parser.EndOfExpression(text, start) is not { } end) continue;
-            found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end));
+                var start = index.Offset(list.Position);
+                var nameStart = index.Offset(name.Position);
+                if (Parser.EndOfExpression(text, start) is not { } end) continue;
+                found.Add(new Definition(name.Name, ((Symbol)list.First).Name, SymbolKindOf(kind), nameStart, nameStart + name.Name.Length, start, end));
+            }
         }
 
         return found;

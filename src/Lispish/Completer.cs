@@ -160,7 +160,7 @@ public sealed partial class Completer(Evaluator evaluator)
         if (start == 0 || text[start - 1] != '(') return [];
         var chain = CompletionScope.Around(Read(text), start);
         if (chain.Count < 2 || chain[^2].Children is not [{ Kind: NodeKind.Atom } head, ..]
-            || evaluator.FormOf(text[head.Start..head.End])?.Described is not { Parts: var parts })
+            || FormsInText.Of(text, evaluator.Forms, Read(text)).Find(text[head.Start..head.End])?.Described is not { Parts: var parts })
             return [];
         return parts.Where(p => p.Placement == PartPlacement.Clause)
             .Select(p => (p.Name, NativeSignature.Render(p with { Optional = false, Repeats = false })));
@@ -253,8 +253,10 @@ public sealed partial class Completer(Evaluator evaluator)
     private static Dictionary<string, (string Detail, string Kind)> Written(string text, Syntax syntax, int typing, FormRegistry forms)
     {
         var found = new Dictionary<string, (string, string)>();
+        var seen = FormsInText.Of(text, forms, syntax);
         foreach (var form in syntax.Top)
-            if (Defining.In(text, form, forms) is var (name, kind) && name.Start != typing)
+        foreach (var (name, kind) in Defining.In(text, form, seen))
+            if (name.Start != typing)
                 found[text[name.Start..name.End]] = (FirstLineOf(text, form), KindName(kind));
         return found;
     }

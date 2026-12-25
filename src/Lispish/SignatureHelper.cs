@@ -21,6 +21,8 @@ public sealed class SignatureHelper(Evaluator evaluator)
         while (typing > 0 && !Highlighter.EndsName(text, typing - 1)) typing--;
         var locals = CompletionScope.Locals(text, syntax, cursor, typing, evaluator.Forms).Select(l => l.Name).ToHashSet();
 
+        var seen = FormsInText.Of(text, evaluator.Forms, syntax);
+
         // The call is the innermost list that does not have the cursor on its name, and that is a call that is known.
         for (var list = syntax.ListAround(cursor); list is not null; list = list.Parent)
         {
@@ -43,7 +45,7 @@ public sealed class SignatureHelper(Evaluator evaluator)
             // Of two ways of writing a form, the one that fits has a list first if the first argument is one.
             var firstIsList = list.Children.Count > 1 && list.Children[1].Kind == NodeKind.List;
             var (written, parameters) = ways[Math.Max(0, ways.FindIndex(w => w.Parameters.Count > 0 && w.Parameters[0].StartsWith('(') == firstIsList))];
-            var active = ActivePart(evaluator.FormOf(name)?.Described, text, list, cursor)
+            var active = ActivePart(seen.Find(name)?.Described, text, list, cursor)
                 ?? list.Children.Skip(1).Count(c => c.End < cursor);
             if (FormHelp.Repeats(parameters)) active = Math.Min(active, parameters.Count - 1);
 
