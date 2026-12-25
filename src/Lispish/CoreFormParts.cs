@@ -16,11 +16,15 @@ internal static class CoreFormParts
 
     public static FormPart Binds(string written) => Written(PartRole.Binds, written);
 
-    public static FormPart NameOrValue(string written) => Written(PartRole.NameOrValue, written);
+    public static FormPart NameOrValue(string written) => Value(written) with { Special = PartSpecial.NameOrValue };
+
+    public static FormPart Template(string written) => Code(written) with { Special = PartSpecial.Template };
+
+    public static FormPart Place(string written) => Value(written) with { Special = PartSpecial.Place };
 
     public static FormPart Deferred(string written) => Written(PartRole.Deferred, written);
 
-    public static FormPart Written(PartRole role, string written)
+    private static FormPart Written(PartRole role, string written)
     {
         var optional = written.StartsWith('[');
         var name = optional ? written[1..^1] : written;
@@ -29,35 +33,39 @@ internal static class CoreFormParts
     }
 
     /// <summary>A part that is a list made of the parts given.</summary>
-    public static FormPart Group(string written, params FormPart[] parts) => Code(written) with { Parts = parts };
+    public static FormPart Group(string written, params FormPart[] parts) => Data(written) with { Parts = parts };
+
+    /// <summary>The bindings of let and using, whose names are bound after them.</summary>
+    public static FormPart Bindings(FormPart value) =>
+        Group("list of names and values", Binds("name") with { BoundAfterNext = true }, value) with { PassesOnBinds = true };
 
     /// <summary>A list that starts with the word, of which there may be any number, wherever they are written.</summary>
     public static FormPart Clause(string head, params FormPart[] after) =>
-        new(head) { Head = head, Optional = true, Repeats = true, Parts = [Data("head"), .. after] };
+        new(head) { Placement = PartPlacement.Clause, Optional = true, Repeats = true, Parts = after };
 
-    /// <summary>An option, which is what is written after the keyword.</summary>
-    public static FormPart Option(string keyword, PartRole role) =>
-        new(keyword) { Keyword = keyword, Role = role, Optional = true };
+    /// <summary>An option, which is what is written after the keyword, and is taken as it is written.</summary>
+    public static FormPart Option(string keyword) =>
+        new(keyword) { Placement = PartPlacement.Option, Role = PartRole.Data, Optional = true };
 
     // The parameters of a function, where (name default) may be written after &optional and &key.
     public static FormPart Parameters(string written) => Binds(written) with
     {
-        Parts = [Group("[parameter...]", Data("name"), Deferred("default")) with { Role = PartRole.Data }]
+        Parts = [Group("[parameter...]", Data("name"), Deferred("default"))]
     };
 
     // ---- the members of defclass, definterface, reify and defunion-types
 
     private static readonly FormPart Attributes = Clause(":attributes",
-        Group("[attribute...]", Data("type"), Code("[argument...]")) with { Role = PartRole.Data });
+        Group("[attribute...]", Data("type"), Code("[argument...]")));
 
     private static readonly FormPart MemberParameters = Binds("list of parameters") with
     {
-        Parts = [Group("[parameter...]", Data("name"), Data("[type...]"), Attributes) with { Role = PartRole.Data }]
+        Parts = [Group("[parameter...]", Data("name"), Data("[type...]"), Attributes)]
     };
 
     // (Name (this parameter...) [ReturnType] [(:attributes ...)] body...)
     public static readonly FormPart Method = Group("[member...]",
-        Data("name"), MemberParameters, Attributes, Deferred("[body...]")) with { Role = PartRole.Data };
+        Data("name"), MemberParameters, Attributes, Deferred("[body...]"));
 
     private static FormPart Accessor(string kind) => Clause(kind, MemberParameters, Deferred("[body...]"));
 
@@ -82,11 +90,11 @@ internal static class CoreFormParts
 
     /// <summary>The parts given, then the members of a type.</summary>
     public static FormPart[] WithMembers(string member, params FormPart[] first) =>
-        [.. first, .. Members, Method with { Name = member, Optional = true, Repeats = true }];
+        [.. first, .. Members, Method with { Name = member, Optional = true }];
 
     /// <summary>A catch clause of try. The values a pattern gives for properties are evaluated to match against.</summary>
     public static readonly FormPart Catch = Clause("catch",
-        Group("pattern", Data("type"), Code("[property and value...]")) with { Role = PartRole.Data },
+        Group("pattern", Data("type"), Code("[property and value...]")),
         Binds("name"), Code("[body...]"));
 
     public static readonly FormPart Finally = Clause("finally", Code("[body...]"));

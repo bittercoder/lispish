@@ -12,6 +12,15 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
     // What is written beyond the parts, and a keyword that an option is written after.
     private static readonly FormPart Data = new("data") { Role = PartRole.Data };
 
+    public static PartMatcher ForForm(IReadOnlyList<FormPart>? parts) => new(parts, startsAgain: false);
+
+    // For a list written where a group or a clause goes, and the first of its items to be matched: the word that a
+    // clause starts with is not one of its parts.
+    public static (PartMatcher Matcher, int From) ForGroup(FormPart group) =>
+        group.Placement == PartPlacement.Clause
+            ? (new PartMatcher(group.Parts, startsAgain: false), 1)
+            : (new PartMatcher(group.Parts, startsAgain: true), 0);
+
     private int _next; // the next positional part
     private FormPart? _option; // what the keyword just met says follows it
 
@@ -28,7 +37,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
         {
             // By place, as going through the list with foreach would allocate each time.
             for (var i = 0; i < parts.Count; i++)
-                if (parts[i].Keyword == keyword.Name)
+                if (parts[i].Placement == PartPlacement.Option && Spells(parts[i].Name, keyword))
                 {
                     _option = parts[i];
                     return Data;
@@ -37,7 +46,7 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
         else if (item is List { IsEmpty: false } list && list.First is Symbol or KeywordValue)
         {
             for (var i = 0; i < parts.Count; i++)
-                if (parts[i].Head is { } head && Starts(list.First, head))
+                if (parts[i].Placement == PartPlacement.Clause && Starts(list.First, parts[i].Name))
                     return parts[i];
         }
 
@@ -58,7 +67,11 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
     private static bool Starts(SExprBase first, string head) => first switch
     {
         Symbol symbol => symbol.Name == head,
-        KeywordValue keyword => head.Length == keyword.Name.Length + 1 && head[0] == ':' && head.EndsWith(keyword.Name, StringComparison.Ordinal),
+        KeywordValue keyword => Spells(head, keyword),
         _ => false
     };
+
+    // Whether it is the keyword written, with its colon.
+    private static bool Spells(string name, KeywordValue keyword) =>
+        name.Length == keyword.Name.Length + 1 && name[0] == ':' && name.EndsWith(keyword.Name, StringComparison.Ordinal);
 }

@@ -27,24 +27,40 @@ public enum PartRole
     /// <summary>A name, or a list of parameters or patterns, whose names are bound in what follows it.</summary>
     Binds,
 
-    /// <summary>A name as it is written, or else a list, which is evaluated as a <see cref="Value"/> is.</summary>
+    /// <summary>Code of a function that the form makes, which is run later.</summary>
+    Deferred
+}
+
+// What a part of a core form is besides its role, which a form that is added has no need of yet.
+internal enum PartSpecial
+{
+    None,
+
+    /// A name as it is written, or else a list, which is evaluated as a value is.
     NameOrValue,
 
-    /// <summary>Code of a function that the form makes, which is run later.</summary>
-    Deferred,
-
-    /// <summary>A quasiquote template, where only what is unquoted is code.</summary>
+    /// A quasiquote template, where only what is unquoted is code.
     Template,
 
-    /// <summary>
     /// What is written to: a name, or (.Member object), whose object and arguments are evaluated first.
-    /// </summary>
     Place
 }
 
+// How a part is found among what is written.
+internal enum PartPlacement
+{
+    /// By where it is written.
+    Positional,
+
+    /// A list that starts with the part's name, such as catch or :extends, wherever it is written.
+    Clause,
+
+    /// What is written after the keyword that is the part's name, such as :blame.
+    Option
+}
+
 /// <summary>
-/// One of the parts of a form. They are matched against what is written in the order given, but for those with a
-/// <see cref="Head"/> or a <see cref="Keyword"/>, which may be written anywhere among them. What is written beyond them
+/// One of the parts of a form. They are matched against what is written in the order given. What is written beyond them
 /// is taken as <see cref="PartRole.Data"/>.
 /// </summary>
 /// <param name="Name">What an error calls it, as in "if needs a test".</param>
@@ -65,19 +81,18 @@ public sealed record FormPart(string Name)
     /// <summary>What it is to the passes that walk code.</summary>
     public PartRole Role { get; init; }
 
-    /// <summary>
-    /// For a clause: the symbol or keyword that the list starts with, such as catch or :extends.
-    /// </summary>
-    public string? Head { get; init; }
+    internal PartSpecial Special { get; init; }
 
-    /// <summary>For an option: the keyword it is written after, as in :blame name.</summary>
-    public string? Keyword { get; init; }
+    // A clause and an option are named as they are written, as in catch, :extends and :blame.
+    internal PartPlacement Placement { get; init; }
 
-    /// <summary>
-    /// What a list written here is made of. Where there are more items than parts and none repeats, they start again,
-    /// as in (name value name value). What is written here other than as a list has the <see cref="Role"/>.
-    /// </summary>
-    public IReadOnlyList<FormPart>? Parts { get; init; }
+    // What a list written here is made of. For a clause, it is what follows the word it starts with. For another group,
+    // where there are more items than parts and none repeats, they start again, as in (name value name value). What is
+    // written here other than as a list has the role.
+    internal IReadOnlyList<FormPart>? Parts { get; init; }
+
+    // For a group whose names are bound in what follows it, as the bindings of let are.
+    internal bool PassesOnBinds { get; init; }
 
     // For the name in (let (name value) ...), which the value does not see, unless it is a function.
     internal bool BoundAfterNext { get; init; }
@@ -86,5 +101,5 @@ public sealed record FormPart(string Name)
     internal bool MemberIsWritten { get; init; }
 
     /// <summary>Whether it is placed by where it is written, rather than by what it starts with or follows.</summary>
-    internal bool Positional => Head is null && Keyword is null;
+    internal bool Positional => Placement == PartPlacement.Positional;
 }

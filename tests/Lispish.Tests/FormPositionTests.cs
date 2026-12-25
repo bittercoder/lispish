@@ -93,6 +93,8 @@ public partial class FormPositionTests
         "(defclass C (constructor (this) (:base «1») «2») (property P System.Object (get (this) «1»)))",
         "(defclass C (event E System.EventHandler (add (this h) «1») (remove (this h) «1»)))",
         "(defclass C (:implements System.IDisposable (Dispose (this) «1»)))",
+        "(defclass C (:implements System.IDisposable (Dispose (this) 1) (Other (this) «2»)))",
+        "(defclass C (:extends System.Object (ToString (this) \"a\") (GetHashCode (this) «1») (Third (this) «2»)))",
         "(defclass C (:extends System.Object (method ToString (this) System.String «\"c\"»)))",
         "(definterface I (M (this) System.Object «1») (property P System.Object (get (this) «1»)))",
         "(reify (:implements System.IDisposable (Dispose (this) «1»)))",

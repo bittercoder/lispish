@@ -58,16 +58,34 @@ public class FormDescriptionTests
     [InlineData("cond", "test-and-result*:Code")]
     [InlineData("defexception", "name:Data rest*:Data")]
     [InlineData("import", "type-or-namespace*:Data")]
-    [InlineData("require", "path:NameOrValue as:Data refer:Data rename:Data option*:Value")]
+    [InlineData("require", "path:Value :as:Data :refer:Data :rename:Data option*:Value")]
     [InlineData("module", "name*:Data")]
-    [InlineData("raise-error", "message:Value blame:Data option*:Value")]
+    [InlineData("raise-error", "message:Value :blame:Data option*:Value")]
     [InlineData("reflect", "type:Data option*:Value")]
-    [InlineData("types", "namespace:NameOrValue option*:Value")]
+    [InlineData("types", "namespace:Value option*:Value")]
     public void AFormSaysWhichOfItsPartsAreEvaluated(string name, string parts)
     {
         var form = Evaluator.CoreForms.Find(name)!;
         Assert.Equal(parts, string.Join(" ", form.Parts!.Select(p =>
             p.Name.Replace(' ', '-') + (p.Repeats ? "*" : "") + ":" + p.Role)));
+    }
+
+    // The forms whose values are found without matching their parts, each time one that has an await is run.
+    [Theory]
+    [InlineData("cast", "One 2")]
+    [InlineData("as", "One 2")]
+    [InlineData("throw", "One 1")]
+    [InlineData("macroexpand", "One 1")]
+    [InlineData("new", "FromOn 2")]
+    [InlineData("base", "FromOn 2")]
+    [InlineData("set!", "PlaceThenValue 2")]
+    [InlineData("add!", "PlaceThenValue 2")]
+    [InlineData("raise-event", "General 0")]
+    [InlineData("raise-error", "General 0")]
+    public void ASimpleFormsValuesAreFoundOnce(string name, string where)
+    {
+        var form = Evaluator.CoreForms.Find(name)!;
+        Assert.Equal(where, $"{form.Shape} {form.ValuesAt}");
     }
 
     // A part is what it is to macro expansion and to await, so a form that is added needs nothing else done for it.
@@ -100,13 +118,9 @@ public class FormDescriptionTests
         {
             Parts =
             [
-                new FormPart("list of names and values")
-                {
-                    Role = PartRole.Data,
-                    Parts = [new FormPart("name") { Role = PartRole.Data }, new FormPart("value")]
-                },
-                new FormPart("also") { Head = "also", Optional = true, Parts = [new FormPart("head") { Role = PartRole.Data }, new FormPart("code") { Repeats = true }] },
-                new FormPart("body") { Repeats = true }
+                CoreFormParts.Group("list of names and values", CoreFormParts.Data("name"), CoreFormParts.Code("value")),
+                CoreFormParts.Clause("also", CoreFormParts.Code("code...")),
+                CoreFormParts.Code("body...")
             ]
         };
         using var evaluator = With(mine);
@@ -115,6 +129,46 @@ public class FormDescriptionTests
         Assert.Equal("(mine (a 1 b 2) 3 (also 4))", evaluator.EvalAll(
             "(macroexpand-all '(mine ((mac a) (mac 1) b (mac 2)) (mac 3) (also (mac 4))))").ToSyntax()
             .Replace("(mac a)", "a"));
+    }
+
+    // What a clause has beyond its parts is data, as it is for a form: it does not start again at the first.
+    [Fact]
+    public void WhatIsBeyondTheEndOfAClauseIsData()
+    {
+        var mine = new Evaluator.SpecialForm("(mine (also code))", "A test's form.")
+        {
+            Parts = [CoreFormParts.Clause("also", CoreFormParts.Code("code"))]
+        };
+        using var evaluator = With(mine);
+        evaluator.EvalAll("(defmacro mac (v & more) v)");
+
+        Assert.Equal("(mine (also 1 (mac 2)))",
+            evaluator.EvalAll("(macroexpand-all '(mine (also (mac 1) (mac 2))))").ToSyntax());
+    }
+
+    [Theory]
+    [InlineData("(mine 1)")]
+    [InlineData("(mine 1 :with 2)")]
+    [InlineData("(mine (also 3) 1 (also 4) :with 2)")]
+    public void AnOptionOrAClauseIsNotOneTooMany(string source)
+    {
+        using var evaluator = With(Evaluator.CheckedByParts(new("(mine thing [:with other] (also code)...)", "A test's form.")
+        {
+            Parts = [CoreFormParts.Value("thing"), CoreFormParts.Option(":with"), CoreFormParts.Clause("also", CoreFormParts.Code("code"))],
+            Evaluate = static (_, _) => Step.Value(new StringValue("ran"))
+        }));
+        Assert.Equal("\"ran\"", evaluator.EvalAll(source).ToSyntax());
+    }
+
+    // So that expanding code which calls no macro costs no copy of it, and keeps where it was written.
+    [Theory]
+    [InlineData("(let (a 1 b [a 2]) (if a `(x ,b) {:k (list b)}))")]
+    [InlineData("(defclass C (:implements System.IDisposable (Dispose (this) (list 1))))")]
+    public void CodeWithNothingToExpandIsGivenBackAsItWas(string source)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll($"(define code '{source})");
+        Assert.Same(evaluator.EvalAll("code"), evaluator.EvalAll("(macroexpand-all code)"));
     }
 
     [Fact]

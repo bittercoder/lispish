@@ -154,10 +154,13 @@ public sealed partial class Evaluator
         catch (EvalException e) when (e.InnerException is null)
         {
             if (IsTruthy(Eval(form[2], env))) throw;
-            var expected = Eval(form[3], env) is StringValue text ? text.Value : null;
-            throw Observed(form, Blamed(new Raised { Expected = expected }, form[1], env).Error(form.Position));
+            throw ArgumentBlamed(form, Eval(form[3], env), env);
         }
     }
+
+    // What check-on-error raises once its test has failed too.
+    private EvalException ArgumentBlamed(List form, SExprBase expected, Environment env) =>
+        Observed(form, Blamed(new Raised { Expected = (expected as StringValue)?.Value }, form[1], env).Error(form.Position));
 }
 
 // What a raise-error was given.

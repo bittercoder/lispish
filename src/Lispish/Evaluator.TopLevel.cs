@@ -111,7 +111,9 @@ public sealed partial class Evaluator
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack()) return false; // Eval will report it
         return code switch
         {
-            Symbol { Package: null, Name: "await" or "using" or "require" or "load" or "defmacro" } => true,
+            // load is a function, so has no descriptor to say that it may have to wait.
+            Symbol { Package: null, Name: "await" or "load" } => true,
+            Symbol { Package: null } form when _forms.Find(form) is { MayWait: true } => true,
             Symbol { Package: null } name => (name.Home ?? env).TryLookup(name, out var bound)
                 && bound is MacroValue macro && !_coreMacros.Contains(macro),
             // What is quoted is data.

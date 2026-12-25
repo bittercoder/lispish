@@ -30,6 +30,7 @@ internal enum Waiting
 {
     ForValues,
     Await,
+    Define,
     If,
     Cond,
     And,

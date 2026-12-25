@@ -216,14 +216,27 @@ public sealed partial class Evaluator
         }
     }
 
-    // The literal with each item changed by the function, as when macros in it are expanded.
-    private static SExprBase MapLiteral(SExprBase literal, Func<SExprBase, SExprBase> change) => literal switch
+    // The literal with each item changed by the function, as when macros in it are expanded. It is the same one if no
+    // item is changed.
+    private static SExprBase MapLiteral(SExprBase literal, Func<SExprBase, SExprBase> change)
     {
-        VectorValue vector => new VectorValue([.. vector.Items.Select(change)]) { Position = vector.Position },
-        SetValue set => new SetValue([.. set.Items.Select(change)]) { Position = set.Position },
-        MapValue map => new MapValue(map.Items.ToImmutableDictionary(e => change(e.Key), e => change(e.Value))) { Position = map.Position },
-        _ => literal
-    };
+        var changed = false;
+        SExprBase Changed(SExprBase item)
+        {
+            var result = change(item);
+            changed |= !ReferenceEquals(result, item);
+            return result;
+        }
+
+        SExprBase made = literal switch
+        {
+            VectorValue vector => new VectorValue([.. vector.Items.Select(Changed)]) { Position = vector.Position },
+            SetValue set => new SetValue([.. set.Items.Select(Changed)]) { Position = set.Position },
+            MapValue map => new MapValue(map.Items.ToImmutableDictionary(e => Changed(e.Key), e => Changed(e.Value))) { Position = map.Position },
+            _ => literal
+        };
+        return changed ? made : literal;
+    }
 
     private static EvalException Duplicate(string what, SExprBase value, SExprBase written) =>
         new($"The {(what == "map" ? "key" : "item")} {value.ToSyntax()} is in the {what} twice", written.Position);

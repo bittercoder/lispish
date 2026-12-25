@@ -156,10 +156,20 @@ public sealed partial class Evaluator
 
         var items = list.ToArray();
         if (list.First is Symbol { Package: null } head && _forms.Find(head) is { } form && !IsRedefined(form, head, env))
-            ExpandParts(items, 1, new PartMatcher(form.PartsOf(list), startsAgain: false), env, ref bound, depth);
+            ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
-        return new List(items);
+        return Rewritten(list, items);
+    }
+
+    // The list of the items, which is the one they came from if none of them is another.
+    private static List Rewritten(List original, SExprBase[] items)
+    {
+        var i = 0;
+        foreach (var item in original)
+            if (!ReferenceEquals(item, items[i++]))
+                return new List(items);
+        return original;
     }
 
     // Expands the items from the given one on, each as the part it is. What a part binds is bound for those after it.
@@ -192,13 +202,16 @@ public sealed partial class Evaluator
         {
             var members = group.ToArray();
             var inside = bound;
-            ExpandParts(members, 0, new PartMatcher(part.Parts, startsAgain: true), env, ref inside, depth + 1);
-            // One of several is a scope of its own, as a catch clause is. A list of bindings passes on what it binds.
-            if (!part.Repeats) bound = inside;
+            var (matcher, from) = PartMatcher.ForGroup(part);
+            ExpandParts(members, from, matcher, env, ref inside, depth + 1);
+            // What a group binds stays in it, as with a catch clause, unless it is for what follows.
+            if (part.PassesOnBinds) bound = inside;
             if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
-            return new List(members);
+            return Rewritten(group, members);
         }
 
+        if (part.Special == PartSpecial.NameOrValue && item is not List) return item;
+        if (part.Special == PartSpecial.Template) return ExpandUnquoted(item, env, bound, depth + 1);
         switch (part.Role)
         {
             case PartRole.Data:
@@ -206,10 +219,6 @@ public sealed partial class Evaluator
             case PartRole.Binds:
                 bound = bound.Union(NamesIn(item));
                 return item;
-            case PartRole.NameOrValue when item is not List:
-                return item;
-            case PartRole.Template:
-                return ExpandUnquoted(item, env, bound, depth + 1);
             default:
                 return ExpandAll(item, env, bound, depth + 1);
         }
@@ -236,9 +245,12 @@ public sealed partial class Evaluator
     {
         if (IsLiteral(code)) return MapLiteral(code, item => ExpandUnquoted(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
-        if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } head })
-            return new List(head, ExpandAll(list[1], env, bound, depth + 1));
-        return new List([..list.Select(item => ExpandUnquoted(item, env, bound, depth + 1))]);
+        var items = list.ToArray();
+        if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } })
+            items[1] = ExpandAll(items[1], env, bound, depth + 1);
+        else
+            for (var i = 0; i < items.Length; i++) items[i] = ExpandUnquoted(items[i], env, bound, depth + 1);
+        return Rewritten(list, items);
     }
 
     // The code to evaluate in place of a call of a macro.
