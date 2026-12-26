@@ -14,7 +14,7 @@ internal sealed class ImportSet
 
     private ImportSet(string[] spaces) => Spaces = spaces;
 
-    /// <summary>The names in order. Shared, so they must not be changed.</summary>
+    // In order of name. Shared, so it must not be changed.
     public string[] Spaces { get; }
 
     public ImportSet With(string space) => Of(Spaces.Append(space));

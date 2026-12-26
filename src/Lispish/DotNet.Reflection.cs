@@ -69,13 +69,17 @@ internal static partial class DotNet
             _indexers.GetOrAdd(name, static (n, t) => FindIndexers(t, n), type);
 
         // The operators of a name, such as op_Addition, that the type declares or inherits.
-        public MethodInfo[] Operators(string name) => _operators.GetOrAdd(name, n => type.GetMethods(StaticFlags)
-            .Where(m => m.Name == n && m.IsSpecialName && !m.ContainsGenericParameters).ToArray());
+        public MethodInfo[] Operators(string name) =>
+            _operators.GetOrAdd(name, static (n, t) => FindOperators(t, n), type);
 
         public ConstructorInfo[] Constructors => _constructors.Value;
 
         public MethodInfo[] Conversions => _conversions.Value;
     }
+
+    private static MethodInfo[] FindOperators(Type type, string name) => type.GetMethods(StaticFlags)
+        .Where(m => m.Name == name && m.IsSpecialName && !m.ContainsGenericParameters)
+        .ToArray();
 
     // An interface doesn't report the members of those it extends.
     private static MemberInfo[] FindInstanceMembers(Type type, string name)

@@ -13,23 +13,10 @@ public class ParserAllocationTests
 {
     private const int Iterations = 200;
 
-    private static long Measure(string text, Func<string, object> parse)
+    private static long Measure(string text, Func<string, object> parse) => Allocations.Of(() =>
     {
-        // Warm up: JIT, static initialization and name interning must not count.
-        for (var i = 0; i < 20; i++) parse(text);
-
-        // The least of several measurements: in a busy process one can count more than the parser allocated, and what
-        // the parser does allocate is in every one.
-        var least = long.MaxValue;
-        for (var round = 0; round < 5; round++)
-        {
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < Iterations; i++) parse(text);
-            least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
-        }
-
-        return least;
-    }
+        for (var i = 0; i < Iterations; i++) parse(text);
+    });
 
     private static long PerParse(string text) => Measure(text, static t => Parser.Parse(t)) / Iterations;
 

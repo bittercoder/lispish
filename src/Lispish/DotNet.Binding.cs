@@ -322,8 +322,7 @@ internal static partial class DotNet
         if (receiver is Array array && name == "Item" && rest.Length > 0)
             return ReadElement(dotted, array, rest);
 
-        var value = Array.Find(members, static m => m is FieldInfo
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0);
+        var value = Array.Find(members, IsValueMember);
         if (value is not null && rest.Length == 0) return ReadValue(dotted, value, receiver);
 
         if (value is null && Array.Exists(members, static m => m is EventInfo))
@@ -348,14 +347,21 @@ internal static partial class DotNet
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
     }
 
-    // Apart from UseMember, as a lambda there would make every use of a member allocate what it captures.
-    private static SExprBase ReadElement(string dotted, Array array, SExprBase[] indices) =>
-        Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, indices))));
+    // These two pass what they need as state: a lambda that captured it would allocate at every read.
+    private static SExprBase ReadElement(string dotted, Array array, SExprBase[] indices) => Guard(
+        (dotted, array, indices), static read => read.dotted,
+        static read => ToLispish(read.array.GetValue(Indices(read.dotted, read.indices))));
 
     private static SExprBase ReadValue(string dotted, MemberInfo member, object? receiver) => Guard(
-        (dotted, member, receiver), static read => read.dotted, static read => ToLispish(read.member is FieldInfo field
-            ? field.GetValue(read.receiver)
-            : ((PropertyInfo)read.member).GetValue(read.receiver)));
+        (dotted, member, receiver), static read => read.dotted,
+        static read => ToLispish(ValueOf(read.member, read.receiver)));
+
+    // Whether a member is one that is read as a value: a field, or a property that takes no arguments.
+    internal static bool IsValueMember(MemberInfo member) =>
+        member is FieldInfo || member is PropertyInfo property && property.GetIndexParameters().Length == 0;
+
+    private static object? ValueOf(MemberInfo member, object? receiver) =>
+        member is FieldInfo field ? field.GetValue(receiver) : ((PropertyInfo)member).GetValue(receiver);
 
     // The type whose members .Member would be looked for on, if the first argument has any.
     internal static Type? TargetType(SExprBase target)
@@ -379,11 +385,19 @@ internal static partial class DotNet
     }
 
     // The indices of an array element, one for each of its dimensions.
-    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args) => args
-        .Select(a => TryConvert(a, typeof(int), out var index) && index.Value is int i
-            ? i
-            : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default))
-        .ToArray();
+    private static int[] Indices(string dotted, IReadOnlyList<SExprBase> args)
+    {
+        var indices = new int[args.Count];
+        for (var at = 0; at < indices.Length; at++)
+        {
+            var a = args[at];
+            indices[at] = TryConvert(a, typeof(int), out var index) && index.Value is int i
+                ? i
+                : throw new EvalException($"{dotted} expects whole numbers as indices, got {a.ToSyntax()}", default);
+        }
+
+        return indices;
+    }
 
     private static PropertyInfo[] Indexers(Type type, string name) => ProfileOf(type).Indexers(name);
 
@@ -496,8 +510,7 @@ internal static partial class DotNet
             .FirstOrDefault(m => m is FieldInfo or PropertyInfo { GetMethod.IsPublic: true });
         value = member switch
         {
-            FieldInfo field => Guard(name, () => ToLispish(field.GetValue(receiver))),
-            PropertyInfo property => Guard(name, () => ToLispish(property.GetValue(receiver))),
+            FieldInfo or PropertyInfo => ReadValue(name, member, receiver),
             _ => null!
         };
         return member is not null;

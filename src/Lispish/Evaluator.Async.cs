@@ -702,13 +702,6 @@ public sealed partial class Evaluator
         return ExpandWhole(code, env);
     }
 
-    // Expands macros for code that is, or is not, evaluated by EvalAsync.
-    private static T ForAsync<T>(bool forAsync, Func<T> expand)
-    {
-        using var expanding = new Expanding(forAsync);
-        return expand();
-    }
-
     // (awaits? code) says whether there is an await in the code once its macros are expanded. A macro uses it to choose
     // what to expand to, so the names are looked up where the macro was called. In code that EvalAsync runs, a using or
     // a load counts too, as either may have to wait.
@@ -730,7 +723,8 @@ public sealed partial class Evaluator
         _expandingToLook = true;
         try
         {
-            return ForAsync(orUsing, () => ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0));
+            using var expanding = new Expanding(orUsing);
+            return ExpandAll(code, env, ImmutableHashSet<string>.Empty, 0);
         }
         catch (EvalException) // evaluating it will report this, if it gets that far
         {

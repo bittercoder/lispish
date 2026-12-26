@@ -1,7 +1,7 @@
 # Where the time goes
 
 Stage S1 of the speed work: real programs measured, to decide what S2 and S3 do. The first part of S2 is done: the
-needless allocations are gone and releases are ReadyToRun. `Lispish.Benchmarks/evaluator-baseline.md` has the older
+needless allocations are gone, and the release workflow builds ReadyToRun. `Lispish.Benchmarks/evaluator-baseline.md` has the older
 figures for single forms.
 
 ## Conditions
@@ -72,9 +72,10 @@ Times are medians after the first part of S2. Allocation is shown before it (`95
 
 ## Startup
 
-Releases have been ReadyToRun since the first part of S2 (`-p:LispishReadyToRun=true`).
+The release workflow builds ReadyToRun since the first part of S2 (`-p:LispishReadyToRun=true`). No release has been
+published that way yet.
 
-| | JIT | ReadyToRun (as shipped) |
+| | JIT | ReadyToRun |
 |---|---:|---:|
 | `lispish --version` | 31 ms | 30 ms |
 | `lispish hello.lsp` | 164 ms | 94 ms |
@@ -117,6 +118,8 @@ were under 10% of samples by nearest Lispish method. What Lispish adds is mostly
 
 ## By mechanism, on the sync path
 
+This section was measured in S1, before the allocations were removed, so its shares have moved since.
+
 Share of CPU samples of running threads, by nearest Lispish method (`sample.py`).
 
 | Mechanism | `fib` | `loop` | `domain` | `collections` |
@@ -130,8 +133,6 @@ Share of CPU samples of running threads, by nearest Lispish method (`sample.py`)
 | Thread-static access (by leaf, overlaps the rows above) | 9% | 10% | 10% | 8% |
 
 `interop` spends about half its samples in `DotNet.*`, choosing and invoking members at each call.
-
-The shares and profiles in this section are from S1, before the allocations were removed.
 
 Allocation on the same programs: scopes and their arrays are 89% of `fib`, 81% of `loop`, about 60% of `domain` and 37%
 of `collections`. Boxed integers are 16% of `loop` and under 2% of the others. `let` makes a scope **for each name**, and
@@ -168,7 +169,7 @@ In order. "Estimated" means worked out from the profile.
 Not worth doing: moving `_depth` and `_nestedExpansions` off `[ThreadStatic]`. `spikes/no-thread-statics.patch`, which
 simply shares them, gave 0 to 3%, although thread-static access shows as 8 to 10% of samples.
 
-Done outside this list, and larger than any of it for short-lived programs: releases are ReadyToRun (the tables under
+Done outside this list, and larger than any of it for short-lived programs: the release workflow builds ReadyToRun (the tables under
 Startup). The images and the tools use one package for each platform. `lispish.any` and `lispish-web.any` hold IL, for
 platforms that have none.
 

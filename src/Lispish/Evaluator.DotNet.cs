@@ -152,7 +152,7 @@ public sealed partial class Evaluator
 
     // The methods among the members of a name, none if there is a field or a property of it.
     private static System.Reflection.MethodInfo[] MethodsOnly(System.Reflection.MemberInfo[] members) =>
-        members.Any(m => m is System.Reflection.FieldInfo || m is System.Reflection.PropertyInfo p && p.GetIndexParameters().Length == 0)
+        members.Any(DotNet.IsValueMember)
             ? []
             : [.. members.OfType<System.Reflection.MethodInfo>().Where(m => !m.IsSpecialName)];
 

@@ -1,9 +1,14 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+
 namespace Lispish.Tests;
 
 /// <summary>
 /// <c>.Name</c> and <c>Type:Member</c> keep what they look up, so these change what a name means between two reads of
 /// it.
 /// </summary>
+[Collection(RunsAloneCollection.Name)]
 public class DotNetMemberCacheTests
 {
     private static SExprBase Run(Evaluator evaluator, string source) => evaluator.EvalAll(source);
@@ -50,6 +55,34 @@ public class DotNetMemberCacheTests
         if (setup.Length > 0) Run(evaluator, setup);
 
         Assert.Equal(Allocated(evaluator, "1"), Allocated(evaluator, name));
+    }
+
+    // Array is never unloaded, but the method made for one of these type arguments holds the type.
+    [Fact]
+    public void AStaticMethodWithAnUnloadableTypeArgumentIsNotKept()
+    {
+        var type = CallWithAnUnloadableTypeArgument();
+        for (var i = 0; i < 10 && type.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(type.IsAlive);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CallWithAnUnloadableTypeArgument()
+    {
+        var name = new AssemblyName("unloadable" + Guid.NewGuid().ToString("N"));
+        var module = AssemblyBuilder.DefineDynamicAssembly(name, AssemblyBuilderAccess.RunAndCollect)
+            .DefineDynamicModule(name.Name!);
+        var type = module.DefineType($"Unloadable.{name.Name}", TypeAttributes.Public).CreateType();
+        Assert.True(type.IsCollectible);
+
+        using var evaluator = new Evaluator();
+        Run(evaluator, $"(System.Array:Empty<{type.FullName}>)");
+        return new WeakReference(type);
     }
 
     // The least of several measurements, as ParserAllocationTests takes.

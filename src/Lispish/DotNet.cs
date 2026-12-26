@@ -259,17 +259,15 @@ internal static partial class DotNet
         }
 
         var members = StaticMembersOf(type, name);
-        foreach (var member in members)
-        {
-            if (member is FieldInfo || member is PropertyInfo property && property.GetIndexParameters().Length == 0)
-                return ReadValue(symbol, member);
-        }
+        if (Array.Find(members, IsValueMember) is { } value) return ReadStaticValue(symbol, value);
 
         if (Array.Exists(members, static m => m is EventInfo))
             throw new EvalException($"{symbol.ToSyntax()} is an event; use add! or remove!", at);
 
         if (Array.Exists(members, static m => m is MethodInfo { IsSpecialName: false }))
-            return type.IsCollectible ? MethodFunction(symbol, members, typeArguments)
+            // Not kept where the function would hold a type that may be unloaded, the type's own or one given to it.
+            return type.IsCollectible || typeArguments is not null && Array.Exists(typeArguments, static t => t.IsCollectible)
+                ? MethodFunction(symbol, members, typeArguments)
             : StaticMethods.GetOrAdd((type, symbol.Package!, symbol.Name),
                 static (_, found) => MethodFunction(found.symbol, found.members, found.typeArguments),
                 (symbol, members, typeArguments));
@@ -277,13 +275,13 @@ internal static partial class DotNet
         throw UnknownMember(type, name, true, at, $"{symbol.Package} has no public static member named {symbol.Name}");
     }
 
-    // The names are only made into text, and nothing is captured, if reading fails, as this is run at every read.
-    private static SExprBase ReadValue(Symbol symbol, MemberInfo member)
+    // The member's name is built from the symbol only if the read fails.
+    private static SExprBase ReadStaticValue(Symbol symbol, MemberInfo member)
     {
         try
         {
-            return Guard((symbol, member), static read => read.symbol.ToSyntax(), static read => ToLispish(
-                read.member is FieldInfo field ? field.GetValue(null) : ((PropertyInfo)read.member).GetValue(null)));
+            return Guard((symbol, member), static read => read.symbol.ToSyntax(),
+                static read => ToLispish(ValueOf(read.member, null)));
         }
         catch (EvalException e)
         {
@@ -330,8 +328,7 @@ internal static partial class DotNet
     /// <summary>The names of the public static members of a type, which Type:Member can use.</summary>
     public static IEnumerable<string> StaticMemberNames(Type type) => type.ContainsGenericParameters ? [] : type
         .GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
-        .Where(m => m is FieldInfo { IsSpecialName: false } or EventInfo
-            || m is PropertyInfo property && property.GetIndexParameters().Length == 0
+        .Where(m => m is EventInfo || IsValueMember(m) && m is not FieldInfo { IsSpecialName: true }
             || m is MethodInfo { IsSpecialName: false }
                 && (m.DeclaringType != typeof(object) || type == typeof(object)))
         .Select(m => m.Name);
