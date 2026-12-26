@@ -52,4 +52,16 @@ public class BindingVectorTests
 
         Assert.Contains("\n    (let [x 1 y 2] x)", rendered);
     }
+
+    [Fact]
+    public void AShapeMayWriteItsBindingListAsAVector() => Assert.Equal(
+        "3",
+        Eval(
+            """
+            (defmacro with-one [[name value] & body]
+              (declare (shape [(:name name) (:outside value)] & body
+                              (:example (with-one [a 1] a))))
+              `(let [~name ~value] ~@body))
+            (with-one [a 3] a)
+            """));
 }

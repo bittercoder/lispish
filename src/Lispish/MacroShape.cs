@@ -220,6 +220,7 @@ internal static class MacroShape
             Literal(word.Name),
         List { IsEmpty: false, First: KeywordValue directive } list => Directive(directive, list, declaration),
         List { IsEmpty: false, First: not Symbol { Name: "quote" } } list => Group(list, list, declaration),
+        VectorValue { Count: > 0 } vector => Group(vector.Items, BindingList.Of(vector)!, declaration),
         _ => throw Wrong(declaration, item, "Wrong part", $"{item.ToSyntax()} is not a part of a shape",
             "this is not a part", PartWays)
     };
