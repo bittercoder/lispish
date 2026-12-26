@@ -65,6 +65,15 @@ internal sealed class PackageScope
         }
     }
 
+    /// <summary>Whether a package's path is of a file that code at a path may require.</summary>
+    public bool Has(string path, string? from)
+    {
+        var (id, version, file) = PackagePath.Split(path);
+        var seen = PackagePath.Is(from) ? SeenBy(PackagePath.Split(from!).Id) : _all.Values;
+        return seen.Any(l => l.Id.Equals(id, StringComparison.OrdinalIgnoreCase) && l.Version == version
+            && l.Files.ContainsKey(file));
+    }
+
     /// <summary>A package that is only depended on and has a module, so that the program could list it.</summary>
     public PackageLibrary? Unlisted(string module) => _all.Values.FirstOrDefault(l => l.ModuleFile(module) is not null);
 }

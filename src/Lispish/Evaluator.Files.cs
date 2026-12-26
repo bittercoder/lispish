@@ -179,9 +179,11 @@ public sealed partial class Evaluator
     private static string DirectoryOf(string file) =>
         PackagePath.Is(file) ? file[..file.LastIndexOf('/')] : Path.GetDirectoryName(file)!;
 
-    // A path written in a file, from the file's folder.
+    // A path written in a file, from the file's folder. A package's path is whole already, as one that a macro of a
+    // package wrote is.
     private static string FullPath(string path, string folder) =>
-        !PackagePath.Is(folder) ? Path.GetFullPath(path, folder)
+        PackagePath.Is(path) ? path
+        : !PackagePath.Is(folder) ? Path.GetFullPath(path, folder)
         // One that leads out of the package is left as it is, and is not found.
         : PackagePath.Combine(folder, path) ?? path;
 
@@ -190,12 +192,14 @@ public sealed partial class Evaluator
     // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
     internal static List ResolvePath(List form, SourcePosition written, Environment env) =>
         written.File is { } file
-        && form is { Count: 2, First: Symbol { Package: null } head }
+        && form is { Count: >= 2, First: Symbol { Package: null } head }
+        // With options, only in a package, whose files the code that a macro is called in cannot name.
+        && (form.Count == 2 || PackagePath.Is(file) && Is(head, "require"))
         && (Is(head, "require")
             || Is(head, "load") && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" })
         && form[1] is StringValue path
-            ? new List(head, new StringValue(FullPath(path.Value, DirectoryOf(file)))
-                { Position = form[1].Position })
+            && FullPath(path.Value, DirectoryOf(file)) is var whole && whole != path.Value
+            ? new List([head, new StringValue(whole) { Position = form[1].Position }, .. form.ToArray()[2..]])
             : form;
 
     // (package "id" "version") loads a NuGet package, as <PackageReference> does in a .csproj.

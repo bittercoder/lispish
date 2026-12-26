@@ -66,6 +66,8 @@ public sealed partial class Evaluator
     /// <summary>The path of the file of a package's module, for code at a path.</summary>
     internal string? PackageModule(string module, string? from) => _packages.Resolve(module, from);
 
+    internal bool HasPackageFile(string path, string? from) => _packages.Has(path, from);
+
     /// <summary>A package that is only depended on and has a module.</summary>
     internal PackageLibrary? UnlistedPackageOf(string module) => _packages.Unlisted(module);
 }

@@ -283,6 +283,43 @@ public sealed class LibraryTests : IDisposable
         Assert.Equal((0, "mineonetwo", ""), run);
     }
 
+    private static string Helpers =>
+        """
+        (module acme.m (export with-helper loading))
+        (defmacro with-helper () `(require "helper.lsp" :refer (h)))
+        (defmacro loading () `(load "helper.lsp"))
+        """;
+
+    private static string Helper => "(module acme.helper (export h)) (define (h) \"helped\")";
+
+    [Fact]
+    public void A_macro_of_a_package_can_require_a_file_of_its_package_where_it_is_called()
+    {
+        var run = Run("(require acme.m :refer (with-helper)) (with-helper) (say (h))",
+            [Library("Macro", ("acme/m.lsp", Helpers), ("acme/helper.lsp", Helper))]);
+        Assert.Equal((0, "helped", ""), run);
+    }
+
+    [Fact]
+    public void A_macro_of_a_package_cannot_load_a_file_of_its_package_where_it_is_called()
+    {
+        var run = Run("(require acme.m :refer (loading)) (loading)",
+            [Library("Macro", ("acme/m.lsp", Helpers), ("acme/helper.lsp", Helper))]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains("Load in a package", run.Errors);
+    }
+
+    [Fact]
+    public void A_program_cannot_require_a_file_of_a_package_it_does_not_reference_by_its_path()
+    {
+        var loaded = Library("Loaded", ("acme/h.lsp", Helper));
+        Assert.Equal(0, Run("(say 1)", [loaded]).Code);
+        var run = Run($"(require \"package:{loaded.Id}/1.0.0/acme/h.lsp\")",
+            [Library("Other", ("acme/o.lsp", "(module acme.o (export))"))]);
+        Assert.Equal(1, run.Code);
+        Assert.Contains("File of another package", run.Errors);
+    }
+
     [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {

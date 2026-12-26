@@ -110,6 +110,10 @@ internal sealed class RequireForm() : WaitingForm("require")
     {
         var folder = Evaluator.FolderOf(at);
         var module = byName ? ModuleNames.OfFile(path) : null;
+        if (PackagePath.Is(path))
+            return evaluator.HasPackageFile(path, folder)
+                ? path
+                : throw NotInReferencedPackage(path, at);
         if (PackagePath.Is(folder)) return InPackage(evaluator, path, module, folder, at);
         if (Evaluator.FindFile(path, byName, folder) is { } found) return found;
         if (module is not null)
@@ -132,6 +136,21 @@ internal sealed class RequireForm() : WaitingForm("require")
         if (Libraries.MeantBy(path) is { } meant)
             throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at);
         return byName ? throw new EvalException($"require: {missing}", at) : full;
+    }
+
+    // A package's path is what a macro of a package writes, and it reaches only what the code that runs it may.
+    private static EvalException NotInReferencedPackage(string path, SourcePosition at)
+    {
+        var (id, version, file) = PackagePath.Split(path);
+        var reason = "no package that can be required from here has this file";
+        return new EvalException($"require: {reason}: {path}", at)
+        {
+            Explain = where => new Diagnostic("File of another package")
+            {
+                Primary = new Label(where, $"{id} {version} is not listed, or has no {file}"),
+                Hint = $"Require the module by its name, and list its package in :packages of {Project.FileName}."
+            }
+        };
     }
 
     // What a file of a package requires is in that package or in what it depends on, and never on disk.
