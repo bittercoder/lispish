@@ -16,6 +16,20 @@ public class ReplTests
     }
 
     [Fact]
+    public async Task TheReaderThatARequireBringsIsKeptForLaterEntriesUntilAReset()
+    {
+        await Run("(require lispish.common-lisp :refer (defvar))");
+        await Run("(defvar @count 3)");
+
+        Assert.Equal(["4"], await Run("(+ @count 1)"));
+        // @ is part of a name here, so what follows is an unfinished list and not a prefix with nothing after it.
+        Assert.True(_session.IsUnfinished("(list @"));
+
+        _session.Reset();
+        Assert.False(_session.IsUnfinished("(list @"));
+    }
+
+    [Fact]
     public async Task ShowMermaid_IsRichWithTheSourceAsItsFallback()
     {
         await Run("(show-mermaid \"graph TD; A-->B\")");

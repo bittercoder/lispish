@@ -47,6 +47,15 @@ public class ReaderSwitchTests
     }
 
     [Fact]
+    public void AHostsEvaluationDoesNotChangeHowTheNextOneIsRead()
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll("(require lispish.common-lisp)");
+
+        Assert.Equal("1", evaluator.EvalAll("(define x (atom 1)) @x").ToSyntax());
+    }
+
+    [Fact]
     public void TheReplKeepsTheReaderForLaterEntries()
     {
         var output = new StringWriter();
