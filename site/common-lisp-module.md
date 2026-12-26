@@ -27,7 +27,7 @@ characters in names, as in Common Lisp. In the REPL, this lasts for later entrie
 
 | Names | Meaning |
 | --- | --- |
-| `defun`, `defparameter`, `defvar` | `define`. `defun` takes `&rest` and ignores a docstring. `defvar` keeps a value the name already has. |
+| `defun`, `defparameter`, `defvar` | `defn` for `defun`, and `def` for the others. `defun` takes `&rest` and ignores a docstring. `defvar` keeps a value the name already has. |
 | `setf` | `set!` for any number of pairs. A place is a defined name, a member such as `(.Capacity sb)`, or an element. |
 | `t`, `let`, `let*`, `cond` | the Common Lisp shapes, shown below |
 | `mapcar`, `funcall`, `1+`, `1-`, `evenp`, `oddp` | `map`, a call, `inc`, `dec`, `even?`, `odd?` |

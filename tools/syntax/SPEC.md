@@ -57,8 +57,45 @@ Unchanged: `'` `` ` `` `#'f` `{}` `#{}` `#C(re im)` `##Inf` `;` `#| |#`, numbers
 - A reader says what it supports (bracket completion, parinfer, formatting, highlighting); tools switch off the rest.
 - `lispish.common-lisp` brings the Common Lisp reader: `,` `,@` unquote, `#\a` and `\a` are characters, `#(...)` is a
   vector, `[...]` is a vector, `~` and `@` are ordinary characters in names.
-- In a file read that way, `lambda` is there whatever `:refer` names, and the module's definition forms take lists.
+- In a file read that way, `lambda` is there whatever `:refer` names, and code written there keeps the old forms (below).
 - Values print the 0.5.0 way everywhere: `[1 2 3]`, `\a`.
+
+## Common Lisp mode
+
+Code is Common Lisp if the Common Lisp reader read it, and its position says so (`SourcePosition.IsCommonLisp`). There is
+no flag on the file, module or environment.
+
+| Code | Common Lisp? |
+|---|---|
+| In a file, after a top-level require of the module | yes |
+| A REPL or debugger entry read with that reader | yes |
+| Written by a template | as the template was written, wherever the macro is called |
+| Passed to a macro | as the caller wrote it |
+| Built with `list` or `cons` | the list has no position; its quoted symbols have their own |
+
+`lispish.common-lisp` is read as Lispish and written in the new forms, so its expansions never need the exception.
+
+### For step 9
+
+- Refuse `define`, `define-async`, `lambda`, `async-lambda` and `=>` only where the head symbol has a location and is not
+  Common Lisp.
+- Refuse a list of bindings at `BindingList.Of` only where the list has a location and is not Common Lisp. A list with no
+  position was built by code and is taken. Give `BindingList.Of` no other exception.
+- Keep the kernel `lambda` and `define`: Common Lisp code calls them, not macros of the module.
+- A host that requires the module in one `Parser.ParseAll` and evaluates a second text without the require gets the
+  Lispish reader for the second, and so the refusals. A REPL keeps the reader.
+
+### For step 7
+
+- `lib/common-lisp.lsp` is converted, by the tool and by hand. The tool could not write these templates: `lisp/let` with
+  computed bindings, `defrecord` with computed fields, and `lisp/defmethod` with computed parameters. Its notes that a
+  macro "takes Common Lisp input" are about the module's own `defmacro` lines, which are converted.
+- The tool keeps lists for `lambda`, `let`, `dotimes`, `defmethod` and `defclass` where the module is required, but
+  rewrites `define`, `defmacro`, `doseq`, `defrecord` and the rest there too. That code may stay as it is written.
+- `Lispish.Playground/Unavailable.cs` builds `(defmacro name (params) ...)` in C#. It runs for every playground
+  evaluator, so it must be converted before step 9.
+- `lispish check` reports names that the module's macros define or bind (`defun`, `let`, `loop`, `defstruct`) as not
+  defined, as they declare no shapes. It did so before the switch.
 
 ## Baseline
 
