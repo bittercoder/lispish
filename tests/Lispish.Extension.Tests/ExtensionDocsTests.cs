@@ -6,7 +6,7 @@ namespace Lispish.Extension.Tests;
 /// <summary>The page on writing an extension shows what is compiled and run here.</summary>
 public class ExtensionDocsTests
 {
-    private static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
+    internal static string Root([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..");
 
     private static List<string> Fences(string language) =>
     [
@@ -15,13 +15,14 @@ public class ExtensionDocsTests
             .Select(m => m.Groups[1].Value.TrimEnd('\n'))
     ];
 
-    private static string File_(string name) =>
-        File.ReadAllText(Path.Combine(Root(), "tests", "Lispish.Extension.Tests", name)).ReplaceLineEndings("\n");
+    private static string File_(string project, string name) =>
+        File.ReadAllText(Path.Combine(Root(), "tests", project, name)).ReplaceLineEndings("\n");
 
     [Fact]
     public void TheCodeOnThePageIsTheCodeThatIsCompiled()
     {
-        var compiled = File_("Inventory.cs") + File_("ExtensionDocsTests.cs").Replace("\n        ", "\n");
+        var compiled = File_("Lispish.Extension.Example", "Inventory.cs")
+            + File_("Lispish.Extension.Tests", "ExtensionDocsTests.cs").Replace("\n        ", "\n");
 
         Assert.All(Fences("csharp"), fence => Assert.Contains(fence, compiled));
     }

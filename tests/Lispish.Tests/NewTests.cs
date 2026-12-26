@@ -81,7 +81,7 @@ public sealed class NewTests : IDisposable
     [InlineData("web", "installing.md")]
     public void The_site_shows_the_dockerfile_that_is_written(string kind, string page)
     {
-        LispishVersion.Pretend("0.3.0");
+        LispishVersion.Pretend("0.4.0");
         try
         {
             New(kind, "shop");

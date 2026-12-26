@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Lispish/Lispish.csproj" />
+    <Project Path="src/Lispish.Abstractions/Lispish.Abstractions.csproj" />
     <Project Path="src/Lispish.Playground/Lispish.Playground.csproj" />
     <Project Path="src/Lispish.LanguageServer/Lispish.LanguageServer.csproj" />
     <Project Path="src/Lispish.DebugAdapter/Lispish.DebugAdapter.csproj" />
@@ -18,6 +19,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Lispish.Tests/Lispish.Tests.csproj" />
     <Project Path="tests/Lispish.ErrorCases.Tests/Lispish.ErrorCases.Tests.csproj" />
+    <Project Path="tests/Lispish.Extension.Example/Lispish.Extension.Example.csproj" />
     <Project Path="tests/Lispish.Extension.Tests/Lispish.Extension.Tests.csproj" />
     <Project Path="tests/Lispish.Duck.Tests/Lispish.Duck.Tests.csproj" />
     <Project Path="tests/Lispish.LanguageServer.Tests/Lispish.LanguageServer.Tests.csproj" />

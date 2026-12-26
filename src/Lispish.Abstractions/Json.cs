@@ -30,8 +30,9 @@ internal sealed class LispJson : JsonConverterFactory
             writer.WritePropertyName(Name(value));
     }
 
-    private static void WriteValue(Utf8JsonWriter writer, SExprBase value, JsonSerializerOptions options)
+    internal static void WriteValue(Utf8JsonWriter writer, SExprBase value, JsonSerializerOptions options)
     {
+        if (value.TryWriteJson(writer, options)) return;
         switch (value)
         {
             case NilValue: writer.WriteNullValue(); break;
@@ -43,10 +44,6 @@ internal sealed class LispJson : JsonConverterFactory
             case DecimalValue m: writer.WriteNumberValue(m.Value); break;
             case ByteValue b: writer.WriteNumberValue(b.Value); break;
             case StringValue or KeywordValue or Symbol or CharacterValue: writer.WriteStringValue(Name(value)); break;
-            case DotNetObject o: JsonSerializer.Serialize(writer, o.Value, o.Value.GetType(), options); break;
-            case TypedValue { Value: null }: writer.WriteNullValue(); break;
-            case TypedValue t: JsonSerializer.Serialize(writer, t.Value, t.Type, options); break;
-            case PairValue pair: WriteAll(writer, [pair.First, pair.Second], options); break;
             case MapValue map:
                 writer.WriteStartObject();
                 foreach (var (key, item) in map.Items)
@@ -58,30 +55,20 @@ internal sealed class LispJson : JsonConverterFactory
                 writer.WriteEndObject();
                 break;
             case SetValue set: WriteAll(writer, set.Items, options); break;
-            case RecordValue { IsSequence: false } record:
-                writer.WriteStartObject();
-                for (var i = 0; i < record.Values.Length; i++)
-                {
-                    writer.WritePropertyName(record.Type.Fields[i]);
-                    WriteValue(writer, record.Values[i], options);
-                }
-
-                writer.WriteEndObject();
-                break;
             case ISequence sequence: WriteAll(writer, Sequences.Items(value), options); break;
             default: writer.WriteStringValue(value.ToSyntax()); break;
         }
     }
 
     // The writer refuses to go past its greatest depth, so data that holds itself stops with an error.
-    private static void WriteAll(Utf8JsonWriter writer, IEnumerable<SExprBase> items, JsonSerializerOptions options)
+    internal static void WriteAll(Utf8JsonWriter writer, IEnumerable<SExprBase> items, JsonSerializerOptions options)
     {
         writer.WriteStartArray();
         foreach (var item in items) WriteValue(writer, item, options);
         writer.WriteEndArray();
     }
 
-    private static string Name(SExprBase value) => value switch
+    internal static string Name(SExprBase value) => value switch
     {
         KeywordValue k => k.Name,
         Symbol s => s.Name,

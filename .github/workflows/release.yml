@@ -59,6 +59,7 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: |
+          dotnet pack src/Lispish.Abstractions -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
           dotnet pack src/Lispish -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
           dotnet pack src/Lispish.Web -c Release -o artifacts/packages -p:LispishVersion="$VERSION"
       - name: Install the packed tools and run them

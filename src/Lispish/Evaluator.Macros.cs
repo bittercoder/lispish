@@ -11,6 +11,8 @@ namespace Lispish;
 public sealed record MacroValue(string Name, List Parameters, ImmutableArray<SExprBase> Body, Environment Environment)
     : AtomBase
 {
+    internal override string KindName => "Macro";
+
     // Told where it is expanded, once it has been deprecated.
     internal Aside<Action<SourcePosition>?> Deprecated { get; init; }
 

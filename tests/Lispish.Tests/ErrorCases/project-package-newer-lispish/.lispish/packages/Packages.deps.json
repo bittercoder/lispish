@@ -1,0 +1,13 @@
+{
+  "runtimeTarget": { "name": ".NETCoreApp,Version=v11.0" },
+  "targets": {
+    ".NETCoreApp,Version=v11.0": {
+      "Acme.Lispish/2.0.0": {
+        "dependencies": { "lispish.abstractions": "999.0.0" },
+        "runtime": { "lib/net10.0/Acme.Lispish.dll": {} }
+      },
+      "lispish.abstractions/999.0.0": { "runtime": { "lib/net10.0/Lispish.Abstractions.dll": {} } }
+    }
+  },
+  "libraries": {}
+}

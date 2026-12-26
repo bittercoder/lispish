@@ -2,14 +2,9 @@ using System.Reflection;
 
 namespace Lispish;
 
-// These types are to move to a package of their own, Lispish.Abstractions, which Lispish then depends on. That needs:
-// InternalsVisibleTo Lispish there, for the private protected constructors here and of Form; NativeForm's EvalContext
-// to hold something abstract in place of the Evaluator; and the types they speak of to move too, among them SExprBase,
-// EvalException, Diagnostic and AssemblyLoadContextKind.
-
 /// <summary>
 /// What a .NET library adds to an evaluator: functions, special forms and Lispish of its own. A host gives one to an
-/// evaluator with <see cref="Evaluator.Use{T}"/>. An extension object belongs to that one evaluator, so what it keeps
+/// evaluator with <c>Evaluator.Use</c>. An extension object belongs to that one evaluator, so what it keeps
 /// in its fields is the evaluator's, and if it is <see cref="IDisposable"/> or <see cref="IAsyncDisposable"/> it is
 /// disposed with the evaluator. Make a new one for each evaluator.
 /// </summary>
@@ -88,8 +83,25 @@ public abstract class LispishHost
     {
     }
 
+    // Implemented by Evaluator for EvalContext. A scope is an Environment.
+    internal abstract SExprBase EvaluateIn(SExprBase code, object scope);
+    internal abstract object ChildScope(object scope);
+    internal abstract void BindIn(Symbol name, SExprBase value, object scope);
+    internal abstract SExprBase CallInForm(SExprBase function, SExprBase[] arguments);
+    internal abstract void CountFormStep();
+
     /// <summary>A .NET value as Lispish sees it.</summary>
     public abstract SExprBase ToLispish(object? value);
+
+    /// <summary>
+    /// Converts a Lispish value to the nearest .NET value: an Integer to a <see cref="long"/>, and a .NET object that a
+    /// program made to the object itself. A value with no .NET equivalent, such as a list or a function, is returned
+    /// unchanged.
+    /// </summary>
+    public abstract object? ToDotNet(SExprBase value);
+
+    /// <summary>Whether <see cref="Call"/> can call the value.</summary>
+    public abstract bool IsFunction(SExprBase value);
 
     /// <summary>Calls a Lispish function, from any thread.</summary>
     public abstract SExprBase Call(SExprBase function, params SExprBase[] arguments);

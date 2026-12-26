@@ -5,7 +5,7 @@ public sealed partial class Evaluator
     // A record type of the language's own, for a form to make records of.
     internal RecordType LanguageType(string name)
     {
-        NativeForms.Require(_core.TryLookupType(name, out var type), "the language has no record type named {0}", name);
+        FormFaults.Require(_core.TryLookupType(name, out var type), "the language has no record type named {0}", name);
         return type;
     }
 

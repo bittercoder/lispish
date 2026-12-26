@@ -67,7 +67,7 @@ internal readonly record struct Spot(int Argument, string? Option, object[] Path
 /// What a function of a built-in module says is wrong with a call of it, before what was written there is known. The
 /// call is found once the error is out of the module (see <see cref="EvalException.Located"/>).
 /// </summary>
-internal sealed partial record CallFault(Spot At, string Title, string Label)
+internal sealed partial record CallFault(Spot At, string Title, string Label) : PendingFault
 {
     private const int MaxCorrection = 80; // characters of a corrected call that is worth showing
 

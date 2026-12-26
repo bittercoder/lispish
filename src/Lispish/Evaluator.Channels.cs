@@ -9,6 +9,8 @@ namespace Lispish;
 [System.Text.Json.Serialization.JsonConverter(typeof(LispJson))]
 public sealed record ChanValue(Chan Chan) : AtomBase
 {
+    internal override string KindName => "Channel";
+
     public override string ToSyntax() => Chan.Kind == ChanBufferKind.Rendezvous || Chan.Kind == ChanBufferKind.Promise
         ? $"#<chan {Chan.Kind.ToString().ToLowerInvariant()}>"
         : $"#<chan {Chan.Kind.ToString().ToLowerInvariant()} {Chan.Capacity}>";

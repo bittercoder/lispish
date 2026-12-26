@@ -51,7 +51,7 @@ internal static class PackageVersions
     }
 
     // Numbers first; then a release is after its prereleases, whose labels are compared part by part.
-    private static int Compare(string one, string other)
+    public static int Compare(string one, string other)
     {
         var (first, firstLabel) = Parts(Normalised(one));
         var (second, secondLabel) = Parts(Normalised(other));

@@ -12,8 +12,8 @@ public sealed partial class Evaluator
         DecimalValue d => DecimalToDouble(d.Value),
         ByteValue b => b.Value,
         IntValue i => i.Value,
-        BigIntValue b => RatioToDouble(b.Value, BigInteger.One),
-        RatioValue r => RatioToDouble(r.Numerator, r.Denominator),
+        BigIntValue b => Numbers.RatioToDouble(b.Value, BigInteger.One),
+        RatioValue r => Numbers.RatioToDouble(r.Numerator, r.Denominator),
         _ => throw new InvalidOperationException()
     };
 
@@ -34,7 +34,7 @@ public sealed partial class Evaluator
     private static double DecimalToDouble(decimal value)
     {
         var (n, d) = DecimalToExact(value);
-        return RatioToDouble(n, d);
+        return Numbers.RatioToDouble(n, d);
     }
 
     private static float DecimalToFloat(decimal value)
@@ -43,39 +43,10 @@ public sealed partial class Evaluator
         return RatioToFloat(n, d);
     }
 
-    // 53 and 24 are the significand bits; -1074 and -149 the exponents of the lowest bit of a subnormal.
-    internal static double RatioToDouble(BigInteger numerator, BigInteger denominator) =>
-        RoundRatio(numerator, denominator, 53, -1074);
-
     // The result already has float precision, so the cast is exact (or infinity if too large).
     private static float RatioToFloat(BigInteger numerator, BigInteger denominator) =>
-        (float)RoundRatio(numerator, denominator, 24, -149);
+        (float)Numbers.RoundRatio(numerator, denominator, 24, -149);
 
-    // Rounds numerator/denominator, for a positive denominator, to the given binary precision. The parts can't be
-    // converted separately: both may be out of range when their quotient is not.
-    private static double RoundRatio(
-        BigInteger numerator, BigInteger denominator, int significandBits, int smallestExponent)
-    {
-        if (numerator.IsZero) return 0;
-        var n = BigInteger.Abs(numerator);
-        var d = denominator;
-
-        // Scale by a power of two so the integer quotient has a few more bits than the result keeps.
-        var shift = significandBits + 2 - (int)(n.GetBitLength() - d.GetBitLength());
-        if (shift >= 0) n <<= shift;
-        else d <<= -shift;
-        var quotient = BigInteger.DivRem(n, d, out var remainder);
-
-        // Drop the extra bits (more of them for a subnormal), rounding on what is dropped and the remainder.
-        var drop = Math.Max((int)quotient.GetBitLength() - significandBits, shift + smallestExponent);
-        var kept = quotient >> drop;
-        var dropped = quotient - (kept << drop);
-        var half = BigInteger.One << (drop - 1);
-        if (dropped > half || (dropped == half && (!remainder.IsZero || !kept.IsEven))) kept++;
-
-        var magnitude = Math.ScaleB((double)kept, drop - shift); // infinity if too large
-        return numerator.Sign < 0 ? -magnitude : magnitude;
-    }
 
     // Overflow (a value too large for 28 digits, NaN, infinity) surfaces as an OverflowException.
     internal static decimal ToDecimal(SExprBase x) => x switch

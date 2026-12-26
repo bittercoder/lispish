@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What extensions compile against: values, errors, forms and the extension API, without the evaluator.
+       PublicApiTests records the public surface, so that a change that would break a built extension fails a test. -->
+  <PropertyGroup>
+    <!-- Fixed rather than $(LispishFramework), so that extensions targeting .NET 10 or later can reference it. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Lispish</RootNamespace>
+    <PackageId>lispish.abstractions</PackageId>
+    <Description>What a .NET library references to extend Lispish: the values, errors, native forms and extension API.</Description>
+    <PackageTags>lisp;extension</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- IntelliSense for extension authors. CS1591 and CS1573 are off until every member is documented. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- Once the package is on NuGet.org, set the baseline to the last version published: pack then fails on a change
+         that would break an extension built against it. -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselineVersion></PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Lispish uses internal members of this assembly, so it needs the copy from its own release, and nothing checks
+         that it gets it. Packages refuses a package that needs a later lispish.abstractions. -->
+    <InternalsVisibleTo Include="Lispish" />
+    <InternalsVisibleTo Include="Lispish.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>
