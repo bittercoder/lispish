@@ -9,17 +9,17 @@ public class ContainedCodeTests
 
     [Theory]
     [InlineData("(fstr \"a\" (if))")]
-    [InlineData("($ (x (if)) \"{x}\")")]
-    [InlineData("(fstr (:each (x (if)) x))")]
+    [InlineData("($ [x (if)] \"{x}\")")]
+    [InlineData("(fstr (:each [x (if)] x))")]
     [InlineData("(defn f [] (fstr (await 1)))")]
-    [InlineData("(defn f [] ($ (x (await 1)) \"{x}\"))")]
+    [InlineData("(defn f [] ($ [x (await 1)] \"{x}\"))")]
     public void WhatTheArgumentsOfFstrAndInterpolationRunIsReported(string source) =>
         Assert.Equal(["bad-form"], Codes(source));
 
     [Theory]
-    [InlineData("($ (types 1) \"{types}\")")]
-    [InlineData("($ :culture System.Globalization.CultureInfo:InvariantCulture (new 1) \"{new}\")")]
-    [InlineData("(fstr (:each (types (list 1 2)) types))")]
+    [InlineData("($ [types 1] \"{types}\")")]
+    [InlineData("($ :culture System.Globalization.CultureInfo:InvariantCulture [new 1] \"{new}\")")]
+    [InlineData("(fstr (:each [types (list 1 2)] types))")]
     public void TheirBindingsAreNotCalls(string source) => Assert.Empty(Codes(source));
 
     [Fact]
