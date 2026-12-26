@@ -45,7 +45,7 @@ can [define your own exceptions](exceptions.md). See [Throwing and catching](err
 ## Channels
 
 [Channels](channels.md) work much like core.async, with `chan`, `go`, `>!`, `<!`, `alts` and `close!`. A `go` block
-returns a .NET task. There's no `<!!`: at the top level, `await` a `go` block.
+returns a .NET task. `>!!` and `<!!` [block the thread](channels.md#blocking-a-thread), as in Clojure.
 
 ```compare clojure
 (def ch (chan 1))
@@ -53,8 +53,8 @@ returns a .NET task. There's no `<!!`: at the top level, `await` a `go` block.
 (<!! ch)
 ---
 (define ch (chan 1))
-(await (go (>! ch 1)))
-(await (go (<! ch)))
+(>!! ch 1)
+(<!! ch)
 ```
 
 ## Processes and tasks

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-blocking-put-arity.lsp:2:1
+  │
+2 │ (>!! ch)
+  │ ^^^^^^^^ >!! needs a value too
+
+>!! is written:
+
+    (>!! ch value)

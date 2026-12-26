@@ -147,7 +147,8 @@ public class EvalException(string message, SourcePosition position, Exception? c
     internal Blame? Blame { get; init; }
 
     /// <summary>An error about one of a built-in's arguments, for whatever called it to place.</summary>
-    internal static EvalException Blaming(string message, Blame blame) => new(message, default) { Blame = blame };
+    internal static EvalException Blaming(string message, Blame blame, Exception? cause = null) =>
+        new(message, default, cause) { Blame = blame };
 
     /// <summary>The same error, about another of the arguments.</summary>
     internal EvalException Reblame(int argument, int? other = null) =>

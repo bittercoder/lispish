@@ -61,18 +61,28 @@ internal sealed record ReceiveTimeout : AtomBase
 }
 
 /// <summary>
-/// Runs the processes given to it on one thread of its own, so that what belongs to one of them needs no locks. There is one
-/// of these per thread, so processes on different ones run at the same time. The thread is started when there is something to run and ends when nothing is, unless a process is alive,
-/// as it may be waiting for a message.
+/// Runs the processes given to it on one thread at a time, so that what belongs to one of them needs no locks. There is one
+/// of these per thread asked for, so processes on different ones run at the same time. The thread is started when there is
+/// something to run and ends when nothing is, unless a process is alive, as it may be waiting for a message. When the code
+/// on it has to block, another thread takes over until it can carry on (see <see cref="Block"/>).
 /// </summary>
 internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
 {
     private readonly object _gate = new();
-    private readonly Queue<Task> _queue = new();
+    // What is to be done, in turn: a task to run, or a Resumer to hand over to.
+    private readonly Queue<object> _queue = new();
     [ThreadStatic] private static ProcessScheduler? t_current;
 
+    // The one thread that may run the processes now, or null if there is none.
     private Thread? _thread;
     private bool _stopped;
+
+    // A thread that was blocked, waiting for its turn to carry on.
+    private sealed class Resumer(Thread thread)
+    {
+        public Thread Thread => thread;
+        public bool Ready;
+    }
 
     /// <summary>Whether the code running is on this scheduler's thread, where what belongs to its processes may be changed.</summary>
     public bool IsCurrent => OperatingSystem.IsBrowser() || t_current == this;
@@ -87,6 +97,8 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
         lock (_gate)
         {
             _stopped = true;
+            // Those that wait to carry on are let go, to find that their processes have ended.
+            foreach (var resumer in _queue.OfType<Resumer>()) resumer.Ready = true;
             _queue.Clear();
             Monitor.PulseAll(_gate);
         }
@@ -106,16 +118,63 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
             }
 
             _queue.Enqueue(task);
+            if (_thread is null) StartThread();
+            else Monitor.PulseAll(_gate);
+        }
+    }
+
+    // Under the lock. What the thread that starts it was doing does not flow to it.
+    private void StartThread()
+    {
+        // The stack is large because Lispish's calls nest on it, as they do on the main thread.
+        _thread = new Thread(Run, maxStackSize: 256 * 1024 * 1024) { IsBackground = true, Name = "lispish processes" };
+        _thread.UnsafeStart();
+    }
+
+    /// <summary>
+    /// Waits, by blocking, without stopping the other processes. If this is the thread that runs them, another takes over
+    /// while it waits, and this one then queues to have them back, so that only one of the two ever runs Lispish.
+    /// </summary>
+    public void Block(Action wait)
+    {
+        if (t_current != this)
+        {
+            wait();
+            return;
+        }
+
+        t_current = null;
+        lock (_gate)
+        {
+            if (!_stopped) StartThread();
+        }
+
+        try
+        {
+            wait();
+        }
+        finally
+        {
+            Resume();
+            t_current = this;
+        }
+    }
+
+    private void Resume()
+    {
+        var resumer = new Resumer(Thread.CurrentThread);
+        lock (_gate)
+        {
+            if (_stopped) return;
             if (_thread is null)
             {
-                // The stack is large because Lispish's calls nest on it, as they do on the main thread.
-                _thread = new Thread(Run, maxStackSize: 256 * 1024 * 1024) { IsBackground = true, Name = "lispish processes" };
-                _thread.Start();
+                _thread = resumer.Thread;
+                return;
             }
-            else
-            {
-                Monitor.Pulse(_gate);
-            }
+
+            _queue.Enqueue(resumer);
+            Monitor.PulseAll(_gate);
+            while (!resumer.Ready) Monitor.Wait(_gate);
         }
     }
 
@@ -125,7 +184,7 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
 
     protected override IEnumerable<Task> GetScheduledTasks()
     {
-        lock (_gate) return [.. _queue];
+        lock (_gate) return [.. _queue.OfType<Task>()];
     }
 
     private void Run()
@@ -133,24 +192,32 @@ internal sealed class ProcessScheduler(Func<bool> anyAlive) : TaskScheduler
         t_current = this;
         while (true)
         {
-            Task task;
+            object next;
             lock (_gate)
             {
                 while (_queue.Count == 0)
                 {
                     if (_stopped || !anyAlive())
                     {
-                        _thread = null;
+                        if (_thread == Thread.CurrentThread) _thread = null;
                         return;
                     }
 
                     Monitor.Wait(_gate, 100);
                 }
 
-                task = _queue.Dequeue();
+                next = _queue.Dequeue();
+                if (next is Resumer resumer)
+                {
+                    // This thread has stood in for that one, and is done.
+                    _thread = resumer.Thread;
+                    resumer.Ready = true;
+                    Monitor.PulseAll(_gate);
+                    return;
+                }
             }
 
-            TryExecuteTask(task);
+            TryExecuteTask((Task)next);
         }
     }
 }

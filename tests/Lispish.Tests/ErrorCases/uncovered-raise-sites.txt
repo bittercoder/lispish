@@ -130,6 +130,8 @@ src/Lispish/Evaluator.Calls.cs | throw expanded is { } macro && _nestedExpansion
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e)
 src/Lispish/Evaluator.Calls.cs | throw new EvalException("Numeric overflow", at, e) #2
 src/Lispish/Evaluator.Calls.cs | throw new EvalException($"Call depth exceeded {MaxCallDepth}", at)
+src/Lispish/Evaluator.ChannelBlocking.cs | throw EvalException.Blaming($"{name}: cannot block here, and {whyItWaits}", new Blame(0, name, "", NilValue.Instance) { Fault = ("Cannot block here", whyItWaits
+src/Lispish/Evaluator.ChannelBlocking.cs | throw new ProcessExit(ended)
 src/Lispish/Evaluator.ChannelInterop.cs | throw EvalException.Blaming( $"{name}: expected {expected}, got {(index < args.Count ? args[index].ToSyntax() : "nothing")}", new Blame(index, name, expected, i
 src/Lispish/Evaluator.ChannelInterop.cs | throw EvalException.Blaming($"{name}: expected a CancellationToken, got {args[index].ToSyntax()}", new Blame(index, name, "CancellationToken", args[index]))
 src/Lispish/Evaluator.ChannelInterop.cs | throw new EvalException($"{name}: the buffer is a number of values, got {args[index].ToSyntax()}", default)

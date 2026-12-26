@@ -4,6 +4,7 @@
 
 ### Added
 
+- `<!!` and `>!!` take from and put on a channel, blocking the thread while they wait, so they work in any function.
 - The editor knows the names that a top-level `import` gives to types: completion, also of members after `Alias:` and
   `Alias.`, hover, go to definition, references, rename, the outline and colouring, in the file and in files that
   `require` it.

@@ -1,0 +1,7 @@
+error: Channel closed with an error
+  ┌─ chan-blocking-take-failed.lsp:3:6
+  │
+3 │ (<!! ch)
+  │      ^^ this channel was closed with: the source was lost
+
+The error was given to close!. To handle it, put a try around the take.

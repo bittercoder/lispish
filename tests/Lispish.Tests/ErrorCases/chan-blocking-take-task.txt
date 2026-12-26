@@ -1,0 +1,19 @@
+error: Type mismatch
+  ┌─ chan-blocking-take-task.lsp:2:8
+  │
+2 │   (<!! (go 1)))
+  │        ^^^^^^ this is a Task
+
+The <!! function expects this argument to be of this type:
+
+    Channel
+
+But this argument has this value:
+
+    #<task>
+
+A go block and an async function give a task, not a channel. Wait for it with await, as in (await (go ...)).
+
+Called from:
+
+    chan-blocking-take-task.lsp:3:1, calling first-result

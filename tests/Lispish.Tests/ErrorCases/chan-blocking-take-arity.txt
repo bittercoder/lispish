@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ chan-blocking-take-arity.lsp:2:9
+  │
+2 │ (<!! ch 5)
+  │         ^ this is one more than <!! takes
+
+<!! is written:
+
+    (<!! ch)

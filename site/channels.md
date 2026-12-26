@@ -15,8 +15,7 @@ buffer, so a put waits until something takes the value.
 ;=> "hello"
 ```
 
-`(go body...)` runs the body as an async function and returns its task. Here it lets the script carry on to the take
-while the put waits.
+`(go body...)` runs the body as an async function and returns its task. The script carries on while the put waits.
 
 `>!` and `<!` wait without blocking the thread. You can use them wherever you can use [`await`](async.md): at the top
 level, and in `define-async`, `async-lambda` or a `go` block. Inside a `lambda` they're an error.
@@ -57,7 +56,27 @@ A put to a full `:drop` or `:slide` channel still succeeds.
 ;=> (true true 1 1)
 ```
 
-## Without waiting
+## Waiting and not waiting
+
+### Blocking a thread
+
+`(>!! ch value)` and `(<!! ch)` also put and take, but they block the thread while they wait, so they work in any function.
+
+```lisp
+(define ch (chan 1))
+
+(define (round-trip value)
+  (>!! ch value)
+  (<!! ch))
+
+(round-trip "hello")
+;=> "hello"
+```
+
+Prefer `<!` and `>!` in a `go` block, an async function or a [process](processes.md). Each `<!!` or `>!!` that's waiting
+holds a thread of its own. In the browser they throw if they'd have to wait.
+
+### Without waiting
 
 `(offer! ch value)` puts a value only if it can do so without waiting. It returns `true` if the put succeeded.
 
