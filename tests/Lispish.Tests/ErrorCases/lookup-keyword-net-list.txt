@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ lookup-keyword-net-list.lsp:2:7
+  │
+2 │ (:ada ages)
+  │       ^^^^ this is a System.Collections.Generic.List<System.Int32>
+
+The :ada function expects this argument to be of this type:
+
+    hash-map
+
+But this argument has this value:
+
+    #<System.Collections.Generic.List<System.Int32>>
+
+:ada looks itself up in a map, as in (:ada {:ada 1}).

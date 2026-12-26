@@ -6,7 +6,7 @@ namespace Lispish;
 public sealed partial class Evaluator
 {
     private static EvalException NotAFunction(List call, SExprBase value) =>
-        new($"Not a function: {call.First.ToSyntax()}", call.First.Position)
+        MutableLookup(call, value) ?? new($"Not a function: {call.First.ToSyntax()}", call.First.Position)
         {
             Explain = where => AdviseNotAFunction(new Diagnostic("Not a function")
             {
@@ -17,6 +17,29 @@ public sealed partial class Evaluator
             }, call, where)
         };
 
+    // A mutable collection can be changed under a caller, so it is read with a function rather than called.
+    private static EvalException? MutableLookup(List call, SExprBase value)
+    {
+        if (value is not DotNetObject { Value: { } inner }) return null;
+        var (kind, read, argument) = inner is System.Collections.IDictionary ? ("dictionary", "get", "key")
+            : inner.GetType().GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISet<>))
+                ? ("set", "has?", "item")
+                : default;
+        if (kind is null) return null;
+
+        var name = call.First.ToSyntax();
+        var written = call.Count > 1 ? call[1].ToSyntax() : $"<{argument}>";
+        return new EvalException($"Not a function: {name} is a mutable {kind}", call.First.Position)
+        {
+            Explain = _ => new Diagnostic("Not a function")
+            {
+                Primary = new Label(default, $"this is a mutable {kind}"),
+                Text = "A keyword and an immutable map, set or vector can be called, but a mutable one cannot.",
+                Hint = $"To look {(kind == "set" ? "an item" : "an entry")} up, use ({read} {name} {written})."
+            }
+        };
+    }
+
     // A literal at the front of a list is more likely to have been meant as data.
     private static Diagnostic AdviseNotAFunction(Diagnostic diagnostic, List call, SourcePosition at)
     {
@@ -24,10 +47,6 @@ public sealed partial class Evaluator
 
         return call.First switch
         {
-            KeywordValue keyword => diagnostic with
-            {
-                Hint = $"A keyword is not a function. To look an entry up, use (get collection {keyword.ToSyntax()})."
-            },
             // The name of a built-in form that this scope gives to something else.
             Symbol { Package: null } name when CoreForms.Find(name) is { Form.Reserved: false } && !IsOriginal(name.Name) =>
                 diagnostic with

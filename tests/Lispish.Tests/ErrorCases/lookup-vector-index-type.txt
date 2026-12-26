@@ -1,0 +1,7 @@
+error: Type mismatch
+  ┌─ lookup-vector-index-type.lsp:2:8
+  │
+2 │ (names "Ada")
+  │        ^^^^^ this is a String, not an index
+
+A vector is read by index, counting from 0, as in (#(10 20) 1).

@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ lookup-set-arity.lsp:2:9
+  │
+2 │ (seen 1 2)
+  │         ^ this is one more than seen takes
+
+seen is written:
+
+    (seen item)

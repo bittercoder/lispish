@@ -1,0 +1,15 @@
+error: Type mismatch
+  ┌─ lookup-keyword-not-map.lsp:2:9
+  │
+2 │ (:title books)
+  │         ^^^^^ this is a List
+
+The :title function expects this argument to be of this type:
+
+    hash-map
+
+But this argument has this value:
+
+    ({:title "Emma"})
+
+To get :title from each item, use map, as in (map :title items).

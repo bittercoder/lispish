@@ -175,7 +175,6 @@ public sealed class HintTests : IDisposable
     [Theory]
     [InlineData("(1 2 3)", "To write a list of values, use (list 1 2 3) or '(1 2 3).")]
     [InlineData("(\"a\" \"b\")", "To write a list of values, use (list \"a\" \"b\") or '(\"a\" \"b\").")]
-    [InlineData("(:id 1)", "A keyword is not a function. To look an entry up, use (get collection :id).")]
     [InlineData("(define x 5) (x)", null)]
     [InlineData("(define f (async-lambda () (await (System.Threading.Tasks.Task:FromResult 1)) (1 2))) (await (f))",
         "To write a list of values, use (list 1 2) or '(1 2).")]

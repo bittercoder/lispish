@@ -63,8 +63,15 @@ public sealed partial class Evaluator
         // Keys and values come in pairs, so with one over it is the last key that lacks its value.
         var unpaired = call is not null && signature.EndsWith("keys-and-values", StringComparison.Ordinal)
             && call.Count - 1 > shape.Min && (call.Count - 1 - shape.Min) % 2 == 1;
-        return ExplainShape(call, at, name, written, shape, Examples.GetValueOrDefault(name), count, count,
+        var diagnostic = ExplainShape(call, at, name, written, shape, Examples.GetValueOrDefault(name), count, count,
             unpaired ? call![call.Count - 1] : null, unpaired ? "this key has no value" : null);
+        return call is { Count: 1, First: VectorValue or MapValue or SetValue }
+            ? diagnostic with
+            {
+                Hint = "Parentheses always mean a call. To give the value itself, write it without them: "
+                    + $"{call.First.ToSyntax()}."
+            }
+            : diagnostic;
     }
 
     private static string Written(string name, string signature) =>

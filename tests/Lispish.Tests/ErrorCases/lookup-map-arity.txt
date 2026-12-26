@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ lookup-map-arity.lsp:2:1
+  │
+2 │ (prices)
+  │ ^^^^^^^^ prices needs a key
+
+prices is written:
+
+    (prices key &optional default)

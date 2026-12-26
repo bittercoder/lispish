@@ -1,0 +1,9 @@
+error: Wrong number of arguments
+  ┌─ lookup-vector-arity.lsp:2:10
+  │
+2 │ (names 0 1)
+  │          ^ this is one more than names takes
+
+names is written:
+
+    (names index)

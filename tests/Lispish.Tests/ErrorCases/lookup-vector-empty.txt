@@ -1,0 +1,7 @@
+error: Index out of range
+  ┌─ lookup-vector-empty.lsp:2:8
+  │
+2 │ (names 0)
+  │        ^ the vector has 0 items
+
+An empty vector has no items to give.
