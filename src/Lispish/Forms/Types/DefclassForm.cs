@@ -9,7 +9,6 @@ internal sealed class DefclassForm() : DefinitionForm("defclass")
 {
     protected override Evaluator.SpecialForm Describe() => new("(defclass Name option... member...)", "Makes a public .NET class, which Name stands for in the current scope. Methods run their bodies as functions.")
     {
-        Redefinable = Redefinition.ByModuleMacro,
         Parts = [.. P.WithMembers("more", FormPart.Defines("name", DefinitionKind.Class))]
     };
 

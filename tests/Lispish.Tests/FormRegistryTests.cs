@@ -140,7 +140,6 @@ public class FormRegistryTests
 
     [Theory]
     [InlineData("mine", "mine is a special form")]
-    [InlineData("(defmacro mine (x) x)", "defmacro: mine is a special form")]
     public void AnAddedFormsNameIsTreatedAsAForms(string source, string expected)
     {
         using var evaluator = WithForm("mine", Mine());
@@ -205,30 +204,12 @@ public class FormRegistryTests
     [InlineData("(mine 1)", "\"form\"")]
     [InlineData("(define (mine x) x) (mine 1)", "1")]
     [InlineData("(let (mine (lambda (x) x)) (mine 2))", "2")]
-    public void AFormThatMayBeRedefinedGivesWayToABinding(string source, string expected)
-    {
-        using var evaluator = WithForm("mine", Mine() with { Redefinable = Redefinition.ByAnyBinding });
-        Assert.Equal(expected, Run(evaluator, source));
-    }
-
-    [Fact]
-    public void AFormThatMayNotBeRedefinedDoesNot()
+    [InlineData("(defmacro mine (x) x) (mine 3)", "3")]
+    [InlineData("(define (mine x) x) (lisp/mine 4)", "\"form\"")]
+    public void AnAddedFormGivesWayToABinding(string source, string expected)
     {
         using var evaluator = WithForm("mine", Mine());
-        Assert.Equal("\"form\"", Run(evaluator, "(define (mine x) x) (mine 1)"));
-    }
-
-    [Theory]
-    [InlineData("let", "ByModuleMacro")]
-    [InlineData("cond", "ByModuleMacro")]
-    [InlineData("defclass", "ByModuleMacro")]
-    [InlineData("defmethod", "ByModuleMacro")]
-    [InlineData("mutable-dict", "ByAnyBinding")]
-    [InlineData("mutable-set", "ByAnyBinding")]
-    public void TheFormsThatAProgramMayRedefine(string name, string redefinable)
-    {
-        Assert.Equal(redefinable, Evaluator.CoreForms.Find(name)!.Redefinable.ToString());
-        Assert.Equal(6, Evaluator.CoreForms.Names.Count(n => Evaluator.CoreForms.Find(n)!.Redefinable != Redefinition.Never));
+        Assert.Equal(expected, Run(evaluator, source));
     }
 
     [Fact]
@@ -246,7 +227,6 @@ public class FormRegistryTests
     {
         using var evaluator = WithForm("mine", Mine() with
         {
-            Redefinable = Redefinition.ByAnyBinding,
             Check = (context, form) => throw context.Misshapen("mine is not to be run", form)
         });
         evaluator.EvalAll(run);

@@ -180,9 +180,9 @@ public sealed partial class Evaluator
     // Only where load and require are still the functions that read files: a form is data where they are named otherwise.
     internal static List ResolvePath(List form, SourcePosition written, Environment env) =>
         written.File is { } file
-        && form is { Count: 2, First: Symbol { Package: null, Name: "load" or "require" } head }
-        && (head.Name == "require"
-            || env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction builtin && builtin.Name == head.Name)
+        && form is { Count: 2, First: Symbol { Package: null } head }
+        && (Is(head, "require")
+            || Is(head, "load") && env.TryLookup(head.Name, out var bound) && bound is BuiltinFunction { Name: "load" })
         && form[1] is StringValue path
             ? new List(head, new StringValue(Path.GetFullPath(path.Value, Path.GetDirectoryName(file)!))
                 { Position = form[1].Position })
@@ -326,7 +326,7 @@ public sealed partial class Evaluator
             : SourcePosition.Intern(path, text);
         IReadOnlyList<SExprBase> expressions = ParseFile(path, text, file);
         ModuleHeader? header = null;
-        if (expressions is [List { IsEmpty: false, First: Symbol { Package: null, Name: "module" } } first, ..])
+        if (expressions is [List { IsEmpty: false } first, ..] && Is(first.First, "module"))
         {
             if (!allowModule) throw new EvalException($"load: {path} is a module; use require", first.Position);
             header = ReadModuleHeader(first, path);

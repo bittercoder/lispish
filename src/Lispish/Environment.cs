@@ -145,6 +145,7 @@ public sealed class Environment(Environment? parent = null)
     /// </summary>
     internal void Link(string name, Cell cell)
     {
+        Evaluator.NoteBinding(name);
         lock (this)
         {
             EnsureDictionary();
@@ -324,6 +325,7 @@ public sealed class Environment(Environment? parent = null)
     /// <summary>Binds (or rebinds) a name in this scope.</summary>
     public void Define(string name, SExprBase value)
     {
+        Evaluator.NoteBinding(name);
         lock (this) Bind(name, value);
     }
 
@@ -426,8 +428,22 @@ public sealed class Environment(Environment? parent = null)
             }
         }
 
+        if (Evaluator.IsOriginal(symbol.Name) && Original(symbol.Name) is { } original)
+        {
+            symbol.GlobalCell = original;
+            value = original.Value;
+            return true;
+        }
+
         value = null!;
         return false;
+    }
+
+    // lisp/name is the outermost scope's name, which is the language's own, whatever is bound inside it.
+    private Cell? Original(string name)
+    {
+        var root = Root;
+        return root._bindings?.GetValueOrDefault(Evaluator.Unprefixed(name));
     }
 
     /// <summary>Finds a name in this scope or the nearest enclosing one that has it.</summary>
@@ -452,6 +468,12 @@ public sealed class Environment(Environment? parent = null)
                 value = scope._values![index];
                 return true;
             }
+        }
+
+        if (Evaluator.IsOriginal(name) && Original(name) is { } original)
+        {
+            value = original.Value;
+            return true;
         }
 
         value = null!;

@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ not-a-function-shadowed-form.lsp:2:2
+  │
+2 │ (new System.Object)
+  │  ^^^ this is an Integer
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    5
+
+new is a name of your own here, so this does not use the built-in new. To use the built-in one, write lisp/new.

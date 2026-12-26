@@ -9,7 +9,6 @@ internal sealed class CondForm() : WaitingForm("cond")
     protected override Evaluator.SpecialForm Describe() => new("(cond test result...)", "Evaluates the result of the first test that is true, and gives nil if none is.")
     {
         CheckStatically = static (form, scope) => Check(form, scope),
-        Redefinable = Redefinition.ByModuleMacro,
         Example = "(cond (> x 0) :more true :none)",
         Parts = [FormPart.Code("[test and result...]")],
         Arity = Evaluator.Arity.Unchecked,

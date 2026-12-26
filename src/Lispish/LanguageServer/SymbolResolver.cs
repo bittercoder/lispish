@@ -336,7 +336,8 @@ internal sealed class SymbolResolver
         private void WalkBody(SExprBase[] items, int from, Scope scope)
         {
             for (var i = from; i < items.Length; i++)
-                if (items[i] is List { Count: >= 2 } list && list.First is Symbol { Name: "define" or "define-async", Package: null }
+                if (items[i] is List { Count: >= 2 } list && list.First is Symbol { Package: null } definer
+                    && Evaluator.Unprefixed(definer.Name) is "define" or "define-async"
                     && (list.ElementAt(1) is List { IsEmpty: false } signature ? signature.First : list.ElementAt(1)) is Symbol name
                     && RangeOf(name) is not null)
                 {
@@ -354,19 +355,17 @@ internal sealed class SymbolResolver
                 case Symbol: Reference(node, scope); return;
                 case List { IsEmpty: false } list:
                     var items = list.ToArray();
-                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null)
+                    // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
+                    if (items[0] is Symbol { Package: null } head && scope.Find(head.Name) is null && !IsOwn(head.Name))
                     {
                         var form = forms.Find(head);
                         // A host's form of a name is never one of those below, whatever it is called.
                         if (form is { FromHost: true })
                         {
-                            if (seen.Find(head.Name) is not null)
-                            {
-                                ByParts(form, list, items, scope, top);
-                                return;
-                            }
+                            ByParts(form, list, items, scope, top);
+                            return;
                         }
-                        else if (Special(head.Name, items, scope, top)) return;
+                        else if (Special(Evaluator.Unprefixed(head.Name), items, scope, top)) return;
                         else if (form is { Scopes: true })
                         {
                             ByParts(form, list, items, scope, top);
@@ -378,6 +377,9 @@ internal sealed class SymbolResolver
                     return;
             }
         }
+
+        private bool IsOwn(string name) =>
+            !Evaluator.IsOriginal(name) && !Evaluator.ReservedNames.Contains(name) && seen.Defines(name);
 
         // Walks a form that makes bindings or is not code, returning false for one that is not special after all.
         private bool Special(string head, SExprBase[] items, Scope scope, bool top)
@@ -762,7 +764,7 @@ internal sealed class SymbolResolver
 
                 var name = waiting;
                 waiting = null;
-                if (name is not null && MakesFunction(item)) (scope, name) = (Bound(name, scope), null);
+                if (name is not null && MakesFunction(item, scope)) (scope, name) = (Bound(name, scope), null);
 
                 // Consecutive items of a part that repeats are a body, in which a define can be used from anywhere.
                 if (part is { Repeats: true, Role: PartRole.Code, Parts: null, Special: PartSpecial.None })
@@ -860,8 +862,9 @@ internal sealed class SymbolResolver
             return inner;
         }
 
-        private bool MakesFunction(SExprBase value) =>
-            value is List { IsEmpty: false, First: Symbol { Package: null } head } && forms.Find(head) is { MakesFunction: true };
+        private bool MakesFunction(SExprBase value, Scope scope) =>
+            value is List { IsEmpty: false, First: Symbol { Package: null } head } && scope.Find(head.Name) is null
+            && !IsOwn(head.Name) && forms.Find(head) is { MakesFunction: true };
 
         // ---- the members of a class or reify
 

@@ -127,6 +127,16 @@ internal sealed class RequireForm() : WaitingForm("require")
         if (unknown is not null)
             throw new EvalException($"require: {unknown} is renamed but not referred", form.Position);
 
+        if (alias is { Name: "lisp" })
+            throw new EvalException("require: lisp cannot be an alias, as lisp/name is the built-in name", alias.Position)
+            {
+                Explain = _ => new Diagnostic("Reserved alias")
+                {
+                    Primary = new Label(default, "lisp/ is how the built-in names are written"),
+                    Hint = "Choose another alias, such as :as cl."
+                }
+            };
+
         if (alias is not null)
         {
             foreach (var (name, cell) in module.Exports) LinkName(env, $"{alias.Name}/{name}", cell, form.Position, reload);
@@ -154,6 +164,7 @@ internal sealed class RequireForm() : WaitingForm("require")
     // Names are linked, not copied, so a module that changes what a name is bound to is seen by what requires it.
     private static void LinkName(Environment env, string name, Cell cell, SourcePosition at, bool replace)
     {
+        Evaluator.RequireUnreserved(name, at);
         if (env.OwnCell(name) is { } existing && existing != cell && !replace)
             throw new EvalException($"require: {name} is already defined", at);
         env.Link(name, cell);

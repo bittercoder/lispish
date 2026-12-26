@@ -10,7 +10,6 @@ internal sealed class MutableSetForm() : WaitingForm("mutable-set")
 {
     protected override Evaluator.SpecialForm Describe() => new("(mutable-set [Type] item...)", "Makes a .NET HashSet. With no type written, it is the one the items share, or else object.", "Type")
     {
-        Redefinable = Redefinition.ByAnyBinding,
         Parts = [P.Value("[item...]")],
         Arity = Evaluator.Arity.Unchecked
     };

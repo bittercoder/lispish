@@ -68,7 +68,7 @@ public sealed partial class Evaluator
         // Awaits remembers its answer, for code that is evaluated again and again. What a macro makes cannot be seen
         // before it is defined, so code that defines one and may wait is run step by step.
         if (expr is not List list || !MightSuspend(list, env) || !Awaits(list, env)
-            || !(MentionsAwaitExpanded(list, env, orUsing: false) || !_mustNotWait && list.First is not Symbol { Name: "defmacro" } && DefinesMacro(list)))
+            || !(MentionsAwaitExpanded(list, env, orUsing: false) || !_mustNotWait && !Is(list.First, "defmacro") && DefinesMacro(list)))
             return Eval(expr, env);
         if (_mustNotWait)
             throw new EvalException(
@@ -112,12 +112,12 @@ public sealed partial class Evaluator
         return code switch
         {
             // load is a function, so has no descriptor to say that it may have to wait.
-            Symbol { Package: null, Name: "await" or "load" } => true,
-            Symbol { Package: null } form when _forms.Find(form) is { MayWait: true } => true,
+            Symbol { Package: null, Name: "await" or "load" or "lisp/await" or "lisp/load" } => true,
+            Symbol { Package: null } form when ResolveForm(form, env) is { MayWait: true } => true,
             Symbol { Package: null } name => (name.Home ?? env).TryLookup(name, out var bound)
                 && bound is MacroValue macro && !_coreMacros.Contains(macro),
             // What is quoted is data.
-            List { IsEmpty: false, First: Symbol { Package: null, Name: "quote" } } => false,
+            List { IsEmpty: false } quoted when Is(quoted.First, "quote") => false,
             List list => list.Any(item => MightSuspend(item, env)),
             _ => false
         };
@@ -125,6 +125,6 @@ public sealed partial class Evaluator
 
     private static bool DefinesMacro(SExprBase code) =>
         code is List { IsEmpty: false } list
-        && list.First is not Symbol { Name: "quote" or "quasiquote" }
-        && (list.First is Symbol { Name: "defmacro" } || list.Any(DefinesMacro));
+        && !Is(list.First, "quote") && !Is(list.First, "quasiquote")
+        && (Is(list.First, "defmacro") || list.Any(DefinesMacro));
 }

@@ -28,6 +28,13 @@ public sealed partial class Evaluator
             {
                 Hint = $"A keyword is not a function. To look an entry up, use (get collection {keyword.ToSyntax()})."
             },
+            // The name of a built-in form that this scope gives to something else.
+            Symbol { Package: null } name when CoreForms.Find(name) is { Form.Reserved: false } && !IsOriginal(name.Name) =>
+                diagnostic with
+                {
+                    Hint = $"{name.Name} is a name of your own here, so this does not use the built-in {name.Name}. "
+                        + $"To use the built-in one, write {OriginalPrefix}{name.Name}."
+                },
             Symbol or List => diagnostic,
             var value when call.Count == 1 && IsValue(value) => AdviseValueAlone(diagnostic, value.ToSyntax(), at),
             _ => diagnostic with

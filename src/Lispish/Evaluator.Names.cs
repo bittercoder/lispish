@@ -70,6 +70,7 @@ public sealed partial class Evaluator
     internal (string Kind, string? Signature)? Describe(string name)
     {
         if (_forms.Contains(name)) return ("special-form", null);
+        name = Unprefixed(name);
         foreach (var (bound, value) in (_replScope ?? _global).Bindings())
         {
             if (bound != name) continue;
@@ -95,6 +96,7 @@ public sealed partial class Evaluator
     public string? DocOf(string name)
     {
         if (FormOf(name) is { } form) return form.Doc;
+        name = Unprefixed(name);
         foreach (var (bound, value) in (_replScope ?? _global).Bindings())
             if (bound == name)
                 return value switch

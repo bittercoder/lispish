@@ -179,7 +179,7 @@ public sealed partial class Evaluator
     {
         if (call.First is not Symbol head) return null;
 
-        if (head is { Package: null, Name: "new" } && call.Count > 1 && TypeNamedBy(call[1], env) is { } made)
+        if (CallsNew(head, env) && call.Count > 1 && TypeNamedBy(call[1], env) is { } made)
             return ($"new {call[1].ToSyntax()}", 2, made.GetConstructors().Select(Reflected));
 
         if (head.Package is { } package && DotNet.TryFindType(ExpandTypeName(package, head, env), out var type))
@@ -197,6 +197,10 @@ public sealed partial class Evaluator
         return ParametersOf(head, env) is { } takes ? (head.ToSyntax(), 1, [takes]) : null;
     }
 
+    private static bool CallsNew(SExprBase head, Environment env) =>
+        head is Symbol symbol && Is(symbol, "new")
+        && (IsOriginal(symbol.Name) || !(symbol.Home ?? env).TryLookup(symbol.Name, out _));
+
     private static Type? TypeNamedBy(SExprBase code, Environment env) =>
         code is Symbol name && DotNet.TryFindType(ExpandTypeName(name.ToSyntax(), name, env), out var type) ? type : null;
 
@@ -210,7 +214,7 @@ public sealed partial class Evaluator
             DotNetObject { Value: { } inner } => inner.GetType(),
             _ => null
         },
-        List { Count: > 1 } made when made.First is Symbol { Package: null, Name: "new" } => TypeNamedBy(made[1], env),
+        List { Count: > 1 } made when CallsNew(made.First, env) => TypeNamedBy(made[1], env),
         _ => null
     };
 

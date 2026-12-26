@@ -120,7 +120,7 @@ public sealed partial class Completer
         foreach (var form in CompletionScope.Around(syntax, cursor).AsEnumerable().Reverse())
         {
             if (form.Children is not [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List } bindings, ..]
-                || Word(head) is not ("let" or "if-let" or "when-let"))
+                || Evaluator.Unprefixed(Word(head)) is not ("let" or "if-let" or "when-let"))
                 continue;
 
             Node? init = null;
@@ -157,7 +157,7 @@ public sealed partial class Completer
                     return word.Contains('.') ? typeof(double) : typeof(long);
                 return TypeOfName(word, text, cursor, depth);
             case NodeKind.List when node.Children is [{ Kind: NodeKind.Atom } head, ..]:
-                var call = Word(head);
+                var call = Evaluator.Unprefixed(Word(head));
                 var rest = node.Children;
                 if (call == "$") return typeof(string);
                 if (call == "new" && rest.Count > 1 && rest[1].Kind == NodeKind.Atom)

@@ -36,10 +36,10 @@
   (%union-forget key))
 
 ; Records a union of records, once they are defined, from the test of each case.
-(define (%union-made module name tests)
+(define (%union-made home name tests)
   (let (records (map record-of tests)
-        union (list "union" module name (map rest records))
-        key (str module "/" name))
+        union (list "union" home name (map rest records))
+        key (str home "/" name))
     (%union-forget key)
     (put! %union-cases key (map (lambda (r) (take 2 r)) records))
     (doseq (r records)

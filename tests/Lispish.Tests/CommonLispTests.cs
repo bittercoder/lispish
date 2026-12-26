@@ -90,9 +90,12 @@ public class CommonLispTests
     public void WithoutTheModuleLetAndCondAreLispishs() =>
         Assert.Equal("(3 2)", Eval("(list (let (a 1 b 2) (+ a b)) (cond false 1 :else 2))"));
 
-    [Fact]
-    public void TheFormsOfOtherMacrosStayLispishs() =>
-        Assert.Equal("3", Cl("(defmacro two () `(let (a# 1 b# 2) (+ a# b#))) (two)", "let"));
+    // A template means what its names did where it was written, which here is Common Lisp's let.
+    [Theory]
+    [InlineData("(defmacro two () `(let ((a# 1) (b# 2)) (+ a# b#))) (two)")]
+    [InlineData("(defmacro two () `(lisp/let (a# 1 b# 2) (+ a# b#))) (two)")]
+    public void ATemplateMeansTheLetThatWasMeantWhereItWasWritten(string source) =>
+        Assert.Equal("3", Cl(source, "let"));
 
     private const string Everything =
         "t let let* cond defun defparameter defvar setf mapcar funcall equal eql 1+ 1- evenp oddp remove-if remove-if-not every "

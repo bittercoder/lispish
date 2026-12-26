@@ -1,0 +1,9 @@
+error: Reserved name
+  ┌─ reserved-name-lisp-prefix.lsp:1:10
+  │
+1 │ (define (lisp/map f items)
+  │          ^^^^^^^^ names that start lisp/ are the language's own
+
+lisp/map means the map that the language gives, so nothing else can be called it.
+
+Call it something else, such as my-map.

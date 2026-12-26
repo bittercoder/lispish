@@ -118,7 +118,7 @@
 
 (defmacro let* (bindings & body)
   (cl-check-bindings bindings)
-  `(let ,(cl-flat (map cl-binding-name bindings) (map cl-binding-value bindings)) ,@body))
+  `(lisp/let ,(cl-flat (map cl-binding-name bindings) (map cl-binding-value bindings)) ,@body))
 
 (defmacro let (bindings & body)
   (cl-check-bindings bindings)
@@ -130,8 +130,8 @@
   (do
     (define names (map cl-binding-name bindings))
     (define temps (map (lambda (n) (gensym)) bindings))
-    `(let ,(cl-flat temps (map cl-binding-value bindings))
-       (let ,(cl-flat names temps) ,@body))))
+    `(lisp/let ,(cl-flat temps (map cl-binding-value bindings))
+       (lisp/let ,(cl-flat names temps) ,@body))))
 
 ; (cond (test result...)...), where a clause with no result gives the test, and (t ...) is the else.
 (define (cond-clauses clauses)
@@ -274,8 +274,8 @@
                    "this is not a list of names" "Write it as (multiple-value-bind (a b) (values 1 2) body...)."))
   (do
     (define tuple (gensym))
-    `(let (,tuple (cl-value-list ,(cl-values-form form)))
-       (let ,(cl-positions tuple names 0)
+    `(lisp/let (,tuple (cl-value-list ,(cl-values-form form)))
+       (lisp/let ,(cl-positions tuple names 0)
          ,@body))))
 
 ; Types. Each value has a chain of Common Lisp type names, most specific first, which typep, type-of and typecase read.
@@ -368,7 +368,7 @@
   (doseq (clause clauses) (cl-check-clause "typecase" clause clause "(type result...)"))
   (do
     (define v (gensym))
-    `(let (,v ,x) ,(typecase-clauses v clauses))))
+    `(lisp/let (,v ,x) ,(typecase-clauses v clauses))))
 
 (define (intern name) (new Lispish.Symbol name))
 
@@ -381,7 +381,7 @@
     `(%cl-block (doseq (,i (range (%count-of ,n "dotimes"))) ,@body) nil)
     (do
       (define count (gensym))
-      `(let (,count (%count-of ,n "dotimes")) (%cl-block (doseq (,i (range ,count)) ,@body) (let (,i ,count) ,@result))))))
+      `(lisp/let (,count (%count-of ,n "dotimes")) (%cl-block (doseq (,i (range ,count)) ,@body) (lisp/let (,i ,count) ,@result))))))
 
 ; (defstruct dog name breed age) is a record dog, with make-dog taking its fields as keywords, and dog-p. A field written
 ; (name default) has that default; any other is nil when left out. A record cannot be changed, so there is no setf of a field.
@@ -618,16 +618,16 @@
     (define steps (filter (lambda (e) (not (or (equals (first e) "with") (equals (first e) "initially") (equals (first e) "finally")))) entries))
     `(cl-run-block
       (lambda ()
-        (let ,bindings
+        (lisp/let ,bindings
           ,@(cl-all-forms "initially" entries)
-          (let (,finish (lambda () ,@(cl-all-forms "finally" entries) ,(if (equals kinds "list") `(reverse ,acc) acc))
-                ,again (lambda () ,(cl-pass steps acc `(,again) `(,finish))))
+          (lisp/let (,finish (lambda () ,@(cl-all-forms "finally" entries) ,(if (equals kinds "list") `(reverse ,acc) acc))
+                     ,again (lambda () ,(cl-pass steps acc `(,again) `(,finish))))
             (,again)))))))
 
 (defmacro loop (& tokens)
   (if (or (empty? tokens) (list? (first tokens)))
     (do (define again (gensym))
-        `(cl-run-block (lambda () (let (,again (lambda () ,@tokens (,again))) (,again)))))
+        `(cl-run-block (lambda () (lisp/let (,again (lambda () ,@tokens (,again))) (,again)))))
     (cl-extended-loop tokens)))
 
 ; Arrays. A vector (#(1 2 3)) is immutable, and a list is read by position as well. make-array gives a System.Array of
@@ -855,7 +855,7 @@
     (define documentation (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "documentation"))) options)))
     (define defaults (first (filter (lambda (o) (and (list? o) (equals (cl-word (first o)) "default-initargs"))) options)))
     `(do ,@(if (nil? super) (list) (list `(%cl-check-class (quote ,super) "defclass")))
-         (defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
+         (lisp/defclass ,(intern pascal) ,@(if (nil? super) members (cons (list :extends (intern (cl-pascal super))) members)))
          (cl-register-class! ,(str name) ,(if (nil? super) nil (str super)) ,pascal (lambda () (new ,(intern pascal)))
                              (list ,@(map (lambda (s) (cl-slot-spec super s)) slots)) ,(if (nil? documentation) nil (first (rest documentation)))
                              ,(if (nil? defaults) nil `(lambda () (list ,@(cl-default-thunks (rest defaults))))))
@@ -1022,10 +1022,10 @@
           nil)))
     (if problem
       `(%cl-reject-method ,problem)
-      `(defmethod ,name ,(map (lambda (p) (if (and (list? p) (not (equals (str (first (rest p))) "t")))
-                                             (list (first p) (cl-core-type (first (rest p))))
-                                             (cl-param-name p)))
-                              parameters)
+      `(lisp/defmethod ,name ,(map (lambda (p) (if (and (list? p) (not (equals (str (first (rest p))) "t")))
+                                                  (list (first p) (cl-core-type (first (rest p))))
+                                                  (cl-param-name p)))
+                                   parameters)
          ,@(cl-body body)))))
 
 (define (cl-add-method! name qualifier specialisers fn)

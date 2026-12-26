@@ -63,7 +63,7 @@ public class MacroTests
     [Theory]
     [InlineData("(defmacro)", "defmacro expects (defmacro name (parameter...) body...)")]
     [InlineData("(defmacro m x 1)", "defmacro expects (defmacro name (parameter...) body...)")]
-    [InlineData("(defmacro if (x) x)", "defmacro: if is a special form")]
+    [InlineData("(defmacro if (x) x)", "if is a reserved name, so nothing else can be called it")]
     [InlineData("(defmacro m (x x) 1)", "Duplicate parameter: x")]
     [InlineData("(defmacro m (1) 1)", "Parameters must be symbols or lists, got 1")]
     [InlineData("(defmacro m (x) 1) (m)", "The macro m takes 1 argument(s) but was given 0")]

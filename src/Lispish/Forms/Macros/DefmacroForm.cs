@@ -26,13 +26,6 @@ internal sealed class DefmacroForm() : KernelForm("defmacro")
             throw Evaluator.BadForm("defmacro expects (defmacro name (parameter...) body...)", form, env, wrong, label);
         }
 
-        // A module may make its own of some forms, for a program to ask for; see IsRedefined.
-        var special = evaluator.Forms.Find(name.Name);
-        var redefines = special?.Redefinable == Redefinition.ByModuleMacro && env.ModuleName is not null;
-        if (special is not null && !redefines)
-            throw new EvalException($"defmacro: {name.Name} is a special form", name.Position);
-        if (redefines) Evaluator.SpecialFormsRedefined = true;
-
         Evaluator.RequireBindable(name);
         CheckPattern(parameters, new HashSet<string>(StringComparer.Ordinal));
         var body = form.Rest.Rest.Rest;

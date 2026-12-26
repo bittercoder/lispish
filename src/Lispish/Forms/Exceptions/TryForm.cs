@@ -84,7 +84,7 @@ internal sealed class TryForm() : WaitingForm("try")
         var (body, catches, final) = Evaluator.Reading(form, env, ReadTry);
         // Patterns are matched without waiting.
         foreach (var clause in catches)
-            if (evaluator.MentionsAwait(clause.Pattern))
+            if (evaluator.MentionsAwait(clause.Pattern, env))
                 throw new EvalException("await cannot be used in a catch pattern", clause.Pattern.Position);
 
         var trying = new Trying(body, catches, final, env);

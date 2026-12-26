@@ -96,7 +96,7 @@ public sealed partial class Evaluator
     private SExprBase Compile(SExprBase code, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
         EnsureStack(code.Position);
-        if (!ReadsRow(code, env, locals)) return Constant(code);
+        if (!ReadsRow(code, env, locals)) return Constant(code, env);
 
         switch (code)
         {
@@ -119,14 +119,14 @@ public sealed partial class Evaluator
             Wrong(message, list.Position, title, label, hint);
 
         var head = list.First as Symbol;
-        switch (head?.Name)
+        switch (ReadAs(list.First, env, locals))
         {
-            case "col" when head.Package is null:
+            case "col":
                 if (list.Count != 2 || ReadsRow(list[1], env, locals))
                     throw Bad("col takes the name of one column, as (col \"Unit Price\")", "Bad column name",
                         "col takes one name", "Write (col \"Unit Price\"), with the name written out or held in a variable.");
                 return Make(NamedColumnMaker, list[1], AsQuoted(list[1]));
-            case "desc" when head.Package is null && !env.TryLookup("desc", out _):
+            case "desc" when !env.TryLookup("desc", out _):
                 throw Bad("desc says which way to sort, so it goes around a whole key of f/sort-by", "Misplaced desc",
                     "desc is not a value here", "Put it around the whole key, such as (f/sort-by t (desc :units)).");
             case "if":
@@ -135,21 +135,21 @@ public sealed partial class Evaluator
                         list.Count < 3 ? "if needs a test and a result" : "if takes one result for each way",
                         "Write it such as (if (> :units 1) \"many\" \"one\").");
                 return Make(IfMaker, Inner(list[1]), Inner(list[2]),
-                    list.Count == 4 ? Inner(list[3]) : Constant(NilValue.Instance));
+                    list.Count == 4 ? Inner(list[3]) : Constant(NilValue.Instance, env));
             case "cond":
                 if (list.Count % 2 == 0)
                     throw Wrong("cond expects pairs of a test and a result", list[list.Count - 1].Position, "Bad cond",
                         "no result follows this",
                         "Put a result after it, or put :else before it if it is what to give otherwise.");
                 var clauses = list.Rest.ToArray();
-                var result = Constant(NilValue.Instance);
+                var result = Constant(NilValue.Instance, env);
                 for (var i = clauses.Length - 2; i >= 0; i -= 2)
                     result = clauses[i] is KeywordValue { Name: "else" }
                         ? Inner(clauses[i + 1])
                         : Make(IfMaker, Inner(clauses[i]), Inner(clauses[i + 1]), result);
                 return result;
-            case "and" or "or":
-                return Make(head.Name == "and" ? AndMaker : OrMaker, [.. list.Rest.Select(Inner)]);
+            case var junction and ("and" or "or"):
+                return Make(junction == "and" ? AndMaker : OrMaker, [.. list.Rest.Select(Inner)]);
             case "let":
                 return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
@@ -185,11 +185,11 @@ public sealed partial class Evaluator
                 "Make it in steps, with more f/with columns.");
     }
 
-    private SExprBase Constant(SExprBase written)
+    private SExprBase Constant(SExprBase written, Environment env)
     {
         var code = Unlit(written);
         // Awaiting can only be done here, not later in a function.
-        return code is not List || MentionsAwait(code)
+        return code is not List || MentionsAwait(code, env)
             ? Make(ConstantMaker, code, AsQuoted(written))
             : Make(DelayedMaker, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
     }
@@ -198,7 +198,7 @@ public sealed partial class Evaluator
     private static SExprBase Unlit(SExprBase code) => code switch
     {
         List { Count: 2, First: Symbol { Package: null, Name: "lit" } } list => list[1],
-        List { IsEmpty: false, First: Symbol { Package: null, Name: "quote" or "quasiquote" } } => code,
+        List { IsEmpty: false } quoted when Is(quoted.First, "quote") || Is(quoted.First, "quasiquote") => code,
         List { IsEmpty: false } list when Mentions(list, "lit") =>
             List.Cons(Unlit(list.First), new List([.. list.Rest.Select(Unlit)]), list.Position),
         VectorValue vector when Mentions(vector, "lit") =>
@@ -250,7 +250,7 @@ public sealed partial class Evaluator
         for (var i = from; i < items.Length; i++)
         {
             // A cast says which overload is meant, so it stays where it is, around its value.
-            if (items[i] is List { Count: 3, First: Symbol { Name: "cast" or "as" } } cast)
+            if (items[i] is List { Count: 3 } cast && ReadAs(cast.First, env, locals) is "cast" or "as")
             {
                 if (!ReadsRow(cast, env, locals)) continue;
                 var name = Gensym("value");
@@ -323,6 +323,15 @@ public sealed partial class Evaluator
         return Make(SummaryMaker, name, AsQuoted(list), Compile(list[1], env, locals, false));
     }
 
+    // What the head of a list is read by: the name of the form it calls, or the name written, for col and the like; null
+    // where the name is one that the program has given to something else.
+    private string? ReadAs(SExprBase head, Environment env, ImmutableHashSet<string> locals)
+    {
+        if (head is not Symbol { Package: null } symbol || symbol.Home is null && locals.Contains(symbol.Name)) return null;
+        var form = ResolveForm(symbol, env, out var named);
+        return form is not null ? form.Form?.Name : named is null ? symbol.Name : null;
+    }
+
     private static bool IsColumnSyntax(List list) => list.First is Symbol { Package: null, Name: "col" or "lit" or "desc" };
 
     // Whether code depends on the row: it names a column, or a name that a let has bound to something that does.
@@ -344,7 +353,7 @@ public sealed partial class Evaluator
         var list = (List)code;
         if (list is { Count: 1 } && SummaryOf(list, env, locals, false) is not null) return true;
         bool Any(IEnumerable<SExprBase> items) => items.Any(item => ReadsRow(item, env, locals));
-        switch ((list.First as Symbol)?.Name)
+        switch (ReadAs(list.First, env, locals))
         {
             case "quote":
                 return false;

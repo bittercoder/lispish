@@ -133,8 +133,9 @@ internal sealed class QuasiquoteForm() : KernelForm("quasiquote")
         private SourcePosition At(List list) => Evaluator.ExpandingAt ?? list.Position;
 
         private static string? Marker(List list) =>
-            list is { Count: 2, First: Symbol { Package: null, Name: "quasiquote" or "unquote" or "unquote-splicing" } head }
-                ? head.Name
+            list is { Count: 2, First: Symbol { Package: null } head }
+            && Evaluator.Unprefixed(head.Name) is var name and ("quasiquote" or "unquote" or "unquote-splicing")
+                ? name
                 : null;
 
         private static List Build(IReadOnlyList<SExprBase> items, SourcePosition at)

@@ -222,9 +222,6 @@ public sealed partial class Evaluator
         internal Func<SExprBase[], bool>? Fits { get; init; }
 
         internal bool Takes(int parts) => parts >= Fewest && parts <= Most;
-
-        /// <summary>Whether a program's own definition of the name may be called in place of the form.</summary>
-        internal Redefinition Redefinable { get; init; }
     }
 
     /// <summary>How few and how many parts there are, and what a missing one of the first of them is called.</summary>

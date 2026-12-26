@@ -33,6 +33,13 @@ public sealed partial class Evaluator
     // A template's names keep their meaning, so binding one would not do what it appears to.
     internal static void RequireBindable(Symbol name)
     {
+        if (IsOriginal(name.Name)) RequireUnreserved(name.Name, name.Position);
+        else if (CoreForms.Find(name) is { Form: { } form })
+        {
+            if (form.Reserved) RequireUnreserved(name.Name, name.Position);
+            else if (!form.MayBeShadowed) form.MayBeShadowed = true;
+        }
+
         if (name.Home is not null)
             throw new EvalException(
                 $"Cannot bind {name.Name}, which is written in a template: "

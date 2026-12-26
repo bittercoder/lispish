@@ -11,19 +11,18 @@ public sealed partial class Evaluator
     {
         if (form.IsEmpty || form.First is not Symbol { Package: null } head) return null;
         var env = new Environment(_global);
-        foreach (var name in defined) env.Bind(name, NilValue.Instance);
+        foreach (var name in defined) env.Define(name, NilValue.Instance);
 
         // What the program may call instead of the form is left alone, as it may be written in another way.
         var called = ResolveForm(head, env, out var special);
-        if (special is { Redefinable: not Redefinition.Never } && (defined.Contains(head.Name) || called is null))
-            return null;
+        if (special is not null && called is null) return null;
 
         try
         {
             special?.Check?.Invoke(new EvalContext(this, env), form);
             special?.CheckStatically?.Invoke(form, env);
             // Those that are macros of the core library, which have no descriptor to say it.
-            switch (head.Name)
+            switch (defined.Contains(head.Name) ? null : Unprefixed(head.Name))
             {
                 // Macros are expanded when they are run, so these say nothing in a function that is never called.
                 case "receive" when form.Count == 1:

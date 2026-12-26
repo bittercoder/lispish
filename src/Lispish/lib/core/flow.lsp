@@ -643,13 +643,13 @@
 
 (define (%flow-check-missing-fn ctx id node)
   (let (kind (get node :kind)
-        needs (cond (equals kind :stage) (get (flow/stage (get node :op)) :fn-arg)
-                    (some (lambda (k) (equals k kind)) '(:source :split :pub :sink)) true
-                    :else nil))
+        wanted (cond (equals kind :stage) (get (flow/stage (get node :op)) :fn-arg)
+                     (some (lambda (k) (equals k kind)) '(:source :split :pub :sink)) true
+                     :else nil))
     (cond (not (%flow-known-kind? node)) '()
           (and (equals kind :subflow) (not (hash-map? (get node :graph))))
           (list (%flow-p ctx :missing-fn id "subflow has no graph (:graph) to embed" (hash-map :missing :graph)))
-          (and needs (nil? (get node :fn)))
+          (and wanted (nil? (get node :fn)))
           (list (%flow-p ctx :missing-fn id (str (%flow-what node) " has no function (:fn) to run") (hash-map :missing :fn)))
           :else '())))
 

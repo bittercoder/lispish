@@ -106,8 +106,7 @@ public sealed partial class Evaluator
         if (code is not List { IsEmpty: false } list) return code;
 
         var items = list.ToArray();
-        if (ResolveForm(list.First, env) is { } form
-            && !(form.Redefinable == Redefinition.ByProgram && IsHidden(code, bound)))
+        if (ResolveForm(list.First, env, bound) is { } form)
             ExpandParts(items, 1, PartMatcher.ForForm(form.PartsOf(list)), env, ref bound, bound, depth);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandAll(items[i], env, bound, depth + 1);
@@ -140,7 +139,7 @@ public sealed partial class Evaluator
             }
 
             // As when it runs, only a function sees the name it is being bound to, to call itself.
-            if (waiting is not null && MakesFunction(items[i])) bound = bound.Union(NamesIn(waiting));
+            if (waiting is not null && MakesFunction(items[i], env, bound)) bound = bound.Union(NamesIn(waiting));
             if (part is { Role: PartRole.Value, ByForm: false, Parts: null })
                 items[i] = ExpandAll(items[i], env, outer, depth + 1);
             else
@@ -180,8 +179,15 @@ public sealed partial class Evaluator
         }
     }
 
-    private bool MakesFunction(SExprBase code) =>
-        code is List { IsEmpty: false, First: Symbol head } && _forms.Find(head) is { MakesFunction: true };
+    private bool MakesFunction(SExprBase code, Environment env, ImmutableHashSet<string> bound) =>
+        code is List { IsEmpty: false } list && ResolveForm(list.First, env, bound) is { MakesFunction: true };
+
+    // The form that a list calls, where the names given are bound around it besides those in the scope.
+    private SpecialForm? ResolveForm(SExprBase head, Environment env, ImmutableHashSet<string> bound) =>
+        ResolveForm(head, env) is { } form
+        && !(head is Symbol { Home: null } symbol && form.Form is not { Reserved: true } && bound.Contains(symbol.Name))
+            ? form
+            : null;
 
     // A name written in a template means what it did there, whatever is bound around it now.
     private static bool IsHidden(SExprBase code, ImmutableHashSet<string> bound) =>
@@ -202,7 +208,7 @@ public sealed partial class Evaluator
         if (IsLiteral(code)) return MapLiteral(code, item => ExpandUnquoted(item, env, bound, depth + 1));
         if (code is not List { IsEmpty: false } list) return code;
         var items = list.ToArray();
-        if (list is { Count: 2, First: Symbol { Name: "unquote" or "unquote-splicing" } })
+        if (list.Count == 2 && (Is(list.First, "unquote") || Is(list.First, "unquote-splicing")))
             items[1] = ExpandAll(items[1], env, bound, depth + 1);
         else
             for (var i = 0; i < items.Length; i++) items[i] = ExpandUnquoted(items[i], env, bound, depth + 1);

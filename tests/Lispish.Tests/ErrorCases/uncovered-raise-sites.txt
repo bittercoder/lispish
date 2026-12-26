@@ -345,7 +345,6 @@ src/Lispish/Forms/Macros/DefmacroForm.cs | throw Evaluator.BadRestMarker(paramet
 src/Lispish/Forms/Macros/DefmacroForm.cs | throw Evaluator.DuplicateParameter($"Duplicate parameter: {symbol.Name}", symbol, pattern)
 src/Lispish/Forms/Macros/DefmacroForm.cs | throw Evaluator.UnknownMarker(unknown)
 src/Lispish/Forms/Macros/DefmacroForm.cs | throw new EvalException( $"Parameters must be symbols or lists, got {parameter.ToSyntax()}", parameter.Position)
-src/Lispish/Forms/Macros/DefmacroForm.cs | throw new EvalException($"defmacro: {name.Name} is a special form", name.Position)
 src/Lispish/Forms/Modules/RequireForm.cs | throw new EvalException( $"require: there is no built-in module {name}; the built-in modules are {string.Join(", ", Libraries.Names)}", at)
 src/Lispish/Forms/Modules/RequireForm.cs | throw new EvalException($"require: {missing}; for the built-in module, write (require {meant})", at)
 src/Lispish/Forms/Modules/RequireForm.cs | throw new EvalException($"require: {name} is already defined", at)

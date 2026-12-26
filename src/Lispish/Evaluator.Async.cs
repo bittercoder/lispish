@@ -282,7 +282,7 @@ public sealed partial class Evaluator
         if (!PerEvaluator<List, Refusing>.TryGet(form, this, out var known) || known.Generation != generation)
         {
             var refused = Expanded(form, env, orUsing: false) is List code
-                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), orUsing: false, exceptValues: true)
+                ? PartsAwait(code, 1, PartMatcher.ForForm(descriptor.PartsOf(code)), env, orUsing: false, exceptValues: true)
                 : null;
             known = new Refusing(refused, generation);
             PerEvaluator<List, Refusing>.Set(form, this, known);
@@ -660,10 +660,6 @@ public sealed partial class Evaluator
         return NilValue.Instance;
     }
 
-    internal bool IsSpecialForm(SExprBase head, Environment env) =>
-        ResolveForm(head, env, out var named) is not null
-        || named is not null && named.Redefinable != Redefinition.ByProgram;
-
     private bool Awaits(List code, Environment env)
     {
         var generation = Volatile.Read(ref _macroGeneration);
@@ -715,7 +711,7 @@ public sealed partial class Evaluator
     }
 
     private bool MentionsAwaitExpanded(SExprBase code, Environment env, bool orUsing) =>
-        MentionsAwait(Expanded(code, env, orUsing), orUsing);
+        MentionsAwait(Expanded(code, env, orUsing), env, orUsing);
 
     private SExprBase Expanded(SExprBase code, Environment env, bool orUsing)
     {
@@ -738,18 +734,19 @@ public sealed partial class Evaluator
     }
 
     // Whether there is an await in the code itself, rather than in data or in a function written in it.
-    internal bool MentionsAwait(SExprBase code, bool orUsing = true) => AwaitIn(code, orUsing) is not null;
+    internal bool MentionsAwait(SExprBase code, Environment env, bool orUsing = true) =>
+        AwaitIn(code, env, orUsing) is not null;
 
     // The first of them; with orUsing, what else may have to wait counts too.
-    private SExprBase? AwaitIn(SExprBase code, bool orUsing)
+    private SExprBase? AwaitIn(SExprBase code, Environment env, bool orUsing)
     {
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             throw new EvalException("The code is nested too deeply", code.Position);
         switch (code)
         {
-            case VectorValue vector: return FirstAwaitIn(vector.Items, orUsing);
-            case SetValue set: return FirstAwaitIn(set.Items, orUsing);
-            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), orUsing);
+            case VectorValue vector: return FirstAwaitIn(vector.Items, env, orUsing);
+            case SetValue set: return FirstAwaitIn(set.Items, env, orUsing);
+            case MapValue map: return FirstAwaitIn(map.Items.SelectMany(e => new[] { e.Key, e.Value }), env, orUsing);
         }
 
         if (code is not List { IsEmpty: false } list) return null;
@@ -757,29 +754,29 @@ public sealed partial class Evaluator
         if (list.First is Symbol head)
         {
             // load is a function, so has no descriptor to say that it may have to wait.
-            if (head.Name == "await" || orUsing && head.Name == "load") return list;
-            if (_forms.Find(head) is { } form)
+            if (Is(head, "await") || orUsing && head.Name is "load" or "lisp/load") return list;
+            // Anything else bound to a form's name is called, and takes each argument as a value.
+            if (ResolveForm(head, env) is { } form)
             {
                 if (orUsing && form.MayWait) return list;
-                // A program's own function of the name may be what is called, and takes each argument as a value.
-                if (form.Redefinable is not (Redefinition.ByAnyBinding or Redefinition.ByProgram))
-                    return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), orUsing, exceptValues: false);
+                return PartsAwait(list, 1, PartMatcher.ForForm(form.PartsOf(list)), env, orUsing, exceptValues: false);
             }
         }
 
-        return FirstAwaitIn(list, orUsing);
+        return FirstAwaitIn(list, env, orUsing);
     }
 
-    private SExprBase? FirstAwaitIn(IEnumerable<SExprBase> items, bool orUsing)
+    private SExprBase? FirstAwaitIn(IEnumerable<SExprBase> items, Environment env, bool orUsing)
     {
         foreach (var item in items)
-            if (AwaitIn(item, orUsing) is { } found)
+            if (AwaitIn(item, env, orUsing) is { } found)
                 return found;
         return null;
     }
 
     // The same for the parts of a form from the given one on. What is a value may be left out of the question.
-    private SExprBase? PartsAwait(List code, int from, PartMatcher matcher, bool orUsing, bool exceptValues)
+    private SExprBase? PartsAwait(
+        List code, int from, PartMatcher matcher, Environment env, bool orUsing, bool exceptValues)
     {
         var index = 0;
         foreach (var item in code)
@@ -790,19 +787,19 @@ public sealed partial class Evaluator
             if (part.Parts is not null && item is List { IsEmpty: false } group)
             {
                 var (inside, first) = PartMatcher.ForGroup(part);
-                found = PartsAwait(group, first, inside, orUsing, exceptValues);
+                found = PartsAwait(group, first, inside, env, orUsing, exceptValues);
             }
             else
                 found = part.Special switch
                 {
-                    PartSpecial.Template => UnquotedAwait(item, orUsing),
-                    PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, orUsing) : null,
+                    PartSpecial.Template => UnquotedAwait(item, env, orUsing),
+                    PartSpecial.NameOrValue => !exceptValues && item is List ? AwaitIn(item, env, orUsing) : null,
                     _ => part.Role switch
                     {
                         PartRole.Data or PartRole.Binds => null,
                         PartRole.Code when part.IsDeferred => null,
                         PartRole.Value when exceptValues => null,
-                        _ => AwaitIn(item, orUsing)
+                        _ => AwaitIn(item, env, orUsing)
                     }
                 };
             if (found is not null) return found;
@@ -811,12 +808,12 @@ public sealed partial class Evaluator
         return null;
     }
 
-    private SExprBase? UnquotedAwait(SExprBase template, bool orUsing)
+    private SExprBase? UnquotedAwait(SExprBase template, Environment env, bool orUsing)
     {
         if (template is not List { IsEmpty: false } list) return null;
-        if (list.First is Symbol { Name: "unquote" or "unquote-splicing" }) return FirstAwaitIn(list.Rest, orUsing);
+        if (Is(list.First, "unquote") || Is(list.First, "unquote-splicing")) return FirstAwaitIn(list.Rest, env, orUsing);
         foreach (var item in list)
-            if (UnquotedAwait(item, orUsing) is { } found)
+            if (UnquotedAwait(item, env, orUsing) is { } found)
                 return found;
         return null;
     }

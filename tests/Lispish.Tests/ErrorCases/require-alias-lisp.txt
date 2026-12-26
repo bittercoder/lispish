@@ -1,0 +1,7 @@
+error: Reserved alias
+  ┌─ require-alias-lisp.lsp:1:34
+  │
+1 │ (require lispish.common-lisp :as lisp)
+  │                                  ^^^^ lisp/ is how the built-in names are written
+
+Choose another alias, such as :as cl.

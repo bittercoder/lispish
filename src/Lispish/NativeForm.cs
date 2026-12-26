@@ -352,7 +352,6 @@ internal static class NativeForms
             Parts = form.Parts,
             Example = form.Example,
             Native = runner,
-            Redefinable = Redefinition.ByProgram,
             Check = runner.Check,
             Evaluate = (context, written) =>
             {

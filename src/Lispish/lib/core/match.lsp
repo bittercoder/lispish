@@ -108,7 +108,7 @@
 (define (%match-clause-code clause v after async?)
   (let (flat? (and (not (%match-guarded? clause)) (not (%match-or? (first clause))) (%match-shallow? (first clause)))
         fail (gensym "fail")
-        function (if async? 'async-lambda 'lambda)
+        function (if async? `async-lambda 'lambda)
         call (lambda (code) (if async? `(await ,code) code))
         code (lambda (fail-code)
                (%match-test (first clause) v '()

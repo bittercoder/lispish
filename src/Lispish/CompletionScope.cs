@@ -135,13 +135,14 @@ internal static class CompletionScope
             var form = chain[depth];
             var children = form.Children;
             if (children.Count == 0 || children[0].Kind != NodeKind.Atom) continue;
-            var head = Word(children[0]);
+            var written = Word(children[0]);
+            var head = Evaluator.Unprefixed(written);
             var at = (int index) => index < children.Count ? children[index] : null;
 
             // The defines of a body can be used throughout it.
             foreach (var child in children.Skip(1))
                     if (child.Kind == NodeKind.List && child.Children is [{ Kind: NodeKind.Atom } definer, var named, ..]
-                        && Word(definer) is "define" or "define-async")
+                        && Evaluator.Unprefixed(Word(definer)) is "define" or "define-async")
                         Add(named.Kind == NodeKind.List ? named.Children.FirstOrDefault() ?? named : named, "defined in the form around", hoisted: true);
 
             // The members of a class, an interface or an object, and the methods that a protocol is extended with.
@@ -155,11 +156,14 @@ internal static class CompletionScope
             else if (parentHead is "property" or "event" or ":implements" or ":extends" or "definterface" or "extend")
                 Parameters(at(1), "parameter");
 
+            // A name that the text defines is the program's own, whatever it is called, unless lisp/ is written.
+            if (!Evaluator.IsOriginal(written) && !Evaluator.ReservedNames.Contains(head) && seen.Defines(head)) continue;
+
             // A host's form of a name is never one of those below, whatever it is called.
-            var special = forms.Find(head);
+            var special = forms.Find(written);
             if (special is { FromHost: true })
             {
-                if (seen.Find(head)?.Described is { } hosted) ByParts(form, hosted);
+                if (special.Described is { } hosted) ByParts(form, hosted);
                 continue;
             }
 
