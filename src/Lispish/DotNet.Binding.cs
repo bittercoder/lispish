@@ -311,7 +311,8 @@ internal static partial class DotNet
         if (args.Count == 0) throw new EvalException($"{dotted} needs an object to be used on", default);
         var (name, written) = SplitMethodName(dotted[1..]);
         var typeArguments = given ?? written;
-        var rest = args.Skip(1).ToArray();
+        SExprBase[] rest = args.Count == 1 ? [] : new SExprBase[args.Count - 1];
+        for (var i = 0; i < rest.Length; i++) rest[i] = args[i + 1];
 
         // A list has no .NET members, and neither does nil, but either can be given to an extension method.
         var receiver = Natural(args[0]);
@@ -319,16 +320,13 @@ internal static partial class DotNet
         var type = receiver is null ? null : MemberType(args[0], receiver);
         var members = type is null ? [] : InstanceMembersOf(type, name);
         if (receiver is Array array && name == "Item" && rest.Length > 0)
-            return Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, rest))));
+            return ReadElement(dotted, array, rest);
 
-        var value = members.FirstOrDefault(m => m is FieldInfo
+        var value = Array.Find(members, static m => m is FieldInfo
             || m is PropertyInfo property && property.GetIndexParameters().Length == 0);
-        if (value is not null && rest.Length == 0)
-            return Guard(dotted, () => ToLispish(value is FieldInfo field
-                ? field.GetValue(receiver)
-                : ((PropertyInfo)value).GetValue(receiver)));
+        if (value is not null && rest.Length == 0) return ReadValue(dotted, value, receiver);
 
-        if (value is null && members.OfType<EventInfo>().Any())
+        if (value is null && Array.Exists(members, static m => m is EventInfo))
             throw new EvalException($"{name} is an event; use add! or remove!", default);
 
         // Methods, and the getters of indexers, which take arguments as methods do.
@@ -349,6 +347,15 @@ internal static partial class DotNet
         if (value is not null) throw new EvalException($"{NameOf(type!)}.{name} is not a method", default);
         throw UnknownMember(type!, name, false, default, $"{NameOf(type!)} has no public instance member named {name}");
     }
+
+    // Apart from UseMember, as a lambda there would make every use of a member allocate what it captures.
+    private static SExprBase ReadElement(string dotted, Array array, SExprBase[] indices) =>
+        Guard(dotted, () => ToLispish(array.GetValue(Indices(dotted, indices))));
+
+    private static SExprBase ReadValue(string dotted, MemberInfo member, object? receiver) => Guard(
+        (dotted, member, receiver), static read => read.dotted, static read => ToLispish(read.member is FieldInfo field
+            ? field.GetValue(read.receiver)
+            : ((PropertyInfo)read.member).GetValue(read.receiver)));
 
     // The type whose members .Member would be looked for on, if the first argument has any.
     internal static Type? TargetType(SExprBase target)
