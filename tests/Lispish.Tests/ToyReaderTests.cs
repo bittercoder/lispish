@@ -46,12 +46,6 @@ public class ToyReaderTests : IClassFixture<ToyReaderTests.Registered>, IDisposa
             return Lispish.List.Cons(items[0], rest, items[0].Position);
         }
 
-        public SExprBase ReadOne(string text)
-        {
-            var at = TextPoint.Start;
-            return Read(text, ref at, 0, 0)!;
-        }
-
         public int? EndOfExpression(string text, int start) => EndOfLine(text, start);
 
         private static int EndOfLine(string text, int start) =>

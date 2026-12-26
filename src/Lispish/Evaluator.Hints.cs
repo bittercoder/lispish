@@ -168,7 +168,7 @@ public sealed partial class Evaluator
 
         if (FieldHint(name, env, at) is { } field) return field;
         if (RequireHint(name, at) is { } required) return required;
-        if (name == "string" && SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
+        if (name == "string" && SourceStore.TextFrom(at) is var (source, offset)
             && source.Text[..offset].TrimEnd().EndsWith("(concatenate", StringComparison.Ordinal))
             return ("The type is given by its name, so quote it: (concatenate 'string ...).",
                 Fix.Replace(at, "'string", "Did you mean 'string?") is { } quoted ? [quoted] : []);
@@ -254,13 +254,13 @@ public sealed partial class Evaluator
     private static SourcePosition RequirePlace(SourcePosition at)
     {
         var first = at.Moved(1, 1);
-        if (SourceStore.Find(at)?.Text is not { } text) return first;
+        if (SourceStore.Find(at) is not { Text: var text } source) return first;
         try
         {
-            var forms = Parser.ParseAll(text);
+            var forms = SourceReading.ReadAll(text, start: SourceReading.StartOf(source)).Forms;
             if (forms is not [List { IsEmpty: false, First: Symbol { Name: "module" }, Position: var module }, ..])
                 return first;
-            var end = Parser.EndOfExpression(text, Fix.OffsetOf(text, module)!.Value)!.Value;
+            var end = Parser.EndOfExpression(source, Fix.OffsetOf(text, module)!.Value)!.Value;
             return at.Moved(text.AsSpan(0, end).Count('\n') + 2, 1);
         }
         catch (ParseException)

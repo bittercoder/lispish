@@ -106,12 +106,12 @@ public sealed partial class Evaluator
         // Where a word is written among the items of the call at a position, or nowhere if it is not there to be seen.
         static SourcePosition WordIn(SourcePosition call, string word)
         {
-            if (SourceStore.Find(call) is not { } source || Fix.OffsetOf(source.Text, call) is not { } start
-                || Parser.EndOfExpression(source.Text, start) is not { } end)
+            if (SourceStore.TextFrom(call) is not var (source, start)
+                || Parser.EndOfExpression(source, start) is not { } end)
                 return default;
             try
             {
-                if (Parser.ParseAll(source.Text[start..end]) is not [List form]) return default;
+                if (SourceReading.ReadSlice(source, start, end) is not [List form]) return default;
                 var found = form.FirstOrDefault(item => item.Position.IsKnown && item.ToSyntax() == word)?.Position
                     ?? default;
                 return !found.IsKnown ? default

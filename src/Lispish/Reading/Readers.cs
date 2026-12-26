@@ -5,7 +5,7 @@ namespace Lispish;
 /// <summary>The readers, and the modules that bring one with them.</summary>
 internal static class Readers
 {
-    public static ILispReader Lispish { get; } = new Parser.SExpressionReader(Parser.Dialect.Lispish);
+    public static Parser.SExpressionReader Lispish { get; } = new Parser.SExpressionReader(Parser.Dialect.Lispish);
 
     public static ILispReader CommonLisp { get; } = new Parser.SExpressionReader(Parser.Dialect.CommonLisp);
 
@@ -16,6 +16,10 @@ internal static class Readers
     public static ILispReader? Of(string module) => _byModule.GetValueOrDefault(module);
 
     public static IEnumerable<string> Modules => _byModule.Keys;
+
+    /// <summary>Whether every reader that a module brings has just these capabilities.</summary>
+    public static bool AllHave(ReaderCapabilities capabilities) =>
+        _byModule.Values.All(reader => reader.Capabilities == capabilities);
 
     /// <summary>Has a module bring a reader, until what this returns is disposed.</summary>
     /// <exception cref="ArgumentException">The module already brings one.</exception>

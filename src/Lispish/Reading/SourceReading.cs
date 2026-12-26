@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Lispish;
 
 /// <summary>
@@ -8,94 +6,65 @@ namespace Lispish;
 /// </summary>
 internal static class SourceReading
 {
-    // Texts that do not start in the Lispish reader, such as a later REPL entry. Kept for as long as the text is, so
-    // that whatever reads it again, to show an error say, reads it the same way.
-    private static readonly ConditionalWeakTable<string, ILispReader> Starts = [];
-
-    public static ILispReader StartOf(string text) => Starts.TryGetValue(text, out var reader) ? reader : Readers.Lispish;
+    public static ILispReader StartOf(SourceText source) => SourceReaders.Of(source).Start;
 
     /// <summary>The forms of a text, and the reader in force at its end.</summary>
-    /// <param name="start">The reader to begin with, if not the one the text was last read with.</param>
     public static (IReadOnlyList<SExprBase> Forms, ILispReader End) ReadAll(
         string text, int file = 0, int entry = 0, ILispReader? start = null)
     {
-        var reader = start ?? StartOf(text);
-        if (reader != Readers.Lispish) Starts.AddOrUpdate(text, reader);
-
+        var walk = new FormWalk(text, file, entry, start ?? Readers.Lispish);
         var forms = new System.Collections.Generic.List<SExprBase>();
-        var at = TextPoint.Start;
-        while (Read(reader, text, ref at, file, entry) is { } form)
-        {
-            forms.Add(form);
-            reader = BroughtBy(form) ?? reader;
-        }
-
-        return (forms, reader);
+        while (walk.Next() is { } form) forms.Add(form);
+        return (forms, walk.Reader);
     }
+
+    /// <summary>The forms from one offset of a source to another.</summary>
+    public static IReadOnlyList<SExprBase> ReadSlice(SourceText source, int start, int end) =>
+        ReadAll(source.Text[start..end], start: At(source, start)).Forms;
 
     /// <summary>The reader in force at an offset in a text.</summary>
-    public static ILispReader At(string text, int offset)
-    {
-        var reader = StartOf(text);
-        if (!Readers.Modules.Any(m => text.Contains(m, StringComparison.Ordinal))) return reader;
+    public static ILispReader At(string text, int offset) => SourceReaders.Of(text).At(offset);
 
-        var at = TextPoint.Start;
-        try
-        {
-            while (at.Offset <= offset && reader.Read(text, ref at, 0, 0) is { } form && at.Offset <= offset)
-                reader = BroughtBy(form) ?? reader;
-        }
-        catch (ParseException)
-        {
-            // The reader that could not read on is the one in force from here.
-        }
-
-        return reader;
-    }
+    /// <summary>The reader in force at an offset in a source.</summary>
+    public static ILispReader At(SourceText source, int offset) => SourceReaders.Of(source).At(offset);
 
     /// <summary>What the editing tools can do with all of a text, whichever readers it uses.</summary>
-    public static ReaderCapabilities CapabilitiesOf(string text)
-    {
-        var reader = StartOf(text);
-        var capabilities = reader.Capabilities;
-        if (!Readers.Modules.Any(m => text.Contains(m, StringComparison.Ordinal))) return capabilities;
-
-        var at = TextPoint.Start;
-        try
-        {
-            while (reader.Read(text, ref at, 0, 0) is { } form)
-                if (BroughtBy(form) is { } next)
-                {
-                    reader = next;
-                    capabilities &= reader.Capabilities;
-                }
-        }
-        catch (ParseException)
-        {
-            // As much as has been read says which readers there are.
-        }
-
-        return capabilities;
-    }
-
-    private static SExprBase? Read(ILispReader reader, string text, ref TextPoint at, int file, int entry)
-    {
-        try
-        {
-            return reader.Read(text, ref at, file, entry);
-        }
-        catch (ParseException e)
-        {
-            e.Reader = reader;
-            throw;
-        }
-    }
+    public static ReaderCapabilities CapabilitiesOf(string text) => SourceReaders.Of(text).Capabilities;
 
     // (require a.module ...), with the module given by name.
-    private static ILispReader? BroughtBy(SExprBase form) =>
+    internal static ILispReader? BroughtBy(SExprBase form) =>
         form is List { IsEmpty: false, First: Symbol { Package: null } head } list
         && Evaluator.Unprefixed(head.Name) == "require"
         && list.Rest is { IsEmpty: false, First: Symbol { Package: null } module }
             ? Readers.Of(module.Name)
             : null;
+}
+
+/// <summary>Reads the forms of a text one at a time, changing reader where one of them brings another.</summary>
+internal struct FormWalk(string text, int file, int entry, ILispReader reader)
+{
+    private TextPoint _at = TextPoint.Start;
+
+    /// <summary>The reader for what follows the latest form.</summary>
+    public ILispReader Reader { get; private set; } = reader;
+
+    /// <summary>Where the latest form ends.</summary>
+    public readonly int End => _at.Offset;
+
+    /// <summary>The next form, or null when there are no more.</summary>
+    /// <exception cref="ParseException">The text does not read.</exception>
+    public SExprBase? Next()
+    {
+        try
+        {
+            var form = Reader.Read(text, ref _at, file, entry);
+            if (form is not null) Reader = SourceReading.BroughtBy(form) ?? Reader;
+            return form;
+        }
+        catch (ParseException e)
+        {
+            e.Reader = Reader;
+            throw;
+        }
+    }
 }

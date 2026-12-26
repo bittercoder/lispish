@@ -141,7 +141,7 @@ public static class DiagnosticJson
         json.WriteStartObject();
         json.WriteBoolean("primary", primary);
         Range(json, diagnostic, label.At,
-            (text, start) => label.Length > 0 ? start + label.Length : Parser.EndOfExpression(text, start) ?? start + 1);
+            (source, start) => label.Length > 0 ? start + label.Length : Parser.EndOfExpression(source, start) ?? start + 1);
         json.WriteString("text", label.Text);
         json.WriteEndObject();
     }
@@ -151,15 +151,15 @@ public static class DiagnosticJson
         (SourceStore.Find(at) ?? diagnostic.Source)?.Name ?? at.File;
 
     private static void Range(
-        Utf8JsonWriter json, Diagnostic diagnostic, SourcePosition at, Func<string, int, int> endOf)
+        Utf8JsonWriter json, Diagnostic diagnostic, SourcePosition at, Func<SourceText, int, int> endOf)
     {
         json.WriteString("file", FileOf(diagnostic, at));
         json.WriteNumber("line", at.Line);
         json.WriteNumber("column", at.Column);
         var (line, column) = (at.Line, at.Column);
-        if ((SourceStore.Find(at) ?? diagnostic.Source) is { Text: var text } && Fix.OffsetOf(text, at) is { } start)
+        if ((SourceStore.Find(at) ?? diagnostic.Source) is { Text: var text } source && Fix.OffsetOf(text, at) is { } start)
         {
-            var end = Math.Clamp(endOf(text, start), start, text.Length);
+            var end = Math.Clamp(endOf(source, start), start, text.Length);
             foreach (var c in text.AsSpan(start, end - start))
                 (line, column) = c == '\n' ? (line + 1, 1) : (line, column + 1);
         }

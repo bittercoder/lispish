@@ -33,10 +33,6 @@ internal interface ILispReader
     /// <exception cref="ParseException">The text does not read.</exception>
     SExprBase? Read(string text, ref TextPoint at, int file, int entry);
 
-    /// <summary>The form that is all of a text.</summary>
-    /// <exception cref="ParseException">The text does not read, or does not hold exactly one form.</exception>
-    SExprBase ReadOne(string text);
-
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
 

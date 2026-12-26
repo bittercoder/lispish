@@ -70,6 +70,9 @@ public static partial class Parser
     /// </summary>
     internal static int? EndOfExpression(string text, int start) => SourceReading.At(text, start).EndOfExpression(text, start);
 
+    internal static int? EndOfExpression(SourceText source, int start) =>
+        SourceReading.At(source, start).EndOfExpression(source.Text, start);
+
     // A per-thread scratch stack of in-progress list children, so building a list needs no temporary collection.
     [ThreadStatic] private static List<SExprBase>? t_stack;
 

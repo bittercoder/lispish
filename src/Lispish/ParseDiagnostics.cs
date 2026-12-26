@@ -13,29 +13,29 @@ internal static class ParseDiagnostics
     {
         var at = new SourcePosition(e.Line, e.Column);
         var plain = new Diagnostic("Parse error") { Primary = new Label(at, e.Detail), Source = e.Code };
-        if (e.Code is not { Text: var text } || OffsetOf(text, e.Line, e.Column) is not { } offset) return plain;
+        if (e.Code is not { Text: var text } source || OffsetOf(text, e.Line, e.Column) is not { } offset) return plain;
 
         return e.Detail switch
         {
             "Unterminated list, missing ')'" or "Unterminated vector, missing ']'"
-                or "Unterminated map, missing '}'" or "Unterminated set, missing '}'" => Unterminated(plain, text, offset),
-            "Unexpected ')'" or "Unexpected ']'" or "Unexpected '}'" => UnexpectedClose(plain, text, offset),
+                or "Unterminated map, missing '}'" or "Unterminated set, missing '}'" => Unterminated(plain, source, offset),
+            "Unexpected ')'" or "Unexpected ']'" or "Unexpected '}'" => UnexpectedClose(plain, source, offset),
             "The code is nested too deeply" => plain with
             {
                 Title = e.Detail,
                 Primary = new Label(at, "there are too many brackets open here") { Length = 1 },
                 Hint = "Give the inner parts names with let or define, so that less is nested in one expression."
             },
-            "Unterminated string" => UnterminatedString(plain, text, offset),
+            "Unterminated string" => UnterminatedString(plain, source, offset),
             "Unterminated block comment" => plain with
             {
                 Primary = new Label(at, e.Detail) { Length = 2 },
                 Hint = text.IndexOf("#|", offset + 2, StringComparison.Ordinal) < 0
                     ? "Close it with |#."
                     : "Block comments nest, so each #| needs a |# of its own.",
-                Fixes = FirstThatReads(text, ClosingComment(text))
+                Fixes = FirstThatReads(source, ClosingComment(text))
             },
-            var detail => BadLiteral(plain, text, offset, detail)
+            var detail => BadLiteral(plain, source, offset, detail)
         };
     }
 
@@ -43,15 +43,16 @@ internal static class ParseDiagnostics
     private readonly record struct Repair(
         string Title, Confidence Confidence, params (int At, int Length, string Text)[] Edits);
 
-    private static IReadOnlyList<Fix> FirstThatReads(string text, IEnumerable<Repair> repairs)
+    private static IReadOnlyList<Fix> FirstThatReads(SourceText source, IEnumerable<Repair> repairs)
     {
+        var text = source.Text;
         foreach (var repair in repairs)
         {
             var fix = new Fix(repair.Title,
                 [.. repair.Edits.Select(e => new Edit(PositionOf(text, e.At), e.Length, e.Text))], repair.Confidence);
             try
             {
-                SourceReading.ReadAll(Fix.Apply(text, fix.Edits), start: SourceReading.StartOf(text));
+                SourceReading.ReadAll(Fix.Apply(text, fix.Edits), start: SourceReading.StartOf(source));
                 return [fix];
             }
             catch (ParseException)
@@ -77,8 +78,9 @@ internal static class ParseDiagnostics
                 (end, 0, string.Concat(Enumerable.Repeat(" |#", n))));
     }
 
-    private static Diagnostic BadLiteral(Diagnostic plain, string text, int offset, string detail)
+    private static Diagnostic BadLiteral(Diagnostic plain, SourceText source, int offset, string detail)
     {
+        var text = source.Text;
         // A bad escape is reported from just after it.
         if (detail.StartsWith("Unknown escape", StringComparison.Ordinal)
             || detail.StartsWith("Invalid \\u escape", StringComparison.Ordinal))
@@ -95,10 +97,10 @@ internal static class ParseDiagnostics
         }
 
         if (detail.StartsWith("Expected an expression after", StringComparison.Ordinal))
-            return NothingAfterPrefix(plain, text, offset);
+            return NothingAfterPrefix(plain, source, offset);
         if (detail.StartsWith("Unknown character name", StringComparison.Ordinal))
-            return UnknownCharacter(plain, text, offset, detail);
-        if (detail == "Incomplete character literal") return IncompleteCharacter(plain, text, offset);
+            return UnknownCharacter(plain, source, offset, detail);
+        if (detail == "Incomplete character literal") return IncompleteCharacter(plain, source, offset);
 
         return plain with
         {
@@ -107,22 +109,24 @@ internal static class ParseDiagnostics
         };
     }
 
-    private static Diagnostic NothingAfterPrefix(Diagnostic plain, string text, int offset)
+    private static Diagnostic NothingAfterPrefix(Diagnostic plain, SourceText source, int offset)
     {
+        var text = source.Text;
         var length = text.AsSpan(offset).StartsWith(",@") || text.AsSpan(offset).StartsWith("~@") ? 2 : 1;
         var prefix = text.Substring(offset, length);
         return plain with
         {
             Primary = plain.Primary! with { Length = length },
             Hint = $"Write what the {prefix} applies to right after it, or take the {prefix} out.",
-            Fixes = FirstThatReads(text, [new Repair($"Remove the {prefix}", Confidence.Suggestion, (offset, length, ""))])
+            Fixes = FirstThatReads(source, [new Repair($"Remove the {prefix}", Confidence.Suggestion, (offset, length, ""))])
         };
     }
 
     private static readonly string[] CharacterNames = ["space", "newline", "tab", "return", "nul"];
 
-    private static Diagnostic UnknownCharacter(Diagnostic plain, string text, int offset, string detail)
+    private static Diagnostic UnknownCharacter(Diagnostic plain, SourceText source, int offset, string detail)
     {
+        var text = source.Text;
         // The message quotes all of what was written, which may go on past a brace.
         var written = detail[(detail.IndexOf('\'') + 1)..^1];
         var prefix = written[0] == '#' ? "#\\" : "\\";
@@ -140,19 +144,20 @@ internal static class ParseDiagnostics
                     + $"{prefix}x41 gives one by its code.",
             Fixes = meant is null
                 ? []
-                : FirstThatReads(text,
+                : FirstThatReads(source,
                     [new Repair($"Write {meant}", Confidence.Likely, (offset, written.Length, meant))])
         };
     }
 
-    private static Diagnostic IncompleteCharacter(Diagnostic plain, string text, int offset)
+    private static Diagnostic IncompleteCharacter(Diagnostic plain, SourceText source, int offset)
     {
+        var text = source.Text;
         var prefix = text[offset] == '#' ? "#\\" : "\\";
         return plain with
         {
             Primary = new Label(plain.Primary!.At, $"no character follows this {prefix}") { Length = prefix.Length },
             Hint = $"Write the character right after the {prefix}, as in {prefix}a. A space is {prefix}space.",
-            Fixes = FirstThatReads(text,
+            Fixes = FirstThatReads(source,
                 [new Repair($"Write {prefix}space", Confidence.Suggestion, (offset + prefix.Length, 0, "space"))])
         };
     }
@@ -189,8 +194,9 @@ internal static class ParseDiagnostics
     // What closes the brackets, in the order to type them.
     private static string Closing(IEnumerable<Token> openers) => string.Concat(openers.Select(o => CloserOf(o.Kind)));
 
-    private static Diagnostic Unterminated(Diagnostic plain, string text, int offset)
+    private static Diagnostic Unterminated(Diagnostic plain, SourceText source, int offset)
     {
+        var text = source.Text;
         var open = new Stack<Token>();
         Token? last = null; // the latest token, which a missing bracket would follow
         var closer = text[offset] switch { '[' => ']', '(' => ')', _ => '}' };
@@ -209,7 +215,7 @@ internal static class ParseDiagnostics
                     Secondary = [Missing(before)],
                     Hint = $"Line {token.Line} is indented as if the {KindOf(left.Kind)} opened on line {left.Line} "
                         + "had been closed.",
-                    Fixes = FirstThatReads(text, ClosingBrackets(text, before, token.Indent))
+                    Fixes = FirstThatReads(source, ClosingBrackets(text, before, token.Indent))
                 };
             }
 
@@ -222,7 +228,7 @@ internal static class ParseDiagnostics
         {
             Primary = plain.Primary! with { Length = 1 },
             Secondary = last is { } end ? [Missing(end)] : [],
-            Fixes = last is { } final ? FirstThatReads(text, ClosingBrackets(text, final, null)) : []
+            Fixes = last is { } final ? FirstThatReads(source, ClosingBrackets(text, final, null)) : []
         };
 
         Label Missing(Token before) =>
@@ -262,8 +268,9 @@ internal static class ParseDiagnostics
     }
 
     // The stray bracket is at the offset. What it closes too many of is before it.
-    private static Diagnostic UnexpectedClose(Diagnostic plain, string text, int offset)
+    private static Diagnostic UnexpectedClose(Diagnostic plain, SourceText source, int offset)
     {
+        var text = source.Text;
         plain = plain with { Primary = plain.Primary! with { Length = 1 } };
         var stray = text[offset];
         var open = new Stack<Token>();
@@ -271,7 +278,7 @@ internal static class ParseDiagnostics
         Token? closer = null; // the latest closing bracket
         var after = false;
 
-        IReadOnlyList<Fix> Removing(int at, Confidence confidence) => FirstThatReads(text,
+        IReadOnlyList<Fix> Removing(int at, Confidence confidence) => FirstThatReads(source,
             [new Repair($"Remove the extra {text[at]}", confidence, (at, 1, ""))]);
 
         foreach (var token in Tokens(text, 0))
@@ -279,7 +286,7 @@ internal static class ParseDiagnostics
             if (token.Offset == offset)
             {
                 if (open.TryPeek(out var innermost) && CloserOf(innermost.Kind) != stray)
-                    return Mismatched(plain, text, offset, innermost);
+                    return Mismatched(plain, source, offset, innermost);
                 after = true;
                 continue;
             }
@@ -330,8 +337,9 @@ internal static class ParseDiagnostics
     }
 
     // The closing bracket at the offset is not the kind that the innermost open one needs.
-    private static Diagnostic Mismatched(Diagnostic plain, string text, int offset, Token opener)
+    private static Diagnostic Mismatched(Diagnostic plain, SourceText source, int offset, Token opener)
     {
+        var text = source.Text;
         var (stray, wanted) = (text[offset], CloserOf(opener.Kind));
         var opening = text[opener.Offset];
         return plain with
@@ -344,7 +352,7 @@ internal static class ParseDiagnostics
                     { Length = 1 }
             ],
             Hint = $"Close the {opening} with {wanted} before anything else is closed.",
-            Fixes = FirstThatReads(text,
+            Fixes = FirstThatReads(source,
             [
                 new Repair($"Replace {stray} with {wanted}", Confidence.Likely, (offset, 1, wanted.ToString())),
                 new Repair($"Add the missing {wanted}", Confidence.Likely, (offset, 0, wanted.ToString())),
@@ -353,14 +361,15 @@ internal static class ParseDiagnostics
         };
     }
 
-    private static Diagnostic UnterminatedString(Diagnostic plain, string text, int offset)
+    private static Diagnostic UnterminatedString(Diagnostic plain, SourceText source, int offset)
     {
+        var text = source.Text;
         plain = plain with { Primary = plain.Primary! with { Length = 1 } };
         if (text.EndsWith("\\\"", StringComparison.Ordinal) || text.AsSpan().TrimEnd().EndsWith("\\\")"))
             plain = plain with { Hint = "The \\\" near the end is a quote inside the string, so it does not end it." };
 
         // After a \" near the end, a backslash may have been what was meant, so nothing is proposed.
-        if (plain.Hint is null) plain = plain with { Fixes = FirstThatReads(text, ClosingString(text, offset)) };
+        if (plain.Hint is null) plain = plain with { Fixes = FirstThatReads(source, ClosingString(text, offset)) };
 
         // A missing quote pairs the later ones wrongly, leaving the last of them as the one never closed.
         foreach (var token in Tokens(text, 0))

@@ -27,7 +27,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
             found.Add(new Correction(fix.Title, Fix.Apply(source.Text, fix.Edits),
                 !fix.Edits.Any(e => Fix.HasPlaceholder(e.Text)), source.Name)
             {
-                Written = source.Text,
+                Written = source,
                 Places = [..fix.Edits.Select(e => e.At)]
             });
         }
@@ -36,7 +36,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
     }
 
     // The source before the change, and where in it the changes are.
-    private string Written { get; init; } = "";
+    private SourceText Written { get; init; } = new(null, "");
     private IReadOnlyList<SourcePosition> Places { get; init; } = [];
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
     {
         if (failedAt is not { } failed) return (Code, true);
         var reader = SourceReading.StartOf(Written);
-        if (Forms(Written, reader) is not { } before || Forms(Code, reader) is not { } after || before.Count != after.Count)
+        if (Forms(Written.Text, reader) is not { } before || Forms(Code, reader) is not { } after || before.Count != after.Count)
             return (Code, false);
 
         var changed = Places.Select(place => FormAt(before, place)).Where(i => i >= 0).Distinct().Order().ToList();
@@ -98,7 +98,7 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
     private string Text(SExprBase form)
     {
         var start = Fix.OffsetOf(Code, form.Position)!.Value;
-        return Code[start..(Parser.EndOfExpression(Code, start) ?? Code.Length)];
+        return Code[start..(Parser.EndOfExpression(Written with { Text = Code }, start) ?? Code.Length)];
     }
 
     // Whether running a form again does nothing but define what it defines.

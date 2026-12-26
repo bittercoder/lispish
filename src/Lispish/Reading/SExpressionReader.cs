@@ -32,6 +32,8 @@ public static partial class Parser
             }
         }
 
+        /// <summary>The form that is all of a text.</summary>
+        /// <exception cref="ParseException">The text does not read, or does not hold exactly one form.</exception>
         public SExprBase ReadOne(string text)
         {
             var stack = RentStack();
