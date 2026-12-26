@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
@@ -157,14 +158,17 @@ public sealed partial class Evaluator
         var (item, part) = (node.Code, node.Part);
         if (node.TryGroup(out var parts))
         {
-            var group = (List)item;
+            var group = node.Group!;
             var members = group.ToArray();
             var inside = bound;
             ExpandParts(members, parts, env, ref inside, boundAroundForm, depth + 1);
             // What a group binds stays in it, as with a catch clause, unless it is for what follows.
             if (part.PassesOnBinds) bound = inside;
             if (part.Role == PartRole.Binds) bound = bound.Union(NamesIn(item));
-            return Rewritten(group, members);
+            var rewritten = Rewritten(group, members);
+            return ReferenceEquals(rewritten, group) ? item
+                : item is VectorValue ? new VectorValue([.. rewritten]) { Position = item.Position }
+                : rewritten;
         }
 
         if (part.Special == PartSpecial.NameOrValue && item is not List) return item;
@@ -273,14 +277,14 @@ public sealed partial class Evaluator
             var count = (variadic ? "at least " : "") + required;
             var shape = LoopShape(macro.Name);
             throw new EvalException(
-                $"The macro {macro.Name} takes {count} argument(s) for {pattern.ToSyntax()} but was given {arguments.Count}", at)
+                $"The macro {macro.Name} takes {count} argument(s) for {SuggestedCode.Pattern(pattern)} but was given {arguments.Count}", at)
             {
                 Explain = _ => new Diagnostic("Wrong number of arguments")
                 {
                     Primary = new Label(written.IsKnown && written != at ? written : default, shape is null
-                        ? $"{macro.Name} takes {pattern.ToSyntax()} here, and this has {arguments.Count}"
+                        ? $"{macro.Name} takes {SuggestedCode.Pattern(pattern)} here, and this has {arguments.Count}"
                         : $"{macro.Name} needs a name and what it is over"),
-                    Hint = shape is null ? $"Write it as {pattern.ToSyntax()}." : $"Write it as {shape}."
+                    Hint = shape is null ? $"Write it as {SuggestedCode.Pattern(pattern)}." : $"Write it as {shape}."
                 }
             };
         }
@@ -293,20 +297,20 @@ public sealed partial class Evaluator
         void Bind(SExprBase parameter, SExprBase argument)
         {
             if (parameter is Symbol symbol) scope.Define(symbol.Name, argument);
-            else if (argument is List list)
+            else if (BindingList.Items(argument) is { } list)
                 Destructure(macro, (List)parameter, list, scope, at, nested: true, written: list.Position);
             else
                 throw new EvalException(
-                    $"The macro {macro.Name} expects {parameter.ToSyntax()} here, but was given {argument.ToSyntax()}",
+                    $"The macro {macro.Name} expects {SuggestedCode.Pattern(parameter)} here, but was given {argument.ToSyntax()}",
                     at)
                 {
                     Explain = _ => new Diagnostic("Wrong part")
                     {
                         Primary = new Label(argument.Position == at ? default : argument.Position,
-                            $"{macro.Name} takes a list here, as {parameter.ToSyntax()}"),
+                            $"{macro.Name} takes a list here, as {SuggestedCode.Pattern(parameter)}"),
                         Hint = LoopShape(macro.Name) is { } shape
                             ? $"Write it as {shape}."
-                            : $"Put it in a list, as {parameter.ToSyntax()}."
+                            : $"Write it in brackets, as {SuggestedCode.Pattern(parameter)}."
                     }
                 };
         }
@@ -340,8 +344,6 @@ public sealed partial class Evaluator
         }
 
         if (!changed) return value;
-        var list = List.Empty;
-        for (var i = items.Count - 1; i > 0; i--) list = List.Cons(items[i], list);
-        return items.Count == 0 ? List.Empty : List.Cons(items[0], list, value.Position);
+        return BindingList.Build(CollectionsMarshal.AsSpan(items), value.Position);
     }
 }

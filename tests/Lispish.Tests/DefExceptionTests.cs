@@ -53,7 +53,7 @@ public class DefExceptionTests
         Fails("Unknown .NET type: Local", "(define f (lambda () (defexception Local ()))) (f) (new Local)");
     }
 
-    private const string Usage = "defexception expects (defexception Name [:base Type] (field...))";
+    private const string Usage = "defexception expects (defexception Name [:base Type] [field...])";
 
     [Theory]
     [InlineData(Usage, "(defexception A)")]

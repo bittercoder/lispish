@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary><c>(defmacro name (parameter...) body...)</c> defines a macro: its arguments are passed unevaluated, and
+/// <summary><c>(defmacro name [parameter...] body...)</c> defines a macro: its arguments are passed unevaluated, and
 /// what it returns is evaluated in its place.</summary>
 public class MacroTests
 {
@@ -61,14 +61,14 @@ public class MacroTests
             maxDepth: 1));
 
     [Theory]
-    [InlineData("(defmacro)", "defmacro expects (defmacro name (parameter...) body...)")]
-    [InlineData("(defmacro m x 1)", "defmacro expects (defmacro name (parameter...) body...)")]
+    [InlineData("(defmacro)", "defmacro expects (defmacro name [parameter...] body...)")]
+    [InlineData("(defmacro m x 1)", "defmacro expects (defmacro name [parameter...] body...)")]
     [InlineData("(defmacro if (x) x)", "if is a reserved name, so nothing else can be called it")]
     [InlineData("(defmacro m (x x) 1)", "Duplicate parameter: x")]
     [InlineData("(defmacro m (1) 1)", "Parameters must be symbols or lists, got 1")]
     [InlineData("(defmacro m (x) 1) (m)", "The macro m takes 1 argument(s) but was given 0")]
-    [InlineData("(defmacro m ((a b)) 1) (m 5)", "The macro m expects (a b) here, but was given 5")]
-    [InlineData("(defmacro m ((a b)) 1) (m (5))", "The macro m takes 2 argument(s) for (a b) but was given 1")]
+    [InlineData("(defmacro m ((a b)) 1) (m 5)", "The macro m expects [a b] here, but was given 5")]
+    [InlineData("(defmacro m ((a b)) 1) (m (5))", "The macro m takes 2 argument(s) for [a b] but was given 1")]
     [InlineData("(defmacro m () '(m)) (define (f) (+ 1 (m))) (m)", "Macro expansion of m does not end")]
     [InlineData("(defmacro m () '(+ 1 (m))) (m)", "Macro expansion of m does not end")]
     [InlineData("(defmacro m () 1) (apply m ())", "apply: expected a function, got #<macro m>")]

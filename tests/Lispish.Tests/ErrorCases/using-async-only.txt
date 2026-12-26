@@ -1,0 +1,7 @@
+error: Cannot dispose of this here
+  ┌─ using-async-only.lsp:2:9
+  │
+2 │ (using [feed (new Feed)] 1)
+  │         ^^^^ disposing of feed has to be awaited
+
+Write the using in a function that can wait, as in (defn-async read [] (using ...)).

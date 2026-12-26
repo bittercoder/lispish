@@ -30,7 +30,7 @@ public class UsingTests
     public void Disposes(string source, string expected) => Assert.Equal(expected, Eval(Setup + source + Log));
 
     [Theory]
-    [InlineData("using expects (using (name value...) body...)", "(using a 1)")]
+    [InlineData("using expects (using [name value...] body...)", "(using a 1)")]
     [InlineData("using: a has no value", "(using (a) 1)")]
     [InlineData("using: 1 cannot be disposed", "(using (a 1) a)")]
     public void Errors(string message, string source) => Fails(message, source);

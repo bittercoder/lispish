@@ -106,8 +106,10 @@ public sealed record Correction(string Title, string Code, bool Runnable, string
         form is List { IsEmpty: false, First: Symbol { Package: null } head } list && head.Name switch
         {
             "defun" or "defmacro" or "define-macro" => true,
-            "define" or "define-async" => list.Count > 2 && (list[1] is List
-                || list[list.Count - 1] is List { IsEmpty: false, First: Symbol { Name: "lambda" or "async-lambda" or "=>" } }),
+            var name when DefinitionHeads.IsDefn(name) => true,
+            var name when DefinitionHeads.IsDefine(name) => list.Count > 2 && (list[1] is List
+                || list[list.Count - 1] is List { IsEmpty: false, First: Symbol function }
+                && (function.Name == "=>" || DefinitionHeads.IsLambda(function.Name))),
             _ => false
         };
 }

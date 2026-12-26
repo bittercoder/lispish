@@ -4,4 +4,4 @@ error: Not a function
 1 │ (twice-over 5 1)
   │             ^ this is an Integer
 
-Give twice-over a function, such as (lambda (x) x).
+Give twice-over a function, such as (fn [x] x).

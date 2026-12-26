@@ -61,7 +61,7 @@ public class SignatureHelperTests
     public void AMemberFormShowsHowItIsWritten()
     {
         var help = Help("(defclass C (method Foo ")!;
-        Assert.Equal("(method Name (this parameter...) ReturnType body...)", help.Label);
+        Assert.Equal("(method Name [this parameter...] ReturnType body...)", help.Label);
         Assert.Equal(1, help.Active);
     }
 

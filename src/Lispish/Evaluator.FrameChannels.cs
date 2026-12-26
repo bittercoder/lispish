@@ -122,7 +122,7 @@ public sealed partial class Evaluator
                     {
                         Primary = new Label(default, "this channel gave a frame"),
                         Hint = "To join frames into one, use f/from-chan. To cut them again, take their rows "
-                            + "first: (f/batch 100 (ch/mapcat (lambda (frame) frame) ch))."
+                            + "first: (f/batch 100 (ch/mapcat (fn [frame] frame) ch))."
                     }
                 };
             else

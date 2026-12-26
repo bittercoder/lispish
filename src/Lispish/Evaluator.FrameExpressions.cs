@@ -154,7 +154,7 @@ public sealed partial class Evaluator
                 return CompileLet(list, env, locals, summary);
             case "do" when list.Count == 2:
                 return Inner(list[1]);
-            case "lambda" or "async-lambda" or "quasiquote":
+            case var word when word == "quasiquote" || word is not null && DefinitionHeads.IsLambda(word):
                 return Opaque(list, env, locals);
             case "new" or "cast" or "as" when list.Count >= 3:
                 return ThroughFunction(list, 2, false, env, locals, summary);
@@ -163,7 +163,7 @@ public sealed partial class Evaluator
         if (head is not null && Meaning(head, env) is not null)
             throw Bad($"{head.Name} cannot be used in a column expression", "Not allowed in a column expression",
                 $"{head.Name} is not a value of a column",
-                "Write a function of the row, such as (lambda (row) (get row :units)), and give that instead.");
+                "Write a function of the row, such as (fn [row] (get row :units)), and give that instead.");
 
         if (head is not null && (head.Package is not null || head.Name.StartsWith('.')
                 || head.Name.Contains('.') && !(head.Home ?? env).TryLookup(head.Name, out _)))
@@ -193,7 +193,7 @@ public sealed partial class Evaluator
         // Awaiting can only be done here, not later in a function.
         return code is not List || MentionsAwait(code, env)
             ? Make(ConstantMaker, code, AsQuoted(written))
-            : Make(DelayedMaker, new List(new Symbol("lambda"), List.Empty, code), AsQuoted(written));
+            : Make(DelayedMaker, GeneratedCode.Function(false, [], [code]), AsQuoted(written));
     }
 
     // The code with (lit x) as x, which is all that it says outside what reads it.
@@ -212,9 +212,9 @@ public sealed partial class Evaluator
 
     private SExprBase CompileLet(List list, Environment env, ImmutableHashSet<string> locals, bool summary)
     {
-        const string Shape = "Write it such as (let (total (* :units :price)) (> total 10)).";
-        if (list.Count < 3 || list[1] is not List bindings || bindings.Count % 2 != 0)
-            throw Wrong("let expects (let (name value...) body...)", list.Position, "Bad let", "not a let with names and a body",
+        const string Shape = "Write it such as (let [total (* :units :price)] (> total 10)).";
+        if (list.Count < 3 || BindingList.Of(list[1]) is not { } bindings || bindings.Count % 2 != 0)
+            throw Wrong("let expects (let [name value...] body...)", list.Position, "Bad let", "not a let with names and a body",
                 Shape);
         if (list.Count != 3)
             throw Wrong("A let in a column expression has one expression for its body", list[3].Position, "Bad let",
@@ -272,7 +272,7 @@ public sealed partial class Evaluator
         }
 
         var call = List.Cons(items[0], new List([.. items[1..].Select(item => Unlit(item, env))]), list.Position);
-        var function = new List(new Symbol("lambda"), new List([.. parameters]), call);
+        var function = GeneratedCode.Function(false, parameters, [call]);
         return Make(member ? MemberMaker : CallMaker, [function, AsQuoted(list), .. values]);
     }
 
@@ -368,13 +368,16 @@ public sealed partial class Evaluator
         {
             case "quote":
                 return false;
-            case "lambda" or "async-lambda" or "quasiquote":
+            case var word when word == "quasiquote" || word is not null && DefinitionHeads.IsLambda(word):
                 return locals.Any(name => Mentions(list, name));
             case "col":
                 return true;
             case "lit":
                 // (lit :x) is the keyword itself.
                 return false;
+            // The names and values of a let are read as they are when written in a list.
+            case "let" when list.Count > 1 && list[1] is VectorValue bindings:
+                return Any(bindings.Items) || Any(list.Rest.Rest);
             case "cond":
                 return list.Rest.Where((item, i) => i % 2 == 1 || item is not KeywordValue { Name: "else" })
                     .Any(item => ReadsRow(item, env, locals));
@@ -471,7 +474,7 @@ public sealed partial class Evaluator
 
                 {
                     var failed = FailedIn(broke, $"{verb}: the function of a row failed", "this function failed",
-                        $"{verb} calls it with one row, a map of its columns, such as (lambda (row) (get row :units)).");
+                        $"{verb} calls it with one row, a map of its columns, such as (fn [row] (get row :units)).");
                     throw new EvalException(failed.Message, constant.Written.Position, broke.InnerException)
                     {
                         Details = failed.Shown, InExpansion = true

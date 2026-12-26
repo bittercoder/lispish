@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ shape-defn.lsp:1:1
+  │
+1 │ (defn add)
+  │ ^^^^^^^^^^ defn needs a list of parameters too
+
+defn is written:
+
+    (defn name [doc] [parameter...] body...)
+
+For example: (defn add [a b] (+ a b))

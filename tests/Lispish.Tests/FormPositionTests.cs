@@ -74,10 +74,10 @@ public partial class FormPositionTests
         { "(unquote-splicing «2»)", "await is not supported inside unquote-splicing yet" },
         { "(defclass C (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside defclass yet" },
         { "(definterface I (:attributes (System.Obsolete «\"x\"»)))", "await is not supported inside definterface yet" },
-        { "(count (lazy-seq «(list 1)»))", "await can only be used in the body of define-async" },
-        { "((lambda () «1»))", "await can only be used in the body of define-async" },
-        { "((lambda (&optional (a «1»)) a))", "await can only be used in the body of define-async" },
-        { "(defgeneric g (v)) (defmethod g (v) «1») (g 1)", "await can only be used in the body of define-async" },
+        { "(count (lazy-seq «(list 1)»))", "await can only be used in the body of defn-async" },
+        { "((lambda () «1»))", "await can only be used in the body of defn-async" },
+        { "((lambda (&optional (a «1»)) a))", "await can only be used in the body of defn-async" },
+        { "(defgeneric g (v)) (defmethod g (v) «1») (g 1)", "await can only be used in the body of defn-async" },
     };
 
     // Positions that are code, but where no await is of interest, so only a macro call is tried.
@@ -88,6 +88,11 @@ public partial class FormPositionTests
         "(try 1 (catch (System.Exception :Message «\"x\"») e 2))",
         "(try 1 (catch (or System.ArgumentException (System.Exception :Message «\"x\"»)) e 2))",
         "(define (f) «1»)",
+        "(def x «1»)",
+        "(defn f [] «1»)",
+        "(defn-async f [] «1»)",
+        "(fn [] «1»)",
+        "(fn-async [] «1»)",
         "(define (f &key (k «1»)) k)",
         "(defclass C (method M (this) System.Object «1») (static S () System.Object «1»))",
         "(defclass C (constructor (this) (:base «1») «2») (property P System.Object (get (this) «1»)))",

@@ -8,13 +8,14 @@ internal static class Defining
 {
     private static DefinitionKind? ByHead(string head, bool makesFunction) => head switch
     {
-        "define" or "define-async" => makesFunction ? DefinitionKind.Function : DefinitionKind.Value,
+        _ when DefinitionHeads.IsDefn(head) => DefinitionKind.Function,
+        _ when DefinitionHeads.IsDefine(head) => makesFunction ? DefinitionKind.Function : DefinitionKind.Value,
         "defpattern" => DefinitionKind.Generic,
         "defunion" => DefinitionKind.Interface,
         _ => null
     };
 
-    private static bool IsLambda(string head) => Evaluator.Unprefixed(head) is "lambda" or "fn" or "async-lambda";
+    private static bool IsLambda(string head) => DefinitionHeads.IsLambda(Evaluator.Unprefixed(head));
 
     /// <summary>What a parsed form defines. A name may be something else, where the form is written wrongly.</summary>
     public static IReadOnlyList<(SExprBase Name, DefinitionKind Kind)> In(List form, FormsInText forms)
@@ -39,7 +40,7 @@ internal static class Defining
         {
             var part = matcher.Next(item);
             if (part.Defined is { } defined) found.Add((item, defined));
-            else if (part.Parts is not null && item is List list)
+            else if (BindingList.Group(part, item) is { } list)
             {
                 var (inner, from) = PartMatcher.ForGroup(part);
                 Gather(list.Skip(from), inner, found);

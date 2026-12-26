@@ -22,7 +22,7 @@ internal sealed partial class Server
     // A macro with a body belongs here, or nothing wrong in the body is reported. SymbolResolver says what it binds.
     private static readonly HashSet<string> UnderstoodMacros =
     [
-        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "if-let", "when-let", "doseq",
+        "when", "unless", "case", "->", "->>", "=>", "doto", "dotimes", "define-async", "defn-async", "if-let", "when-let", "doseq",
         "while", "go", "<!", ">!", "delay-async", "doseq-chan", "select", "receive", "defserver", "match", "defpattern",
         "check-arg", "flow", "pipeline", "defstage",
         // The web host's, which are described as macros once it has been used.
@@ -41,7 +41,7 @@ internal sealed partial class Server
     [
         "defrecord", "defunion", "defclass", "definterface", "defprotocol", "defgeneric", "defmethod", "defexception",
         "extend", "reify", "defserver", "flow", "pipeline", "import", "module", "require", "quote",
-        "quasiquote", "lambda", "async-lambda"
+        "quasiquote", .. DefinitionHeads.Functions
     ];
 
     // The ranges of the lists that start with one of some words. A lambda's parameters are not a call, though its body has
@@ -52,9 +52,15 @@ internal sealed partial class Server
         {
             if (node.Children is [{ Kind: NodeKind.Atom } head, ..] && Word(text, head) is var word && wanted(word))
             {
-                if (word is "lambda" or "async-lambda")
+                if (DefinitionHeads.IsLambda(word))
                 {
                     if (node.Children.Count > 1) yield return new TextRange(node.Children[1].Start, node.Children[1].End);
+                }
+                else if (DefinitionHeads.IsDefn(word))
+                {
+                    // Only the parameters are no call.
+                    if (TextDefinition.Of(text, node) is { Parameters: var parameters })
+                        yield return new TextRange(parameters.Start, parameters.End);
                 }
                 else
                 {
@@ -247,7 +253,21 @@ internal sealed partial class Server
         return _crossFile.OriginOf(file, replacement)?.File.Uri == from.Uri ? replacement : null;
     }
 
-    // A statement of an async body that calls a function defined here with define-async gives a task. As the last it is
+    // The parameters of an async function written here, and what it runs.
+    private static (HashSet<string> Parameters, IEnumerable<Node> Body)? AsyncBody(string text, Node node)
+    {
+        if (node.Children is not [{ Kind: NodeKind.Atom } head, ..]) return null;
+        var word = text[head.Start..head.End];
+        if (!DefinitionHeads.IsAsync(word)) return null;
+        var (parameters, skip) = DefinitionHeads.IsLambda(word) ? (TextDefinition.FunctionParameters(text, node), 0)
+            : TextDefinition.Of(text, node) is { } found ? (found.Parameters, found.Skip) : default;
+        if (parameters is null) return null;
+
+        return (parameters.Children.Skip(skip).Select(c => text[c.Start..c.End]).ToHashSet(),
+            node.Children.SkipWhile(child => child.Start != parameters.Start).Skip(1));
+    }
+
+    // A statement of an async body that calls a function defined here with defn-async gives a task. As the last it is
     // what the body returns, and as any other it is dropped; either way nothing waits for it, which is seldom meant.
     // Only calls of what the file defines are known, and only the statements themselves are looked at.
     private static void UnawaitedTasks(string text, Syntax syntax, Spans opaque, Report add)
@@ -257,8 +277,9 @@ internal sealed partial class Server
         {
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
-                if (node.Children is [{ Kind: NodeKind.Atom } head, { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } name, ..] }, ..]
-                    && text[head.Start..head.End] == "define-async")
+                if (node.Children is [{ Kind: NodeKind.Atom } head, ..]
+                    && text[head.Start..head.End] is var word && DefinitionHeads.IsAsync(word) && !DefinitionHeads.IsLambda(word)
+                    && TextDefinition.Of(text, node) is { Name: var name })
                     asyncNames.Add(text[name.Start..name.End]);
                 Collect(node.Children);
             }
@@ -269,12 +290,8 @@ internal sealed partial class Server
             foreach (var node in nodes.Where(n => n.Kind == NodeKind.List))
             {
                 if (opaque.Holds(new TextRange(node.Start, node.End))) continue;
-                if (node.Children is [{ Kind: NodeKind.Atom } head, var parameters, .. var body]
-                    && text[head.Start..head.End] is var kind && (kind == "async-lambda" || kind == "define-async")
-                    && parameters.Kind == NodeKind.List)
+                if (AsyncBody(text, node) is var (names, body))
                 {
-                    // A define-async names the function first, so its own name is not a parameter.
-                    var names = parameters.Children.Skip(kind == "define-async" ? 1 : 0).Select(c => text[c.Start..c.End]).ToHashSet();
                     foreach (var statement in body)
                     {
                         if (statement is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } callee, ..] }
@@ -592,14 +609,19 @@ internal sealed partial class Server
 
     // A parameter as running writes it, however it is spaced here.
     private static string Written(string parameter) =>
-        string.Join(' ', Parser.ParseAll(parameter).Select(p => p.ToSyntax()));
+        string.Join(' ', Parser.ParseAll(parameter).Select(p => BindingList.Deep(p).ToSyntax()));
 
     // Where running a call would say that what it calls was defined. An async function says nowhere.
     private static SourcePosition DefinedAt(List definition) =>
         definition.ToArray() switch
         {
-            [Symbol { Name: "define" }, List signature, ..] => signature.Position,
-            [Symbol { Name: "define" }, Symbol, List { Count: >= 2 } lambda] => lambda.ToArray()[1].Position,
+            // define-async says nowhere when it is run.
+            [Symbol { Name: var head }, List signature, ..] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+                signature.Position,
+            [Symbol { Name: var head }, Symbol, List { Count: >= 2 } lambda] when DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head) =>
+                lambda[1].Position,
+            [Symbol { Name: var head }, _, _, ..] when DefinitionHeads.IsDefn(head) && definition.Count > DefnLayout.ParametersAt(definition) =>
+                definition[DefnLayout.ParametersAt(definition)].Position,
             [Symbol { Name: "defmacro" }, _, var parameters, ..] => parameters.Position,
             [Symbol { Name: "defrecord" or "defgeneric" }, ..] => definition.Position,
             _ => default
@@ -678,7 +700,7 @@ internal sealed partial class Server
             if (resolver.Resolve(use.Range.Start)?.Declaration is not { } declaration) return null;
             var inner = syntaxOf[file.Uri].ListAround(declaration.Range.Start + 1);
             var form = inner?.Children.FirstOrDefault()?.Start == declaration.Range.Start ? inner.Parent : inner;
-            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] != "define"
+            if (form is null || form.Children.Count < 2 || text[form.Children[0].Start..form.Children[0].End] is var word && (!DefinitionHeads.IsDefinition(word) || word == "define-async")
                 || form.Children[1].Start != (inner == form ? declaration.Range.Start : inner!.Start))
                 return null;
             parameters = ParametersOfForm(text, form, use.Name)?.Parameters;
@@ -692,7 +714,9 @@ internal sealed partial class Server
         else if (_crossFile.OriginOf(file, use.Name) is { } origin)
         {
             var named = origin.File.Definitions.Where(d => d.Name == origin.Name && d.SymbolKind != 6).ToList();
-            if (named.Count == 0 || named.Any(d => d.Form is not ("define" or "define-async" or "defgeneric" or "defrecord" or "defmacro") || d is { Form: "define", SymbolKind: not 12 })) return null;
+            if (named.Count == 0 || named.Any(d => !DefinitionHeads.IsDefinition(d.Form)
+                    && d.Form is not ("defgeneric" or "defrecord" or "defmacro")
+                    || DefinitionHeads.IsDefine(d.Form) && !DefinitionHeads.IsAsync(d.Form) && d.SymbolKind != 12)) return null;
             if (!syntaxOf.TryGetValue(origin.File.Uri, out var other)) syntaxOf[origin.File.Uri] = other = Syntax.Of(origin.File.Text);
             var found = new List<List<string>>();
             foreach (var definition in named)
@@ -722,7 +746,7 @@ internal sealed partial class Server
     {
         if (file.ModuleName is null) return;
         bool Used(string name) => resolver.Globals(name).Any(o => !o.IsDeclaration);
-        foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "defmacro" or "defrecord"
+        foreach (var definition in file.Definitions.Where(d => d.Form is "define" or "def" or "defn" or "defn-async" or "defmacro" or "defrecord"
                      && !d.Name.StartsWith('_') && d.Name != "main" && !file.ExportList.Contains(d.Name)))
         {
             if (file.Definitions.Count(d => d.Name == definition.Name) != 1 || Used(definition.Name)) continue;

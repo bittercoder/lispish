@@ -40,6 +40,9 @@ internal static class CoreFormParts
     /// <summary>A list of names that are bound in what follows it, as the parameters of a macro are.</summary>
     public static FormPart NameList(string written) => Binds(written) with { Special = PartSpecial.NameList };
 
+    // The docstring that may be written before the parameters of defn. It is passed over where something else is there.
+    public static FormPart Docstring => Data("[doc]") with { Optional = false, Special = PartSpecial.Docstring };
+
     // The parameters of a function, where (name default) may be written after &optional and &key.
     public static FormPart Parameters(string written) => NameList(written) with
     {

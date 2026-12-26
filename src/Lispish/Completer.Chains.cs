@@ -133,13 +133,16 @@ public sealed partial class Completer
 
         foreach (var top in syntax.Top)
             if (top.Kind == NodeKind.List && top.End <= cursor && top.Children is [{ Kind: NodeKind.Atom } definer, { Kind: NodeKind.Atom } defined, { } value, ..]
-                && Evaluator.Unprefixed(Word(definer)) == "define" && Word(defined) == name)
+                && IsValueDefinition(Evaluator.Unprefixed(Word(definer))) && Word(defined) == name)
                 return TypeOfNode(value, text, cursor, depth + 1);
 
         return evaluator.TryGlobalValue(name, out var global) && DotNet.Natural(global) is { } natural and not SExprBase
             ? natural.GetType()
             : null;
     }
+
+    // define-async gives its name a task or a function, so says nothing of a type.
+    private static bool IsValueDefinition(string head) => DefinitionHeads.IsDefine(head) && !DefinitionHeads.IsAsync(head);
 
     // The type of an expression, as far as it can be told from how it is written.
     private Type? TypeOfNode(Node node, string text, int cursor, int depth)

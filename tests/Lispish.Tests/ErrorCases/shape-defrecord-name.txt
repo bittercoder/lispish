@@ -6,6 +6,6 @@ error: Wrong part
 
 defrecord is written:
 
-    (defrecord name (field...))
+    (defrecord name [field...])
 
-For example: (defrecord book (title author))
+For example: (defrecord book [title author])

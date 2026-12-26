@@ -35,11 +35,11 @@ internal static partial class NativeSignature
         else if (part.Parts is not { } inside) into.Add(part.Name);
         else
         {
-            into.Add("(");
+            into.Add(part.Bracketed ? "[" : "(");
             if (part.Placement == PartPlacement.Clause) into.Add(part.Name);
             foreach (var one in inside) Tokens(one, into);
             if (part.StartsAgain) into.Add("...");
-            into.Add(")");
+            into.Add(part.Bracketed ? "]" : ")");
         }
 
         if (part.Repeats) into.Add("...");

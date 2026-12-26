@@ -71,7 +71,10 @@ internal enum PartSpecial
     Quoted,
 
     /// A keyword or a word that is written as the part's name is, as a macro's shape may ask for.
-    Literal
+    Literal,
+
+    /// A string that may be left out though parts that must be written follow it, as the doc of defn.
+    Docstring
 }
 
 // How a part is found among what is written.
@@ -161,6 +164,13 @@ public sealed record FormPart
 
     // For a group whose names are bound in what follows it, as the bindings of let are.
     internal bool PassesOnBinds { get; init; }
+
+    // Whether a macro's shape wrote the group as a vector, so that it is shown as one.
+    internal bool Bracketed { get; init; }
+
+    // Whether it may be written as a vector: it binds names, or a macro's shape wrote it as one.
+    internal bool IsBindingList =>
+        Bracketed || PassesOnBinds || Special == PartSpecial.NameList || Role == PartRole.Binds && Parts is not null;
 
     // For the name in (let (name value) ...), which the value does not see, unless it is a function.
     internal bool BoundAfterNext { get; init; }

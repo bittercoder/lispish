@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-def-name.lsp:1:6
+  │
+1 │ (def "total" 10)
+  │      ^^^^^^^ this is not a name
+
+def is written:
+
+    (def name value)
+
+For example: (def total 0)

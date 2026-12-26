@@ -10,7 +10,7 @@
           (raise-error (str "cannot order " (pr-str a) " and " (pr-str b))
                        :title "Values that cannot be ordered"
                        :label "these cannot be put in order"
-                       :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items)."
+                       :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (fn [a b] (< (str a) (str b))) items)."
                        :exception e)))))
 
 ; (sort items) puts them in order, smallest first. (sort before? items) uses before?, which says whether its first
@@ -22,7 +22,7 @@
       (check-arg x (%seqable? x) "a collection" :hint (%collection-hint x))
       (do (check-arg x (%function? x) "a function that says whether one item comes before another")
         (check-arg x (not (%lookup? x)) "a function that says whether one item comes before another"
-                   :hint "A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (lambda (a b) (< (:a a) (:a b))) items).")
+                   :hint "A keyword, map, set or vector looks a value up and cannot compare two. Write a function that does, as in (sort (fn [a b] (< (:a a) (:a b))) items).")
         (check-arg more (%seqable? (first more)) "a collection" :hint (%collection-hint (first more)))))
   (let (before? (if (empty? more) ordered? x)
         items (if (empty? more) x (first more))
@@ -48,7 +48,7 @@
   (let (odd (first (filter (lambda (item) (not (%comparable? (first all) item))) all)))
     (raise-error (str "cannot order " (pr-str (first all)) " and " (pr-str odd))
                  :title "Values that cannot be ordered" :blame x :label "these cannot be put in order"
-                 :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (lambda (a b) (< (str a) (str b))) items)."
+                 :hint "Numbers and strings order among their own kind. To order other values, give sort a function that compares them, as in (sort (fn [a b] (< (str a) (str b))) items)."
                  :exception e)))
 
 (define (%comparable? a b)

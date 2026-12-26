@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary><c>(let (name value...) body...)</c> binds names one after another, as Clojure's let does.</summary>
+/// <summary><c>(let [name value...] body...)</c> binds names one after another, as Clojure's let does.</summary>
 public class LetTests
 {
     private static string Eval(string source, int maxDepth = 10_000)
@@ -36,8 +36,8 @@ public class LetTests
         "done", Eval("(define (f n) (let (m (- n 1)) (if (< m 0) 'done (f m)))) (f 10000)", maxDepth: 1));
 
     [Theory]
-    [InlineData("(let)", "let expects (let (name value...) body...)")]
-    [InlineData("(let x 1)", "let expects (let (name value...) body...)")]
+    [InlineData("(let)", "let expects (let [name value...] body...)")]
+    [InlineData("(let x 1)", "let expects (let [name value...] body...)")]
     [InlineData("(let (x) x)", "let: x has no value")]
     [InlineData("(let (1 2) 3)", "let: expected a name to bind, got 1")]
     public void ReportsMistakes(string source, string message) =>

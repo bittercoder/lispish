@@ -112,7 +112,8 @@ internal sealed class NativeShape(
         }
     }
 
-    private List AsList(List written, SExprBase item, FormPart part) => item as List
+    private List AsList(List written, SExprBase item, FormPart part) =>
+        BindingList.BoundGroup(part, item)
         ?? throw Wrong(written, item, "Wrong part", $"{part.Name} is a list, not {item.ToSyntax()}",
             $"this is not a list, as {Written(part)} is");
 
@@ -161,7 +162,7 @@ internal sealed class NativeShape(
         {
             if (bound.Name is not ['&', ..]) Evaluator.RequireBindable(bound, writing.Scope);
         }
-        else if (item is List list)
+        else if (BindingList.Of(item) is { } list)
             foreach (var each in list) Names(list, each, writing);
         else
             throw Wrong(written, item, "Wrong part", $"expected a name to bind, got {item.ToSyntax()}",
@@ -188,6 +189,7 @@ internal sealed class NativeShape(
     {
         Symbol symbol => symbol.Name == name ? 1 : 0,
         List list => list.Sum(item => Times(item, name)),
+        VectorValue vector => vector.Items.Sum(item => Times(item, name)),
         _ => 0
     };
 

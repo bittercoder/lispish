@@ -49,7 +49,7 @@ public sealed partial class Evaluator
             {
                 Primary = new Label(name.Position, "using this cannot warn"),
                 Text = $"deprecate: {name.ToSyntax()} is not a function or a macro; it is {value.ToSyntax()}",
-                Hint = $"Only using a function or a macro warns. To deprecate a value, give it by a function, as in (define ({name.ToSyntax()}) ...)."
+                Hint = $"Only using a function or a macro warns. To deprecate a value, give it by a function, as in (defn {name.ToSyntax()} [] ...)."
             }
         };
 }

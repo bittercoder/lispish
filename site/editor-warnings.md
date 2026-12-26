@@ -84,7 +84,7 @@ The server reports these because each one is an error when the code runs:
 when it's a local, or when you define it. The server also skips a form that you could redefine if it can't see
 everything the file brings in.
 
-`defn` and `defun` get one warning, with a quick fix that writes the function with `define`.
+`defun` gets one warning, with a quick fix that writes the function with `defn`.
 
 ## Macros
 

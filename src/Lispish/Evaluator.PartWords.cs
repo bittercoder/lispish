@@ -4,10 +4,10 @@ namespace Lispish;
 // The names are taken out, and what is left is only shown if it has the shape the form wants.
 public sealed partial class Evaluator
 {
-    internal static bool IsSymbolList(SExprBase code) => code is List list && list.All(item => item is Symbol);
+    internal static bool IsSymbolList(SExprBase code) => BindingList.Items(code) is { } list && list.All(item => item is Symbol);
 
     internal static bool IsBindings(SExprBase code) =>
-        code is List list && list.Count % 2 == 0 && list.Where((_, i) => i % 2 == 0).All(item => item is Symbol);
+        BindingList.Items(code) is { } list && list.Count % 2 == 0 && list.Where((_, i) => i % 2 == 0).All(item => item is Symbol);
 
     // An error about the shape of a special form, which says more if the parts were named. Otherwise it says which part
     // is missing or to spare, or underlines the wrong one with the label.
@@ -31,7 +31,9 @@ public sealed partial class Evaluator
         var followed = new System.Collections.Generic.List<string>(); // the symbols that words were taken from before
         var bindings = Unprefixed(head.Name) is "let" or "using";
         var kept = Without(form, from: 1).Select((item, i) =>
-            bindings && i == 1 && item is List list ? new List([.. Without(list, from: 0)]) : item).ToArray();
+            bindings && i == 1 && BindingList.Items(item) is { } list
+                ? WrittenAs(item, new List([.. Without(list, from: 0)]))
+                : item).ToArray();
         // The form has to be left with parts it takes, and of the kinds it takes.
         if (named.Count == 0 || !(descriptor.Fits?.Invoke(kept) ?? descriptor.Takes(kept.Length - 1))) return null;
         // In a binding list, what follows a part's name is taken for a value, so it too may be what is unbound.

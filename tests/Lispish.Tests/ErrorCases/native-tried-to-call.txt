@@ -4,4 +4,4 @@ error: Not a function
 1 │ (faulty :calls)
   │ ^^^^^^^^^^^^^^^ faulty tried to call an Integer
 
-Give faulty a function, such as (lambda (x) x).
+Give faulty a function, such as (fn [x] x).

@@ -60,7 +60,7 @@ internal sealed partial class Server
             var own = names.Known.Contains(head.Name);
             if (RunsItsArguments(file, head.Name))
                 bindings.UnionWith(Bindings(written, head.Name).Select(b => index.Offset(b.Position)));
-            if (name is "defn" or "defun" && !own)
+            if (name is "defun" && !own)
             {
                 OtherDefinition(written, name);
                 continue;
@@ -84,7 +84,7 @@ internal sealed partial class Server
                 Report(list => Evaluator.ShapeError(list, Scope(), own: false), written);
         }
 
-        // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.
+        // (defun name (a b) body), which is one mistake, so nothing inside it is reported.
         void OtherDefinition(List list, string word)
         {
             var whole = RangeOf(list);
@@ -94,13 +94,13 @@ internal sealed partial class Server
             var fixes = new List<DocumentFix>();
             if (list.Count >= 3 && list[1] is Symbol function && ParameterText(RangeOf(list[1]).End) is var (parameters, end))
             {
-                var definition = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
-                hint = $"Write (define ({definition}) ...).";
-                fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({definition})")]));
+                var definition = $"defn {function.Name} [{parameters}]";
+                hint = $"Write ({definition} ...).";
+                fixes.Add(new DocumentFix("Write it with defn", Confidence.Likely, [(use.Start, end, definition)]));
             }
             else
             {
-                hint = "Write (define (name parameter...) body...).";
+                hint = "Write (defn name [parameter...] body...).";
             }
 
             if (SeverityOf("undefined-symbol", Warning) is > 0 and var severity)

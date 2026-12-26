@@ -28,7 +28,7 @@
      (put! %pattern-expanders ,(str name) (lambda ,params ,@body))
      ',name))
 
-; A list pattern (a b & rest) as the constructors that it is made of, a head and a tail, or the empty list.
+; A vector pattern [a b & rest], which is also written (list a b & rest), as the constructors that it is made of, a head and a tail, or the empty list.
 (define (%match-list-pattern items)
   (cond (empty? items) '(%empty)
         (and (symbol? (first items)) (equals (str (first items)) "&"))
@@ -46,7 +46,8 @@
 ; The pattern as the ones that the compiler knows.
 (define (%match-expand pattern)
   (let (head (%match-head pattern))
-    (cond (not head) pattern
+    (cond (vector? pattern) (%match-list-pattern (%list-items pattern))
+          (not head) pattern
           (get %pattern-expanders head)
           (%match-expand (apply (get %pattern-expanders head) (rest pattern)))
           (equals head "list") (%match-list-pattern (rest pattern))

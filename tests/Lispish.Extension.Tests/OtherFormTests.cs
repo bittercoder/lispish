@@ -33,6 +33,18 @@ public class OtherFormTests
     [InlineData("(def-twice width 21) (+ width 1)", "43")]
     public void TheyEvaluate(string source, string result) => Assert.Equal(result, Run(source));
 
+    [Theory]
+    [InlineData("(with-all [x 1 y 2] (+ x y))", "3")]
+    [InlineData("(with-all [] 1)", "1")]
+    [InlineData("(def a (atom 0)) (for-range [i 0 3] (swap! a + i)) @a", "3")]
+    [InlineData("(def-twice width 21) (for-range [i 0 2 ] (then [i width]))", "#(2 42)")]
+    public void ABindingListMayBeAVector(string source, string result) => Assert.Equal(result, Run(source));
+
+    [Fact]
+    public void AnAsyncFunctionMayAwaitInsideABindingVector() => Assert.Equal(
+        "1",
+        Run("(defn-async f [] (with-all [x (await (System.Threading.Tasks.Task:FromResult 1))] x)) (.Result (f))"));
+
     // What the docs say of editing help, through the public surface alone.
     [Fact]
     public void TheEvaluatorsOwnFormatterIndentsTheBody() => Assert.Equal(
@@ -77,7 +89,7 @@ public class OtherFormTests
         var error = Failing("(twice-over 5 1)");
         Assert.Equal("twice-over: cannot call 5, which is not a function (line 1, column 13)", error.Message);
         Assert.Equal("this is an Integer", error.Diagnostic.Primary!.Text);
-        Assert.Equal("Give twice-over a function, such as (lambda (x) x).", error.Diagnostic.Hint);
+        Assert.Equal("Give twice-over a function, such as (fn [x] x).", error.Diagnostic.Hint);
     }
 
     [Fact]

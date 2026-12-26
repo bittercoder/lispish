@@ -45,7 +45,7 @@ public sealed class LispishWebExtension : ILispishExtension
     {
         if (!host.IsFunction(args[0]))
             throw EvalException.BadArgument(name, 0, "a function", args[0],
-                $"Give the function to run, as in ({name} (lambda (x) ...)).");
+                $"Give the function to run, as in ({name} (fn [x] ...)).");
         hooks.Add(args[0]);
         return NilValue.Instance;
     }

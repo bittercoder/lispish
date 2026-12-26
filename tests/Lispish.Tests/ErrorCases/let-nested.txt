@@ -6,4 +6,4 @@ error: let takes names and values in one list
 
 Write the names and values one after another. Did you mean:
 
-    (let (x 1) x)
+    (let [x 1] x)

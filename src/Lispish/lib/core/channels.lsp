@@ -76,7 +76,8 @@
 
 ; The code for a clause's body, with the clause's binding naming the value, and the channel if it is a (value channel) pair.
 (define (%select-body binding result body)
-  (let (names (if (list? binding) binding (list binding)))
+  (let (written (%binding-list binding)
+        names (if (list? written) written (list written)))
     `(let (,(first names) (nth 1 ,result)
            ,@(if (> (count names) 1) `(,(second names) (nth 2 ,result)) '()))
        ,@body)))
@@ -87,8 +88,9 @@
                  "Write each clause in its own parentheses, as in (select ((<! in) x x) ((>! out 1) sent sent) (:default nil))."))
 
 (define (%select-named? binding)
-  (or (symbol? binding)
-      (and (list? binding) (= (count binding) 2) (symbol? (first binding)) (symbol? (second binding)))))
+  (let (written (%binding-list binding))
+    (or (symbol? written)
+        (and (list? written) (= (count written) 2) (symbol? (first written)) (symbol? (second written))))))
 
 (define (%select-check clause)
   (cond (not (and (list? clause) (not (empty? clause)))) (%select-fail clause "this is not a clause")

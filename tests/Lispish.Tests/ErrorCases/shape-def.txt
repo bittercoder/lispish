@@ -1,0 +1,11 @@
+error: Missing part
+  ┌─ shape-def.lsp:1:1
+  │
+1 │ (def total)
+  │ ^^^^^^^^^^^ def needs a value too
+
+def is written:
+
+    (def name value)
+
+For example: (def total 0)

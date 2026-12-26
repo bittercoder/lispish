@@ -55,9 +55,12 @@ internal struct PartWalk
 // Index is the item's position in its own list: the form, or the group or clause it is written in.
 internal readonly record struct PartItem(int Index, SExprBase Code, FormPart Part, SExprBase? NameBoundAfter)
 {
+    /// <summary>The list of a part that is made of parts, which may be written as a vector where it binds names.</summary>
+    public List? Group => BindingList.Group(Part, Code);
+
     public bool TryGroup(out PartWalk members)
     {
-        var group = Part.Parts is null ? null : Code as List;
+        var group = Group;
         members = group is { IsEmpty: false } ? PartWalk.OfGroup(group, Part) : default;
         return group is { IsEmpty: false };
     }

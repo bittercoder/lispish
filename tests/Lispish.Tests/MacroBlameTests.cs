@@ -63,7 +63,7 @@ public sealed class MacroBlameTests
 
     [Fact]
     public void A_pattern_within_a_pattern_underlines_what_did_not_match() =>
-        Assert.Equal((2, 4, "m takes (a b) here, and this has 1"), At("(defmacro m ((a b)) a)\n(m (1))"));
+        Assert.Equal((2, 4, "m takes [a b] here, and this has 1"), At("(defmacro m ((a b)) a)\n(m (1))"));
 
     [Fact]
     public void Code_that_fails_in_an_expansion_says_how_to_see_it() =>

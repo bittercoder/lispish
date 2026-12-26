@@ -115,7 +115,7 @@ internal sealed class SymbolResolver
             .Concat(imported ?? []).ToHashSet();
         // As a program runs, a value with an alias's name is what a dot after the name reads.
         var values = parsed.OfType<List>()
-            .Where(f => f is { Count: >= 2, First: Symbol { Name: "define" or "define-async" or "defonce" } })
+            .Where(f => f is { Count: >= 2, First: Symbol { Name: var head } } && (head == "defonce" || DefinitionHeads.IsDefinition(head)))
             .Select(f => f[1] is List { IsEmpty: false } signature ? signature.First : f[1])
             .OfType<Symbol>().Select(s => s.Name).ToHashSet();
         new Walker(text, index, resolver._written, resolver._qualified, resolver._patternHeads,
@@ -343,13 +343,16 @@ internal sealed class SymbolResolver
                 case List list:
                     foreach (var item in list) DeclareAll(item, scope);
                     break;
+                case VectorValue vector:
+                    foreach (var item in vector.Items) DeclareAll(item, scope);
+                    break;
             }
         }
 
         // Typed parameters, where each is a name or (name Type), with the types as references from outside.
         private void DeclareTyped(SExprBase parameters, Scope scope, Scope outside)
         {
-            if (parameters is not List list) return;
+            if (BindingList.Items(parameters) is not { } list) return;
             foreach (var parameter in list)
             {
                 if (parameter is List { IsEmpty: false } pair)
@@ -373,7 +376,7 @@ internal sealed class SymbolResolver
         {
             for (var i = from; i < items.Length; i++)
                 if (items[i] is List { Count: >= 2 } list && list.First is Symbol { Package: null } definer
-                    && Evaluator.Unprefixed(definer.Name) is "define" or "define-async"
+                    && DefinitionHeads.IsDefinition(Evaluator.Unprefixed(definer.Name))
                     && (list.ElementAt(1) is List { IsEmpty: false } signature ? signature.First : list.ElementAt(1)) is Symbol name
                     && RangeOf(name) is not null)
                 {
@@ -424,9 +427,11 @@ internal sealed class SymbolResolver
             var items = list.ToArray();
             _canWait = own ? _canWait : name switch
             {
-                "lambda" or "=>" or "lazy-seq" or "defmethod" or "defmacro" or "extend" => false,
-                "define" when items.Length >= 2 && items[1] is List => false,
-                "define-async" or "async-lambda" or "go" or "go-loop" => true,
+                "=>" or "lazy-seq" or "defmethod" or "defmacro" or "extend" => false,
+                "go" or "go-loop" => true,
+                _ when DefinitionHeads.IsAsync(name) => true,
+                _ when DefinitionHeads.IsLambda(name) || DefinitionHeads.IsDefn(name) => false,
+                _ when DefinitionHeads.IsDefine(name) && items.Length >= 2 && items[1] is List => false,
                 _ => _canWait
             };
 
@@ -508,9 +513,16 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     Function(items[1], items, 2, scope);
                     return true;
-                case "define" or "define-async" when count >= 2:
+                case var _ when DefinitionHeads.IsDefine(head) && count >= 2:
                     Reference(items[0], scope);
                     Define(items, scope, top);
+                    return true;
+                case var _ when DefinitionHeads.IsDefn(head) && count >= 2:
+                    // (defn name [doc] [parameter...] body...).
+                    Reference(items[0], scope);
+                    DeclareName(items[1], scope, top);
+                    var parameters = DefnLayout.ParametersAt(new List(items));
+                    if (parameters < count) Function(items[parameters], items, parameters + 1, scope);
                     return true;
                 case "import" when top && count == 4 && items[2] is KeywordValue { Name: "as" }:
                     Reference(items[0], scope);
@@ -545,7 +557,7 @@ internal sealed class SymbolResolver
                     Reference(items[0], scope);
                     DeclareGlobal(items[1], declaration: top);
                     if (count > 3 && items[2] is KeywordValue { Name: "base" }) Reference(items[3], scope, UseKind.Type);
-                    if (items[^1] is List fields)
+                    if (BindingList.Items(items[^1]) is { } fields)
                         foreach (var field in fields)
                             if (field is List { Count: 2 } typed) Reference(typed[1], scope, UseKind.Type);
                     return true;
@@ -692,7 +704,7 @@ internal sealed class SymbolResolver
         {
             var parts = item is List list ? list.ToArray() : [];
             if (parts is [KeywordValue { Name: "default" }, ..]) WalkBody(parts, 1, new Scope(scope));
-            else if (parts.Length >= 2 && (parts[1] is Symbol || parts[1] is List names && names.All(n => n is Symbol)))
+            else if (parts.Length >= 2 && (parts[1] is Symbol || BindingList.Items(parts[1]) is { } names && names.All(n => n is Symbol)))
             {
                 Walk(parts[0], scope, top: false);
                 var inner = new Scope(scope);
@@ -806,12 +818,17 @@ internal sealed class SymbolResolver
             WalkBody(items, body, inner);
         }
 
-        private void Define(SExprBase[] items, Scope scope, bool top)
+        private void DeclareName(SExprBase target, Scope scope, bool top)
         {
-            var target = items[1] is List { IsEmpty: false } signature ? signature.First : items[1];
             if (top) DeclareGlobal(target, declaration: true);
             else if (!(target is Symbol name && RangeOf(name) is { } range && _hoisted.Contains(range.Start)))
                 Declare(target, scope);
+        }
+
+        private void Define(SExprBase[] items, Scope scope, bool top)
+        {
+            var target = items[1] is List { IsEmpty: false } signature ? signature.First : items[1];
+            DeclareName(target, scope, top);
 
             if (items[1] is List { IsEmpty: false } function)
             {
@@ -900,7 +917,7 @@ internal sealed class SymbolResolver
 
             if (part.Special == PartSpecial.NameList) return Names(item, part, scope);
             if (part.Role == PartRole.Binds) return Bound(item, scope);
-            if (part.Parts is not null && item is List { IsEmpty: false } list)
+            if (BindingList.Group(part, item) is { IsEmpty: false } list)
             {
                 var (matcher, from) = PartMatcher.ForGroup(part);
                 var inside = list.ToArray();
@@ -945,7 +962,7 @@ internal sealed class SymbolResolver
         private Scope Names(SExprBase names, FormPart part, Scope scope)
         {
             var inner = new Scope(scope);
-            if (part.Parts is null || names is not List list) DeclareAll(names, inner);
+            if (part.Parts is null || BindingList.Items(names) is not { } list) DeclareAll(names, inner);
             else
                 foreach (var each in list)
                 {
@@ -1005,7 +1022,7 @@ internal sealed class SymbolResolver
                             Members(items.Skip(2), scope);
                         }
                         else if (items[0] is KeywordValue) Members(items.Skip(1), scope);
-                        else if (items.Length >= 2 && items[1] is List) MethodBody(items, 0, 1, 2, scope);
+                        else if (items.Length >= 2 && BindingList.Items(items[1]) is not null) MethodBody(items, 0, 1, 2, scope);
                         break;
                 }
             }
@@ -1033,7 +1050,7 @@ internal sealed class SymbolResolver
                         if (items[0] is KeywordValue { Name: "extends" })
                             foreach (var type in items.Skip(1)) Reference(type, scope, UseKind.Type);
                         if (items[0] is KeywordValue) break;
-                        if (items.Length >= 3 && items[1] is List) MethodBody(items, 0, 1, 3, scope, typeAt: 2);
+                        if (items.Length >= 3 && BindingList.Items(items[1]) is not null) MethodBody(items, 0, 1, 3, scope, typeAt: 2);
                         break;
                 }
             }

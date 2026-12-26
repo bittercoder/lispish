@@ -32,17 +32,14 @@ A vector is written `#(1 2 3)`. That isn't an anonymous function, as it is in Cl
 
 ## Definitions
 
-There's no `def`, `defn` or `fn`. Use `define` to name a value or a function. Anonymous functions are `lambda`, or `=>`
-for a short one.
+`def`, `defn` and `fn` are written as in Clojure. A function can't have more than one list of parameters, and `fn`
+takes no name.
 
-```compare clojure
+```lisp
 (def pi 3.14)
-(defn add [a b] (+ a b))
-(fn [x] (* x 2))
----
-(define pi 3.14)
-(define (add a b) (+ a b))
-(lambda (x) (* x 2))
+(defn area "The area of a circle." [r] (* pi r r))
+(area 2) ;=> 12.56
+(map (fn [x] (* x 2)) (list 1 2)) ;=> (2 4)
 ```
 
 `let` and parameter lists don't destructure. Use [`match`](pattern-matching.md) to take a value apart.

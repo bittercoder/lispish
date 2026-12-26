@@ -10,8 +10,6 @@ internal static class Positions
         if (list.IsEmpty) return new List { Position = map(list.Position) };
 
         var items = list.Select(item => item.MapPositions(map)).ToArray();
-        var result = List.Empty;
-        for (var i = items.Length - 1; i > 0; i--) result = List.Cons(items[i], result);
-        return List.Cons(items[0], result, map(list.Position));
+        return BindingList.Build(items, map(list.Position));
     }
 }

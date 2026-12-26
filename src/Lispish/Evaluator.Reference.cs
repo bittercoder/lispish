@@ -23,7 +23,7 @@ public sealed partial class Evaluator
         foreach (var file in Core.Files)
         foreach (var form in file.Forms)
             if (form is List { Count: >= 2 } list && list.First() is Symbol { Name: var head }
-                && head is "define" or "define-async" or "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord"
+                && (DefinitionHeads.IsDefinition(head) || head is "defmacro" or "defgeneric" or "defexception" or "defunion" or "defprotocol" or "defrecord")
                 && NameDefinedBy(list) is { } name)
                 found.TryAdd(name, (file.Name, form));
         return found;
@@ -77,7 +77,7 @@ public sealed partial class Evaluator
         .. CoreDefinitions.Value
             .Where(d => d.Value.Form is List { Count: > 0 } form && form.First() is Symbol { Name: "defexception" })
             .Select(d => new ReferenceEntry(d.Key, "exception", null, null, d.Value.Area,
-                Formatter.Format(d.Value.Form.ToSyntax(), null, _forms), null)),
+                Formatter.Format(SuggestedCode.Of(d.Value.Form), null, _forms), null)),
         .. NamesIn(_replScope ?? _global)
             .OrderBy(n => n.Name, StringComparer.Ordinal)
             .ThenBy(n => n.Kind is "record-type" ? 0 : 1)
@@ -88,7 +88,7 @@ public sealed partial class Evaluator
                 return new ReferenceEntry(
                     n.Name, n.Kind, SignatureOf(n.Name, n.Kind), DocOf(n.Name),
                     isCore ? core.Area : null,
-                    isCore ? WrapDoc(Formatter.Format(core.Form!.ToSyntax(), 88, _forms), DocOf(n.Name), 88) : null,
+                    isCore ? WrapDoc(Formatter.Format(SuggestedCode.Of(core.Form!), 88, _forms), DocOf(n.Name), 88) : null,
                     n.Kind == "macro" ? ExpansionOf(n.Name) : null);
             })
     ];
@@ -96,7 +96,7 @@ public sealed partial class Evaluator
     private string? SignatureOf(string name, string kind) =>
         kind == "macro"
             ? (_replScope ?? _global).Bindings().FirstOrDefault(b => b.Name == name).Value is MacroValue macro
-                ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(p => p.ToSyntax())) : "")})"
+                ? $"({name}{(macro.Parameters.Count > 0 ? " " + string.Join(" ", macro.Parameters.Select(SuggestedCode.Pattern)) : "")})"
                 : null
             : Describe(name) is { Signature: { } signature } ? signature : FormOf(name)?.Signature;
 
@@ -108,7 +108,7 @@ public sealed partial class Evaluator
         {
             var call = new List([new Symbol(name), .. ArgumentsFor(macro.Parameters)]);
             var expanded = Eval(new List(new Symbol("macroexpand-1"), new List(new Symbol("quote"), call)));
-            return Equals(expanded, call) ? null : expanded.ToSyntax();
+            return Equals(expanded, call) ? null : SuggestedCode.Of(expanded);
         }
         catch (Exception e) when (e is EvalException or InvalidOperationException)
         {
@@ -123,7 +123,7 @@ public sealed partial class Evaluator
         foreach (var parameter in parameters)
         {
             if (parameter is Symbol { Name: "&" }) { rest = true; continue; }
-            var argument = parameter is List inner ? new List([.. ArgumentsFor(inner)]) : parameter;
+            var argument = BindingList.Items(parameter) is { } inner ? new List([.. ArgumentsFor(inner)]) : parameter;
             if (rest && parameter is Symbol symbol)
             {
                 yield return new Symbol(symbol.Name + "-1");

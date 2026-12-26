@@ -85,7 +85,7 @@ public sealed partial class Evaluator
         var subject = name is null ? "function" : $"function {name}";
         var parameters = closure.Written().ToArray();
         var written = name is null
-            ? $"(lambda ({string.Join(' ', parameters)}) ...)"
+            ? $"(fn [{string.Join(' ', parameters)}] ...)"
             : Written(name, parameters);
         var takes = more ? $"at least {required}" : optional > 0 ? $"{required} to {required + optional}" : $"{required}";
         return WrongArity(

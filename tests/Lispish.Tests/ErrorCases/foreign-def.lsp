@@ -1,1 +1,1 @@
-(def total 10)
+(defvar total 10)

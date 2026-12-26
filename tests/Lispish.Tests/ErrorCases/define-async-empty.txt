@@ -4,4 +4,4 @@ error: Missing body
 1 │ (define-async (fetch))
   │                ^^^^^ this function has no body
 
-Write what it does after the parameters, as in (define-async (fetch) (delay-async 100)).
+Write what it does after the parameters, as in (defn-async fetch [] (delay-async 100)).

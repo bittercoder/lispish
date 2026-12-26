@@ -77,6 +77,23 @@ public sealed class CheckAsRunTests
         "(defmacro g ((a b) c) c)",
         "(defrecord g (x y))",
         "(defgeneric g (a b))",
+        "(defn g [] 1)",
+        "(defn g [a] a)",
+        "(defn g \"Gives a.\" [a] a)",
+        "(defn g [a\n       b] a)",
+        "(defn g [a &optional b] a)",
+        "(defn g [a &optional (b 2)] a)",
+        "(defn g [a &key b] a)",
+        "(defn g [a & more] a)",
+        "(def g (fn [a] a))",
+        "(def g (fn-async [a] a))",
+        "(define g (fn [a] a))",
+        "(def g (lambda (a) a))",
+        "(defn-async g [a] a)",
+        "(defmacro g [a] a)",
+        "(defmacro g [[a b] c] c)",
+        "(defrecord g [x y])",
+        "(defgeneric g [a b])",
         ""
     ];
 

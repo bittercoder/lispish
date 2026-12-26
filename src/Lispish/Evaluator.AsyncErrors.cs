@@ -42,7 +42,7 @@ public sealed partial class Evaluator
     internal static EvalException AwaitOutsideAsync(List form)
     {
         return new EvalException(
-            "await can only be used in the body of define-async or async-lambda, not in a function or lazy-seq written inside it",
+            "await can only be used in the body of defn-async or fn-async, not in a function or lazy-seq written inside it",
             form.Position)
         {
             // The caret is on what the program wrote, so it is not said which macro wrote the await.
@@ -50,9 +50,9 @@ public sealed partial class Evaluator
             Details = new Diagnostic("Not in an async function")
             {
             Primary = new Label(default, "this waits, and the function around it cannot"),
-            Text = "await, <!, >! and what uses them work in the body of define-async or async-lambda, and not in a function "
+            Text = "await, <!, >! and what uses them work in the body of defn-async or fn-async, and not in a function "
                    + "or lazy-seq written inside one.",
-            Hint = "Define the function that waits with define-async, as in (define-async (f) ...), and await its result."
+            Hint = "Define the function that waits with defn-async, as in (defn-async f [] ...), and await its result."
             }
         };
     }

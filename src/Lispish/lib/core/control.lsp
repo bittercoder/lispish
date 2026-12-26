@@ -40,8 +40,8 @@
 
 ; (=> x body...) is (lambda (x) body...), and (=> (a b) body...) is (lambda (a b) body...).
 (defmacro => (parameters & body)
-  "Short for lambda: (=> x body...) is (lambda (x) body...), and (=> (a b) body...) is (lambda (a b) body...)."
-  `(lambda ,(if (list? parameters) parameters (list parameters)) ,@body))
+  "Short for fn: (=> x body...) is (fn [x] body...), and (=> [a b] body...) is (fn [a b] body...)."
+  `(lambda ,(if (or (list? parameters) (vector? parameters)) parameters (list parameters)) ,@body))
 
 ; Does each step to x, as -> would, and gives back x. Useful for setting up a .NET object.
 (defmacro doto (x & steps)

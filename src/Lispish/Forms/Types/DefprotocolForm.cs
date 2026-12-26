@@ -1,13 +1,13 @@
 namespace Lispish;
 
 /// <summary>
-/// (defprotocol name (function (parameter...))...).
+/// (defprotocol name (function [parameter...])...).
 /// </summary>
 internal sealed class DefprotocolForm() : DefinitionForm("defprotocol")
 {
-    protected override Evaluator.SpecialForm Describe() => new("(defprotocol name (function (parameter...))...)", "Declares a generic function for each signature.")
+    protected override Evaluator.SpecialForm Describe() => new("(defprotocol name (function [parameter...])...)", "Declares a generic function for each signature.")
     {
-        CheckStatically = static (context, form) => Evaluator.ProtocolName(form, context.WrittenIn),
+        CheckStatically = static (context, form) => Evaluator.CheckProtocol(form, context.WrittenIn),
         Parts = [FormPart.Defines("name", DefinitionKind.Interface), FormPart.Data("[signature...]")]
     };
 

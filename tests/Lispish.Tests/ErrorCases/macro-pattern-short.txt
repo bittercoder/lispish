@@ -2,6 +2,6 @@ error: Wrong number of arguments
   ┌─ macro-pattern-short.lsp:2:4
   │
 2 │ (m (1))
-  │    ^^^ m takes (a b) here, and this has 1
+  │    ^^^ m takes [a b] here, and this has 1
 
-Write it as (a b).
+Write it as [a b].

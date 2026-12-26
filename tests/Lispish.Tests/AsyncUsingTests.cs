@@ -68,7 +68,7 @@ public partial class AsyncTests
     [InlineData("(define-async (f) (using (a 1) a)) (f)", "using: 1 cannot be disposed")]
     [InlineData("(define-async (f) (using (a) 1)) (f)", "using: a has no value")]
     [InlineData("(using (a (new Lispish.Tests.BadlyDisposed)) 1)",
-        "using: a can only be disposed of in define-async or async-lambda")]
+        "using: a can only be disposed of in defn-async or fn-async")]
     public async Task Using_Errors(string source, string message)
     {
         var error = await Assert.ThrowsAsync<EvalException>(async () =>

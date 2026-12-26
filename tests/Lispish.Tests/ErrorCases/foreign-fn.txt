@@ -1,7 +1,7 @@
 error: Unbound symbol
-  ┌─ foreign-fn.lsp:1:17
+  ┌─ foreign-fn.lsp:1:14
   │
-1 │ (define double (fn (x) (* x 2)))
-  │                 ^^ nothing is named fn
+1 │ (def double (func [x] (* x 2)))
+  │              ^^^^ nothing is named func
 
-Lispish makes a function with lambda, as in (lambda (x) (+ x 1)).
+Lispish makes a function with fn, as in (fn [x] (+ x 1)).

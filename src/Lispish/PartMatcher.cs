@@ -53,19 +53,20 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
                     return parts[i];
         }
 
-        return NextByPlace();
+        return NextByPlace(item is StringValue);
     }
 
     /// <summary>The same, for an item of text that may not parse.</summary>
     public FormPart NextOf(string text, Node item) => Next(
         item.Kind == NodeKind.Atom && text[item.Start] == ':' ? text[item.Start..item.End] : null,
-        item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] } ? text[first.Start..first.End] : null);
+        item is { Kind: NodeKind.List, Children: [{ Kind: NodeKind.Atom } first, ..] } ? text[first.Start..first.End] : null,
+        item.Kind == NodeKind.String);
 
     /// <summary>
     /// The same, for what is read from text that may not parse: an atom as it is written, or else the word that a list
     /// starts with, or neither.
     /// </summary>
-    public FormPart Next(string? atom, string? head)
+    public FormPart Next(string? atom, string? head, bool isString = false)
     {
         if (parts is null) return Undescribed;
         if (_option is { } option)
@@ -83,10 +84,10 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
             else if (part.Placement == PartPlacement.Clause && part.Name == head)
                 return part;
 
-        return NextByPlace();
+        return NextByPlace(isString);
     }
 
-    private FormPart NextByPlace()
+    private FormPart NextByPlace(bool isString)
     {
         if (parts is null) return Undescribed;
         while (_next < parts.Count && !parts[_next].Positional) _next++;
@@ -99,6 +100,12 @@ internal struct PartMatcher(IReadOnlyList<FormPart>? parts, bool startsAgain)
         }
 
         var found = parts[_next];
+        if (found.Special == PartSpecial.Docstring && !isString)
+        {
+            _next++;
+            return NextByPlace(isString);
+        }
+
         if (!found.Repeats) _next++;
         return found;
     }

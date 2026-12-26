@@ -52,6 +52,18 @@ public sealed class CheckTests : IDisposable
     }
 
     [Fact]
+    public void An_endpoint_may_write_its_parameters_as_a_vector()
+    {
+        const string source = """
+            (defendpoints E
+              (get "/a/{id}" [(id int)] (ok id))
+              (delete "/a" [] (no-content)))
+            """;
+        foreach (var make in new Func<Evaluator>?[] { LispishWeb.NewEvaluator, null })
+            Assert.Equal((0, "Checked 1 file: no problems."), Check(source, make));
+    }
+
+    [Fact]
     public void Every_name_that_the_host_adds_is_in_the_table_that_is_used_without_it()
     {
         using var plain = new Evaluator();

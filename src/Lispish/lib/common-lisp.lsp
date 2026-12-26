@@ -936,7 +936,7 @@
            ". Add an :initarg to a slot in defclass for another."))))
 (define (cl-takes-initarg? info word)
   (or (some (lambda (slot) (equals (first (drop 2 slot)) word)) (first (drop 3 info)))
-      (let ((thunk (first (drop 6 info))))
+      (lisp/let (thunk (first (drop 6 info)))
         (and (not (nil? thunk)) (not (empty? (cl-initarg (thunk) word)))))))
 
 ; The initargs given, then each :default-initargs key they leave out, the most specific class first.
@@ -1028,11 +1028,11 @@
                                    parameters)
          ,@(cl-body body)))))
 
-(define (cl-add-method! name qualifier specialisers fn)
+(define (cl-add-method! name qualifier specialisers method)
   (do
     (define others (filter (lambda (m) (not (and (equals (first m) qualifier) (equals (str (first (rest m))) (str specialisers)))))
                            (get cl-methods name (list))))
-    (put! cl-methods name (concat others (list (list qualifier specialisers fn))))))
+    (put! cl-methods name (concat others (list (list qualifier specialisers method))))))
 
 (define (cl-generic name) (lambda (& args) (cl-dispatch name args true)))
 

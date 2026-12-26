@@ -7,8 +7,8 @@ public sealed partial class Evaluator
 {
     internal static (Symbol Name, ImmutableArray<string> Fields) ReadDefrecord(List form, Environment env)
     {
-        if (form.Count != 3 || form[2] is not List fieldList)
-            throw BadForm("defrecord expects (defrecord name (field...))", form, env,
+        if (form.Count != 3 || BindingList.Of(form[2]) is not { } fieldList)
+            throw BadForm("defrecord expects (defrecord name [field...])", form, env,
                 form.Count == 3 ? form[2] : null, form.Count == 3 ? "this is not a list of fields" : null);
         if (form[1] is not Symbol { Package: null } name)
             throw Misshapen($"defrecord: expected a symbol to name the record, got {form[1].ToSyntax()}", form,

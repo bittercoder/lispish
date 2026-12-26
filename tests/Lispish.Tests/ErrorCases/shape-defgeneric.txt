@@ -6,4 +6,4 @@ error: Missing part
 
 defgeneric is written:
 
-    (defgeneric name (parameter...))
+    (defgeneric name [parameter...])

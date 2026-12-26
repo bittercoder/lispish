@@ -6,4 +6,4 @@ error: Missing part
 
 defmethod is written:
 
-    (defmethod name (parameter...) body...)
+    (defmethod name [parameter...] body...)

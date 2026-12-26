@@ -30,7 +30,7 @@ public class LookupReviewTests
     public void SortDoesNotCompareWithALookup(string call)
     {
         var error = Assert.Throws<EvalException>(() => Eval(call));
-        Assert.Contains("(lambda (a b) (< (:a a) (:a b)))", DiagnosticRenderer.Render(error));
+        Assert.Contains("(fn [a b] (< (:a a) (:a b)))", DiagnosticRenderer.Render(error));
     }
 
     [Fact]
