@@ -47,11 +47,21 @@ internal sealed class DefnForm(bool isAsync) : KernelForm(isAsync ? "defn-async"
         if (BindingList.Of(written) is not { } parameters) throw Wrong(written, "this is not a list of parameters");
         var body = form.Rest.Rest.Rest;
         if (at == 3) body = body.Rest;
-        if (body.IsEmpty) throw Wrong(label: "this function has no body");
+        if (body.IsEmpty) throw NoBody(name.Name, written.Position.IsKnown ? written.Position : form.Position);
 
         Evaluator.RequireBindable(name, env);
         var closure = Evaluator.MakeClosure(name.Name, parameters, body, env, form.Position);
         var doc = at == 3 ? ((StringValue)form[2]).Value : closure.Doc;
         return (name, closure with { DefinedAt = written.Position, Doc = doc });
     }
+
+    private EvalException NoBody(string name, SourcePosition at) => new($"{Name}: {name} has no body", at)
+    {
+        Explain = _ => new Diagnostic("Missing body")
+        {
+            Primary = new Label(default, "this function has no body"),
+            Hint = $"Write what it does after the parameters, as in ({Name} {name} [] "
+                + (isAsync ? "(delay-async 100))." : "nil).")
+        }
+    };
 }
