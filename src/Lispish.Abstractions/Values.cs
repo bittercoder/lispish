@@ -473,6 +473,10 @@ public readonly record struct SourcePosition
     // The line's top bit, which neither a file's number nor an entry's reaches.
     private const int KeepsOldFormsBit = int.MinValue;
 
+    // The column's top bit, which no column reaches.
+    private const int HeldInStringBit = 1 << (ColumnBits - 1);
+    private const int MaxColumn = HeldInStringBit - 1;
+
     // Text in no file, such as a REPL entry, has this as the low bits, and its number above the line in place of those.
     private const int EntryFile = (1 << FileBits) - 1;
     private const int LineBits = 12;
@@ -488,7 +492,7 @@ public readonly record struct SourcePosition
     private static readonly System.Collections.Generic.List<SourceText> EmbeddedFiles = [];
     private static readonly System.Collections.Generic.List<SourceText> LibraryFiles = [];
     private int RawLine { get; init; }
-    private readonly int _columnAndFile;
+    private int ColumnAndFile { get; init; }
 
     public SourcePosition(int line, int column) : this(line, column, 0)
     {
@@ -498,15 +502,15 @@ public readonly record struct SourcePosition
     {
         var low = file & EntryFile;
         RawLine = low == EntryFile ? line : Math.Min(line, MaxLine) | file >> FileBits << PageShift;
-        _columnAndFile = Math.Min(column, (1 << ColumnBits) - 1) | low << ColumnBits;
+        ColumnAndFile = Math.Min(column, MaxColumn) | low << ColumnBits;
     }
 
-    private int LowFile => _columnAndFile >>> ColumnBits;
+    private int LowFile => ColumnAndFile >>> ColumnBits;
     private int FileId => LowFile == EntryFile ? EntryFile : LowFile | (RawLine >>> PageShift & PageMask) << FileBits;
     private bool InAssembly => FileId is >= EmbeddedFrom and < EntryFile;
 
     public int Line => LowFile == EntryFile ? RawLine & ((1 << LineBits) - 1) : RawLine & MaxLine;
-    public int Column => _columnAndFile & ((1 << ColumnBits) - 1);
+    public int Column => ColumnAndFile & MaxColumn;
 
     /// <summary>The number of the text in no file that this is in, or 0.</summary>
     internal int Entry => FileId == EntryFile ? (RawLine >>> LineBits) & MaxEntry : 0;
@@ -555,13 +559,22 @@ public readonly record struct SourcePosition
     private SourcePosition WithKeepsOldForms(bool keeps) =>
         this with { RawLine = keeps ? PlaceLine | KeepsOldFormsBit : PlaceLine };
 
+    /// <summary>
+    /// Whether this is the place of a string that holds code, given to the code, which is therefore not written here
+    /// for a fix or a correction to change.
+    /// </summary>
+    internal bool IsHeldInString => (ColumnAndFile & HeldInStringBit) != 0;
+
+    internal SourcePosition HeldInString() => this with { ColumnAndFile = ColumnAndFile | HeldInStringBit };
+
     private int PlaceLine => RawLine & ~KeepsOldFormsBit;
+    private int PlaceColumnAndFile => ColumnAndFile & ~HeldInStringBit;
 
     /// <summary>Whether two positions are the same place, whichever reader read what is there.</summary>
-    public bool Equals(SourcePosition other) => PlaceLine == other.PlaceLine && _columnAndFile == other._columnAndFile;
+    public bool Equals(SourcePosition other) => PlaceLine == other.PlaceLine && PlaceColumnAndFile == other.PlaceColumnAndFile;
 
     /// <summary>A hash of the place.</summary>
-    public override int GetHashCode() => HashCode.Combine(PlaceLine, _columnAndFile);
+    public override int GetHashCode() => HashCode.Combine(PlaceLine, PlaceColumnAndFile);
 
     /// <summary>Makes a file's text known to positions once, for every node in it to use.</summary>
     /// <returns>Its number, or 0 when there is no room for another file, so that its positions have no file.</returns>

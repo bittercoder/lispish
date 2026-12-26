@@ -76,4 +76,26 @@ public class InterpolationTests
         var error = Assert.Throws<EvalException>(() => Eval("($ \"{(f}\")"));
         Assert.DoesNotContain("column", error.Detail);
     }
+
+    [Theory]
+    [InlineData("(println ($ \"{(5)}\"))")]
+    [InlineData("(let (a 1) ($ \"{(5)}\"))")]
+    [InlineData("(println (str \"x\") ($ \"{(\\\"a\\\")}\"))")]
+    [InlineData("(dotimes (i ($ \"{(5)}\")) i)")]
+    public void TheCodeAroundATemplateIsNotRewrittenForAnErrorInIt(string source)
+    {
+        using var evaluator = new Evaluator();
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalAll(source));
+
+        Assert.DoesNotContain("Did you mean:", DiagnosticRenderer.Render(error));
+    }
+
+    [Fact]
+    public void NoFixReplacesATemplateForTheCodeInIt()
+    {
+        using var evaluator = new Evaluator();
+        var read = (List)evaluator.EvalAll("(%read-interpolation \"{a}\")");
+
+        Assert.Null(Fix.Replace(read[1].Position, "b"));
+    }
 }

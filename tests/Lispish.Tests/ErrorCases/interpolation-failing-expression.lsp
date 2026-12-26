@@ -1,0 +1,1 @@
+(println ($ "Total: {(5)}"))

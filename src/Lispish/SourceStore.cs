@@ -41,9 +41,14 @@ public static class SourceStore
             ? source.Text[start..end]
             : null;
 
-    /// <summary>The source a position is in, and the offset of the position in it, if the text is still kept.</summary>
+    /// <summary>
+    /// The source a position is in, and the offset of the position in it, where what is there is written at it and the
+    /// text is still kept.
+    /// </summary>
     internal static (SourceText Source, int Offset)? TextFrom(SourcePosition at) =>
-        Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset ? (source, offset) : null;
+        !at.IsHeldInString && Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
+            ? (source, offset)
+            : null;
 
     /// <summary>The text a position is in, if it is still kept.</summary>
     public static SourceText? Find(SourcePosition at)

@@ -34,7 +34,7 @@
 
 ; def and defn refuse these too, but in words that are not Common Lisp's.
 (defn cl-check-name [form name hint]
-  (unless (symbol? name)
+  (unless (and (symbol? name) (not (.Contains (str name) ":")))
     (%syntax-error name "Wrong part" (str form ": " (pr-str name) " is not a name") "this is not a name" hint)))
 
 (defmacro defun [name parameters & body]

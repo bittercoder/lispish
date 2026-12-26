@@ -1,0 +1,13 @@
+error: Not a function
+  ┌─ interpolation-failing-expression.lsp:1:13
+  │
+1 │ (println ($ "Total: {(5)}"))
+  │             ^^^^^^^^^^^^^^ this is an Integer
+
+Only a function can be called, and the first item of a list is what is called.
+
+But this has the value:
+
+    5
+
+Parentheses always mean a call, so (5) calls 5. To give the value itself, write it without them: 5. To make a list of it, use (list 5) or '(5).

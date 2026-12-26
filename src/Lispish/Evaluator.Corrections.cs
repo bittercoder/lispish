@@ -331,7 +331,7 @@ public sealed partial class Evaluator
     private static System.Collections.Generic.List<List> EnclosingForms(SourcePosition at, bool itself = false)
     {
         var found = new System.Collections.Generic.List<List>();
-        if (!at.IsKnown || SourceStore.Find(at) is not { } source) return found;
+        if (!at.IsKnown || at.IsHeldInString || SourceStore.Find(at) is not { } source) return found;
 
         try
         {
