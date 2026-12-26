@@ -15,6 +15,18 @@ public sealed class PackageFactAttribute : FactAttribute
     }
 }
 
+/// <summary>As <see cref="PackageFactAttribute"/>, for a theory.</summary>
+public sealed class PackageTheoryAttribute : TheoryAttribute
+{
+    public PackageTheoryAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
+    {
+        SkipUnless = nameof(Feed.Supported);
+        SkipType = typeof(Feed);
+        Skip = "the SDK has no reference pack for this framework";
+    }
+}
+
 /// <summary>
 /// A folder holding a NuGet feed of two small packages, made for this run of the tests: Greeter depends on Words. Its
 /// nuget.config uses only that feed, and a package folder of its own, so the tests need no network and leave nothing.

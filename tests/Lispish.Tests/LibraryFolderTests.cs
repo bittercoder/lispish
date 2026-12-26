@@ -52,6 +52,22 @@ public class LibraryFolderTests(Feed feed) : IClassFixture<Feed>
         return suffix;
     }
 
+    // As lispish new makes it, but for the framework, as the feed has no other source of reference packs.
+    [PackageTheory]
+    [InlineData("library", "Pure", "1 test passed.")]
+    [InlineData("extension", "Sharp", "2 tests passed.")]
+    public void A_new_library_passes_its_tests_as_it_is_made(string kind, string suffix, string passed)
+    {
+        feed.AddAbstractions();
+        var name = $"{feed.Id}.{suffix}";
+        var errors = new StringWriter();
+        Assert.Equal(0, Lispish.New.Run(kind, Path.Combine(feed.Path, name), new StringWriter(), errors));
+        var csproj = Path.Combine(feed.Path, name, $"{name}.csproj");
+        File.WriteAllText(csproj, File.ReadAllText(csproj).Replace("net10.0", Framework));
+
+        Assert.Equal((0, passed, ""), feed.Lispish(name, ["test"]));
+    }
+
     [PackageFact]
     public void Test_runs_the_tests_of_a_library()
     {

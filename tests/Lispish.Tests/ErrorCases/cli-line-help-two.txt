@@ -6,6 +6,7 @@ usage: lispish                                     run the project here, or star
                                                    run the project that the folder's project.lsp describes
        lispish repl                                start the REPL
        lispish new console|web name                make a new project in a folder of that name
+       lispish new library|extension name          make a library: Lispish alone, or with C#
        lispish restore [--locked] [folder|project.lsp]
                                                    restore a project's packages, to run it with no .NET SDK
        lispish upgrade [--to version] [folder|project.lsp]

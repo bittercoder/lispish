@@ -141,3 +141,7 @@ cli-upgrade-no-deftest: title: the upgrade succeeds, and this records the notice
 cli-upgrade-no-deftest: location: the upgrade succeeds, and this records the notice it prints, which is no error
 cli-upgrade-no-deftest: caret: the upgrade succeeds, and this records the notice it prints, which is no error
 cli-upgrade-no-deftest: next-step: the upgrade succeeds, and this records the notice it prints, which is no error
+cli-new-library-bad-name: location: the fault is in the command line, so there is no source to show
+cli-new-library-bad-name: caret: the fault is in the command line, so there is no source to show
+cli-new-library-reserved: location: the fault is in the command line, so there is no source to show
+cli-new-library-reserved: caret: the fault is in the command line, so there is no source to show

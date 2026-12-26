@@ -150,4 +150,41 @@ public sealed class NewTests : IDisposable
         Assert.Contains("error: " + title, errors);
         Assert.False(Directory.Exists(At(name)));
     }
+
+    [Theory]
+    [InlineData("library", "Acme.Strings", "acme/strings.lsp", "tests/strings.lsp")]
+    [InlineData("library", "words", "words.lsp", "tests/words.lsp")]
+    [InlineData("extension", "Acme.Strings", "Shouting.cs,acme/strings.lsp", "tests/strings.lsp")]
+    public void Makes_the_files_of_a_library(string kind, string name, string sources, string test)
+    {
+        var (code, output, errors) = New(kind, name);
+
+        Assert.Equal((0, ""), (code, errors));
+        Assert.StartsWith($"Made a library in {name}.", output);
+        Assert.Contains("lispish pack", output);
+        Assert.Equal(
+            new[] { ".gitignore", "README.md", $"{name}.csproj", test }.Concat(sources.Split(','))
+                .Order(StringComparer.Ordinal),
+            Directory.GetFiles(At(name), "*", SearchOption.AllDirectories)
+                .Select(f => Path.GetRelativePath(At(name), f).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        Assert.Empty(LibraryCheck.Run(At(name)));
+    }
+
+    [Theory]
+    [InlineData("library", "Acme..Strings", "Not a library name")]
+    [InlineData("library", "Acme.1st", "Not a library name")]
+    [InlineData("extension", "Acme.true value", "Not a library name")]
+    [InlineData("library", "true", "Not a library name")]
+    [InlineData("library", "Lispish.Extra", "Reserved library name")]
+    [InlineData("library", "lispish", "Reserved library name")]
+    [InlineData("library", "Tests.Extra", "Not a library name")]
+    [InlineData("extension", "bin", "Not a library name")]
+    public void A_name_that_a_library_cannot_have_makes_nothing(string kind, string name, string title)
+    {
+        var (code, _, errors) = New(kind, name);
+
+        Assert.Equal(1, code);
+        Assert.StartsWith($"error: {title}", errors);
+        Assert.False(Directory.Exists(At(name)));
+    }
 }
