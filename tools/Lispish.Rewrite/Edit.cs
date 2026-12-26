@@ -11,7 +11,7 @@ internal sealed record Insert(string Text) : Piece;
 
 internal sealed record Move(int Start, int End) : Piece;
 
-/// <summary>A line break, indented two past where the anchor ends up.</summary>
+/// <summary>A line break, indented two past where the anchor ends up. <see cref="Indentation"/> places it.</summary>
 internal sealed record NewLine(int Anchor) : Piece;
 
 internal sealed record Edit(int Start, int End, Category Category, IReadOnlyList<Piece> Pieces)
@@ -27,28 +27,18 @@ internal static class Edits
 
     public static string Apply(string text, IReadOnlyList<Edit> edits)
     {
-        var lines = new LineMap(text);
         var result = new StringBuilder();
         var at = 0;
         foreach (var edit in InOrder(edits))
         {
             result.Append(text, at, edit.Start - at);
             foreach (var piece in edit.Pieces)
-            {
-                switch (piece)
+                result.Append(piece switch
                 {
-                    case Insert insert:
-                        result.Append(insert.Text);
-                        break;
-                    case Move move:
-                        result.Append(text, move.Start, move.End - move.Start);
-                        break;
-                    case NewLine line:
-                        result.Append('\n').Append(' ', lines.At(line.Anchor).Column + 1);
-                        break;
-                }
-            }
-
+                    Insert insert => insert.Text,
+                    Move move => text[move.Start..move.End],
+                    _ => throw new InvalidOperationException("a line break has not been placed")
+                });
             at = edit.End;
         }
 

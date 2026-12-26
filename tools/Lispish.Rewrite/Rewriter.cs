@@ -37,8 +37,8 @@ internal sealed partial class Rewriter
         rewriter.ReportProse(nodes);
         rewriter.ReportCommonLispInput(nodes);
 
-        return new Rewritten(
-            Edits.Apply(code, rewriter._edits), rewriter._edits, [.. rewriter._notes.OrderBy(n => n.Offset)]);
+        var edits = Indentation.Apply(code, nodes, comments, rewriter._edits);
+        return new Rewritten(Edits.Apply(code, edits), edits, [.. rewriter._notes.OrderBy(n => n.Offset)]);
     }
 
     public static bool RequiresCommonLisp(Node node) =>
