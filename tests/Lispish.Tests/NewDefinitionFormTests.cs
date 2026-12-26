@@ -53,4 +53,40 @@ public class NewDefinitionFormTests
             (defn add [a b] (+ a b))
         """.ReplaceLineEndings("\n"),
         Rendered("(def (add a b) (+ a b))"));
+
+    [Theory]
+    [InlineData("(defn add [a b] (+ a b)) (add 1 2)", "3")]
+    [InlineData("(defn add (a b) (+ a b)) (add 1 2)", "3")]
+    [InlineData("(defn add \"Adds.\" [a b] (+ a b)) (add 1 2)", "3")]
+    [InlineData("(defn f [a &key (b 2)] (+ a b)) (f 1 :b 3)", "4")]
+    [InlineData("(defn f [] \"just this\") (f)", "\"just this\"")]
+    [InlineData("(defn count-down [n] (if (> n 0) (count-down (dec n)) n)) (count-down 100000)", "0")]
+    [InlineData("(define (f) (defn g [] 1) (g)) (f)", "1")]
+    [InlineData("(defn-async f [a] a) (.Result (f 5))", "5")]
+    [InlineData("(defn-async f \"doc\" [a] (await (System.Threading.Tasks.Task:FromResult a))) (.Result (f 5))", "5")]
+    public void DefnDefinesAFunction(string code, string result) => Assert.Equal(result, Eval(code));
+
+    [Theory]
+    [InlineData("(defn f \"Adds.\" [a] a)")]
+    [InlineData("(defn f [a] \"Adds.\" a)")]
+    [InlineData("(defn-async f \"Adds.\" [a] a)")]
+    [InlineData("(define f (fn [a] \"Adds.\" a))")]
+    public void TheDocstringIsKept(string code)
+    {
+        using var evaluator = new Evaluator();
+        evaluator.EvalAll(code);
+
+        Assert.Equal("Adds.", evaluator.DocOf("f"));
+    }
+
+    [Theory]
+    [InlineData("(defn (f a) a)", "defn expects (defn name [parameter...] body...)")]
+    [InlineData("(defn f a)", "defn expects (defn name [parameter...] body...)")]
+    [InlineData("(defn f [a])", "defn expects (defn name [parameter...] body...)")]
+    public void AMisshapenDefnSaysHowItIsWritten(string code, string message)
+    {
+        using var evaluator = new Evaluator();
+
+        Assert.Equal(message, Assert.Throws<EvalException>(() => evaluator.EvalAll(code)).Detail);
+    }
 }

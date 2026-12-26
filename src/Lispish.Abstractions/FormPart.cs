@@ -71,7 +71,10 @@ internal enum PartSpecial
     Quoted,
 
     /// A keyword or a word that is written as the part's name is, as a macro's shape may ask for.
-    Literal
+    Literal,
+
+    /// A string that may be left out though parts that must be written follow it, as the doc of defn.
+    Docstring
 }
 
 // How a part is found among what is written.
