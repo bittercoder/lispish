@@ -333,17 +333,22 @@ internal static class Packages
         if (result is null || !HasSdk(host, directory)) throw NoSdk();
 
         var said = result.Value.Output + result.Value.Errors;
-        var reasons = said.Split('\n')
-            .Where(line => line.Contains(": error ", StringComparison.Ordinal))
-            .Select(line => WithoutProject(line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Trim()))
-            // What NuGet leaves MSBuild to say of a reference that it could not read.
-            .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
-                ? "NuGet could not read an id or a version, and did not say which"
-                : reason)
-            .Distinct()
-            .ToArray();
+        var reasons = Reasons(said);
         throw new PackageException(reasons.Length > 0 ? string.Join("; ", reasons) : said.Trim()) { Hint = CheckHint };
     }
+
+    // The errors among what dotnet printed, without the project that each was for.
+    internal static string[] Reasons(string said) => said.Split('\n')
+        .Where(line => line.Contains(": error ", StringComparison.Ordinal))
+        .Select(line => WithoutProject(line[(line.IndexOf(": error ", StringComparison.Ordinal) + 2)..].Trim()))
+        // An error with no code, as the .NET 10 SDK has for a version that it cannot read.
+        .Select(reason => reason.StartsWith("error : ", StringComparison.Ordinal) ? reason["error : ".Length..] : reason)
+        // What NuGet leaves MSBuild to say of a reference that it could not read.
+        .Select(reason => reason.StartsWith("error MSB4181", StringComparison.Ordinal)
+            ? "NuGet could not read an id or a version, and did not say which"
+            : reason)
+        .Distinct()
+        .ToArray();
 
     // MSBuild ends a line with the project it was building, in brackets. A version range has brackets too.
     private static string WithoutProject(string reason) =>

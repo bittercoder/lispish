@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- The editor knows the names that a top-level `import` gives to types: completion, also of members after `Alias:` and
+  `Alias.`, hover, go to definition, references, rename, the outline and colouring, in the file and in files that
+  `require` it.
+
 ### Fixed
 
 - `reflect` and `import`, when a macro's template writes them, read a type alias where the macro is defined, as `new`,
@@ -12,6 +18,9 @@
   `defclass`, `definterface`, `reify`, `defexception`, `defunion`, type arguments such as `.OfType<Name>`, the
   extension methods that an `import` brings, `defmethod` and `match` with a record. A name that a module's macro writes,
   as in `Name.Member`, is read in the module.
+- Completing after a value such as a `List`, which has a method that returns a nested generic type, failed in the
+  editor with an internal error.
+- A package that can't be restored with the .NET 10 SDK no longer has `error : ` in front of the reason.
 - `(method Name (this) Type)` in a `definterface`, which is how `defclass` writes a method, now says how an interface
   writes it.
 - `as` with a ref struct, such as `System.Span<System.Int32>`, or with `System.Void`, and a value that doesn't fit, is
