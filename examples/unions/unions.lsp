@@ -6,7 +6,7 @@
   (rect width height)
   (dot))
 
-(define (area s)
+(defn area [s]
   (match s
     (circle r) (* 3 r r)
     (rect w h) (* w h)
@@ -17,11 +17,11 @@
   (ok value)
   (failure reason))
 
-(define (parse-age text)
+(defn parse-age [text]
   (try (ok (int:Parse text))
     (catch System.FormatException e (failure (str text " is not a number")))))
 
-(define (describe r)
+(defn describe [r]
   (match r
     (ok age) (str "age " age)
     (failure why) why))
@@ -29,13 +29,13 @@
 ; A union of types that already exist, as C# 15's union makes. It needs .NET 11, and C# code can use it too.
 (defunion IntOrText long string)
 
-(define (size u)
+(defn size [u]
   (match u
     (long n) n
     (string s) (count s)))
 
 ; Any value can be matched by its type, as typecase does in Common Lisp.
-(define (kind x)
+(defn kind [x]
   (match x
     (long n) "a whole number"
     (string s) "text"
@@ -45,7 +45,7 @@
 ; A union can be a struct, as C#'s is, and have members of its own. It keeps a whole number as one, without boxing it.
 (defunion Amount :struct long double
   (:members
-   (method Describe (this) string
+   (method Describe [this] string
      (match this
        (long n) (str n " whole")
        (double d) (str d " fractional")))))
@@ -55,7 +55,7 @@
 (defclass Car (:extends Vehicle))
 (defclass Bike (:extends Vehicle))
 
-(define (wheels v)
+(defn wheels [v]
   (match v
     (Car c) 4
     (Bike b) 2))
