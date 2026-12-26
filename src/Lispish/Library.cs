@@ -213,7 +213,7 @@ internal sealed partial class Library
     }
 
     // How well a folder of a package suits the .NET that is running, or null if it does not.
-    private static (int, Version)? Rank(string framework) =>
+    internal static (int, Version)? Rank(string framework) =>
         FrameworkFolder().Match(framework) is { Success: true } match
         && Version.Parse(match.Groups["version"].Value) is var version
             ? match.Groups["standard"].Success ? (0, version)

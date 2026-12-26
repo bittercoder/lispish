@@ -32,7 +32,7 @@ public class LibraryFolderNamesTests
         Assets(library);
     }
 
-    private static void Assets(TempWorkspace library) => library.Write("obj/project.assets.json", new JsonObject
+    private static void Assets(TempWorkspace library, string obj = "obj") => library.Write(obj + "/project.assets.json", new JsonObject
     {
         ["targets"] = new JsonObject { ["net10.0"] = new JsonObject() },
         ["libraries"] = new JsonObject(),
@@ -109,5 +109,82 @@ public class LibraryFolderNamesTests
         using var library = Library(Csproj.Replace("<PackageReference Include=\"lispish.abstractions\" Version=\"0.5.0\" />", ""));
 
         Assert.Equal(["'shout' is not defined", "'shuot' is not defined"], Said(library));
+    }
+
+    private static void Age(TempWorkspace library, string output, int minutes) => File.SetLastWriteTimeUtc(
+        Path.Combine(library.Path, output, "acme.strings.dll"), DateTime.UtcNow.AddMinutes(-minutes));
+
+    [Theory]
+    [InlineData("bin/Debug/net10.0", "bin/Release/net10.0")]
+    [InlineData("bin/Release/net10.0", "bin/Debug/net10.0")]
+    public void TheLatestBuildIsTheOneRead(string before, string after)
+    {
+        using var library = Library();
+        Build(library, before, "shuot");
+        Age(library, before, 5);
+        Build(library, after, "shout");
+
+        Assert.Equal(["'shuot' is not defined"], Said(library));
+    }
+
+    [Fact]
+    public void OfSeveralFrameworksTheOneThatWouldBeLoadedIsRead()
+    {
+        using var library = Library(Csproj.Replace("<TargetFramework>net10.0</TargetFramework>",
+            "<TargetFrameworks>net10.0;netstandard2.0</TargetFrameworks>"));
+        Build(library, "bin/Debug/net10.0", "shout");
+        Age(library, "bin/Debug/net10.0", 1);
+        Build(library, "bin/Debug/netstandard2.0", "shuot");
+
+        Assert.Equal(["'shuot' is not defined"], Said(library));
+    }
+
+    [Fact]
+    public void AFrameworkThatIsNoLongerTargetedIsNotRead()
+    {
+        using var library = Library(Csproj.Replace("net10.0", "netstandard2.0"));
+        Build(library, "bin/Debug/net10.0", "shuot");
+        Age(library, "bin/Debug/net10.0", 5);
+        Build(library, "bin/Debug/netstandard2.0", "shout");
+
+        Assert.Equal(["'shuot' is not defined"], Said(library));
+    }
+
+    [Fact]
+    public void TheAssemblyMayHaveANameOfItsOwn()
+    {
+        using var library = Library(Csproj.Replace("</PropertyGroup>", "<AssemblyName>Other</AssemblyName></PropertyGroup>"));
+        Build(library, adds: "shout");
+        var bin = Path.Combine(library.Path, "bin/Debug/net10.0");
+        File.Move(Path.Combine(bin, "acme.strings.dll"), Path.Combine(bin, "Other.dll"));
+
+        Assert.Equal(["'shuot' is not defined"], Said(library));
+    }
+
+    [Fact]
+    public void ABuildInAnArtifactsFolderIsRead()
+    {
+        using var library = new TempWorkspace(("strings/acme.strings.csproj", Csproj));
+        LibraryFixture.Built(Path.Combine(library.Path, "artifacts/bin/acme.strings/debug/acme.strings.dll"),
+            new TestLibrary("acme.strings", new Dictionary<string, string>())
+            {
+                Extensions = [typeof(object)], Adds = ["shout"]
+            });
+        Assets(library, "artifacts/obj/acme.strings");
+
+        Assert.Equal(["'shuot' is not defined"], Said(library, file: "strings/acme/strings.lsp"));
+    }
+
+    [Fact]
+    public void ARebuildIsReadAgain()
+    {
+        using var library = Library();
+        Build(library, adds: "shuot");
+        Age(library, "bin/Debug/net10.0", 5);
+        Assert.Equal(["'shout' is not defined"], Said(library));
+
+        Build(library, adds: "shout");
+
+        Assert.Equal(["'shuot' is not defined"], Said(library));
     }
 }
