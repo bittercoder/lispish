@@ -473,7 +473,7 @@ public readonly record struct SourcePosition
     // The line's top bit, which neither a file's number nor an entry's reaches.
     private const int KeepsOldFormsBit = int.MinValue;
 
-    // The column's top bit, which no column reaches.
+    // Taken from the column, which is therefore recorded only up to half of what its bits would hold.
     private const int HeldInStringBit = 1 << (ColumnBits - 1);
     private const int MaxColumn = HeldInStringBit - 1;
 
