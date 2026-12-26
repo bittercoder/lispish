@@ -262,6 +262,28 @@ public sealed class LibraryTests : IDisposable
     }
 
     [Fact]
+    public void A_module_name_that_a_package_uses_inside_is_free_for_the_program_and_other_packages()
+    {
+        TestLibrary Inner(string name) => Library(name + "Inner",
+            ("acme/util.lsp", $"(module acme.util (export u)) (define (u) \"{name}\")"));
+        TestLibrary Outer(string name, TestLibrary inner) => Library(name,
+            ($"acme/{name}.lsp", $"(module acme.{name} (export f)) (require acme.util :refer (u)) (define (f) (u))")) with
+        {
+            Needs = [inner.Id]
+        };
+        var (one, two) = (Inner("one"), Inner("two"));
+        var (first, second) = (Outer("one", one), Outer("two", two));
+        _folder.Write("app/acme/util.lsp", "(module acme.util (export u)) (define (u) \"mine\")");
+        var run = Run("""
+            (require acme.util :as u)
+            (require acme.one :as a)
+            (require acme.two :as b)
+            (say (str (u/u) (a/f) (b/f)))
+            """, [first, second, one, two], listed: [first, second]);
+        Assert.Equal((0, "mineonetwo", ""), run);
+    }
+
+    [Fact]
     public void A_copy_of_a_package_is_made_again_whole_when_the_package_is_rebuilt()
     {
         TestLibrary Built(string said) => Library("Built", ("acme/a.lsp", "(module acme.a (export a))"),

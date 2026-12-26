@@ -9,7 +9,7 @@ public sealed partial class Evaluator
     private readonly Dictionary<Loading, Requirement> _awaited = [];
 
     // The file that declared each module's name, so that two files cannot be the same module. Guarded by the gate.
-    private readonly Dictionary<string, string> _moduleNames = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Package, string Name), string> _moduleNames = [];
 
     private sealed class Requirement
     {

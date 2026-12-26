@@ -25,11 +25,13 @@ public sealed partial class Evaluator
             throw new EvalException(
                 $"module {name.Name}: names that start lispish. are reserved for the modules that ship with Lispish", name.Position);
 
+        // A package's names are its own, apart from the program's and from other packages'.
+        var key = (PackagePath.Is(path) ? PackagePath.Split(path).Id : "", name.Name);
         lock (_gate)
         {
-            if (_moduleNames.TryGetValue(name.Name, out var other) && other != path)
+            if (_moduleNames.TryGetValue(key, out var other) && other != path)
                 throw new EvalException($"module {name.Name} is already declared by {other}", name.Position);
-            _moduleNames[name.Name] = path;
+            _moduleNames[key] = path;
         }
 
         return new ModuleHeader(name.Name, exports, name.Position);
@@ -72,7 +74,7 @@ public sealed partial class Evaluator
     /// <summary>The names of the modules that have been loaded, in order.</summary>
     internal string[] LoadedModuleNames()
     {
-        lock (_gate) return [.. _moduleNames.Keys.Order(StringComparer.Ordinal)];
+        lock (_gate) return [.. _moduleNames.Keys.Select(k => k.Name).Distinct().Order(StringComparer.Ordinal)];
     }
 
     /// <summary>What the module reached through an alias at the top level exports, for completion.</summary>
@@ -89,7 +91,10 @@ public sealed partial class Evaluator
     {
         if (name is null) { _replScope = null; return; }
         Module? found;
-        lock (_gate) found = _required.Values.FirstOrDefault(r => r.Module?.Name == name)?.Module;
+        // The program's own module of a name comes before a package's.
+        lock (_gate)
+            found = _required.Values.Select(r => r.Module).Where(m => m?.Name == name)
+                .OrderBy(m => PackagePath.Is(m!.Path)).FirstOrDefault();
         _replScope = (found ?? throw new EvalException($"in-module: no module named {name} has been loaded", default)).Scope;
     }
 
