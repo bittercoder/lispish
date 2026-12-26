@@ -9,7 +9,10 @@ internal enum ReaderCapabilities
     Parinfer = 2,
     Formatting = 4,
     Highlighting = 8,
-    All = BracketCompletion | Parinfer | Formatting | Highlighting
+
+    /// <summary>A fix may write s-expressions into the text.</summary>
+    SourceFixes = 16,
+    All = BracketCompletion | Parinfer | Formatting | Highlighting | SourceFixes
 }
 
 /// <summary>A place in a text that reading has got to.</summary>
@@ -35,6 +38,12 @@ internal interface ILispReader
 
     /// <summary>Where the expression that starts at an index ends, or null if there is none to read there.</summary>
     int? EndOfExpression(string text, int start);
+
+    /// <summary>
+    /// The prefix or bracket that the form at an offset was written with, where that may be one of several ways to
+    /// write it, such as [ or ~. Otherwise null.
+    /// </summary>
+    string? Spelling(string text, int offset) => null;
 
     /// <summary>Whether the text stopped part way through a form, so that more of it may be to come.</summary>
     bool IsIncomplete(ParseException error) => error.Kind == ParseErrorKind.Incomplete;

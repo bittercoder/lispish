@@ -77,6 +77,19 @@ public class ToyReaderTests : IClassFixture<ToyReaderTests.Registered>, IDisposa
     }
 
     [Fact]
+    public void NoFixWritesSExpressionsIntoItsText()
+    {
+        _folder.Write("toy/lines.lsp", "(module toy.lines)");
+        var main = _folder.Write("main.lsp", "(require toy.lines)\nprintn 1\n");
+        using var evaluator = new Evaluator();
+
+        var error = Assert.Throws<EvalException>(() => evaluator.EvalFile(main));
+
+        Assert.Contains("println", DiagnosticRenderer.Render(error));
+        Assert.Empty(error.Diagnostic.Fixes);
+    }
+
+    [Fact]
     public void ToolsThatItDoesNotSupportLeaveItsTextAlone()
     {
         const string text = "(require toy.lines)\nprintln (a\n";

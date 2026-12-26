@@ -22,7 +22,8 @@ internal static class FixEdits
     /// <summary>A fix that changes one name, or keyword, at a position. Null if it is not written there.</summary>
     public static Fix? Rename(SourcePosition at, string written, string meant, Confidence confidence)
     {
-        if (SourceStore.TextFrom(at) is not var (source, offset)) return null;
+        if (SourceStore.TextFrom(at) is not var (source, offset) || !SourceReading.TakesFixes(source, offset))
+            return null;
         var text = source.Text;
         while (offset < text.Length && (text[offset] is '(' or '[' || char.IsWhiteSpace(text[offset]))) offset++;
 
@@ -43,8 +44,11 @@ internal static class FixEdits
     }
 
     /// <summary>A fix that adds a line, such as a require, at a position that starts a line.</summary>
-    public static Fix Insert(SourcePosition at, string text, string title, Confidence confidence) =>
-        new(title, [new Edit(at, 0, text)], confidence);
+    public static Fix? Insert(SourcePosition at, string text, string title, Confidence confidence) =>
+        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
+        && !SourceReading.TakesFixes(source, offset)
+            ? null
+            : new(title, [new Edit(at, 0, text)], confidence);
 
     /// <summary>
     /// A fix that makes the form written at a position into another, changing as little of the text as will do it, so
@@ -53,7 +57,7 @@ internal static class FixEdits
     public static Fix? Rewrite(
         SourcePosition at, SExprBase written, SExprBase corrected, string title, Confidence confidence)
     {
-        if (SourceStore.TextFrom(at) is not var (source, start)
+        if (SourceStore.TextFrom(at) is not var (source, start) || !SourceReading.TakesFixes(source, start)
             || Parser.EndOfExpression(source, start) is not { } end)
             return null;
 

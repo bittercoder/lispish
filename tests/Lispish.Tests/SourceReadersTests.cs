@@ -50,6 +50,24 @@ public class SourceReadersTests : IClassFixture<SourceReadersTests.Registered>
         Assert.Equal("(f ~a)", form.ToSyntax());
     }
 
+    [Theory]
+    [InlineData("~@x", "~@")]
+    [InlineData(",@x", ",@")]
+    [InlineData("~x", "~")]
+    [InlineData(",x", ",")]
+    [InlineData("[x]", "[")]
+    [InlineData("#(x)", null)]
+    [InlineData("x", null)]
+    public void TheReaderSaysHowAFormWasWritten(string text, string? spelling) =>
+        Assert.Equal(spelling, ((ILispReader)Readers.Lispish).Spelling(text, 0));
+
+    [Fact]
+    public void AnotherReaderNeedNotSayHowAFormWasWritten()
+    {
+        Assert.Null(((ILispReader)new CountingReader()).Spelling("[x]", 0));
+        Assert.Null(Readers.CommonLisp.Spelling("~x", 0));
+    }
+
     [Fact]
     public void AnEntryKeepsTheReaderItWasReadWith()
     {

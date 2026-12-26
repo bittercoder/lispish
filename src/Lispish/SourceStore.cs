@@ -30,9 +30,11 @@ public static class SourceStore
         }
     }
 
-    // The source of the expression that starts at a position, or null if the source is not available.
+    // The source of the expression that starts at a position, for a fix to replace. Null if the source is not available,
+    // or takes no fixes.
     internal static string? ExpressionAt(SourcePosition at) =>
-        TextFrom(at) is var (source, start) && Parser.EndOfExpression(source, start) is { } end
+        TextFrom(at) is var (source, start) && SourceReading.TakesFixes(source, start)
+        && Parser.EndOfExpression(source, start) is { } end
             ? source.Text[start..end]
             : null;
 

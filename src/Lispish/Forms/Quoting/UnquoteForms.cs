@@ -63,13 +63,10 @@ file static class Prefix
 {
     // ~ and ~@ are the other way to write , and ,@, so an error names the one that was written.
     public static string WrittenAt(SourcePosition at, string comma) =>
-        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset && source.Text[offset] == '~'
-            ? comma.Replace(',', '~')
-            : comma;
+        SourceReading.SpellingAt(at) is ['~', ..] ? comma.Replace(',', '~') : comma;
 
     public static IReadOnlyList<Fix> Removal(SourcePosition at, string prefix) =>
-        SourceStore.Find(at) is { } source && Fix.OffsetOf(source.Text, at) is { } offset
-        && source.Text.AsSpan(offset).StartsWith(prefix)
+        SourceReading.SpellingAt(at) == prefix
             ? [new Fix($"Remove the {prefix}", [new Edit(at, prefix.Length, "")], Confidence.Suggestion)]
             : [];
 }

@@ -247,7 +247,7 @@ public sealed partial class Evaluator
         var require = $"(require {Written(module, at)} {how})";
         var fix = FixEdits.Insert(
             RequirePlace(at), require + "\n", $"Add {require}", Confidence.Likely);
-        return ($"The module {module.Name} exports {member}: {require}", [fix]);
+        return ($"The module {module.Name} exports {member}: {require}", fix is null ? [] : [fix]);
     }
 
     // The start of the file, or of the line after the module form that has to come first.

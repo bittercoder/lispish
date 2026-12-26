@@ -70,6 +70,20 @@ public static partial class Parser
             }
         }
 
+        public string? Spelling(string text, int offset)
+        {
+            var rest = text.AsSpan(offset);
+            return rest switch
+            {
+                [',', '@', ..] => ",@",
+                ['~', '@', ..] when dialect == Dialect.Lispish => "~@",
+                [',', ..] => ",",
+                ['~', ..] when dialect == Dialect.Lispish => "~",
+                ['[', ..] => "[",
+                _ => null
+            };
+        }
+
         public Diagnostic Describe(ParseException error) => ParseDiagnostics.Describe(error);
     }
 }
