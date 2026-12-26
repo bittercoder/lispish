@@ -273,7 +273,7 @@ src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"Cannot bind {name.
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException( $"symbol: a name cannot hold spaces, brackets, quotes or semicolons, got {name.ToSyntax()}", default)
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException("symbol: a name cannot be empty", default)
 src/Lispish/Evaluator.Symbols.cs | throw new EvalException($"symbol: expected a string, got {other.ToSyntax()}", default)
-src/Lispish/Evaluator.TopLevel.cs | throw new EvalException( "await: cannot wait here, as this file was loaded by a function; load or require it at the top level", list.Position)
+src/Lispish/Evaluator.TopLevel.cs | throw new EvalException( "await: cannot wait here, as this file was loaded by a function; load or require it at the top level", expr.Position)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail( $"{DotNet.NameOf(type)} is {(type.IsInterface ? "an interface" : "sealed")}, " + "so it cannot be extended", clause[1])
 src/Lispish/Evaluator.TypeReader.cs | throw Fail("a class extends one class", clause)
 src/Lispish/Evaluator.TypeReader.cs | throw Fail("an interface cannot have a field", field)
