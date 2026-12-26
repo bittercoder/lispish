@@ -52,9 +52,9 @@ public sealed partial class Evaluator
             if (signature is not List { Count: 2 or 3 } pair
                 || pair.Count == 3 && pair[2] is not StringValue
                 || pair[0] is not Symbol { Package: null } function || BindingList.Of(pair[1]) is not { } parameters)
-                throw new EvalException(
-                    $"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
-                    signature.Position);
+                throw Misshapen($"defprotocol: expected (function [parameter...]), got {signature.ToSyntax()}",
+                    signature, "this is not a function of the protocol",
+                    "Write each function as its name and its parameters, as in (show [x]).");
             if (parameters.IsEmpty)
                 throw new EvalException(
                     $"defprotocol: {function.Name} needs at least one parameter", signature.Position);
@@ -96,8 +96,9 @@ public sealed partial class Evaluator
         {
             if (clause is not List { Count: >= 3 } method
                 || method[0] is not Symbol { Package: null } name || BindingList.Of(method[1]) is not { } parameters)
-                throw new EvalException(
-                    $"extend: expected (function [parameter...] body...), got {clause.ToSyntax()}", clause.Position);
+                throw Misshapen($"extend: expected (function [parameter...] body...), got {clause.ToSyntax()}",
+                    clause, "this does not implement a function",
+                    "Write each one as its name, its parameters and a body, as in (show [x] x).");
 
             var function = protocol.Functions.FirstOrDefault(f => f.Name == name.Name)
                 ?? throw new EvalException(
@@ -129,4 +130,10 @@ public sealed partial class Evaluator
         foreach (var (function, method) in methods) function.Add(method);
         return form[1];
     }
+
+    private static EvalException Misshapen(string message, SExprBase wrong, string label, string hint) =>
+        new(message, wrong.Position)
+        {
+            Explain = _ => new Diagnostic("Wrong part") { Primary = new Label(default, label), Hint = hint }
+        };
 }

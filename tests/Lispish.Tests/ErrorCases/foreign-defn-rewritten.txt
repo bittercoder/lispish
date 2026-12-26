@@ -1,11 +1,11 @@
 error: Unbound symbol
   ┌─ foreign-defn-rewritten.lsp:1:2
   │
-1 │ (defn add [a b] "Adds." (+ a b))
-  │  ^^^^ nothing is named defn
+1 │ (defun add [a b] "Adds." (+ a b))
+  │  ^^^^^ nothing is named defun
 
-Lispish defines a function with define.
+Lispish defines a function with defn.
 
 Did you mean:
 
-    (define (add a b) "Adds." (+ a b))
+    (defn add [a b] "Adds." (+ a b))

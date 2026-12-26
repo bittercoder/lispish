@@ -1,11 +1,11 @@
 error: Unbound symbol
   ┌─ unbound-clojure-defn.lsp:1:2
   │
-1 │ (defn add (a b) (+ a b))
-  │  ^^^^ nothing is named defn
+1 │ (defn- add [a b] (+ a b))
+  │  ^^^^^ nothing is named defn-
 
-Lispish defines a function with define.
+Lispish defines a function with defn.
 
 Did you mean:
 
-    (define (add a b) (+ a b))
+    (defn add [a b] (+ a b))

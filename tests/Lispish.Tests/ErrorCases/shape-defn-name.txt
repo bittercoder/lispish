@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-defn-name.lsp:1:7
+  │
+1 │ (defn "add" [a b] (+ a b))
+  │       ^^^^^ this is not a name
+
+defn is written:
+
+    (defn name [doc] [parameter...] body...)
+
+For example: (defn add [a b] (+ a b))

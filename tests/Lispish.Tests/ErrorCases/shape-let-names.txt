@@ -1,0 +1,11 @@
+error: Wrong part
+  ┌─ shape-let-names.lsp:1:6
+  │
+1 │ (let x x)
+  │      ^ this is not a list of names and values
+
+let is written:
+
+    (let [name value...] body...)
+
+For example: (let [x 1 y 2] (+ x y))

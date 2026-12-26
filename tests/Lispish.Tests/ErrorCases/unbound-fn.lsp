@@ -1,1 +1,1 @@
-(map (fn (x) x) (list 1))
+(map (func (x) x) (list 1))

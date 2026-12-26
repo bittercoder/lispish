@@ -6,4 +6,4 @@ error: Missing part
 
 extend is written:
 
-    (extend type protocol (function (parameter...) body...)...)
+    (extend type protocol (function [parameter...] body...)...)

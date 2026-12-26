@@ -113,18 +113,18 @@ public class QuickFixTests
     }
 
     [Theory]
-    [InlineData("(defn add [a b] (+ a b))", "(define (add a b) (+ a b))")]
-    [InlineData("(defun f (x) x)", "(define (f x) x)")]
+    [InlineData("(defun add [a b] (+ a b))", "(defn add [a b] (+ a b))")]
+    [InlineData("(defun f (x) x)", "(defn f [x] x)")]
     public void AnotherLispsDefinitionIsOneWarningThatRewritesIt(string text, string corrected)
     {
         var (message, titles, fixedText) = Warned(text, "undefined-symbol");
-        Assert.Contains("Write (define (", message);
+        Assert.Contains("Write (defn ", message);
         Assert.Equal(corrected, fixedText);
         Assert.Single(Messages(text));
     }
 
     [Theory]
-    [InlineData("(print (let ((x 1)) x))", "(print (let (x 1) x))")]
+    [InlineData("(print (let ((x 1)) x))", "(print (let [x 1] x))")]
     [InlineData("(print (if true then 1 else 2))", "(print (if true 1 2))")]
     public void ABadShapeIsWarnedOfAsItFailsWhenRunAndIsFixed(string text, string corrected)
     {
@@ -136,7 +136,6 @@ public class QuickFixTests
     }
 
     [Theory]
-    [InlineData("(let [x 1] x)", "[ ] does not make a list")]
     [InlineData("(print (if 1 2 3 4))", "this is one more than if takes")]
     [InlineData("(print (lambda x x))", "this is not a list of parameters")]
     [InlineData("(print (cond ((= 1 1) 2)))", "this test has no result")]

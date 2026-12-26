@@ -1,1 +1,1 @@
-(define double (fn (x) (* x 2)))
+(def double (func [x] (* x 2)))

@@ -51,7 +51,7 @@ public class NamesTests
 
     [Fact]
     public void TakesTheOtherQueryOptions() => Assert.Equal(
-        ["#<special-form defclass>", "#<special-form defexception>"],
+        ["#<special-form def>", "#<special-form defclass>"],
         Items("(names :special-form :match \"def\" :skip 0 :limit 2)"));
 
     [Theory]

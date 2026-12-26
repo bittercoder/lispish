@@ -33,6 +33,13 @@ public class OtherFormTests
     [InlineData("(def-twice width 21) (+ width 1)", "43")]
     public void TheyEvaluate(string source, string result) => Assert.Equal(result, Run(source));
 
+    [Theory]
+    [InlineData("(with-all [x 1 y 2] (+ x y))", "3")]
+    [InlineData("(with-all [] 1)", "1")]
+    [InlineData("(def a (atom 0)) (for-range [i 0 3] (swap! a + i)) @a", "3")]
+    [InlineData("(def-twice width 21) (for-range [i 0 2 ] (then [i width]))", "#(2 42)")]
+    public void ABindingListMayBeAVector(string source, string result) => Assert.Equal(result, Run(source));
+
     // What the docs say of editing help, through the public surface alone.
     [Fact]
     public void TheEvaluatorsOwnFormatterIndentsTheBody() => Assert.Equal(

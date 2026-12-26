@@ -115,7 +115,7 @@ internal sealed partial class Server
             var name = written is null ? null : Evaluator.Unprefixed(written);
             if (name is not null)
             {
-                if (name is "defn" or "defun" && !defined.Contains(name))
+                if (name == "defun" && !defined.Contains(name))
                 {
                     OtherDefinition(list, name);
                     return;
@@ -175,7 +175,7 @@ internal sealed partial class Server
             foreach (var item in list) Walk(item, inside, at++ >= steps);
         }
 
-        // (defn name [a b] body) or (defun name (a b) body), which is one mistake, so nothing inside it is reported.
+        // (defun name (a b) body), which is one mistake, so nothing inside it is reported.
         void OtherDefinition(List list, string word)
         {
             var whole = RangeOf(list);
@@ -185,13 +185,13 @@ internal sealed partial class Server
             var fixes = new List<DocumentFix>();
             if (list.Count >= 3 && list[1] is Symbol function && ParameterText(RangeOf(list[1]).End) is var (parameters, end))
             {
-                var written = parameters.Length == 0 ? function.Name : $"{function.Name} {parameters}";
-                hint = $"Write (define ({written}) ...).";
-                fixes.Add(new DocumentFix($"Write it with define", Confidence.Likely, [(use.Start, end, $"define ({written})")]));
+                var written = $"defn {function.Name} [{parameters}]";
+                hint = $"Write ({written} ...).";
+                fixes.Add(new DocumentFix("Write it with defn", Confidence.Likely, [(use.Start, end, written)]));
             }
             else
             {
-                hint = "Write (define (name parameter...) body...).";
+                hint = "Write (defn name [parameter...] body...).";
             }
 
             if (SeverityOf("undefined-symbol", Warning) is > 0 and var severity)

@@ -6,4 +6,4 @@ error: Missing part
 
 defprotocol is written:
 
-    (defprotocol name (function (parameter...))...)
+    (defprotocol name (function [parameter...])...)

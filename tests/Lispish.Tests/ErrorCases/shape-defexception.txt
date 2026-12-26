@@ -6,4 +6,4 @@ error: Missing part
 
 defexception is written:
 
-    (defexception Name [:base Type] (field...))
+    (defexception Name [:base Type] [field...])

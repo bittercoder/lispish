@@ -1,0 +1,9 @@
+error: Wrong part
+  ┌─ shape-def-signature.lsp:1:6
+  │
+1 │ (def (add a b) (+ a b))
+  │      ^^^^^^^^^ def names a value, and this is not a name
+
+defn defines a function. Did you mean:
+
+    (defn add [a b] (+ a b))

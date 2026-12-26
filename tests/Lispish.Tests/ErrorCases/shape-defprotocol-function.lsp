@@ -1,0 +1,1 @@
+(defprotocol Show (show))

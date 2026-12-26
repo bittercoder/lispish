@@ -1,0 +1,7 @@
+error: Wrong part
+  ┌─ shape-extend-function.lsp:2:18
+  │
+2 │ (extend int Show (show "n"))
+  │                  ^^^^^^^^^^ this does not implement a function
+
+Write each one as its name, its parameters and a body, as in (show [x] x).

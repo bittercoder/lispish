@@ -6,6 +6,6 @@ error: Wrong part
 
 defmacro is written:
 
-    (defmacro name (parameter...) [doc] body...)
+    (defmacro name [parameter...] [doc] body...)
 
-For example: (defmacro twice (x) `(do ,x ,x))
+For example: (defmacro twice [x] `(do ,x ,x))

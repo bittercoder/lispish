@@ -42,7 +42,7 @@ public class NewDefinitionFormTests
     [Fact]
     public void DefOfASignatureSaysToUseDefn() => Assert.Equal(
         """
-        error: def expects (def name value)
+        error: Wrong part
           ┌─ input:1:6
           │
         1 │ (def (add a b) (+ a b))

@@ -69,10 +69,10 @@ public sealed partial class Evaluator
         };
     }
 
-    // (defn add [a b] (+ a b)) or (defun add (a b) (+ a b)), written as define has it.
+    // (defun add (a b) (+ a b)), written as defn has it.
     private Diagnostic? ExplainDefn(string name, SourcePosition at)
     {
-        if (name is not ("defn" or "defun" or "defn-")
+        if (name is not ("defun" or "defn-")
             || EnclosingForms(at) is not [var form, ..] || form.Count < 4
             || form.First is not Symbol { Name: var head } || head != name || form[1] is not Symbol function)
             return null;
@@ -83,20 +83,20 @@ public sealed partial class Evaluator
         if (rest.Count < 2) return null;
         if (TakeParameters(rest) is not { } parameters || rest.Count == 0 || !parameters.All(p => p is Symbol)) return null;
 
-        var written = new List([
-            new Symbol("define"), new List([function, .. parameters]), .. doc is null ? [] : new[] { doc }, .. rest
-        ]).ToSyntax();
+        var written = SuggestedCode.Of(new List([
+            new Symbol("defn"), function, .. doc is null ? [] : new[] { doc }, VectorValue.Of(parameters), .. rest
+        ]));
         return new Diagnostic("Unbound symbol")
         {
             Primary = new Label(default, $"nothing is named {name}"),
-            Text = "Lispish defines a function with define.",
+            Text = "Lispish defines a function with defn.",
             ExpectedIntro = "Did you mean:",
             Expected = written.Length > MaxCorrection ? null : written,
             Hint = written.Length > MaxCorrection ? ForeignNames.Hint(name) : null
         };
     }
 
-    // Takes the parameters off the front: a list, or Clojure's [a b].
+    // Takes the parameters off the front: a list or a vector.
     private static System.Collections.Generic.List<SExprBase>? TakeParameters(System.Collections.Generic.List<SExprBase> rest)
     {
         IEnumerable<SExprBase>? parameters = rest[0] switch

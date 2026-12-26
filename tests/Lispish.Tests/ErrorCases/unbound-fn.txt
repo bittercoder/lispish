@@ -1,7 +1,7 @@
 error: Unbound symbol
   ┌─ unbound-fn.lsp:1:7
   │
-1 │ (map (fn (x) x) (list 1))
-  │       ^^ nothing is named fn
+1 │ (map (func (x) x) (list 1))
+  │       ^^^^ nothing is named func
 
-Lispish makes a function with lambda, as in (lambda (x) (+ x 1)).
+Lispish makes a function with fn, as in (fn [x] (+ x 1)).

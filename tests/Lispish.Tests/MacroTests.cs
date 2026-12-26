@@ -2,7 +2,7 @@ using Lispish;
 
 namespace Lispish.Tests;
 
-/// <summary><c>(defmacro name (parameter...) body...)</c> defines a macro: its arguments are passed unevaluated, and
+/// <summary><c>(defmacro name [parameter...] body...)</c> defines a macro: its arguments are passed unevaluated, and
 /// what it returns is evaluated in its place.</summary>
 public class MacroTests
 {
@@ -61,8 +61,8 @@ public class MacroTests
             maxDepth: 1));
 
     [Theory]
-    [InlineData("(defmacro)", "defmacro expects (defmacro name (parameter...) body...)")]
-    [InlineData("(defmacro m x 1)", "defmacro expects (defmacro name (parameter...) body...)")]
+    [InlineData("(defmacro)", "defmacro expects (defmacro name [parameter...] body...)")]
+    [InlineData("(defmacro m x 1)", "defmacro expects (defmacro name [parameter...] body...)")]
     [InlineData("(defmacro if (x) x)", "if is a reserved name, so nothing else can be called it")]
     [InlineData("(defmacro m (x x) 1)", "Duplicate parameter: x")]
     [InlineData("(defmacro m (1) 1)", "Parameters must be symbols or lists, got 1")]

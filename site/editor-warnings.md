@@ -77,7 +77,7 @@ The server reports these because each one is an error when the code runs:
 (let ((x 1)) x)   ; warning: this name and value are in a list of their own
 ```
 
-`defn` and `defun` get one warning, with a quick fix that writes the function with `define`.
+`defun` gets one warning, with a quick fix that writes the function with `defn`.
 
 ## Macros
 

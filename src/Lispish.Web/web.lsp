@@ -69,9 +69,9 @@
      (empty? given)
      (%endpoint-fail clause (System.String:Concat title " has no parameter list or body") "this has no parameter list"
                      %endpoint-shape)
-     (not (list? (first given)))
+     (not (list? (%binding-list (first given))))
      (%endpoint-fail (first given) (System.String:Concat title " needs its parameter list here")
-                     "the parameter list goes here, () for none" %endpoint-shape)
+                     "the parameter list goes here, [] for none" %endpoint-shape)
      :else
      (%check-endpoint-body clause (rest given) title))))
 

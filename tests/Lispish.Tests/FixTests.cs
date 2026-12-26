@@ -121,7 +121,7 @@ public class FixTests
     [InlineData("(define x 1)\n(cond (= x 2) :a else :b)", "(define x 1)\n(cond (= x 2) :a true :b)", Confidence.Certain)]
     [InlineData("(define x 1)\n(cond ((= x 2) :a)\n      (else :b))",
         "(define x 1)\n(cond (= x 2) :a\n      true :b)", Confidence.Likely)]
-    [InlineData("(let ((x 1)\n      (y 2)) ; both\n  (+ x y))", "(let (x 1\n      y 2) ; both\n  (+ x y))",
+    [InlineData("(let ((x 1)\n      (y 2)) ; both\n  (+ x y))", "(let [x 1\n      y 2] ; both\n  (+ x y))",
         Confidence.Certain)]
     [InlineData("(define (area w h) (* w h))\n(area w 2 h 3)", "(define (area w h) (* w h))\n(area 2 3)",
         Confidence.Certain)]

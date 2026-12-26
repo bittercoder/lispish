@@ -60,7 +60,7 @@ internal sealed class DefForm() : WaitingForm("def")
                 var written = new List([
                     new Symbol("defn"), signature.First, VectorValue.Of(signature.Rest), .. form.Rest.Rest
                 ]);
-                var diagnostic = new Diagnostic("def expects (def name value)")
+                var diagnostic = new Diagnostic("Wrong part")
                 {
                     Primary = new Label(default, "def names a value, and this is not a name")
                 };

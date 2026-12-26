@@ -114,14 +114,7 @@ public sealed partial class Evaluator
         var mark = at;
         string text;
         string? advice = null;
-        // #(a b) reads as the same vector, and is not what someone coming from Clojure wrote.
-        if (wrong is VectorValue && SourceReading.SpellingAt(wrong.Position) == "[")
-        {
-            mark = wrong.Position;
-            text = "[ ] does not make a list";
-            advice = "Write ( ) where other Lisps have [ ].";
-        }
-        else if (wrong is not null || label is not null)
+        if (wrong is not null || label is not null)
         {
             if (wrong is { Position.IsKnown: true }) mark = wrong.Position;
             text = label ?? $"this is not what {name} takes";
